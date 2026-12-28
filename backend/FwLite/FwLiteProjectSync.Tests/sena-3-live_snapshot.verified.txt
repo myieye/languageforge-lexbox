@@ -1782,16 +1782,7 @@
                 "en": "7.2.6.3"
               },
               "Code": "7.2.6.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to escaping from danger.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -2431,16 +2422,7 @@
                 "en": "1.5.3"
               },
               "Code": "1.5.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for small plants that have roots, stems, flowers, and seeds, but do not have a wooden trunk (Phylum Spermatophyta, Subdivision Angiospermae). Also include the seedless plants, such as ferns (phylum Pteridophyta, class Felicineae), horsetails (phylum Pteridophyta, class Equisetineae), and club mosses (phylum Pteridophyta, class Lycopodineae). Plants of the Pteridophyta phylum have no flowers or seeds. Ferns have large, divided, feather-like leaves, or fronds. Club mosses are small (rarely over one meter) evergreen plants with simple leaves resembling pine or hemlock needles. Sometimes they grow upright, but often trail on the ground, where they propagate by means of runners. Horsetails send up tall, vertical, jointed stalks with branches covered with scale like leaves.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "137f Grass and Weeds;  137g Herbs, medicinal, fungus",
               "LouwNidaCodes": "3C Plants That Are Not Trees",
               "DeletedAt": null,
@@ -2575,16 +2557,7 @@
                 "en": "5.1.1.2"
               },
               "Code": "5.1.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a chair.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -2677,16 +2650,7 @@
                 "en": "1.3.1.1"
               },
               "Code": "1.3.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to bodies of standing water.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -2831,16 +2795,7 @@
                 "en": "6.1"
               },
               "Code": "6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to working.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "42D Work, Toil",
               "DeletedAt": null,
@@ -3070,16 +3025,7 @@
                 "en": "6.3.6"
               },
               "Code": "6.3.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to raising birds.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "235 Poultry Raising",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -3618,16 +3564,7 @@
                 "en": "5.3.1"
               },
               "Code": "5.3.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to men\u0027s clothing.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -4014,16 +3951,7 @@
                 "en": "1.3.2.4"
               },
               "Code": "1.3.2.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to waves and what they do.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -4117,16 +4045,7 @@
                 "en": "6.3.1.2"
               },
               "Code": "6.3.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to sheep.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -5091,16 +5010,7 @@
                 "en": "1.3.1.1"
               },
               "Code": "1.3.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to bodies of standing water.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -6705,16 +6615,7 @@
                 "en": "4.7.8.1"
               },
               "Code": "4.7.8.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a covenant between two people or groups of people.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -6729,16 +6630,7 @@
                 "en": "4.1.5"
               },
               "Code": "4.1.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to unity--when a group of people agree with each other and are not fighting.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "63B Unite",
               "DeletedAt": null,
@@ -8536,16 +8428,7 @@
                 "en": "1.6.1.7"
               },
               "Code": "1.6.1.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for the names of insect species (phylum Arthropoda, class Insecta). Note that insects have six legs and spiders have eight legs. However some languages may not distinguish insects from spiders and may use other characteristics to sub-divide the Arthropods.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136k Insect",
               "LouwNidaCodes": "4C Insects",
               "DeletedAt": null,
@@ -8701,16 +8584,7 @@
                 "en": "5.2"
               },
               "Code": "5.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words referring to food.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "146 Nutrition",
               "LouwNidaCodes": "5 Foods and Condiments;  5A Food",
               "DeletedAt": null,
@@ -9463,16 +9337,7 @@
                 "en": "8.3.3.3.1"
               },
               "Code": "8.3.3.3.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words describing something that is white.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -9529,16 +9394,7 @@
                 "en": "8.3.7"
               },
               "Code": "8.3.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words describing something that is good.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "65C Good, Bad;  88A Goodness",
               "DeletedAt": null,
@@ -10888,16 +10744,7 @@
                 "en": "1.6.1.2"
               },
               "Code": "1.6.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for birds (phylum Chordata, class Aves).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136i Bird",
               "LouwNidaCodes": "4B Birds",
               "DeletedAt": null,
@@ -11518,16 +11365,7 @@
                 "en": "2.5.4"
               },
               "Code": "2.5.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words for being disabled--to be injured or born with a condition, so that some part of your body does not work.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "732 Disabilities; Handicapped;  734 Invalidism",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -12370,16 +12208,7 @@
                 "en": "6.4.2"
               },
               "Code": "6.4.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to trapping an animal.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "224 Hunting and Trapping",
               "LouwNidaCodes": "6E Traps, Snares",
               "DeletedAt": null,
@@ -12394,16 +12223,7 @@
                 "en": "6.4.3"
               },
               "Code": "6.4.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to hunting birds.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "223 Fowling",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -12849,16 +12669,7 @@
                 "en": "5.2"
               },
               "Code": "5.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words referring to food.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "146 Nutrition",
               "LouwNidaCodes": "5 Foods and Condiments;  5A Food",
               "DeletedAt": null,
@@ -12873,16 +12684,7 @@
                 "en": "6.9.4"
               },
               "Code": "6.9.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to commerce--taking something to a place and trying to sell it there.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "438 Domestic Trade;  439 Foreign Trade",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -13106,16 +12908,7 @@
                 "en": "1.6.1.2"
               },
               "Code": "1.6.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for birds (phylum Chordata, class Aves).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136i Bird",
               "LouwNidaCodes": "4B Birds",
               "DeletedAt": null,
@@ -14915,16 +14708,7 @@
                 "en": "3.6.4"
               },
               "Code": "3.6.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a class--the period of time when a subject is taught.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -15003,16 +14787,7 @@
                 "en": "3.6"
               },
               "Code": "3.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to teaching.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "33Q Teach",
               "DeletedAt": null,
@@ -16109,16 +15884,7 @@
                 "en": "4.6.7.2"
               },
               "Code": "4.6.7.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a city.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "632 Towns;  633 Cities;  360 Settlements;  361 Settlement Patterns;  362 Housing;  369 Urban and Rural Life",
               "LouwNidaCodes": "1N Population Centers",
               "DeletedAt": null,
@@ -16362,16 +16128,7 @@
                 "en": "5.2.1.2.1"
               },
               "Code": "5.2.1.2.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to removing the shell or skin from food.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -16813,16 +16570,7 @@
                 "en": "5.2.1.4"
               },
               "Code": "5.2.1.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to food preservation and storage.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -16837,16 +16585,7 @@
                 "en": "6.7.7"
               },
               "Code": "6.7.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to containers.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "6P Containers",
               "DeletedAt": null,
@@ -17028,16 +16767,7 @@
                 "en": "3.5.6"
               },
               "Code": "3.5.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to a sign or symbol--a picture or shape that has a meaning.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -18704,16 +18434,7 @@
                 "en": "6.4.1"
               },
               "Code": "6.4.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to hunting wild animals.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "224 Hunting and Trapping",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -19647,16 +19368,7 @@
                 "en": "8.4.4"
               },
               "Code": "8.4.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to telling time.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -19671,16 +19383,7 @@
                 "en": "1.1.1"
               },
               "Code": "1.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the sun. The sun does three basic things. It moves, it gives light, and it gives heat. These three actions are involved in the meanings of most of the words in this domain. Since the sun moves below the horizon, many words refer to it setting or rising. Since the sun is above the clouds, many words refer to it moving behind the clouds and the clouds blocking its light. The sun\u0027s light and heat also produce secondary effects. The sun causes plants to grow, and it causes damage to things.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1D Heavenly Bodies",
               "DeletedAt": null,
@@ -20409,16 +20112,7 @@
                 "en": "2.5.1"
               },
               "Code": "2.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words describing a person who is sick.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "750 Sickness",
               "LouwNidaCodes": "23I Sickness, Disease, Weakness",
               "DeletedAt": null,
@@ -22033,16 +21727,7 @@
                 "en": "1.2"
               },
               "Code": "1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to the planet we live on.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -22057,16 +21742,7 @@
                 "en": "1.2.1"
               },
               "Code": "1.2.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to the ground we stand on, the earth versus the sky.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "133 Topography and Geology",
               "LouwNidaCodes": "1 Geographical Objects and Features;  1F The Earth\u0027s Surface",
               "DeletedAt": null,
@@ -22542,16 +22218,7 @@
                 "en": "4.1.9.9"
               },
               "Code": "4.1.9.9",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to different races of people--the large groups of people in the world that are different in color and appearance.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -22608,16 +22275,7 @@
                 "en": "4.1.9.8"
               },
               "Code": "4.1.9.8",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words that refer to social groups composed of related people.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "590 Family;  144 Racial Identification; Racial Affinities;  591 Residence;  592 Household;  593 Family Relationships;  594 Nuclear Family;  595 Polygamy;  596 Extended Families;  610 Kin Groups;  611 Rule of Descent;  612 Kindreds and Ramages;  613 Lineages;  614 Sibs;  615 Phratries;  616 Moieties;  617 Bilinear Kin Groups;  618 Clans;  619 Tribe and Nation",
               "LouwNidaCodes": "11D Ethnic-Cultural",
               "DeletedAt": null,
@@ -22681,16 +22339,7 @@
                 "en": "4.1.9.1"
               },
               "Code": "4.1.9.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to being related by birth--when one of your ancestors and one of someone else\u0027s ancestors are the same person.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "602 Kin Relationships",
               "LouwNidaCodes": "10A Groups and Members of Groups of Persons Regarded as Related by Blood but without Special Reference to Successive Generations;  10B Kinship Relations Involving Successive Generations",
               "DeletedAt": null,
@@ -23168,16 +22817,7 @@
                 "en": "6.3.6.1"
               },
               "Code": "6.3.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to chickens.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -24926,16 +24566,7 @@
                 "en": "7.2.1.1"
               },
               "Code": "7.2.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to walking--moving slowly using your legs.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "15C\u0027 Walk, Step x",
               "DeletedAt": null,
@@ -25542,16 +25173,7 @@
                 "en": "3.5.1.2.3"
               },
               "Code": "3.5.1.2.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to explaining something--to help someone to understand something.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -25662,16 +25284,7 @@
                 "en": "5.2.2.4"
               },
               "Code": "5.2.2.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words describing the manner in which a person eats.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -26262,16 +25875,7 @@
                 "en": "3.4.1.1"
               },
               "Code": "3.4.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to liking something or someone, or liking to do something.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -28036,16 +27640,7 @@
                 "en": "1.3.1.5"
               },
               "Code": "1.3.1.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to land in contrast with the sea or river.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1I Land in Contrast With the Sea",
               "DeletedAt": null,
@@ -28420,16 +28015,7 @@
                 "en": "6.8.4.2"
               },
               "Code": "6.8.4.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to selling something.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -28836,16 +28422,7 @@
                 "en": "5.2.1.2.1"
               },
               "Code": "5.2.1.2.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to removing the shell or skin from food.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -32333,16 +31910,7 @@
                 "en": "5.1.1.2"
               },
               "Code": "5.1.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a chair.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -33394,16 +32962,7 @@
                 "en": "1.6.1.2"
               },
               "Code": "1.6.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for birds (phylum Chordata, class Aves).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136i Bird",
               "LouwNidaCodes": "4B Birds",
               "DeletedAt": null,
@@ -33506,16 +33065,7 @@
                 "en": "7.2.1.1.2"
               },
               "Code": "7.2.1.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to crawling--moving on your hands and knees or on your stomach.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -33650,16 +33200,7 @@
                 "en": "6.3.1.7"
               },
               "Code": "6.3.1.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to animals that are used as a beast of burden--either to ride, to carry loads, or to pull vehicles. The questions refer to horses, but can be applied to any animal.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -35437,16 +34978,7 @@
                 "en": "2.1.4"
               },
               "Code": "2.1.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the skin.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -35600,16 +35132,7 @@
                 "en": "1.6.1.1.2"
               },
               "Code": "1.6.1.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for carnivores--meat-eating animals (phylum Chordata, class Mammalia, order Carnivora).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -35962,16 +35485,7 @@
                 "en": "5.2.1.4"
               },
               "Code": "5.2.1.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to food preservation and storage.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -35986,16 +35500,7 @@
                 "en": "6.7.7"
               },
               "Code": "6.7.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to containers.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "6P Containers",
               "DeletedAt": null,
@@ -36244,16 +35749,7 @@
                 "en": "6.3.6.1"
               },
               "Code": "6.3.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to chickens.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -38476,16 +37972,7 @@
                 "en": "6.4.5.1"
               },
               "Code": "6.4.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to fishing with a net.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -38867,16 +38354,7 @@
                 "en": "4.7.6.2"
               },
               "Code": "4.7.6.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to condemning someone.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -40468,16 +39946,7 @@
                 "en": "1.1"
               },
               "Code": "1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the sky.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1B Regions Above the Earth",
               "DeletedAt": null,
@@ -42309,16 +41778,7 @@
                 "en": "4.7.7"
               },
               "Code": "4.7.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to punishing someone.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "681 Sanctions",
               "LouwNidaCodes": "38 Punish, Reward;  38A Punish",
               "DeletedAt": null,
@@ -43012,16 +42472,7 @@
                 "en": "5.2.3.1.2"
               },
               "Code": "5.2.3.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to food from fruit.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "3D Fruit Parts of Plants",
               "DeletedAt": null,
@@ -43824,16 +43275,7 @@
                 "en": "3.5.7.1"
               },
               "Code": "3.5.7.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to writing.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "212 Writing;  218 Writing and Printing Supplies",
               "LouwNidaCodes": "33E Written Language;  6J Instruments Used in Marking and Writing",
               "DeletedAt": null,
@@ -43919,16 +43361,7 @@
                 "en": "3.5.7.2"
               },
               "Code": "3.5.7.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to written material--something that has writing on it.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "538 Literature;  539 Literary Texts;  900 Texts;  901 Texts in the Language of the Culture or Ethnic Group;  902 Texts Translated in English;  903 Interlinear Translations",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -44014,16 +43447,7 @@
                 "en": "4.5.5"
               },
               "Code": "4.5.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to honoring someone.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "87B Honor or Respect in Relation to Status",
               "DeletedAt": null,
@@ -44392,16 +43816,7 @@
                 "en": "4.3.5.5"
               },
               "Code": "4.3.5.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to deceiving someone.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "88U Mislead, Lead Astray, Deceive",
               "DeletedAt": null,
@@ -44648,16 +44063,7 @@
                 "en": "5.2.2.8"
               },
               "Code": "5.2.2.8",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to eating utensils.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "415 Utensils",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -44743,16 +44149,7 @@
                 "en": "6.2"
               },
               "Code": "6.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to agriculture--working with plants.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "240 Agriculture;  242 Agricultural Science",
               "LouwNidaCodes": "43 Agriculture",
               "DeletedAt": null,
@@ -45118,16 +44515,7 @@
                 "en": "3.5.6.5"
               },
               "Code": "3.5.6.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to crying--when water forms in the eyes because of sadness or pain.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "25L Laugh, Cry, Groan x",
               "DeletedAt": null,
@@ -45664,16 +45052,7 @@
                 "en": "7.2.6"
               },
               "Code": "7.2.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to pursuing someone--to follow someone in order to catch them.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "15U Pursue, Follow",
               "DeletedAt": null,
@@ -46922,16 +46301,7 @@
                 "en": "1.5.3"
               },
               "Code": "1.5.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for small plants that have roots, stems, flowers, and seeds, but do not have a wooden trunk (Phylum Spermatophyta, Subdivision Angiospermae). Also include the seedless plants, such as ferns (phylum Pteridophyta, class Felicineae), horsetails (phylum Pteridophyta, class Equisetineae), and club mosses (phylum Pteridophyta, class Lycopodineae). Plants of the Pteridophyta phylum have no flowers or seeds. Ferns have large, divided, feather-like leaves, or fronds. Club mosses are small (rarely over one meter) evergreen plants with simple leaves resembling pine or hemlock needles. Sometimes they grow upright, but often trail on the ground, where they propagate by means of runners. Horsetails send up tall, vertical, jointed stalks with branches covered with scale like leaves.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "137f Grass and Weeds;  137g Herbs, medicinal, fungus",
               "LouwNidaCodes": "3C Plants That Are Not Trees",
               "DeletedAt": null,
@@ -48400,16 +47770,7 @@
                 "en": "1.3"
               },
               "Code": "1.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words referring to water.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "2D Water",
               "DeletedAt": null,
@@ -49603,16 +48964,7 @@
                 "en": "5.2.1.4"
               },
               "Code": "5.2.1.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to food preservation and storage.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -49627,16 +48979,7 @@
                 "en": "6.7.7"
               },
               "Code": "6.7.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to containers.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "6P Containers",
               "DeletedAt": null,
@@ -50136,16 +49479,7 @@
                 "en": "4.5.1"
               },
               "Code": "4.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a person in authority.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "622 Community Heads; Headmen;  624 Local Officials",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -50160,16 +49494,7 @@
                 "en": "4.6.1"
               },
               "Code": "4.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the ruler of a country.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "643 Chief Executive;  644 Executive Household",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -52244,16 +51569,7 @@
                 "en": "2.2.3"
               },
               "Code": "2.2.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to spitting.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -52732,16 +52048,7 @@
                 "en": "1.2.2.1"
               },
               "Code": "1.2.2.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to soil and dirt.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "134 Soil",
               "LouwNidaCodes": "2E Earth, Mud, Sand, Rock",
               "DeletedAt": null,
@@ -53324,16 +52631,7 @@
                 "en": "1.6.1.2"
               },
               "Code": "1.6.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for birds (phylum Chordata, class Aves).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136i Bird",
               "LouwNidaCodes": "4B Birds",
               "DeletedAt": null,
@@ -53881,16 +53179,7 @@
                 "en": "1.6.1.1.3"
               },
               "Code": "1.6.1.1.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for even-toed hoofed animals (phylum Chordata, class Mammalia, order Artiodactyla), odd-toed hoofed animals (phylum Chordata, class Mammalia, order Perissodactyla), and elephants (phylum Chordata, class Mammalia, order Proboscidea).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -54261,16 +53550,7 @@
                 "en": "2.1.6"
               },
               "Code": "2.1.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the bones and joints.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -54356,16 +53636,7 @@
                 "en": "5.2.1.2.1"
               },
               "Code": "5.2.1.2.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to removing the shell or skin from food.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -54582,16 +53853,7 @@
                 "en": "7.2.1"
               },
               "Code": "7.2.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words referring to the way in which a person moves.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -54953,16 +54215,7 @@
                 "en": "4.1.9.1.1"
               },
               "Code": "4.1.9.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to grandparents and ancestors.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "603 Grandparents and Grandchildren",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -56026,16 +55279,7 @@
                 "en": "5.1.1.1"
               },
               "Code": "5.1.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a table.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -56848,16 +56092,7 @@
                 "en": "5.1.1.2"
               },
               "Code": "5.1.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a chair.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -56993,16 +56228,7 @@
                 "en": "5.2.1.3"
               },
               "Code": "5.2.1.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to cooking utensils.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "415 Utensils",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -57927,16 +57153,7 @@
                 "en": "4.5.1"
               },
               "Code": "4.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a person in authority.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "622 Community Heads; Headmen;  624 Local Officials",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -57951,16 +57168,7 @@
                 "en": "4.6.1"
               },
               "Code": "4.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the ruler of a country.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "643 Chief Executive;  644 Executive Household",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -58060,16 +57268,7 @@
                 "en": "4.5.1"
               },
               "Code": "4.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a person in authority.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "622 Community Heads; Headmen;  624 Local Officials",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -58084,16 +57283,7 @@
                 "en": "4.6.1"
               },
               "Code": "4.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the ruler of a country.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "643 Chief Executive;  644 Executive Household",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -58747,16 +57937,7 @@
                 "en": "4.1.9.4"
               },
               "Code": "4.1.9.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to orphans.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -59758,16 +58939,7 @@
                 "en": "5.6"
               },
               "Code": "5.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words related to cleaning things.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "47B Use of Liquids",
               "DeletedAt": null,
@@ -60017,16 +59189,7 @@
                 "en": "6.3.6.1"
               },
               "Code": "6.3.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to chickens.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -61047,16 +60210,7 @@
                 "en": "4.9.5.6.1"
               },
               "Code": "4.9.5.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to things that are taboo--something to be avoided; a religious, social, or cultural restriction on behavior, as opposed to a government law.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "784 Avoidance and Taboo",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -61214,16 +60368,7 @@
                 "en": "4.1.9.2.2"
               },
               "Code": "4.1.9.2.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to being related by marriage.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "606 Parents-in-Law and Children-in-Law;  607 Siblings-in-Law",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -61342,16 +60487,7 @@
                 "en": "4.7.5"
               },
               "Code": "4.7.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the legal process.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "691 Litigation;  690 Justice;  692 Judicial Authority;  693 Legal and Judicial Personnel;  694 Initiation of Judicial Proceedings;  695 Trial Procedure;  696 Execution of Justice",
               "LouwNidaCodes": "56D Judicial Hearing, Inquiry",
               "DeletedAt": null,
@@ -62104,16 +61240,7 @@
                 "en": "4.9.1"
               },
               "Code": "4.9.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to God--the supreme being in the universe. Each theological system will have different beliefs concerning the existence and nature of God. Our purpose here is to collect and define the terms used to refer to the supreme deity. If there is no such person in the theological system, then use this domain for other terms for the pantheon of gods, ultimate reality, nirvana, and similar concepts. However most theological systems, even atheism, have the concept of a supreme God and use words to refer to him.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -62641,16 +61768,7 @@
                 "en": "5.2.3.3.2"
               },
               "Code": "5.2.3.3.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to salt.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -63021,16 +62139,7 @@
                 "en": "1.5.1"
               },
               "Code": "1.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for trees--flowering plants with roots, stems, and leaves, which are large and have a wooden trunk (Phylum Spermatophyta, Subdivision Angiospermae). Also include the evergreen trees (Phylum Spermatophyta, Subdivision Gymnospermae). Evergreen trees do not have flowers, but have cone like fruits (pinecones) that contain seeds. Their leaves are shaped like needles and are retained for over a year.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "137d Trees and wood",
               "LouwNidaCodes": "3B Trees",
               "DeletedAt": null,
@@ -63045,16 +62154,7 @@
                 "en": "1.5.2"
               },
               "Code": "1.5.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for bushes and shrubs--plants that are smaller than trees and have several wooden trunks (Phylum Spermatophyta, Subdivision Angiospermae).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "137e Shrubs",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -63234,16 +62334,7 @@
                 "en": "1.1.3.1"
               },
               "Code": "1.1.3.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the wind. Some words refer to when the wind begins and ends. The wind changes in speed, so some words refer to how fast the wind is moving. Try to rank these on a scale from very slow to very fast. These words may also be distinguished by what the wind does, since a fast wind does more things. These words may also be distinguished by how long the wind blows. Some words refer to the speed of the wind becoming faster or slower. Some words distinguish a steady wind from a wind in which the speed keeps changing. Some words refer to when the speed of the wind becomes faster for a short time. A steady wind moves in a particular direction, so there are words that include the direction of the wind. The direction of the wind may refer to the points of the compass, a neighboring geographical feature or area, or the direction in which the speaker is moving. Some words refer to a wind that moves in a small circle, making a pillar of dust or a funnel-shaped cloud. Some words refer to what the wind does, such as when it moves or damages something. People can feel the wind, so some words refer to how it feels. The wind makes noise, so there are words that refer to the sound of the wind. In some cultures there is a relation between the wind and spirits, so some words may refer to the activity of the spirits in the wind, or that the wind brings disease.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "14B Wind",
               "DeletedAt": null,
@@ -63369,16 +62460,7 @@
                 "en": "5.2.2.7"
               },
               "Code": "5.2.2.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to drinking.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "271 Water and Thirst",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -63597,16 +62679,7 @@
                 "en": "1.2.2.2"
               },
               "Code": "1.2.2.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to rock.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "2E Earth, Mud, Sand, Rock",
               "DeletedAt": null,
@@ -64909,16 +63982,7 @@
                 "en": "4.9.7.3"
               },
               "Code": "4.9.7.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words used in Islam.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -65484,16 +64548,7 @@
                 "en": "6.5.4.1"
               },
               "Code": "6.5.4.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a road.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "363 Streets and Traffic",
               "LouwNidaCodes": "1P Thoroughfares: Roads, Streets, Paths, etc.",
               "DeletedAt": null,
@@ -65612,16 +64667,7 @@
                 "en": "1.3.1.5"
               },
               "Code": "1.3.1.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to land in contrast with the sea or river.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1I Land in Contrast With the Sea",
               "DeletedAt": null,
@@ -65690,16 +64736,7 @@
                 "en": "5.3.2"
               },
               "Code": "5.3.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to women\u0027s clothing.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -66008,16 +65045,7 @@
                 "en": "7.4"
               },
               "Code": "7.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to having something.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -66384,16 +65412,7 @@
                 "en": "7.4"
               },
               "Code": "7.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to having something.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -66828,16 +65847,7 @@
                 "en": "1.3.1.4"
               },
               "Code": "1.3.1.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to a place where water comes out of the ground.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -68970,16 +67980,7 @@
                 "en": "4.6.7.2"
               },
               "Code": "4.6.7.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a city.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "632 Towns;  633 Cities;  360 Settlements;  361 Settlement Patterns;  362 Housing;  369 Urban and Rural Life",
               "LouwNidaCodes": "1N Population Centers",
               "DeletedAt": null,
@@ -69146,16 +68147,7 @@
                 "en": "4.9.6"
               },
               "Code": "4.9.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to heaven and hell--the place where people go after they die.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "772 Cosmology;  775 Eschatology",
               "LouwNidaCodes": "1C Regions Below the Surface of the Earth",
               "DeletedAt": null,
@@ -69170,16 +68162,7 @@
                 "en": "1.1"
               },
               "Code": "1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the sky.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1B Regions Above the Earth",
               "DeletedAt": null,
@@ -71735,16 +70718,7 @@
                 "en": "6.5.4.1"
               },
               "Code": "6.5.4.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a road.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "363 Streets and Traffic",
               "LouwNidaCodes": "1P Thoroughfares: Roads, Streets, Paths, etc.",
               "DeletedAt": null,
@@ -73066,16 +72040,7 @@
                 "en": "1.6.1.2"
               },
               "Code": "1.6.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for birds (phylum Chordata, class Aves).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136i Bird",
               "LouwNidaCodes": "4B Birds",
               "DeletedAt": null,
@@ -73090,16 +72055,7 @@
                 "en": "6.3.6.1"
               },
               "Code": "6.3.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to chickens.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -73534,16 +72490,7 @@
                 "en": "6.3.6.1"
               },
               "Code": "6.3.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to chickens.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -73848,16 +72795,7 @@
                 "en": "5.2.1.3"
               },
               "Code": "5.2.1.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to cooking utensils.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "415 Utensils",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -73872,16 +72810,7 @@
                 "en": "6.7.7"
               },
               "Code": "6.7.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to containers.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "6P Containers",
               "DeletedAt": null,
@@ -74623,16 +73552,7 @@
                 "en": "1.3.1.3"
               },
               "Code": "1.3.1.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to bodies of flowing water.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -75425,16 +74345,7 @@
                 "en": "2.1.2"
               },
               "Code": "2.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for the parts of the torso.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -75814,16 +74725,7 @@
                 "en": "2.5.7.5"
               },
               "Code": "2.5.7.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to traditional medicine. There may be no distinction in terminology between \u0027modern medicine\u0027 and \u0027traditional medicine.\u0027 In that case this domain should be ignored. (Our purpose here is not to judge the value of traditional medicine, but to collect and describe the words used for it.)",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "754 Sorcery;  755 Magical and Mental Therapy",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -76405,16 +75307,7 @@
                 "en": "4.7.5"
               },
               "Code": "4.7.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the legal process.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "691 Litigation;  690 Justice;  692 Judicial Authority;  693 Legal and Judicial Personnel;  694 Initiation of Judicial Proceedings;  695 Trial Procedure;  696 Execution of Justice",
               "LouwNidaCodes": "56D Judicial Hearing, Inquiry",
               "DeletedAt": null,
@@ -76502,16 +75395,7 @@
                 "en": "6.5.4.1"
               },
               "Code": "6.5.4.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a road.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "363 Streets and Traffic",
               "LouwNidaCodes": "1P Thoroughfares: Roads, Streets, Paths, etc.",
               "DeletedAt": null,
@@ -76926,16 +75810,7 @@
                 "en": "1.5"
               },
               "Code": "1.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words for all plants. Use a book of pictures to identify plant names and the scientific name. Languages divide plants into various domains that are not always comparable from language to language. Criterial features may be characteristics (trees and bushes are distinguished by size and number of trunks) and use (grass and weeds are distinguished by their desirability). A common distinction is between trees and non-trees, with trees described as being big, woody, and having a life expectancy of several years, while non-trees are small, non-woody, and have a life expectancy of typically not more than one year (Heine, Bernd and Karsten Legere. 1995. Swahili plants. Rudiger Koppe Verlag: Koln.). Agricultural societies will divide plants into wild and cultivated. However most plants for which there are names have some use. Therefore it does not seem helpful to divide plant names into domains for useful and non-useful plants. Since only parts of plants are eaten, edible parts of plants are listed under the domain \u0027Food\u0027. Some languages may have more domains than are used in this list, others may have fewer. The classification system used here does not agree entirely with the system used by botanists. For instance botanists do not classify all the tree species together. The palm trees belong to the class Monocotyledoneae and are classified with lilies, bananas, and orchids. Apple and cherry trees belong to the class Dicotyledoneae and are classified in the rose family along with roses and blackberries. The acacia tree also belongs to the class Dicotyledoneae and is classified in the pulse family along with lupines and beans. However most folk taxonomies bring all the trees together. The scientific classification system for plants and animals is taken from: Carruth, Gorton, ed. 1989. The Volume Library, Vols. 1 and 2. The Southwestern Company: Nashville.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "137 Flora",
               "LouwNidaCodes": "3 Plants;  3A Plants",
               "DeletedAt": null,
@@ -78720,16 +77595,7 @@
                 "en": "1.6.2"
               },
               "Code": "1.6.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for the parts of animals, especially those of mammals.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136a Parts",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -79432,16 +78298,7 @@
                 "en": "4.5.1"
               },
               "Code": "4.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a person in authority.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "622 Community Heads; Headmen;  624 Local Officials",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -79456,16 +78313,7 @@
                 "en": "4.7.6"
               },
               "Code": "4.7.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to judging someone.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "56E Judge, Condemn, Acquit;  56F Obtain Justice;  56H Lead Off to Punishment",
               "DeletedAt": null,
@@ -79616,16 +78464,7 @@
                 "en": "6.3.6.1"
               },
               "Code": "6.3.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to chickens.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -79852,16 +78691,7 @@
                 "en": "5.2.1.4"
               },
               "Code": "5.2.1.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to food preservation and storage.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -79876,16 +78706,7 @@
                 "en": "6.7.7"
               },
               "Code": "6.7.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to containers.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "6P Containers",
               "DeletedAt": null,
@@ -80148,16 +78969,7 @@
                 "en": "4.5.1"
               },
               "Code": "4.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a person in authority.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "622 Community Heads; Headmen;  624 Local Officials",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -80172,16 +78984,7 @@
                 "en": "7.2.5.3"
               },
               "Code": "7.2.5.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to guiding someone--to show someone where to go by going ahead of them.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "15S Come/Go With, Travel With",
               "DeletedAt": null,
@@ -80196,16 +78999,7 @@
                 "en": "7.2.5.1"
               },
               "Code": "7.2.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to going first or going ahead of someone.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "15O Come/Go Prior To;  15P Come/Go In Front Of",
               "DeletedAt": null,
@@ -80282,16 +79076,7 @@
                 "en": "6.3.6.1"
               },
               "Code": "6.3.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to chickens.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -80394,16 +79179,7 @@
                 "en": "4.2.7"
               },
               "Code": "4.2.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to playing and fun.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -80506,16 +79282,7 @@
                 "en": "3.5.9.6"
               },
               "Code": "3.5.9.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to communication devices.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "202 Transmission of Messages;  203 Dissemination of News and Information;  204 Press;  205 Mail; Postal System;  206 Telephone and Telegraph;  207 Radio and Television",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -80856,16 +79623,7 @@
                 "en": "3.1"
               },
               "Code": "3.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words related to the immaterial, non-physical part of a person, as opposed to the body.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "26 Psychological Faculties",
               "DeletedAt": null,
@@ -80880,16 +79638,7 @@
                 "en": "4.9.2"
               },
               "Code": "4.9.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to supernatural beings--gods, spirits, other types of beings, which normally cannot be seen and do not belong to this world. Some people accept the existence of certain supernatural beings and not others. Mythological beings are those that were believed in during previous times but that are no longer believed in. Fictional beings are those that no one has ever believed in. An indication of whether most people believe in the supernatural being should be put in the definition.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "776 Spirits and Gods",
               "LouwNidaCodes": "12 Supernatural Beings and Powers;  12A Supernatural Beings",
               "DeletedAt": null,
@@ -80984,16 +79733,7 @@
                 "en": "4.1.9.8"
               },
               "Code": "4.1.9.8",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words that refer to social groups composed of related people.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "590 Family;  144 Racial Identification; Racial Affinities;  591 Residence;  592 Household;  593 Family Relationships;  594 Nuclear Family;  595 Polygamy;  596 Extended Families;  610 Kin Groups;  611 Rule of Descent;  612 Kindreds and Ramages;  613 Lineages;  614 Sibs;  615 Phratries;  616 Moieties;  617 Bilinear Kin Groups;  618 Clans;  619 Tribe and Nation",
               "LouwNidaCodes": "11D Ethnic-Cultural",
               "DeletedAt": null,
@@ -81916,16 +80656,7 @@
                 "en": "4.2.3.5"
               },
               "Code": "4.2.3.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to musical instruments and people who play a particular instrument.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "534 Musical Instruments",
               "LouwNidaCodes": "6L Musical Instruments",
               "DeletedAt": null,
@@ -82964,16 +81695,7 @@
                 "en": "4.5.1"
               },
               "Code": "4.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a person in authority.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "622 Community Heads; Headmen;  624 Local Officials",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -83050,16 +81772,7 @@
                 "en": "4.6.1.2"
               },
               "Code": "4.6.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a government official.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "645 Cabinet",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -83074,16 +81787,7 @@
                 "en": "4.5.1"
               },
               "Code": "4.5.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a person in authority.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "622 Community Heads; Headmen;  624 Local Officials",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -83400,16 +82104,7 @@
                 "en": "5.2.3.2.1"
               },
               "Code": "5.2.3.2.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to meat and types of animals that are eaten. Only include those animals that are commonly eaten.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -83466,16 +82161,7 @@
                 "en": "1.6"
               },
               "Code": "1.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words referring to animals.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136 Fauna",
               "LouwNidaCodes": "4 Animals",
               "DeletedAt": null,
@@ -84051,16 +82737,7 @@
                 "en": "4.9.4.6"
               },
               "Code": "4.9.4.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to speaking for God, including foretelling the future through divine knowledge.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "33A\u0022 Prophesy;  33X Foretell, Tell Fortunes",
               "DeletedAt": null,
@@ -84075,16 +82752,7 @@
                 "en": "4.9.4.7"
               },
               "Code": "4.9.4.7",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to supernatural knowledge.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "787 Revelation and Divination",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -84192,16 +82860,7 @@
                 "en": "2.5.4"
               },
               "Code": "2.5.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words for being disabled--to be injured or born with a condition, so that some part of your body does not work.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "732 Disabilities; Handicapped;  734 Invalidism",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -84527,16 +83186,7 @@
                 "en": "1.6.2"
               },
               "Code": "1.6.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for the parts of animals, especially those of mammals.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136a Parts",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -84690,16 +83340,7 @@
                 "en": "2.5.8"
               },
               "Code": "2.5.8",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to being mentally ill or disabled.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "158 Personality Disorders;  756 Shamans and Psychotherapists",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -84783,16 +83424,7 @@
                 "en": "4.9.5.5"
               },
               "Code": "4.9.5.5",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to offering a sacrifice.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "782 Prayers and Sacrifices; Propitiation;  782 Propitiation",
               "LouwNidaCodes": "53B Offering, Sacrifice",
               "DeletedAt": null,
@@ -84871,16 +83503,7 @@
                 "en": "2.3.4"
               },
               "Code": "2.3.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to smelling something.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "24C Smell;  79I Fragrance, Odor",
               "DeletedAt": null,
@@ -85030,16 +83653,7 @@
                 "en": "1.3.1.1"
               },
               "Code": "1.3.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to bodies of standing water.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -85054,16 +83668,7 @@
                 "en": "1.3.1.3"
               },
               "Code": "1.3.1.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to bodies of flowing water.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -86510,16 +85115,7 @@
                 "en": "3.1"
               },
               "Code": "3.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for general words related to the immaterial, non-physical part of a person, as opposed to the body.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "26 Psychological Faculties",
               "DeletedAt": null,
@@ -86534,16 +85130,7 @@
                 "en": "4.9.2"
               },
               "Code": "4.9.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to supernatural beings--gods, spirits, other types of beings, which normally cannot be seen and do not belong to this world. Some people accept the existence of certain supernatural beings and not others. Mythological beings are those that were believed in during previous times but that are no longer believed in. Fictional beings are those that no one has ever believed in. An indication of whether most people believe in the supernatural being should be put in the definition.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "776 Spirits and Gods",
               "LouwNidaCodes": "12 Supernatural Beings and Powers;  12A Supernatural Beings",
               "DeletedAt": null,
@@ -87802,16 +86389,7 @@
                 "en": "6.3.1.6"
               },
               "Code": "6.3.1.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to cats.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -87826,16 +86404,7 @@
                 "en": "1.6.1.1.2"
               },
               "Code": "1.6.1.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for carnivores--meat-eating animals (phylum Chordata, class Mammalia, order Carnivora).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -89959,16 +88528,7 @@
                 "en": "4.7.6.1"
               },
               "Code": "4.7.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to acquitting a person.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -90983,16 +89543,7 @@
                 "en": "5.2.1.3"
               },
               "Code": "5.2.1.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to cooking utensils.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "415 Utensils",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -91560,16 +90111,7 @@
                 "en": "2.6.6.1"
               },
               "Code": "2.6.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to killing someone--to cause someone to die.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "762 Suicide",
               "LouwNidaCodes": "20D Kill",
               "DeletedAt": null,
@@ -91882,16 +90424,7 @@
                 "en": "2.5.2.3"
               },
               "Code": "2.5.2.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to stomach illness.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -92765,16 +91298,7 @@
                 "en": "5.2.1"
               },
               "Code": "5.2.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to food preparation.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "252 Food Preparation;  265 Food Service Industries",
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -93128,16 +91652,7 @@
                 "en": "5.6.1"
               },
               "Code": "5.6.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words describing whether something is clean or dirty.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "318 Environmental Quality",
               "LouwNidaCodes": "79J Clean, Dirty;  79K Spotted, Spotless",
               "DeletedAt": null,
@@ -93371,16 +91886,7 @@
                 "en": "1.2.1.1"
               },
               "Code": "1.2.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to mountains.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1G Elevated Land Formations",
               "DeletedAt": null,
@@ -93922,16 +92428,7 @@
                 "en": "2.5.2.4"
               },
               "Code": "2.5.2.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to tooth decay.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -94165,16 +92662,7 @@
                 "en": "7.2.6.3"
               },
               "Code": "7.2.6.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to escaping from danger.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -97491,16 +95979,7 @@
                 "en": "6.2.4"
               },
               "Code": "6.2.4",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to tending a field.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -103377,16 +101856,7 @@
                 "en": "1.1"
               },
               "Code": "1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to the sky.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1B Regions Above the Earth",
               "DeletedAt": null,
@@ -103479,16 +101949,7 @@
                 "en": "1.2.1.6"
               },
               "Code": "1.2.1.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to an area of land that has particular types of plants growing in it.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -104113,16 +102574,7 @@
                 "en": "7.2.6.3"
               },
               "Code": "7.2.6.3",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to escaping from danger.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -104206,16 +102658,7 @@
                 "en": "1.3.1.1"
               },
               "Code": "1.3.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to bodies of standing water.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -106481,16 +104924,7 @@
                 "en": "7.2.5.2"
               },
               "Code": "7.2.5.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to following someone.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "15T Follow, Accompany;  15Q Come/Go Behind",
               "DeletedAt": null,
@@ -107029,16 +105463,7 @@
                 "en": "1.2.1.6"
               },
               "Code": "1.2.1.6",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words referring to an area of land that has particular types of plants growing in it.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -107595,16 +106020,7 @@
                 "en": "1.6.1.2"
               },
               "Code": "1.6.1.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for birds (phylum Chordata, class Aves).",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136i Bird",
               "LouwNidaCodes": "4B Birds",
               "DeletedAt": null,
@@ -107967,16 +106383,7 @@
                 "en": "6.5.2.2"
               },
               "Code": "6.5.2.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a roof.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -110414,16 +108821,7 @@
                 "en": "5.2.3.1.1"
               },
               "Code": "5.2.3.1.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to food from seeds.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": null,
               "DeletedAt": null,
@@ -111325,16 +109723,7 @@
                 "en": "4.6.7.1"
               },
               "Code": "4.6.7.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a country.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1L Governmental Administrative Areas",
               "DeletedAt": null,
@@ -113037,16 +111426,7 @@
                 "en": "4.6.7.1"
               },
               "Code": "4.6.7.1",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for words related to a country.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": null,
               "LouwNidaCodes": "1L Governmental Administrative Areas",
               "DeletedAt": null,
@@ -113270,16 +111650,7 @@
                 "en": "1.6.2"
               },
               "Code": "1.6.2",
-              "Description": {
-                "en": {
-                  "Spans": [
-                    {
-                      "Text": "Use this domain for the parts of animals, especially those of mammals.",
-                      "Ws": "en"
-                    }
-                  ]
-                }
-              },
+              "Description": {},
               "OcmCodes": "136a Parts",
               "LouwNidaCodes": null,
               "DeletedAt": null,
