@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using SIL.Harmony.Config;
 using System.Collections.Concurrent;
 using System.Net;
@@ -437,9 +438,14 @@ public class LcmMediaService(
     {
         var status = await httpClientProvider.ConnectionStatus();
         if (status != ConnectionStatus.Online) return status;
-        foreach (var pending in await resourceService.ListResourcesPendingUpload())
+        var allPending = await resourceService.ListResourcesPendingUpload();
+        // so that files that always time out aren't always the ones it stops at
+        Random.Shared.Shuffle(allPending);
+        var errors = new List<Exception>();
+        // damaged ones last, because a nearby device may replace them during the uploads
+        foreach (var pending in allPending.OrderByDescending(HasUsableFile))
         {
-            // as it is now: a nearby device may have replaced a damaged file during the uploads before this one
+            // as it is now
             if (await ResourceForLocalSync(pending.Id) is not { Local: true, Remote: false } resource) continue;
             if (!HasUsableFile(resource))
             {
@@ -447,10 +453,27 @@ public class LcmMediaService(
                 logger.LogWarning("Didn't upload the file of resource {ResourceId}, because it's damaged or missing", resource.Id);
                 continue;
             }
-            await resourceService.UploadPendingResource(resource, currentProjectService.ProjectData.ClientId, this, changeWriter.NewMetadata());
+            try
+            {
+                await resourceService.UploadPendingResource(resource, currentProjectService.ProjectData.ClientId, this, changeWriter.NewMetadata());
+            }
+            // One that fails doesn't stop the others, as in Harmony's ResourceService.UploadPendingResources
+            catch (Exception e)
+            {
+                errors.Add(e);
+                if (IsServerUnreachable(e) || errors.Count(error => error is OperationCanceledException) == 2) break;
+            }
         }
+        if (errors.Count == 1) ExceptionDispatchInfo.Throw(errors[0]);
+        if (errors.Count > 1) throw new AggregateException(errors);
         return status;
     }
+
+    private static bool IsServerUnreachable(Exception? error) =>
+        error is not null && (error is HttpRequestException
+        {
+            HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError
+        } || IsServerUnreachable(error.InnerException));
 
     public async Task DownloadResources(IEnumerable<Guid> resourceIds)
     {

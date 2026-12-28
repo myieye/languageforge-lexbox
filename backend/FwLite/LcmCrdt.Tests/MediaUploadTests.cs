@@ -74,10 +74,25 @@ public class MediaUploadTests : IAsyncLifetime
         (await Pending()).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task AFileThatTheServerRefuses_DoesntStopTheOthers()
+    {
+        var refused = await Save("the first story");
+        var others = new[] { await Save("the second story"), await Save("the third story"), await Save("the fourth story") };
+        _server.Refused = refused.Id;
+
+        var upload = () => MediaService.UploadPendingResources();
+
+        await upload.Should().ThrowAsync<InvalidDataException>();
+        _server.Uploaded.Keys.Should().BeEquivalentTo(others.Select(r => r.Id));
+        (await Pending()).Should().Equal(refused.Id);
+    }
+
     private class FakeServer : IServerHttpClientProvider, IRefitHttpServiceFactory, IMediaServerClient
     {
         public ConnectionStatus Status { get; set; }
         public Func<Task>? BeforeFirstUpload { get; set; }
+        public Guid? Refused { get; set; }
         public Dictionary<Guid, string> Uploaded { get; } = [];
 
         public ValueTask<HttpClient> GetHttpClient() => ValueTask.FromResult(new HttpClient());
@@ -87,6 +102,7 @@ public class MediaUploadTests : IAsyncLifetime
         public async Task<MediaUploadFileResponse> UploadFile(MultipartItem file, Guid projectId, string fileId,
             string? author = null, string? filename = null)
         {
+            if (Guid.Parse(fileId) == Refused) throw new InvalidDataException("refused");
             if (Uploaded.Count == 0 && BeforeFirstUpload is not null) await BeforeFirstUpload();
             Uploaded[Guid.Parse(fileId)] = await File.ReadAllTextAsync(((FileInfoPart)file).Value.FullName);
             return new MediaUploadFileResponse(Guid.Parse(fileId), null);
