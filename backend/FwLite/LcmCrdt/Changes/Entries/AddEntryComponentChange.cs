@@ -59,7 +59,7 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
             ComponentEntryId = componentEntryId,
             ComponentHeadword = componentEntry?.Headword(),
             ComponentSenseId = ComponentSenseId,
-            AuthoredEntryId = componentEntryId == ComponentEntryId ? null : ComponentEntryId,
+            FollowedSenseFrom = componentEntryId == ComponentEntryId ? null : ComponentEntryId,
             DeletedAt = shouldBeDeleted
                 ? commit.DateTime
                 : (DateTime?)null,
@@ -70,8 +70,9 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
             .Where(c => c.ComponentEntryId == componentEntryId && c.ComponentSenseId == ComponentSenseId)
             .ToArrayAsync();
         // A sync from before links followed their sense recreated them: it added this link, and then deleted the one that has
-        // followed by now. So this one has to be the one that stays
-        if (sameLinks.Any(c => c.AuthoredEntryId is null)
+        // followed by now from another entry. So this one has to be the one that stays. An author who names that same entry
+        // didn't know about the move, and theirs is a duplicate like any other
+        if (sameLinks.Any(c => c.FollowedSenseFrom is null || c.FollowedSenseFrom == ComponentEntryId)
             || await WouldCreateLoop(component, useOldRules, context))
         {
             component.DeletedAt = commit.DateTime;
@@ -85,10 +86,10 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
     private async ValueTask<bool> WouldCreateLoop(ComplexFormComponent component, bool useOldRules, IChangeContext context)
     {
         if (!useOldRules) return await context.WouldCreateLoop(component.ToLink());
-        // Old apps also refused loops through a sense, and saw every link under the entry it was added with
+        // Old apps also refused loops through a sense, and saw every link under the entry it was added with.
         // They could add a link to a sense that had moved into the complex form itself, and it may have left again
         return await LinkGraph.WouldCreateLoop(new(ComplexFormEntryId, ComponentEntryId, ComponentSenseId is not null),
-            entryId => ComponentsOf(entryId, context).Select(c => c.ToLink() with { ToEntryId = c.AuthoredEntryId ?? c.ComponentEntryId }),
+            entryId => ComponentsOf(entryId, context).Select(c => c.ToLink() with { ToEntryId = c.FollowedSenseFrom ?? c.ComponentEntryId }),
             throughSenses: true);
     }
 

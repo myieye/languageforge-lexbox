@@ -27,7 +27,7 @@ public class RefreshComplexFormComponentChange(Guid entityId) : EditChange<Compl
             && await context.GetCurrent<Sense>(senseId) is { DeletedAt: null } sense
             && sense.EntryId != entity.ComponentEntryId)
         {
-            entity.AuthoredEntryId ??= entity.ComponentEntryId;
+            entity.FollowedSenseFrom ??= entity.ComponentEntryId;
             entity.ComponentEntryId = sense.EntryId;
         }
 

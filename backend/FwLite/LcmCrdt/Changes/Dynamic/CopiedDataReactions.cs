@@ -8,7 +8,8 @@ namespace LcmCrdt.Changes.Dynamic;
 
 /// <summary>
 /// Keeps data that one entity copies from another in step with its source. When a source changes, each reaction finds
-/// the entities whose copy no longer matches and emits a dynamic change that refreshes the copy from current state.
+/// the entities whose copy no longer matches and emits a dynamic change that refreshes the copy from current state. When a
+/// deleted entry or sense is restored, it refreshes its own copies.
 /// </summary>
 /// <remarks>
 /// A reaction runs on every change of its entity type, its own emits included, so each one returns early unless the
@@ -77,6 +78,7 @@ public static class CopiedDataReactions
     /// <summary>a complex form component copies the headwords of the entries it links</summary>
     private static async ValueTask EntryChanged(Entry? before, Entry after, IChangeContext context)
     {
+        if (IsRestored(before, after)) context.Emit(new RefreshEntryCopiesChange(after.Id));
         if (before is null || before.DeletedAt is not null || after.DeletedAt is not null) return;
         var headword = after.Headword();
         if (before.Headword() == headword) return;
@@ -92,6 +94,7 @@ public static class CopiedDataReactions
     /// <summary>a component that links a sense copies the id of the sense's entry, which a move changes</summary>
     private static async ValueTask SenseChanged(Sense? before, Sense after, IChangeContext context)
     {
+        if (IsRestored(before, after)) context.Emit(new RefreshSenseCopiesChange(after.Id));
         if (before is null || before.EntryId == after.EntryId || after.DeletedAt is not null) return;
         await foreach (var referrer in context.GetObjectsReferencing(after.Id))
         {
@@ -100,6 +103,10 @@ public static class CopiedDataReactions
                 context.Emit(new RefreshComplexFormComponentChange(component.Id));
         }
     }
+
+    /// <summary>nothing refreshes the copies of a deleted entity, so they can be stale when it comes back</summary>
+    private static bool IsRestored(IObjectWithId? before, IObjectWithId after) =>
+        before?.DeletedAt is not null && after.DeletedAt is null;
 
     /// <summary>
     /// Whether a change to a source entity can leave copies of it stale. A new entity has no copies yet. A delete is
