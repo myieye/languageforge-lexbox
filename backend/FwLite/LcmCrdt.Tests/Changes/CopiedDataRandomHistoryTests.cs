@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.FullTextSearch;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -16,7 +17,8 @@ namespace LcmCrdt.Tests.Changes;
 /// Random histories with everything a copy depends on: sources and holders are edited, deleted and created again,
 /// senses move, links come and go. Three devices write and rarely sync, two only read and sync at random moments, and a
 /// last one downloads everything at once. Every device must end with the same snapshots, a rebuild must change
-/// nothing, each table must hold what the snapshots say, and every copy must match its source.
+/// nothing, each table must hold what the snapshots say, the search table must be up to date, and every copy must match
+/// its source.
 /// </summary>
 /// <remarks>
 /// Set <c>COPIED_DATA_HISTORY_SEEDS</c> to <c>first-last</c> and <c>COPIED_DATA_HISTORY_STEPS</c> for a long run.
@@ -59,6 +61,8 @@ public class CopiedDataRandomHistoryTests
             List<Guid> variants = [];
             await writers[0].Fixture.DataModel.AddChanges(writers[0].ClientId,
             [
+                new CreateWritingSystemChange(EnglishWritingSystem(WritingSystemType.Vernacular), Ids(1)[0], 1),
+                new CreateWritingSystemChange(EnglishWritingSystem(WritingSystemType.Analysis), Ids(1)[0], 1),
                 .. domains.Select(CreateDomain),
                 .. publications.Select(id => new CreatePublicationChange(id, Name("publication"))),
                 .. types.Select(id => new CreateComplexFormType(id, Name("type"))),
@@ -85,6 +89,7 @@ public class CopiedDataRandomHistoryTests
                 if (random.Next(2) == 0) await writer.Fixture.DataModel.AddChanges(writer.ClientId, known);
                 else foreach (var change in known) await writer.Fixture.DataModel.AddChange(writer.ClientId, change);
 
+                if (random.Next(10) == 0) await RestoreEntry(writer, Pick(entries));
                 if (random.Next(6) == 0) await Sync(Pick(writers), Pick(writers));
                 if (random.Next(4) == 0) await Sync(Pick(readers), Pick(devices[..5]));
             }
@@ -99,11 +104,27 @@ public class CopiedDataRandomHistoryTests
                 var name = $"device {Array.IndexOf(devices, device)}";
                 Json(await State(device)).Should().Equal(Json(expected), name);
                 await AssertTablesMatchSnapshots(device, name);
+                var searchRecords = await SearchRecords(device);
                 await device.Fixture.DataModel.RegenerateSnapshots();
                 Json(await State(device)).Should().Equal(Json(expected), $"a rebuild gives the same on {name}");
                 await AssertTablesMatchSnapshots(device, $"{name} after a rebuild");
+                // the rebuild makes the whole search table again
+                searchRecords.Should().Equal(await SearchRecords(device), $"what is searched was up to date on {name}");
             }
             _ = lateDownload;
+
+            // clears the deletion, as restoring an entry does
+            static async Task RestoreEntry(Device device, Guid entryId)
+            {
+                var state = await State(device);
+                if (state.All(o => o.Id != entryId || o.DeletedAt is null)) return;
+                await device.Fixture.DataModel.AddChanges(device.ClientId,
+                [
+                    new JsonPatchChange<Entry>(entryId, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)),
+                    .. state.OfType<Sense>().Where(s => s.EntryId == entryId && s.DeletedAt is not null).Select(s =>
+                        new JsonPatchChange<Sense>(s.Id, new JsonPatchDocument<Sense>().Replace(e => e.DeletedAt, null).Replace(e => e.EntryId, entryId))),
+                ]);
+            }
 
             T Pick<T>(IReadOnlyList<T> items) => items[random.Next(items.Count)];
             MultiString Name(string name) => new() { ["en"] = $"{name} {random.Next(1000)}" };
@@ -134,13 +155,13 @@ public class CopiedDataRandomHistoryTests
                     random.Next(2) == 0 ? [] : [new VariantTypeRef { Id = Pick(variantTypes) }]);
             }
 
-            IChange RandomChange(int step) => random.Next(42) switch
+            IChange RandomChange(int step) => random.Next(45) switch
             {
-                34 or 35 or 36 or 37 => AddVariant(),
-                38 => variants.Count == 0 ? AddVariant() : new DeleteChange<Variant>(Pick(variants)),
-                39 => variants.Count == 0 ? AddVariant() : new AddVariantTypeChange(Pick(variants), Pick(variantTypes)),
-                40 => variants.Count == 0 ? AddVariant() : new RemoveVariantTypeChange(Pick(variants), Pick(variantTypes)),
-                41 => random.Next(2) == 0
+                37 or 38 or 39 or 40 => AddVariant(),
+                41 => variants.Count == 0 ? AddVariant() : new DeleteChange<Variant>(Pick(variants)),
+                42 => variants.Count == 0 ? AddVariant() : new AddVariantTypeChange(Pick(variants), Pick(variantTypes)),
+                43 => variants.Count == 0 ? AddVariant() : new RemoveVariantTypeChange(Pick(variants), Pick(variantTypes)),
+                44 => random.Next(2) == 0
                     ? new DeleteChange<VariantType>(Pick(variantTypes))
                     : new CreateVariantTypeChange(Pick(variantTypes), Name("variant type")),
                 0 or 1 or 2 or 3 => new MoveSenseToEntryChange(Pick(senses), Pick(entries), step),
@@ -173,6 +194,11 @@ public class CopiedDataRandomHistoryTests
                 32 => random.Next(2) == 0
                     ? new DeleteChange<Publication>(Pick(publications))
                     : new CreatePublicationChange(Pick(publications), Name("publication")),
+                33 => new JsonPatchChange<Sense>(Pick(senses), random.Next(2) == 0
+                    ? new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], $"gloss {step}")
+                    : new JsonPatchDocument<Sense>().Replace(s => s.Definition["en"], new RichString($"definition {step}", "en"))),
+                34 => new JsonPatchChange<Entry>(Pick(entries), new JsonPatchDocument<Entry>().Replace(e => e.CitationForm["en"], $"citation {step}")),
+                35 => new JsonPatchChange<Entry>(Pick(entries), new JsonPatchDocument<Entry>().Replace(e => e.MorphType, Pick([MorphTypeKind.Stem, MorphTypeKind.Suffix]))),
                 _ => random.Next(2) == 0
                     ? new DeleteChange<ComplexFormType>(Pick(types))
                     : new CreateComplexFormType(Pick(types), Name("type")),
@@ -182,6 +208,21 @@ public class CopiedDataRandomHistoryTests
         {
             foreach (var device in devices) await device.Fixture.DisposeAsync();
         }
+    }
+
+    private static WritingSystem EnglishWritingSystem(WritingSystemType type) => new()
+    {
+        Id = Guid.Empty, WsId = "en", Name = "English", Abbreviation = "en", Font = "Arial", Type = type
+    };
+
+    /// <summary>one line per search record; the order of an entry's senses in it isn't fixed</summary>
+    private static async Task<string[]> SearchRecords(Device device)
+    {
+        await using var dbContext = await device.Fixture.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var records = await dbContext.Set<EntrySearchRecord>().AsNoTracking().ToArrayAsync();
+        return [.. records.OrderBy(r => r.Id).Select(r => $"{r.Id} {r.Headword}|{r.LexemeForm}|{r.CitationForm}|{Sorted(r.Gloss)}|{Sorted(r.Definition)}")];
+
+        static string Sorted(string words) => string.Join(' ', words.Split(' ').Order());
     }
 
     private static void AssertCopiesMatchTheirSources(IObjectWithId[] state)
@@ -297,7 +338,7 @@ public class CopiedDataRandomHistoryTests
         {
             var node = JsonSerializer.SerializeToNode(entity)!.AsObject();
             // only kept in snapshots
-            node.Remove(nameof(ComplexFormComponent.AuthoredEntryId));
+            node.Remove(nameof(ComplexFormComponent.FollowedSenseFrom));
             return node.ToJsonString();
         }
     }
