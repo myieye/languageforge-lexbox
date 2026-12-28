@@ -71,6 +71,13 @@ public static class FwLiteSupport
         "LexEntryRef.ComplexEntryTypes",
         "LexEntryRef.ComponentLexemes",
 
+        $"{RawObject.VariantClass}.(created)",
+        $"{RawObject.VariantClass}.(deleted)",
+        $"{RawObject.VariantClass}.ComponentLexemes",
+        $"{RawObject.VariantClass}.HideMinorEntry",
+        $"{RawObject.VariantClass}.Summary",
+        $"{RawObject.VariantClass}.VariantEntryTypes",
+
         "PartOfSpeech.(created)",
         "PartOfSpeech.(deleted)",
         "PartOfSpeech.Name",
@@ -87,6 +94,7 @@ public static class FwLiteSupport
     ];
 
     private const string GrammaticalInfo = "Grammatical info. FwLite syncs only its part of speech, compared as LexSense.(part of speech).";
+    private const string ReversalIndexes = "Reversal indexes. FwLite only reads them, so nothing of it writes them.";
 
     private const string PossibilityField = "A field that all list items have";
 
@@ -100,7 +108,7 @@ public static class FwLiteSupport
         ["LexEntry.DialectLabels"] = "Entry field",
         ["LexEntry.DoNotShowMainEntryIn"] = "Entry field",
         ["LexEntry.DoNotUseForParsing"] = "Entry field",
-        ["LexEntry.EntryRefs"] = "Also lists variants, which FwLite doesn't sync. The complex forms in it are compared as objects.",
+        ["LexEntry.EntryRefs"] = "The complex forms and variants in it are compared as objects. FwLite doesn't sync their order.",
         ["LexEntry.Etymology"] = "Etymologies",
         ["LexEntry.ImportResidue"] = "Left over from an import",
         ["LexEntry.LiftResidue"] = "Left over from a LIFT import",
@@ -141,9 +149,9 @@ public static class FwLiteSupport
         ["LexExampleSentence.LiftResidue"] = "Left over from a LIFT import",
 
         ["LexSense.ExtendedNote"] = "Extended notes",
-        ["LexSense.ReversalEntries"] = "Reversal indexes",
+        ["LexSense.ReversalEntries"] = ReversalIndexes,
 
-        ["LexDb.ReversalIndexes"] = "Reversal indexes",
+        ["LexDb.ReversalIndexes"] = ReversalIndexes,
         ["LangProject.AnalysisWss"] = "Includes hidden writing systems, which FwLite doesn't sync",
         ["LangProject.TranslatedScripture"] = "Scripture",
         ["LangProject.VernWss"] = "Includes hidden writing systems, which FwLite doesn't sync",
@@ -199,7 +207,7 @@ public static class FwLiteSupport
         [RawProject.OtherFileClass] = "Files that only FLEx writes",
         [RawObject.OtherAllomorphClass] = "Allomorphs",
         [RawObject.OtherTranslationClass] = "Scripture",
-        [RawObject.VariantClass] = "Variants",
+        [RawObject.VariantClass] = "The fields that FwLite doesn't show for a variant",
         ["MoStemMsa"] = GrammaticalInfo,
         ["MoInflAffMsa"] = GrammaticalInfo,
         ["MoDerivAffMsa"] = GrammaticalInfo,
@@ -213,8 +221,8 @@ public static class FwLiteSupport
         ["LexExtendedNote"] = "Extended notes",
         ["LexReference"] = "Lexical relations",
         ["LexRefType"] = "Lexical relations",
-        ["ReversalIndex"] = "Reversal indexes",
-        ["ReversalIndexEntry"] = "Reversal indexes",
+        ["ReversalIndex"] = ReversalIndexes,
+        ["ReversalIndexEntry"] = ReversalIndexes,
         ["CmPossibility"] = "Items of many lists. Publications have a class of their own here.",
         ["CmPossibilityList"] = "The lists themselves",
         ["CmCustomItem"] = "Items of custom lists",

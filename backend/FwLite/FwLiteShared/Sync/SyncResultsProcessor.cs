@@ -130,9 +130,7 @@ public class SyncResultsProcessor(
             {
                 case MoveSenseToEntryChange move:
                     yield return (await dataModel.GetBeforeCommit<Sense>(commit.Id, move.EntityId))?.EntryId;
-                    // The links to it went along, without a change of their own
-                    await foreach (var component in dataModel.QueryLatest<ComplexFormComponent>(q => q.Where(c => c.ComponentSenseId == move.EntityId)))
-                        yield return component.ComplexFormEntryId;
+                    // Its variants show its entry, but aren't changed themselves
                     await foreach (var variant in dataModel.QueryLatest<Variant>(q => q.Where(v => v.MainSenseId == move.EntityId)))
                         yield return variant.VariantEntryId;
                     break;
@@ -163,7 +161,7 @@ public class SyncResultsProcessor(
                 break;
             case Variant variant:
                 yield return variant.VariantEntryId;
-                yield return variant.MainEntryId;
+                yield return variant.LinkedEntryId ?? (await dataModel.GetLatest<Sense>(variant.MainSenseId!.Value))?.EntryId;
                 break;
             default:
                 break;

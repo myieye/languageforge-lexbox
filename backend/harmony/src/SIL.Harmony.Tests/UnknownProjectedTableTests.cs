@@ -7,7 +7,6 @@ using SIL.Harmony.Entities;
 using SIL.Harmony.Resource;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
-using SIL.Harmony.Tests.DynamicChanges;
 
 namespace SIL.Harmony.Tests;
 
@@ -37,11 +36,7 @@ public class UnknownProjectedTableTests() : DataModelTestBase(configure: NewApp)
 
     private static void OldApp(IServiceCollection services)
     {
-        services.Configure<HarmonyConfig>(config =>
-        {
-            config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
-            config.SampleAtVersionZero();
-        });
+        services.Configure<HarmonyConfig>(config => config.UnknownChangeHandling = UnknownChangeHandling.Fallback);
     }
 
     private static void NewApp(IServiceCollection services)
@@ -51,7 +46,7 @@ public class UnknownProjectedTableTests() : DataModelTestBase(configure: NewApp)
         {
             config.ObjectTypeListBuilder.DefaultAdapter().Add<WordLink>(builder =>
                 builder.HasOne<Word>().WithMany().HasForeignKey(l => l.WordId).OnDelete(DeleteBehavior.NoAction));
-            config.SampleAtVersionZero().Add(1, "Word links", v => v.Change<NewWordLinkChange>());
+            config.ModelVersionBuilder.Add(1, "Word links", v => v.Change<NewWordLinkChange>());
         });
     }
 

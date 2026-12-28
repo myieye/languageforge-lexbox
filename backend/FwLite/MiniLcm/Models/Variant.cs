@@ -45,9 +45,19 @@ public record Variant : IObjectWithId<Variant>
     public DateTimeOffset? DeletedAt { get; set; }
     public virtual required Guid VariantEntryId { get; set; }
     public string? VariantHeadword { get; set; }
-    /// <summary>For a link to a sense, always the entry the sense is in: the link goes with it when it moves</summary>
+    /// <summary>For a link to a sense, the CRDT doesn't store this: it is read from the sense, and empty on a stored object</summary>
     public virtual required Guid MainEntryId { get; set; }
     public virtual Guid? MainSenseId { get; set; }
+    /// <summary>What the CRDT stores of <see cref="MainEntryId"/>: nothing beside a sense</summary>
+    [MiniLcmInternal]
+    public Guid? LinkedEntryId
+    {
+        get => MainSenseId is null ? MainEntryId : null;
+        set
+        {
+            if (value is { } entryId) MainEntryId = entryId;
+        }
+    }
     public string? MainHeadword { get; set; }
     /// <summary>A set: the order means nothing here. FieldWorks has an order, which the sync neither reads nor changes</summary>
     public virtual List<VariantTypeRef> Types { get; set; } = [];
@@ -64,15 +74,14 @@ public record Variant : IObjectWithId<Variant>
         return
         [
             VariantEntryId,
-            MainEntryId,
-            ..(ReadOnlySpan<Guid>)(MainSenseId is { } senseId ? [senseId] : []),
+            MainSenseId ?? MainEntryId,
             ..Types.Select(t => t.Id)
         ];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
-        if (VariantEntryId == id || MainEntryId == id || MainSenseId == id)
+        if (VariantEntryId == id || (MainSenseId ?? MainEntryId) == id)
             DeletedAt = time;
         else
             Types = [..Types.Where(t => t.Id != id)];

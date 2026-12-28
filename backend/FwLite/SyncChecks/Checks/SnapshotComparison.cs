@@ -23,6 +23,8 @@ public static class SnapshotComparison
         [(typeof(WritingSystem), nameof(WritingSystem.Order))] = OrderReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.Id))] = IdReason,
         [(typeof(ComplexFormComponent), nameof(ComplexFormComponent.MaybeId))] = IdReason,
+        [(typeof(Variant), nameof(Variant.Id))] = IdReason,
+        [(typeof(Variant), nameof(Variant.MaybeId))] = IdReason,
         [(typeof(WritingSystem), nameof(WritingSystem.Id))] = IdReason,
         [(typeof(WritingSystem), nameof(WritingSystem.MaybeId))] = IdReason,
     };
@@ -30,8 +32,16 @@ public static class SnapshotComparison
     private const string OrderReason = "Only the order it results in matters, and lists are compared in order";
     private const string IdReason = "FLEx has no id for it, so each FwLite project makes up its own";
 
-    /// <summary>FLEx stores the publications an entry is not in, as a collection without an order.</summary>
-    private const string UnorderedList = $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.PublishIn)}";
+    /// <summary>
+    /// FLEx stores the publications an entry is not in, as a collection without an order.
+    /// It keeps an order of a variant link's types, but FwLite takes them as a set.
+    /// </summary>
+    private static readonly string[] UnorderedLists =
+    [
+        $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.PublishIn)}",
+        $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.VariantOf)}.{nameof(Variant.Types)}",
+        $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.Variants)}.{nameof(Variant.Types)}",
+    ];
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -41,7 +51,34 @@ public static class SnapshotComparison
     public static IReadOnlyList<Finding> Compare(FindingKind kind, ProjectSnapshot expected, ProjectSnapshot actual)
     {
         var members = typeof(ProjectSnapshot).GetProperties(BindingFlags.Public | BindingFlags.Instance);
-        return Compare(kind, members.Select(m => (m.Name, ToJson(m.GetValue(expected)), ToJson(m.GetValue(actual)))), allowNewProperties: false);
+        var (x, y) = (ToComparable(expected), ToComparable(actual));
+        return Compare(kind, members.Select(m => (m.Name, x[m.Name], y[m.Name])), allowNewProperties: false);
+
+        Dictionary<string, JsonNode?> ToComparable(ProjectSnapshot snapshot)
+        {
+            var json = members.ToDictionary(m => m.Name, m => ToJson(m.GetValue(snapshot)));
+            LeaveOutCopiedDescriptions(json);
+            return json;
+        }
+    }
+
+    /// <summary>
+    /// A sense only refers to a semantic domain, so it holds no description. Older versions copied it onto the sense, and those copies stay.
+    /// Only an exact copy of what the domain itself has is left out. Any other description on a sense still counts.
+    /// </summary>
+    private static void LeaveOutCopiedDescriptions(Dictionary<string, JsonNode?> snapshot)
+    {
+        const string description = nameof(SemanticDomain.Description);
+        var descriptions = Objects(snapshot[nameof(ProjectSnapshot.SemanticDomains)])
+            .DistinctBy(domain => domain["Id"]!.ToString()).ToDictionary(domain => domain["Id"]!.ToString(), domain => domain[description]);
+        var held = Objects(snapshot[nameof(ProjectSnapshot.Entries)])
+            .SelectMany(entry => Objects(entry[nameof(Entry.Senses)])).SelectMany(sense => Objects(sense[nameof(Sense.SemanticDomains)]));
+        foreach (var domain in held)
+        {
+            if (descriptions.TryGetValue(domain["Id"]!.ToString(), out var own) && JsonNode.DeepEquals(own, domain[description])) domain[description] = new JsonObject();
+        }
+
+        static IEnumerable<JsonObject> Objects(JsonNode? list) => (list as JsonArray)?.OfType<JsonObject>() ?? [];
     }
 
     /// <summary>
@@ -88,7 +125,7 @@ public static class SnapshotComparison
             differences.AddRange(yIds.Keys.Except(xIds.Keys).Select(_ => $"{path} (extra)"));
             var shared = xIds.Keys.Intersect(yIds.Keys).ToArray();
             // The lists directly in the snapshot have no order of their own: each side sorts them its own way
-            if (path.Contains('.') && path != UnorderedList && !shared.SequenceEqual(yIds.Keys.Where(xIds.ContainsKey))) differences.Add($"{path} (order)");
+            if (path.Contains('.') && !UnorderedLists.Contains(path) && !shared.SequenceEqual(yIds.Keys.Where(xIds.ContainsKey))) differences.Add($"{path} (order)");
             foreach (var id in shared) CompareValues(path, xIds[id], yIds[id]);
         }
     }

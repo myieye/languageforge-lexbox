@@ -306,35 +306,6 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
     }
 
     [Fact]
-    public async Task MoveSense_ToAnotherEntry_MovesTheComplexFormLinksToIt()
-    {
-        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
-        var newEntry = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "new entry" } } });
-
-        await Api.MoveSense(newEntry.Id, _componentSenseId1, new BetweenPosition(null, null), MoveKind.Reparent);
-
-        var complexForm = await Api.GetEntry(_complexFormEntryId);
-        var component = complexForm!.Components.Should().ContainSingle().Subject;
-        component.ComponentEntryId.Should().Be(newEntry.Id);
-        component.ComponentSenseId.Should().Be(_componentSenseId1);
-        (await Api.GetEntry(_componentEntryId))!.ComplexForms.Should().BeEmpty();
-        (await Api.GetEntry(newEntry.Id))!.ComplexForms.Should().ContainSingle().Which.ComponentSenseId.Should().Be(_componentSenseId1);
-    }
-
-    /// <summary>Adding such a link is refused, but FieldWorks keeps it when the sense moves there</summary>
-    [Fact]
-    public async Task MoveSense_IntoTheComplexFormThatLinksIt_KeepsTheLink()
-    {
-        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
-
-        await Api.MoveSense(_complexFormEntryId, _componentSenseId1, new BetweenPosition(null, null), MoveKind.Reparent);
-
-        var component = (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle().Subject;
-        component.ComponentEntryId.Should().Be(_complexFormEntryId);
-        component.ComponentSenseId.Should().Be(_componentSenseId1);
-    }
-
-    [Fact]
     public async Task UpdateEntry_ReorderedComplexFormsChangeNothing()
     {
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));

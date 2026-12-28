@@ -17,7 +17,5 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="MiniLcm.Tests" />
-    <InternalsVisibleTo Include="LcmCrdt" />
-    <InternalsVisibleTo Include="LcmCrdt.Tests" />
   </ItemGroup>
 </Project>

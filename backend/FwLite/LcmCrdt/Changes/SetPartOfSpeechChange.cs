@@ -1,4 +1,3 @@
-using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -18,8 +17,8 @@ public class SetPartOfSpeechChange(Guid entityId, Guid? partOfSpeechId) : EditCh
             return;
         }
 
-        var partOfSpeech = await context.GetLiveCopy<PartOfSpeech>(PartOfSpeechId.Value);
-        if (partOfSpeech is null)
+        var partOfSpeech = await context.GetCurrent<PartOfSpeech>(PartOfSpeechId.Value);
+        if (partOfSpeech is null or { DeletedAt: not null })
         {
             entity.PartOfSpeechId = null;
             entity.PartOfSpeech = null;

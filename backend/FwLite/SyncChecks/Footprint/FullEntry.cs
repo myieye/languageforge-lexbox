@@ -30,6 +30,8 @@ public class FullEntry(RawProject files)
         var picture = (await api.GetEntry(files.Entry("pictures with gaps").Guid))!.Senses[0].Pictures[1].MediaUri;
         var partOfSpeech = await api.GetPartsOfSpeech().FirstAsync();
         var domains = await api.GetSemanticDomains().Take(2).ToArrayAsync();
+        var variantTypes = await api.GetVariantTypes().Take(2).ToArrayAsync();
+        var linked = files.PlainEntries().Take(ListLength + 2).ToArray();
         var entry = new Entry
         {
             Id = Id,
@@ -39,11 +41,24 @@ public class FullEntry(RawProject files)
             Note = RichTexts(_analysis, "note"),
             PublishIn = await api.GetPublications().ToListAsync(),
             ComplexFormTypes = await api.GetComplexFormTypes().Take(2).ToListAsync(),
-            Components = [.. files.PlainEntries().Take(ListLength).Select(e => new ComplexFormComponent { Id = Guid.NewGuid(), ComplexFormEntryId = Id, ComponentEntryId = e.Guid })],
+            Components = [.. linked[..ListLength].Select(e => new ComplexFormComponent { Id = Guid.NewGuid(), ComplexFormEntryId = Id, ComponentEntryId = e.Guid })],
             Senses = [.. Enumerable.Range(0, ListLength).Select(CreateSense)],
+            VariantOf = [.. linked[..2].Select(e => CreateLink(Id, e.Guid))],
+            // not the ones above: that would be a loop
+            Variants = [.. linked[ListLength..].Select(e => CreateLink(e.Guid, Id))],
         };
         AssertNothingIsEmpty(entry);
         return entry;
+
+        Variant CreateLink(Guid variantId, Guid mainId) => new()
+        {
+            Id = Guid.NewGuid(),
+            VariantEntryId = variantId,
+            MainEntryId = mainId,
+            Types = [.. variantTypes.Select(t => t.ToRef())],
+            HideMinorEntry = true,
+            Comment = RichTexts(_analysis, "comment"),
+        };
 
         Sense CreateSense(int number) => new()
         {
@@ -78,7 +93,9 @@ public class FullEntry(RawProject files)
     };
 
     private static readonly HashSet<string> MayBeEmpty =
-        ["DeletedAt", "Order", "HomographNumber", "MorphType", "ComplexForms", "SenseId", "MaybeId", "ComponentSenseId", "ComplexFormHeadword", "ComponentHeadword"];
+        ["DeletedAt", "Order", "HomographNumber", "MorphType", "ComplexForms", "SenseId", "MaybeId", "ComponentSenseId", "ComplexFormHeadword", "ComponentHeadword",
+            "MainSenseId", "MainHeadword", "VariantHeadword",
+            "LinkedEntryId"];
 
     /// <summary>Makes a property that is new in FwLite fail here, until this entry has something in it too.</summary>
     private static void AssertNothingIsEmpty(Entry entry)
@@ -94,13 +111,15 @@ public class FullEntry(RawProject files)
     private static IEnumerable<object> Items(Entry entry) =>
     [
         entry,
+        .. entry.VariantOf,
+        .. entry.Variants,
         .. entry.Senses,
         .. entry.Senses.SelectMany(s => s.Pictures),
         .. entry.Senses.SelectMany(s => s.ExampleSentences),
         .. entry.Senses.SelectMany(s => s.ExampleSentences).SelectMany(e => e.Translations),
     ];
 
-    private static IEnumerable<(object Item, PropertyInfo Property)> TextsOf(Entry entry) =>
+    internal static IEnumerable<(object Item, PropertyInfo Property)> TextsOf(Entry entry) =>
         Items(entry).SelectMany(i => i.GetType().GetProperties().Where(p => p.CanWrite).Select(p => (i, p)));
 
     /// <summary>In every text, changes one writing system and adds others.</summary>
@@ -186,9 +205,10 @@ public class FullEntry(RawProject files)
     private void ForEachText(ProjectEditor flex, Action<string[], Func<string, ITsString>, Action<string, ITsString?>, string> edit, string? reference)
     {
         var entry = flex.Get<ILexEntry>($"{Id}");
-        foreach (var obj in entry.AllOwnedObjects.Prepend(entry))
+        foreach (var obj in entry.AllOwnedObjects.Prepend(entry).Concat(entry.VariantFormEntryBackRefs))
         {
-            foreach (var name in FwLiteSupport.SupportedSubjects.Select(s => s.Split('.')).Where(s => s[0] == obj.ClassName && !s[1].StartsWith('(')).Select(s => s[1]))
+            var className = obj is ILexEntryRef { RefType: LexEntryRefTags.krtVariant } ? RawObject.VariantClass : obj.ClassName;
+            foreach (var name in FwLiteSupport.SupportedSubjects.Select(s => s.Split('.')).Where(s => s[0] == className && !s[1].StartsWith('(')).Select(s => s[1]))
             {
                 var property = flex.Property(obj, name);
                 if (flex.TypeOf(property) == CellarPropertyType.String)

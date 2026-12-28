@@ -136,11 +136,11 @@ public class MiniLcmRepository(
 
     public async Task<ComplexFormComponent?> FindComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        var components = ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId);
-        // A sense is enough to find the link: the caller can still have it under the entry the sense was in before
-        return complexFormComponent.ComponentSenseId is { } senseId
-            ? await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == senseId)
-            : await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == null && c.ComponentEntryId == complexFormComponent.ComponentEntryId);
+        return await AsyncExtensions.SingleOrDefaultAsync(ComplexFormComponents,
+            c =>
+            c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId
+            && c.ComponentEntryId == complexFormComponent.ComponentEntryId
+            && c.ComponentSenseId == complexFormComponent.ComponentSenseId);
     }
 
     public async Task<ComplexFormComponent> FindComplexFormComponent(Guid objectId)
@@ -151,10 +151,9 @@ public class MiniLcmRepository(
 
     public async Task<Variant?> FindVariant(Variant variant)
     {
-        var variants = Variants.Where(v => v.VariantEntryId == variant.VariantEntryId);
-        return variant.MainSenseId is { } senseId
-            ? await AsyncExtensions.SingleOrDefaultAsync(variants, v => v.MainSenseId == senseId)
-            : await AsyncExtensions.SingleOrDefaultAsync(variants, v => v.MainSenseId == null && v.MainEntryId == variant.MainEntryId);
+        // A sense is enough to find the link: it may have moved to another entry since
+        return await AsyncExtensions.SingleOrDefaultAsync(Variants, v => v.VariantEntryId == variant.VariantEntryId
+            && v.LinkedEntryId == variant.LinkedEntryId && v.MainSenseId == variant.MainSenseId);
     }
 
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
@@ -333,10 +332,12 @@ public class MiniLcmRepository(
             .Where(c => ids.Contains(c.ComplexFormEntryId)))).ToLookup(c => c.ComplexFormEntryId);
         var complexForms = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComponentEntryId)))).ToLookup(c => c.ComponentEntryId);
-        var variantOf = (await AsyncExtensions.ToListAsync(Variants.ToLinqToDB()
+        var variantOf = (await AsyncExtensions.ToListAsync(Variants
             .Where(v => ids.Contains(v.VariantEntryId)))).ToLookup(v => v.VariantEntryId);
-        var variants = (await AsyncExtensions.ToListAsync(Variants.ToLinqToDB()
-            .Where(v => ids.Contains(v.MainEntryId)))).ToLookup(v => v.MainEntryId);
+        //two queries, so each uses an index
+        var variants = (await AsyncExtensions.ToListAsync(Variants.Where(v => ids.Contains(v.LinkedEntryId!.Value))))
+            .Concat(await AsyncExtensions.ToListAsync(Variants.Where(v => ids.Contains(EntryQueryHelpers.QueryMainSense(v)!.EntryId))))
+            .ToLookup(v => v.MainEntryId);
         foreach (var entry in entries)
         {
             entry.Senses = [..senses[entry.Id]];

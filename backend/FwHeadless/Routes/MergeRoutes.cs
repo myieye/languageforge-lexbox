@@ -124,14 +124,13 @@ public static class MergeRoutes
     }
 
 
-    internal static async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateProjectSnapshot(
+    static async Task<Results<Ok, NotFound<string>>> RegenerateProjectSnapshot(
         Guid projectId,
         CurrentProjectService projectContext,
         IProjectLookupService projectLookupService,
         ProjectSnapshotService projectSnapshotService,
         SnapshotAtCommitService snapshotAtCommitService,
         IOptions<FwHeadlessConfig> config,
-        IServiceProvider services,
         // required: the snapshot is the merge base, so it must come from a fixed commit, not the live CRDT copy,
         // which harmony syncs and lexicon API writes change at any time
         Guid commitId,
@@ -152,13 +151,6 @@ public static class MergeRoutes
 
             activity?.SetStatus(ActivityStatusCode.Error, "Project not found");
             return TypedResults.NotFound("Project not found");
-        }
-
-        // the next merge would take what the snapshot lacks for something that FieldWorks added
-        if (await services.GetRequiredService<DataModel>().FindSkippedChange() is { } skippedChange)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error, "FwHeadless is older than an app");
-            return TypedResults.Problem(new ServerNeedsUpdateException(skippedChange).Message, statusCode: StatusCodes.Status409Conflict);
         }
 
         var fwDataProject = config.Value.GetFwDataProject(projectId);

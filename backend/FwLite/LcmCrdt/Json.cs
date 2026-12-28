@@ -264,6 +264,16 @@ public static class Json
         return options;
     }
 
+    /// <summary>The entry of a sense isn't stored on the link, so nothing can go out of date</summary>
+    internal static void StoredVariantModifier(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Type != typeof(Variant)) return;
+        // Only not written: the same options read project snapshots, which have it
+        var mainEntryId = typeInfo.Properties.Single(p => p.Name == nameof(Variant.MainEntryId));
+        mainEntryId.ShouldSerialize = (_, _) => false;
+        mainEntryId.IsRequired = false;
+    }
+
     internal static void ExampleSentenceTranslationModifier(JsonTypeInfo typeInfo)
     {
         if (typeInfo.Type == typeof(ExampleSentence))

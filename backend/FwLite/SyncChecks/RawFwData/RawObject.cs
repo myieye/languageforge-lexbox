@@ -33,7 +33,7 @@ public record RawObject(
     public static RawObject Read(XElement element)
     {
         var className = element.Attribute("class")!.Value;
-        // FwLite syncs complex forms but not variants, and FLEx uses the same class for both
+        // FLEx uses the same class for complex forms and variants, but FwLite syncs other fields of each
         if (className == "LexEntryRef" && element.Element("RefType")?.Attribute("val")?.Value == "0") className = VariantClass;
         var parts = new Dictionary<PropertyPart, XElement>();
         var ownedObjects = new Dictionary<string, string[]>();

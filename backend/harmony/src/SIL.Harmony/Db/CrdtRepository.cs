@@ -194,17 +194,9 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return new DbSnapshotView(_dbContext, null, index);
     }
 
-    /// <returns>
-    /// by entity id, the first snapshot of each entity created after the commit, which therefore has no snapshot left.
-    /// Empty without projected tables, whose stale rows are all it is for
-    /// </returns>
-    public async Task<Dictionary<Guid, ObjectSnapshot>> DeleteSnapshotsAfter(Commit commit)
+    public async Task DeleteSnapshotsAfter(Commit commit)
     {
-        var rewoundRoots = ProjectsTables
-            ? await SnapshotsAfter(commit).AsNoTracking().Where(s => s.IsRoot).Include(s => s.Commit).ToDictionaryAsync(s => s.EntityId)
-            : [];
         await SnapshotsAfter(commit).ExecuteDeleteAsync();
-        return rewoundRoots;
     }
 
     private IQueryable<ObjectSnapshot> SnapshotsAfter(Commit commit)
@@ -445,11 +437,11 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// <summary>
     /// Saves the snapshots and, with them, which commits a later replay can resume from.
     /// </summary>
-    /// <param name="staleRows">projected rows to rewrite or remove besides those of <paramref name="snapshots"/></param>
+    /// <param name="restoredSnapshots">already saved snapshots that are current again, so their projected rows have to go back to them</param>
     /// <param name="preBatchSnapshots">becomes <see cref="ProjectedEntityChange.Previous"/>; null leaves it null</param>
     public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
         IReadOnlyList<CheckpointFlag> checkpointFlags,
-        IReadOnlyCollection<ProjectedWrite>? staleRows = null,
+        IReadOnlyCollection<ObjectSnapshot>? restoredSnapshots = null,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
     {
         SetCheckpointFlags(checkpointFlags);
@@ -458,8 +450,8 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
-            staleRows,
-            notify ? writes => NotifyProjectedChanges(writes, preBatchSnapshots, _interceptors) : null);
+            restoredSnapshots,
+            notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots, _interceptors) : null);
     }
 
     /// <summary>the commits are tracked, so the flags ride along on the next save</summary>
@@ -488,7 +480,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// </param>
     public async Task ProjectCurrentSnapshots(IReadOnlyList<Guid> entityIds)
     {
-        if (!ProjectsTables) return;
+        if (!_crdtConfig.Value.EnableProjectedTables) return;
         var rebuiltInterceptors = _interceptors.OfType<IProjectedTablesRebuiltInterceptor>().ToArray();
         var batchInterceptors = _interceptors.Where(i => i is not IProjectedTablesRebuiltInterceptor).ToArray();
         List<ObjectSnapshot>? notified = batchInterceptors.Length > 0 || HasProjectedEntitiesChangedHandler ? [] : null;
@@ -505,8 +497,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         await _fastProjection.RefillAsync(_dbContext, current);
         foreach (var interceptor in rebuiltInterceptors)
             await interceptor.OnProjectedTablesRebuilt(_dbContext);
-        if (notified is { Count: > 0 }) await NotifyProjectedChanges(
-            [.. notified.Select(s => new ProjectedWrite(s, IsDelete: s.EntityIsDeleted))], preBatchSnapshots: null, batchInterceptors);
+        if (notified is { Count: > 0 }) await NotifyProjectedChanges(notified, preBatchSnapshots: null, batchInterceptors);
     }
 
     private async IAsyncEnumerable<ObjectSnapshot> CurrentSnapshotsInOrder(IReadOnlyList<Guid> entityIds)
@@ -532,12 +523,12 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         _crdtConfig.Value.OnProjectedEntitiesChanged,
         HarmonyConfig.DefaultOnProjectedEntitiesChanged);
 
-    private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ProjectedWrite> writes,
+    private async ValueTask NotifyProjectedChanges(IReadOnlyCollection<ObjectSnapshot> latest,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots,
         IReadOnlyList<IProjectedEntityInterceptor> interceptors)
     {
-        var changes = new List<ProjectedEntityChange>(writes.Count);
-        foreach (var (snapshot, isDelete) in writes)
+        var changes = new List<ProjectedEntityChange>(latest.Count);
+        foreach (var snapshot in latest)
         {
             var entity = snapshot.Entity.DbObject;
             changes.Add(new ProjectedEntityChange
@@ -545,7 +536,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
                 Entity = entity,
                 EntityId = snapshot.EntityId,
                 ClrType = entity.GetType(),
-                Kind = isDelete ? ProjectedChangeKind.Delete : ProjectedChangeKind.Upsert,
+                Kind = snapshot.EntityIsDeleted ? ProjectedChangeKind.Delete : ProjectedChangeKind.Upsert,
                 Snapshot = snapshot,
                 Previous = preBatchSnapshots?.GetValueOrDefault(snapshot.EntityId) is { EntityIsDeleted: false } previous
                     && previous.Entity.DbObject.GetType() == entity.GetType()
@@ -625,54 +616,6 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         if (commitIds is not [var commitId]) return null;
         return await Commits.SingleAsync(c => c.Id == commitId);
     }
-
-    /// <summary>
-    /// The oldest commit with a change that a newer model version authored, or whose <c>$type</c> isn't registered.
-    /// Only those can be skipped. Reads every change, SQLite only.
-    /// </summary>
-    public async Task<Commit?> FindOldestCommitThatMayBeSkipped(HarmonyConfig config)
-    {
-        if (!_dbContext.Database.IsSqlite())
-            throw new NotSupportedException(
-                $"Querying changes by type is only supported on SQLite, not {_dbContext.Database.ProviderName}");
-        var typeDiscriminatorPath = $"$.\"{CrdtConstants.ChangeDiscriminatorProperty}\"";
-        var knownTypesJson = JsonSerializer.Serialize(config.ChangeTypes.Select(ct => ct.Discriminator));
-        var commitIds = await _dbContext.Database.SqlQuery<Guid>($"""
-            SELECT c.Id AS Value FROM Commits c
-            WHERE c.Id IN (
-                SELECT ce.CommitId FROM ChangeEntities ce
-                WHERE ce.AuthoredModelVersion > {config.CurrentModelVersion}
-                   OR json_extract(ce.Change, {typeDiscriminatorPath}) NOT IN (SELECT value FROM json_each({knownTypesJson}))
-            )
-            ORDER BY c.DateTime, c.Counter, c.Id
-            LIMIT 1
-            """).ToListAsync();
-        if (commitIds is not [var commitId]) return null;
-        return await Commits.SingleAsync(c => c.Id == commitId);
-    }
-
-    private const string OldestSkippedCommitKey = "harmony:oldestSkippedCommit";
-
-    /// <summary>
-    /// Remembers the oldest commit with a change that this version left out of the snapshots, so that the next version
-    /// replays from there, whether or not it lists the change's type.
-    /// </summary>
-    public async Task RememberSkipped(SkippedChange? skipped)
-    {
-        if (skipped is null) return;
-        var commit = await Commits.AsNoTracking().SingleAsync(c => c.Id == skipped.CommitId);
-        if (await FindOldestSkippedCommit() is { } oldest && oldest <= commit) return;
-        await SetLocalState(OldestSkippedCommitKey, commit.Id);
-    }
-
-    /// <summary>The commit of <see cref="RememberSkipped"/>. It can have been applied since.</summary>
-    public async Task<Commit?> FindOldestSkippedCommit()
-    {
-        var commitId = await GetLocalState<Guid?>(OldestSkippedCommitKey);
-        return commitId is null ? null : await Commits.AsNoTracking().SingleOrDefaultAsync(c => c.Id == commitId);
-    }
-
-    public Task ForgetSkipped() => RemoveLocalState(OldestSkippedCommitKey);
 
     /// <inheritdoc cref="AddCommits"/>
     public Task<ReplayWindow> AddCommit(Commit commit) => AddCommits([commit]);

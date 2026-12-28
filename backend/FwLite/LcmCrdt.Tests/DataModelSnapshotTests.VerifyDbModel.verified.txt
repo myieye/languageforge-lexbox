@@ -466,7 +466,7 @@
           Relational:ColumnType: jsonb
       DeletedAt (DateTimeOffset?)
       HideMinorEntry (bool) Required
-      MainEntryId (Guid) Required FK Index
+      LinkedEntryId (no field, Guid?) FK Index
       MainHeadword (string)
       MainSenseId (Guid?) FK Index
       SnapshotId (no field, Guid?) Shadow FK Index
@@ -478,12 +478,12 @@
     Keys: 
       Id PK
     Foreign keys: 
-      Variant {'MainEntryId'} -> Entry {'Id'} Required ToDependent: Variants
+      Variant {'LinkedEntryId'} -> Entry {'Id'} ToDependent: Variants
       Variant {'MainSenseId'} -> Sense {'Id'}
       Variant {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
       Variant {'VariantEntryId'} -> Entry {'Id'} Required ToDependent: VariantOf
     Indexes: 
-      MainEntryId
+      LinkedEntryId
       MainSenseId
       SnapshotId Unique
       VariantEntryId

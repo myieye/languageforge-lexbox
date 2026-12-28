@@ -52,14 +52,14 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ALinkFromAnOldApp_FollowsItsSense()
+    public async Task ALinkFromAnOldApp_KeepsItsEntry()
     {
         var complexForm = await CreateEntry("complex form");
         var named = await CreateEntry("named");
         var owner = await CreateEntry("owner of the sense");
         await AddLink(complexForm, named, owner.Senses[0].Id);
 
-        (await VisibleLinksWhenWrittenByOldApp()).Should().Equal((complexForm.Id, owner.Id, owner.Senses[0].Id));
+        (await VisibleLinksWhenWrittenByOldApp()).Should().Equal((complexForm.Id, named.Id, owner.Senses[0].Id));
     }
 
     [Fact]
@@ -90,12 +90,12 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
     /// <summary>
     /// A new app adds a link while its sense moves. An old FwHeadless sees it under the old entry and replaces it, in one order or the other.
-    /// The one it adds takes the place of the one that followed, so it doesn't matter which change comes first.
+    /// Adding first loses the link, so FwHeadless has to be updated before the apps.
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ANewLinkThatAnOldAppReplaces_IsKeptOnce(bool addFirst)
+    public async Task ANewLinkThatAnOldAppReplaces_IsLostWhenTheNewOneIsAddedFirst(bool addFirst)
     {
         var complexForm = await CreateEntry("complex form");
         var oldOwner = await CreateEntry("old owner");
@@ -107,7 +107,8 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteChange<ComplexFormComponent>(link));
         if (!addFirst) await AddLink(complexForm, newOwner, senseId);
 
-        (await VisibleLinksWhenWrittenByOldApp(exceptEntity: link)).Should().Equal((complexForm.Id, newOwner.Id, senseId));
+        (await VisibleLinksWhenWrittenByOldApp(exceptEntity: link)).Should().BeEquivalentTo(
+            addFirst ? [] : new[] { (complexForm.Id, newOwner.Id, (Guid?)senseId) });
     }
 
     [Theory]
@@ -147,7 +148,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
         result.StoredVersion.Should().Be(version);
-        result.FullRegeneration.Should().BeTrue();
+        result.FullRegeneration.Should().Be(version < OldRulesVersion);
         (await ComponentEntries(other)).Should().BeEquivalentTo([a.Id, b.Id, c.Id]);
         (await ComponentEntries(c)).Should().Equal(a.Id);
         var upgraded = await Snapshots();
@@ -198,7 +199,8 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted before"].Id),
             new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted after"].Id),
             new AddVariantChange(Guid.NewGuid(), entries["x"].Id, entries["y"].Id),
-            new MoveSenseToEntryChange(entries["y"].Senses[0].Id, entries["moved to"].Id, 1));
+            new MoveSenseToEntryChange(entries["y"].Senses[0].Id, entries["moved to"].Id, 1),
+            new MoveComponentWithSenseChange(component));
         // An old app doesn't know that these change variants, or that the component closes a loop with one
         var closesLoop = Guid.NewGuid();
         await Apply(new DeleteChange<Entry>(entries["deleted after"].Id));
@@ -214,7 +216,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
         result.StoredVersion.Should().Be(version);
-        result.FullRegeneration.Should().BeTrue();
+        result.FullRegeneration.Should().Be(version < OldRulesVersion);
         (await ComponentEntries(main)).Should().BeEquivalentTo([entries["x"].Id, entries["moved to"].Id]);
         var links = await _fixture.DbContext.Variants.ToLinqToDB().ToArrayAsyncLinqToDB();
         links.Select(v => v.Key()).Should().BeEquivalentTo([
@@ -258,7 +260,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
         (await OlderApp.StoreChanges(_fixture, version)).Should().BeEquivalentTo(
             "CreateVariantTypeChange", "jsonPatch:VariantType", "delete:VariantType", "AddVariantChange", "jsonPatch:Variant",
-            "AddVariantTypeChange", "RemoveVariantTypeChange");
+            "AddVariantTypeChange", "RemoveVariantTypeChange", "MoveComponentWithSenseChange");
     }
 
     private static string Upper(Guid id) => id.ToString().ToUpperInvariant();

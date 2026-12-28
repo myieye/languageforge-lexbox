@@ -14,7 +14,7 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
     private readonly CrdtProject _crdtProject = new(projectName, $"{projectName}-{Guid.NewGuid():N}.sqlite");
     public IServiceProvider Services => _asyncScope.ServiceProvider;
 
-    private async Task InitDbFromScripts(RegressionVersion version, Func<LcmCrdtDbContext, Task>? beforeOpen)
+    private async Task InitDbFromScripts(RegressionVersion version)
     {
         var initialSqlFile = GetFilePath($"Scripts/{version}.sql");
         var projectsService = _asyncScope.ServiceProvider.GetRequiredService<CurrentProjectService>();
@@ -35,8 +35,6 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
         //need to close the connection, otherwise the collations won't get created, they would normally be created on open or save, so we're closing so they get created when EF opens the connection.
         await dbConnection.CloseAsync();
 
-        if (beforeOpen is not null) await beforeOpen(lcmCrdtDbContext);
-
         // Same open path as production: EF migrate + FTS regenerate-if-missing + refresh project data.
         await projectsService.SetupProjectContext(_crdtProject);
     }
@@ -46,14 +44,14 @@ public class RegressionTestHelper(string projectName) : IAsyncLifetime
         return InitializeAsync(RegressionVersion.v2);
     }
 
-    public async Task InitializeAsync(RegressionVersion version, Func<LcmCrdtDbContext, Task>? beforeOpen = null)
+    public async Task InitializeAsync(RegressionVersion version)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddTestLcmCrdtClient();
         _host = builder.Build();
         var services = _host.Services;
         _asyncScope = services.CreateAsyncScope();
-        await InitDbFromScripts(version, beforeOpen);
+        await InitDbFromScripts(version);
     }
 
     public async Task DisposeAsync()

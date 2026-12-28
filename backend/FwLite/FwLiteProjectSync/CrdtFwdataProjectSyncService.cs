@@ -68,8 +68,6 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             throw new InvalidOperationException("Project sync state does not match presence of snapshot.");
         }
 
-        await ServerNeedsUpdateException.ThrowIfNeeded(crdt);
-
         await using var crdtCopy = dryRun ? await crdtProjectsService.OpenTempProjectCopy(crdt.Project) : null;
         if (dryRun)
         {
@@ -90,8 +88,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             fwdataApi = new RecordingMiniLcmApi(new WriteIgnoringMiniLcmApi(fwdataApi));
         }
 
+        var repairedLinks = 0;
         if (projectSnapshot is not null)
         {
+            // Otherwise a link would go when the sense's old entry is deleted, in FieldWorks too
+            repairedLinks = await crdt.MoveLinksToTheirSensesEntry();
+
             // Repair any missing translation IDs before doing the full sync, so the sync doesn't have to deal with them
             await CrdtRepairs.SyncMissingTranslationIds(projectSnapshot.Entries, fwdata, crdt);
 
@@ -108,11 +110,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
             : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+        syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + repairedLinks };
 
         if (!dryRun)
         {
-            // a Harmony sync could have brought one in the meantime
-            await ServerNeedsUpdateException.ThrowIfNeeded(crdt);
             fwdata.Save();
             return syncResult;
         }

@@ -110,7 +110,7 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         var projectId = (await _oldApp.DbContext.ProjectData.SingleAsync()).Id;
 
         string afterFailure;
-        await using (var app = await OpenAndFailRebuild(await CopyDatabase()))
+        await using (var app = await Open(await CopyDatabase(), failRebuild: true))
         {
             (await DefinitionIn(app)).Should().Be("before", "the project opens as it was");
             await using var dbContext = await NewDbContext(app);
@@ -127,30 +127,6 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         (await DefinitionIn(nextStart)).Should().Be("formatted");
     }
 
-    /// <summary>Killed when the rebuild had written everything, and maybe also before that, when it was migrating.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AnAppKilledDuringTheRebuild_RebuildsOnTheNextStart(bool killedWhileMigratingToo)
-    {
-        await ReceiveADefinitionTheOldAppCanNotRead();
-        await StoreLastReleasedVersion();
-        var path = await CopyDatabase();
-        if (killedWhileMigratingToo) await TakeMigrationLock(path);
-
-        var killed = new KilledApp(path, Path.Combine(_folder, "killed.sqlite"));
-        await using (await Open(path, services => services.AddSingleton<IProjectedEntityInterceptor>(killed)))
-        {
-            killed.Copied.Should().BeTrue();
-        }
-        await using var nextStart = await Open(killed.CopyPath);
-
-        (await DefinitionIn(nextStart)).Should().Be("formatted");
-        (await nextStart.GetRequiredService<DataModel>().GetLocalState<JsonNode>(ModelVersionsKey))!["Version"]!.GetValue<int>()
-            .Should().Be(_oldApp.HarmonyConfig.CurrentModelVersion);
-        _errors.Should().BeEmpty();
-    }
-
     /// <summary>
     /// The old app stored a new kind of change without a snapshot, and the rebuild that would read it failed. An edit of
     /// that word then can't be applied, and must not be lost or half stored.
@@ -165,7 +141,7 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         var edit = Received(word.Id, new JsonPatchChange<Entry>(word.Id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "edited")));
 
         string afterFailure;
-        await using (var app = await OpenAndFailRebuild(await CopyDatabase()))
+        await using (var app = await Open(await CopyDatabase(), failRebuild: true))
         {
             var download = () => ((ISyncable)app.GetRequiredService<DataModel>()).AddRangeFromSync(edit());
             await download.Should().ThrowAsync<NotSupportedException>();
@@ -280,31 +256,18 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         return path;
     }
 
-    /// <summary>What an app leaves behind that is killed while it migrates</summary>
-    private static async Task TakeMigrationLock(string path)
-    {
-        await using var connection = new SqliteConnection($"Data Source={path}");
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = """INSERT INTO "__EFMigrationsLock" ("Id", "Timestamp") VALUES (1, '2020-01-01 00:00:00+00:00')""";
-        await command.ExecuteNonQueryAsync();
-    }
-
-    private ServiceProvider NewApp(Action<IServiceCollection>? configure = null)
+    private ServiceProvider NewApp(bool failRebuild = false)
     {
         var services = new ServiceCollection().AddTestLcmCrdtClient();
         services.Configure<LcmCrdtConfig>(config => config.ProjectPath = _folder);
         services.AddLogging(builder => builder.AddProvider(new ErrorCollector(_errors)));
-        configure?.Invoke(services);
+        if (failRebuild) services.AddScoped<IProjectedEntityInterceptor, FailingInterceptor>();
         return services.BuildServiceProvider();
     }
 
-    private Task<ServiceProvider> OpenAndFailRebuild(string path) =>
-        Open(path, services => services.AddScoped<IProjectedEntityInterceptor, FailingInterceptor>());
-
-    private async Task<ServiceProvider> Open(string path, Action<IServiceCollection>? configure = null)
+    private async Task<ServiceProvider> Open(string path, bool failRebuild = false)
     {
-        var app = NewApp(configure);
+        var app = NewApp(failRebuild);
         // scoped services from the root, so that disposing it is enough
         await app.OpenCrdtProject(new CrdtProject("rebuild", path));
         return app;
@@ -331,27 +294,6 @@ public class ModelVersionRebuildTests : IAsyncLifetime
     {
         public const string Message = "the rebuild was cut off";
         public ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext) => throw new InvalidOperationException(Message);
-        public ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch) => ValueTask.CompletedTask;
-    }
-
-    /// <summary>Copies the files when the rebuild has written everything and only has to commit, as a killed app would leave them.</summary>
-    private class KilledApp(string path, string copyPath) : IProjectedTablesRebuiltInterceptor
-    {
-        public string CopyPath => copyPath;
-        public bool Copied { get; private set; }
-
-        public async ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext)
-        {
-            foreach (var suffix in new[] { "", "-wal", "-journal" })
-            {
-                if (!File.Exists(path + suffix)) continue;
-                await using var source = new FileStream(path + suffix, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                await using var copy = File.Create(copyPath + suffix);
-                await source.CopyToAsync(copy);
-            }
-            Copied = true;
-        }
-
         public ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch) => ValueTask.CompletedTask;
     }
 

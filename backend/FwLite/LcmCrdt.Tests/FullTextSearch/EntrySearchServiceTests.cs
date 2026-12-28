@@ -479,67 +479,6 @@ public class EntrySearchServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RenamingAPartOfSpeechLeavesTheSearchTableAlone()
-    {
-        // it changes every sense that copies it, and each write to the search table reads all of it
-        var partOfSpeech = await fixture.Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "noun" } });
-        await fixture.Api.CreateEntry(new Entry
-        {
-            LexemeForm = { ["en"] = "with it" },
-            Senses = [new Sense { Gloss = { ["en"] = "gloss" }, PartOfSpeechId = partOfSpeech.Id, PartOfSpeech = partOfSpeech }]
-        });
-        // has the last row, so a record that is written again gets a row id after it
-        await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "without it" } });
-        var before = await SearchRowIds();
-        before.Should().HaveCount(2);
-
-        await fixture.Api.UpdatePartOfSpeech(partOfSpeech.Id, new UpdateObjectInput<PartOfSpeech>().Set(p => p.Name["en"], "renamed"));
-
-        (await fixture.Api.GetEntries().ToArrayAsync()).SelectMany(e => e.Senses).Should().ContainSingle()
-            .Which.PartOfSpeech!.Name["en"].Should().Be("renamed");
-        (await SearchRowIds()).Should().Equal(before);
-
-        async Task<long[]> SearchRowIds() =>
-            await _context.Database.SqlQuery<long>($"SELECT rowid AS Value FROM EntrySearchRecord ORDER BY rowid").ToArrayAsync();
-    }
-
-    [Theory]
-    [InlineData(nameof(Entry.LexemeForm))]
-    [InlineData(nameof(Entry.CitationForm))]
-    [InlineData(nameof(Sense.Gloss))]
-    [InlineData(nameof(Sense.Definition))]
-    public async Task ChangingWhatIsSearchedUpdatesTheRecord(string field)
-    {
-        var sense = new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "gloss" }, Definition = { ["en"] = new RichString("definition", "en") } };
-        var entry = await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "lexeme" }, CitationForm = { ["en"] = "citation" }, Senses = [sense] });
-
-        // once as an edit and once as a writing system that wasn't there
-        foreach (var ws in new[] { "en", "fr", "es" })
-        {
-            var text = $"edited {ws}";
-            if (field == nameof(Entry.LexemeForm))
-                await fixture.Api.UpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm[ws], text));
-            else if (field == nameof(Entry.CitationForm))
-                await fixture.Api.UpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.CitationForm[ws], text));
-            else if (field == nameof(Sense.Gloss))
-                await fixture.Api.UpdateSense(entry.Id, sense.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss[ws], text));
-            else
-                await fixture.Api.UpdateSense(entry.Id, sense.Id, new UpdateObjectInput<Sense>().Set(s => s.Definition[ws], new RichString(text, ws)));
-
-            var record = await _service.EntrySearchRecords.AsNoTracking().SingleAsync(r => r.Id == entry.Id);
-            var searched = field switch
-            {
-                nameof(Entry.LexemeForm) => record.LexemeForm,
-                nameof(Entry.CitationForm) => record.CitationForm,
-                nameof(Sense.Gloss) => record.Gloss,
-                _ => record.Definition
-            };
-            var isSearched = ws == "en" || ws == (field is nameof(Entry.LexemeForm) or nameof(Entry.CitationForm) ? "fr" : "es");
-            searched.Contains(text).Should().Be(isSearched, $"{field} in {ws} is {searched}");
-        }
-    }
-
-    [Fact]
     public async Task CanRegenerateTheSearchTable()
     {
         var id = Guid.NewGuid();

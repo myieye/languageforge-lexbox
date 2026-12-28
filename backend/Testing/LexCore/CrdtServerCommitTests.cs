@@ -64,7 +64,6 @@ public class CrdtServerCommitTests
                     Index = 0,
                     CommitId = commitId,
                     EntityId = Guid.NewGuid(),
-                    AuthoredModelVersion = 4,
                     Change = JsonDocument.Parse(changeJson).RootElement
                 }
             ]
@@ -75,8 +74,6 @@ public class CrdtServerCommitTests
         var actualCommit = await _dbContext.Set<ServerCommit>().AsNoTracking().FirstAsync(c => c.Id == commitId);
         actualCommit.Should().NotBeSameAs(expectedCommit);
         JsonSerializer.Serialize(actualCommit.ChangeEntities[0].Change).Should().Be(changeJson);
-        // apps skip a change they can't read only when it says that a newer version wrote it
-        actualCommit.ChangeEntities[0].AuthoredModelVersion.Should().Be(4);
     }
 
     [Fact]

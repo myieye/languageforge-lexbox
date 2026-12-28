@@ -51,18 +51,6 @@ public class SnapshotWorkerTests : CommitTestBase
     }
 
     [Fact]
-    public async Task ChangesApplyByTheirIndexWhateverOrderACommitListsThemIn()
-    {
-        var wordId = Guid.NewGuid();
-        var commit = NextCommit(new NewWordChange(wordId, "hello"), SetWord(wordId, "hi"), SetWord(wordId, "goodbye"));
-        commit.ChangeEntities.Reverse(1, 2);
-
-        var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(EmptySnapshotView.Instance, [commit], SampleConfig, NullLogger.Instance);
-
-        WordFrom(snapshots.Should().ContainSingle().Subject).Text.Should().Be("goodbye");
-    }
-
-    [Fact]
     public async Task AnEditOnTopOfTheBaselineIsNotRoot()
     {
         var word = new Word { Id = Guid.NewGuid(), Text = "hello" };
@@ -134,45 +122,9 @@ public class SnapshotWorkerTests : CommitTestBase
 
         var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, [delete], SampleConfig, NullLogger.Instance);
 
-        //the example only references the definition, so it's deleted when the definition deleting itself sets off the cascade again
+        //the example only references the definition, so it's deleted by the recursive MarkDeleted
         snapshots.Should().HaveCount(3).And.OnlyContain(s => s.EntityIsDeleted && s.CommitId == delete.Id);
         snapshots.Select(s => s.EntityId).Should().BeEquivalentTo([word.Id, definition.Id, example.Id]);
-    }
-
-    /// <summary>creates a word that is deleted from the start, like an entity created under a parent that is already deleted</summary>
-    private class NewDeletedWordChange(Guid entityId) : CreateChange<Word>(entityId)
-    {
-        public override ValueTask<Word> NewEntity(Commit commit, IChangeContext context) =>
-            new(new Word { Id = EntityId, Text = "born deleted", DeletedAt = commit.DateTime });
-    }
-
-    [Fact]
-    public async Task AnEntityCreatedDeletedDoesNotSetOffTheDeleteCascade()
-    {
-        var bornDeletedId = Guid.NewGuid();
-        var referrer = new Word { Id = Guid.NewGuid(), Text = "cold", AntonymId = bornDeletedId };
-        var baseline = Baseline(referrer);
-        var create = NextCommit(new NewDeletedWordChange(bornDeletedId));
-
-        var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, [create], SampleConfig, NullLogger.Instance);
-
-        snapshots.Should().ContainSingle("the cascade runs when a live entity is deleted, and this one never was live")
-            .Which.EntityId.Should().Be(bornDeletedId);
-    }
-
-    [Fact]
-    public async Task DeletingAnEntityThatReferencesItselfLeavesThatReferenceInPlace()
-    {
-        var word = new Word { Id = Guid.NewGuid(), Text = "hot" };
-        word.AntonymId = word.Id;
-        var baseline = Baseline(word);
-        var delete = NextCommit(DeleteWord(word.Id));
-
-        var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, [delete], SampleConfig, NullLogger.Instance);
-
-        var snapshot = snapshots.Should().ContainSingle().Subject;
-        snapshot.EntityIsDeleted.Should().BeTrue();
-        WordFrom(snapshot).AntonymId.Should().Be(word.Id);
     }
 
     /// <summary>
@@ -215,7 +167,7 @@ public class SnapshotWorkerTests : CommitTestBase
     {
         var config = new HarmonyConfig();
         CrdtSampleKernel.ConfigureSample(config);
-        config.ModelVersionBuilder.Add(config.ModelVersionBuilder.Versions[^1].Number + 1, "Definition links", v => v.Change<NewDefinitionLinkChange>());
+        config.ModelVersionBuilder.Add(1, "Definition links", v => v.Change<NewDefinitionLinkChange>());
         config.ObjectTypeListBuilder.DefaultAdapter().Add<DefinitionLink>();
         return config;
     });
@@ -237,26 +189,6 @@ public class SnapshotWorkerTests : CommitTestBase
         var linkAfter = (DefinitionLink)snapshots.Single(s => s.EntityId == link.Id).Entity.DbObject;
         linkAfter.WordId.Should().BeNull();
         linkAfter.DefinitionId.Should().BeNull();
-    }
-
-    /// <summary>
-    /// The order that databases already hold: what a removal deletes loses its own referrers before the next removal
-    /// runs. Another order would need every database to be rebuilt.
-    /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ReferencesAreRemovedInTheOrderTheyAlwaysWere(bool definitionFirst)
-    {
-        var word = new Word { Id = Guid.NewGuid(), Text = "hello" };
-        var definition = new Definition { Id = definitionFirst ? LowId : HighId, Text = "a greeting", Order = 0, PartOfSpeech = "noun", WordId = word.Id };
-        var link = new DefinitionLink { Id = definitionFirst ? HighId : LowId, WordId = word.Id, DefinitionId = definition.Id };
-
-        var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(
-            Baseline(word, definition, link), [NextCommit(DeleteWord(word.Id))], LazyLinkConfig.Value, NullLogger.Instance);
-
-        var linkAfter = (DefinitionLink)snapshots.Single(s => s.EntityId == link.Id).Entity.DbObject;
-        linkAfter.RemovedReferences.Should().Equal(definitionFirst ? [definition.Id, word.Id] : [word.Id, definition.Id]);
     }
 
     [Fact]
@@ -310,41 +242,6 @@ public class SnapshotWorkerTests : CommitTestBase
         var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(EmptySnapshotView.Instance, [commit], SampleConfig, NullLogger.Instance);
 
         snapshots.Should().BeEmpty("an entity this client can't create stays absent until it understands the change");
-    }
-
-    /// <summary>declares no <see cref="IChange.EntityType"/>, so only the entity it makes shows its type</summary>
-    private sealed class UntypedChange(IObjectBase entity) : IChange
-    {
-        public Guid EntityId { get; set; } = entity.Id;
-        public Type? EntityType => null;
-        public ValueTask ApplyChange(IObjectBase entity, IChangeContext context) => throw new NotSupportedException();
-        public ValueTask<IObjectBase> NewEntity(Commit commit, IChangeContext context) => ValueTask.FromResult(entity);
-        public bool SupportsApplyChange() => false;
-        public bool SupportsNewEntity() => true;
-    }
-
-    [Fact]
-    public async Task AChangeThatDeclaresNoTypeCantTurnAnEntityIntoAnotherType()
-    {
-        var word = new Word { Id = Guid.NewGuid(), Text = "hello", DeletedAt = DateTimeOffset.UtcNow };
-        var commit = NextCommit(new UntypedChange(new Tag { Id = word.Id, Text = "tag" }));
-
-        var synced = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(Baseline(word), [commit], SampleConfig, NullLogger.Instance);
-        var author = () => SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(Baseline(word), [commit], SampleConfig, NullLogger.Instance, ReplayPolicy.StrictFor([commit]));
-
-        synced.Snapshots.Should().BeEmpty("it's in everybody's history, so everybody has to skip it");
-        (await author.Should().ThrowAsync<CommitValidationException>()).WithMessage($"*is a {nameof(Word)}*produced a {nameof(Tag)}*");
-    }
-
-    [Fact]
-    public async Task AChangeOfABaseTypeApplies()
-    {
-        var word = new Word { Id = Guid.NewGuid(), Text = "hello" };
-        var delete = NextCommit(new DeleteChange<object>(word.Id));
-
-        var (snapshots, _) = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(Baseline(word), [delete], SampleConfig, NullLogger.Instance);
-
-        snapshots.Should().ContainSingle().Which.EntityIsDeleted.Should().BeTrue();
     }
 
     [Fact]

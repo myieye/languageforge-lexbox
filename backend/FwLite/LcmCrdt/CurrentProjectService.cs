@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using LcmCrdt.Data;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.Project;
 using Microsoft.EntityFrameworkCore;
@@ -124,7 +123,6 @@ public class CurrentProjectService(
             try
             {
                 await using var dbContext = await DbContextFactory.CreateDbContextAsync();
-                await LeftoverMigrationLock.Remove(dbContext, logger);
                 await dbContext.Database.MigrateAsync();
                 await ReconcileModelVersions();
 

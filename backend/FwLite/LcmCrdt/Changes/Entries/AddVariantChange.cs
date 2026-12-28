@@ -9,7 +9,8 @@ namespace LcmCrdt.Changes.Entries;
 public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariantChange>
 {
     public Guid VariantEntryId { get; }
-    public Guid MainEntryId { get; }
+    /// <summary>Null when the link is to a sense, which can move to another entry</summary>
+    public Guid? MainEntryId { get; }
     public Guid? MainSenseId { get; }
     public VariantTypeRef[] Types { get; }
     public bool HideMinorEntry { get; }
@@ -18,14 +19,14 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
     [JsonConstructor]
     public AddVariantChange(Guid entityId,
         Guid variantEntryId,
-        Guid mainEntryId,
+        Guid? mainEntryId,
         Guid? mainSenseId = null,
         VariantTypeRef[]? types = null,
         bool hideMinorEntry = false,
         RichMultiString? comment = null) : base(entityId)
     {
         VariantEntryId = variantEntryId;
-        MainEntryId = mainEntryId;
+        MainEntryId = mainSenseId is null ? mainEntryId : null;
         MainSenseId = mainSenseId;
         Types = types ?? [];
         HideMinorEntry = hideMinorEntry;
@@ -34,7 +35,7 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
 
     public AddVariantChange(Variant variant) : this(variant.MaybeId ?? Guid.NewGuid(),
         variant.VariantEntryId,
-        variant.MainEntryId,
+        variant.LinkedEntryId,
         variant.MainSenseId,
         [..variant.Types.Select(t => t.Copy())],
         variant.HideMinorEntry,
@@ -46,15 +47,13 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
     {
         var variantEntry = await context.GetCurrent<Entry>(VariantEntryId);
         var mainSense = MainSenseId is null ? null : await context.GetCurrent<Sense>(MainSenseId.Value);
-        // The author may not have known that the sense moved, or that the entry it was in is gone since. A reaction moves the link later on
-        var mainEntryId = mainSense?.EntryId ?? MainEntryId;
-        var mainEntry = await context.GetCurrent<Entry>(mainEntryId);
+        var mainEntry = (mainSense?.EntryId ?? MainEntryId) is { } mainEntryId ? await context.GetCurrent<Entry>(mainEntryId) : null;
         var variant = new Variant
         {
             Id = EntityId,
             VariantEntryId = VariantEntryId,
             VariantHeadword = variantEntry?.Headword(),
-            MainEntryId = mainEntryId,
+            MainEntryId = mainEntry?.Id ?? default,
             MainSenseId = MainSenseId,
             MainHeadword = mainEntry?.Headword(),
             Types = await TypesToKeep(context),
