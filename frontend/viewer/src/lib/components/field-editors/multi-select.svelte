@@ -38,6 +38,7 @@
     trackActiveDescendant,
     type OptionMatch,
   } from '../ui/select/select-list';
+  import {useOpenedEmpty} from '../ui/select/opened-empty.svelte';
   import {onDestroy, tick} from 'svelte';
   import {SvelteMap, SvelteSet} from 'svelte/reactivity';
   import {StompGuard} from '../stomp/stomp-guard.svelte';
@@ -306,7 +307,11 @@
       .map((result) => result.option);
   });
 
-  const isLong = $derived(options.length >= LONG_LIST);
+  const openedEmpty = useOpenedEmpty(
+    () => open,
+    () => options.length,
+  );
+  const isLong = $derived(options.length >= LONG_LIST || openedEmpty.current);
   // Phones always get the drawer: its Done button is the one visible way out of a list that stays open.
   const useDrawer = $derived(IsMobile.value);
   // The list stays open after a pick, so the open trigger says how to finish.
