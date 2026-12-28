@@ -8,7 +8,12 @@ public record CreateEntryOptions(
     /// Also covers variants.
     /// </summary>
     bool IncludeComplexFormsAndComponents = true,
-    bool AutoAddMainPublication = false
+    bool AutoAddMainPublication = false,
+    /// <summary>
+    /// For adding a deleted entry again from an old copy: does nothing if the entry is back already, and leaves out the parts that belong to another entry by now.
+    /// Only for FieldWorks projects. CRDT projects undelete an entry instead.
+    /// </summary>
+    bool LeaveOutExistingParts = false
 )
 {
     /// <summary>
