@@ -13,3 +13,5 @@ Sources: chromium spellcheck_service.cc (EnableFirstUserLanguageForSpellcheck, G
 WebView2 not tested; user reports say it checked only English, and that navigator.languages stayed en-US,en on Arabic Windows.
 Autocorrect: no word field sets it, and Android turns autocorrection on unless autocorrect="off".
 Possible smaller rule: navigator.language only (the first), and only if Chromium has a dictionary for it. Needs a Windows test.
+PR 278, claude/no-autocorrect-in-vernacular d8069a1e2: Devin clean. UI job: Viewer UI tests and build	completed	failure	161440241325
+UI job: attempt 1 failed only on WebKit entries-list.test.ts:441 (also failed in run 52160059734 on another branch), attempt 2 passed with 2 other flaky WebKit tests.
