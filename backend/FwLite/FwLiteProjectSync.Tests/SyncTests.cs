@@ -1866,6 +1866,31 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task EntryWithoutAMorphType_StaysWithoutOne()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var entry = await crdtApi.CreateEntry(new()
+        {
+            LexemeForm = { { "en", "walk" } },
+            MorphType = MorphTypeKind.Unknown,
+            Senses = [new Sense { Gloss = { { "en", "go on foot" } } }],
+        });
+
+        await _syncService.Sync(crdtApi, fwdataApi, snapshot);
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+
+        fwdataApi.EntriesRepository.GetObject(entry.Id).LexemeFormOA.MorphTypeRA.Should().BeNull();
+        (await fwdataApi.GetEntry(entry.Id))!.MorphType.Should().Be(MorphTypeKind.Unknown);
+        (await crdtApi.GetEntry(entry.Id))!.MorphType.Should().Be(MorphTypeKind.Unknown);
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task HomographNumbers_CorrectedByFwDataAfterTwoSyncs()
     {
         var crdtApi = _fixture.CrdtApi;
