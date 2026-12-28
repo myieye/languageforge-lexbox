@@ -1,6 +1,7 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -783,5 +784,66 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
 
         entry.SensesOS.Should().HaveCount(2);
         entry.SensesOS[0].MorphoSyntaxAnalysisRA.Should().Be(step);
+        Msa<IMoStemMsa>(entry, 1).PartOfSpeechRA.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(MorphTypeKind.Stem)]
+    [InlineData(MorphTypeKind.Suffix)]
+    public async Task SensesWithPartOfSpeechCanBeAddedNextToADerivationStep(MorphTypeKind morphType)
+    {
+        var verb = CreatePartOfSpeech("verb");
+        var entry = await CreateEntry(morphType, 1);
+        var step = SetMsa<IMoDerivStepMsa>(entry, _ => { }, 0);
+
+        for (var i = 0; i < 2; i++)
+            await _api.CreateSense(entry.Guid, new Sense { Gloss = { { "en", "added" } }, PartOfSpeechId = verb.Guid });
+
+        entry.SensesOS[0].MorphoSyntaxAnalysisRA.Should().Be(step);
+        var added = entry.SensesOS[1].MorphoSyntaxAnalysisRA;
+        added.GetPartOfSpeech().Should().Be(verb);
+        added.ClassID.Should().Be(morphType == MorphTypeKind.Stem ? MoStemMsaTags.kClassId : MoUnclassifiedAffixMsaTags.kClassId);
+        entry.SensesOS[2].MorphoSyntaxAnalysisRA.Should().Be(added, "FLEx reuses an equal one");
+        entry.MorphoSyntaxAnalysesOC.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task OldSenseWithoutGrammaticalInfoCanGetAPartOfSpeechNextToADerivationStep()
+    {
+        var verb = CreatePartOfSpeech("verb");
+        var entry = await CreateEntry(MorphTypeKind.Stem, 2);
+        SetMsa<IMoDerivStepMsa>(entry, _ => { }, 0);
+        Edit(() => entry.SensesOS[1].MorphoSyntaxAnalysisRA = null);
+
+        await SetPartOfSpeech(entry, 1, verb);
+
+        Msa<IMoStemMsa>(entry, 1).PartOfSpeechRA.Should().Be(verb);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SenseCanMoveNextToADerivationStep(bool sharesItsMsa)
+    {
+        var verb = CreatePartOfSpeech("verb");
+        var entry = await CreateEntry(MorphTypeKind.Stem, 0);
+        SetMsa<IMoDerivStepMsa>(entry, _ => { });
+        var source = await CreateEntry(MorphTypeKind.Stem, 2);
+        await SetPartOfSpeech(source, 1, verb);
+        if (sharesItsMsa) await SetPartOfSpeech(source, 0, verb);
+        var (staying, moving) = (source.SensesOS[0], source.SensesOS[1]);
+        var word = CreateMorphBundle(moving.MorphoSyntaxAnalysisRA, moving);
+        var stayingWord = CreateMorphBundle(staying.MorphoSyntaxAnalysisRA, staying);
+
+        await _api.MoveSense(entry.Guid, moving.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        word.MsaRA.Should().Be(moving.MorphoSyntaxAnalysisRA);
+        stayingWord.MsaRA.Should().Be(staying.MorphoSyntaxAnalysisRA);
+        staying.MorphoSyntaxAnalysisRA.GetPartOfSpeech().Should().Be(sharesItsMsa ? verb : null);
+        source.MorphoSyntaxAnalysesOC.Should().ContainSingle();
+
+        Msa<IMoStemMsa>(entry, 0).PartOfSpeechRA.Should().Be(verb);
+        entry.SensesOS[0].MorphoSyntaxAnalysisRA.Owner.Should().Be(entry);
+        entry.MorphoSyntaxAnalysesOC.Should().HaveCount(2);
     }
 }
