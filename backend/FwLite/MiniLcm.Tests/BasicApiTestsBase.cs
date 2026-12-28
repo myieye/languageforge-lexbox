@@ -179,6 +179,54 @@ public abstract class BasicApiTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task GetEntryOutlines_MatchTheEntries()
+    {
+        var partOfSpeech = await Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "Outline noun" } } });
+        var word = await Api.CreateEntry(new()
+        {
+            LexemeForm = { { "en", "lexeme" } },
+            CitationForm = { { "en", "citation" } },
+            MorphType = MorphTypeKind.Suffix,
+            Senses =
+            [
+                new Sense { Gloss = { { "en", "one" }, { "fr", "un" } }, PartOfSpeechId = partOfSpeech.Id },
+                new Sense { Gloss = { { "en", "two" } } },
+                new Sense(),
+            ],
+        });
+        var bare = await Api.CreateEntry(new() { LexemeForm = { { "en", "bare" } } });
+        var deletedSense = await Api.CreateEntry(new() { LexemeForm = { { "en", "less" } }, Senses = [new Sense { Gloss = { { "en", "gone" } } }] });
+        await Api.DeleteSense(deletedSense.Id, deletedSense.Senses[0].Id);
+        var deleted = await Api.CreateEntry(new() { LexemeForm = { { "en", "deleted" } } });
+        await Api.DeleteEntry(deleted.Id);
+
+        var outlines = await Api.GetEntryOutlines(0, 1000);
+
+        var entries = await Api.GetAllEntries().ToArrayAsync();
+        entries.Select(e => e.Id).Should().Contain([word.Id, bare.Id, deletedSense.Id]).And.NotContain(deleted.Id);
+        outlines.Should().BeEquivalentTo(entries.Select(e =>
+            new EntryOutline(e.Id, e.LexemeForm, e.CitationForm, e.MorphType, [.. e.Senses.Select(s => new SenseOutline(s.Gloss, s.PartOfSpeechId))])));
+    }
+
+    [Fact]
+    public async Task GetEntryOutlines_PagesHoldEveryEntryOnce()
+    {
+        for (var i = 0; i < 5; i++) await Api.CreateEntry(new() { LexemeForm = { { "en", $"word {i}" } }, Senses = [new Sense { Gloss = { { "en", $"gloss {i}" } } }] });
+        var all = await Api.GetEntryOutlines(0, 1000);
+        var paged = new List<EntryOutline>();
+        for (var offset = 0; offset < all.Length; offset += 3)
+        {
+            var page = await Api.GetEntryOutlines(offset, 3);
+            page.Should().HaveCount(Math.Min(3, all.Length - offset));
+            paged.AddRange(page);
+        }
+
+        paged.Should().BeEquivalentTo(all, options => options.WithStrictOrdering());
+        all.Select(e => e.Id).Should().OnlyHaveUniqueItems().And.HaveCount(await Api.CountEntries());
+        (await Api.GetEntryOutlines(all.Length, 3)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task CreateEntry()
     {
         var entry = await Api.CreateEntry(new()
