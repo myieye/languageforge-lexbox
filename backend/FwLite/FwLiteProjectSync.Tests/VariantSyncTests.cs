@@ -1315,6 +1315,35 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>The saved snapshot doesn't have a link that was hidden, so to the sync it looks new in FieldWorks</summary>
+    [Fact]
+    public async Task ALinkEditedInFieldWorksWhileLiteHidesIt_KeepsTheEdits()
+    {
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        await Import();
+        await FwData.MoveSense(_variant.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Sync();
+
+        await FwData.MoveSense(_main.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        var link = (await VariantOf(FwData, _variant)).Single();
+        await FwData.UpdateVariant(link, link with
+        {
+            Types = [new() { Id = Dialectal }, new() { Id = Spelling }],
+            HideMinorEntry = false,
+            Comment = new() { { "en", new RichString("from FieldWorks", "en") } },
+        });
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var synced = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            synced.Types.Select(t => t.Id).Should().Contain([Dialectal, Spelling]);
+            synced.HideMinorEntry.Should().BeFalse();
+            synced.Comment["en"].GetPlainText().Should().Be("from FieldWorks");
+        }
+        await ShouldBeInSync();
+    }
+
     /// <summary>Two devices and FieldWorks edit links at random, with syncs in between. Links that nobody deleted must survive everywhere.</summary>
     [Theory]
     [InlineData(11)]

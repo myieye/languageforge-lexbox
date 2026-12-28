@@ -98,6 +98,8 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
         var deviceServices = device.GetService<IServiceProvider>();
         var log = new List<string>();
         var before = await CrdtLinks(fixture.Services);
+        // Not in the saved snapshot, because no api shows them
+        HashSet<LexiconLink> hiddenBefore = [];
 
         for (var step = 0; step < 50; step++)
         {
@@ -146,20 +148,24 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
             var alive = await Alive();
             var expected = fwData.Union(lite).Where(l => (fwData.Contains(l) && lite.Contains(l)) || !before.Contains(l))
                 .Where(l => alive.Contains(l.From) && alive.Contains(l.To)).ToHashSet();
+            // Deleting a link that was hidden at the last sync can look like adding it on the other side. Then it comes back
+            var unclear = hiddenBefore.Where(l => !(fwData.Contains(l) && lite.Contains(l))).ToHashSet();
             await ShouldBothShowExpected();
             await Sync(); // FieldWorks gives a new complex form a type
             (await Sync()).Should().Be(new SyncResult(0, 0), Because());
             await ShouldBothShowExpected();
             // Only one side has a link that was new there when its sense moved into the linking entry on the other side. It is synced once the sense moves out
+            var owners = await Owners();
+            hiddenBefore = [.. FwDataLinks().Union(await CrdtLinks(fixture.Services)).Where(l => owners.GetValueOrDefault(l.To) == l.From)];
             before = [.. FwDataLinks().Intersect(await CrdtLinks(fixture.Services))];
             SyncTests.AssertSnapshotsAreEquivalent(await FwData.TakeProjectSnapshot(), await Crdt.TakeProjectSnapshot());
 
             async Task ShouldBothShowExpected()
             {
-                var owners = await Crdt.GetAllEntries().SelectMany(e => e.Senses).ToDictionaryAsync(s => s.Id, s => s.EntryId);
+                var owners = await Owners();
                 LexiconLink[] Shown(IEnumerable<LexiconLink> links) => [.. links.Where(l => owners.GetValueOrDefault(l.To) != l.From)];
-                Shown(FwDataLinks()).Should().BeEquivalentTo(Shown(expected), Because());
-                Shown(await CrdtLinks(fixture.Services)).Should().BeEquivalentTo(Shown(expected), Because());
+                Shown(FwDataLinks()).Should().BeEquivalentTo(Shown(await CrdtLinks(fixture.Services)), Because());
+                Shown(FwDataLinks().Except(unclear)).Should().BeEquivalentTo(Shown(expected.Except(unclear)), Because());
             }
         }
 
@@ -181,6 +187,8 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
             catch (Exception e) when (e.GetBaseException() is StoppingApi.StoppedException) { }
             log.Add($"stopped after {writes} writes");
         }
+
+        Task<Dictionary<Guid, Guid>> Owners() => Crdt.GetAllEntries().SelectMany(e => e.Senses).ToDictionaryAsync(s => s.Id, s => s.EntryId).AsTask();
 
         async Task<HashSet<Guid>> Alive() => [.. await Crdt.GetAllEntries().SelectMany(e => e.Senses.Select(s => s.Id).Prepend(e.Id)).ToArrayAsync()];
 
