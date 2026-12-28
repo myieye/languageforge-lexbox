@@ -39,6 +39,7 @@ public sealed class SyncSimulationTemplate : IAsyncLifetime
     internal DirectoryInfo Folder { get; } = Directory.CreateTempSubdirectory("sync-simulation-template-");
     internal Guid ProjectId { get; } = Guid.NewGuid();
     internal string InitialFwData { get; private set; } = "";
+    internal DirectoryInfo WritingSystems { get; private set; } = null!;
     internal SyncSimulation.Word LiteWord { get; private set; } = null!;
     internal SyncSimulation.Word FieldWorksWord { get; private set; } = null!;
 
@@ -62,6 +63,7 @@ public sealed class SyncSimulationTemplate : IAsyncLifetime
             api.Save();
             await factory.CloseSavedProjectAsync(project);
             InitialFwData = await File.ReadAllTextAsync(project.FilePath);
+            WritingSystems = new(Path.Combine(project.ProjectFolder, LcmFileHelper.ksWritingSystemsDir));
         }
 
         await using var simulation = new SyncSimulation(this, Folder.CreateSubdirectory("synced"));
@@ -140,7 +142,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     private ServiceProvider? _lexboxServices;
     private ServiceProvider? _fieldWorksServices;
 
-    public FakeHgHub Hub { get; } = new(template.InitialFwData);
+    public FakeHgHub Hub { get; } = new(template.InitialFwData, template.WritingSystems);
     public Guid ProjectId => template.ProjectId;
     public Word LiteWord => template.LiteWord;
     public Word FieldWorksWord => template.FieldWorksWord;
@@ -411,6 +413,7 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
             _fieldWorksServices = services.BuildServiceProvider();
         }
         Directory.CreateDirectory(FieldWorksProject.ProjectFolder);
+        Hub.CopyWritingSystems(FieldWorksProject);
         File.WriteAllText(FieldWorksProject.FilePath, Hub.ServerFwData);
         return _fieldWorksServices.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(FieldWorksProject, false);
     }

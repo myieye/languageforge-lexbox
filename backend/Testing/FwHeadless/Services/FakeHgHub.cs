@@ -46,6 +46,7 @@ internal sealed class FakeHgHub : ISendReceiveService
     private Revision _serverHead;
     private Revision? _workingCopy;
     private int _nextNumber;
+    private readonly DirectoryInfo _writingSystems;
 
     public List<string> SendReceiveMessages { get; } = [];
 
@@ -63,8 +64,10 @@ internal sealed class FakeHgHub : ISendReceiveService
     /// <summary>Runs right before the next Send/Receive that has something to send</summary>
     public Action? BeforeNextSend { get; set; }
 
-    public FakeHgHub(string fwdata)
+    /// <param name="writingSystems">The project's folder with its writing system files. They never change here.</param>
+    public FakeHgHub(string fwdata, DirectoryInfo writingSystems)
     {
+        _writingSystems = writingSystems;
         _serverHead = NewRevision(fwdata, "initial");
         _server.Add(_serverHead);
     }
@@ -166,9 +169,20 @@ internal sealed class FakeHgHub : ISendReceiveService
     public void CheckOut(FwDataProject project)
     {
         Directory.CreateDirectory(project.ProjectFolder);
+        CopyWritingSystems(project);
         _local.Clear();
         _local.UnionWith(_server);
         Update(project, _serverHead);
+    }
+
+    /// <summary>
+    /// Without these files, liblcm takes the writing systems from a folder that all projects of a user share. Simulations that run at the same time
+    /// then get in each other's way: while one replaces a file there, it is gone for a moment.
+    /// </summary>
+    public void CopyWritingSystems(FwDataProject project)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(project.ProjectFolder, _writingSystems.Name)).FullName;
+        foreach (var file in _writingSystems.GetFiles("*.ldml")) file.CopyTo(Path.Combine(folder, file.Name), overwrite: true);
     }
 
     /// <summary>
