@@ -31,21 +31,31 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
     {
         if (IntoId == EntityId) return;
         // Somebody else merged the two already, either way round, and may not have combined these senses
-        if (await context.FollowMerges(EntityId) == await context.FollowMerges(IntoId)) CombineSenses(context);
+        if (await context.FollowMerges(EntityId) == await context.FollowMerges(IntoId)) await CombineSenses(context);
         if (entity.DeletedAt is not null) return;
         if (await context.GetSnapshot(IntoId) is not { EntityIsDeleted: false, Entity.DbObject: T }) return;
         if (await context.AreLinkedThroughOthers(EntityId, IntoId)) return;
 
         // First, so that they are part of others already when the rest moves
-        CombineSenses(context);
+        await CombineSenses(context);
         var moved = await MoveContents(context);
         entity.DeletedAt = context.Commit.DateTime;
         entity.Merged = new(IntoId, context.Commit.Id, moved);
     }
 
-    private void CombineSenses(IChangeContext context)
+    /// <summary>How many objects are still on their way to the same one. Only set on emitted changes</summary>
+    private int _comingFirst;
+
+    /// <summary>All of these are applied before anything that the first one moves, so each has to leave room for the ones before it</summary>
+    private async ValueTask CombineSenses(IChangeContext context)
     {
-        foreach (var combined in CombinedSenses ?? []) context.Emit(new MergeChange<Sense>(combined.SenseId, combined.IntoId));
+        Dictionary<Guid, int> coming = [];
+        foreach (var (senseId, senseIntoId) in CombinedSenses ?? [])
+        {
+            var comingFirst = coming.GetValueOrDefault(senseIntoId);
+            context.Emit(new MergeChange<Sense>(senseId, senseIntoId) { _comingFirst = comingFirst });
+            coming[senseIntoId] = comingFirst + await context.GetObjectsReferencing(senseId).OfType<ExampleSentence>().CountAsync();
+        }
     }
 
     private async ValueTask<MovedByMerge[]> MoveContents(IChangeContext context)
@@ -69,7 +79,7 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
         // After what the other one has already
         void MoveOrdered<TObject>(Func<TObject, Guid, bool> isInside) where TObject : class, IObjectWithId, IOrderableNoId
         {
-            var order = existing.OfType<TObject>().Where(o => isInside(o, IntoId)).Select(o => o.Order).DefaultIfEmpty().Max();
+            var order = existing.OfType<TObject>().Where(o => isInside(o, IntoId)).Select(o => o.Order).DefaultIfEmpty().Max() + _comingFirst;
             foreach (var o in contents.OfType<TObject>().Where(o => isInside(o, EntityId)).OrderBy(o => o.Order).ThenBy(o => o.Id))
                 Move(o, new(o.Id, o.Order), EntityId, ++order);
         }

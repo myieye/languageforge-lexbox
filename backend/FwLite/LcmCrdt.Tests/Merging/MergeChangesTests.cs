@@ -421,6 +421,20 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     }
 
     [Fact]
+    public async Task TheExamplesOfSeveralCombinedMeanings_StayTogether()
+    {
+        await devices.Ann.Commit(devices.Now(), [Sense("a2", "A"), Sense("a3", "A"), .. new[] { "a1", "a2", "a3" }.SelectMany(s => new[] { 5, 6, 7 }.Select(order =>
+            new CreateExampleSentenceChange(new ExampleSentence { Id = Id($"{s} {order}"), Order = order }, Id(s))))]);
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1"), ("a2", "b1"), ("a3", "b1")));
+        await devices.SyncAll();
+        var examples = (await devices.Ben.Words()).Examples.Where(e => e.SenseId == Id("b1")).OrderBy(e => e.Order).ToArray();
+        examples.Select(e => e.Order).Should().OnlyHaveUniqueItems();
+        var names = examples.Select(e => _names[e.Id]).Where(name => name.Contains(' ')).ToArray();
+        names.Should().Equal(names.Select(name => name[..2]).Distinct().SelectMany(s => new[] { $"{s} 5", $"{s} 6", $"{s} 7" }));
+    }
+
+    [Fact]
     public async Task AMergeOfWhatIsMissingOrOfAnotherKind_DoesNothing()
     {
         await devices.Ann.Commit(devices.Now(),
