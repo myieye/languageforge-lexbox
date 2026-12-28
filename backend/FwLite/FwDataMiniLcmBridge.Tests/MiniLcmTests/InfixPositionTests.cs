@@ -13,7 +13,7 @@ public class InfixPositionTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
 {
     protected override Task<IMiniLcmApi> NewApi()
     {
-        return Task.FromResult<IMiniLcmApi>(fixture.NewProjectApi("infix-position-test", "en", "en"));
+        return Task.FromResult<IMiniLcmApi>(fixture.NewProjectApi("infix-position-test", "en", "fr"));
     }
 
     private LcmCache Cache => ((FwDataMiniLcmApi)BaseApi).Cache;
@@ -21,7 +21,7 @@ public class InfixPositionTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
 
     private async Task<IMoAffixAllomorph> CreateAffix(MorphTypeKind morphType, Guid id = default)
     {
-        var entry = await Api.CreateEntry(new Entry { Id = id, LexemeForm = { ["en"] = "um" }, MorphType = morphType });
+        var entry = await Api.CreateEntry(new Entry { Id = id, LexemeForm = { ["fr"] = "um" }, MorphType = morphType });
         return (IMoAffixAllomorph)((FwDataMiniLcmApi)BaseApi).EntriesRepository.GetObject(entry.Id).LexemeFormOA;
     }
 
