@@ -355,7 +355,24 @@ test.describe('when something changes meanwhile', () => {
     await expect(note).toContainText('Ask again.');
     await expect(note.locator('[contenteditable="true"]')).toHaveCount(0);
 
+    // Also while the text is on its way to the screen
+    await page.evaluate((id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      let isHeld = false;
+      window.addEventListener('test-answer', () => isHeld = true, {once: true});
+      api.getEntry = async (entryId) => {
+        const isNext = isHeld && entryId === id;
+        if (isNext) isHeld = false;
+        const entry = await getEntry(entryId);
+        if (isNext) await new Promise<void>((resolve) => window.addEventListener('test-loaded', () => resolve()));
+        return entry;
+      };
+    }, GOES);
     await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+    await page.waitForTimeout(1000);
+    await expect(note.locator('[contenteditable="true"]')).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('test-loaded')));
     await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
   });
 
