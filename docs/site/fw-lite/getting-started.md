@@ -73,7 +73,7 @@ is left out, it is listed above the button. **Undo** in the message afterwards t
 To change the morph type of a word later, use **Morph type** in the **FieldWorks Classic**
 view. You can change one kind of affix to another, such as a prefix to a suffix, or one kind
 of word to another, such as a stem to a phrase. A word that has components can't become a root
-until you remove them. To turn a word into an affix or an affix into a word, or to change a
+until you remove them, and a root becomes a stem when you add its first component. To turn a word into an affix or an affix into a word, or to change a
 circumfix, use FieldWorks Classic.
 
 <Screenshot name="project-word-open" alt="A project open in Browse: the word list in the middle and the selected word's fields on the right" />
