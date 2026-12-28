@@ -190,39 +190,91 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         await fixture.Api.MoveSense(newEntry.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
 
-        // the link is replaced, see RefreshComplexFormComponentChange
-        var movedLinkId = RefreshComplexFormComponentChange.MovedLinkId(link.Id, newEntry.Id);
         var actual = (await fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
-        actual.Id.Should().Be(movedLinkId);
+        actual.Id.Should().Be(link.Id, "whoever deletes or reorders the link later means this one");
         actual.ComponentEntryId.Should().Be(newEntry.Id);
         actual.ComponentSenseId.Should().Be(sense.Id);
         (await fixture.Api.GetEntry(oldEntry.Id))!.ComplexForms.Should().BeEmpty();
-        (await fixture.Api.GetEntry(newEntry.Id))!.ComplexForms.Should().ContainSingle().Which.Id.Should().Be(movedLinkId);
-        (await fixture.DataModel.GetLatest<ComplexFormComponent>(link.Id))!.DeletedAt.Should().NotBeNull();
-        (await fixture.DataModel.GetLatest<ComplexFormComponent>(movedLinkId))!.ComponentHeadword.Should().Be("new entry");
-        await AssertSameAfterRegeneration(movedLinkId);
+        (await fixture.Api.GetEntry(newEntry.Id))!.ComplexForms.Should().ContainSingle().Which.Id.Should().Be(link.Id);
+        (await fixture.DataModel.GetLatest<ComplexFormComponent>(link.Id))!.ComponentHeadword.Should().Be("new entry");
+        await AssertSameAfterRegeneration(link.Id);
     }
 
-    [Fact]
-    public async Task ReplayingAnOldSyncFixUpAfterASenseMoveKeepsOneLink()
+    /// <summary>
+    /// Before links followed their sense, a sync that saw a sense move recorded its own fix-up: an add of a link to the
+    /// new entry and a delete of the old link, in either order. People then went on working with the new link.
+    /// </summary>
+    [Theory]
+    [InlineData("move, add new, delete old", true)]
+    [InlineData("move, delete old, add new", true)]
+    [InlineData("move, add new, delete old, delete new", false)]
+    [InlineData("move, delete old, add new, delete new", false)]
+    [InlineData("move, delete old", false)]
+    [InlineData("delete old, move", false)]
+    [InlineData("move, add late, delete old", true)]
+    [InlineData("move, add late, delete old, delete late", false)]
+    [InlineData("move, add late, add new, delete old", true)]
+    [InlineData("move, add late, add new, delete old, delete late", true)]
+    [InlineData("move, add late, add new, delete old, delete late, delete new", false)]
+    public async Task ALinkSurvivesAnOldSyncFixUpAndStaysDeletedAfterADelete(string history, bool linked)
     {
-        // Before reactions, a sync that saw a sense move recorded its own fix-up: an add of a link to the new entry,
-        // then a delete of the old link. Replayed now, the reaction has already replaced the old link.
         var complexForm = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat rack" } } });
         var (oldEntry, sense) = await CreateEntryWithSense();
         var newEntry = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "new entry" } } });
         var link = await fixture.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, oldEntry, sense.Id));
+        Guid newLink = Guid.NewGuid(), lateLink = Guid.NewGuid();
         var clientId = Guid.NewGuid();
 
-        await fixture.DataModel.AddChange(clientId, new MoveSenseToEntryChange(sense.Id, newEntry.Id, 1));
-        var fixUpLinkId = Guid.NewGuid();
-        await fixture.DataModel.AddChange(clientId, new AddEntryComponentChange(fixUpLinkId, link.Order, complexForm.Id, newEntry.Id, sense.Id));
-        await fixture.DataModel.AddChange(clientId, new DeleteChange<ComplexFormComponent>(link.Id));
+        foreach (var step in history.Split(", "))
+        {
+            await fixture.DataModel.AddChange(clientId, step switch
+            {
+                "move" => new MoveSenseToEntryChange(sense.Id, newEntry.Id, 1),
+                "add new" => new AddEntryComponentChange(newLink, link.Order, complexForm.Id, newEntry.Id, sense.Id),
+                // by someone who didn't know about the move
+                "add late" => new AddEntryComponentChange(lateLink, link.Order, complexForm.Id, oldEntry.Id, sense.Id),
+                "delete old" => new DeleteChange<ComplexFormComponent>(link.Id),
+                "delete new" => new DeleteChange<ComplexFormComponent>(newLink),
+                "delete late" => new DeleteChange<ComplexFormComponent>(lateLink),
+                _ => throw new ArgumentOutOfRangeException(nameof(history), step, null),
+            });
+        }
 
-        var components = (await fixture.Api.GetEntry(complexForm.Id))!.Components;
-        components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newEntry.Id);
-        (await fixture.Api.GetEntry(newEntry.Id))!.ComplexForms.Should().ContainSingle();
-        await AssertSameAfterRegeneration(components.Single().Id);
+        await AssertLinked();
+        await fixture.DataModel.RegenerateSnapshots();
+        await AssertLinked();
+
+        async Task AssertLinked()
+        {
+            var components = (await fixture.Api.GetEntry(complexForm.Id))!.Components;
+            components.Should().HaveCount(linked ? 1 : 0);
+            components.Should().OnlyContain(c => c.ComponentEntryId == newEntry.Id && c.ComponentSenseId == sense.Id);
+            (await fixture.Api.GetEntry(oldEntry.Id))!.ComplexForms.Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task ADescriptionStaysOffSensesAndEditingItLeavesThemAlone()
+    {
+        var domain = await fixture.Api.CreateSemanticDomain(new()
+        {
+            Id = Guid.NewGuid(), Name = { { "en", "old" } }, Code = "1", Description = { { "en", new RichString("a long text", "en") } },
+        });
+        var (entry, sense) = await CreateEntryWithSense();
+        await fixture.Api.AddSemanticDomainToSense(sense.Id, domain);
+        var before = await fixture.DataModel.GetLatestSnapshotByObjectId(sense.Id);
+
+        await fixture.Api.UpdateSemanticDomain(domain.Id,
+            new UpdateObjectInput<SemanticDomain>().Set(sd => sd.Description["en"], new RichString("another long text", "en")));
+
+        (await fixture.DataModel.GetLatestSnapshotByObjectId(sense.Id)).Id.Should().Be(before.Id, "the sense didn't change");
+
+        await fixture.Api.UpdateSemanticDomain(domain.Id, new UpdateObjectInput<SemanticDomain>().Set(sd => sd.Name["en"], "new"));
+
+        var copy = (await fixture.Api.GetSense(entry.Id, sense.Id))!.SemanticDomains.Should().ContainSingle().Subject;
+        copy.Name["en"].Should().Be("new");
+        copy.Description.Should().BeEmpty();
+        await AssertSameAfterRegeneration(sense.Id);
     }
 
     [Fact]

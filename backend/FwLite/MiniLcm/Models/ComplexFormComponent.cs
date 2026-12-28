@@ -51,6 +51,12 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     public virtual Guid? ComponentSenseId { get; set; } = null;
     public string? ComponentHeadword { get; set; }
 
+    /// <summary>
+    /// CRDT projects only: <see cref="ComponentEntryId"/> isn't what the link was created with, it was changed because
+    /// the sense moved. Only kept in snapshots, for replaying history. It isn't part of the API.
+    /// </summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    internal bool FollowedSense { get; set; }
 
     public Guid[] GetReferences()
     {
@@ -81,6 +87,7 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
             ComponentHeadword = ComponentHeadword,
             ComponentSenseId = ComponentSenseId,
             DeletedAt = DeletedAt,
+            FollowedSense = FollowedSense,
         };
     }
 

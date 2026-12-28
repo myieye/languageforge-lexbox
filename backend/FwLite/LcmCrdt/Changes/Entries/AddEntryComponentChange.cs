@@ -44,28 +44,43 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         var shouldBeDeleted = (complexFormEntry is null or {DeletedAt: not null } ||
                                componentEntry is null or { DeletedAt: not null } ||
                                (ComponentSenseId.HasValue && componentSense?.DeletedAt is not null));
+        // the author may not have known that the sense moved
+        var followedSense = !shouldBeDeleted && componentSense is not null && componentSense.EntryId != ComponentEntryId;
+        if (followedSense) componentEntry = await context.GetCurrent<Entry>(componentSense!.EntryId);
         var component = new ComplexFormComponent
         {
             Id = EntityId,
             Order = Order,
             ComplexFormEntryId = ComplexFormEntryId,
             ComplexFormHeadword = complexFormEntry?.Headword(),
-            ComponentEntryId = ComponentEntryId,
+            ComponentEntryId = followedSense ? componentSense!.EntryId : ComponentEntryId,
             ComponentHeadword = componentEntry?.Headword(),
             ComponentSenseId = ComponentSenseId,
+            FollowedSense = followedSense,
             DeletedAt = shouldBeDeleted
                 ? commit.DateTime
                 : (DateTime?)null,
         };
-        if (component.DeletedAt is null && await CreatesReferenceCycleOrDuplicate(component, context))
+        if (component.DeletedAt is null)
         {
-            component.DeletedAt = commit.DateTime;
+            List<Guid> replacedLinks = [];
+            if (await CreatesReferenceCycleOrDuplicate(component, context, replacedLinks))
+                component.DeletedAt = commit.DateTime;
+            else
+                foreach (var linkId in replacedLinks) context.Emit(new DeleteChange<ComplexFormComponent>(linkId));
         }
 
         return component;
     }
 
-    internal static async ValueTask<bool> CreatesReferenceCycleOrDuplicate(ComplexFormComponent parent, IChangeContext context)
+    /// <param name="replaceable">
+    /// Collects duplicates that only link this entry because their sense moved here
+    /// (<see cref="ComplexFormComponent.FollowedSense"/>), instead of counting them. Before links followed their sense,
+    /// a sync recreated them: it added this link and then deleted the old one, so this one has to be the one that stays.
+    /// </param>
+    internal static async ValueTask<bool> CreatesReferenceCycleOrDuplicate(ComplexFormComponent parent,
+        IChangeContext context,
+        List<Guid>? replaceable = null)
     {
         if (parent.ComplexFormEntryId == parent.ComponentEntryId) return true;
         //used to avoid checking the same ComplexFormComponent multiple times
@@ -86,7 +101,8 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
                     var duplicate = cfc.ComplexFormEntryId == parent.ComplexFormEntryId &&
                                     cfc.ComponentEntryId == parent.ComponentEntryId &&
                                     cfc.ComponentSenseId == parent.ComponentSenseId;
-                    if (duplicate) return true;
+                    if (duplicate && !(cfc.FollowedSense && replaceable is not null)) return true;
+                    if (duplicate) replaceable!.Add(cfc.Id);
                 }
 
                 if (cfc.ComplexFormEntryId == parent.ComponentEntryId) return true;

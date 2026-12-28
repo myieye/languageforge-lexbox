@@ -316,8 +316,8 @@ if (entity?.DeletedAt is not null) return;
 
 If an entity stores data that another entity owns, a copy of its fields (a semantic domain on a sense, a complex form type on an entry) or a value derived from it (a component's headword, the entry of a component's sense), the copy has to stay in sync through replay. Every client replays history, so updating it in API or sync code isn't enough.
 
-1. **Copy from current state.** A change that copies reads the source from the context when it applies (`context.GetLiveCopy<T>(id)`), never from its payload, which is the author's possibly stale view.
-2. **React when the source changes.** `LcmCrdt/Changes/Dynamic/CopiedDataReactions.cs` registers a reaction per source type: it finds the holders (`GetObjectsReferencing`) whose copy differs and emits a change that refreshes it. A new kind of copy gets a reaction there.
+1. **Copy from current state.** A change that copies reads the source from the context when it applies (`context.GetLiveCopy<T>(id)`, or `GetLiveReference` for a semantic domain, whose description stays off senses), never from its payload, which is the author's possibly stale view.
+2. **React when the source changes.** `LcmCrdt/Changes/Dynamic/CopiedDataReactions.cs` registers a reaction per source type: it finds the holders (`GetObjectsReferencing`) whose copy differs and emits a change that refreshes it. A new kind of copy gets a reaction there. Edit the holder in place: replacing it with a new entity brings it back after someone deletes it, and fails syncs when a late commit stops the creation.
 3. **Reference what you copy.** The holder's `GetReferences` lists the source, so a delete removes the copy and the reaction can find the holder.
 4. **Emit from `ApplyChange` only to translate a retired change type** onto the entity that now owns its data, like the legacy `*SensePictureChange` types. A new change that wants to emit usually means the model stores something twice: fix the model instead.
 
