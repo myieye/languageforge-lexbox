@@ -1758,37 +1758,32 @@ public partial class FwDataMiniLcmApi(
             .FirstOrDefault(entryRef => entryRef.ComponentLexemesRS.Any(o => o.Guid == previousComponentId || o.Guid == nextComponentId))
             ?? lexComplexForm.ComplexFormEntryRefs.FirstOrDefault();
         ThrowIfFieldWorksRefuses(lexComplexForm, lexComponent);
-        if (entryRef is null || entryRef.ComponentLexemesRS.Count == 0)
+        if (entryRef is null)
         {
             lexComplexForm.AddComponent(lexComponent);
             return;
         }
 
-        var previousComponent = entryRef.ComponentLexemesRS.FirstOrDefault(s => s.Guid == previousComponentId);
-        if (previousComponent is not null)
-        {
-            var insertI = entryRef.ComponentLexemesRS.IndexOf(previousComponent) + 1;
-            if (insertI >= entryRef.ComponentLexemesRS.Count)
-            {
-                // Prefer AddComponent as it does some extra magical stuff 🤷
-                lexComplexForm.AddComponent(lexComponent);
-            }
-            else
-            {
-                entryRef.ComponentLexemesRS.Insert(insertI, lexComponent);
-            }
-            return;
-        }
+        var components = entryRef.ComponentLexemesRS;
+        if (components.FirstOrDefault(c => c.Guid == previousComponentId) is { } previousComponent)
+            components.Insert(components.IndexOf(previousComponent) + 1, lexComponent);
+        else if (components.FirstOrDefault(c => c.Guid == nextComponentId) is { } nextComponent)
+            components.Insert(components.IndexOf(nextComponent), lexComponent);
+        else
+            components.Add(lexComponent);
+        ShowComplexFormUnder(entryRef, lexComponent);
+    }
 
-        var nextComponent = entryRef.ComponentLexemesRS.FirstOrDefault(s => s.Guid == nextComponentId);
-        if (nextComponent is not null)
-        {
-            var insertI = entryRef.ComponentLexemesRS.IndexOf(nextComponent);
-            entryRef.ComponentLexemesRS.Insert(insertI, lexComponent);
-            return;
-        }
-
-        lexComplexForm.AddComponent(lexComponent);
+    /// <summary>
+    /// What FLEx does when a user adds a component (EntrySequenceReferenceLauncher.AddNewObjectsToProperty). LexEntry.AddComponent does the same,
+    /// but only at the end of the first reference, and it throws when the project has no derivative type.
+    /// </summary>
+    private static void ShowComplexFormUnder(ILexEntryRef entryRef, ICmObject component)
+    {
+        // LCM also adds a primary component to ShowComplexFormsIn
+        if (entryRef.PrimaryLexemesRS.Count == 0) entryRef.PrimaryLexemesRS.Add(component);
+        var isDerivative = entryRef.ComplexEntryTypesRS.Any(t => t.Guid == LexEntryTypeTags.kguidLexTypDerivation);
+        if (!isDerivative && !entryRef.ShowComplexFormsInRS.Contains(component)) entryRef.ShowComplexFormsInRS.Add(component);
     }
 
     /// <summary>
