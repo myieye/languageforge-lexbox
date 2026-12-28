@@ -1,5 +1,6 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -124,6 +125,25 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
 
         history.Select(h => h.CommitId).Should().Equal(add.Id, delete.Id);
         ((ComplexFormComponent)(await Service.LoadChangeContext(delete.Id, 0)).PreviousSnapshot!).ComponentEntryId.Should().Be(laterId);
+    }
+
+    /// <summary>A merge touches much that its commit doesn't name, and links that it drops have the same entry at both ends</summary>
+    [Fact]
+    public async Task AMergeAndItsUndo_CanBeOpened_AndSoCanWhatTheyMoved()
+    {
+        var (sourceId, targetId, otherId) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"));
+        var (senseId, intoId) = (await CreateSense(sourceId, "a", 1), await CreateSense(targetId, "b", 1));
+        var links = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        await DataModel.AddChanges(ClientId, [new AddEntryComponentChange(links[0], 1, sourceId, targetId), new AddEntryComponentChange(links[1], 1, otherId, sourceId),
+            new AddVariantChange(links[2], targetId, sourceId, senseId)], Meta());
+        var merge = await DataModel.AddChanges(ClientId, [new MergeChange<Sense>(senseId, intoId), new MergeChange<Entry>(sourceId, targetId)], Meta());
+        var undo = await DataModel.AddChanges(ClientId, [new UndoMergeChange<Entry>(sourceId), new UndoMergeChange<Sense>(senseId)], Meta());
+
+        ((Entry)(await Service.LoadChangeContext(merge.Id, 1)).Snapshot!).DeletedAt.Should().NotBeNull();
+        ((Sense)(await Service.LoadChangeContext(merge.Id, 0)).PreviousSnapshot!).EntryId.Should().Be(sourceId);
+        ((Entry)(await Service.LoadChangeContext(undo.Id, 0)).Snapshot!).DeletedAt.Should().BeNull();
+        ((Sense)(await Service.LoadChangeContext(undo.Id, 1)).Snapshot!).EntryId.Should().Be(sourceId);
+        foreach (var id in links.Concat([sourceId, targetId, senseId, intoId])) (await Service.GetHistory(id).ToArrayAsync()).Should().NotBeEmpty();
     }
 
     [Fact]

@@ -6,13 +6,16 @@ namespace MiniLcm.Models;
 public record Entry : IObjectWithId<Entry>, IMergeable
 {
     public Guid Id { get; set; }
-    /// <summary>Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again</summary>
+    /// <summary>
+    /// Another delete keeps the time of the first one: what was deleted together with something has the same time, and an undo of a merge brings that back.
+    /// Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again.
+    /// </summary>
     public DateTimeOffset? DeletedAt
     {
         get;
         set
         {
-            field = value;
+            field = value is null ? null : field ?? value;
             if (value is null) Merged = null;
         }
     }

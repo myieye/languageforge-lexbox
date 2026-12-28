@@ -2,6 +2,7 @@ using FwLiteShared.Events;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
@@ -86,7 +87,12 @@ public class SyncResultsProcessor(
                 or EditUserCommentChange
                 or SetCommentThreadStatusChange
                 or DeleteChange<UserComment>
-                or DeleteChange<CommentThread>);
+                or DeleteChange<CommentThread>
+                // these take comments along
+                or MergeChange<Entry>
+                or MergeChange<Sense>
+                or UndoMergeChange<Entry>
+                or UndoMergeChange<Sense>);
     }
 
     public async Task ApplyCommentReadStatus(SyncResults syncResults)
@@ -135,6 +141,10 @@ public class SyncResultsProcessor(
                         yield return component.ComplexFormEntryId;
                     await foreach (var variant in dataModel.QueryLatest<Variant>(q => q.Where(v => v.MainSenseId == move.EntityId)))
                         yield return variant.VariantEntryId;
+                    break;
+                case UndoMergeChange<Entry> undo:
+                    // What it moved can have gone on from there with another merge
+                    for (var id = undo.EntityId; await dataModel.GetBeforeCommit<Entry>(commit.Id, id) is { Merged.IntoId: var intoId }; id = intoId) yield return intoId;
                     break;
                 case MoveExampleSentenceToSenseChange move:
                     var example = await dataModel.GetBeforeCommit<ExampleSentence>(commit.Id, move.EntityId);

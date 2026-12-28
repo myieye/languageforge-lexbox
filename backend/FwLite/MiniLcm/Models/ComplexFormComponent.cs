@@ -44,7 +44,8 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     // The order property applies to the component NOT the complex form. Complex forms are sorted alphabetically in FieldWorks.
     [MiniLcmInternal]
     public double Order { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Another delete keeps the time of the first one, see <see cref="Entry.DeletedAt"/></summary>
+    public DateTimeOffset? DeletedAt { get; set => field = value is null ? null : field ?? value; }
     public virtual required Guid ComplexFormEntryId { get; set; }
     public string? ComplexFormHeadword { get; set; }
     public virtual required Guid ComponentEntryId { get; set; }
@@ -79,7 +80,7 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
         if (ComponentEntryId == id || ComplexFormEntryId == id || ComponentSenseId == id)
-            DeletedAt ??= time;
+            DeletedAt = time;
     }
 
     public ComplexFormComponent Copy()

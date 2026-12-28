@@ -43,7 +43,8 @@ public record Variant : IObjectWithId<Variant>
     [MiniLcmInternal]
     public Guid? MaybeId => _id == Guid.Empty ? null : _id;
 
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Another delete keeps the time of the first one, see <see cref="Entry.DeletedAt"/></summary>
+    public DateTimeOffset? DeletedAt { get; set => field = value is null ? null : field ?? value; }
     public virtual required Guid VariantEntryId { get; set; }
     public string? VariantHeadword { get; set; }
     /// <summary>For a link to a sense, always the entry the sense is in: the link goes with it when it moves</summary>
@@ -81,7 +82,7 @@ public record Variant : IObjectWithId<Variant>
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
         if (VariantEntryId == id || MainEntryId == id || MainSenseId == id)
-            DeletedAt ??= time;
+            DeletedAt = time;
         else
             Types = [..Types.Where(t => t.Id != id)];
     }

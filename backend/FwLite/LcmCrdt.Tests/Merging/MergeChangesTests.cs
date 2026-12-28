@@ -596,6 +596,8 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [InlineData(true, "the links", "A#t(a1#ta:ea+pa) C() D()")]
     [InlineData(false, "the meaning", "A#t() C() D() C>A")]
     [InlineData(false, "nothing, but they were moved", "A#t() D()")]
+    [InlineData(false, "nothing, but twice", "A#t(a1#ta:ea+pa) C() D() C>A D~a1")]
+    [InlineData(true, "nothing, but twice", "A#t(a1#ta:ea+pa) C() D() C>A D~a1")]
     [InlineData(true, "nothing, and B was edited later", "A#t(a1#ta:ea+pa) C() D() C>A D~a1")]
     public async Task Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(bool combined, string deletedBefore, string expected)
     {
@@ -611,6 +613,9 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         if (deletedBefore == "nothing, but they were moved") await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("a1"), Id("C"), 1));
         await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
         if (deletedBefore == "nothing, but they were moved") await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("C")));
+        // A sync that stopped halfway deletes it all again, also one by one
+        if (deletedBefore == "nothing, but twice")
+            await devices.Ann.Commit(devices.Now(), new DeleteChange<ComplexFormComponent>(Id("C>A")), new DeleteChange<ExampleSentence>(Id("ea")), new DeleteChange<Sense>(Id("a1")), new DeleteChange<Entry>(Id("B")));
         if (deletedBefore == "nothing, and B was edited later")
             await devices.Ann.Commit(devices.Now(), new JsonPatchChange<Entry>(Id("B"), new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, 2)));
         await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));

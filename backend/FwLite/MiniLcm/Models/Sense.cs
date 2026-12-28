@@ -9,13 +9,16 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
     public double Order { get; set; }
-    /// <summary>Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again</summary>
+    /// <summary>
+    /// Another delete keeps the time of the first one: what was deleted together with something has the same time, and an undo of a merge brings that back.
+    /// Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again.
+    /// </summary>
     public DateTimeOffset? DeletedAt
     {
         get;
         set
         {
-            field = value;
+            field = value is null ? null : field ?? value;
             if (value is null) Merged = null;
         }
     }
@@ -49,7 +52,7 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
         if (id == EntryId)
-            DeletedAt ??= time;
+            DeletedAt = time;
         if (id == PartOfSpeechId)
         {
             PartOfSpeechId = null;
