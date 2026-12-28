@@ -36,6 +36,11 @@ export function mergeEdits<T>(edits: Edit<T>[], current: T): {merged: T; conflic
   };
 }
 
+/** What `current` was without these edits, where nothing changed it since. */
+export function undoEdits<T>(edits: Edit<T>[], current: T): T {
+  return edits.reduceRight((result, {before, after}) => mergeEdit(after, before, result).merged, current);
+}
+
 /** Not every edit builds on the one before: it may have been made where that one wasn't shown. */
 function joinEdits<T>(edits: Edit<T>[]): Edit<T>[] {
   const joined: Edit<T>[] = [];

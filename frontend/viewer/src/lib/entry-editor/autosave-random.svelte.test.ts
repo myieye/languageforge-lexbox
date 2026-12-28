@@ -2,7 +2,7 @@ import {flushSync, tick} from 'svelte';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Autosave} from './autosave.svelte';
-import {keepStart, mergeEdit, mergeEdits, same, type Edit} from './merge-edit';
+import {keepStart, mergeEdit, mergeEdits, same, undoEdits, type Edit} from './merge-edit';
 
 // onSettled needs a component otherwise
 vi.mock('svelte', async (original) => ({...(await original<object>()), onDestroy: () => {}}));
@@ -160,7 +160,7 @@ class Screen {
   dirty = new Map<string, {field: Field; value: unknown; start: unknown}>();
   lastLoad = 0;
   closed = false;
-  refused: Edit<Entry>[] = [];
+  refused = new WeakMap<Entry, Edit<Entry>[]>();
 
   constructor(readonly autosave: Autosave<Entry>, readonly load: () => Promise<Entry>, readonly report: (texts: string[]) => void) {}
 
@@ -173,11 +173,10 @@ class Screen {
   setEntry(entry: Entry) {
     const removed: Field[] = [];
     this.shown = copy(entry);
-    this.refused = [];
     const previous = this.entry;
     this.entry = entry;
     for (const {field, value} of this.dirty.values()) if (!field.write(entry, value)) removed.push(field);
-    const before = previous && this.bases.get(previous);
+    const before = previous && this.startOf(previous);
     this.bases.set(entry, before ? keepStart(before, copy(entry), this.shown) : this.shown);
     // Rich text saves when it is removed
     for (const f of removed) {
@@ -190,10 +189,10 @@ class Screen {
     const thisLoad = ++this.lastLoad;
     const refreshed = await this.load();
     if (this.closed || thisLoad !== this.lastLoad || this.autosave.hasUnsaved(refreshed.id)) return;
-    const [shown, edited, refused] = [this.shown, this.entry, this.refused];
+    const [shown, edited] = [this.shown, this.entry];
     this.setEntry(refreshed);
     if (!edited) return;
-    const {merged: known} = mergeEdits(refused, shown);
+    const {merged: known} = mergeEdits(this.refused.get(edited) ?? [], shown);
     const {conflicts} = mergeEdit<Entry>(known, edited, this.shown);
     const texts = conflicts.flatMap((c) => (c.deleted ? c.texts : []));
     if (texts.length) this.report(texts);
@@ -220,9 +219,13 @@ class Screen {
     this.save(this.entry);
   }
 
+  startOf(edited: Entry): Entry {
+    return undoEdits(this.refused.get(edited) ?? [], this.bases.get(edited)!);
+  }
+
   save(edited: Entry) {
-    const before = this.bases.get(edited)!;
     const after = copy(edited);
+    const before = keepStart(this.startOf(edited), after, this.bases.get(edited)!);
     this.bases.set(edited, after);
     if (!same(before, after)) this.autosave.save(before, after);
     else if (edited === this.entry && !same(after, this.shown)) void this.refresh();
@@ -303,7 +306,9 @@ async function run(seed: number, {refusals, losses}: {refusals: boolean; losses:
       });
       screen = new Screen(autosave, load, report);
       autosave.onSettled(() => void screen.refresh());
-      autosave.onRefused((edit) => screen.refused.push(edit));
+      autosave.onRefused((edit) => {
+        if (screen.entry) screen.refused.set(screen.entry, [...screen.refused.get(screen.entry) ?? [], edit]);
+      });
     });
     flushSync();
     screen.autosave.start();

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {changedTexts, keepStart, mergeEdit, mergeEdits} from './merge-edit';
+import {changedTexts, keepStart, mergeEdit, mergeEdits, undoEdits} from './merge-edit';
 
 type Sense = {id: string; gloss: Record<string, string>; exampleSentences?: {id: string; sentence: object}[]};
 type Entry = {id: string; note: Record<string, object>; senses: Sense[]};
@@ -149,6 +149,11 @@ describe('keepStart', () => {
     const [noun, verb, mine] = [{id: 'noun'}, {id: 'verb'}, {id: 'mine'}];
     expect(keepStart({list: [noun]}, {list: [verb, mine]}, {list: [verb]})).toEqual({list: [verb]});
   });
+});
+
+it('undoEdits takes back edits in a row, but not where something was changed after them', () => {
+  const edits = [{before: entry('a', 'b'), after: entry('a2', 'b')}, {before: entry('a2', 'b'), after: entry('a3', 'b3', 'new')}];
+  expect(undoEdits(edits, entry('a3', 'b4', 'new'))).toEqual(entry('a', 'b4'));
 });
 
 it('changedTexts finds typed texts, without ids, linked items or cleared fields', () => {

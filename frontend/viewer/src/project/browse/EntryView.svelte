@@ -15,7 +15,7 @@
   import type {IEntry} from '$lib/dotnet-types';
   import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
-  import {keepStart, mergeEdit, mergeEdits, same, type Edit} from '$lib/entry-editor/merge-edit';
+  import {keepStart, mergeEdit, mergeEdits, same, undoEdits, type Edit} from '$lib/entry-editor/merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
@@ -73,9 +73,15 @@
   // An effect, so that a refreshed entry has none until it is on screen, with what is being typed in it
   watch(() => entry, (entry, previous) => {
     if (!entry || !shownSnapshot || bases.has(entry)) return;
-    const before = previous?.id === entry.id ? bases.get(previous) : undefined;
+    const before = previous?.id === entry.id ? startOf(previous) : undefined;
     bases.set(entry, before ? keepStart<ReadonlyDeep<IEntry>>(before, $state.snapshot(entry), shownSnapshot) : shownSnapshot);
   });
+
+  /** What typing in an entry started from. A refused text was never there, so not that. */
+  function startOf(edited: IEntry): ReadonlyDeep<IEntry> | undefined {
+    const base = bases.get(edited);
+    return base && undoEdits(refused.get(edited) ?? [], base);
+  }
 
   const notifyNotSaved = useNotifyNotSaved();
   const autosave = useEntryAutosave();
@@ -89,13 +95,14 @@
   });
 
   function save(edited: IEntry) {
-    const before = bases.get(edited);
-    if (!before) {
+    const base = bases.get(edited);
+    if (!base) {
       if (edited !== entry) throw new Error('Not sure what to compare against');
       // A field that a refresh removes saves its text in the entry from before it, but sometimes in the refreshed one too
       return;
     }
     const after = $state.snapshot(edited);
+    const before = keepStart<ReadonlyDeep<IEntry>>(startOf(edited)!, after, base);
     bases.set(edited, after);
     if (!same(before, after)) autosave.save(before, after);
     // The typing was taken back, but the field kept a change from elsewhere away

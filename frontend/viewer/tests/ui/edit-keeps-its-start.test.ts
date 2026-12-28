@@ -194,6 +194,40 @@ test('a sense that is moved while typing in it', async ({page}) => {
   expect(befores).toEqual(['gloss-en', 'typed'].slice(0, befores.length));
 });
 
+for (const takenBack of [false, true]) {
+  test(`typing on after a refused save starts from what was there before it${takenBack ? ', also when it is taken back' : ''}`, async ({page}) => {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      api.updateEntry = async () => {
+        await new Promise<void>((resolve) => window.addEventListener('test-refuse', () => resolve()));
+        api.updateEntry = updateEntry;
+        throw new Error('Simulated refusal');
+      };
+    });
+    const input = field(page, 'lexemeForm');
+    for (const text of ['refused', 'refused too']) {
+      await input.fill(text);
+      await input.blur();
+    }
+    await input.fill('typed');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-refuse')));
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(2);
+    await recordSaves(page);
+    await changeElsewhere(page, {lexemeForm: {seh: 'theirs'}});
+    if (takenBack) await input.fill('lexeme-seh');
+    await input.blur();
+
+    if (takenBack) {
+      await expect(input).toHaveValue('theirs');
+      expect(await page.evaluate(() => window.saves)).toEqual([]);
+    } else {
+      const {before, after} = await onlySave(page);
+      expect([before.lexemeForm.seh, after.lexemeForm.seh]).toEqual(['lexeme-seh', 'typed']);
+    }
+  });
+}
+
 test('typing goes on after a restore', async ({page}) => {
   const input = field(page, 'lexemeForm');
   await input.fill('typed');
