@@ -375,6 +375,8 @@ public class LcmMediaService(
             await using (var localFile = File.Create(tempPath))
             {
                 await content.CopyToAsync(localFile);
+                // after a power cut a file could have the right name and length, but not its content, and be uploaded for everybody
+                localFile.Flush(flushToDisk: true);
             }
             var length = new FileInfo(tempPath).Length;
             EnsureCanHaveLength(resource, length);
