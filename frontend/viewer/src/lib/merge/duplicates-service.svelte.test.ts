@@ -14,11 +14,12 @@ function setup(...words: IEntryOutline[]) {
     getEntriesByIds: vi.fn((ids: string[]) => Promise.resolve(ids.flatMap(id => stored.get(id) ?? []) as unknown as IEntry[])),
   };
   const decisions = {items: [], loaded: true} as unknown as StoredList;
-  const service = new DuplicatesService(() => api, {
-    vernacularNoAudio: [{wsId: 'v'} as IWritingSystem], analysisNoAudio: [], headword: (entry, wsId) => entry.lexemeForm[wsId] ?? '',
-  }, decisions);
+  const writingSystems = {
+    vernacularNoAudio: [{wsId: 'v'} as IWritingSystem], analysisNoAudio: [], headword: (entry: Pick<IEntryOutline, 'lexemeForm'>, wsId = 'v') => entry.lexemeForm[wsId] ?? '',
+  };
+  const service = new DuplicatesService(() => api, writingSystems, decisions);
   const sets = () => service.sets?.map(set => set.ids.join());
-  return {stored, api, service, sets};
+  return {stored, api, service, sets, writingSystems};
 }
 
 describe('the list of possible duplicates', () => {
@@ -44,7 +45,7 @@ describe('the list of possible duplicates', () => {
     service.entriesChanged(['3']);
     expect(api.getEntriesByIds).not.toHaveBeenCalled();
     await service.open();
-    expect(sets()).toEqual(['1,2,3']);
+    await expect.poll(sets).toEqual(['1,2,3']);
     expect(api.getEntryOutlines).toHaveBeenCalledTimes(1);
     expect(api.getEntriesByIds.mock.calls).toEqual([[['3']]]);
   });
@@ -54,7 +55,7 @@ describe('the list of possible duplicates', () => {
     await service.open();
     stored.delete('2');
     await service.open();
-    expect(sets()).toEqual([]);
+    await expect.poll(sets).toEqual([]);
   });
 
   it('knows about a merge that it was not told about yet', async () => {
@@ -64,8 +65,15 @@ describe('the list of possible duplicates', () => {
     stored.delete('1');
     // As many words as before
     stored.set('4', word('4', 'b'));
+    const {marks} = service.lastOpened.set;
+    // Right away, before everything is compared again, and still the same set after that
     await service.open();
     expect(sets()).toEqual(['2,3']);
+    expect(service.sets![0].marks).toEqual(marks.slice(1));
+    const [before] = service.sets!;
+    service.entriesChanged(['4']);
+    await expect.poll(() => service.sets).not.toContain(before);
+    expect(service.sets).toEqual([before]);
   });
 
   it('does not miss a change that arrives while it reads', async () => {
@@ -96,6 +104,46 @@ describe('the list of possible duplicates', () => {
     await expect(service.open()).rejects.toThrow('offline');
     await service.open();
     flushSync();
-    expect(sets()).toEqual(['1,2']);
+    await expect.poll(sets).toEqual(['1,2']);
+  });
+
+  it('compares nothing again when the user cancels a merge', async () => {
+    const {service} = setup(word('1', 'a'), word('2', 'a'));
+    await service.open();
+    const {sets} = service;
+    service.close();
+    service.lastOpened = {set: sets![0], index: 0};
+    await service.open();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(service.sets).toBe(sets);
+  });
+
+  it('never brings back a merged word, when it was still comparing as the user came back', async () => {
+    const {service, api, stored} = setup(...Array.from({length: 6000}, (_, i) => word(`${i}`, `w${i % 3000}`)));
+    await service.open();
+    const has = (id: string) => service.sets!.some(set => set.ids.includes(id));
+    stored.set('8', word('8', 'w1'));
+    service.entriesChanged(['8']);
+    await expect.poll(() => api.getEntriesByIds.mock.calls.length, {interval: 1}).toBe(1);
+    expect(has('7')).toBe(true);
+
+    service.lastOpened = {set: service.sets!.find(set => set.ids.includes('7'))!, index: 0};
+    stored.delete('7');
+    await service.open();
+    expect(service.sets!.some(({ids}) => ids.includes('8') && ids.includes('1'))).toBe(false);
+    let broughtBack = false;
+    await expect.poll(() => {
+      broughtBack ||= has('7');
+      return service.sets!.some(({ids}) => ids.includes('8') && ids.includes('1'));
+    }, {interval: 1, timeout: 5000}).toBe(true);
+    expect(broughtBack || has('7')).toBe(false);
+  });
+
+  it('compares again when the writing systems change', async () => {
+    const {service, sets, writingSystems} = setup(word('1', 'a'), word('2', 'a'));
+    await service.open();
+    writingSystems.vernacularNoAudio = [{wsId: 'other'} as IWritingSystem];
+    await service.compareAgain();
+    expect(sets()).toEqual([]);
   });
 });

@@ -208,6 +208,11 @@ describe('decisions', () => {
   it('hold for the rest when a word is gone', () => {
     expect(statusAfter(only(a, b, c), only(a, c))).toBe('different');
   });
+  it('hold for words with several glosses in common, whichever is read first', () => {
+    const similar = (...glosses: string[]) => only(word('1', 'talimo', glosses), word('2', 'talima', glosses));
+    expect(similar('x', 'y').kind).toBe('similar');
+    expect(statusAfter(similar('x', 'y'), similar('y', 'x'))).toBe('different');
+  });
   it('do not hold when a word joins or its form changes', () => {
     expect(statusAfter(only(a, b), only(a, b, c))).toBe('check');
     const spelled = (form: string) => word('2', {'v': 'zunu', 'v-ipa': form});

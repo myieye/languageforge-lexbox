@@ -8,7 +8,7 @@ import {delay} from '$lib/utils/time';
 import {useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
 import {isAbout, readDecisions, toDecision, type DuplicateStatus} from './duplicate-decisions';
-import {findDuplicateSets, inSlices, type DuplicateSet} from './duplicate-sets';
+import {findDuplicateSets, inSlices, withoutWords, type DuplicateSet} from './duplicate-sets';
 import {comparable, type ComparableWord} from './word-match';
 
 const symbol = Symbol.for('fw-lite-duplicates');
@@ -32,10 +32,14 @@ const MAX_SINGLE_UPDATES = 500;
 /** All words of the project that look like the same one, and what the user of this device decided about them. */
 export class DuplicatesService {
   #outlines = new Map<string, IEntryOutline>();
+  /** What `#outlines` comes to with the current writing systems */
+  #words = new Map<string, ComparableWord>();
   #changedIds = new Set<string>();
   #work?: Promise<void>;
   #complete = false;
   #open = false;
+  /** The words changed since they were last compared */
+  #outdated = false;
   #version = 0;
 
   /** Not set before the words were compared for the first time */
@@ -82,8 +86,12 @@ export class DuplicatesService {
     this.#open = true;
     // The news of the merge that the user comes back from may still be on its way
     this.lastOpened?.set.ids.forEach(id => this.#changedIds.add(id));
-    if (this.#complete && await this.api().countEntries(undefined, undefined) !== this.#outlines.size) this.#complete = false;
-    if (!this.#complete || this.#changedIds.size) await this.#update();
+    if (!this.#complete || !this.sets) return this.#update();
+    // Comparing everything again takes a while on a phone, so the list is there before, without the words that are gone
+    if (this.#changedIds.size <= MAX_SINGLE_UPDATES) await this.#readChanged();
+    // Not every change is announced
+    if (await this.api().countEntries(undefined, undefined) !== this.#outlines.size) this.#complete = false;
+    void this.#update();
   }
 
   /** Call when the page closes. Changes are then only noted, and read when it opens again. */
@@ -100,8 +108,9 @@ export class DuplicatesService {
 
   /** For when writing systems or the marks of affixes changed. */
   async compareAgain(): Promise<void> {
-    if (!this.#complete) return;
-    await this.#compare();
+    this.#words.clear();
+    this.#wordsChanged();
+    if (this.#complete) await this.#update();
   }
 
   /** One at a time. What changes meanwhile is read right after. */
@@ -110,10 +119,10 @@ export class DuplicatesService {
       try {
         // A sync or a merge reports several changes in a row
         if (this.#complete) await delay(50);
-        while (!this.#complete || this.#changedIds.size) {
-          if (this.#complete && this.#changedIds.size <= MAX_SINGLE_UPDATES) await this.#readChanged();
-          else await this.#readAll();
-          await this.#compare();
+        while (!this.#complete || this.#changedIds.size || this.#outdated) {
+          if (!this.#complete || this.#changedIds.size > MAX_SINGLE_UPDATES) await this.#readAll();
+          else if (this.#changedIds.size) await this.#readChanged();
+          if (this.#outdated) await this.#compare();
         }
       } finally {
         this.#work = undefined;
@@ -121,6 +130,12 @@ export class DuplicatesService {
       }
     })();
     return this.#work;
+  }
+
+  /** Stops a comparison that is running: its result would have words that are gone. */
+  #wordsChanged(): void {
+    this.#outdated = true;
+    this.#version++;
   }
 
   async #readAll(): Promise<void> {
@@ -136,38 +151,64 @@ export class DuplicatesService {
       done += page.length;
     } while (page.length === PAGE_SIZE);
     this.#outlines = outlines;
+    this.#words.clear();
     this.#complete = true;
+    this.#wordsChanged();
   }
 
   async #readChanged(): Promise<void> {
     const ids = [...this.#changedIds];
+    if (!ids.length) return;
     this.#changedIds.clear();
+    let entries;
     try {
-      const entries = await this.api().getEntriesByIds(ids);
-      ids.forEach(id => this.#outlines.delete(id));
-      entries.forEach(({id, lexemeForm, citationForm, morphType, senses}) => this.#outlines.set(id, {id, lexemeForm, citationForm, morphType, senses}));
+      entries = await this.api().getEntriesByIds(ids);
     } catch (error) {
       ids.forEach(id => this.#changedIds.add(id));
       throw error;
     }
+    const read = new Map(entries.map(({id, lexemeForm, citationForm, morphType, senses}): [string, IEntryOutline] =>
+      [id, {id, lexemeForm, citationForm, morphType, senses: senses.map(({gloss, partOfSpeechId}) => ({gloss, partOfSpeechId}))}]));
+    // Also for changes that don't matter here, such as a new example
+    this.revision++;
+    if (ids.every(id => JSON.stringify(sorted(read.get(id))) === JSON.stringify(sorted(this.#outlines.get(id))))) return;
+    for (const id of ids) {
+      const outline = read.get(id);
+      this.#words.delete(id);
+      if (outline) this.#outlines.set(id, outline);
+      else this.#outlines.delete(id);
+    }
+    this.sets = this.sets && withoutWords(this.sets, new Set(ids.filter(id => !read.has(id))));
+    this.#wordsChanged();
   }
 
   async #compare(): Promise<void> {
-    const version = ++this.#version;
+    const version = this.#version;
     const isCurrent = () => version === this.#version;
     const {vernacularNoAudio, analysisNoAudio} = this.writingSystems;
     const writingSystems: DuplicateCheckWritingSystems = {vernacularNoAudio, analysisNoAudio, headword: (word, wsId) => this.writingSystems.headword(word, wsId)};
     const outlines = [...this.#outlines.values()];
+    const known = this.#words;
     const sets = await inSlices((function* () {
       const words: ComparableWord[] = [];
       for (const outline of outlines) {
-        words.push(comparable(outline, writingSystems));
+        let word = known.get(outline.id);
+        if (!word) known.set(outline.id, word = comparable(outline, writingSystems));
+        words.push(word);
         yield;
       }
       return yield* findDuplicateSets(words);
     })(), isCurrent);
     if (!sets || !isCurrent()) return;
+    this.#outdated = false;
     this.sets = sets;
     this.revision++;
   }
+}
+
+/** One reads glosses in another order than the other */
+function sorted(outline: IEntryOutline | undefined): unknown {
+  const text = (values: object) => JSON.stringify(Object.entries(values).sort());
+  return outline && [text(outline.lexemeForm), text(outline.citationForm), outline.morphType,
+    outline.senses.map(({gloss, partOfSpeechId}) => `${text(gloss)}${partOfSpeechId ?? ''}`).sort()];
 }

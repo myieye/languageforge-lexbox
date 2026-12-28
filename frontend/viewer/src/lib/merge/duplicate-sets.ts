@@ -46,7 +46,7 @@ export function* findDuplicateSets(words: readonly ComparableWord[]): Generator<
     for (const {ids, gloss} of withoutSubsets(found[kind])) {
       const members = ids.map(id => byId.get(id)!);
       result.push({
-        key: [kind, ...ids].join(' '),
+        key: keyOf(kind, ids),
         kind,
         ids,
         marks: marksOf(kind, members, gloss),
@@ -60,6 +60,21 @@ export function* findDuplicateSets(words: readonly ComparableWord[]): Generator<
   return result
     .sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || Number(b.sameMeaning) - Number(a.sameMeaning) || compare(a.name, b.name) || (a.key < b.key ? -1 : 1))
     .map(({key, kind, ids, marks}) => ({key, kind, ids, marks}));
+}
+
+function keyOf(kind: WordMatchKind, ids: string[]): string {
+  return [kind, ...ids].join(' ');
+}
+
+/** The sets as they will be without these words. The rest of a set may still turn out not to be one. */
+export function withoutWords(sets: DuplicateSet[], gone: ReadonlySet<string>): DuplicateSet[] {
+  if (!gone.size) return sets;
+  return sets.flatMap(set => {
+    if (!set.ids.some(id => gone.has(id))) return [set];
+    const ids = set.ids.filter(id => !gone.has(id));
+    const marks = set.marks.length === set.ids.length ? set.marks.filter((_, i) => !gone.has(set.ids[i])) : set.marks;
+    return ids.length > 1 ? [{...set, key: keyOf(set.kind, ids), ids, marks}] : [];
+  });
 }
 
 /** Runs it without blocking the page for longer than a frame or so. Stops when `isCurrent` says that nobody waits for it any more. */
