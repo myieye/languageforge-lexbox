@@ -13,6 +13,8 @@ using SIL.Harmony;
 using SIL.Harmony.Resource;
 using SIL.LCModel;
 using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.KernelInterfaces;
+using SIL.LCModel.Core.Text;
 using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 
@@ -314,6 +316,26 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         await SyncShouldDoNothing();
 
         async Task<string> NoteOf(IMiniLcmApi api) => (await api.GetEntry(_entry.Id))!.Note[AudioWs].GetPlainText();
+    }
+
+    /// <summary>With formatting it isn't the name of a file, and reading that as one would stop the sync. Only FieldWorks can write this. Nor is an empty text one</summary>
+    [Fact]
+    public async Task AFormattedTextInTheAudioWritingSystem_IsLeftAlone()
+    {
+        NonUndoableUnitOfWorkHelper.Do(FwData.Cache.ActionHandlerAccessor, () =>
+        {
+            var ws = FwData.Cache.ServiceLocator.WritingSystemManager.Get(AudioWs).Handle;
+            var text = TsStringUtils.MakeString("recorded yesterday", ws).GetBldr();
+            text.SetIntPropValues(0, 8, (int)FwTextPropType.ktptBold, (int)FwTextPropVar.ktpvEnum, (int)FwTextToggleVal.kttvForceOn);
+            FwData.EntriesRepository.GetObject(_entry.Id).Comment.set_String(ws, text.GetString());
+        });
+        await Crdt.UpdateEntry(_entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm[AudioWs], ""));
+
+        await Sync();
+
+        await SyncShouldDoNothing();
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+            (await api.GetEntry(_entry.Id))!.Note[AudioWs].GetPlainText().Should().Be("recorded yesterday");
     }
 
     [Fact]
