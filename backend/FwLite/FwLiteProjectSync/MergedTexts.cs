@@ -36,6 +36,71 @@ internal static class MergedTexts
             | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, edit.IsMergedToo, edit.HasJoinedText);
     }
 
+    /// <summary>
+    /// The one that stays had no text, so the merge gave it those of <paramref name="sources"/>, and on the other side somebody wrote its first one.
+    /// Nobody chose between them, so all stay
+    /// </summary>
+    /// <param name="sources">what was merged, at the last sync</param>
+    /// <param name="isJoinedThere">whether the other side merged one of them the same way, so that its text can be a joined one</param>
+    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, Target<Entry> into, bool isJoinedThere)
+    {
+        return KeepFirstTexts(sources.Select(s => s.Note), into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, isJoinedThere)
+            | KeepFirstTexts(sources.Select(s => s.LiteralMeaning), into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, isJoinedThere);
+    }
+
+    /// <inheritdoc cref="KeepFirstTexts(IReadOnlyCollection{Entry}, Target{Entry}, bool)"/>
+    public static bool KeepFirstTexts(IReadOnlyCollection<Sense> sources, Target<Sense> into, bool isJoinedThere)
+    {
+        var isChanged = KeepFirstTexts(sources.Select(s => s.Definition), into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, isJoinedThere);
+        foreach (var (ws, text) in into.Edited.Gloss.Values)
+        {
+            var current = Text(into.FwData.Gloss);
+            if (ws.IsAudio || FindPlaceOfFirst(text, sources.Select(s => Text(s.Gloss)), Text(into.Before.Gloss), Text(into.Merged.Gloss), current, isJoinedThere) is not { } place) continue;
+            into.FwData.Gloss[ws] = place.IsBeforeTheRest ? text + Separator + current : current![..place.Start] + text + current[place.End..];
+            isChanged = true;
+
+            string? Text(MultiString texts) => texts.Values.TryGetValue(ws, out var value) ? value : null;
+        }
+        return isChanged;
+    }
+
+    private static bool KeepFirstTexts(IEnumerable<RichMultiString> sources, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isJoinedThere)
+    {
+        var isChanged = false;
+        foreach (var (ws, text) in edited)
+        {
+            if (ws.IsAudio || !fwData.TryGetValue(ws, out var current)
+                || FindPlaceOfFirst(text.GetPlainText(), sources.Select(Text), Text(before), Text(merged), current.GetPlainText(), isJoinedThere) is not { } place) continue;
+            fwData[ws] = place.IsBeforeTheRest ? Joined(text, current, new(text.GetPlainText().Length, text.GetPlainText().Length)) : Joined(current, text, place);
+            isChanged = true;
+
+            string? Text(RichMultiString texts) => texts.TryGetValue(ws, out var value) ? value.GetPlainText() : null;
+        }
+        return isChanged;
+    }
+
+    /// <summary>What of the current text the first one replaces: everything if it has all of it, or the part that would be there twice</summary>
+    /// <returns>null if it isn't a first text beside one that the merge brought, or if it is there already</returns>
+    private static Place? FindPlaceOfFirst(string text, IEnumerable<string?> sources, string? before, string? merged, string? current, bool isJoinedThere)
+    {
+        if (string.IsNullOrEmpty(text) || !string.IsNullOrEmpty(before) || string.IsNullOrEmpty(merged) || string.IsNullOrEmpty(current)) return null;
+        if (IsJoinedPart(current, text)) return null;
+        string[] brought = [.. sources.OfType<string>().Where(s => s.Length > 0 && IndexOfPart(merged, s) >= 0).OrderByDescending(s => s.Length)];
+        if (brought.Length == 0) return null;
+        string[] inBoth = [.. brought.Concat(Parts(current)).Where(part => IsJoinedPart(text, part) && IndexOfPart(current, part) >= 0)];
+        if (inBoth.Contains(text)) return null;
+        var rest = current;
+        foreach (var part in inBoth)
+        {
+            if (IndexOfPart(rest, part) is >= 0 and var index) rest = rest.Remove(index, part.Length).Trim();
+        }
+        // Also after a sync that was killed
+        if (Parts(rest).All(part => IsJoinedPart(text, part) || (isJoinedThere && HasWords(text, part)))) return new(0, current.Length);
+        if (inBoth.Length == 0) return new(0, 0);
+        var start = IndexOfPart(current, inBoth[0]);
+        return new(start, start + inBoth[0].Length);
+    }
+
     private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, MultiString edited, bool isMergedToo, bool hasJoinedText, bool onlyRecordings = false)
     {
         var isOwn = ReferenceEquals(editBefore, before);
@@ -111,6 +176,7 @@ internal static class MergedTexts
     private readonly record struct Place(int Start, int End)
     {
         public bool IsAfterTheRest => Start == End && Start > 0;
+        public bool IsBeforeTheRest => End == 0;
     }
 
     /// <summary>
