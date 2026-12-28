@@ -1203,6 +1203,21 @@ public class FwDataMiniLcmApi(
             .ToArray());
     }
 
+    public Task<EntryOutline[]> GetEntryOutlines(int offset, int count)
+    {
+        return Task.FromResult(EntriesRepository.AllInstances()
+            .OrderBy(e => e.Guid)
+            .Skip(offset)
+            .Take(count)
+            .Select(e => new EntryOutline(
+                e.Guid,
+                FromLcmMultiString(e.LexemeFormOA?.Form),
+                FromLcmMultiString(e.CitationForm),
+                LcmHelpers.FromLcmMorphType(e.PrimaryMorphType),
+                [.. e.AllSenses.Select(s => new SenseOutline(FromLcmMultiString(s.Gloss), s.MorphoSyntaxAnalysisRA?.GetPartOfSpeech()?.Guid))]))
+            .ToArray());
+    }
+
     public Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         var predicate = EntrySearchPredicate(query, options);

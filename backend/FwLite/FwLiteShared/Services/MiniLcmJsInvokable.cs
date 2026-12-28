@@ -154,6 +154,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<EntryOutline[]> GetEntryOutlines(int offset, int count)
+    {
+        return Task.Run(async () => await _wrappedApi.GetEntryOutlines(offset, count));
+    }
+
+    [JSInvokable]
     public Task<Sense?> GetSense(Guid entryId, Guid id)
     {
         return _wrappedApi.GetSense(entryId, id);
