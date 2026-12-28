@@ -174,13 +174,13 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
     [Theory]
     [InlineData("a")]
     [InlineData("b")]
-    [InlineData("c")]
+    [InlineData("d")]
     public async Task ARestoredOneGetsItsPlaceBack(string deleted)
     {
-        await Write(Create("a"), Create("b"), Create("c"));
+        await Write(Create("a"), Create("b"), Create("c"), Create("d"));
         await Write(Delete(deleted));
         await Write(Patch(deleted, p => p.Replace(e => e.DeletedAt, null)));
-        await ShouldBe("a1 b2 c3");
+        await ShouldBe("a1 b2 c3 d4");
     }
 
     [Fact]
