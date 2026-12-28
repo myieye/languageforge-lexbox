@@ -321,17 +321,25 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         (await Api.GetEntry(newEntry.Id))!.ComplexForms.Should().ContainSingle().Which.ComponentSenseId.Should().Be(_componentSenseId1);
     }
 
-    /// <summary>Adding such a link is refused, but FieldWorks keeps it when the sense moves there</summary>
+    /// <summary>Neither api shows such a link, but both keep it</summary>
     [Fact]
-    public async Task MoveSense_IntoTheComplexFormThatLinksIt_KeepsTheLink()
+    public async Task MoveSense_IntoTheComplexFormThatLinksIt_HidesTheLinkUntilTheSenseMovesOut()
     {
         await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry, _componentSenseId1));
 
         await Api.MoveSense(_complexFormEntryId, _componentSenseId1, new BetweenPosition(null, null), MoveKind.Reparent);
 
+        var complexForm = (await Api.GetEntry(_complexFormEntryId))!;
+        complexForm.Components.Should().BeEmpty();
+        complexForm.ComplexForms.Should().BeEmpty();
+        // a link to itself would be refused here
+        var edited = complexForm with { CitationForm = new() { { "en", "edited" } } };
+        (await Api.UpdateEntry(complexForm, edited)).CitationForm["en"].Should().Be("edited");
+
+        await Api.MoveSense(_componentEntryId, _componentSenseId1, new BetweenPosition(null, null), MoveKind.Reparent);
+
         var component = (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle().Subject;
-        component.ComponentEntryId.Should().Be(_complexFormEntryId);
-        component.ComponentSenseId.Should().Be(_componentSenseId1);
+        (component.ComponentEntryId, component.ComponentSenseId).Should().Be((_componentEntryId, _componentSenseId1));
     }
 
     [Fact]

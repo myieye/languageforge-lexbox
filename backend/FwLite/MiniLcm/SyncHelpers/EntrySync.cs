@@ -49,11 +49,18 @@ public static class EntrySync
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
 
-        // Neither side shows a variant link from an entry to its own sense, but both keep it: a sense that moved there wasn't unlinked
+        // Neither side shows a link from an entry to its own sense, but both keep it: a sense that moved there wasn't unlinked
         Entry WithoutLinksToOwnSenses(Entry entry) =>
-            entry.VariantOf.Any(IsToOwnSense) ? entry with { VariantOf = [.. entry.VariantOf.Where(v => !IsToOwnSense(v))] } : entry;
+            entry.VariantOf.Any(IsVariantOfOwnSense) || entry.Components.Any(IsOwnSense)
+                ? entry with
+                {
+                    VariantOf = [.. entry.VariantOf.Where(v => !IsVariantOfOwnSense(v))],
+                    Components = [.. entry.Components.Where(c => !IsOwnSense(c))],
+                }
+                : entry;
 
-        bool IsToOwnSense(Variant v) => v.MainSenseId is { } senseId && senseOwners.GetValueOrDefault(senseId) == v.VariantEntryId;
+        bool IsVariantOfOwnSense(Variant v) => v.MainSenseId is { } senseId && senseOwners.GetValueOrDefault(senseId) == v.VariantEntryId;
+        bool IsOwnSense(ComplexFormComponent c) => c.ComponentSenseId is { } senseId && senseOwners.GetValueOrDefault(senseId) == c.ComplexFormEntryId;
 
         Entry WithoutRepeatedLinks(Entry entry) =>
             entry.Variants.Any(v => entryIds.Contains(v.VariantEntryId)) || entry.ComplexForms.Any(c => entryIds.Contains(c.ComplexFormEntryId))

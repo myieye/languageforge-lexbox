@@ -102,7 +102,8 @@ choice and comment. So:
 - When a type is deleted in FieldWorks Lite, its sub-types stay. A type FieldWorks protects comes back with the next merge.
 
 FieldWorks Lite doesn't read the glosses, features and slots of irregularly inflected forms, how types are nested,
-references without a main entry, a variant of one of its own senses, loops of entries, or the order of references. The merge leaves them as they are.
+references without a main entry, a variant or component link from an entry to one of its own senses, loops of entries, or the
+order of references. The merge leaves them as they are.
 
 ## Failure modes
 

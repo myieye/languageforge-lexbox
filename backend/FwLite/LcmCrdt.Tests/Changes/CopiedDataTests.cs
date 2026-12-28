@@ -333,8 +333,9 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         await fixture.Api.MoveSense(complexForm.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
 
-        // as in FieldWorks, which refuses to add such a link, but keeps it
-        (await fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(complexForm.Id);
+        // as in FieldWorks, which refuses to add such a link, but keeps it. It isn't shown
+        (await fixture.Api.GetEntry(complexForm.Id))!.Components.Should().BeEmpty();
+        (await fixture.DataModel.GetLatest<ComplexFormComponent>(link.Id))!.DeletedAt.Should().BeNull();
         await fixture.Api.DeleteEntry(oldEntry.Id);
         var newEntry = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "new entry" } } });
         await fixture.Api.MoveSense(newEntry.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
