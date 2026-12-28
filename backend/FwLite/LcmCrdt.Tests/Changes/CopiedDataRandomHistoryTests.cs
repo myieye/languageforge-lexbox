@@ -240,16 +240,17 @@ public class CopiedDataRandomHistoryTests
         var state = await State(device);
         await using var dbContext = await device.Fixture.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         await Check<Entry>();
-        await Check<Sense>();
+        // the row joins the part of speech itself, the snapshot holds a copy
+        await Check<Sense>(senses => senses.Include(s => s.PartOfSpeech));
         await Check<ComplexFormComponent>();
         await Check<SemanticDomain>();
         await Check<PartOfSpeech>();
         await Check<Publication>();
         await Check<ComplexFormType>();
 
-        async Task Check<T>() where T : class, IObjectWithId
+        async Task Check<T>(Func<IQueryable<T>, IQueryable<T>>? include = null) where T : class, IObjectWithId
         {
-            var rows = await dbContext.Set<T>().AsNoTracking().ToArrayAsync();
+            var rows = await (include ?? (q => q))(dbContext.Set<T>().AsNoTracking()).ToArrayAsync();
             var snapshots = state.OfType<T>().Where(o => o.DeletedAt is null).ToArray();
             rows.OrderBy(r => r.Id).Select(Comparable).Should().Equal(snapshots.OrderBy(s => s.Id).Select(Comparable), $"{typeof(T).Name} rows on {name}");
         }
