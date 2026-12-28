@@ -1,11 +1,8 @@
-using System.Globalization;
-using System.Xml.Linq;
 using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.DomainServices;
-using SyncChecks.Checks;
 using SyncChecks.Footprint;
 using SyncChecks.GeneratedProjects;
 using SyncChecks.Projects;
@@ -14,18 +11,9 @@ using Xunit.Abstractions;
 
 namespace SyncChecks.FlexJudge;
 
-/// <summary>
-/// Makes an edit in FwLite and syncs it, and makes the same edit in a copy of the FLEx project with the code that FLEx's own screens call.
-/// Both projects must then hold the same, also in what FwLite doesn't know of. For edits that only set a property, the footprint tests are enough.
-/// </summary>
-public class SameEditTests(ITestOutputHelper output)
+/// <summary>Creating and changing words and meanings, where liblcm does more than FwLite asks for.</summary>
+public class SameEditTests(ITestOutputHelper output) : SameEditComparison(output)
 {
-    private static readonly bool ShowText = Environment.GetEnvironmentVariable(ScenarioRunner.ShowTextVariable) == "1";
-
-    /// <summary>Set to the current time by both sides, so they are equal if they are this close.</summary>
-    private static readonly HashSet<string> Times = ["DateCreated", "DateModified"];
-    private static readonly TimeSpan SameTime = TimeSpan.FromMinutes(30);
-
     private static readonly Guid[] StemTypes =
     [
         MoMorphTypeTags.kguidMorphStem, MoMorphTypeTags.kguidMorphRoot, MoMorphTypeTags.kguidMorphBoundRoot, MoMorphTypeTags.kguidMorphBoundStem, MoMorphTypeTags.kguidMorphPhrase,
@@ -39,6 +27,7 @@ public class SameEditTests(ITestOutputHelper output)
     ];
 
     [Fact]
+    [Compares(nameof(IMiniLcmApi.CreateEntry))]
     public Task Stems_Created() => Check(SyncedProject.Untidy, (flex, files) => CreateEntries(flex, files, StemTypes, withPartOfSpeech: true));
 
     [Fact]
@@ -58,6 +47,7 @@ public class SameEditTests(ITestOutputHelper output)
 
     /// <summary>Several edits in one sync, each in entries of its own, because sena-3 takes long. Its texts are analysed with these senses.</summary>
     [Fact]
+    [Compares(nameof(IMiniLcmApi.SetSensePartOfSpeech), nameof(IMiniLcmApi.CreateSense), nameof(IMiniLcmApi.MoveSense), nameof(IMiniLcmApi.DeleteSense), nameof(IMiniLcmApi.DeleteEntry))]
     public Task AnalysedSenses_Edited() => Check(SyncedProject.Sena3, (flex, files) =>
     {
         var senses = AnalysedSenses(files).Where(s => !SharesGrammaticalInfo(files, s)).DistinctBy(s => s.OwnerId).ToArray();
@@ -100,6 +90,7 @@ public class SameEditTests(ITestOutputHelper output)
     });
 
     [Fact]
+    [Compares(nameof(IMiniLcmApi.CreateExampleSentence))]
     public Task ExampleWithTranslation_Added() => Check(SyncedProject.Untidy, (flex, files) =>
     {
         var sense = files.Senses(files.PlainEntries()[0])[0];
@@ -118,6 +109,7 @@ public class SameEditTests(ITestOutputHelper output)
 
     /// <summary>FLEx's "Merge with entry", with entries that have no texts to join. Sync uses the same method, and must not undo any of it.</summary>
     [Fact]
+    [Compares(nameof(IMiniLcmApi.MergeEntries))]
     public Task Entries_Merged() => Check(SyncedProject.Untidy, (flex, files) =>
     {
         var entries = files.PlainEntries().Where(e => files.Senses(e).Length > 0).Take(2).ToArray();
@@ -144,6 +136,7 @@ public class SameEditTests(ITestOutputHelper output)
     });
 
     [Fact]
+    [Compares(nameof(IMiniLcmApi.CreateComplexFormComponent))]
     public Task Components_Added() => Check(SyncedProject.Untidy, (flex, files) =>
     {
         var entries = files.PlainEntries();
@@ -158,6 +151,7 @@ public class SameEditTests(ITestOutputHelper output)
 
     /// <summary>With a file that another picture already uses, so FLEx makes no second one.</summary>
     [Fact]
+    [Compares(nameof(IMiniLcmApi.CreatePicture))]
     public Task Picture_Added() => Check(SyncedProject.Untidy, (flex, files) =>
     {
         var (source, target) = (files.Entry("pictures with gaps"), files.PlainEntries()[0]);
@@ -279,107 +273,4 @@ public class SameEditTests(ITestOutputHelper output)
 
     private static bool SharesGrammaticalInfo(RawProject files, RawObject sense) =>
         files.Senses(files.Objects[sense.OwnerId!]).Count(s => s.References("MorphoSyntaxAnalysis").SequenceEqual(sense.References("MorphoSyntaxAnalysis"))) > 1;
-
-    /// <param name="inFlex">Makes the edit in FLEx, and returns the same edit for FwLite. FLEx goes first because it gives new entries an id of its own choice.</param>
-    /// <param name="first">Is made in FLEx on both sides, and synced, before the edit</param>
-    private async Task Check(SyncedProject project, Func<ProjectEditor, RawProject, Func<IMiniLcmApi, Task>> inFlex, Action<ProjectEditor>? first = null, [System.Runtime.CompilerServices.CallerMemberName] string name = "")
-    {
-        await using var workspace = new Workspace();
-        await using var flexWorkspace = new Workspace();
-        var (fwLite, synced) = await project.CopyTo(workspace);
-        var (_, editedInFlex) = await project.CopyTo(flexWorkspace);
-        if (first is not null)
-        {
-            foreach (var flex in new[] { synced, editedInFlex }) await flex.Edit(first);
-            await SyncStep.Run(fwLite, synced);
-        }
-        var before = synced.ReadFiles();
-        var inFwLite = (IMiniLcmApi _) => Task.CompletedTask;
-        await editedInFlex.Edit(flex => inFwLite = inFlex(flex, before));
-        var target = editedInFlex.ReadFiles();
-
-        IReadOnlyList<Finding> findings;
-        try
-        {
-            await inFwLite(fwLite.UserApi);
-            findings = Compare(before, target, (await SyncStep.Run(fwLite, synced)).FlexAfter);
-        }
-        catch (Exception e)
-        {
-            output.WriteLine($"{(ShowText ? e : e.GetType().Name)}");
-            findings = [CrashFinding.From("Sync", e)];
-        }
-        output.WriteLine($"Findings: {string.Join("; ", findings)}");
-        Verdict.AssertOnlyKnownFailures($"{nameof(SameEditTests)}.{name}", findings, FlexJudgeKnownFailures.All);
-    }
-
-    private IReadOnlyList<Finding> Compare(RawProject before, RawProject target, RawProject result)
-    {
-        var (matched, ambiguous) = NewObjectMatcher.UseTargetIds(before, target, result);
-        var (targetObjects, resultObjects) = (NameGrammaticalInfoByContent(target.Objects), NameGrammaticalInfoByContent(matched));
-        var findings = ambiguous.Select(c => new Finding(FindingKind.AmbiguousMatch, c)).ToList();
-        if (RawChanges.Between(before, target, new HashSet<string>()).Count == 0) findings.Add(new(FindingKind.NothingToActOn, "FLEx"));
-        foreach (var id in targetObjects.Keys.Union(resultObjects.Keys).Order(StringComparer.Ordinal))
-        {
-            var (inFlex, bySync) = (targetObjects.GetValueOrDefault(id), resultObjects.GetValueOrDefault(id));
-            if (inFlex is null) Add(bySync!, "(extra)");
-            else if (bySync is null) Add(inFlex, "(missing)");
-            else
-            {
-                if (inFlex.OwnerId != bySync.OwnerId) Add(inFlex, "(owner)");
-                foreach (var part in inFlex.Parts.Keys.Union(bySync.Parts.Keys))
-                {
-                    var (expected, found) = (inFlex.Parts.GetValueOrDefault(part), bySync.Parts.GetValueOrDefault(part));
-                    // liblcm doesn't date the project in every minute of the hour, see RawComparison
-                    if (Times.Contains(part.Property) && (inFlex.Class == "LangProject" || AreAtTheSameTime(expected, found))) continue;
-                    if (PropertyValue.Compare(expected, found) is Difference.None or Difference.EmptyVsMissing) continue;
-                    Add(inFlex, part.ReportedName, $": '{expected}' in FLEx, '{found}' by sync");
-                }
-            }
-        }
-        return Finding.Sum(findings);
-
-        void Add(RawObject obj, string what, string values = "")
-        {
-            findings.Add(new(FindingKind.DiffersFromFlex, $"{obj.Class}.{what}"));
-            output.WriteLine($"{obj.Class}.{what} of {obj.Id}{(ShowText ? values : "")}");
-        }
-    }
-
-    private static bool AreAtTheSameTime(XElement? x, XElement? y) => TimeOf(x) is { } a && TimeOf(y) is { } b && (a - b).Duration() < SameTime;
-
-    private static DateTime? TimeOf(XElement? date) =>
-        DateTime.TryParse(date?.Attribute("val")?.Value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time) ? time : null;
-
-    /// <summary>
-    /// FLEx makes new grammatical info where sync changes the old one. Which object it is matters to nobody, only what it says and who uses it.
-    /// So references name its content instead of its id, and the objects themselves are left out.
-    /// </summary>
-    private static Dictionary<string, RawObject> NameGrammaticalInfoByContent(IReadOnlyDictionary<string, RawObject> objects)
-    {
-        var contents = objects.Values.Where(o => o.Class.EndsWith("Msa")).ToDictionary(o => o.Id, o => Describe(o.Id));
-        var named = new Dictionary<string, RawObject>();
-        foreach (var obj in objects.Values.Where(o => !IsInGrammaticalInfo(o)))
-            named.Add(obj.Id, obj with { Parts = obj.Parts.ToDictionary(p => p.Key, p => Rename(p.Value)) });
-        return named;
-
-        bool IsInGrammaticalInfo(RawObject obj) =>
-            contents.ContainsKey(obj.Id) || (obj.OwnerId is not null && objects.TryGetValue(obj.OwnerId, out var owner) && IsInGrammaticalInfo(owner));
-
-        string Describe(string id) => !objects.TryGetValue(id, out var obj) ? "missing" : $"{obj.Class}({string.Join("; ", obj.Parts
-            .Where(p => !Times.Contains(p.Key.Property))
-            .Select(p => $"{p.Key.Property}{p.Key.WritingSystem}={string.Join(' ', p.Value.DescendantsAndSelf().SelectMany(e => e.Attributes().Where(a => a.Name != "t").Select(a => IsOwned(e) ? Describe(a.Value) : a.Value).Append(e.HasElements ? "" : e.Value)))}")
-            .Order(StringComparer.Ordinal))})";
-
-        static bool IsOwned(XElement reference) => reference.Attribute("t")?.Value == "o";
-
-        XElement Rename(XElement value)
-        {
-            if (!value.Elements("objsur").Any(o => contents.ContainsKey(o.Attribute("guid")!.Value))) return value;
-            var copy = new XElement(value);
-            foreach (var reference in copy.Elements("objsur").Select(o => o.Attribute("guid")!)) reference.Value = contents.GetValueOrDefault(reference.Value, reference.Value);
-            copy.ReplaceNodes(copy.Elements().OrderBy(e => e.Attribute("guid")!.Value, StringComparer.Ordinal).ToArray());
-            return copy;
-        }
-    }
 }

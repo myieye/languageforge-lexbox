@@ -25,6 +25,9 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
     /// <summary>What the app edits through, for users</summary>
     public IMiniLcmApi UserApi { get; } = services.GetRequiredService<MiniLcmApiUserFacingWrappers>().Apply(api, api.Project);
 
+    /// <summary>What the app edits a FieldWorks project through that isn't synced</summary>
+    public IMiniLcmApi UserApiOf(FwDataMiniLcmApi flexApi) => services.GetRequiredService<MiniLcmApiUserFacingWrappers>().Apply(flexApi, flexApi.Project);
+
     public Task<ProjectSnapshot> Read() => api.TakeProjectSnapshot();
 
     /// <summary>Saves the current state to the file that the next sync with <paramref name="flex"/> compares FLEx with.</summary>
