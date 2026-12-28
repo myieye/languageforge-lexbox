@@ -2,6 +2,7 @@ using SIL.Harmony.Config;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Mime;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MiniLcm.Project;
 using Refit;
@@ -22,6 +23,7 @@ public class LcmMediaService(
     IOptions<LcmCrdtConfig> config,
     IRefitHttpServiceFactory refitFactory,
     IServerHttpClientProvider httpClientProvider,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
     ILogger<LcmMediaService> logger
 ) : IRemoteResourceService<LcmFileMetadata>
 {
@@ -357,12 +359,8 @@ public class LcmMediaService(
                 logger.LogInformation("Resource {ResourceId} has {Length} bytes instead of {RecordedLength}, probably replaced in FieldWorks",
                     resourceId, length, recordedLength);
             }
-            if (resource.Local && File.Exists(resource.LocalPath))
-            {
-                File.Move(tempPath, resource.LocalPath, overwrite: true);
-                return true;
-            }
             localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name));
+            if (resource.Local) await ForgetLocalFile(resource);
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);
             if (Path.GetFullPath(recorded.LocalPath) == Path.GetFullPath(localPath)) return true;
             // another copy (e.g. a download) was recorded first and still has its file
@@ -379,6 +377,16 @@ public class LcmMediaService(
         {
             DeleteIfExists(tempPath);
         }
+    }
+
+    /// <summary>
+    /// Forgets a damaged file, but leaves it on the disk: it can also be the intact file of another resource, which took
+    /// the name while this one's file was missing.
+    /// </summary>
+    private async Task ForgetLocalFile(HarmonyResource<LcmFileMetadata> resource)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        await dbContext.Set<LocalResource>().Where(r => r.Id == resource.Id).ExecuteDeleteAsync();
     }
 
     private static void DeleteIfExists(string? path)

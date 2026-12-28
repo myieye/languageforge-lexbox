@@ -229,24 +229,14 @@ public sealed class LocalSyncJoinSession(
 
     private async Task CopyMedia(Uri host, JoinStatus approved, CancellationToken cancellationToken)
     {
-        MediaCopyProgress? last = null;
         int? failed = null;
         try
         {
-            failed = await joiner.CopyMedia(host, approved, progress =>
-            {
-                last = progress;
-                UpdateMedia(v => v with { Media = progress });
-            }, cancellationToken);
+            failed = await joiner.CopyMedia(host, approved, progress => UpdateMedia(v => v with { Media = progress }), cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return;
-        }
-        catch (NotEnoughSpaceException e)
-        {
-            logger.LogWarning(e, "Stopped copying media with {Host}", host);
-            failed = last is null ? 0 : last.Total - last.Done;
         }
         catch (MediaCopyStoppedException e)
         {

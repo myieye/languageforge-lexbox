@@ -7,6 +7,7 @@ using LcmCrdt.LocalSync;
 using LcmCrdt.MediaServer;
 using LcmCrdt.RemoteSync;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Refit;
 
 namespace FwLiteShared.LocalSync.Hosting;
@@ -38,7 +39,8 @@ public class LocalSyncJoiner(
     LocalSyncService localSyncService,
     LcmMediaService mediaService,
     MediaCopier mediaCopier,
-    IMemoryCache cache)
+    IMemoryCache cache,
+    ILogger<LocalSyncJoiner> logger)
 {
     /// <summary>Its sockets go over the local network (<see cref="ILocalNetworkAccess.Bind"/>), whatever the app's default network is.</summary>
     public const string HttpClientName = "local-sync";
@@ -169,7 +171,7 @@ public class LocalSyncJoiner(
     /// know what the files belong to. Sending comes first: what was recorded here may exist nowhere else.
     /// </summary>
     /// <returns>How many files couldn't be copied, although the host can be reached.</returns>
-    /// <exception cref="MediaCopyStoppedException">The host is gone, or there's no space left; what arrived is kept.</exception>
+    /// <exception cref="MediaCopyStoppedException">The host is gone; what arrived is kept.</exception>
     public async Task<int> CopyMedia(Uri host, JoinStatus approved, Action<MediaCopyProgress> onProgress, CancellationToken cancellationToken)
     {
         // a host is a device nearby, but its address can be typed by hand; files must never go over the internet or mobile data
@@ -180,13 +182,31 @@ public class LocalSyncJoiner(
             MediaRequestTimeout, SpaceToKeepFree, cancellationToken);
         try
         {
-            var sent = await mediaCopier.Push(store, (done, total) => onProgress(new MediaCopyProgress(Sending: true, done, total)));
-            var received = await mediaCopier.PullAll(store, (done, total) => onProgress(new MediaCopyProgress(Sending: false, done, total)));
-            return sent.Failed + received.Failed;
+            // the device that is full may still have files for the other one, so each direction stops on its own
+            return await CopyUntilFull(sending: true) + await CopyUntilFull(sending: false);
         }
         catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
             return 0; // an older version of the app, which only syncs text
+        }
+
+        async Task<int> CopyUntilFull(bool sending)
+        {
+            var left = 0;
+            void Report(int done, int total)
+            {
+                left = total - done;
+                onProgress(new MediaCopyProgress(sending, done, total));
+            }
+            try
+            {
+                return (sending ? await mediaCopier.Push(store, Report) : await mediaCopier.PullAll(store, Report)).Failed;
+            }
+            catch (NotEnoughSpaceException e)
+            {
+                logger.LogWarning(e, "Stopped copying media with {Host}", host);
+                return left;
+            }
         }
     }
 

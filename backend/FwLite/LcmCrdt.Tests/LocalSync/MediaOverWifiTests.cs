@@ -452,14 +452,46 @@ public class MediaOverWifiTests : IAsyncLifetime
     public async Task WhenTheDeviceIsAlmostFull_NothingMoreIsTaken_AndTextStillSyncs()
     {
         var recording = (await Record(_host, Small)).Id;
+        await Record(_host, Small.Reverse().ToArray(), "other.wav");
         Joiner.SpaceToKeepFree = long.MaxValue / 2;
 
-        var copy = async () => await Sync();
+        (await Sync()).Should().Be(2);
 
-        await copy.Should().ThrowAsync<NotEnoughSpaceException>();
         (await BytesOn(_joiner, recording)).Should().BeNull();
         Partials(_joinerFiles).Should().BeEmpty();
         (await Joiner.Sync(_wifi.Address, _approved)).Synced.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AHostThatIsAlmostFull_StillGivesItsFiles()
+    {
+        var fromHost = (await Record(_host, Small)).Id;
+        await Record(_joiner, Small.Reverse().ToArray(), "a.wav");
+        await Record(_joiner, Small[1..], "b.wav");
+        _wifi.Answer = request => request.StartsWith("PUT") ? "HTTP/1.1 507 Insufficient Storage\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" : null;
+
+        (await Sync()).Should().Be(2);
+
+        (await BytesOn(_joiner, fromHost)).Should().Equal(Small);
+    }
+
+    [Fact]
+    public async Task ANewRecordingThatTookTheNameOfAMissingOne_IsNotOverwrittenByIt()
+    {
+        var missing = await Record(_host, Small);
+        (await Sync()).Should().Be(0);
+        File.Delete((await LocalPath(_joiner, missing.Id))!);
+        // #265 stops this from happening, but it happened before
+        var newContent = Encoding.UTF8.GetBytes("another recording with the same name");
+        var newOne = await Record(_joiner, newContent);
+        (await LocalPath(_joiner, missing.Id)).Should().Be(newOne.LocalPath);
+
+        (await Sync()).Should().Be(0);
+
+        (await BytesOn(_joiner, missing.Id)).Should().Equal(Small);
+        (await BytesOn(_joiner, newOne.Id)).Should().Equal(newContent);
+        (await BytesOn(_host, missing.Id)).Should().Equal(Small);
+        (await BytesOn(_host, newOne.Id)).Should().Equal(newContent);
     }
 
     [Fact]
