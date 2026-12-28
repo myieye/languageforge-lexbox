@@ -49,6 +49,7 @@ public class MergedEntriesTests
     [Theory]
     [InlineData("snow", null, "snow", null, true)]
     [InlineData("snow", null, "snow storm", null, false)]
+    [InlineData("storm", null, "snow storm", null, false)]
     [InlineData("snow", "neige", "snow storm", "tempête de neige", false)]
     [InlineData("snow", "neige", "snow", "blanc neige", true)]
     [InlineData("snow", "neige", "snow", "blanc", false)]
