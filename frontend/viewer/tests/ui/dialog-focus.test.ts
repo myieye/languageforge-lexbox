@@ -23,7 +23,7 @@ test.beforeEach(async ({page}) => {
 test("a dialog that opens doesn't take the focus from the field being typed in", async ({page}) => {
   await slowFrames(page);
   await page.getByRole('button', {name: /^new( word)?$/i}).first().click();
-  await field(page, 'gloss').click();
+  await field(page, 'gloss').focus(); // click() waits for frames itself
   await page.keyboard.type('student', {delay: 150});
   await expect(field(page, 'gloss')).toHaveValue('student');
   await expect(field(page, 'lexemeForm')).toHaveValue('');
