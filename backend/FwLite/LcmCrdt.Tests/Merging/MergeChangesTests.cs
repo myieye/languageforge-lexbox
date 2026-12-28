@@ -92,6 +92,11 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public Task OneCombinesTheMeanings_TheOtherOnlyMerges() => Both(() => Merge("A", "B", ("a1", "b1")), () => Merge("A", "B"),
         "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1");
 
+    [Fact]
+    public Task OneCombinesTheMeanings_TheOtherOnlyMergesTheOppositeWay() => Both(() => Merge("A", "B", ("a1", "b1")), () => Merge("B", "A"),
+        "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1",
+        "A#t(b1#ta:ea:eb+pa+pb) C() D() C>A D~b1");
+
     /// <summary>What Ben didn't know that B has goes along. A can't go when what Ann chose for B is lost with B. They can be merged again</summary>
     [Fact]
     public Task AChain() => Both(() => Merge("A", "B"), () => Merge("B", "C"),
@@ -368,7 +373,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [Fact]
     public async Task ALinkThatWouldCloseALoop_KeepsBothWords()
     {
-        await OneAfterTheOther([Component("B", "C")], () => Merge("A", "B"));
+        await OneAfterTheOther([Component("B", "C")], () => Merge("A", "B", ("a1", "b1")));
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() B>C C>A D~a1");
     }
 

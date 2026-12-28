@@ -26,7 +26,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         }
 
         await harmonyChangeWriter.AddCommit([
-            .. EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key))),
+            EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key))),
             .. EntryMerge.ChosenValues(source, target, result, combinedSenses)
         ]);
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
@@ -43,14 +43,14 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var entries = await repo.GetEntriesByIds([sourceId, targetId]);
         if (entries.Length != 2) return false;
         var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
-        IChange[] merge = [.. EntryMerge.MergeEntries(sourceId, targetId,
-            combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)))];
-        await harmonyChangeWriter.AddCommit(merge);
+        var merge = EntryMerge.MergeEntries(sourceId, targetId,
+            combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)));
+        await harmonyChangeWriter.AddChange(merge);
         if (await repo.GetEntry(sourceId) is null) return true;
         // A link of it would close a loop. FieldWorks merges them all the same, without that link
         await harmonyChangeWriter.AddCommit([
             .. (await repo.GetLinksThatCloseALoop(sourceId, targetId)).Select(IChange (link) => link is Variant ? new DeleteChange<Variant>(link.Id) : new DeleteChange<ComplexFormComponent>(link.Id)),
-            .. merge
+            merge
         ]);
         return true;
     }

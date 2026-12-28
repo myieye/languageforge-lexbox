@@ -247,7 +247,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await Apply(
             new CreateSensePictureChange(new Picture { Id = picture, MediaUri = new MediaUri(picture, "test") }, source.Senses[0].Id),
             new CreateExampleSentenceChange(new ExampleSentence { Id = example }, source.Senses[0].Id));
-        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(source.Senses[0].Id, target.Senses[0].Id), new MergeChange<Entry>(source.Id, target.Id)]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Entry>(source.Id, target.Id, [new(source.Senses[0].Id, target.Senses[0].Id)])]);
         await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(undone.Senses[0].Id, target.Senses[0].Id), new MergeChange<Entry>(undone.Id, target.Id)]);
         await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new UndoMergeChange<Entry>(undone.Id), new UndoMergeChange<Sense>(undone.Senses[0].Id)]);
         // From somebody who sees both
@@ -276,7 +276,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
                 commit.ChangeEntities.Remove(change);
             }
         }
-        unknown.Should().HaveCount(6);
+        unknown.Should().HaveCount(5);
         await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
         (await device.Api.GetEntry(source.Id))!.Senses.Should().HaveCount(2);
         device.DbContext.ChangeTracker.Clear();

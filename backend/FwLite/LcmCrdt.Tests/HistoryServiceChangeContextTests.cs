@@ -136,11 +136,11 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         var links = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
         await DataModel.AddChanges(ClientId, [new AddEntryComponentChange(links[0], 1, sourceId, targetId), new AddEntryComponentChange(links[1], 1, otherId, sourceId),
             new AddVariantChange(links[2], targetId, sourceId, senseId)], Meta());
-        var merge = await DataModel.AddChanges(ClientId, [new MergeChange<Sense>(senseId, intoId), new MergeChange<Entry>(sourceId, targetId)], Meta());
+        var merge = await DataModel.AddChanges(ClientId, [new MergeChange<Entry>(sourceId, targetId, [new(senseId, intoId)]), new MergeChange<Sense>(senseId, intoId)], Meta());
         var undo = await DataModel.AddChanges(ClientId, [new UndoMergeChange<Entry>(sourceId), new UndoMergeChange<Sense>(senseId)], Meta());
 
-        ((Entry)(await Service.LoadChangeContext(merge.Id, 1)).Snapshot!).DeletedAt.Should().NotBeNull();
-        ((Sense)(await Service.LoadChangeContext(merge.Id, 0)).PreviousSnapshot!).EntryId.Should().Be(sourceId);
+        ((Entry)(await Service.LoadChangeContext(merge.Id, 0)).Snapshot!).DeletedAt.Should().NotBeNull();
+        ((Sense)(await Service.LoadChangeContext(merge.Id, 1)).PreviousSnapshot!).EntryId.Should().Be(sourceId);
         ((Entry)(await Service.LoadChangeContext(undo.Id, 0)).Snapshot!).DeletedAt.Should().BeNull();
         ((Sense)(await Service.LoadChangeContext(undo.Id, 1)).Snapshot!).EntryId.Should().Be(sourceId);
         foreach (var id in links.Concat([sourceId, targetId, senseId, intoId])) (await Service.GetHistory(id).ToArrayAsync()).Should().NotBeEmpty();

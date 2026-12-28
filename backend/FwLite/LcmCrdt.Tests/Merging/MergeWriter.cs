@@ -12,7 +12,7 @@ internal static class MergeWriter
     public static IChange[] Merge(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine = null)
     {
         var senses = words.Senses.OrderBy(s => s.EntryId == source).ThenBy(s => s.Order).ThenBy(s => s.Id).Select(s => s.Id).ToArray();
-        return [.. EntryMerge.MergeEntries(source, target, combine?.OrderBy(c => Array.IndexOf(senses, c.Key)))];
+        return [EntryMerge.MergeEntries(source, target, combine?.OrderBy(c => Array.IndexOf(senses, c.Key)))];
     }
 
     /// <summary>The same merge with the change types there were before</summary>

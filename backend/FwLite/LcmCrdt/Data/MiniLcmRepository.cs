@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Data;
 using Gridify;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.Utils;
 using LinqToDB;
@@ -355,6 +356,10 @@ public class MiniLcmRepository(
 
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
+
+    public async Task<MergeChange<Entry>> GetMerge(Guid entryId, Guid commitId) =>
+        (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entryId)))
+        .Select(c => c.Change).OfType<MergeChange<Entry>>().First();
 
     /// <summary>The links of an entry that would close a loop through others when it is merged into another one. A link between the two just goes.</summary>
     public async Task<IObjectWithId[]> GetLinksThatCloseALoop(Guid sourceId, Guid targetId)

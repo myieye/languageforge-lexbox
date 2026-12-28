@@ -10,13 +10,9 @@ namespace LcmCrdt.Merging;
 /// <summary>What someone who merges two entries writes, in one commit. The changes move everything themselves, see <see cref="MergeChange{T}"/>.</summary>
 public static class EntryMerge
 {
-    /// <summary>The senses come first: then they are part of others already when the entry goes, and an undo of the entry finds them in it</summary>
     /// <param name="combinedSenses">senses of the two entries, and the sense each becomes part of</param>
-    public static IEnumerable<IChange> MergeEntries(Guid sourceId, Guid targetId, IEnumerable<KeyValuePair<Guid, Guid>>? combinedSenses = null) =>
-    [
-        .. (combinedSenses ?? []).Select(c => new MergeChange<Sense>(c.Key, c.Value)),
-        new MergeChange<Entry>(sourceId, targetId)
-    ];
+    public static MergeChange<Entry> MergeEntries(Guid sourceId, Guid targetId, IEnumerable<KeyValuePair<Guid, Guid>>? combinedSenses = null) =>
+        new(sourceId, targetId, combinedSenses?.Select(c => new CombinedSense(c.Key, c.Value)).ToArray());
 
     /// <summary>Only what differs from what the user saw, so that somebody else's edit since then stays</summary>
     public static IEnumerable<IChange> ChosenValues(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses)

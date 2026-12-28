@@ -19,13 +19,12 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     public async Task<IChange[]> Plan()
     {
         List<IChange> changes = [new UndoMergeChange<Entry>(merged.Id)];
-        var changedIds = await repo.GetChangedIds(_merge.CommitId);
         // Unless somebody else had merged it before
-        foreach (var id in changedIds)
+        foreach (var id in await GetCombinedSenses())
         {
-            if (await dataModel.GetLatest<IObjectWithId>(id) is Sense { Merged: { } sense } && sense.CommitId == _merge.CommitId) changes.Add(new UndoMergeChange<Sense>(id));
+            if (await dataModel.GetLatest<Sense>(id) is { Merged: { } sense } && sense.CommitId == _merge.CommitId) changes.Add(new UndoMergeChange<Sense>(id));
         }
-        foreach (var id in changedIds) changes.AddRange(await PutBack(id));
+        foreach (var id in await repo.GetChangedIds(_merge.CommitId)) changes.AddRange(await PutBack(id));
         // They may have got the types and comment of one that would have repeated them
         var variants = await before.WhereReferences(_merge.IntoId).Concat(before.WhereReferences(merged.Id))
             .Select(s => s.Entity.DbObject).OfType<Variant>().DistinctBy(v => v.Id).ToArrayAsync();
@@ -89,13 +88,16 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     /// </summary>
     private async Task<bool> HasOneThatCantComeBack(Guid senseId)
     {
-        foreach (var id in await repo.GetChangedIds(_merge.CommitId))
+        foreach (var id in await GetCombinedSenses())
         {
             if (await after.GetSnapshot(id) is { Entity.DbObject: Sense { Merged.IntoId: var intoId } sense } && intoId == senseId && sense.EntryId != merged.Id
                 && await dataModel.GetLatest<Entry>(await Follow(sense.EntryId)) is { DeletedAt: not null }) return true;
         }
         return false;
     }
+
+    private async Task<IEnumerable<Guid>> GetCombinedSenses() =>
+        (await repo.GetMerge(merged.Id, _merge.CommitId)).CombinedSenses?.Select(c => c.SenseId) ?? [];
 
     private async Task<Guid> Follow(Guid id)
     {

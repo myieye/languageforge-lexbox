@@ -2562,11 +2562,6 @@
     "EntityId": "e2b7d5b8-9e16-4c41-964b-9ade5b990951"
   },
   {
-    "$type": "Merge:Entry",
-    "IntoId": "cf8a67eb-62a7-891f-5ae7-c624f91e5c2e",
-    "EntityId": "703a4f78-5ad6-5d75-ebc2-a741dab7e021"
-  },
-  {
     "$type": "Merge:Sense",
     "IntoId": "e54fd88a-2c3e-074e-f6be-9bc818f3f021",
     "EntityId": "551b381d-71cd-65f3-5058-e71e305bc948"
@@ -2578,5 +2573,16 @@
   {
     "$type": "UndoMerge:Sense",
     "EntityId": "10e42e55-bb6b-f908-5dbf-7f14e08064c2"
+  },
+  {
+    "$type": "Merge:Entry",
+    "IntoId": "5e19b91a-9f80-82bf-2ca8-1478b8680fae",
+    "CombinedSenses": [
+      {
+        "SenseId": "18c6cdf9-efe4-ee41-eaf9-dd5bffedfdcd",
+        "IntoId": "3f4d2731-2bbd-9342-4cb7-0edac4c04b88"
+      }
+    ],
+    "EntityId": "90e9d301-f739-c9bf-d826-2533bee1b9b3"
   }
 ]

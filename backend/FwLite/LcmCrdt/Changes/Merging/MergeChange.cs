@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Utils;
@@ -16,22 +17,35 @@ namespace LcmCrdt.Changes.Merging;
 /// Does nothing at all when the other one is gone. Also when that was merged itself, because the texts chosen for the result were written to it.
 /// Nor when links through other entries would then make a loop. In both cases the two stay as they are and can be merged again.
 /// </remarks>
-public class MergeChange<T>(Guid entityId, Guid intoId) : EditChange<T>(entityId), IPolyType
+/// <param name="combinedSenses">only for entries: senses of the two that become part of another sense of the two, when the entries are merged</param>
+public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combinedSenses = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
 {
     public static string TypeName => "Merge:" + typeof(T).Name;
 
     public Guid IntoId { get; } = intoId;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CombinedSense[]? CombinedSenses { get; } = combinedSenses is { Length: > 0 } ? combinedSenses : null;
 
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
-        if (entity.DeletedAt is not null || IntoId == EntityId) return;
+        if (IntoId == EntityId) return;
+        // Somebody else merged the two already, either way round, and may not have combined these senses
+        if (await context.FollowMerges(EntityId) == await context.FollowMerges(IntoId)) CombineSenses(context);
+        if (entity.DeletedAt is not null) return;
         if (await context.GetSnapshot(IntoId) is not { EntityIsDeleted: false, Entity.DbObject: T }) return;
         if (await context.AreLinkedThroughOthers(EntityId, IntoId)) return;
 
+        // First, so that they are part of others already when the rest moves
+        CombineSenses(context);
         var moved = await MoveContents(context);
         entity.DeletedAt = context.Commit.DateTime;
         entity.Merged = new(IntoId, context.Commit.Id, moved);
+    }
+
+    private void CombineSenses(IChangeContext context)
+    {
+        foreach (var combined in CombinedSenses ?? []) context.Emit(new MergeChange<Sense>(combined.SenseId, combined.IntoId));
     }
 
     private async ValueTask<MovedByMerge[]> MoveContents(IChangeContext context)
@@ -68,3 +82,5 @@ public class MergeChange<T>(Guid entityId, Guid intoId) : EditChange<T>(entityId
         }
     }
 }
+
+public record CombinedSense(Guid SenseId, Guid IntoId);
