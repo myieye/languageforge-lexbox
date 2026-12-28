@@ -203,6 +203,24 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
     }
 
     [Fact]
+    public async Task AWritingSystemThatChangesItsTypeSwapsWhichTextIsSearchable()
+    {
+        var vernacular = NewWritingSystem("fr", WritingSystemType.Vernacular);
+        await _first.DataModel.AddChange(Guid.NewGuid(), vernacular);
+        var entry = await _first.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "mot" }, Senses = [new Sense { Gloss = { ["fr"] = "sens" } }] });
+        (await Record(entry.Id)).Should().Match<EntrySearchRecord>(r => r.LexemeForm == "mot" && r.Gloss == "");
+
+        // no edit changes the type, but deleting and restoring in one save can
+        var analysis = new CreateWritingSystemChange(new WritingSystem
+        {
+            Id = vernacular.EntityId, WsId = "fr", Name = "ws", Abbreviation = "ws", Font = "Arial", Type = WritingSystemType.Analysis
+        }, vernacular.EntityId, 9);
+        await _first.DataModel.AddChanges(Guid.NewGuid(), [new DeleteChange<WritingSystem>(vernacular.EntityId), analysis]);
+
+        (await Record(entry.Id)).Should().Match<EntrySearchRecord>(r => r.LexemeForm == "" && r.Gloss == "sens");
+    }
+
+    [Fact]
     public async Task TextThatIsRemovedTogetherWithItsWritingSystemIsNoLongerSearchable()
     {
         var writingSystem = NewWritingSystem("fr", WritingSystemType.Vernacular);
