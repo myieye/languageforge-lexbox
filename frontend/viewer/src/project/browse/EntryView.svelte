@@ -15,7 +15,7 @@
   import type {IEntry} from '$lib/dotnet-types';
   import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
-  import {mergeEdit} from '$lib/entry-editor/merge-edit';
+  import {keepStart, mergeEdit, same} from '$lib/entry-editor/merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
@@ -70,9 +70,11 @@
   let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
   /** What the screen shows of an entry apart from the next edit: an edit is what differs from it. */
   const bases = new WeakMap<IEntry, ReadonlyDeep<IEntry>>();
-  // An effect, so that a refreshed entry has none until it is on screen
-  watch(() => entry, (entry) => {
-    if (entry && shownSnapshot && !bases.has(entry)) bases.set(entry, shownSnapshot);
+  // An effect, so that a refreshed entry has none until it is on screen, with what is being typed in it
+  watch(() => entry, (entry, previous) => {
+    if (!entry || !shownSnapshot || bases.has(entry)) return;
+    const before = previous?.id === entry.id ? bases.get(previous) : undefined;
+    bases.set(entry, before ? keepStart<ReadonlyDeep<IEntry>>(before, $state.snapshot(entry), shownSnapshot) : shownSnapshot);
   });
 
   const notifyNotSaved = useNotifyNotSaved();
@@ -90,7 +92,9 @@
     }
     const after = $state.snapshot(edited);
     bases.set(edited, after);
-    autosave.save(before, after);
+    if (!same(before, after)) autosave.save(before, after);
+    // The typing was taken back, but the field kept a change from elsewhere away
+    else if (edited === entry && !same(after, shownSnapshot)) void refresh();
   }
 
   const entryResource = resource(

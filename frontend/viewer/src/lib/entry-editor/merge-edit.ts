@@ -93,6 +93,29 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
   return merged;
 }
 
+/**
+ * What an edit is compared with once `current` was loaded while something was being typed: `current`, but where `shown`
+ * differs from it, so where it was typed, what was there `before` the typing.
+ */
+export function keepStart<T>(before: T, shown: T, current: T): T {
+  return startOf(before, shown, current) as T;
+}
+
+function startOf(before: unknown, shown: unknown, current: unknown): unknown {
+  if (same(shown, current)) return current;
+  if (isList(before) && isList(shown) && isList(current)) {
+    return current.map((item) => {
+      const [old, onScreen] = [find(before, item), find(shown, item)];
+      return old && onScreen ? startOf(old, onScreen, item) : item;
+    });
+  }
+  if (isObject(before) && isObject(shown) && isObject(current)) {
+    const keys = new Set([...Object.keys(current), ...Object.keys(before), ...Object.keys(shown)]);
+    return Object.fromEntries([...keys].map((key) => [key, startOf(before[key], shown[key], current[key])]));
+  }
+  return before;
+}
+
 const NOT_TYPED_TEXT =
   /^(id|partOfSpeech|semanticDomains|publishIn|complexFormTypes|components|complexForms|pictures)$|Id$|At$/;
 
