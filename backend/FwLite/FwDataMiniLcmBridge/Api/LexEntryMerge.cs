@@ -116,12 +116,16 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         source.LexemeFormOA = form;
     }
 
-    /// <summary>Such an allomorph comes from an earlier merge the other way round. MergeObject would keep the form twice.</summary>
+    /// <summary>
+    /// Such an allomorph comes from an earlier merge the other way round. MergeObject would keep the form twice.
+    /// One that is spelled differently in another writing system stays: the headword gets the texts that were chosen for it, so that spelling would be lost.
+    /// </summary>
     private void MergeAllomorphIntoHeadword(ILexEntry source, ILexEntry target)
     {
         if (target.LexemeFormOA is not { } headword || TextOf(headword) is not { } text) return;
         foreach (var same in source.AlternateFormsOS.Where(f => f.ClassID == headword.ClassID && f.MorphTypeRA == headword.MorphTypeRA && TextOf(f) == text).ToArray())
         {
+            if (same.Form.AvailableWritingSystemIds.Any(ws => same.Form.get_String(ws).Text is { Length: > 0 } other && other != headword.Form.get_String(ws).Text)) continue;
             MoveCustomFields(same, headword);
             headword.MergeObject(same, true);
         }
