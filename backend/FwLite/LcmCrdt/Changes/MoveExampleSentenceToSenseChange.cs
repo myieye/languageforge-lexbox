@@ -14,9 +14,9 @@ public class MoveExampleSentenceToSenseChange(Guid entityId, Guid senseId, doubl
 
     public override async ValueTask ApplyChange(ExampleSentence example, IChangeContext context)
     {
-        example.SenseId = SenseId;
+        example.SenseId = await context.FollowMerges(SenseId);
         example.Order = Order;
-        if (example.DeletedAt == null && await context.IsObjectDeleted(SenseId))
+        if (example.DeletedAt == null && await context.IsObjectDeleted(example.SenseId))
         {
             example.DeletedAt = context.Commit.DateTime;
         }

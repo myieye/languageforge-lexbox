@@ -16,9 +16,6 @@ public class MoveComponentWithSenseChange(Guid entityId) : EditChange<ComplexFor
         if (sense.EntryId == entity.ComponentEntryId || sense.EntryId == entity.ComplexFormEntryId) return;
         entity.ComponentEntryId = sense.EntryId;
         entity.ComponentHeadword = (await context.GetCurrent<Entry>(sense.EntryId))?.Headword();
-        var isDuplicate = await context.GetObjectsReferencing(entity.ComplexFormEntryId).OfType<ComplexFormComponent>()
-            .AnyAsync(c => c.DeletedAt is null && c.Id != entity.Id && c.ComplexFormEntryId == entity.ComplexFormEntryId
-                && c.ComponentEntryId == entity.ComponentEntryId && c.ComponentSenseId == senseId);
-        if (isDuplicate) entity.DeletedAt ??= context.Commit.DateTime;
+        if (await context.IsDuplicate(entity)) entity.DeletedAt ??= context.Commit.DateTime;
     }
 }

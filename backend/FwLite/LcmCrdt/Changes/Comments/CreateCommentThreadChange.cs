@@ -35,18 +35,18 @@ public class CreateCommentThreadChange : CreateChange<CommentThread>, ISelfNamed
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
-    public override ValueTask<CommentThread> NewEntity(Commit commit, IChangeContext context)
+    public override async ValueTask<CommentThread> NewEntity(Commit commit, IChangeContext context)
     {
-        return ValueTask.FromResult(new CommentThread
+        return new CommentThread
         {
             Id = EntityId,
-            SubjectId = SubjectId,
+            SubjectId = await context.FollowMerges(SubjectId),
             SubjectType = SubjectType,
             Status = Status,
             AuthorId = AuthorId,
             AuthorName = AuthorName,
             CreatedAt = CreatedAt,
             UpdatedAt = UpdatedAt
-        });
+        };
     }
 }
