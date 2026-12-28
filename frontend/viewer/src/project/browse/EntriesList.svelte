@@ -30,8 +30,8 @@
   import {escapeGridifyValue} from './filter/field-filter';
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
-  import LetterBar from './LetterBar.svelte';
-  import {canHaveLetterBar, isUsefulLetterBar, letterOfRow} from './letter-bar';
+  import LetterFinder from './LetterFinder.svelte';
+  import {canFindLetters, letterOfRow, MIN_LETTERS} from './letter-finder';
   import {focusWhenLoaded} from '$lib/utils/focus-when-loaded';
   import HiddenByFilter from './HiddenByFilter.svelte';
   import {highlightSearchMatches} from '$lib/utils/search-highlight';
@@ -59,7 +59,7 @@
     onClearFilters = undefined,
     onShowAll = undefined,
     moreFieldsMode = $bindable('off'),
-    letterBar = false,
+    letterFinder = false,
   }: {
     search?: string;
     selectedEntryId?: string;
@@ -82,8 +82,8 @@
     onShowAll?: () => void,
     /** Whether a search also lists results from definitions and examples, in a section after the word results. */
     moreFieldsMode?: SearchMoreFieldsMode,
-    /** Offer a bar that jumps to a letter, while the list is long and in headword order. */
-    letterBar?: boolean,
+    /** Offer a button that goes to a letter, while the list is long and in headword order. */
+    letterFinder?: boolean,
   } = $props();
   const projectContext = useProjectContext();
   const miniLcmApi = $derived(projectContext.maybeApi);
@@ -445,14 +445,12 @@
     if (current.shown || previous?.shown) void follower.onRowsMoved(Math.min(current.wordCount, previous?.wordCount ?? 0));
   });
 
-  // The letter bar counts too: a pending scroll to the selected entry must not undo a jump.
-  let listElem = $state<HTMLElement>();
   $effect(() => {
-    if (listElem) return follower.listenForUserScrollInput(listElem);
+    if (tableElem) return follower.listenForUserScrollInput(tableElem);
   });
 
-  // --- The letter bar: where each letter starts in `results` ---
-  const canShowLetters = $derived(letterBar && canHaveLetterBar(results));
+  // --- Going to a letter: where each letter starts in `results` ---
+  const canShowLetters = $derived(letterFinder && canFindLetters(results));
   let letters = $state.raw<{results: EntryResults, letters: IEntryLetter[]}>();
   // Picked while the letters were older than the rows, so where it starts may have moved.
   let pickedFromOldLetters: IEntryLetter | undefined;
@@ -460,7 +458,7 @@
     const asked = results;
     if (!asked || !canShowLetters || !entryLoader) return;
     void entryLoader.loadLetters().catch((error: unknown) => {
-      // The list works without the bar, so this isn't worth a message.
+      // The list works without them, so this isn't worth a message.
       console.error('Failed to load the letters of the list', error);
       return asked === results ? [] : undefined;
     }).then(loaded => {
@@ -472,12 +470,18 @@
       if (!moved || moved.index === picked?.index || pickedRow !== picked?.index) return;
       jumpToLetter(moved);
       // not when the user has gone on to the search box meanwhile
-      if (listElem?.contains(document.activeElement)) settleAtLetter(moved);
+      if (tableElem?.contains(document.activeElement)) focusPickedRow();
     });
   });
-  // After an edit the last letters stay until the new ones are in. The bar keeps its room meanwhile, so no row moves.
+  // After an edit the last letters stay until the new ones are in.
   const shownLetters = $derived(letters && letters.results.queryKey === results?.queryKey ? letters.letters : undefined);
-  const showLetterBar = $derived(canShowLetters && (!shownLetters || isUsefulLetterBar(shownLetters, results?.count ?? 0)));
+  let letterFinderOpen = $state(false);
+  const showLetterFinder = $derived((canShowLetters && (shownLetters?.length ?? 0) >= MIN_LETTERS) || letterFinderOpen);
+  // Another search or sort order has other letters. Derived, as an edit brings new results for the same query.
+  const queryKey = $derived(results?.queryKey);
+  watch(() => queryKey, () => {
+    letterFinderOpen = false;
+  });
 
   let topRow = $state(0);
   // The last letters can't reach the top of the list, so the picked one stays current while its row is on screen.
@@ -501,11 +505,12 @@
     vList?.scrollToIndex(letter.index, {align: 'start'});
     pickedRow = letter.index;
     pickedFromOldLetters = letters?.results === results ? undefined : letter;
+    follower.onUserScroll();
+    void entryLoader?.loadRow(letter.index);
   }
-  function settleAtLetter({index}: IEntryLetter) {
-    void entryLoader?.loadRow(index);
+  function focusPickedRow() {
     // the next Tab or arrow key goes on from the word that was jumped to
-    focusWhenLoaded(() => tableElem?.querySelector<HTMLElement>(`[data-row="${index}"]`));
+    focusWhenLoaded(() => tableElem?.querySelector<HTMLElement>(`[data-row="${pickedRow}"]`));
   }
 
   const showSelectedDirection = $derived(entryLoader?.loading && !entryLoader.error ? undefined : follower.showSelectedDirection);
@@ -710,7 +715,7 @@
     {onShowAll} />
 {/snippet}
 
-<FabContainer class={cn(showLetterBar && 'right-10 md:right-10')}>
+<FabContainer>
   <DevContent>
     <Button
       icon={entryLoader?.loading ? 'i-mdi-loading' : 'i-mdi-refresh'}
@@ -725,6 +730,14 @@
       direction={showSelectedDirection}
       onShow={showSelected}
       findSelectedRow={() => tableElem?.querySelector<HTMLElement>('[role="row"][aria-selected="true"]')} />
+  {/if}
+  {#if showLetterFinder}
+    <LetterFinder bind:open={letterFinderOpen}
+                  letters={shownLetters ?? []}
+                  current={currentLetter}
+                  writingSystem={shownSortWs}
+                  onJump={jumpToLetter}
+                  onJumped={focusPickedRow} />
   {/if}
   {#if !disableNewEntry}
     <PrimaryNewEntryButton onclick={() => handleNewEntry()} shortForm />
@@ -744,18 +757,7 @@
 {/if}
 <!-- The keys come from the rows, which are buttons. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<!-- What is inside isn't indented, so that branches changing the list still merge. -->
-<div class="flex-1 h-full min-h-0 flex" bind:this={listElem}>
-{#if showLetterBar}
-  <!-- First in the document, since every row after it is a tab stop. -->
-  <LetterBar class="order-last shrink-0 w-7 -me-2 md:w-6 md:me-1 @max-[12rem]/list:hidden"
-             letters={shownLetters ?? []}
-             current={currentLetter}
-             writingSystem={shownSortWs}
-             onJump={jumpToLetter}
-             onSettle={settleAtLetter} />
-{/if}
-<div class="flex-1 min-w-0 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem} onkeydown={onListKeydown}>
+<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem} onkeydown={onListKeydown}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>
       <div class="h-full w-2/5 bg-primary animate-indeterminate-bar motion-reduce:animate-none"></div>
@@ -798,7 +800,7 @@
       <VList bind:this={vList}
             data={rowIndexes}
             getKey={rowKey}
-            class={cn('h-full p-0.5 after:h-24 after:block', !showLetterBar && 'md:pr-3')}
+            class={cn('h-full p-0.5 md:pr-3 after:h-24 after:block', showLetterFinder && 'after:h-40 md:after:h-24')}
             onscroll={onListMoved}
             onresize={onListMoved}
             onscrollend={() => follower.onScrollEnd()}
@@ -851,7 +853,6 @@
       </VList>
     </div>
   {/if}
-</div>
 </div>
 
 <style>

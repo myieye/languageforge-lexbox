@@ -73,6 +73,27 @@ public class LetterFinderTests
     }
 
     [Theory]
+    [InlineData("", "ሀገር ሁሉ ህዝብ ለሊት ልብ ቀን ቈላ", "ሀ ለ ቀ ቈ")]
+    [InlineData("", "ሁሉ ህዝብ ልብ", "ሀ ለ")]
+    // the project sorts one form elsewhere, so the consonant has words in two places
+    [InlineData("&ለ < ሁ", "ሀገር ሁሉ ህዝብ ለሊት ልብ", "ሀ ለ ሁ ል")]
+    public void FindLetters_OfEthiopic_AreItsConsonants(string rules, string words, string expected)
+    {
+        Letters(IcuCollator.FromRules(rules), words).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("zh", "爱 八 丁 国 好 山 张 赵 中 abc 12", "# A B D G H S Z a")]
+    [InlineData("zh-Hant", "一 丁 人 山 水 好 愛 abc", "1劃 2劃 3劃 4劃 6劃 13劃 a")]
+    [InlineData("zh-u-co-zhuyin", "八 丁 你 国 abc", "ㄅ ㄉ ㄋ ㄍ a")]
+    // no order that has groups, so each character is its own
+    [InlineData("zyb-Hani", "一 丁 人 山 山水", "一 丁 人 山")]
+    public void FindLetters_OfChinese_AreTheGroupsOfTheSortOrder(string locale, string words, string expected)
+    {
+        Letters(IcuCollator.FromLocale(locale), words).Should().Be(expected);
+    }
+
+    [Theory]
     [InlineData("a A|b B|ng Ng|n N|'|e E", "ab Ab ba nga na 'a ea -b", "# a b ng n ' e")]
     [InlineData("'|a|7|ˈ|b", "'a a 7a ˈa b -b", "# ' a 7 ˈ b")]
     // digits that aren't in the alphabet sort after it

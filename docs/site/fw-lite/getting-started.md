@@ -113,11 +113,18 @@ the open word, or press <kbd>Alt</kbd>+<kbd>Page Up</kbd> and <kbd>Alt</kbd>+<kb
 With a filter such as **Missing: Pictures**, that takes you through everything that still needs
 one. Beside the arrows (below them on a phone) you see how far you are, for example **13 of 56**.
 
-To jump to a letter, select it in the bar to the right of the list, or drag along the bar. All the
-words stay in the list. The bar follows your language's own alphabet, so a letter such as *ng* gets
-its own place if your project sorts it as one. **#** stands for words that start with something else,
-such as a digit or a stress mark. The bar shows when the list has 30 words or more and is sorted by headword; a search
-sorts by best match unless you choose another order.
+To go to a letter, select the button at the bottom right of the list. It shows the letter you are
+at, and opens all the letters your words start with. Select one, and the list moves to its first
+word. All the words stay in the list.
+
+The letters follow your language's own alphabet, so a letter such as *ng* gets its own place if
+your project sorts it as one. **#** stands for words that start with something else, such as a digit
+or a stress mark. Ethiopic words go by their consonant. Chinese words go by sound or by strokes,
+whichever the list is sorted by. Where a script still has very many characters, you see some of them,
+evenly spaced: select the one before the character you want, then scroll.
+
+The button shows when the list has 30 words or more and is sorted by headword. A search sorts by
+best match unless you choose another order.
 
 ## Your changes sync on their own
 

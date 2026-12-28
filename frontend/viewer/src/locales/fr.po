@@ -2425,6 +2425,16 @@ msgstr ""
 msgid "Go to home page"
 msgstr ""
 
+#: src/project/browse/LetterFinder.svelte
+#: src/project/browse/LetterFinder.svelte
+#: src/project/browse/LetterFinder.svelte
+msgid "Go to letter"
+msgstr ""
+
+#: src/project/browse/LetterFinder.svelte
+msgid "Go to letter, now at {0}"
+msgstr ""
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to whole word"
 msgstr ""
@@ -2629,10 +2639,6 @@ msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Joined"
-msgstr ""
-
-#: src/project/browse/LetterBar.svelte
-msgid "Jump to letter"
 msgstr ""
 
 #. Relative timestamp used instead of a duration when the event is less than one unit old, e.g. "Last sync: just now". Lowercase because it is usually substituted into a longer phrase.
@@ -3563,7 +3569,7 @@ msgstr "orange"
 msgid "Other"
 msgstr ""
 
-#: src/project/browse/LetterBar.svelte
+#: src/project/browse/LetterFinder.svelte
 msgid "Other characters"
 msgstr ""
 
