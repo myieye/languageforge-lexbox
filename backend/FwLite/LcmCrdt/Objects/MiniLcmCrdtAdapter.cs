@@ -30,6 +30,8 @@ public class MiniLcmCrdtAdapter : ICustomAdapter<MiniLcmCrdtAdapter, IObjectWith
             if (value is null) return;
             if (Obj is ComplexFormComponent component) component.DroppedByMerge = false;
             if (Obj is Variant variant) variant.DroppedByMerge = false;
+            // The same for an entry or sense: the delete that undoes its merge, see MergeReactions, doesn't bring it back
+            if (Obj is IMergeable { Merged: { } merged } mergeable) mergeable.Merged = merged with { IsDeletedToo = true };
         }
     }
 

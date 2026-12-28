@@ -471,6 +471,29 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public Task TheRemainingMeaningIsDeleted_BySomebodyWhoDoesntKnowThatItHasAnotherOne() => Both(() => Merge("A", "B", ("a1", "b1")), () => [new DeleteChange<Sense>(Id("b1"))],
         "B#t(a1#ta:ea+pa) C() D() C>B D~a1");
 
+    /// <summary>Then neither is there, in whatever order he deletes them</summary>
+    [Theory]
+    [InlineData("A", "B", "C() D()")]
+    [InlineData("B", "A", "C() D()")]
+    [InlineData("a1", "b1", "B#t() C() D() C>B")]
+    [InlineData("b1", "a1", "B#t() C() D() C>B")]
+    public async Task BothAreDeleted_BySomebodyWhoDoesntKnowThatTheyWereMerged(string first, string second, string expected)
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        foreach (var name in new[] { first, second })
+            await devices.Ben.Commit(devices.Now(), char.IsUpper(name[0]) ? new DeleteChange<Entry>(Id(name)) : new DeleteChange<Sense>(Id(name)));
+        (await Result()).Should().Be(expected);
+    }
+
+    /// <summary>
+    /// Ann combined b1 with a1, which stays in A. b1 can't come back into B, so what it had stays in a1, as after an undo.
+    /// It would be gone if Ben had deleted B before the merge
+    /// </summary>
+    [Fact]
+    public Task TheRemainingWordIsDeleted_AfterItsMeaningWentIntoOneOfTheOther() => Both(() => Merge("A", "B", ("b1", "a1")), () => [new DeleteChange<Entry>(Id("B"))],
+        "A#t(a1#ta:ea:eb+pa+pb) C() D() C>A D~a1",
+        Before.Replace(" B(b1:eb+pb)", ""));
+
     /// <summary>a1 comes from a word that wasn't merged itself</summary>
     [Fact]
     public Task TheWordWithARemainingMeaningIsDeleted_BySomebodyWhoDoesntKnowThatItHasAnotherOne() => Both(() => [new MergeChange<Sense>(Id("a1"), Id("b1"))], () => [new DeleteChange<Entry>(Id("B"))],
