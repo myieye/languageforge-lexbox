@@ -68,7 +68,7 @@ COPY --from=python312 /etc/python3.12 /etc/python3.12
 # Chorus spawns hg as a child, so this must be in the image env.
 ENV HGDEMANDIMPORT=disable
 WORKDIR /app
-# ChorusMerge ships a net8.0 build; the `chorusmerge` wrapper sets DOTNET_ROLL_FORWARD=Major so it
+# ChorusMerge ships a net8.0 build; the `chorusmerge` wrapper sets DOTNET_ROLL_FORWARD=LatestMajor so it
 # runs on the .NET 11 shared framework already in this base image — no separate net8 runtime needed.
 #
 # Copy the published app in, and in the SAME layer drop the compiled Mercurial extension modules

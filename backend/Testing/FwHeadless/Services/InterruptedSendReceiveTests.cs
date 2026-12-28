@@ -342,8 +342,12 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
             StoppedDuringAnUpdate = await onlyTheirs.StopAt("Rebuild project file", onlyTheirs.SendReceive);
             using var merging = BothSidesEdited.Copy();
+            var output = "";
             StoppedBeforeTheCommit = await merging.StopAt("Storing changes in local repository", async progress =>
-                StoppedDuringAMerge = await merging.StopAt("Rebuild project file", merging.SendReceive, progress));
+                StoppedDuringAMerge = await merging.StopAt("Rebuild project file", async p => output = (await merging.SendReceive(p)).Output, progress));
+            // If the merge itself fails, Chorus undoes it and rebuilds the project file too
+            StoppedDuringAMerge.Hg("parents -T x").Should().Be("xx", "hg should have merged both sides, but the Send/Receive said: {0}", output);
+            StoppedDuringAMerge.Hg("log -r \"parents()\" -T \"{files}\\n\"").Split('\n').Distinct().Should().ContainSingle("both sides should have changed the same file");
         }
 
         public Task DisposeAsync()
@@ -382,9 +386,9 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
             await SendReceiveHelpers.InitRepo(FwData.ProjectFolder);
             await WithFwData(async api =>
             {
-                var entry = await api.CreateEntry(NewEntry("ours, old"));
+                var entry = await api.CreateEntry(NewEntry("11111111-1111-4111-8111-111111111111", "ours, old"));
                 (_ourEntryId, _ourSense) = (entry.Id, entry.Senses.Single());
-                await api.CreateEntry(NewEntry("theirs, old"));
+                await api.CreateEntry(NewEntry("11111111-1111-4111-8111-111111111121", "theirs, old"));
             }, create: true);
 
             // As in ProjectCreationService
@@ -400,7 +404,8 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
             Hg($"push --new-branch {HubFolder}");
         }
 
-        private static Entry NewEntry(string gloss) => new() { LexemeForm = { { "en", gloss } }, Senses = [new Sense { Gloss = { { "en", gloss } } }] };
+        // FLEx Bridge splits entries over ten files by their id. These two are in the same file, so hg needs chorusmerge to merge them.
+        private static Entry NewEntry(string id, string gloss) => new() { Id = Guid.Parse(id), LexemeForm = { { "en", gloss } }, Senses = [new Sense { Gloss = { { "en", gloss } } }] };
 
         private async Task WithFwData(Func<IMiniLcmApi, Task> edit, bool create = false)
         {

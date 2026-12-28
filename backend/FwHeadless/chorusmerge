@@ -8,7 +8,9 @@ SCRIPT_DIR=$(dirname $(readlink -f "$0"))
 # ChorusMerge ships only a net8.0 build (no net11 build yet, sillsdev/chorus), so its
 # runtimeconfig requests Microsoft.NETCore.App 8.0.0. The runtime image carries only the
 # .NET 11 shared framework, so roll forward across the major version to run there instead
-# of shipping a second (net8) runtime. Scoped to this wrapper so FwHeadless itself is
+# of shipping a second (net8) runtime. LatestMajor, not Major: where .NET 8 is installed too
+# (GitHub's runners, developers), Major would use that, and it can't load the assemblies beside
+# this script, so every merge would fail. Scoped to this wrapper so FwHeadless itself is
 # unaffected. The Dockerfile chorusmerge smoke-test exercises this at image-build time.
-export DOTNET_ROLL_FORWARD=Major
+export DOTNET_ROLL_FORWARD=LatestMajor
 exec dotnet "${SCRIPT_DIR}/ChorusMerge.dll" "$@"
