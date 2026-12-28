@@ -33,6 +33,8 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import MergedEntryAlert from '$lib/merge/MergedEntryAlert.svelte';
   import {useMergedInto, useMergeUndo} from '$lib/merge/merge-undo.svelte';
+  import {useAddedMeanings} from '$lib/entry-editor/added-meanings.svelte';
+  import {firstTruthy} from '$lib/utils';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -51,6 +53,7 @@
   const platform = usePlatformFeaturesService();
   const viewService = useViewService();
   const mergeUndo = useMergeUndo();
+  const addedMeanings = useAddedMeanings();
   const dictionaryPreviewStorage = useProjectStorage().dictionaryPreview;
   let {
     entryId,
@@ -325,6 +328,13 @@
     entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
     if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
   });
+
+  const senseIdToShow = $derived(addedMeanings.toShow?.entryId === entry?.id ? addedMeanings.toShow?.senseId : undefined);
+  function onSenseShown(sense?: Element) {
+    addedMeanings.toShow = undefined;
+    if (!sense || !platform.features.hasHardwareKeyboard) return;
+    firstTruthy([...sense.querySelectorAll('[data-field-id]')], field => findFirstTabbable(field))?.focus({preventScroll: true});
+  }
 </script>
 
 <svelte:document oncompositionstart={(e) => composingIn = e.target} oncompositionend={onCompositionEnd} />
@@ -445,6 +455,8 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted || bringingBack.has(entry.id)}
+                {senseIdToShow}
+                onsenseshown={onSenseShown}
                 onchange={(changed) => save(changed.entry)}
                 ondelete={(deleted) => save(deleted.entry)} />
             {/key}
