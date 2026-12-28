@@ -126,7 +126,7 @@ FieldWorks, comments and new senses in FieldWorks Lite.
 - When FieldWorks deleted an entry or sense that something was merged into in FieldWorks Lite, it is kept and created again in FieldWorks.
 - When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes
   the place of the old one in the remaining entry or sense, or comes after its text. A changed headword or citation form isn't carried over.
-- When FieldWorks Lite merged into an entry or sense without such a text, and somebody wrote one there in FieldWorks meanwhile, both are kept.
+- When one side merged into an entry or sense without such a text, and somebody wrote one there on the other side meanwhile, both are kept.
 - A merge in FieldWorks Lite joins the texts in custom fields of both, and the sync writes the joined text to FieldWorks like any other text.
   In a field with room for one text (`String`), a text replaces a recording. The recording's file stays.
   A merge made in FieldWorks itself leaves out the merged one's custom texts of the type `MultiString`.
