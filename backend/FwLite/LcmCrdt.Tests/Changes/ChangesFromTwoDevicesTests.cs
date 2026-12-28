@@ -121,6 +121,25 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
         senses.Should().HaveCount(2).And.OnlyContain(s => s.PartOfSpeechId == null && s.PartOfSpeech == null);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APartOfSpeech_IsTakenAwayByNoneAndByADeletedOne(bool byADeletedOne)
+    {
+        var entry = await CreateWord();
+        var (noun, deleted) = (await PartOfSpeech("Noun"), await PartOfSpeech("Verb"));
+        await Api.DeletePartOfSpeech(deleted.Id);
+        await Receive(new SetPartOfSpeechChange(entry.Senses[0].Id, noun.Id));
+        (await GetSense(entry)).PartOfSpeechId.Should().Be(noun.Id);
+
+        await Receive(new SetPartOfSpeechChange(entry.Senses[0].Id, byADeletedOne ? deleted.Id : null));
+
+        var sense = await GetSense(entry);
+        (sense.PartOfSpeechId, sense.PartOfSpeech).Should().Be((null, null));
+
+        Task<PartOfSpeech> PartOfSpeech(string name) => Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = name } });
+    }
+
     [Fact]
     public async Task ANewSenseKeepsOnlyTheSemanticDomainsThatStillExist()
     {

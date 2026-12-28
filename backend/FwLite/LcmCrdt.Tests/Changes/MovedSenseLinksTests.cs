@@ -39,10 +39,10 @@ public class MovedSenseLinksTests : IAsyncLifetime
         async device =>
         {
             var entry = (await device.Api.GetEntry(_linked.Id))!;
-            return entry.VariantOf.Select(v => ("variant", v.MainEntryId, v.MainSenseId))
-                .Concat(entry.Components.Select(c => ("component", c.ComponentEntryId, c.ComponentSenseId))).ToArray();
+            return entry.VariantOf.Select(v => ($"variant of {v.MainHeadword}", v.MainEntryId, v.MainSenseId))
+                .Concat(entry.Components.Select(c => ($"component {c.ComponentHeadword}", c.ComponentEntryId, c.ComponentSenseId))).ToArray();
         },
-        [.. mains.SelectMany(m => new[] { ("variant", m.Id, (Guid?)_senseId), ("component", m.Id, (Guid?)_senseId) })]);
+        [.. mains.SelectMany(m => new[] { ($"variant of {m.Headword()}", m.Id, (Guid?)_senseId), ($"component {m.Headword()}", m.Id, (Guid?)_senseId) })]);
 
     [Theory]
     [InlineData(true)]
