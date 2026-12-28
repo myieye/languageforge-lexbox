@@ -536,6 +536,8 @@ public static class LcmCrdtKernel
                 .Change<MergeChange<Sense>>()
                 .Change<UndoMergeChange<Entry>>()
                 .Change<UndoMergeChange<Sense>>()
+                .Change<DeleteWithMergedChange<Entry>>()
+                .Change<DeleteWithMergedChange<Sense>>()
                 //what these add to a merged entry or sense goes where it was merged, also when an older app wrote them
                 .Change<MoveSenseToEntryChange>()
                 .Change<CreateExampleSentenceChange>()

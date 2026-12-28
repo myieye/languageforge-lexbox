@@ -275,9 +275,9 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 case 15:
                     var delete = random.Next(2) == 0 || senses.Length == 0 ? await MergeWriter.Delete<Entry>(device, a) : await MergeWriter.Delete<Sense>(device, Pick(senses).Id);
                     await Commit(device, delete);
-                    _deleted.Add(delete[0].EntityId);
-                    await RememberDeletedEntry(device, delete[0].EntityId);
-                    Did($"deletes {Names[delete[0].EntityId]}");
+                    _deleted.Add(delete.EntityId);
+                    await RememberDeletedEntry(device, delete.EntityId);
+                    Did($"deletes {Names[delete.EntityId]}");
                     break;
                 case 16 or 17 or 18 when senses.Length > 0:
                     var (given, receiver) = (Pick(_domains), Pick(senses));

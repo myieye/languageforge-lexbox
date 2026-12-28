@@ -1,5 +1,4 @@
 using LcmCrdt.Changes;
-using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Objects;
@@ -40,18 +39,19 @@ public static class EntryMerge
         if (before.PartOfSpeechId != after.PartOfSpeechId) yield return new SetPartOfSpeechChange(before.Id, after.PartOfSpeechId);
     }
 
-    /// <summary>
-    /// Deletes an entry or sense with everything that was merged into it, as far as this device knows, by deleting that too: it is deleted already,
-    /// but this says that the author knew. What comes to light later isn't named, and survives, see <see cref="MergeReactions"/>.
-    /// </summary>
-    public static async Task<IChange[]> Delete<T>(DataModel dataModel, Guid id) where T : class, IMergeable
+    /// <summary>Deletes an entry or sense with everything that was merged into it, as far as this device knows. A merge that comes to light later is undone</summary>
+    public static async Task<IChange> Delete<T>(DataModel dataModel, Guid id) where T : class, IMergeable
     {
-        IMergeable[] deleted = await dataModel.GetLatest<T>(id) is not { DeletedAt: null } latest ? []
-            : [latest, .. latest is Entry ? await dataModel.QueryLatest<Sense>(q => q.Where(s => s.EntryId == id)).SelectAwait(async s => (await dataModel.GetLatest<Sense>(s.Id))!).ToArrayAsync() : []];
-        return
-        [
-            new DeleteChange<T>(id),
-            .. deleted.SelectMany(d => (d.MergedHere ?? []).Select(IChange (mergedId) => d is Entry ? new DeleteChange<Entry>(mergedId) : new DeleteChange<Sense>(mergedId)))
-        ];
+        List<Guid> merged = [];
+        if (await dataModel.GetLatest<T>(id) is { DeletedAt: null } latest)
+        {
+            merged.AddRange(latest.MergedHere ?? []);
+            if (latest is Entry)
+            {
+                foreach (var senseId in await dataModel.QueryLatest<Sense, Guid>(q => q.Where(s => s.EntryId == id).Select(s => s.Id)).ToArrayAsync())
+                    merged.AddRange((await dataModel.GetLatest<Sense>(senseId))?.MergedHere ?? []);
+            }
+        }
+        return merged.Count > 0 ? new DeleteWithMergedChange<T>(id, [.. merged]) : new DeleteChange<T>(id);
     }
 }

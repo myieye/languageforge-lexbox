@@ -492,6 +492,17 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be(deleteMeaning ? "B#t(d1) C() C>B" : "C() D(d1)");
     }
 
+    /// <summary>Ben deletes B with what he knows of A in it, before he sees that Ann has taken A out again. A isn't what he meant then</summary>
+    [Fact]
+    public async Task TheRemainingWordIsDeleted_AfterAnUndoThatSomebodyDoesntKnow()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        await devices.Ben.Commit(devices.Now(), await MergeWriter.Delete<Entry>(devices.Ben, Id("B")));
+        (await Result()).Should().Be(Before.Replace(" B(b1:eb+pb)", ""));
+    }
+
     /// <summary>Somebody whose app doesn't know merges never knows what was merged. The other word is there as they still saw it</summary>
     [Theory]
     [InlineData("B", true, "A#t(a1#ta:ea+pa) C() D() C>A D~a1")]
@@ -1056,7 +1067,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public async Task APictureAddedLater_GoesToWhereTheOtherMeaningIsNow()
     {
         await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
-        await devices.Ann.Commit(devices.Now(), [new MoveSenseToEntryChange(Id("b1"), Id("C"), 1), .. await MergeWriter.Delete<Entry>(devices.Ann, Id("B"))]);
+        await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1), await MergeWriter.Delete<Entry>(devices.Ann, Id("B")));
         await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
         (await Result()).Should().StartWith("C(b1#ta:ea:eb+late+pa+pb) D()");
     }
@@ -1225,7 +1236,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         ];
         string[] partOfAMerge =
         [
-            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "Merge:Entry.Included", "Merge:Sense.Included", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId", "UndoMerge:Entry.Included", "UndoMerge:Sense.Included",
+            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "Merge:Entry.Included", "Merge:Sense.Included", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId", "UndoMerge:Entry.Included", "UndoMerge:Sense.Included", "DeleteWithMerged:Entry.Included", "DeleteWithMerged:Sense.Included",
         ];
         string[] namesSomethingElse =
         [

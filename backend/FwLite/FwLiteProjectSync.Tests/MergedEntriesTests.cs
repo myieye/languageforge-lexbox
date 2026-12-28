@@ -93,6 +93,20 @@ public class MergedEntriesTests
         merges.Senses.Should().BeEmpty();
     }
 
+    /// <summary>Its meanings went to two words that both have its form as an allomorph. Then nothing tells which one it was merged into, if any</summary>
+    [Fact]
+    public void AWordWhoseFormTwoOthersHave_IsntTakenForMerged()
+    {
+        Sense a1 = A1.Copy(), a2 = new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "a2" } };
+        Entry Word(string form, params Sense[] senses) => new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = form }, Senses = [.. senses] };
+        var (gone, one, other) = (Word("a", a1, a2), Word("b", B1), Word("c", B2));
+
+        var merges = MergedEntries.Find([gone, one, other], [one with { Senses = [B1, a1] }, other with { Senses = [B2, a2] }],
+            id => [id == one.Id ? one.LexemeForm : other.LexemeForm, gone.LexemeForm]);
+
+        merges.Entries.Should().BeEmpty();
+    }
+
     /// <summary>
     /// Nothing tells it from an example that was moved before its meaning was deleted. The word itself was merged if its headword is an allomorph now
     /// </summary>

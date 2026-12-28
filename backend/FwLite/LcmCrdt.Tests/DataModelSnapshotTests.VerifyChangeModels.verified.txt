@@ -176,6 +176,14 @@
     TypeDiscriminator: jsonPatch:WritingSystem
   },
   {
+    DerivedType: DeleteWithMergedChange<Entry>,
+    TypeDiscriminator: DeleteWithMerged:Entry
+  },
+  {
+    DerivedType: DeleteWithMergedChange<Sense>,
+    TypeDiscriminator: DeleteWithMerged:Sense
+  },
+  {
     DerivedType: MergeChange<Entry>,
     TypeDiscriminator: Merge:Entry
   },

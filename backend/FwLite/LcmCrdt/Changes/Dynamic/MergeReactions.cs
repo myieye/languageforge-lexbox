@@ -1,5 +1,4 @@
 using LcmCrdt.Changes.Merging;
-using LcmCrdt.Merging;
 using LcmCrdt.Utils;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -26,20 +25,20 @@ public static class MergeReactions
 
     /// <summary>
     /// Somebody who deletes an entry or sense without knowing what was merged into it only means what they saw. So those merges are undone:
-    /// it ends as when the delete comes before the merge. A delete whose author did know names them too, see <see cref="EntryMerge.Delete{T}"/>.
+    /// it ends as when the delete comes before the merge.
     /// </summary>
     private static async ValueTask Deleted<T>(T? before, T after, IChangeContext context) where T : class, IMergeable
     {
         if (before is not { DeletedAt: null } || after is not { DeletedAt: not null, Merged: null }) return;
-        var deleted = ((Commit)context.Commit).ChangeEntities.Select(c => c.Change).Where(c => c is DeleteChange<Entry> or DeleteChange<Sense>).Select(c => c.EntityId);
         // Not when something else took it along, such as a sense that goes with its entry
-        if (!deleted.Contains(after.Id)) return;
-        foreach (var id in (after.MergedHere ?? []).Except(deleted)) context.Emit(new UndoMergeChange<T>(id));
+        if (((Commit)context.Commit).ChangeEntities.Select(c => c.Change).OfType<DeleteChange<T>>().FirstOrDefault(c => c.EntityId == after.Id) is not { } delete) return;
+        var known = (delete as DeleteWithMergedChange<T>)?.Included ?? [];
+        foreach (var id in (after.MergedHere ?? []).Except(known)) context.Emit(new UndoMergeChange<T>(id));
         // Before these are deleted. The entries that something in them came from are back by then
         if (after is not Entry) return;
         await foreach (var sense in context.GetObjectsReferencing(after.Id).OfType<Sense>())
         {
-            foreach (var id in (sense.MergedHere ?? []).Except(deleted)) context.Emit(new UndoMergeChange<Sense>(id));
+            foreach (var id in (sense.MergedHere ?? []).Except(known)) context.Emit(new UndoMergeChange<Sense>(id));
         }
     }
 

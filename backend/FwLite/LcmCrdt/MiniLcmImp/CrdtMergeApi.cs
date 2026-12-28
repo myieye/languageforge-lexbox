@@ -97,7 +97,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<bool> HasMerged(Guid id) => await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere.Length: > 0 };
 
     /// <summary>With all that this device knows was merged into it</summary>
-    public async Task Delete<T>(Guid id) where T : class, IMergeable => await harmonyChangeWriter.AddCommit(await EntryMerge.Delete<T>(dataModel, id));
+    public async Task Delete<T>(Guid id) where T : class, IMergeable => await harmonyChangeWriter.AddChange(await EntryMerge.Delete<T>(dataModel, id));
 
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {

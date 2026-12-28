@@ -50,7 +50,7 @@ internal static class MergeWriter
         }
     }
 
-    public static Task<IChange[]> Delete<T>(MergeDevices.Device device, Guid id) where T : class, IMergeable => EntryMerge.Delete<T>(device.Fixture.DataModel, id);
+    public static Task<IChange> Delete<T>(MergeDevices.Device device, Guid id) where T : class, IMergeable => EntryMerge.Delete<T>(device.Fixture.DataModel, id);
 
     public static async Task<IChange[]> Undo(MergeDevices.Device device, Guid merged) =>
         (await device.Fixture.GetService<CrdtMergeApi>().PlanUndo(merged)).Changes;

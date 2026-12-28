@@ -761,6 +761,21 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(FwData, "B")).Note.Should().BeEmpty();
     }
 
+    /// <summary>The second merge has to say that its author knew the first one, or it does nothing and the meaning is only deleted</summary>
+    [Fact]
+    public async Task MeaningsCombinedOneAfterTheOtherInFieldWorks()
+    {
+        await AddSense(FwData, "A", Sense("a3"));
+        await Sync();
+        FwData.Do(() => LexSense("a2").MergeObject(LexSense("a1"), true));
+        (await SyncTwice()).Should().Be("A(a2:ea a3) B(b1:eb b2) C(c1:ec)");
+        await Comment("a2", "ta2");
+        FwData.Do(() => LexSense("a3").MergeObject(LexSense("a2"), true));
+
+        (await SyncTwice()).Should().Be("A(a3:ea) B(b1:eb b2) C(c1:ec)");
+        (await SubjectOf("ta2")).Should().Be("a3");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -353,6 +353,7 @@ export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
   if (type === 'delete:RemoteResource') return [{kind: 'mediaResource', action: 'delete', resourceId: resourceIdOf(change), audio: true}];
   if (type.startsWith('jsonPatch:')) return jsonPatchFacts(type.slice('jsonPatch:'.length), change);
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
+  if (type.startsWith('DeleteWithMerged:')) return deleteFacts(type.slice('DeleteWithMerged:'.length));
   if (type.startsWith('SetOrderChange:')) {
     const collection = ORDER_COLLECTION[type.slice('SetOrderChange:'.length)];
     return collection ? [{kind: 'reorder', collection}] : [{kind: 'generic', text: humanizeType(type)}];
