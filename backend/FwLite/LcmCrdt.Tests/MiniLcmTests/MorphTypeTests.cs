@@ -21,9 +21,13 @@ public class MorphTypeTests : MorphTypeTestsBase
     [Fact]
     public async Task CreateMorphType_Works()
     {
-        var morphType = CanonicalMorphTypes.All.First().Value.Copy();
-        var createdMorphType = await Api.CreateMorphType(morphType);
-        createdMorphType.Should().NotBeNull();
-        createdMorphType.Should().BeEquivalentTo(morphType);
+        // All of them, because only some have a prefix or postfix
+        foreach (var canonical in CanonicalMorphTypes.All.Values)
+        {
+            var morphType = canonical.Copy();
+            var createdMorphType = await Api.CreateMorphType(morphType);
+            createdMorphType.Should().NotBeNull();
+            createdMorphType.Should().BeEquivalentTo(morphType);
+        }
     }
 }

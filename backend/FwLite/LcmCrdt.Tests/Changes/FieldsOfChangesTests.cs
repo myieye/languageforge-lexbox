@@ -135,6 +135,30 @@ public class FieldsOfChangesTests : IAsyncLifetime
         await ShouldArrive(partOfSpeech, new CreatePartOfSpeechChange(partOfSpeech.Id, partOfSpeech.Name, partOfSpeech.Predefined));
     }
 
+    /// <summary>What is in them comes with changes of its own</summary>
+    [Fact]
+    public async Task WordsMeaningsAndExamples()
+    {
+        var entry = new Entry
+        {
+            Id = Guid.NewGuid(), LexemeForm = Text("lexeme"), CitationForm = Text("citation"), LiteralMeaning = Rich("literal"), Note = Rich("note"),
+            MorphType = MorphTypeKind.Suffix, HomographNumber = 2,
+        };
+        var sense = new Sense { Id = Guid.NewGuid(), EntryId = entry.Id, Gloss = Text("gloss"), Definition = Rich("definition"), Order = 3 };
+        var example = new ExampleSentence
+        {
+            Id = Guid.NewGuid(), SenseId = sense.Id, Sentence = Rich("sentence"), Reference = new RichString("reference", "en"), Order = 4,
+            Translations = [new() { Id = Guid.NewGuid(), Text = Rich("translation") }],
+        };
+        await _devices.First.DataModel.AddChanges(Guid.NewGuid(),
+            [new CreateEntryChange(entry.Copy()), new CreateSenseChange(sense.Copy(), entry.Id), new CreateExampleSentenceChange(example.Copy(), sense.Id)]);
+        await _devices.Sync();
+
+        (await Received<Entry>(entry.Id)).Should().BeEquivalentTo(entry);
+        (await Received<Sense>(sense.Id)).Should().BeEquivalentTo(sense);
+        (await Received<ExampleSentence>(example.Id)).Should().BeEquivalentTo(example);
+    }
+
     private async Task ShouldArrive<T>(T expected, IChange change) where T : class, IObjectWithId
     {
         // A field that is added to the model needs a value in this test
