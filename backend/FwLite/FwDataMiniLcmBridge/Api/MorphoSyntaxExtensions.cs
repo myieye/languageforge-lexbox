@@ -96,7 +96,7 @@ public static class MorphoSyntaxExtensions
                 if (!liblcmCanCompare)
                 {
                     // liblcm then moves the sense without comparing, but it also leaves these to us
-                    foreach (var (bundle, _) in textAnalyses.Where(a => a.s == user)) bundle.MsaRA = spare;
+                    foreach (var (bundle, _) in textAnalyses.Where(a => a.s == user && a.bundle.SenseRA == user)) bundle.MsaRA = spare;
                 }
                 user.MorphoSyntaxAnalysisRA = copy;
                 copies.Add((user, spare));
