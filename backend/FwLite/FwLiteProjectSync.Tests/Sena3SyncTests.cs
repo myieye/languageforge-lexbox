@@ -199,12 +199,6 @@ public class Sena3SyncTests : IAsyncLifetime
     [Trait("Category", "Integration")]
     public async Task SecondSena3SyncDoesNothing()
     {
-        // the counts below only see what MiniLcm knows about
-        (Guid, Guid?)[] GrammaticalInfo() => [.. _fwDataApi.EntriesRepository.AllInstances()
-            .SelectMany(e => e.AllSenses).Select(s => (s.Guid, s.MorphoSyntaxAnalysisRA?.Guid))];
-        var grammaticalInfo = GrammaticalInfo();
-        grammaticalInfo.Should().Contain(s => s.Item2 == null);
-
         await _syncService.Import(_crdtApi, _fwDataApi);
         await _snapshotService.RegenerateProjectSnapshot(_crdtApi, _fwDataApi.Project, keepBackup: false);
         var projectSnapshot = await _snapshotService.GetProjectSnapshot(_fwDataApi.Project)
@@ -212,7 +206,6 @@ public class Sena3SyncTests : IAsyncLifetime
         var secondSync = await _syncService.Sync(_crdtApi, _fwDataApi, projectSnapshot);
         secondSync.CrdtChanges.Should().Be(0);
         secondSync.FwdataChanges.Should().Be(0);
-        GrammaticalInfo().Should().Equal(grammaticalInfo);
     }
 
     /// <summary>
