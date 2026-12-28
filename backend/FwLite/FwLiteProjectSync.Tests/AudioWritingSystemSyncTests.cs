@@ -174,6 +174,24 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
         (await Sync()).Should().Be((0, 0));
     }
 
+    /// <summary>The same for the languages of glosses</summary>
+    [Fact]
+    public async Task HiddenAnalysisDefaultInFieldWorks_DoesNotBecomeTheDefault()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Analysis, WsId = "fr", Name = "French", Abbreviation = "Fr", Font = "Arial" });
+        await Sync();
+        var cache = _fixture.FwDataApi.Cache;
+        var container = cache.ServiceLocator.WritingSystems;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Hide", "Show", cache.ActionHandlerAccessor,
+            () => container.CurrentAnalysisWritingSystems.Remove(container.DefaultAnalysisWritingSystem));
+
+        (await Sync()).Crdt.Should().BePositive("the order changed");
+
+        cache.LangProject.CurAnalysisWss.Should().StartWith("fr ");
+        (await _fixture.CrdtApi.GetWritingSystems()).Analysis[0].WsId.Code.Should().Be("fr");
+        (await Sync()).Should().Be((0, 0));
+    }
+
     [Fact]
     public async Task PrivateLanguage_KeepsItsDetailsInASavedFieldWorksProject()
     {

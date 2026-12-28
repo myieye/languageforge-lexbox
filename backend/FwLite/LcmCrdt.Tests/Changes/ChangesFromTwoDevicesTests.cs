@@ -320,6 +320,20 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
         (await fixture.DataModel.GetLatest<Variant>(variant))!.DeletedAt.Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task ALinkToASenseThatWasDeletedMeanwhile_IsDeleted()
+    {
+        var (entry, other) = (await CreateWord(), await CreateWord());
+        var senseId = other.Senses[0].Id;
+        await Api.DeleteSense(other.Id, senseId);
+        var (component, variant) = (Guid.NewGuid(), Guid.NewGuid());
+
+        await Receive(new AddEntryComponentChange(component, 1, entry.Id, other.Id, senseId), new AddVariantChange(variant, entry.Id, null, senseId));
+
+        (await fixture.DataModel.GetLatest<ComplexFormComponent>(component))!.DeletedAt.Should().NotBeNull();
+        (await fixture.DataModel.GetLatest<Variant>(variant))!.DeletedAt.Should().NotBeNull();
+    }
+
     /// <summary>FieldWorks can't have an object twice, so the sync would stop there</summary>
     [Fact]
     public async Task APictureThatBothAdded_IsThereOnce()

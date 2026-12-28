@@ -249,6 +249,13 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D>B C~b1 D~b1",
         "A() B#t(a1+pa b1#ta:ea:eb+pb) C() D() C>B D>A C~a1 D~b1");
 
+    [Fact]
+    public Task LinksAddedFromTheMergedWord() => Both(
+        () => Merge("A", "B"),
+        () => [Entry("E"), Component("A", "E"), new AddVariantChange(Id("A~E"), Id("A"), Id("E"))],
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() B>E C>B B~E D~a1",
+        "A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() A>E C>B A~E D~a1");
+
     /// <summary>Whoever links them saw two different words. A link that comes later has nothing left to link.</summary>
     [Fact]
     public Task TheTwoAreLinked() => Both(() => Merge("A", "B"), () => [Component("A", "B")],
