@@ -4,6 +4,7 @@
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
+  import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
   const fieldBodyProps = tryUseFieldBody();
   const labelledBy = fieldBodyProps?.labelId;
@@ -34,6 +35,7 @@
   {readonly}
   title={`${ws.name} (${ws.wsId})`}
   {autofocus}
+  autocorrect={autocorrectFor(ws)}
   placeholder={ws.abbreviation}
   aria-label={ws.abbreviation}
   aria-labelledby={labelledBy}

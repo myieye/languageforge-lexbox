@@ -9,6 +9,7 @@
   import {Label} from '../ui/label';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import AudioInput from './audio-input.svelte';
+  import {autocorrectFor} from '$lib/writing-system/autocorrect';
   import {useProjectContext} from '$project/project-context.svelte';
   import {cn} from '$lib/utils';
 
@@ -55,6 +56,7 @@
           aria-invalid={note?.severity === 'error' || undefined}
           {readonly}
           autofocus={autofocus && i === 0}
+          autocorrect={autocorrectFor(ws)}
           onchange={() => onchange?.(ws.wsId, value[ws.wsId], value)}
         />
       {:else}
