@@ -299,6 +299,34 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task SenseWithPartOfSpeechSyncsNextToADerivationStep()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var noun = await fwdataApi.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "Noun" } } });
+        var lexEntry = fwdataApi.EntriesRepository.GetObject(_testEntry.Id);
+        // LIFT imports create these
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor, () =>
+        {
+            var step = fwdataApi.Cache.ServiceLocator.GetInstance<IMoDerivStepMsaFactory>().Create();
+            lexEntry.MorphoSyntaxAnalysesOC.Add(step);
+            lexEntry.SensesOS[0].MorphoSyntaxAnalysisRA = step;
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var added = await crdtApi.CreateSense(_testEntry.Id, new Sense { Gloss = { { "en", "added" } }, PartOfSpeechId = noun.Id });
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+
+        (await fwdataApi.GetSense(_testEntry.Id, added.Id))!.PartOfSpeechId.Should().Be(noun.Id);
+        lexEntry.SensesOS[0].MorphoSyntaxAnalysisRA.Should().BeAssignableTo<IMoDerivStepMsa>();
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task MovingASenseAndAnExampleSentenceInEachProjectSyncsAcrossBoth()
     {
         var crdtApi = _fixture.CrdtApi;
