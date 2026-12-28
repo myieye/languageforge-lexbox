@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using LcmCrdt.MediaServer;
 using LcmCrdt.RemoteSync;
@@ -107,6 +108,7 @@ public class MediaUploadTests : IAsyncLifetime
     [Theory]
     [InlineData(1, "unreachable")]
     [InlineData(2, "timeout", "timeout")]
+    [InlineData(2, "gateway timeout", "timeout")]
     [InlineData(4, "timeout")]
     public async Task WhenTheServerIsGoneOrTooSlow_TheOtherFilesAreNotTried(int attempts, params string[] failures)
     {
@@ -137,17 +139,20 @@ public class MediaUploadTests : IAsyncLifetime
     /// <summary>What the real client throws, which can wrap the original error.</summary>
     private static async Task<Exception> RefitFailure(string kind)
     {
-        using var client = new HttpClient(new FailingHandler(kind == "timeout"
-            ? new TaskCanceledException("timeout", new TimeoutException())
-            : new HttpRequestException(HttpRequestError.ConnectionError))) { BaseAddress = new Uri("http://localhost") };
+        using var client = new HttpClient(new FailingHandler(kind switch
+        {
+            "timeout" => Task.FromException<HttpResponseMessage>(new TaskCanceledException("timeout", new TimeoutException())),
+            "unreachable" => Task.FromException<HttpResponseMessage>(new HttpRequestException(HttpRequestError.ConnectionError)),
+            "gateway timeout" => Task.FromResult(new HttpResponseMessage(HttpStatusCode.GatewayTimeout) { RequestMessage = new HttpRequestMessage() }),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        })) { BaseAddress = new Uri("http://localhost") };
         var call = () => RestService.For<IMediaServerClient>(client).GetFileMetadata(Guid.NewGuid());
         return (await call.Should().ThrowAsync<Exception>()).Which;
     }
 
-    private class FailingHandler(Exception error) : HttpMessageHandler
+    private class FailingHandler(Task<HttpResponseMessage> answer) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromException<HttpResponseMessage>(error);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => answer;
     }
 
     private class FakeServer : IServerHttpClientProvider, IRefitHttpServiceFactory, IMediaServerClient
