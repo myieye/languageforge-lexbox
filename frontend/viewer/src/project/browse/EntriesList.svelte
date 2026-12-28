@@ -31,6 +31,7 @@
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
   import LetterBar from './LetterBar.svelte';
+  import LabFinder from './LabFinder.svelte';
   import {canHaveLetterBar, isUsefulLetterBar, letterOfRow} from './letter-bar';
   import {focusWhenLoaded} from '$lib/utils/focus-when-loaded';
   import HiddenByFilter from './HiddenByFilter.svelte';
@@ -495,6 +496,10 @@
   watch(() => results?.queryKey, () => {
     pickedRow = undefined;
   });
+  const finder = localStorage.getItem('finder') ?? 'bar';
+  const finderPlace = localStorage.getItem('place') ?? 'fab';
+  let listHeight = $state(0);
+  const useBar = $derived(finder === 'bar' || finder === 'wide' || (finder === 'mix' && listHeight / (shownLetters?.length ?? 1) >= 24));
   const currentLetter = $derived(shownLetters ? letterOfRow(shownLetters, pickedRow ?? topRow) : 0);
 
   function jumpToLetter(letter: IEntryLetter) {
@@ -710,7 +715,7 @@
     {onShowAll} />
 {/snippet}
 
-<FabContainer class={cn(showLetterBar && 'right-10 md:right-10')}>
+<FabContainer class={cn(showLetterBar && useBar && 'right-10 md:right-10')}>
   <DevContent>
     <Button
       icon={entryLoader?.loading ? 'i-mdi-loading' : 'i-mdi-refresh'}
@@ -725,6 +730,9 @@
       direction={showSelectedDirection}
       onShow={showSelected}
       findSelectedRow={() => tableElem?.querySelector<HTMLElement>('[role="row"][aria-selected="true"]')} />
+  {/if}
+  {#if showLetterBar && !useBar && finderPlace === 'fab' && shownLetters}
+    <LabFinder letters={shownLetters} current={currentLetter} writingSystem={shownSortWs} onJump={jumpToLetter} onSettle={settleAtLetter} steps={finder === 'steps'} place="fab" />
   {/if}
   {#if !disableNewEntry}
     <PrimaryNewEntryButton onclick={() => handleNewEntry()} shortForm />
@@ -745,15 +753,21 @@
 <!-- The keys come from the rows, which are buttons. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <!-- What is inside isn't indented, so that branches changing the list still merge. -->
-<div class="flex-1 h-full min-h-0 flex" bind:this={listElem}>
-{#if showLetterBar}
+{#if showLetterBar && !useBar && finderPlace === 'row' && shownLetters}
+  <div class="absolute top-[3.4rem] md:top-[4rem] right-14 z-10"><LabFinder letters={shownLetters} current={currentLetter} writingSystem={shownSortWs} onJump={jumpToLetter} onSettle={settleAtLetter} steps={finder === 'steps'} place="row" /></div>
+{/if}
+{#if showLetterBar && !useBar && finderPlace === 'edge' && shownLetters}
+  <div class="absolute top-1/2 right-0 z-10"><LabFinder letters={shownLetters} current={currentLetter} writingSystem={shownSortWs} onJump={jumpToLetter} onSettle={settleAtLetter} steps={finder === 'steps'} place="edge" /></div>
+{/if}
+<div class="flex-1 h-full min-h-0 flex" bind:this={listElem} bind:clientHeight={listHeight}>
+{#if showLetterBar && useBar}
   <!-- First in the document, since every row after it is a tab stop. -->
   <LetterBar class="order-last shrink-0 w-7 -me-2 md:w-6 md:me-1 @max-[12rem]/list:hidden"
              letters={shownLetters ?? []}
              current={currentLetter}
              writingSystem={shownSortWs}
              onJump={jumpToLetter}
-             onSettle={settleAtLetter} />
+             onSettle={settleAtLetter} fisheye={finder === 'wide'} />
 {/if}
 <div class="flex-1 min-w-0 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem} onkeydown={onListKeydown}>
   {#if progressBar.visible}

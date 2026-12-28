@@ -10,6 +10,7 @@
     writingSystem,
     onJump,
     onSettle,
+    fisheye = false,
     class: className,
   }: {
     letters: IEntryLetter[];
@@ -21,6 +22,7 @@
     /** The user let go at this letter. */
     onSettle: (letter: IEntryLetter) => void;
     class?: string;
+    fisheye?: boolean;
   } = $props();
 
   const MAX_LETTER_HEIGHT = 24;
@@ -113,6 +115,7 @@
                 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:text-foreground',
                 i === current && 'bg-primary/15 font-bold text-primary')}
               style:height="{letterHeight}px"
+              style:overflow={fisheye && pressed !== undefined ? 'visible' : undefined}
               tabindex={i === tabStop ? 0 : -1}
               lang={letter.letter ? writingSystem : undefined}
               aria-label={letter.letter ? labels[i] : $t`Other characters`}
@@ -122,7 +125,13 @@
                 onJump(letter);
                 onSettle(letter);
               }}>
-        {#if i % labelEvery === 0}
+        {#if fisheye && pressed !== undefined && Math.abs(i - pressed) <= 60 / letterHeight}
+          {@const d = Math.abs(i - pressed) * letterHeight}
+          {@const step = Math.max(1, Math.round(26 / letterHeight))}
+          {#if (i - pressed) % step === 0}
+          <bdi class="absolute rounded border bg-popover text-popover-foreground px-1.5 py-1 shadow" style="font-size:{d === 0 ? 34 : 18}px; right:{d === 0 ? 60 : 44}px; z-index:{d === 0 ? 5 : 1}; transform:translateY({(i - pressed) / step * (36 - 26) + Math.sign(i - pressed) * 8}px)">{labels[i]}</bdi>
+          {/if}
+        {:else if i % labelEvery === 0}
           <bdi>{labels[i]}</bdi>
         {:else if i % labelEvery === Math.floor(labelEvery / 2)}
           <span class="text-muted-foreground/60">·</span>
@@ -130,7 +139,7 @@
       </button>
     {/each}
   </div>
-  {#if bubble !== undefined && labels[bubble]}
+  {#if !fisheye && bubble !== undefined && labels[bubble]}
     <div class="absolute end-full me-3 z-20 size-14 -translate-y-1/2 flex items-center justify-center rounded-full border bg-popover text-popover-foreground text-2xl font-medium shadow-lg pointer-events-none"
          style:top="{(barHeight - letterHeight * letters.length) / 2 + (bubble + 0.5) * letterHeight}px"
          aria-hidden="true"
