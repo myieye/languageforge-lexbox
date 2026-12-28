@@ -16,5 +16,7 @@ export interface IMiniLcmFeatures
 	commentWrite?: boolean;
 	fieldWorksSync?: boolean;
 	plugins?: boolean;
+	mergeEntries?: boolean;
+	undoMergeEntries?: boolean;
 }
 /* eslint-enable */

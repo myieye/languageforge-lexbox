@@ -41,6 +41,16 @@ public class SyncResultsProcessor(
                 .OfType<DeleteChange<Entry>>()
                 .Select(c => c.EntityId)
                 .ToHashSet();
+            // A merge deletes the entry too, but does nothing in some cases, and can be undone in the same sync
+            var mergedEntryIds = syncResults.MissingFromLocal
+                .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
+                .OfType<MergeChange<Entry>>()
+                .Select(c => c.EntityId)
+                .Distinct();
+            foreach (var entryId in mergedEntryIds)
+            {
+                if ((await dataModel.GetLatest<Entry>(entryId))?.DeletedAt is not null) deletedEntryIds.Add(entryId);
+            }
 
             var changedEntryIds = new List<Guid>();
             await foreach (var entryId in syncResults.MissingFromLocal

@@ -267,7 +267,11 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(DeleteChange<>))
             return $"Delete{changeType.GetGenericArguments()[0].Name}".Humanize();
         if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(DeleteWithMergedChange<>))
-            return $"Delete{changeType.GetGenericArguments()[0].Name}WithMerged".Humanize();
+            return $"Delete{changeType.GetGenericArguments()[0].Name}WithWhatWasMergedIntoIt".Humanize();
+        if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(MergeChange<>))
+            return $"Merge{changeType.GetGenericArguments()[0].Name}".Humanize();
+        if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(UndoMergeChange<>))
+            return $"UndoMergeOf{changeType.GetGenericArguments()[0].Name}".Humanize();
         if (changeType.IsGenericType && changeType.Name.StartsWith("SetOrderChange", StringComparison.Ordinal))
             return $"Reorder{changeType.GetGenericArguments()[0].Name}".Humanize();
         var changeName = changeType.Name.Humanize();
@@ -296,13 +300,16 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     {
         await using ICrdtDbContext dbContext = await dbContextFactory.CreateDbContextAsync();
         var changeEntities = dbContext.Set<ChangeEntity<IChange>>();
+        var mergedInto = entityId.ToString();
         var query =
             from commit in dbContext.Commits.DefaultOrder()
             from snapshot in dbContext.Snapshots.LeftJoin(
                 s => s.CommitId == commit.Id && s.EntityId == entityId)
             // not what only a change of something else did to it, e.g. a link whose sense moved
             from change in changeEntities.InnerJoin(c =>
-                c.CommitId == commit.Id && c.EntityId == entityId)
+                c.CommitId == commit.Id && (c.EntityId == entityId
+                    // The history of the one that stays is where people look for a merge and its undo, which are changes of the one that goes
+                    || Sql.Expr<string>("json_extract({0}, '$.IntoId')", c.Change) == mergedInto))
             select new HistoryLineItem(commit,
                 entityId,
                 commit.HybridDateTime.DateTime,
@@ -459,8 +466,11 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();
-        else if (type.Name.StartsWith("DeleteChange`") || type.Name.StartsWith("DeleteWithMergedChange`")) return $"Delete{change.EntityType?.Name}".Humanize();
+        else if (type.Name.StartsWith("DeleteChange`")) return $"Delete{change.EntityType?.Name}".Humanize();
+        else if (type.Name.StartsWith("DeleteWithMergedChange`")) return $"Delete{change.EntityType?.Name}WithWhatWasMergedIntoIt".Humanize();
         else if (type.Name.StartsWith("SetOrderChange`")) return $"Reorder{change.EntityType?.Name}".Humanize();
+        else if (type.Name.StartsWith("MergeChange`")) return $"Merge{change.EntityType?.Name}".Humanize();
+        else if (type.Name.StartsWith("UndoMergeChange`")) return $"UndoMergeOf{change.EntityType?.Name}".Humanize();
         var changeName = type.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }

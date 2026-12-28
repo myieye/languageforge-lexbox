@@ -95,6 +95,10 @@ export interface IMiniLcmJsInvokable
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
 	deleteEntry(id: string) : Promise<void>;
+	mergeEntries(source: IEntry, target: IEntry, result: IEntry, combinedSenses: { [key:string]: string }) : Promise<IEntry>;
+	undoMergeEntries(mergedEntryId: string) : Promise<IEntry[]>;
+	getMergedInto(entryId: string) : Promise<string | undefined>;
+	getMergeCommit(entryId: string) : Promise<string | undefined>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;
 	deleteComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<void>;
 	addComplexFormType(entryId: string, complexFormTypeId: string) : Promise<void>;

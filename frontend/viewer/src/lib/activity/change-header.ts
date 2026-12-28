@@ -55,7 +55,8 @@ export function isReorder(change: IChangeEntity | undefined): boolean {
   return changeTypeKey(change)?.startsWith('SetOrderChange:') ?? false;
 }
 
-export type ChangeBadge = 'added' | 'deleted' | 'removed' | 'moved';
+/** 'merged': gone, but into another one */
+export type ChangeBadge = 'added' | 'deleted' | 'merged' | 'removed' | 'moved';
 
 /**
  * What a change did to its entity, when that's more than an edit. No before means the change created the entity,

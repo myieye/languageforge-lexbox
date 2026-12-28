@@ -29,6 +29,7 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   reach the rest of your team.
 - [Link variants of a word](/fw-lite/variants): other spellings, dialect forms and irregular
   forms.
+- [Merge two words](/fw-lite/merge-words): what to do when a word is in the dictionary twice.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

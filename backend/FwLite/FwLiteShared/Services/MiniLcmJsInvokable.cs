@@ -1,6 +1,7 @@
 using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using MiniLcm;
 using MiniLcm.Media;
@@ -17,25 +18,29 @@ public class MiniLcmJsInvokable(
     ILogger<MiniLcmJsInvokable> logger,
     MiniLcmApiNotifyWrapperFactory notificationWrapperFactory,
     MiniLcmApiUserFacingWrappers userFacingWrappers,
-    ProjectSaveQueue saveQueue
+    ProjectSaveQueue saveQueue,
+    IOptions<FwLiteConfig> config
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
 
-    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins);
+    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins, bool? MergeEntries, bool? UndoMergeEntries);
     private bool SupportsSync => project.DataFormat == ProjectDataFormat.Harmony && api is CrdtMiniLcmApi;
     [JSInvokable]
     public MiniLcmFeatures SupportedFeatures()
     {
         var isCrdtProject = project.DataFormat == ProjectDataFormat.Harmony;
         var isFwDataProject = project.DataFormat == ProjectDataFormat.FwData;
-        return new(History: isCrdtProject, Write: CanWrite, OpenWithFlex: isFwDataProject, Feedback: true, Sync: SupportsSync, Audio: true, CustomViews: isCrdtProject, Comments: isCrdtProject, CommentWrite: CanComment, FieldWorksSync: CanSyncFieldWorks, Plugins: isCrdtProject);
+        return new(History: isCrdtProject, Write: CanWrite, OpenWithFlex: isFwDataProject, Feedback: true, Sync: SupportsSync, Audio: true, CustomViews: isCrdtProject, Comments: isCrdtProject, CommentWrite: CanComment, FieldWorksSync: CanSyncFieldWorks, Plugins: isCrdtProject,
+            MergeEntries: OffersMerging, UndoMergeEntries: isCrdtProject && OffersMerging);
     }
 
     // Not CrdtProject.Data: that's a snapshot from when the project was opened, and a sync can update the role afterwards.
     private bool CanWrite => api is not CrdtMiniLcmApi crdtApi || !crdtApi.ProjectData.IsReadonly;
     private bool CanComment => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanComment;
     private bool CanSyncFieldWorks => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanSyncFieldWorks;
+
+    private bool OffersMerging => CanWrite && (project.DataFormat == ProjectDataFormat.FwData || config.Value.OfferMergingInCrdtProjects);
 
     //todo move info notify wrapper factory
     private void OnDataChanged()
@@ -461,6 +466,39 @@ public class MiniLcmJsInvokable(
     public Task DeleteEntry(Guid id)
     {
         return Save(() => _wrappedApi.DeleteEntry(id));
+    }
+
+    [JSInvokable]
+    public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, Dictionary<Guid, Guid> combinedSenses)
+    {
+        return Save(() => _wrappedApi.MergeEntries(source, target, result, combinedSenses));
+    }
+
+    [JSInvokable]
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return Save(() => _wrappedApi.UndoMergeEntries(mergedEntryId));
+    }
+
+    /// <returns>
+    /// The entry that this one was merged into, or that one's if it was merged itself. It can be deleted since.
+    /// Null if this one wasn't merged. A FieldWorks project only knows it until it's closed, and as long as the other entry exists
+    /// </returns>
+    [JSInvokable]
+    public async Task<Guid?> GetMergedInto(Guid entryId)
+    {
+        if (api is IRemembersMerges fwDataApi) return await Task.Run(() => fwDataApi.GetMergedInto(entryId));
+        if (api is not CrdtMiniLcmApi crdtApi) return null;
+        var merged = await Task.Run(async () => await crdtApi.Merges.GetMergedInto([entryId]));
+        return merged.TryGetValue(entryId, out var intoId) ? intoId : null;
+    }
+
+    /// <returns>The commit that merged this entry into another one, which <see cref="UndoMergeEntries"/> takes back. Null if it isn't merged, or in FieldWorks projects</returns>
+    [JSInvokable]
+    public async Task<Guid?> GetMergeCommit(Guid entryId)
+    {
+        if (api is not CrdtMiniLcmApi crdtApi) return null;
+        return (await Task.Run(async () => await crdtApi.Merges.GetEvenIfMerged<Entry>(entryId)))?.Merged?.CommitId;
     }
 
     [JSInvokable]

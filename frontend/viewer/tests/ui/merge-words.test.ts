@@ -1,0 +1,481 @@
+import {expect, test, type Page} from '@playwright/test';
+import type {IEntry, ISense} from '$lib/dotnet-types';
+import {DemoProjectPage} from './demo-project.page';
+
+const rich = (ws: string, text: string) => ({[ws]: {spans: [{ws, text}]}});
+const STAYS = '0b6e4c5a-0000-4000-8000-000000000001';
+const GOES = '0b6e4c5a-0000-4000-8000-000000000002';
+const AFFIX = '0b6e4c5a-0000-4000-8000-000000000003';
+
+function sense(id: string, entryId: string, gloss: ISense['gloss'], more: Partial<ISense> = {}): ISense {
+  return {id, entryId, gloss, definition: {}, semanticDomains: [], exampleSentences: [], pictures: [], ...more};
+}
+function word(id: string, form: string, senses: ISense[], more: object = {}): IEntry {
+  return {
+    id, lexemeForm: {seh: form}, citationForm: {}, literalMeaning: {}, note: {}, morphType: 'Stem', homographNumber: 0, senses,
+    components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [], ...more,
+  } as IEntry;
+}
+
+/** kalumba₁ (child, beginner) and its duplicate kalumba₂ (Child; young one), and a suffix of the same form */
+function words(): IEntry[] {
+  return [
+    word(STAYS, 'kalumba', [sense('s1', STAYS, {en: 'child', pt: 'criança'}), sense('s2', STAYS, {en: 'beginner'})], {homographNumber: 1, note: rich('en', 'Check the tone.')}),
+    word(GOES, 'kalumba', [sense('s3', GOES, {en: 'Child; young one'}, {definition: rich('en', 'not yet grown up')})], {homographNumber: 2, note: rich('en', 'Ask again.')}),
+    word(AFFIX, 'kalumba', [sense('s4', AFFIX, {en: 'small'})], {morphType: 'Suffix'}),
+  ];
+}
+
+async function start(page: Page, entries = words()): Promise<void> {
+  await new DemoProjectPage(page).goto();
+  await page.evaluate(async (entries) => {
+    for (const entry of entries) await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(entry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+  }, entries);
+}
+
+async function openEntry(page: Page, id: string) {
+  // Within the app: a reload would start a new demo project
+  await page.evaluate((id) => {
+    history.pushState({}, '', `/testing/project-view/browse?entryId=${id}&entryOpen=true`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, id);
+  await expect(openWord(page)).toContainText('kalumba');
+}
+
+/** The open word's own heading: the list has headings too */
+const openWord = (page: Page) => page.locator('header h2');
+
+function getEntry(page: Page, id: string): Promise<IEntry | undefined> {
+  return page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id);
+}
+const candidates = (page: Page) => page.getByTestId('merge-candidate');
+const summary = (page: Page) => page.getByTestId('merge-summary');
+const mergeButton = (page: Page) => page.getByRole('button', {name: 'Merge words'});
+
+const menuButton = (page: Page) => page.locator('header button').filter({has: page.locator('.i-mdi-dots-vertical')});
+
+async function openPicker(page: Page) {
+  await menuButton(page).click();
+  await page.getByRole('menuitem', {name: 'Merge with...'}).or(page.getByRole('button', {name: 'Merge with...'})).click();
+}
+
+async function openMerge(page: Page) {
+  await openEntry(page, GOES);
+  await openPicker(page);
+  await candidates(page).filter({hasText: 'beginner'}).click();
+  await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
+}
+
+test('merges a duplicate, combines the same meaning, and undoes it', async ({page}) => {
+  await start(page);
+  const before = [await getEntry(page, STAYS), await getEntry(page, GOES)];
+  await openEntry(page, GOES);
+  await openPicker(page);
+  // Homographs come first, and the refused one says why
+  await expect(candidates(page).first()).toContainText('kalumba');
+  await expect(candidates(page).filter({hasText: 'small'})).toBeDisabled();
+  await expect(candidates(page).filter({hasText: 'small'})).toContainText('stem and an affix');
+  await candidates(page).filter({hasText: 'beginner'}).click();
+
+  await expect(page.getByText('kalumba₂ will be merged into kalumba₁.')).toBeVisible();
+  await expect(page.getByTestId('merge-preview')).toContainText('Check the tone.; Ask again.');
+  await expect(summary(page)).toHaveText('Everything is kept');
+  await page.getByRole('button', {name: 'Combine'}).click();
+  await expect(page.getByRole('heading', {name: 'Meaning 1: child; young one'})).toBeFocused();
+  await expect(page.getByTestId('merge-preview')).toContainText('child; young one');
+  await mergeButton(page).click();
+
+  await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeVisible();
+  expect(await getEntry(page, GOES)).toBeFalsy();
+  const merged = (await getEntry(page, STAYS))!;
+  expect(merged.senses.map(s => s.gloss.en)).toEqual(['child; young one', 'beginner']);
+  expect(merged.senses[0].gloss.pt).toBe('criança');
+
+  await page.getByRole('button', {name: 'Undo'}).click();
+  await expect.poll(async () => [await getEntry(page, STAYS), await getEntry(page, GOES)]).toEqual(before);
+  await expect(openWord(page)).toHaveAttribute('title', 'kalumba₂');
+});
+
+test('lists what is lost, and swaps the two', async ({page}) => {
+  const [stays, goes] = words();
+  await start(page, [{...stays, literalMeaning: {}, components: [link(STAYS, GOES)]}, {...goes, lexemeForm: {seh: 'karumba'}, complexForms: [link(STAYS, GOES)]}]);
+  await openEntry(page, STAYS);
+  await openPicker(page);
+  await page.getByRole('dialog').getByRole('textbox').fill('karumba');
+  await candidates(page).filter({hasText: 'karumba'}).click();
+
+  await expect(summary(page)).toHaveText("2 things won't be kept");
+  await page.getByRole('button', {name: "2 things won't be kept"}).click();
+  const lost = page.getByTestId('merge-lost');
+  await expect(page.getByRole('heading', {name: "Won't be kept"})).toBeFocused();
+  // Not the value that stays
+  await expect(lost.locator('.line-through')).toHaveText(['karumba']);
+  await expect(lost).toContainText('The link between');
+  await lost.getByRole('button', {name: 'Change Word'}).click();
+  await expect(page.getByRole('radio', {checked: true}).first()).toBeFocused();
+
+  // The same spelling stays chosen
+  await page.locator('[data-merge-choice^="entry|lexemeForm"]').getByRole('radio', {name: 'karumba'}).click();
+  await page.getByRole('button', {name: 'Swap'}).click();
+  await expect(page.locator('[data-merge-choice^="entry|lexemeForm"]').getByRole('radio', {name: 'karumba'})).toBeChecked();
+  await mergeButton(page).click();
+  await expect.poll(async () => (await getEntry(page, GOES))?.lexemeForm.seh).toBe('karumba');
+  expect(await getEntry(page, STAYS)).toBeFalsy();
+  expect((await getEntry(page, GOES))!.senses).toHaveLength(3);
+});
+
+function link(complexFormEntryId: string, componentEntryId: string) {
+  return {id: 'link', complexFormEntryId, componentEntryId};
+}
+
+test('works with the keyboard only', async ({page}) => {
+  await start(page);
+  await openEntry(page, GOES);
+  await menuButton(page).focus();
+  await page.keyboard.press('Enter');
+  const item = page.getByRole('menuitem', {name: 'Merge with...'});
+  await expect(item).toBeVisible();
+  // The menu moves the focus a moment after the key
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown');
+    await expect(item).toBeFocused({timeout: 300});
+  }).toPass({timeout: 10_000});
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
+  await expect(candidates(page).filter({hasText: 'beginner'})).toBeVisible();
+  await tabTo(page, candidates(page).filter({hasText: 'beginner'}));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
+  await tabTo(page, page.getByRole('button', {name: 'Combine'}));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', {name: 'Meaning 1: child; young one'})).toBeFocused();
+  // Arrows choose: keep both, then only the first
+  await tabTo(page, page.getByRole('radio', {checked: true}).last());
+  await page.keyboard.press('ArrowDown');
+  await tabTo(page, mergeButton(page));
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await getEntry(page, STAYS))?.senses[0].gloss.en).toBe('child');
+});
+
+async function tabTo(page: Page, target: ReturnType<Page['getByRole']>) {
+  for (let i = 0; i < 40; i++) {
+    if (await target.evaluate(el => el === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
+}
+
+/** Without the picker, which wouldn't offer some of them */
+async function goToMerge(page: Page, id: string, otherId: string) {
+  await page.evaluate(([id, otherId]) => {
+    history.pushState({}, '', `/testing/project-view/merge?entryId=${id}&otherId=${otherId}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, [id, otherId]);
+}
+
+test('refuses a stem and an affix, and words that are linked through others', async ({page}) => {
+  const [stays, goes, affix] = words();
+  // GOES is a part of 'between1', that one of 'between2', and that one of STAYS
+  const ids = [GOES, '0b6e4c5a-0000-4000-8000-000000000004', '0b6e4c5a-0000-4000-8000-000000000005', STAYS];
+  const links = ids.slice(1).map((id, i) => ({id: `link${i}`, complexFormEntryId: id, componentEntryId: ids[i]}));
+  const linked = (entry: IEntry): IEntry => ({...entry, components: links.filter(l => l.complexFormEntryId === entry.id), complexForms: links.filter(l => l.componentEntryId === entry.id)});
+  await start(page, [stays, goes, word(ids[1], 'between1', []), word(ids[2], 'between2', [])].map(linked).concat(affix));
+
+  await goToMerge(page, STAYS, AFFIX);
+  await expect(page.getByTestId('merge-problem')).toContainText('One is a stem and the other an affix');
+  // Until the links are checked, the button is disabled anyway
+  await page.waitForTimeout(2000);
+  await expect(mergeButton(page)).toBeDisabled();
+  await goToMerge(page, STAYS, GOES);
+  await expect(page.getByTestId('merge-problem')).toContainText('linked to the other through another word');
+  await expect(mergeButton(page)).toBeDisabled();
+});
+
+test.describe('when something changes meanwhile', () => {
+  test('text typed right before is part of the merge, also when saving it is slow', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const update = api.updateEntry.bind(api);
+      api.updateEntry = async (...args) => {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        return update(...args);
+      };
+    });
+    await page.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await openPicker(page);
+    await candidates(page).filter({hasText: 'beginner'}).click();
+    await expect(page.getByTestId('merge-preview')).toContainText('Check the tone.; Ask again. Soon.');
+    await expect(page.getByTestId('merge-changed')).toBeHidden();
+  });
+
+  test('says so when the word is still there, because somebody added something', async ({page}) => {
+    await start(page);
+    await openMerge(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      api.mergeEntries = (_source, target) => Promise.resolve(target);
+    });
+    await mergeButton(page).click();
+    await expect(page.getByText('kalumba₂ is still there, because something was added to it.')).toBeVisible();
+    await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeHidden();
+  });
+
+  test('a word that was edited after the page opened is shown again before anything is saved', async ({page}) => {
+    await start(page);
+    await openMerge(page);
+    // Without an event, as when it arrives late
+    await page.evaluate((id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]};
+      const entry = api._entries.find(e => e.id === id)!;
+      entry.note = {en: {spans: [{ws: 'en', text: 'Tone is checked.'}]}};
+    }, STAYS);
+    await mergeButton(page).click();
+    await expect(page.getByTestId('merge-changed')).toBeVisible();
+    await expect(page.getByTestId('merge-preview')).toContainText('Tone is checked.; Ask again.');
+    expect(await getEntry(page, GOES)).toBeTruthy();
+
+    await mergeButton(page).click();
+    await expect.poll(async () => (await getEntry(page, STAYS))?.note.en.spans.map(s => s.text).join('')).toBe('Tone is checked.; Ask again.');
+  });
+
+  test('a word that is gone stops the merge', async ({page}) => {
+    await start(page);
+    await openMerge(page);
+    await page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), GOES);
+    await expect(page.getByTestId('merge-missing')).toContainText('no longer exists');
+    await expect(mergeButton(page)).toBeDisabled();
+  });
+
+  test('a double click merges once', async ({page}) => {
+    await start(page);
+    await openMerge(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const merge = api.mergeEntries.bind(api);
+      const counter = window as unknown as {merges: number};
+      counter.merges = 0;
+      api.mergeEntries = (...args) => { counter.merges++; return merge(...args); };
+    });
+    await mergeButton(page).dblclick();
+    await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as {merges: number}).merges)).toBe(1);
+  });
+
+  test('a word that is merged away while it is open keeps the typed text and never saves to it', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"] [contenteditable="true"]').first();
+    await note.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      api.updateEntry = () => { throw new Error('saved to a word that is gone'); };
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText('This word was merged into kalumba₁.');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+    await expect(page.getByText('Ask again. Soon.').first()).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
+
+    await page.evaluate(() => { delete (window.__PLAYWRIGHT_UTILS__.demoApi as Partial<typeof window.__PLAYWRIGHT_UTILS__.demoApi>).updateEntry; });
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect(alert).toBeHidden();
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+  });
+
+  test('after "Undo merge" nothing can be typed until the text that was typed before is back too', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"]').first();
+    await note.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+      // The word is back, and says so, long before the answer comes
+      const undoMergeEntries = api.undoMergeEntries.bind(api);
+      api.undoMergeEntries = async (id) => {
+        const undone = await undoMergeEntries(id);
+        await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
+        return undone;
+      };
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect.poll(async () => !!await getEntry(page, GOES)).toBe(true);
+    await page.waitForTimeout(600); // the demo takes 300 ms to load
+    await expect(note.locator('[contenteditable="true"]')).toHaveCount(0);
+    await expect(note).toContainText('Ask again. Soon.');
+
+    await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+    await expect(alert).toBeHidden();
+    await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
+    expect((await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+  });
+
+  test('after "Undo merge" nothing can be typed until then either after leaving the word and coming back', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"]').first();
+    await note.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+      // The word is back, and says so, long before the answer comes
+      const undoMergeEntries = api.undoMergeEntries.bind(api);
+      api.undoMergeEntries = async (id) => {
+        const undone = await undoMergeEntries(id);
+        await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
+        return undone;
+      };
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect.poll(async () => !!await getEntry(page, GOES)).toBe(true);
+    await openEntry(page, STAYS);
+    await expect(note).toContainText('Check the tone.');
+    await openEntry(page, GOES);
+    await expect(note).toContainText('Ask again.');
+    await expect(note.locator('[contenteditable="true"]')).toHaveCount(0);
+
+    // Also while the text is on its way to the screen
+    await page.evaluate((id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      let isHeld = false;
+      window.addEventListener('test-answer', () => isHeld = true, {once: true});
+      api.getEntry = async (entryId) => {
+        const isNext = isHeld && entryId === id;
+        if (isNext) isHeld = false;
+        const entry = await getEntry(entryId);
+        if (isNext) await new Promise<void>((resolve) => window.addEventListener('test-loaded', () => resolve()));
+        return entry;
+      };
+    }, GOES);
+    await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+    await page.waitForTimeout(1000);
+    await expect(note.locator('[contenteditable="true"]')).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('test-loaded')));
+    await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
+  });
+
+  test('text typed in a word that was merged away is saved when somebody else undoes the merge', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"] [contenteditable="true"]').first();
+    await note.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+
+    await page.evaluate((goes) => window.__PLAYWRIGHT_UTILS__.demoApi.undoMergeEntries(goes), GOES);
+    await expect(alert).toBeHidden();
+    await expect(page.getByText('Ask again. Soon.').first()).toBeVisible();
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+  });
+
+  test('says so when the word it was merged into is deleted later', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText('This word was merged into kalumba₁.');
+
+    await page.evaluate((stays) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(stays), STAYS);
+    await expect(alert).toContainText('which was deleted since');
+    await expect(alert.getByRole('button', {name: 'Go to'})).toBeHidden();
+  });
+
+  test('an old link to a merged word leads to the other one', async ({page}) => {
+    await start(page);
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+      history.pushState({}, '', `/testing/project-view/browse?entryId=${goes}&entryOpen=true`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, [STAYS, GOES]);
+    await page.getByTestId('merged-entry-alert').getByRole('button', {name: 'Go to kalumba₁'}).click();
+    await expect(openWord(page)).toHaveAttribute('title', 'kalumba₁');
+    await expect(page.getByTestId('merged-entry-alert')).toBeHidden();
+  });
+});
+
+test('says that it can not be undone in a FieldWorks project', async ({page}) => {
+  await start(page);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setMerging(true, false));
+  await openMerge(page);
+  await expect(summary(page)).toContainText("This can't be undone in this project.");
+  await mergeButton(page).click();
+  await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Undo'})).toBeHidden();
+});
+
+test('is not offered when it is switched off or the project is read-only', async ({page}) => {
+  await start(page);
+  await openEntry(page, GOES);
+  for (const off of [() => window.__PLAYWRIGHT_UTILS__.setMerging(false), () => window.__PLAYWRIGHT_UTILS__.setWrite(false)]) {
+    await page.evaluate(off);
+    await menuButton(page).click();
+    await expect(page.getByRole('menuitem').first()).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: 'Merge with...'})).toBeHidden();
+    await page.keyboard.press('Escape');
+    await goToMerge(page, GOES, STAYS);
+    await expect(page.getByText('Unknown route')).toBeVisible();
+    await expect(mergeButton(page)).toBeHidden();
+    await openEntry(page, GOES);
+    await page.evaluate(async () => {
+      await window.__PLAYWRIGHT_UTILS__.setWrite(true);
+      await window.__PLAYWRIGHT_UTILS__.setMerging(true);
+    });
+  }
+});
+
+test.describe('on a phone', () => {
+  test.use({viewport: {width: 390, height: 780}});
+
+  test('merges with long texts without sideways scrolling', async ({page}) => {
+    const [stays, goes] = words();
+    const long = 'averyveryverylongunbreakablewordthatgoesonandonandonandonandon';
+    await start(page, [stays, {...goes, lexemeForm: {seh: `kalumba${long}`}, note: rich('en', `${long} ${long}`)}]);
+    await openEntry(page, STAYS);
+    await openPicker(page);
+    await candidates(page).or(page.getByRole('dialog').getByRole('textbox')).first().waitFor();
+    await page.getByRole('dialog').getByRole('textbox').fill('kalumbaavery');
+    await candidates(page).filter({hasText: 'young one'}).click();
+    await expect(page.getByRole('heading', {name: 'Merge words'})).toBeVisible();
+    await expect(page.getByTestId('merge-choice').first()).toBeVisible();
+    const overflow = await page.evaluate(() => [...document.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 1).map(el => el.outerHTML.slice(0, 200)));
+    expect(overflow).toEqual([]);
+    await expect(mergeButton(page)).toBeInViewport();
+    await mergeButton(page).click();
+    await expect.poll(async () => (await getEntry(page, STAYS))?.senses.length).toBe(3);
+  });
+});
