@@ -846,4 +846,24 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         entry.SensesOS[0].MorphoSyntaxAnalysisRA.Owner.Should().Be(entry);
         entry.MorphoSyntaxAnalysesOC.Should().HaveCount(2);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SenseWithADerivationStepCanMove(bool hasSibling)
+    {
+        var entry = await CreateEntry(MorphTypeKind.Stem, 1);
+        var source = await CreateEntry(MorphTypeKind.Stem, 2);
+        SetMsa<IMoDerivStepMsa>(source, _ => { }, hasSibling ? [0, 1] : [1]);
+        var moving = source.SensesOS[1];
+        var word = CreateMorphBundle(moving.MorphoSyntaxAnalysisRA, moving);
+
+        await _api.MoveSense(entry.Guid, moving.Guid, new BetweenPosition(entry.SensesOS[0].Guid, null), MoveKind.Reparent);
+
+        var step = Msa<IMoDerivStepMsa>(entry, 1);
+        step.Owner.Should().Be(entry);
+        word.MsaRA.Should().Be(step);
+        entry.MorphoSyntaxAnalysesOC.Should().HaveCount(2);
+        source.MorphoSyntaxAnalysesOC.Should().ContainSingle();
+    }
 }

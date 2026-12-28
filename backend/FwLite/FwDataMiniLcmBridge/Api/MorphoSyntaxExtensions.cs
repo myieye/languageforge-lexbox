@@ -75,7 +75,7 @@ public static class MorphoSyntaxExtensions
 
     /// <summary>
     /// Moves the sense to another entry and gives it and its subsenses MSAs there.
-    /// liblcm only does that when a top level sense stays one, and then a subsense that shares the MSA loses it.
+    /// The senses have none while liblcm moves them: it would only handle some of them, and throw if it compares a derivation step.
     /// </summary>
     public static void MoveToEntry(this ILexSense sense, ILexEntry newEntry, Action move)
     {
@@ -85,21 +85,14 @@ public static class MorphoSyntaxExtensions
 
         // before the move, because liblcm deletes an unused MSA through the entry of the sense that used it last
         foreach (var user in senses) KeepMsaWithinItsEntry(user.MorphoSyntaxAnalysisRA);
-        var liblcmCanCompare = !newEntry.HasDerivationStep();
         var copies = new List<(ILexSense User, IMoMorphSynAnalysis Msa)>();
         foreach (var users in senses.GroupBy(s => s.MorphoSyntaxAnalysisRA).ToArray())
         {
-            // liblcm may replace the first by one of the new entry that it takes for equal, and deletes it then
-            var (copy, spare) = (liblcmCanCompare ? CopyMsa(users.Key, newEntry) : null, CopyMsa(users.Key, newEntry));
+            var copy = CopyMsa(users.Key, newEntry);
             foreach (var user in users)
             {
-                if (!liblcmCanCompare)
-                {
-                    // liblcm then moves the sense without comparing, but it also leaves these to us
-                    foreach (var (bundle, _) in textAnalyses.Where(a => a.s == user && a.bundle.SenseRA == user)) bundle.MsaRA = spare;
-                }
-                user.MorphoSyntaxAnalysisRA = copy;
-                copies.Add((user, spare));
+                user.MorphoSyntaxAnalysisRA = null;
+                copies.Add((user, copy));
             }
         }
 
@@ -107,8 +100,9 @@ public static class MorphoSyntaxExtensions
 
         foreach (var (user, msa) in copies)
         {
-            if (user.MorphoSyntaxAnalysisRA is { } current) KeepForOtherTextAnalyses(current, user);
             user.MorphoSyntaxAnalysisRA = msa;
+            // not before the move: liblcm clears some there, and then deletes an MSA that no sense uses
+            foreach (var bundle in user.ReferringObjects.OfType<IWfiMorphBundle>().ToArray()) bundle.MsaRA = msa;
         }
         foreach (var moved in senses) MergeIntoEqualMsa(moved);
         // liblcm clears the MSA of text analyses without a sense when it deletes an unused one
@@ -120,16 +114,6 @@ public static class MorphoSyntaxExtensions
     {
         var used = entry.AllSenses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>();
         foreach (var msa in entry.MorphoSyntaxAnalysesOC.Union(used).ToArray()) KeepMsaWithinItsEntry(msa);
-    }
-
-    /// <summary>liblcm deletes the MSA once no sense uses it, and clears it in text analyses. Those that aren't of this sense get a copy.</summary>
-    private static void KeepForOtherTextAnalyses(IMoMorphSynAnalysis msa, ILexSense sense)
-    {
-        if (msa.ReferringObjects.OfType<ILexSense>().Any(user => user != sense)) return;
-        var others = msa.ReferringObjects.OfType<IWfiMorphBundle>().Where(bundle => bundle.SenseRA != sense).ToArray();
-        if (others.Length == 0) return;
-        var copy = CopyMsa(msa, sense.Entry);
-        foreach (var bundle in others) bundle.MsaRA = copy;
     }
 
     /// <summary>
