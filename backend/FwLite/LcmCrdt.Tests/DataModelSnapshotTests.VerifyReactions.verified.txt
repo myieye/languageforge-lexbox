@@ -2,10 +2,10 @@
 Entry 10 link-headwords
 Entry 15 homograph-numbers
 Entry 20 merged-entry-lists
-Entry 30 keep-merged-entry
+Entry 30 undo-unknown-entry-merges
 PartOfSpeech 10 sense-part-of-speech-copy
 Publication 10 entry-publication-copies
 SemanticDomain 10 sense-semantic-domain-copies
 Sense 10 link-entry-of-moved-sense
 Sense 20 merged-sense-lists
-Sense 30 keep-merged-sense
+Sense 30 undo-unknown-sense-merges

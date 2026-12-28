@@ -26,6 +26,8 @@ export type ChangeType =
   | 'CreateUserCommentChange'
   | 'CreateVariantTypeChange'
   | 'CreateWritingSystemChange'
+  | 'DeleteWithMerged:Entry'
+  | 'DeleteWithMerged:Sense'
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
@@ -109,6 +111,8 @@ export const knownChangeTypes = [
   'CreateUserCommentChange',
   'CreateVariantTypeChange',
   'CreateWritingSystemChange',
+  'DeleteWithMerged:Entry',
+  'DeleteWithMerged:Sense',
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',

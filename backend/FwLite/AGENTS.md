@@ -323,15 +323,14 @@ if (entity?.DeletedAt is not null) return;
 
 ### ⚠️ Handle Merged References
 
-An entry or sense that was merged into another one is deleted, with `Merged` saying where it went and what the merge moved. Only `Merge:Entry`, `Merge:Sense` and `UndoMerge:` are stored. All else is emitted (`LcmCrdt/Changes/Dynamic/`), so it is worked out again when an older commit arrives.
+An entry or sense that was merged into another one is deleted, with `Merged` saying where it went and what the merge moved. Only `Merge:`, `UndoMerge:` and `DeleteWithMerged:` are stored. All else is emitted (`LcmCrdt/Changes/Dynamic/`), so it is worked out again when an older commit arrives.
 
-- **A merge and its undo say what their author knew.** `Merge:` stores `Included`: what was merged into the entry, and into the senses it combines, at that moment (`CrdtMergeApi` reads it from `MergedHere`). If something else was merged into it, the merge does nothing: the texts chosen there have what the author's lack. `UndoMerge:` stores `IntoId`, and does nothing when the entry or sense is merged into something else by then. Write neither change without them.
-
+- **A merge, its undo and a delete say what their author knew.** `Merge:` stores `Included`: what was merged into the two entries, and into the senses it combines, at that moment (`CrdtMergeApi` reads it from `MergedHere`). If something else was merged into the source, or into the target when the merge chooses a text for that, it does nothing: the texts chosen there have what the author's lack. `UndoMerge:` stores `IntoId`, and does nothing when the entry or sense is merged into something else by then. Its `Included` protects the texts of a merge that came since. A delete of something that has others merged into it is a `DeleteWithMerged:` with its `Included` (`EntryMerge.Delete`). Merges that a delete doesn't name are undone, because its author still saw the other word. Write none of them without that.
+- **The texts chosen for a merge, and what takes them back, are inside the change** (`Edits`), so they are only applied when the merge or undo is. An app that can't read one of the edits leaves the whole change until it is updated.
 - **A change that names an entry or sense** resolves the id with `context.FollowMerges(id, new MovedByMerge(EntityId))` first, so that what someone adds offline goes to the remaining one, and comes back with an undo.
 - **A new kind of object that points at one** needs a line in `MergeChange.MoveContents`, `FollowMergesChange` and `ReturnFromMergeChange`. Without it, the merge deletes the object with the merged entry.
 - **What is stored inside an entry or sense** (pictures, domains, publications, complex form types) is passed on by `MergeReactions`, also when it changes later. `FromMerged` tells what the remaining one only has through merges. A change that adds such an item removes it from there, because from then on somebody gave it, and an undo leaves it.
-- **A new text that can be chosen in a merge** goes in `EntryDiffToUpdate`/`SenseDiffToUpdate` and in `EntryMergeUndo`, which puts back the texts. `EntryMerge` builds the changes of a merge, for one commit: `HarmonyChangeWriter.AddCommit`, because the undo looks for what the commit changed.
-- **A delete by an app from before merging** (`AuthoredModelVersion` below `MergeModelVersion`) of an entry or sense that something was merged into is answered by bringing that back: its author still saw both.
+- **A new text that can be chosen in a merge** goes in `EntryDiffToUpdate`/`SenseDiffToUpdate` and in `EntryMergeUndo`, which puts back the texts. `EntryMerge` builds the changes of a merge.
 - **`DeletedAt` keeps the time of the first delete,** in the setter. What was deleted with its entry has the same time as that, and an undo brings only that back.
 - In FwData, `LexEntryMerge` is the only place that calls liblcm's `MergeObject`: it does what that needs before and after.
 

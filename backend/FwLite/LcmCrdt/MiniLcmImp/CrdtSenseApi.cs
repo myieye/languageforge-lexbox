@@ -139,9 +139,4 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
     }
-
-    public async Task DeleteSense(Guid entryId, Guid senseId)
-    {
-        await harmonyChangeWriter.AddChange(new DeleteChange<Sense>(senseId));
-    }
 }

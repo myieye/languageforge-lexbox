@@ -3,6 +3,7 @@ using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Objects;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 
 namespace LcmCrdt.Merging;
@@ -11,9 +12,10 @@ namespace LcmCrdt.Merging;
 public static class EntryMerge
 {
     /// <param name="combinedSenses">senses of the two entries, and the sense each becomes part of</param>
-    /// <param name="included">what is merged into the source and into the senses that are combined, see <see cref="MergeChange{T}"/></param>
-    public static MergeChange<Entry> MergeEntries(Guid sourceId, Guid targetId, IEnumerable<KeyValuePair<Guid, Guid>>? combinedSenses = null, Guid[]? included = null) =>
-        new(sourceId, targetId, combinedSenses?.Select(c => new CombinedSense(c.Key, c.Value)).ToArray(), included);
+    /// <param name="included">what is merged into the two entries and into the senses that are combined, see <see cref="MergeChange{T}"/></param>
+    /// <param name="edits">see <see cref="ChosenValues"/></param>
+    public static MergeChange<Entry> MergeEntries(Guid sourceId, Guid targetId, IEnumerable<KeyValuePair<Guid, Guid>>? combinedSenses = null, Guid[]? included = null, IEnumerable<IChange>? edits = null) =>
+        new(sourceId, targetId, combinedSenses?.Select(c => new CombinedSense(c.Key, c.Value)).ToArray(), included, edits?.ToArray());
 
     /// <summary>Only what differs from what the user saw, so that somebody else's edit since then stays</summary>
     public static IEnumerable<IChange> ChosenValues(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
@@ -35,5 +37,21 @@ public static class EntryMerge
     {
         foreach (var change in SenseSync.SenseDiffToUpdate(before, after)?.Patch.ToChanges(before.Id) ?? []) yield return change;
         if (before.PartOfSpeechId != after.PartOfSpeechId) yield return new SetPartOfSpeechChange(before.Id, after.PartOfSpeechId);
+    }
+
+    /// <summary>Deletes an entry or sense with everything that was merged into it, as far as this device knows. A merge that comes to light later is undone</summary>
+    public static async Task<IChange> Delete<T>(DataModel dataModel, Guid id) where T : class, IMergeable
+    {
+        List<Guid> merged = [];
+        if (await dataModel.GetLatest<T>(id) is { DeletedAt: null } latest)
+        {
+            merged.AddRange(latest.MergedHere ?? []);
+            if (latest is Entry)
+            {
+                foreach (var senseId in await dataModel.QueryLatest<Sense, Guid>(q => q.Where(s => s.EntryId == id).Select(s => s.Id)).ToArrayAsync())
+                    merged.AddRange((await dataModel.GetLatest<Sense>(senseId))?.MergedHere ?? []);
+            }
+        }
+        return merged.Count > 0 ? new DeleteWithMergedChange<T>(id, [.. merged]) : new DeleteChange<T>(id);
     }
 }

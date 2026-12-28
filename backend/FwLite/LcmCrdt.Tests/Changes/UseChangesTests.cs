@@ -72,7 +72,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
             // Add a duplicate change
             var duplicateChange = JsonSerializer.Deserialize(
                 JsonSerializer.Serialize(change, Options),
-                change.GetType()) as IChange;
+                change.GetType(), Options) as IChange;
             duplicateChange.Should().NotBeNull();
             duplicateChange.GetType().Should().Be(change.GetType());
             await fixture.DataModel.AddChange(Guid.NewGuid(), duplicateChange);
@@ -82,7 +82,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
                 // The previous duplicate change is presumably a no-op, so we'll make a duplicate entity with a different ID as well.
                 var duplicateCreateChange = JsonSerializer.Deserialize(
                     JsonSerializer.Serialize(change, Options),
-                    change.GetType()) as IChange;
+                    change.GetType(), Options) as IChange;
                 duplicateCreateChange.Should().NotBeNull();
                 duplicateCreateChange.EntityId = Guid.NewGuid();
                 duplicateCreateChange.GetType().Should().Be(change.GetType());
@@ -172,11 +172,15 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         var mergeSense = new MergeChange<Sense>(sourceSense.Id, targetSense.Id);
         yield return new ChangeWithDependencies(mergeSense, [createSourceSense, createTargetSense]);
-        var mergeEntry = new MergeChange<Entry>(source.Id, target.Id);
+        var mergeEntry = new MergeChange<Entry>(source.Id, target.Id, edits: [new JsonPatchChange<Entry>(target.Id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "merged"))]);
         yield return new ChangeWithDependencies(mergeEntry, [mergeSense]);
-        var undoMergeEntry = new UndoMergeChange<Entry>(source.Id, target.Id);
+        var undoMergeEntry = new UndoMergeChange<Entry>(source.Id, target.Id, [new JsonPatchChange<Entry>(target.Id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "merge target"))]);
         yield return new ChangeWithDependencies(undoMergeEntry, [mergeEntry]);
-        yield return new ChangeWithDependencies(new UndoMergeChange<Sense>(sourceSense.Id, targetSense.Id), [undoMergeEntry]);
+        var undoMergeSense = new UndoMergeChange<Sense>(sourceSense.Id, targetSense.Id);
+        yield return new ChangeWithDependencies(undoMergeSense, [undoMergeEntry]);
+        var deleteSense = new DeleteWithMergedChange<Sense>(targetSense.Id, [sourceSense.Id]);
+        yield return new ChangeWithDependencies(deleteSense, [undoMergeSense]);
+        yield return new ChangeWithDependencies(new DeleteWithMergedChange<Entry>(target.Id, [source.Id]), [deleteSense]);
     }
 
     private static IEnumerable<ChangeWithDependencies> GetAllChanges()

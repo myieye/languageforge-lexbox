@@ -1,4 +1,6 @@
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Utils;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
@@ -17,20 +19,27 @@ public static class MergeReactions
         reactions
             .On<Entry>("merged-entry-lists", order: 20, Changed)
             .On<Sense>("merged-sense-lists", order: 20, Changed)
-            .On<Entry>("keep-merged-entry", order: 30, Deleted)
-            .On<Sense>("keep-merged-sense", order: 30, Deleted);
+            .On<Entry>("undo-unknown-entry-merges", order: 30, Deleted)
+            .On<Sense>("undo-unknown-sense-merges", order: 30, Deleted);
     }
 
     /// <summary>
-    /// Who has an app from before merging sees both words, and may delete the one that has everything by now as a duplicate.
-    /// That one comes back, or both would be gone.
+    /// Somebody who deletes an entry or sense without knowing what was merged into it only means what they saw. So those merges are undone:
+    /// it ends as when the delete comes before the merge.
     /// </summary>
-    private static ValueTask Deleted<T>(T? before, T after, IChangeContext context) where T : class, IMergeable
+    private static async ValueTask Deleted<T>(T? before, T after, IChangeContext context) where T : class, IMergeable
     {
-        if (before is { DeletedAt: null } && after is { DeletedAt: not null, Merged: null, MergedHere.Length: > 0 }
-            && context.AuthoredModelVersion() < LcmCrdtKernel.MergeModelVersion)
-            context.Emit(FollowMergesChange.For(after, deletedAt: after.DeletedAt));
-        return ValueTask.CompletedTask;
+        if (before is not { DeletedAt: null } || after is not { DeletedAt: not null, Merged: null }) return;
+        // Not when something else took it along, such as a sense that goes with its entry
+        if (((Commit)context.Commit).ChangeEntities.Select(c => c.Change).OfType<DeleteChange<T>>().FirstOrDefault(c => c.EntityId == after.Id) is not { } delete) return;
+        var known = (delete as DeleteWithMergedChange<T>)?.Included ?? [];
+        foreach (var id in (after.MergedHere ?? []).Except(known)) context.Emit(new UndoMergeChange<T>(id));
+        // Before these are deleted. The entries that something in them came from are back by then
+        if (after is not Entry) return;
+        await foreach (var sense in context.GetObjectsReferencing(after.Id).OfType<Sense>())
+        {
+            foreach (var id in (sense.MergedHere ?? []).Except(known)) context.Emit(new UndoMergeChange<Sense>(id));
+        }
     }
 
     private static ValueTask Changed<T>(T? before, T after, IChangeContext context) where T : class, IMergeable

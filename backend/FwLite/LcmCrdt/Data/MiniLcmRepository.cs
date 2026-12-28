@@ -377,11 +377,6 @@ public class MiniLcmRepository(
         return [.. closing];
     }
 
-    /// <summary>What the commit itself changes, without what follows from that</summary>
-    public async Task<Guid[]> GetChangedIds(Guid commitId) =>
-        await EntityFrameworkQueryableExtensions.ToArrayAsync(
-            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());
-
     /// <summary>The other entries that the last commit of this one changed only by what followed from it, see <see cref="Changes.Dynamic.HomographReactions"/></summary>
     public async Task<Guid[]> GetEntriesChangedWith(Guid entryId)
     {
@@ -391,7 +386,9 @@ public class MiniLcmRepository(
             .Select(s => s.CommitId));
         var entries = await EntityFrameworkQueryableExtensions.ToArrayAsync(
             snapshots.Where(s => s.CommitId == commitId && s.TypeName == nameof(Entry) && s.EntityId != entryId).Select(s => s.EntityId));
-        return [.. entries.Except(await GetChangedIds(commitId))];
+        var authored = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId));
+        return [.. entries.Except(authored)];
     }
 
     public async Task<Guid?> GetSenseEntryId(Guid senseId)

@@ -212,15 +212,15 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
         await ShouldBe("a1 b2 c3");
     }
 
-    /// <summary>The number of a word that was merged isn't free for long: the delete of an app that doesn't know merging is undone</summary>
+    /// <summary>The app that deletes the word doesn't know that another one was merged into it, so that one comes back, in the same commit</summary>
     [Fact]
-    public async Task AWordThatComesBackAtOnceKeepsItsNumber()
+    public async Task AWordThatComesBackWhenTheOtherIsDeleted_GetsItsPlaceBack()
     {
         await Write(Create("a"), Create("b"), Create("c"));
         await Write(EntryMerge.MergeEntries(Id("a"), Id("b")));
         await ShouldBe("b1 c2");
         await WriteWithOldApp(Delete("b"));
-        await ShouldBe("b1 c2");
+        await ShouldBe("a1 c2");
     }
 
     /// <summary>What somebody ordered in FieldWorks comes as a number for each word that changed, in any order</summary>

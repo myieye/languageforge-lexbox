@@ -18,17 +18,24 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 
     public async Task<IChange[]> Plan()
     {
-        List<IChange> changes = [new UndoMergeChange<Entry>(merged.Id, _merge.IntoId)];
+        List<IChange> edits = [];
+        List<Guid> included = [];
+        foreach (var id in await GetEditedIds())
+        {
+            edits.AddRange(await PutBack(id));
+            if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } mergedHere }) included.AddRange(mergedHere);
+        }
+        // They may have got the types and comment of one that would have repeated them
+        var variants = await before.WhereReferences(_merge.IntoId).Concat(before.WhereReferences(merged.Id))
+            .Select(s => s.Entity.DbObject).OfType<Variant>().DistinctBy(v => v.Id).ToArrayAsync();
+        foreach (var variant in variants) edits.AddRange(await PutBack(variant));
+
+        List<IChange> changes = [new UndoMergeChange<Entry>(merged.Id, _merge.IntoId, [.. edits], [.. included.Where(id => id != merged.Id)])];
         // Unless somebody else had merged it before
         foreach (var id in await GetCombinedSenses())
         {
             if (await dataModel.GetLatest<Sense>(id) is { Merged: { } sense } && sense.CommitId == _merge.CommitId) changes.Add(new UndoMergeChange<Sense>(id, sense.IntoId));
         }
-        foreach (var id in await repo.GetChangedIds(_merge.CommitId)) changes.AddRange(await PutBack(id));
-        // They may have got the types and comment of one that would have repeated them
-        var variants = await before.WhereReferences(_merge.IntoId).Concat(before.WhereReferences(merged.Id))
-            .Select(s => s.Entity.DbObject).OfType<Variant>().DistinctBy(v => v.Id).ToArrayAsync();
-        foreach (var variant in variants) changes.AddRange(await PutBack(variant));
         return [.. changes];
     }
 
@@ -36,7 +43,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     public async Task<IReadOnlySet<Guid>> GetOtherEntries()
     {
         HashSet<Guid> ids = [_merge.IntoId, await Follow(merged.Id)];
-        foreach (var id in _merge.Moved.Select(m => m.Id).Concat(await repo.GetChangedIds(_merge.CommitId)))
+        foreach (var id in _merge.Moved.Select(m => m.Id).Concat(await GetEditedIds()))
         {
             if (await dataModel.GetLatest<IObjectWithId>(id) is Sense sense) ids.Add(await Follow(sense.EntryId));
         }
@@ -98,6 +105,10 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
 
     private async Task<IEnumerable<Guid>> GetCombinedSenses() =>
         (await repo.GetMerge(merged.Id, _merge.CommitId)).CombinedSenses?.Select(c => c.SenseId) ?? [];
+
+    /// <summary>What got the texts that were chosen for the result</summary>
+    private async Task<IEnumerable<Guid>> GetEditedIds() =>
+        (await repo.GetMerge(merged.Id, _merge.CommitId)).Edits?.Select(c => c.EntityId).Distinct() ?? [];
 
     private async Task<Guid> Follow(Guid id)
     {

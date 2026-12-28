@@ -55,9 +55,6 @@ public static class LcmCrdtKernel
     /// </summary>
     public const int LinksModelVersion = 4;
 
-    /// <summary>Apps before this version don't know that anything was merged</summary>
-    public const int MergeModelVersion = LinksModelVersion;
-
     /// <summary>Apps before this version gave a new entry its homograph number themselves, and changed no others</summary>
     public const int HomographsModelVersion = LinksModelVersion;
 
@@ -542,6 +539,8 @@ public static class LcmCrdtKernel
                 .Change<MergeChange<Sense>>()
                 .Change<UndoMergeChange<Entry>>()
                 .Change<UndoMergeChange<Sense>>()
+                .Change<DeleteWithMergedChange<Entry>>()
+                .Change<DeleteWithMergedChange<Sense>>()
                 //what these add to a merged entry or sense goes where it was merged, also when an older app wrote them
                 .Change<MoveSenseToEntryChange>()
                 .Change<CreateExampleSentenceChange>()
