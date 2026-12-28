@@ -154,6 +154,7 @@ describe('keepStart', () => {
 it('undoEdits takes back edits in a row, but not where something was changed after them', () => {
   const edits = [{before: entry('a', 'b'), after: entry('a2', 'b')}, {before: entry('a2', 'b'), after: entry('a3', 'b3', 'new')}];
   expect(undoEdits(edits, entry('a3', 'b4', 'new'))).toEqual(entry('a', 'b4'));
+  expect(undoEdits(edits.toReversed(), entry('a3', 'b4', 'new'))).toEqual(entry('a', 'b4'));
 });
 
 it('changedTexts finds typed texts, without ids, linked items or cleared fields', () => {
