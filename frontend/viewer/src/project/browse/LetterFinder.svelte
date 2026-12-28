@@ -30,7 +30,8 @@
     const labels = letterLabels(shown, writingSystem);
     return shown.map((letter, i) => ({letter, label: labels[i], name: letter.letter ? labels[i] : $t`Other characters`}));
   }
-  const now = $derived(named(letters)[current]);
+  const all = $derived(named(letters));
+  const now = $derived(all[current]);
   const nowName = $derived(now?.name ?? '');
 
   // The grid stays as it was opened, so no letter moves away under the finger when the list changes.
@@ -43,8 +44,8 @@
 
   function onOpen() {
     const shown = thinOut(letters);
-    const all = named(letters);
-    cells = shown.map(letter => all[letters.indexOf(letter)]);
+    const isShown = new Set(shown);
+    cells = all.filter(({letter}) => isShown.has(letter));
     currentCell = tabStop = letterOfRow(shown, letters[current]?.index ?? 0);
     picked = undefined;
   }
@@ -57,7 +58,7 @@
     cell?.focus({preventScroll: true});
   }
 
-  function pick({letter}: IEntryLetter) {
+  function pick(letter: IEntryLetter) {
     picked = sameOrNextLetter(letter, cells.map(cell => cell.letter), letters);
     if (picked) onJump(picked);
     open = false;

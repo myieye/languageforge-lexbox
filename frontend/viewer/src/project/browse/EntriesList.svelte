@@ -31,7 +31,7 @@
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
   import LetterFinder from './LetterFinder.svelte';
-  import {canFindLetters, letterOfRow, MIN_LETTERS} from './letter-finder';
+  import {canFindLetters, findAgain, letterOfRow, MIN_LETTERS} from './letter-finder';
   import {focusWhenLoaded} from '$lib/utils/focus-when-loaded';
   import HiddenByFilter from './HiddenByFilter.svelte';
   import {highlightSearchMatches} from '$lib/utils/search-highlight';
@@ -453,7 +453,7 @@
   const canShowLetters = $derived(letterFinder && canFindLetters(results));
   let letters = $state.raw<{results: EntryResults, letters: IEntryLetter[]}>();
   // Picked while the letters were older than the rows, so where it starts may have moved.
-  let pickedFromOldLetters: IEntryLetter | undefined;
+  let pickedFromOldLetters: {letter: IEntryLetter, letters: IEntryLetter[]} | undefined;
   watch(() => [results, canShowLetters] as const, () => {
     const asked = results;
     if (!asked || !canShowLetters || !entryLoader) return;
@@ -466,8 +466,8 @@
       letters = {results: asked, letters: loaded};
       const picked = pickedFromOldLetters;
       pickedFromOldLetters = undefined;
-      const moved = loaded.find(({letter}) => letter.toLowerCase() === picked?.letter.toLowerCase());
-      if (!moved || moved.index === picked?.index || pickedRow !== picked?.index) return;
+      const moved = picked && findAgain(picked.letter, picked.letters, loaded);
+      if (!moved || moved.index === picked.letter.index || pickedRow !== picked.letter.index) return;
       jumpToLetter(moved);
       // not when the user has gone on to the search box meanwhile
       if (tableElem?.contains(document.activeElement)) focusPickedRow();
@@ -504,7 +504,7 @@
   function jumpToLetter(letter: IEntryLetter) {
     vList?.scrollToIndex(letter.index, {align: 'start'});
     pickedRow = letter.index;
-    pickedFromOldLetters = letters?.results === results ? undefined : letter;
+    pickedFromOldLetters = !letters || letters.results === results ? undefined : {letter, letters: letters.letters};
     follower.onUserScroll();
     void entryLoader?.loadRow(letter.index);
   }

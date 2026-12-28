@@ -337,6 +337,17 @@ describe('SelectedEntryFollower', () => {
     expect(list.scrollToIndex).not.toHaveBeenCalled();
   });
 
+  it('leaves the list alone when the user picks a letter during the lookup', async () => {
+    const {follower, list, loader, select} = await setup();
+    const lookup = Promise.withResolvers<number>();
+    loader.getOrLoadEntryIndex.mockReturnValueOnce(lookup.promise);
+    await select('e50');
+    follower.onUserScroll();
+    lookup.resolve(50);
+    await settle();
+    expect(list.scrollToIndex).not.toHaveBeenCalled();
+  });
+
   it('stops counting scroll input once the listener is removed', async () => {
     const {follower, list, loader, select} = await setup();
     const other = document.createElement('div');

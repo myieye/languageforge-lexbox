@@ -26,13 +26,18 @@ export function thinOut(letters: IEntryLetter[]): IEntryLetter[] {
   return letters.filter(letter => !many.has(letter) || i++ % step === 0);
 }
 
-/** Where `letter` starts now. If its last word is gone: the next letter still there, in the order it was `shown` in. */
-export function sameOrNextLetter(letter: string, shown: IEntryLetter[], letters: IEntryLetter[]): IEntryLetter | undefined {
-  // Which of its words a letter was read off can change, and with it the case. But a Chinese list can have both A and a.
-  const find = (wanted: string) => letters.find(({letter: l}) => l === wanted)
-    ?? letters.find(({letter: l}) => l.toLowerCase() === wanted.toLowerCase());
-  for (const cell of shown.slice(shown.findIndex(({letter: l}) => l === letter))) {
-    const found = find(cell.letter);
+/** Finds one of `before` in newer letters. A Chinese list can have both the sound A and the letter A, hence the counting. */
+export function findAgain(letter: IEntryLetter, before: IEntryLetter[], letters: IEntryLetter[]): IEntryLetter | undefined {
+  // Which of its words a letter was read off can change, and with it the case
+  const isSame = (other: IEntryLetter) => other.letter.toLowerCase() === letter.letter.toLowerCase();
+  const found = letters.filter(isSame);
+  return found[before.filter(isSame).indexOf(letter)] ?? found.at(-1);
+}
+
+/** Where `letter` starts now. If its last word is gone: the next letter still there, in the order they were `shown` in. */
+export function sameOrNextLetter(letter: IEntryLetter, shown: IEntryLetter[], letters: IEntryLetter[]): IEntryLetter | undefined {
+  for (const cell of shown.slice(shown.indexOf(letter))) {
+    const found = findAgain(cell, shown, letters);
     if (found) return found;
   }
   return letters.at(-1);
@@ -73,7 +78,10 @@ export function letterLabels(letters: IEntryLetter[], wsId?: string): string[] {
   }
   const labels = letters.map(({letter}) => letter ? capitalize(letter, locale) : '#');
   // An alphabet can have i and ı without its locale knowing, and both would become I.
-  return labels.map((label, i) => labels.indexOf(label) === labels.lastIndexOf(label) ? label : letters[i].letter || label);
+  const once = new Set<string>();
+  const twice = new Set<string>();
+  for (const label of labels) (once.has(label) ? twice : once).add(label);
+  return labels.map((label, i) => twice.has(label) ? letters[i].letter || label : label);
 }
 
 /** The position in `letters` of the letter that a row of the list belongs to. */

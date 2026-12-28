@@ -131,11 +131,11 @@ test('the keyboard reaches it before the rows and goes on from the word', async 
   await expect(first).toBeFocused();
   // down goes to the letter right below
   await page.keyboard.press('ArrowDown');
-  const top = (await first.boundingBox())!;
-  const below = (await grid().locator(':focus').boundingBox())!;
-  expect(below.x).toBe(top.x);
-  expect(below.y).toBeGreaterThan(top.y);
-  expect(below.y - top.y).toBeLessThan(top.height * 1.5);
+  const columns = await grid().getByRole('button').evaluateAll(buttons => {
+    const [{offsetTop}] = buttons as HTMLElement[];
+    return buttons.filter(button => (button as HTMLElement).offsetTop === offsetTop).length;
+  });
+  await expect(grid().getByRole('button').nth(columns)).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(first).toBeFocused();
   await page.keyboard.press('End');

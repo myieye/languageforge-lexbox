@@ -100,7 +100,10 @@ public static class LetterFinder
         var length = 0;
         while (length < word.Length && length < MaxLetterLength)
         {
+            var start = length;
             length += Rune.GetRuneAt(word, length).Utf16SequenceLength;
+            // Thai and Lao write some vowels before the consonant that the word sorts by
+            if (start > 0 && IsLetter(word, start) && IsInSection(word, word[start..length], comparer)) return word[start..length];
             if (IsInSection(word, word[..length], comparer)) return word[..length];
         }
         return null;
@@ -120,8 +123,8 @@ public static class LetterFinder
     private sealed class ChineseGroups(IComparer<string?> comparer, (string Mark, string Letter)[] groups)
     {
         private const char MarkPrefix = '\uFDD0';
-        // Latin follows Chinese in these orders, and marks an order doesn't have come after everything.
-        private const string End = "a";
+        // These follow the characters in every one of the orders, and marks an order doesn't have follow everything.
+        private static readonly string[] After = ["a", "ㄅ"];
 
         private static readonly (string Mark, string Letter)[][] AllGroups =
         [
@@ -133,14 +136,17 @@ public static class LetterFinder
         public static ChineseGroups? Of(IComparer<string?> comparer)
         {
             var groups = AllGroups.FirstOrDefault(all => comparer.Compare(all[0].Mark, "一") < 0);
-            if (groups is null || comparer.Compare("一", End) >= 0) return null;
+            if (groups is null || IsAfter("一", comparer)) return null;
             return new ChineseGroups(comparer,
-                [..groups.Where(g => comparer.Compare(g.Mark, End) < 0).OrderBy(g => g.Mark, comparer)]);
+                [..groups.Where(g => !IsAfter(g.Mark, comparer)).OrderBy(g => g.Mark, comparer)]);
         }
+
+        private static bool IsAfter(string text, IComparer<string?> comparer) =>
+            After.Any(after => comparer.Compare(text, after) >= 0);
 
         public string? Find(string word)
         {
-            if (comparer.Compare(word, End) >= 0) return null;
+            if (IsAfter(word, comparer)) return null;
             var (from, to) = (0, groups.Length);
             while (from < to)
             {

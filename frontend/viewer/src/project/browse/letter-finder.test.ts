@@ -58,17 +58,24 @@ describe('thinOut', () => {
 
 describe('sameOrNextLetter', () => {
   const at = (letters: string) => letters.split('').map((letter, index) => ({letter, index}));
+  function pick(position: number, shown: string, now: string) {
+    const cells = at(shown);
+    return sameOrNextLetter(cells[position], cells, at(now))?.index;
+  }
   it('finds the letter at its new place, in either case', () => {
-    expect(sameOrNextLetter('c', at('abcd'), at('Cd'))).toEqual({letter: 'C', index: 0});
+    expect(pick(2, 'abcd', 'Cd')).toBe(0);
   });
-  it('tells the sound A from the letter a', () => {
-    expect(sameOrNextLetter('a', at('ABab'), at('ABab'))).toEqual({letter: 'a', index: 2});
+  it('tells the sound A from the letter A', () => {
+    expect(pick(0, 'ABAB', 'ABab')).toBe(0);
+    expect(pick(2, 'ABAB', 'ABab')).toBe(2);
+    // no word is left with the sound A
+    expect(pick(2, 'ABAB', 'BAB')).toBe(1);
   });
   it('goes to the next letter when its words are gone, else to the last', () => {
-    expect(sameOrNextLetter('b', at('abcd'), at('ad'))).toEqual({letter: 'd', index: 1});
-    expect(sameOrNextLetter('d', at('abcd'), at('ab'))).toEqual({letter: 'b', index: 1});
-    expect(sameOrNextLetter('b', at('dcba'), at('da'))).toEqual({letter: 'a', index: 1});
-    expect(sameOrNextLetter('b', at('abcd'), [])).toBeUndefined();
+    expect(pick(1, 'abcd', 'ad')).toBe(1);
+    expect(pick(3, 'abcd', 'ab')).toBe(1);
+    expect(pick(2, 'dcba', 'da')).toBe(1);
+    expect(pick(1, 'abcd', '')).toBeUndefined();
   });
 });
 

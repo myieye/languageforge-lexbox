@@ -31,6 +31,8 @@ public class LetterFinderTests
     [InlineData("ar", "ابن أب باب", "ا ب")]
     // the vowel is written first, but the word sorts by the consonant after it
     [InlineData("th", "กา เกาะ แก ขา ไข่", "ก ข")]
+    [InlineData("th", "เกาะ แก ไข่ โขน เ", "ก ข เ")]
+    [InlineData("lo", "ເກົ່າ ແກະ ໄຂ່", "ກ ຂ")]
     public void FindLetters_FollowsTheLanguage(string locale, string words, string expected)
     {
         Letters(IcuCollator.FromLocale(locale), words).Should().Be(expected);
@@ -86,6 +88,8 @@ public class LetterFinderTests
     [InlineData("zh", "爱 八 丁 国 好 山 张 赵 中 abc 12", "# A B D G H S Z a")]
     [InlineData("zh-Hant", "一 丁 人 山 水 好 愛 abc", "1劃 2劃 3劃 4劃 6劃 13劃 a")]
     [InlineData("zh-u-co-zhuyin", "八 丁 你 国 abc", "ㄅ ㄉ ㄋ ㄍ a")]
+    [InlineData("zh-u-co-zhuyin", "八 国 ㄇㄚ", "ㄅ ㄍ ㄇ")]
+    [InlineData("zh-Hant", "一 ㄅㄚ ㄇㄚ", "1劃 ㄅ ㄇ")]
     // no order that has groups, so each character is its own
     [InlineData("zyb-Hani", "一 丁 人 山 山水", "一 丁 人 山")]
     public void FindLetters_OfChinese_AreTheGroupsOfTheSortOrder(string locale, string words, string expected)
