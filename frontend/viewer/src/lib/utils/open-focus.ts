@@ -1,3 +1,5 @@
+import {onMount, tick} from 'svelte';
+
 import {findFirstTabbable} from './tabbable';
 
 type OpenAutoFocus = (event: Event) => void;
@@ -17,4 +19,14 @@ export function focusUnlessInside(content: () => HTMLElement | null, onOpenAutoF
       (findFirstTabbable(element) ?? element).focus();
     });
   };
+}
+
+/**
+ * Instead of the `autofocus` attribute, which Svelte sets too: Safari focuses such a field in the next frame, also if
+ * the user is already typing in another one by then.
+ */
+export function focusOnMount(element: () => HTMLElement | null, autofocus: () => boolean | null | undefined): void {
+  onMount(() => {
+    if (autofocus()) void tick().then(() => document.activeElement === document.body && element()?.focus());
+  });
 }
