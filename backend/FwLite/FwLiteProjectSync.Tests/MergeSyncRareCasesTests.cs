@@ -154,13 +154,16 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await SyncTwice()).Should().Be("B(b1:eb b2) C(c1:ec)");
     }
 
-    /// <summary>FwHeadless only sends something to FieldWorks when the sync says that something changed there</summary>
-    [Fact]
-    public async Task AMergeIsCounted()
+    /// <summary>FwHeadless only sends something when the sync says that something changed on that side</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task AMergeIsCounted(bool inLite)
     {
-        await MergeInLite("A", "B", ("a1", "b1"));
+        if (inLite) await MergeInLite("A", "B");
+        else MergeInFieldWorks("A", "B");
 
-        (await Sync()).FwdataChanges.Should().BePositive();
+        var result = await Sync();
+
+        (inLite ? result.FwdataChanges : result.CrdtChanges).Should().BePositive();
     }
 
     /// <summary>Only a merge keeps them</summary>

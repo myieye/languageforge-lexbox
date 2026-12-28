@@ -82,10 +82,13 @@ public class FieldsOfChangesTests : IAsyncLifetime
     {
         var view = View(Guid.NewGuid(), "view");
         await ShouldArrive(view, new CreateCustomViewChange(view.Id, view.Copy()));
-        var edited = View(view.Id, "edited") with { Base = ViewBase.FwLite, Vernacular = null, Analysis = [new() { WsId = "es" }] };
-        await _devices.First.DataModel.AddChange(Guid.NewGuid(), new EditCustomViewChange(view.Id, edited.Copy()));
-        await _devices.Sync();
-        (await Received<CustomView>(view.Id)).Should().BeEquivalentTo(edited);
+        // Null stands for the project's writing systems. The second edit takes everything back
+        foreach (var edited in new[] { View(view.Id, "edited") with { Base = ViewBase.FwLite, Vernacular = null, Analysis = null }, view })
+        {
+            await _devices.First.DataModel.AddChange(Guid.NewGuid(), new EditCustomViewChange(view.Id, edited.Copy()));
+            await _devices.Sync();
+            (await Received<CustomView>(view.Id)).Should().BeEquivalentTo(edited);
+        }
     }
 
     [Fact]
