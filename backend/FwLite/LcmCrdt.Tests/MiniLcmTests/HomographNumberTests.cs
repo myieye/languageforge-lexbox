@@ -1,9 +1,7 @@
 namespace LcmCrdt.Tests.MiniLcmTests;
 
-// CRDT homograph numbering is best-effort.
-// Any explicit/non-zero value is taken as-is,
-// so we respect numbers synced in from FwData. FwData is the authority.
-// "Broken" numbers are corrected after 2 syncs.
+// HomographReactions numbers homographs as LibLCM does. An explicit number is taken as it is, FwData would correct it at once.
+// More cases, also for several devices: LcmCrdt.Tests/Homographs
 public class HomographNumberTests : HomographNumberTestsBase
 {
     private readonly MiniLcmApiFixture _fixture = new();
