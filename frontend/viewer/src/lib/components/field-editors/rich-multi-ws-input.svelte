@@ -6,8 +6,8 @@
   import {Label} from '../ui/label';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
   import AudioInput from '$lib/components/field-editors/audio-input.svelte';
-  import {autocorrectFor} from '$lib/writing-system/autocorrect';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);

@@ -9,9 +9,9 @@
   import {Label} from '../ui/label';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import AudioInput from './audio-input.svelte';
-  import {autocorrectFor} from '$lib/writing-system/autocorrect';
   import {useProjectContext} from '$project/project-context.svelte';
   import {cn} from '$lib/utils';
+  import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);

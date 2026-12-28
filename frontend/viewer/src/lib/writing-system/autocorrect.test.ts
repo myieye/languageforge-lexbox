@@ -2,7 +2,9 @@ import {describe, expect, it} from 'vitest';
 import {WritingSystemType} from '$lib/dotnet-types';
 import {autocorrectFor} from './autocorrect';
 
-const analysis = (wsId: string) => autocorrectFor({wsId, type: WritingSystemType.Analysis});
+function analysis(wsId: string) {
+  return autocorrectFor({wsId, type: WritingSystemType.Analysis});
+}
 
 describe('autocorrectFor', () => {
   it('is off for a vernacular writing system, even in a language that phones know', () => {
