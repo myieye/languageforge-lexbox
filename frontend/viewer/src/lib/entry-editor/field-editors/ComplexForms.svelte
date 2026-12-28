@@ -11,6 +11,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {senseDialogDescription} from '../sense-ref';
   import {useLinkedEntries} from '../linked-entries.svelte';
+  import {useRefuseLink} from '../link-loops';
 
   type Props = {
     /** All of the entry's complex forms; only the ones linked to `sense` (or, without it, to the whole entry) are shown */
@@ -31,6 +32,7 @@
 
   let writingSystemService = useWritingSystemService();
   const viewService = useViewService();
+  const refuseLink = useRefuseLink();
   const linkedEntries = useLinkedEntries(() => value.map(cf => cf.complexFormEntryId));
 
   function isShownHere(cf: IComplexFormComponent): boolean {
@@ -41,6 +43,10 @@
 
   function setShown(newShown: IComplexFormComponent[]) {
     value = [...value.filter(cf => !isShownHere(cf)), ...newShown];
+  }
+
+  function refuse({entry: picked}: EntrySenseSelection) {
+    return refuseLink({fromId: picked.id, toId: entry.id, picked});
   }
 
   function addComplexForm(selection: EntrySenseSelection) {
@@ -79,7 +85,7 @@
   getEntryId={(e) => e.complexFormEntryId} getHeadword={complexFormHeadword}>
   {#snippet actions()}
     <EntryOrSensePicker title={pt($t`Add complex form`, $t`Add part of`, viewService.currentView)} description={pickerDescription}
-      mode="only-entries" pick={(e) => addComplexForm(e)} {disableEntry}>
+      mode="only-entries" {refuse} pick={(e) => addComplexForm(e)} {disableEntry}>
       {#snippet trigger({ props })}
         <Button {...props} icon="i-mdi-plus" size="xs">
           {pt($t`Complex Form`, $t`Part of`, viewService.currentView)}

@@ -7,6 +7,7 @@
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useMiniLcmApi} from '$lib/services/service-provider';
+  import {deleteWarning} from '$lib/entry-editor/variant-links';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useFeatures} from '$lib/services/feature-service';
@@ -39,7 +40,7 @@
   async function onDelete() {
     // The prompt names this entry, so delete this one even if `entry` changes while it is open.
     const {id} = entry;
-    if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), headword)) return;
+    if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), headword, {warning: deleteWarning(entry)})) return;
     await miniLcmApi.deleteEntry(id);
     projectEventBus.notifyEntryDeleted(id);
   }
