@@ -2477,7 +2477,8 @@ public partial class FwDataMiniLcmApi(
 
     private void ApplySenseToLexSense(Sense sense, ILexSense lexSense)
     {
-        SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
+        if (sense.PartOfSpeechId is null) lexSense.AddEmptyGrammaticalInfo();
+        else SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
         UpdateLcmMultiString(lexSense.Gloss, sense.Gloss);
         UpdateLcmMultiString(lexSense.Definition, sense.Definition);
         WriteCustomFieldTexts(lexSense, CustomFieldValues.All(sense.CustomFields));

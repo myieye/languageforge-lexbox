@@ -150,9 +150,9 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
                 msa = Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
                 oldEntry.MorphoSyntaxAnalysesOC.Add(msa);
             }
+            sense.MorphoSyntaxAnalysisRA = null;
             word.MsaRA = msa;
         });
-        sense.MorphoSyntaxAnalysisRA.Should().BeNull();
 
         await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
 
@@ -266,6 +266,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
         await Api.SetSensePartOfSpeech(sense.Guid, partOfSpeech.Id);
         var target = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(targetId);
+        Edit(() => target.SensesOS[0].MorphoSyntaxAnalysisRA = null);
         var word = AnalyseWordAs(target.SensesOS[0]);
         IMoStratum stratum = null!;
         Edit(() =>

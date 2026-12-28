@@ -171,6 +171,9 @@ public class ExampleTests(ITestOutputHelper output) : FootprintTests(output)
                 new($"{sense}", "LexSense.(created)", $"{id}"),
                 new($"{sense}", "LexSense.Gloss[en]", gloss),
                 new($"{sense}", "LexSense.Examples", $"{example1} {example2}"),
+                new("new MoStemMsa", "MoStemMsa.(created)", $"{id}"),
+                new($"{id}", "LexEntry.MorphoSyntaxAnalyses", "new MoStemMsa"),
+                new($"{sense}", "LexSense.MorphoSyntaxAnalysis", "new MoStemMsa"),
                 .. new[] { example1, example2 }.SelectMany(example => new ObjectChange[]
                 {
                     new($"{example}", "LexExampleSentence.(created)", $"{sense}"),

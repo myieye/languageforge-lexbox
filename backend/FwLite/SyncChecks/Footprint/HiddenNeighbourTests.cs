@@ -42,6 +42,8 @@ public class HiddenNeighbourTests(ITestOutputHelper output) : FootprintTests(out
                 new(entry.Id, "LexEntry.Senses", $"{string.Join(' ', entry.References("Senses"))} {id}"),
                 new($"{id}", "LexSense.(created)", entry.Id),
                 new($"{id}", $"LexSense.Gloss[{ws}]", "added"),
+                // As in FLEx, it shares the empty one that the entry already has
+                new($"{id}", "LexSense.MorphoSyntaxAnalysis", files.Owned(entry, "MorphoSyntaxAnalyses").Single(m => m.Class == "MoStemMsa" && !m.Has("PartOfSpeech")).Id),
             ],
             ControlInFlex = flex => flex.Set(flex.Create<ILexSense>(flex.Get<ILexEntry>(entry.Id), "Senses"), "Gloss", (ws, "added")),
         };

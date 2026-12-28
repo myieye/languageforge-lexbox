@@ -73,7 +73,7 @@ public class FullEntryInFwLiteTests(ITestOutputHelper output) : FootprintTests(o
         var target = files.Entry("translations");
         return FullEntryInFlexTests.AfterCreating(full) with
         {
-            // liblcm would copy its grammatical info to the new entry
+            // so that no other sense has the same grammatical info
             FirstInFwLite = async api =>
             {
                 var entry = await full.Create(api);
@@ -89,6 +89,19 @@ public class FullEntryInFwLiteTests(ITestOutputHelper output) : FootprintTests(o
                     e.Senses[0].Gloss["en"] = "edited";
                     e.Senses[0].ExampleSentences[1].Reference = new RichString("edited", "en");
                 });
+            },
+            // As in FLEx, it gets grammatical info in the new entry, and what nobody uses any more goes
+            ExpectedUnseen = before =>
+            {
+                var entry = before.Objects[$"{full.Id}"];
+                var info = before.Reference(before.Senses(entry)[0], "MorphoSyntaxAnalysis")!.Id;
+                return
+                [
+                    new(before.Senses(entry)[0].Id, "LexSense.MorphoSyntaxAnalysis", "new MoStemMsa"),
+                    new(target.Id, "LexEntry.MorphoSyntaxAnalyses", string.Join(' ', target.References("MorphoSyntaxAnalyses").Append("new MoStemMsa"))),
+                    new(info, "MoStemMsa.(deleted)", $"{full.Id}"),
+                    new($"{full.Id}", "LexEntry.MorphoSyntaxAnalyses", string.Join(' ', entry.References("MorphoSyntaxAnalyses").Where(i => i != info))),
+                ];
             },
         };
     });
