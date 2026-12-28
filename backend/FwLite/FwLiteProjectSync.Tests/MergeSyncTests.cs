@@ -1426,6 +1426,27 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Be("note of A; new; note of X");
     }
 
+    /// <summary>FieldWorks merged A into B, and Lite B into C. The first texts of B are in C by then, so they must not come along with those of A again</summary>
+    [Fact]
+    public async Task FirstTextsOfTheRemainingWord_ThatLiteMergedOn_AreThereOnce()
+    {
+        await Edit(FwData, "A", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("note of A"), NoteText("a1 def")));
+        await CreateEntry(FwData, "X", Sense("x1", "xe1"));
+        await Sync();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await Edit(Crdt, "B", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("note of B"), NoteText("b1 def")));
+        await MergeInLite("B", "X", e => (e.Note["en"], e.Senses[0].Definition["en"]) = (NoteText("note of B"), NoteText("b1 def")), ("b1", "x1"));
+
+        await SyncTwice();
+
+        foreach (IMiniLcmApi api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var x = await Entry(api, "X");
+            x.Note["en"].GetPlainText().Should().Be("note of B; note of A");
+            x.Senses[0].Definition["en"].GetPlainText().Should().Be("b1 def; a1 def");
+        }
+    }
+
     private static RichString NoteText(string text) => new(text, "en");
     private static async Task<string> NoteOf(MergeSyncTests test, string entry) => (await test.Entry(test.Crdt, entry)).Note["en"].GetPlainText();
 
