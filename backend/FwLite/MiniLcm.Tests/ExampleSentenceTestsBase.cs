@@ -106,6 +106,16 @@ public abstract class ExampleSentenceTestsBase : MiniLcmTestBase
         sense.ExampleSentences.Select(e => e.Id).Should().Equal([second.Id, _exampleSentenceId]);
     }
 
+    [Theory]
+    [InlineData(MoveKind.Reorder)]
+    [InlineData(MoveKind.Reparent)]
+    public async Task MoveExampleSentence_ToItsOwnSenseWithoutNeighbours_KeepsItOnce(MoveKind kind)
+    {
+        await Api.MoveExampleSentence(_entryId, _senseId, _exampleSentenceId, new BetweenPosition(null, null), kind);
+
+        (await Api.GetSense(_entryId, _senseId))!.ExampleSentences.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task MoveExampleSentence_WrongSense_Throws()
     {

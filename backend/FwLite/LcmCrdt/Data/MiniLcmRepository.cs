@@ -80,6 +80,9 @@ public class MiniLcmRepository(
     public IQueryable<Entry> Entries => dbContext.Entries.ToLinqToDB();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents;
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
+    /// <summary>Without links to a sense of the variant itself, which appear when the sense moves there: FieldWorks shows none either</summary>
+    public IQueryable<Variant> Variants => dbContext.Variants.Where(v => v.MainEntryId != v.VariantEntryId);
+    public IQueryable<VariantType> VariantTypes => dbContext.VariantTypes;
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
     public IQueryable<ExampleSentence> ExampleSentences => dbContext.ExampleSentences;
@@ -93,6 +96,14 @@ public class MiniLcmRepository(
     public IQueryable<CommentThread> CommentThreads => dbContext.CommentThreads;
     public IQueryable<UserComment> UserComments => dbContext.UserComments;
 
+
+    /// <summary>A deleted type still has its snapshots</summary>
+    public async Task<bool> HadVariantTypes()
+    {
+        if (await EntityFrameworkQueryableExtensions.AnyAsync(VariantTypes)) return true;
+        var standardTypes = CanonicalVariantTypes.All.Select(t => t.Id).ToArray();
+        return await EntityFrameworkQueryableExtensions.AnyAsync(dbContext.Set<ObjectSnapshot>(), s => standardTypes.Contains(s.EntityId));
+    }
 
     private WritingSystem? _defaultVernacularWs;
     private WritingSystem? _defaultAnalysisWs;
@@ -136,6 +147,14 @@ public class MiniLcmRepository(
     {
         return (await AsyncExtensions.SingleOrDefaultAsync(ComplexFormComponents, c => c.Id == objectId)) ??
                throw NotFoundException.ForType<ComplexFormComponent>(objectId);
+    }
+
+    public async Task<Variant?> FindVariant(Variant variant)
+    {
+        var variants = Variants.Where(v => v.VariantEntryId == variant.VariantEntryId);
+        return variant.MainSenseId is { } senseId
+            ? await AsyncExtensions.SingleOrDefaultAsync(variants, v => v.MainSenseId == senseId)
+            : await AsyncExtensions.SingleOrDefaultAsync(variants, v => v.MainSenseId == null && v.MainEntryId == variant.MainEntryId);
     }
 
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
@@ -314,11 +333,17 @@ public class MiniLcmRepository(
             .Where(c => ids.Contains(c.ComplexFormEntryId)))).ToLookup(c => c.ComplexFormEntryId);
         var complexForms = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComponentEntryId)))).ToLookup(c => c.ComponentEntryId);
+        var variantOf = (await AsyncExtensions.ToListAsync(Variants.ToLinqToDB()
+            .Where(v => ids.Contains(v.VariantEntryId)))).ToLookup(v => v.VariantEntryId);
+        var variants = (await AsyncExtensions.ToListAsync(Variants.ToLinqToDB()
+            .Where(v => ids.Contains(v.MainEntryId)))).ToLookup(v => v.MainEntryId);
         foreach (var entry in entries)
         {
             entry.Senses = [..senses[entry.Id]];
             entry.Components = [..components[entry.Id]];
             entry.ComplexForms = [..complexForms[entry.Id]];
+            entry.VariantOf = [..variantOf[entry.Id]];
+            entry.Variants = [..variants[entry.Id]];
         }
     }
 

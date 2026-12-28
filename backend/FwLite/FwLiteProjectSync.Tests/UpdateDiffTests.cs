@@ -24,6 +24,8 @@ public class UpdateDiffTests
                 .Excluding(x => x.DeletedAt).Excluding(x => x.Senses)
                 .Excluding(x => x.Components)
                 .Excluding(x => x.ComplexForms)
+                .Excluding(x => x.VariantOf)
+                .Excluding(x => x.Variants)
                 .Excluding(x => x.ComplexFormTypes)
                 .Excluding(x => x.PublishIn);
         });

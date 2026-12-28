@@ -14,7 +14,7 @@ async function seed(page: Page): Promise<Seeded> {
     function blank(headword: string) {
       return {
         id: crypto.randomUUID(), lexemeForm: {seh: headword}, citationForm: {}, senses: [], note: {}, literalMeaning: {},
-        morphType, components: [], complexForms: [], complexFormTypes: [], publishIn: [], homographNumber: 0,
+        morphType, components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [], homographNumber: 0,
       };
     }
     const entryLinked = `cfwhole${suffix}`, senseLinked = `cfsense${suffix}`, unlinked = `cfnew${suffix}`;

@@ -105,6 +105,8 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtMorphTypeApi>();
         services.AddScoped<CrdtPartsOfSpeechApi>();
         services.AddScoped<CrdtComplexFormTypesApi>();
+        services.AddScoped<CrdtVariantTypesApi>();
+        services.AddScoped<CrdtVariantApi>();
         services.AddScoped<CrdtEntryApi>();
         services.AddScoped<CrdtSenseApi>();
         services.AddScoped<CrdtExampleSentenceApi>();
@@ -206,6 +208,10 @@ public static class LcmCrdtKernel
                     .Entity<ComplexFormComponent>().Association(c => EntryQueryHelpers.QueryComplexFormEntry(c), c => c.ComplexFormEntryId, e => e!.Id)
                     .Entity<ComplexFormComponent>().Property(c => c.ComponentHeadword).IsExpression(c => EntryQueryHelpers.QueryComponentEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "componentHeadword")
                     .Entity<ComplexFormComponent>().Property(c => c.ComplexFormHeadword).IsExpression(c => EntryQueryHelpers.QueryComplexFormEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "complexFormHeadword")
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryVariantEntry(v), v => v.VariantEntryId, e => e!.Id)
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainEntry(v), v => v.MainEntryId, e => e!.Id)
+                    .Entity<Variant>().Property(v => v.VariantHeadword).IsExpression(v => EntryQueryHelpers.QueryVariantEntry(v)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "variantHeadword")
+                    .Entity<Variant>().Property(v => v.MainHeadword).IsExpression(v => EntryQueryHelpers.QueryMainEntry(v)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "mainHeadword")
                     .Entity<RichString>().Member(r => r.GetPlainText()).IsExpression(r => Json.GetPlainText(r))
                     .Entity<Guid>().Member(g => g.ToString()).IsExpression(g => Json.ToString(g))
                     .Build();
@@ -264,6 +270,14 @@ public static class LcmCrdtKernel
                     .HasPrincipalKey(entry => entry.Id)
                     .HasForeignKey(c => c.ComponentEntryId)
                     .OnDelete(DeleteBehavior.NoAction);
+                builder.HasMany(e => e.VariantOf)
+                    .WithOne()
+                    .HasForeignKey(v => v.VariantEntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                builder.HasMany(e => e.Variants)
+                    .WithOne()
+                    .HasForeignKey(v => v.MainEntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder
                     .Property(e => e.ComplexFormTypes)
                     .HasColumnType("jsonb")
@@ -282,6 +296,10 @@ public static class LcmCrdtKernel
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                builder.HasMany<Variant>()
+                    .WithOne()
+                    .HasForeignKey(v => v.MainSenseId)
                     .OnDelete(DeleteBehavior.NoAction);
                 builder.HasOne<Entry>()
                     .WithMany(e => e.Senses)
@@ -398,6 +416,15 @@ public static class LcmCrdtKernel
                     component.ComplexFormEntryId,
                     component.ComponentEntryId
                 }).IsUnique().HasFilter($"{componentSenseId} IS NULL");
+            })
+            .Add<VariantType>()
+            .Add<Variant>(builder =>
+            {
+                builder.ToTable("Variants");
+                builder.Property(v => v.Types)
+                    .HasColumnType("jsonb")
+                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => JsonSerializer.Deserialize<List<VariantTypeRef>>(json, (JsonSerializerOptions?)null) ?? new());
             });
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
@@ -483,7 +510,7 @@ public static class LcmCrdtKernel
             // Copies of other entities follow their source: the listed changes copy from current state instead of
             // their payload (a new link goes to where its sense is), entries reference what they copy, and CopiedDataReactions refresh stale copies.
             // The reactions and references affect the replay of every change type, so all snapshots are regenerated.
-            // Links added from this version on also have other rules for loops, see AddEntryComponentChange.
+            // Links added from this version on also have other rules for loops, see AddEntryComponentChange. Variants are new in it.
             .AddMajor(LinksModelVersion, "Keep copied data in sync", v => v
                 .Change<AddSemanticDomainChange>(invalidateFrom: 0)
                 .Change<ReplaceSemanticDomainChange>(invalidateFrom: 0)
@@ -492,7 +519,15 @@ public static class LcmCrdtKernel
                 .Change<AddPublicationChange>(invalidateFrom: 0)
                 .Change<ReplacePublicationChange>(invalidateFrom: 0)
                 .Change<AddComplexFormTypeChange>(invalidateFrom: 0)
-                .Change<AddEntryComponentChange>(invalidateFrom: 0));
+                .Change<AddEntryComponentChange>(invalidateFrom: 0)
+                .Change<CreateVariantTypeChange>()
+                .Change<JsonPatchChange<VariantType>>()
+                .Change<DeleteChange<VariantType>>()
+                .Change<AddVariantChange>()
+                .Change<JsonPatchChange<Variant>>()
+                .Change<DeleteChange<Variant>>()
+                .Change<AddVariantTypeChange>()
+                .Change<RemoveVariantTypeChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

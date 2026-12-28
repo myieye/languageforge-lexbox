@@ -80,6 +80,40 @@ public class LocalSyncHostTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AVariantOfASenseAddedOnTheJoiner_AnnouncesBothEntriesOnTheHost()
+    {
+        var main = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "main" }, Senses = [new Sense { Id = Guid.NewGuid() }] });
+        var variant = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        await _joiner.DataModel.SyncWith(HostWire());
+        await _joiner.Api.CreateVariant(Variant.FromEntries(variant, main, main.Senses[0].Id));
+
+        var announced = new List<Guid>();
+        using var subscription = _host.GetService<ProjectEventBus>().OnEntriesChanged(_host.GetService<CurrentProjectService>().Project)
+            .Subscribe(e => announced.AddRange(e.ChangedEntryIds));
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        announced.Should().Contain([main.Id, variant.Id]);
+    }
+
+    [Fact]
+    public async Task ASenseMovedOnTheJoiner_AnnouncesItsVariantsOnTheHost()
+    {
+        var from = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "from" }, Senses = [new Sense { Id = Guid.NewGuid() }] });
+        var to = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "to" } });
+        var variant = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        await _joiner.Api.CreateVariant(Variant.FromEntries(variant, from, from.Senses[0].Id));
+        await _joiner.DataModel.SyncWith(HostWire());
+        await _joiner.Api.MoveSense(to.Id, from.Senses[0].Id, new MiniLcm.SyncHelpers.BetweenPosition(null, null), MoveKind.Reparent);
+
+        var announced = new List<Guid>();
+        using var subscription = _host.GetService<ProjectEventBus>().OnEntriesChanged(_host.GetService<CurrentProjectService>().Project)
+            .Subscribe(e => announced.AddRange(e.ChangedEntryIds));
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        announced.Should().Contain([from.Id, to.Id, variant.Id]);
+    }
+
+    [Fact]
     public async Task ASenseMovedOnTheJoiner_AnnouncesBothEntriesOnTheHost()
     {
         var senseId = Guid.NewGuid();

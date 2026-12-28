@@ -5388,6 +5388,14 @@ msgstr ""
 msgid "Uses the internet"
 msgstr ""
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "variant type"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "variant types"
+msgstr ""
+
 #. Section heading in custom view writing system picker.
 #. Labels the vernacular language writing systems (the language being documented).
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte

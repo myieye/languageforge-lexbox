@@ -54,13 +54,16 @@ public class CopiedDataRandomHistoryTests
             Device[] writers = devices[..3], readers = devices[3..5];
             var lateDownload = devices[5];
             Guid[] entries = Ids(6), senses = Ids(6), domains = Ids(3), publications = Ids(2), types = Ids(2), partsOfSpeech = Ids(2);
+            var variantTypes = Ids(2);
             List<Guid> links = [];
+            List<Guid> variants = [];
             await writers[0].Fixture.DataModel.AddChanges(writers[0].ClientId,
             [
                 .. domains.Select(CreateDomain),
                 .. publications.Select(id => new CreatePublicationChange(id, Name("publication"))),
                 .. types.Select(id => new CreateComplexFormType(id, Name("type"))),
                 .. partsOfSpeech.Select(id => new CreatePartOfSpeechChange(id, Name("part of speech"))),
+                .. variantTypes.Select(id => new CreateVariantTypeChange(id, Name("variant type"))),
                 .. entries.Select(CreateEntry),
                 .. senses.Select(CreateSense),
             ]);
@@ -124,8 +127,22 @@ public class CopiedDataRandomHistoryTests
                 return new AddEntryComponentChange(links[^1], links.Count, Pick(entries), Pick(entries), random.Next(4) == 0 ? null : Pick(senses));
             }
 
-            IChange RandomChange(int step) => random.Next(34) switch
+            IChange AddVariant()
             {
+                variants.AddRange(Ids(1));
+                return new AddVariantChange(variants[^1], Pick(entries), Pick(entries), random.Next(4) == 0 ? null : Pick(senses),
+                    random.Next(2) == 0 ? [] : [new VariantTypeRef { Id = Pick(variantTypes) }]);
+            }
+
+            IChange RandomChange(int step) => random.Next(42) switch
+            {
+                34 or 35 or 36 or 37 => AddVariant(),
+                38 => variants.Count == 0 ? AddVariant() : new DeleteChange<Variant>(Pick(variants)),
+                39 => variants.Count == 0 ? AddVariant() : new AddVariantTypeChange(Pick(variants), Pick(variantTypes)),
+                40 => variants.Count == 0 ? AddVariant() : new RemoveVariantTypeChange(Pick(variants), Pick(variantTypes)),
+                41 => random.Next(2) == 0
+                    ? new DeleteChange<VariantType>(Pick(variantTypes))
+                    : new CreateVariantTypeChange(Pick(variantTypes), Name("variant type")),
                 0 or 1 or 2 or 3 => new MoveSenseToEntryChange(Pick(senses), Pick(entries), step),
                 4 or 5 or 6 or 7 or 8 or 9 => AddLink(),
                 10 or 11 => links.Count == 0 ? AddLink() : new DeleteChange<ComplexFormComponent>(Pick(links)),
@@ -208,6 +225,22 @@ public class CopiedDataRandomHistoryTests
 
         links.Select(l => (l.ComplexFormEntryId, l.ComponentSenseId ?? l.ComponentEntryId)).Should().OnlyHaveUniqueItems();
 
+        var variants = live.Values.OfType<Variant>().ToArray();
+        foreach (var variant in variants)
+        {
+            live.Should().ContainKey(variant.VariantEntryId).And.ContainKey(variant.MainEntryId);
+            if (variant.MainSenseId is { } senseId)
+                variant.MainEntryId.Should().Be(((Sense)live[senseId]).EntryId, $"variant {variant.Id} follows its sense");
+            else
+                variant.MainEntryId.Should().NotBe(variant.VariantEntryId);
+            variant.MainHeadword.Should().Be(((Entry)live[variant.MainEntryId]).Headword());
+            variant.VariantHeadword.Should().Be(((Entry)live[variant.VariantEntryId]).Headword());
+            foreach (var type in variant.Types) live.Should().ContainKey(type.Id);
+            variant.Types.Select(t => t.Id).Should().OnlyHaveUniqueItems();
+        }
+
+        variants.Select(v => v.Ends()).Should().OnlyHaveUniqueItems();
+
         static void Same(object? copy, object? source, string what)
         {
             source.Should().NotBeNull($"the {what} is a copy of something that is live");
@@ -250,6 +283,8 @@ public class CopiedDataRandomHistoryTests
         await Check<PartOfSpeech>();
         await Check<Publication>();
         await Check<ComplexFormType>();
+        await Check<Variant>();
+        await Check<VariantType>();
 
         async Task Check<T>(Func<IQueryable<T>, IQueryable<T>>? include = null) where T : class, IObjectWithId
         {

@@ -101,6 +101,8 @@
         "Components": [],
         "ComplexForms": [],
         "ComplexFormTypes": [],
+        "VariantOf": [],
+        "Variants": [],
         "PublishIn": []
       }
     },
@@ -170,6 +172,8 @@
             "DeletedAt": null
           }
         ],
+        "VariantOf": [],
+        "Variants": [],
         "PublishIn": []
       }
     },
@@ -214,6 +218,8 @@
         "Components": [],
         "ComplexForms": [],
         "ComplexFormTypes": [],
+        "VariantOf": [],
+        "Variants": [],
         "PublishIn": []
       }
     },
@@ -256,6 +262,8 @@
         "Components": [],
         "ComplexForms": [],
         "ComplexFormTypes": [],
+        "VariantOf": [],
+        "Variants": [],
         "PublishIn": []
       }
     },
@@ -298,6 +306,8 @@
         "Components": [],
         "ComplexForms": [],
         "ComplexFormTypes": [],
+        "VariantOf": [],
+        "Variants": [],
         "PublishIn": []
       }
     },

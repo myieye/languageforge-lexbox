@@ -24,8 +24,8 @@ public static class CopiedDataReactions
             .On<PartOfSpeech>("sense-part-of-speech-copy", order: 10, PartOfSpeechChanged)
             .On<Publication>("entry-publication-copies", order: 10, PublicationChanged)
             .On<ComplexFormType>("entry-complex-form-type-copies", order: 10, ComplexFormTypeChanged)
-            .On<Entry>("component-headwords", order: 10, EntryChanged)
-            .On<Sense>("component-entry-of-moved-sense", order: 10, SenseChanged);
+            .On<Entry>("link-headwords", order: 10, EntryChanged)
+            .On<Sense>("link-entry-of-moved-sense", order: 10, SenseChanged);
     }
 
     private static async ValueTask SemanticDomainChanged(SemanticDomain? before, SemanticDomain after, IChangeContext context)
@@ -74,7 +74,7 @@ public static class CopiedDataReactions
         }
     }
 
-    /// <summary>a complex form component copies the headwords of the entries it links</summary>
+    /// <summary>complex form components and variants copy the headwords of the entries they link</summary>
     private static async ValueTask EntryChanged(Entry? before, Entry after, IChangeContext context)
     {
         if (before is null || before.DeletedAt is not null || after.DeletedAt is not null) return;
@@ -82,22 +82,27 @@ public static class CopiedDataReactions
         if (before.Headword() == headword) return;
         await foreach (var referrer in context.GetObjectsReferencing(after.Id))
         {
-            if (referrer is not ComplexFormComponent component) continue;
-            var stale = (component.ComponentEntryId == after.Id && component.ComponentHeadword != headword)
-                        || (component.ComplexFormEntryId == after.Id && component.ComplexFormHeadword != headword);
-            if (stale) context.Emit(new RefreshComplexFormComponentChange(component.Id));
+            if (referrer is ComplexFormComponent component
+                && ((component.ComponentEntryId == after.Id && component.ComponentHeadword != headword)
+                    || (component.ComplexFormEntryId == after.Id && component.ComplexFormHeadword != headword)))
+                context.Emit(new RefreshComplexFormComponentChange(component.Id));
+            if (referrer is Variant variant
+                && ((variant.MainEntryId == after.Id && variant.MainHeadword != headword)
+                    || (variant.VariantEntryId == after.Id && variant.VariantHeadword != headword)))
+                context.Emit(new RefreshVariantChange(variant.Id));
         }
     }
 
-    /// <summary>a component that links a sense copies the id of the sense's entry, which a move changes</summary>
+    /// <summary>a component or variant that links a sense copies the id of the sense's entry, which a move changes</summary>
     private static async ValueTask SenseChanged(Sense? before, Sense after, IChangeContext context)
     {
         if (before is null || before.EntryId == after.EntryId || after.DeletedAt is not null) return;
         await foreach (var referrer in context.GetObjectsReferencing(after.Id))
         {
-            if (referrer is not ComplexFormComponent component) continue;
-            if (component.ComponentSenseId == after.Id && component.ComponentEntryId != after.EntryId)
+            if (referrer is ComplexFormComponent component && component.ComponentSenseId == after.Id && component.ComponentEntryId != after.EntryId)
                 context.Emit(new RefreshComplexFormComponentChange(component.Id));
+            if (referrer is Variant variant && variant.MainSenseId == after.Id && variant.MainEntryId != after.EntryId)
+                context.Emit(new RefreshVariantChange(variant.Id));
         }
     }
 

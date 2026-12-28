@@ -9,7 +9,9 @@ const generatedModels = join(dirname(fileURLToPath(import.meta.url)), '../../dot
 // Diffed by their own components rather than objectDiffRows
 const OWN_DIFF = ['Entry', 'Sense', 'ExampleSentence', 'ComplexFormComponent'];
 // Comments have their own UI
-const NOT_DIFFED = ['CommentThread', 'UserComment'];
+const NOT_DIFFED = ['CommentThread', 'UserComment',
+  // Not shown in the app yet
+  'Variant'];
 
 describe('every model the backend can snapshot has a diff', () => {
   const models = readdirSync(generatedModels)
