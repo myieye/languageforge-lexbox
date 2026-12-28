@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using FluentValidation;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
@@ -36,8 +38,10 @@ public partial class FwDataMiniLcmApi(
     FwDataProject project,
     IMediaAdapter mediaAdapter,
     IOptions<FwDataBridgeConfig> config,
-    Action? onDispose = null) : IMiniLcmApi, IMiniLcmSaveApi
+    Action? onDispose = null) : IMiniLcmApi, IMiniLcmSaveApi, IRemembersMerges
 {
+    /// <summary>All windows of a project share its cache</summary>
+    private static readonly ConditionalWeakTable<LcmCache, ConcurrentDictionary<Guid, Guid>> MergesSinceOpened = [];
     private Action? _onDispose = onDispose;
     private FwDataBridgeConfig Config => config.Value;
     public const string AudioVisualFolder = "AudioVisual";
@@ -2193,6 +2197,16 @@ public partial class FwDataMiniLcmApi(
         foreach (var variantRef in variantRefs) DeleteIfEmpty(variantRef);
     }
 
+    public Guid? GetMergedInto(Guid entryId)
+    {
+        if (!MergesSinceOpened.TryGetValue(Cache, out var merges) || EntriesRepository.TryGetObject(entryId, out _)) return null;
+        while (merges.TryGetValue(entryId, out entryId))
+        {
+            if (EntriesRepository.TryGetObject(entryId, out _)) return entryId;
+        }
+        return null;
+    }
+
     public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
     {
         if (source.Id == target.Id) throw new ArgumentException("An entry can't be merged into itself", nameof(source));
@@ -2231,6 +2245,10 @@ public partial class FwDataMiniLcmApi(
             LexEntryMerge.ForgetEmptiedFields(Cache);
             throw;
         }
+        var merges = MergesSinceOpened.GetOrCreateValue(Cache);
+        // It exists, so an earlier merge of it doesn't count any more. That also keeps out loops
+        merges.TryRemove(target.Id, out _);
+        merges[source.Id] = target.Id;
         return Task.FromResult(FromLexEntry(lexTarget));
 
         // FieldWorks' merge has added the texts of the other one by now

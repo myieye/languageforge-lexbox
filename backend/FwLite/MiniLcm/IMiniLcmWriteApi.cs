@@ -371,6 +371,13 @@ public partial interface IMiniLcmWriteApi
     }
 }
 
+/// <summary>A project that doesn't store its merges, but knows those since it was opened</summary>
+public interface IRemembersMerges
+{
+    /// <returns>The entry that a missing one is part of now, also after several merges. Null when nothing is known, or that one is gone too</returns>
+    Guid? GetMergedInto(Guid entryId);
+}
+
 /// <summary>
 /// API for saving the project, really only used by FwData
 /// </summary>
