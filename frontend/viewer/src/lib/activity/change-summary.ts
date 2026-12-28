@@ -268,7 +268,6 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
 
   MoveSenseToEntryChange: () => [{kind: 'moveSense'}],
   // part of moving the sense
-  MoveComponentWithSenseChange: () => [],
   MoveExampleSentenceToSenseChange: () => [{kind: 'moveExample'}],
 
   AddEntryComponentChange: () => [{kind: 'componentLink', action: 'add'}],
