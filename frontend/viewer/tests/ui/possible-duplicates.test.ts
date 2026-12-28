@@ -143,6 +143,11 @@ test('"Not duplicates" and "Later" can be undone, are remembered, and change no 
   await expect(sets(page).getByRole('heading')).toHaveText(['zabemila / zabemilo', 'zakoba / zakóba']);
   await tab(page, 'Later').click();
   await expect(sets(page).getByRole('heading')).toHaveText(['zatali']);
+  // Undo puts it back here, not under "To check"
+  await set(page, 'zatali').getByRole('button', {name: 'Check again'}).click();
+  await expect(tab(page, 'Later')).toContainText('0');
+  await decided.getByRole('button', {name: 'Undo'}).click();
+  await expect(tab(page, 'Later')).toContainText('1');
   await tab(page, 'Not duplicates').click();
   await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba']);
   await expect(set(page, 'zakalumba').getByRole('button', {name: 'Merge...'})).toHaveCount(0);

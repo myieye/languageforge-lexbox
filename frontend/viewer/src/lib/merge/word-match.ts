@@ -31,7 +31,8 @@ export interface ComparableWord {
 
 // Marks that every script shares: accents, tone marks, Arabic short vowels. Search ignores all nonspacing marks, but
 // in Thai or Devanagari many of those are vowels, and without them whole families of words would look the same.
-const ACCENTS = /(?=\p{Script=Inherited})\p{Mn}/gu;
+// Nor the marks of voiced Japanese letters.
+const ACCENTS = /(?![\u3099\u309A])(?=\p{Script=Inherited})\p{Mn}/gu;
 
 function normalize(text: string): string {
   return text.normalize('NFC').trim().replace(/\s+/gu, ' ');

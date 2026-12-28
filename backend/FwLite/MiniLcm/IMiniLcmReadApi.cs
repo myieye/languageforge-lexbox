@@ -34,7 +34,7 @@ public interface IMiniLcmReadApi
     /// </summary>
     Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids);
     /// <summary>
-    /// A page of all entries in a fixed order that means nothing, for comparing every word with every other.
+    /// A page of all entries, sorted by id, for comparing every word with every other.
     /// </summary>
     Task<EntryOutline[]> GetEntryOutlines(int offset, int count);
     // a sense is an entity in its own right as it can be moved between entries

@@ -222,7 +222,7 @@ public abstract class BasicApiTestsBase : MiniLcmTestBase
         }
 
         paged.Should().BeEquivalentTo(all, options => options.WithStrictOrdering());
-        all.Select(e => e.Id).Should().OnlyHaveUniqueItems().And.HaveCount(await Api.CountEntries());
+        all.Select(e => e.Id).Should().OnlyHaveUniqueItems().And.BeInAscendingOrder().And.HaveCount(await Api.CountEntries());
         (await Api.GetEntryOutlines(all.Length, 3)).Should().BeEmpty();
     }
 

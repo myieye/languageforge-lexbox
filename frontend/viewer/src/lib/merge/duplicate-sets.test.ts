@@ -150,6 +150,7 @@ describe('scripts', () => {
     ['Thai vowels', 'กิน', 'กุน', undefined],
     ['Thai tone marks', 'ไก่', 'ไก้', undefined],
     ['Devanagari vowels', 'कुल', 'कूल', undefined],
+    ['Japanese voiced letters', 'かき', 'がき', undefined],
     ['other letters', 'ɓaŋ', 'baŋ', undefined],
   ])('%s', (_, a, b, kind) => {
     expect(match(word('1', a), word('2', b))).toBe(kind);

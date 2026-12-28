@@ -1,19 +1,20 @@
 import {flushSync} from 'svelte';
 import {describe, expect, it, vi} from 'vitest';
 import {MorphTypeKind, type IEntry, type IEntryOutline, type IWritingSystem} from '$lib/dotnet-types';
-import type {StoredList} from '$lib/storage/stored-list.svelte';
+import {StoredList} from '$lib/storage/stored-list.svelte';
 import {DuplicatesService} from './duplicates-service.svelte';
 
 const word = (id: string, form: string): IEntryOutline => ({id, lexemeForm: {v: form}, citationForm: {}, morphType: MorphTypeKind.Stem, senses: []});
 
-function setup(...words: IEntryOutline[]) {
+const noDecisions = {items: [], loaded: true} as unknown as StoredList;
+
+function setup(words: IEntryOutline[], decisions = noDecisions) {
   const stored = new Map(words.map(outline => [outline.id, outline]));
   const api = {
     countEntries: vi.fn(() => Promise.resolve(stored.size)),
     getEntryOutlines: vi.fn((offset: number, count: number) => Promise.resolve([...stored.values()].slice(offset, offset + count))),
     getEntriesByIds: vi.fn((ids: string[]) => Promise.resolve(ids.flatMap(id => stored.get(id) ?? []) as unknown as IEntry[])),
   };
-  const decisions = {items: [], loaded: true} as unknown as StoredList;
   const writingSystems = {
     vernacularNoAudio: [{wsId: 'v'} as IWritingSystem], analysisNoAudio: [{wsId: 'en'} as IWritingSystem], headword: (entry: Pick<IEntryOutline, 'lexemeForm'>, wsId = 'v') => entry.lexemeForm[wsId] ?? '',
   };
@@ -24,7 +25,7 @@ function setup(...words: IEntryOutline[]) {
 
 describe('the list of possible duplicates', () => {
   it('reads page by page and tells how far it is', async () => {
-    const {service, api, sets} = setup(...Array.from({length: 4500}, (_, i) => word(`${i}`.padStart(4, '0'), `w${i % 4499}`)));
+    const {service, api, sets} = setup(Array.from({length: 4500}, (_, i) => word(`${i}`.padStart(4, '0'), `w${i % 4499}`)));
     const progress: unknown[] = [];
     const read = api.getEntryOutlines.getMockImplementation()!;
     api.getEntryOutlines.mockImplementation((offset, count) => {
@@ -38,7 +39,7 @@ describe('the list of possible duplicates', () => {
   });
 
   it('reads only what changed when it opens again', async () => {
-    const {service, api, sets, stored} = setup(word('1', 'a'), word('2', 'a'), word('3', 'b'));
+    const {service, api, sets, stored} = setup([word('1', 'a'), word('2', 'a'), word('3', 'b')]);
     await service.open();
     service.close();
     stored.set('3', word('3', 'a'));
@@ -51,7 +52,7 @@ describe('the list of possible duplicates', () => {
   });
 
   it('notices a change that was never announced when the number of words differs', async () => {
-    const {service, sets, stored} = setup(word('1', 'a'), word('2', 'a'));
+    const {service, sets, stored} = setup([word('1', 'a'), word('2', 'a')]);
     await service.open();
     stored.delete('2');
     await service.open();
@@ -59,7 +60,7 @@ describe('the list of possible duplicates', () => {
   });
 
   it('knows about a merge that it was not told about yet', async () => {
-    const {service, sets, stored} = setup(word('1', 'a'), word('2', 'a'), word('3', 'a'));
+    const {service, sets, stored} = setup([word('1', 'a'), word('2', 'a'), word('3', 'a')]);
     await service.open();
     service.lastOpened = {set: service.sets![0], index: 0};
     stored.delete('1');
@@ -77,7 +78,7 @@ describe('the list of possible duplicates', () => {
   });
 
   it('does not miss a change that arrives while it reads', async () => {
-    const {service, api, sets, stored} = setup(word('1', 'a'), word('2', 'b'));
+    const {service, api, sets, stored} = setup([word('1', 'a'), word('2', 'b')]);
     const read = api.getEntryOutlines.getMockImplementation()!;
     api.getEntryOutlines.mockImplementationOnce(async (offset, count) => {
       const page = await read(offset, count);
@@ -90,7 +91,7 @@ describe('the list of possible duplicates', () => {
   });
 
   it('tries again after an error, with nothing forgotten', async () => {
-    const {service, api, sets, stored} = setup(word('1', 'a'), word('2', 'b'));
+    const {service, api, sets, stored} = setup([word('1', 'a'), word('2', 'b')]);
     api.getEntryOutlines.mockRejectedValueOnce(new Error('offline'));
     await expect(service.open()).rejects.toThrow('offline');
     expect(service.progress).toBeUndefined();
@@ -109,7 +110,7 @@ describe('the list of possible duplicates', () => {
 
   it('leaves the rest of a set where the user looks at it, also when nothing else speaks for it', async () => {
     const river = (id: string, form: string, gloss: string) => ({...word(id, form), senses: [{gloss: {en: gloss}}]}) as IEntryOutline;
-    const {service, sets, stored} = setup(river('1', 'a', 'river'), river('2', 'a', 'river'), river('3', 'a', 'arm'), river('4', 'b', 'x'), river('5', 'b', 'x'), river('6', 'c', 'x'));
+    const {service, sets, stored} = setup([river('1', 'a', 'river'), river('2', 'a', 'river'), river('3', 'a', 'arm'), river('4', 'b', 'x'), river('5', 'b', 'x'), river('6', 'c', 'x')]);
     await service.open();
     expect(sets()).toEqual(['1,2,3', '4,5']);
     service.lastOpened = {set: service.sets![0], index: 0};
@@ -123,7 +124,7 @@ describe('the list of possible duplicates', () => {
   });
 
   it('compares nothing again when the user cancels a merge', async () => {
-    const {service} = setup(word('1', 'a'), word('2', 'a'));
+    const {service} = setup([word('1', 'a'), word('2', 'a')]);
     await service.open();
     const {sets} = service;
     service.close();
@@ -134,7 +135,7 @@ describe('the list of possible duplicates', () => {
   });
 
   it('never brings back a merged word, when it was still comparing as the user came back', async () => {
-    const {service, api, stored} = setup(...Array.from({length: 6000}, (_, i) => word(`${i}`, `w${i % 3000}`)));
+    const {service, api, stored} = setup(Array.from({length: 6000}, (_, i) => word(`${i}`, `w${i % 3000}`)));
     await service.open();
     const has = (id: string) => service.sets!.some(set => set.ids.includes(id));
     stored.set('8', word('8', 'w1'));
@@ -154,8 +155,27 @@ describe('the list of possible duplicates', () => {
     expect(broughtBack || has('7')).toBe(false);
   });
 
+  it('keeps one decision about a set, the last one', async () => {
+    const values = new Map<string, string>();
+    const decisions = new StoredList('decisions', {
+      get: key => Promise.resolve(values.get(key)),
+      set: (key, value) => Promise.resolve(void values.set(key, value)),
+      remove: key => Promise.resolve(void values.delete(key)),
+    });
+    const {service} = setup([word('1', 'a'), word('2', 'a'), word('3', 'b'), word('4', 'b')], decisions);
+    await service.open();
+    const [set, other] = service.sets!;
+    await service.decide(other, 'later');
+    for (const status of ['later', 'different', 'later', 'different', 'check'] as const) {
+      await service.decide(set, status);
+      expect(service.statusOf(set)).toBe(status);
+      expect(service.statusOf(other)).toBe('later');
+      expect(decisions.items).toHaveLength(status === 'check' ? 1 : 2);
+    }
+  });
+
   it('compares again when the writing systems change', async () => {
-    const {service, sets, writingSystems} = setup(word('1', 'a'), word('2', 'a'));
+    const {service, sets, writingSystems} = setup([word('1', 'a'), word('2', 'a')]);
     await service.open();
     writingSystems.vernacularNoAudio = [{wsId: 'other'} as IWritingSystem];
     await service.compareAgain();
