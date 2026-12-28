@@ -99,6 +99,21 @@ public class MediaDownloadTests : IAsyncLifetime
         (await reader.ReadToEndAsync()).Should().Be("from nearby");
     }
 
+    [Fact]
+    public async Task AFileThatANearbyDeviceSendsWhileAllAreDownloaded_DoesNotStopTheOthers()
+    {
+        var sentNearby = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateRemoteResourceChange<LcmFileMetadata>(sentNearby, sentNearby.ToString()));
+        _server.Content = new StringContent("from Lexbox");
+        _server.BeforeDownload = async () => await MediaService.AddLocalCopy(sentNearby, new MemoryStream("from nearby"u8.ToArray()), "photo.jpg");
+
+        await MediaService.DownloadResources([sentNearby]);
+
+        var file = await MediaService.GetFileStream(sentNearby, downloadIfMissing: false);
+        using var reader = new StreamReader(file.Stream!);
+        (await reader.ReadToEndAsync()).Should().Be("from nearby");
+    }
+
     private class FailsAfterFirstRead(string firstRead) : Stream
     {
         private readonly byte[] _firstRead = Encoding.UTF8.GetBytes(firstRead);

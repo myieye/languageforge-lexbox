@@ -93,22 +93,17 @@ public class LcmMediaService(
             }
             catch
             {
-                // another device may have sent the file in the meantime
-                localResource = await resourceService.GetLocalResource(fileId);
-                if (localResource is null)
+                // Did the download fail because we're offline or logged out? Return an explicit result
+                // so that the frontend can display some appropriate UI. If we're online and yet the download
+                // failed, then that's a real error that should be rethrown.
+                switch (await httpClientProvider.ConnectionStatus())
                 {
-                    // Did the download fail because we're offline or logged out? Return an explicit result
-                    // so that the frontend can display some appropriate UI. If we're online and yet the download
-                    // failed, then that's a real error that should be rethrown.
-                    switch (await httpClientProvider.ConnectionStatus())
-                    {
-                        case ConnectionStatus.Offline:
-                            return new ReadFileResponse(ReadFileResult.Offline);
-                        case ConnectionStatus.NotLoggedIn:
-                            return new ReadFileResponse(ReadFileResult.NotLoggedIn);
-                        default:
-                            throw;
-                    }
+                    case ConnectionStatus.Offline:
+                        return new ReadFileResponse(ReadFileResult.Offline);
+                    case ConnectionStatus.NotLoggedIn:
+                        return new ReadFileResponse(ReadFileResult.NotLoggedIn);
+                    default:
+                        throw;
                 }
             }
         }
@@ -133,7 +128,7 @@ public class LcmMediaService(
         {
             // Check again if we have it locally in case another thread committed it before we started.
             var resource = await resourceService.GetLocalResource(fileId)
-                        ?? await resourceService.DownloadResource(fileId, this);
+                        ?? await DownloadUnlessItArrives(fileId);
             tcs.SetResult(resource);
             return resource;
         }
@@ -148,6 +143,20 @@ public class LcmMediaService(
             // so that a new download can be attempted later by a different thread. That way if the local
             // file is ever deleted (say, by being replaced with a different picture) a new download can start.
             DownloadTasks.TryRemove(fileId, out _);
+        }
+    }
+
+    /// <summary>Another device nearby may send the file during its download; then the download can't be recorded.</summary>
+    private async Task<LocalResource> DownloadUnlessItArrives(Guid fileId)
+    {
+        try
+        {
+            return await resourceService.DownloadResource(fileId, this);
+        }
+        catch
+        {
+            if (await resourceService.GetLocalResource(fileId) is { } arrived) return arrived;
+            throw;
         }
     }
 
@@ -423,7 +432,7 @@ public class LcmMediaService(
             MaxDegreeOfParallelism = 3
         }, async (resourceId, cancellationToken) =>
         {
-            await resourceService.DownloadResource(resourceId, this);
+            await GetOrStartDownload(resourceId);
         });
     }
 
