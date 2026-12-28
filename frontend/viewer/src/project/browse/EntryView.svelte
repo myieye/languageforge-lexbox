@@ -2,7 +2,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
-  import {SvelteSet} from 'svelte/reactivity';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -101,9 +101,9 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId || undoingMergeOf.has(id)) return;
+    if (id !== entryId || undoingMergeOf.get(id) === 'saving') return;
     void miniLcmApi.getEntry(id).then(async refreshed => {
-      if (id !== entryId || undoingMergeOf.has(id)) return; // both may have changed mid-fetch
+      if (id !== entryId || undoingMergeOf.get(id) === 'saving') return; // both may have changed mid-fetch
       if (!refreshed) return onGone(id);
       // Someone else undid the merge
       const typed = takeUnsavedEdit();
@@ -138,22 +138,23 @@
   }
 
   // The word is back before all of the text is. Typed in then, that text would be replaced.
-  const undoingMergeOf = new SvelteSet<string>();
+  const undoingMergeOf = new SvelteMap<string, 'saving' | 'loading'>();
   async function undoMerge() {
     const id = entryId;
     const typed = takeUnsavedEdit();
-    undoingMergeOf.add(id);
+    undoingMergeOf.set(id, 'saving');
     try {
       await mergeUndo.undo(id);
       if (typed) await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));
+      undoingMergeOf.set(id, 'loading');
+      const restored = await miniLcmApi.getEntry(id);
+      if (id === entryId) setEntry(restored);
     } catch (e) {
       unsavedEdit = !!typed;
       throw e;
     } finally {
       undoingMergeOf.delete(id);
     }
-    const restored = await miniLcmApi.getEntry(id);
-    if (id === entryId) setEntry(restored);
   }
 
   async function restore() {
