@@ -12,19 +12,20 @@ namespace LcmCrdt.Tests.Changes;
 /// so replaying them must keep every link that was live there.
 /// </summary>
 /// <remarks>
-/// Set <c>OLD_LINK_HISTORY_SEEDS</c> to <c>first-last</c> for a long run. One of the first 328 histories loses a link, the last one: somebody
-/// added a second link to a sense that had moved, the sense moved back, and meanwhile a link was refused for closing a loop with
-/// the first one only. A replay has one link there, so it accepts that one, and then refuses the link that the sync adds.
+/// Set <c>OLD_LINK_HISTORY_SEEDS</c> to <c>first-last</c> for a long run. Three of the first 420 histories differ: 188, 328 and 395 bring back a link
+/// that was refused, and in 328 another one is lost for it. It takes a second link to a sense that has moved, and then a link that was only refused
+/// for closing a loop with one of the two. A replay has one link there.
 /// </remarks>
 public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFixture>
 {
     private const int OldVersion = LcmCrdtKernel.LinksModelVersion - 1;
 
     [Fact]
-    public async Task NoLiveLinkIsLost()
+    public async Task NoLiveLinkIsLostAndNoDeadOneComesBack()
     {
         var seeds = (Environment.GetEnvironmentVariable("OLD_LINK_HISTORY_SEEDS") ?? "1-60").Split('-').Select(int.Parse).ToArray();
         var live = 0;
+        var differences = new List<string>();
         for (var seed = seeds[0]; seed <= seeds[^1]; seed++)
         {
             var random = new Random(seed);
@@ -36,9 +37,12 @@ public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
             var links = (await fixture.Api.GetEntriesByIds(oldApp.Entries)).SelectMany(e => e.Components)
                 .Select(c => (c.ComplexFormEntryId, c.ComponentSenseId ?? c.ComponentEntryId)).ToArray();
             links.Should().OnlyHaveUniqueItems();
-            oldApp.LiveLinks.Except(links).Should().BeEmpty($"the old app shows them, seed {seed}");
+            if (oldApp.LiveLinks.Except(links).Any()) differences.Add($"{seed} loses a link");
+            // It would be added to FieldWorks
+            if (links.Except(oldApp.LiveLinks).Any()) differences.Add($"{seed} brings back a link");
             live += oldApp.LiveLinks.Length;
         }
+        differences.Should().BeEmpty();
         live.Should().BeGreaterThan(seeds[^1] - seeds[0], "otherwise nothing was tested");
     }
 
@@ -58,6 +62,24 @@ public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
 
         (await fixture.Api.GetEntry(a))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(c);
         (await fixture.Api.GetEntry(c))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(a);
+    }
+
+    /// <summary>The old app dropped it. Now it has nothing to do with the entry it names, but it must not come alive and go to FieldWorks</summary>
+    [Fact]
+    public async Task ALinkThatNamesADeletedEntry_StaysDeadWhenItsSenseLivesElsewhere()
+    {
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid(), sense = Guid.NewGuid();
+        await Receive(
+        [
+            OldApp.CreateEntry(a), OldApp.CreateEntry(b), OldApp.CreateEntry(c),
+            new CreateSenseChange(new Sense { Id = sense }, b),
+            new MoveSenseToEntryChange(sense, c, 1),
+            new DeleteChange<Entry>(b),
+            new AddEntryComponentChange(Guid.NewGuid(), 1, a, b, sense),
+        ]);
+
+        (await fixture.Api.GetEntry(a))!.Components.Should().BeEmpty();
+        (await fixture.Api.GetEntry(c))!.Senses.Should().ContainSingle();
     }
 
     private async Task Receive(IEnumerable<IChange> history)

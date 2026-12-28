@@ -829,7 +829,9 @@ public class FwDataMiniLcmApi(
                 Components = [.. ToComplexFormComponents(entry)],
                 ComplexForms = [
                     ..entry.ComplexFormEntries.Select(complexEntry => ToEntryReference(entry, complexEntry)),
-                    ..entry.AllSenses.SelectMany(sense => sense.ComplexFormEntries.Select(complexEntry => ToSenseReference(sense, complexEntry)))
+                    ..entry.AllSenses.SelectMany(sense => sense.ComplexFormEntries
+                        .Where(complexEntry => complexEntry != entry)
+                        .Select(complexEntry => ToSenseReference(sense, complexEntry)))
                 ],
                 VariantOf = ToVariantOf(entry),
                 Variants = ToVariants(entry),
@@ -853,10 +855,15 @@ public class FwDataMiniLcmApi(
             .DistinctBy(c => c.Id)
             .ToList();
     }
+    /// <summary>
+    /// Without components that are senses of the complex form itself, like the variants: liblcm refuses to add those, but keeps them when the
+    /// sense moves there. The CRDT refuses them too, and a sync would delete what the CRDT doesn't hold.
+    /// </summary>
     private IEnumerable<ComplexFormComponent> ToComplexFormComponents(ILexEntry entry)
     {
-        return entry.ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS,
-            (_, o) => o switch
+        return entry.ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS)
+            .Where(o => (o as ILexSense)?.Entry != entry)
+            .Select(o => o switch
             {
                 ILexEntry component => ToEntryReference(component, entry),
                 ILexSense s => ToSenseReference(s, entry),
