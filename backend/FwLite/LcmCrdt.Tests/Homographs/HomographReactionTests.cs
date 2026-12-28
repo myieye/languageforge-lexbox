@@ -245,30 +245,28 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
         await ShouldBe("b3 c1 d2 e4");
     }
 
-    /// <summary>FieldWorks added words while somebody added others here</summary>
-    [Fact]
-    public async Task WordsOfFieldWorksKeepTheirNumbers_OthersMove()
-    {
-        await Write(Create("a"));
-        await Write(Create("lite1"));
-        await Write(Create("lite2"));
-        await ShouldBe("a1 lite12 lite23");
-        await Write(Create("fw3"), Number("fw3", 3));
-        await Write(Create("fw2"), Number("fw2", 2));
-        await Write(Number("a", 1));
-        await ShouldBe("a1 fw22 fw33 lite15 lite24");
-    }
-
     [Fact]
     public async Task ANumberThatComesWithANewHeadwordIsKept()
     {
-        await Write(Create("a"), Create("b"), Create("c", "y"));
+        await Write(Create("a"), Create("b", "y"), Create("c", "y"));
         await Write(Patch("c", p =>
         {
             p.Replace(e => e.LexemeForm["en"], Form("x"));
-            p.Replace(e => e.HomographNumber, 1);
+            p.Replace(e => e.HomographNumber, 5);
         }));
-        await ShouldBe("a3 b2 c1");
+        await ShouldBe("a0 b0 c5");
+        await Write(Create("d"));
+        await ShouldBe("a1 b0 c3 d2");
+    }
+
+    /// <summary>FieldWorks can have the same number twice where the CRDT sees one group. If one of them had to give way, the sync would never settle</summary>
+    [Fact]
+    public async Task WrittenNumbersDontPushOthersAway()
+    {
+        await Write(Create("a"), Create("b"), Create("c"), Create("d"));
+        await Write(Number("c", 1));
+        await Write(Number("d", 2));
+        await ShouldBe("a1 b2 c1 d2");
     }
 
     /// <summary>FieldWorks can number by another writing system, or have wrong numbers. Changing them here would only bring them back at every sync</summary>

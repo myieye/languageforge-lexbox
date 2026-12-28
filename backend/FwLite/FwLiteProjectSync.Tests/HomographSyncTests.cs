@@ -191,6 +191,13 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
 
             await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id);
             (await NumberInCrdt(b.Id)).Should().Be(0);
+
+            // Two groups in FieldWorks are one here, so the same numbers are there twice
+            snapshot = await fixture.RegenerateAndGetSnapshot();
+            var d = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "run" }, { "fr", "couler" } } });
+            fixture.FwDataApi.Cache.ServiceLocator.GetInstance<ILexEntryRepository>().ResetHomographs(null);
+            await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id, d.Id);
+            new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id), await NumberInCrdt(d.Id) }.Order().Should().Equal(1, 1, 2, 2);
         }
         finally
         {

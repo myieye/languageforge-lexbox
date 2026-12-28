@@ -11,8 +11,8 @@ namespace LcmCrdt.Changes.Dynamic;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item><b>FieldWorks users can choose the order,</b> so a number that somebody wrote is kept. Only the entry that has the same one moves,
-/// to where the first one was. That way a new order arrives right, whatever order the sync writes its numbers in.</item>
+/// <item><b>FieldWorks users can choose the order,</b> so a number that somebody wrote is taken as it is, and later renumbering keeps that order.
+/// Only the sync writes numbers, for all homographs at once.</item>
 /// <item><b>What was authored before <see cref="LcmCrdtKernel.HomographsModelVersion"/> replays as it did,</b>
 /// or the upgrade would change numbers that both sides agreed on.</item>
 /// <item><b>Another default vernacular writing system</b> changes no numbers, as in LibLCM. FieldWorks asks its user, and the answer arrives as written numbers.</item>
@@ -27,37 +27,17 @@ public static class HomographReactions
 
     private static async ValueTask EntryChanged(Entry? before, Entry after, IChangeContext context)
     {
-        if (context.AuthoredModelVersion() < LcmCrdtKernel.HomographsModelVersion) return;
-        var was = before is { DeletedAt: null } ? before : null;
+        // A new one emits its change itself, unless it has a number: see CreateEntryChange
+        if (before is null || context.AuthoredModelVersion() < LcmCrdtKernel.HomographsModelVersion) return;
         var isLive = after.DeletedAt is null;
-        var isWritten = after.HomographNumber != before?.HomographNumber && !context.IsDynamic();
-
-        if (was is null)
+        if (before.DeletedAt is not null)
         {
-            // A new one emits this itself, unless it has a number: see CreateEntryChange
-            if (isLive && before is not null) context.Emit(new NumberHomographChange(after.Id, after.HomographNumber));
+            if (isLive) context.Emit(new NumberHomographChange(after.Id, after.HomographNumber));
             return;
         }
 
-        if (isLive && !isWritten && HomographGroup.HasSameForms(was, after)) return;
-        var hasMoved = !isLive || !await HomographGroup.IsSame(was, after, context);
-        if (hasMoved) HomographGroup.EmitInOrder(await HomographGroup.GetOthers(was, context), context);
-        if (!isLive) return;
-        if (isWritten) await KeepWrittenNumber(after, context);
-        else if (hasMoved) context.Emit(new NumberHomographChange(after.Id));
-    }
-
-    private static async ValueTask KeepWrittenNumber(Entry entry, IChangeContext context)
-    {
-        if (entry.HomographNumber == 0) return;
-        var others = await HomographGroup.GetOthers(entry, context);
-        var taken = others.Select(o => o.HomographNumber).Append(entry.HomographNumber).ToHashSet();
-        foreach (var other in others.Where(o => o.HomographNumber == entry.HomographNumber))
-        {
-            // Where the first one was, if there was no gap before
-            var free = HomographGroup.FirstFree(taken);
-            taken.Add(free);
-            context.Emit(new SetHomographNumberChange(other.Id, free));
-        }
+        if (isLive && (HomographGroup.HasSameForms(before, after) || await HomographGroup.IsSame(before, after, context))) return;
+        HomographGroup.EmitInOrder(await HomographGroup.GetOthers(before, context), context);
+        if (isLive && before.HomographNumber == after.HomographNumber) context.Emit(new NumberHomographChange(after.Id));
     }
 }
