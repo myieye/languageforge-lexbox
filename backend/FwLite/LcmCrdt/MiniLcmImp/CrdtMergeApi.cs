@@ -26,7 +26,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         }
 
         await harmonyChangeWriter.AddCommit([
-            EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key))),
+            EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)),
+                await MergedInto([source.Id, .. combinedSenses?.Keys ?? []])),
             .. EntryMerge.ChosenValues(source, target, result, combinedSenses)
         ]);
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
@@ -43,8 +44,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var entries = await repo.GetEntriesByIds([sourceId, targetId]);
         if (entries.Length != 2) return false;
         var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
-        var merge = EntryMerge.MergeEntries(sourceId, targetId,
-            combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)));
+        var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)).ToArray();
+        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await MergedInto([sourceId, .. combined.Select(c => c.Key)]));
         await harmonyChangeWriter.AddChange(merge);
         if (await repo.GetEntry(sourceId) is null) return true;
         // A link of it would close a loop. FieldWorks merges them all the same, without that link
@@ -60,8 +61,19 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         if (senseId == intoId || await repo.GetSense(senseId) is null || await repo.GetSense(intoId) is null) return false;
-        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId));
+        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await MergedInto([senseId])));
         return true;
+    }
+
+    /// <summary>What is merged into these entries and senses now, for <see cref="MergeChange{T}.Included"/></summary>
+    private async Task<Guid[]> MergedInto(IEnumerable<Guid> ids)
+    {
+        List<Guid> merged = [];
+        foreach (var id in ids)
+        {
+            if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } here }) merged.AddRange(here);
+        }
+        return [.. merged];
     }
 
     /// <summary>Where each of these entries and senses that was merged is now. That can be deleted too.</summary>

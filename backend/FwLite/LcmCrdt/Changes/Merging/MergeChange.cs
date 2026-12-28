@@ -15,10 +15,13 @@ namespace LcmCrdt.Changes.Merging;
 /// </summary>
 /// <remarks>
 /// Does nothing at all when the other one is gone. Also when that was merged itself, because the texts chosen for the result were written to it.
-/// Nor when links through other entries would then make a loop. In both cases the two stay as they are and can be merged again.
+/// Nor when links through other entries would then make a loop. Nor when something was merged into it that the author didn't know,
+/// because the texts that somebody chose for it then have what the author's texts for the result lack.
+/// In all these cases the two stay as they are and can be merged again.
 /// </remarks>
 /// <param name="combinedSenses">only for entries: senses of the two that become part of another sense of the two, when the entries are merged</param>
-public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combinedSenses = null) : EditChange<T>(entityId), IPolyType
+/// <param name="included">what was merged into it, and into the senses it combines, as far as the author knew</param>
+public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combinedSenses = null, Guid[]? included = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
 {
     public static string TypeName => "Merge:" + typeof(T).Name;
@@ -26,6 +29,8 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
     public Guid IntoId { get; } = intoId;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CombinedSense[]? CombinedSenses { get; } = combinedSenses is { Length: > 0 } ? combinedSenses : null;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? Included { get; } = included is { Length: > 0 } ? included : null;
 
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
@@ -34,6 +39,7 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
         if (await context.FollowMerges(EntityId) == await context.FollowMerges(IntoId)) await CombineSenses(context);
         if (entity.DeletedAt is not null) return;
         if (await context.GetSnapshot(IntoId) is not { EntityIsDeleted: false, Entity.DbObject: T }) return;
+        if (entity.MergedHere?.Except(Included ?? []).Any() is true) return;
         if (await context.AreLinkedThroughOthers(EntityId, IntoId)) return;
 
         // First, so that they are part of others already when the rest moves
@@ -53,7 +59,7 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
         foreach (var (senseId, senseIntoId) in CombinedSenses ?? [])
         {
             var comingFirst = coming.GetValueOrDefault(senseIntoId);
-            context.Emit(new MergeChange<Sense>(senseId, senseIntoId) { _comingFirst = comingFirst });
+            context.Emit(new MergeChange<Sense>(senseId, senseIntoId, included: Included) { _comingFirst = comingFirst });
             coming[senseIntoId] = comingFirst + await context.GetObjectsReferencing(senseId).OfType<ExampleSentence>().CountAsync();
         }
     }
