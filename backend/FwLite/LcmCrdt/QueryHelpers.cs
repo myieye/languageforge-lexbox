@@ -10,6 +10,8 @@ public static class QueryHelpers
         entry.Senses.ApplySortOrder();
         entry.Components.ApplySortOrder();
         entry.SortComplexForms(headwordComparer);
+        entry.VariantOf.Sort(Variant.VariantOfOrder);
+        entry.Variants.Sort(Variant.VariantsOrder);
         foreach (var sense in entry.Senses)
         {
             sense.Finalize();

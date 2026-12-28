@@ -5,6 +5,7 @@ using LcmCrdt;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
+using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Validators;
 
@@ -87,8 +88,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             fwdataApi = new RecordingMiniLcmApi(new WriteIgnoringMiniLcmApi(fwdataApi));
         }
 
+        var repairedLinks = 0;
         if (projectSnapshot is not null)
         {
+            // Otherwise a link would go when the sense's old entry is deleted, in FieldWorks too
+            repairedLinks = await crdt.MoveLinksToTheirSensesEntry();
+
             // Repair any missing translation IDs before doing the full sync, so the sync doesn't have to deal with them
             await CrdtRepairs.SyncMissingTranslationIds(projectSnapshot.Entries, fwdata, crdt);
 
@@ -105,6 +110,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
             : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+        syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + repairedLinks };
 
         if (!dryRun)
         {
@@ -124,6 +130,15 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
+    /// <remarks>
+    /// The order matters:
+    /// <list type="bullet">
+    /// <item>Per collection, FieldWorks's changes go to the CRDT first. The CRDT is read again after that, or the second diff would undo them.</item>
+    /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
+    /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
+    /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
+    /// </list>
+    /// </remarks>
     private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
@@ -146,15 +161,70 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await ComplexFormTypeSync.Sync(projectSnapshot.ComplexFormTypes, currentFwDataComplexFormTypes, crdtApi);
         fwdataChanges += await ComplexFormTypeSync.Sync(currentFwDataComplexFormTypes, await crdtApi.GetComplexFormTypes().ToArrayAsync(), fwdataApi);
 
+        var currentFwDataVariantTypes = await fwdataApi.GetVariantTypes().ToArrayAsync();
+        crdtChanges += await VariantTypeSync.Sync(
+            WithTypesAddedOnBothSides(projectSnapshot.VariantTypes, currentFwDataVariantTypes, await crdtApi.GetVariantTypes().ToArrayAsync()),
+            currentFwDataVariantTypes, crdtApi);
+        var currentCrdtVariantTypes = await crdtApi.GetVariantTypes().ToArrayAsync();
+        fwdataChanges += await VariantTypeSync.Sync(currentFwDataVariantTypes, currentCrdtVariantTypes, fwdataApi);
+
         var currentFwDataMorphTypes = await fwdataApi.GetMorphTypes().ToArrayAsync();
         crdtChanges += await MorphTypeSync.Sync(projectSnapshot.MorphTypes, currentFwDataMorphTypes, crdtApi);
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
-        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        var snapshotEntries = await WithVariantsAddedOnBothSides(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
+        // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
+        var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
+        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(snapshotEntries, knownVariantTypes), currentFwDataEntries, crdtApi);
+        // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
+        var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
+        fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(currentFwDataEntries, crdtVariantTypes),
+            WithoutOtherVariantTypes(await crdtApi.GetAllEntries().ToArrayAsync(), crdtVariantTypes), fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
+    }
+
+    /// <summary>
+    /// When both sides added the same link since the last sync, the CRDT keeps its own, and its values would overwrite FieldWorks's.
+    /// So this takes the CRDT's as the last synced link, but only what FieldWorks has too: the first diff then brings FieldWorks's
+    /// values to the CRDT, and the second one what only the CRDT has to FieldWorks.
+    /// The CRDT also keeps its own when it was added offline before the synced one: then it has another id than in the snapshot.
+    /// </summary>
+    private static async Task<Entry[]> WithVariantsAddedOnBothSides(Entry[] snapshot, Entry[] fwData, IMiniLcmApi crdtApi)
+    {
+        var fwDataEntries = fwData.Where(e => e.VariantOf.Count > 0).ToDictionary(e => e.Id);
+        if (fwDataEntries.Count == 0) return snapshot;
+        var crdtLinks = (await crdtApi.GetEntriesByIds(fwDataEntries.Keys)).SelectMany(e => e.VariantOf).ToDictionary(v => v.Ends());
+        return [.. snapshot.Select(entry =>
+        {
+            if (!fwDataEntries.TryGetValue(entry.Id, out var fwDataEntry)) return entry;
+            var links = entry.VariantOf.ToDictionary(v => v.Ends());
+            foreach (var fwDataLink in fwDataEntry.VariantOf)
+            {
+                if (!crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink)) continue;
+                if (links.TryGetValue(fwDataLink.Ends(), out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;
+                links[fwDataLink.Ends()] = VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);
+            }
+            return entry with { VariantOf = [.. links.Values] };
+        })];
+    }
+
+    private static VariantType[] WithTypesAddedOnBothSides(VariantType[] snapshot, VariantType[] fwData, VariantType[] crdt)
+    {
+        var added = from fwDataType in fwData.ExceptBy(snapshot.Select(t => t.Id), t => t.Id)
+                    join crdtType in crdt on fwDataType.Id equals crdtType.Id
+                    select crdtType with { Name = new(crdtType.Name.Values.Where(n => fwDataType.Name.Values.ContainsKey(n.Key)).ToDictionary()) };
+        return [.. snapshot, .. added];
+    }
+
+    private static Entry[] WithoutOtherVariantTypes(Entry[] entries, HashSet<Guid> types)
+    {
+        return [.. entries.Select(e => e.VariantOf.Concat(e.Variants).All(v => v.Types.All(t => types.Contains(t.Id)))
+            ? e
+            : e with { VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variants.Select(Filtered)] })];
+
+        Variant Filtered(Variant variant) => variant with { Types = [.. variant.Types.Where(t => types.Contains(t.Id))] };
     }
 
     private void LogRecordedRun(IMiniLcmApi api, string type)

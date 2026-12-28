@@ -5,7 +5,9 @@ using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Tests.AutoFakerHelpers;
 using SIL.Harmony.Core;
+using SIL.Harmony.Db;
 using Soenneker.Utils.AutoBogus;
+using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests;
 
@@ -120,6 +122,22 @@ public abstract class HistoryServiceActivityTestsBase : IAsyncLifetime, IAsyncDi
         {
             ["en"] = partOfSpeechName
         }), metadata);
+    }
+
+    protected static JsonPatchChange<Entry> RenameChange(Guid entryId, string headword)
+    {
+        var rename = new JsonPatchDocument<Entry>();
+        rename.Replace(e => e.LexemeForm["en"], headword);
+        return new JsonPatchChange<Entry>(entryId, rename);
+    }
+
+    /// <summary>the commits that changed the entity, oldest first</summary>
+    protected IQueryable<Commit> CommitsOf(Guid entityId)
+    {
+        ICrdtDbContext db = Fixture.DbContext;
+        return db.Commits.AsNoTracking()
+            .Where(c => c.ChangeEntities.Any(ce => ce.EntityId == entityId))
+            .DefaultOrder();
     }
 
     protected async Task SetSyncDate(Guid commitId, DateTimeOffset syncDate)

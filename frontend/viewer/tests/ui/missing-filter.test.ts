@@ -35,6 +35,8 @@ test.describe('Missing filter', () => {
         components: [],
         complexForms: [],
         complexFormTypes: [],
+        variantOf: [],
+        variants: [],
         publishIn: [],
         homographNumber: 0,
       }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});

@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using LcmCrdt.Data;
 using LcmCrdt.FullTextSearch;
+using LinqToDB.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Db;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,9 @@ public class LcmCrdtDbContext(
         .OrderBy(ws => ws.Order).ThenBy(ws => ws.Id);
     public IQueryable<Entry> Entries => Set<Entry>().AsNoTracking();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => Set<ComplexFormComponent>().AsNoTracking();
+    /// <summary>EF Core would read <see cref="Variant.MainEntryId"/> as empty when the link is to a sense</summary>
+    public IQueryable<Variant> Variants => Set<Variant>().AsNoTracking().ToLinqToDB();
+    public IQueryable<VariantType> VariantTypes => Set<VariantType>().AsNoTracking();
     public IQueryable<ComplexFormType> ComplexFormTypes => Set<ComplexFormType>().AsNoTracking();
     public IQueryable<MorphType> MorphTypes => Set<MorphType>().AsNoTracking();
     public IQueryable<Sense> Senses => Set<Sense>().AsNoTracking();

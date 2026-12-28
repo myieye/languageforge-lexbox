@@ -258,6 +258,35 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var createcomponentEntryChange = new CreateEntryChange(componentEntry);
         yield return new ChangeWithDependencies(createcomponentEntryChange);
 
+        var variantType = new VariantType { Id = Guid.NewGuid(), Name = new() { { "en", "test variant type" } } };
+        var createVariantTypeChange = new CreateVariantTypeChange(variantType.Id, variantType.Name);
+        yield return new ChangeWithDependencies(createVariantTypeChange);
+
+        var variantType2 = new VariantType { Id = Guid.NewGuid(), Name = new() { { "en", "test variant type 2" } } };
+        var createVariantType2Change = new CreateVariantTypeChange(variantType2.Id, variantType2.Name);
+        yield return new ChangeWithDependencies(createVariantType2Change);
+
+        var variantEntry = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "test variant" } } };
+        var createVariantEntryChange = new CreateEntryChange(variantEntry);
+        yield return new ChangeWithDependencies(createVariantEntryChange);
+
+        var variant = Variant.FromEntries(variantEntry, entry, sense.Id) with
+        {
+            Types = [variantType.ToRef()],
+            HideMinorEntry = true,
+            Comment = new() { { "en", new RichString("test comment") } }
+        };
+        var addVariantChange = new AddVariantChange(variant);
+        yield return new ChangeWithDependencies(addVariantChange, [createVariantEntryChange, createEntryChange, createSenseChange, createVariantTypeChange]);
+
+        var addVariantTypeChange = new AddVariantTypeChange(variant.Id, variantType2.Id);
+        yield return new ChangeWithDependencies(addVariantTypeChange, [createVariantType2Change, addVariantChange]);
+
+        var removeVariantTypeChange = new RemoveVariantTypeChange(variant.Id, variantType2.Id);
+        yield return new ChangeWithDependencies(removeVariantTypeChange, [addVariantTypeChange]);
+
+        yield return new ChangeWithDependencies(new MoveComponentWithSenseChange(complexFormComponent.Id), [createComplexFormComponentChange, setSenseEntryChange]);
+
         var setSenseOrderChange = new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 10);
         yield return new ChangeWithDependencies(setSenseOrderChange, [createSenseChange]);
 
