@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using LcmCrdt;
@@ -60,6 +61,21 @@ internal sealed class LocalSyncHttpServer : IDisposable
             await host.AddRange(ProjectIdFrom(ctx), Deserialize<Commit[]>(ctx, _harmonyJson));
             await ctx.Response.Send();
         })));
+        routes.Parameter.Add(WatsonMethod.GET, LocalSyncProtocol.MediaPath + "/{id}", Guarded(ctx => Media(ctx, async host =>
+            await SendJson(ctx, await host.FileLengths(ProjectIdFrom(ctx)), ProtocolJson)), LogLevel.Debug));
+        routes.Parameter.Add(WatsonMethod.GET, LocalSyncProtocol.MediaPath + "/{id}/{resourceId}", Guarded(ctx => Media(ctx, async host =>
+            await SendOrNotFound(ctx, await host.Describe(ProjectIdFrom(ctx), ResourceIdFrom(ctx)))), LogLevel.Debug));
+        routes.Parameter.Add(WatsonMethod.GET, LocalSyncProtocol.MediaPath + "/{id}/{resourceId}/piece", Guarded(ctx => Media(ctx, async host =>
+        {
+            var piece = await host.ReadPiece(ProjectIdFrom(ctx), ResourceIdFrom(ctx), LongFrom(ctx, "offset"));
+            if (piece is null) await NotFound(ctx);
+            else await ctx.Response.Send(piece);
+        }), LogLevel.Debug));
+        routes.Parameter.Add(WatsonMethod.PUT, LocalSyncProtocol.MediaPath + "/{id}/{resourceId}", Guarded(ctx => Media(ctx, async host =>
+        {
+            var file = new MediaFileInfo(ctx.Request.RetrieveQueryValue("name") ?? "", LongFrom(ctx, "length"), ctx.Request.RetrieveQueryValue("sha256") ?? "");
+            await SendOrNotFound(ctx, await host.Receive(ProjectIdFrom(ctx), ResourceIdFrom(ctx), file, LongFrom(ctx, "offset"), await ReadPiece(ctx)));
+        }), LogLevel.Debug));
     }
 
     public void Start() => _server.Start();
@@ -119,28 +135,63 @@ internal sealed class LocalSyncHttpServer : IDisposable
         var token = Token(ctx);
         if (token is null || !_session.IsAuthorized(token))
         {
-            ctx.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
-            await ctx.Response.Send();
+            await SendStatus(ctx, HttpStatusCode.Unauthorized);
             return;
         }
         await handle(token);
     }
 
-    /// <summary>Runs a Harmony sync route for an approved joiner, in a scope for the hosted project.</summary>
-    private async Task Sync(HttpContextBase ctx, Func<LocalSyncHost, Task> handle) => await Authorized(ctx, async token =>
+    /// <summary>Runs a Harmony sync route for an approved joiner.</summary>
+    private Task Sync(HttpContextBase ctx, Func<LocalSyncHost, Task> handle) => Authorized(ctx, token =>
+        ForHostedProject<LocalSyncHost>(ctx, async host =>
+        {
+            await handle(host);
+            _session.MarkSynced(token);
+        }));
+
+    /// <summary>Runs a media route for an approved joiner.</summary>
+    private Task Media(HttpContextBase ctx, Func<LocalSyncMediaHost, Task> handle) => Authorized(ctx, async _ =>
+    {
+        try
+        {
+            await ForHostedProject(ctx, handle);
+        }
+        // only this file is refused: the joiner goes on with the next one
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
+        {
+            _logger.LogInformation(e, "Refused a media file of a local sync joiner");
+            await SendStatus(ctx, HttpStatusCode.BadRequest);
+        }
+        catch (NotEnoughSpaceException)
+        {
+            await SendStatus(ctx, HttpStatusCode.InsufficientStorage);
+        }
+    });
+
+    /// <summary>Runs a handler in a scope for the hosted project.</summary>
+    private async Task ForHostedProject<T>(HttpContextBase ctx, Func<T, Task> handle) where T : notnull
     {
         await using var scope = _services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(_project);
         try
         {
-            await handle(scope.ServiceProvider.GetRequiredService<LocalSyncHost>());
-            _session.MarkSynced(token);
+            await handle(scope.ServiceProvider.GetRequiredService<T>());
         }
         catch (LocalSyncProjectNotFoundException)
         {
             await NotFound(ctx);
         }
-    });
+    }
+
+    /// <summary>Reads a piece completely before any of it is used, so one that's cut off changes nothing.</summary>
+    private static async Task<byte[]> ReadPiece(HttpContextBase ctx)
+    {
+        if (ctx.Request.ChunkedTransfer || ctx.Request.ContentLength is < 0 or > PartialMediaFile.PieceSize)
+            throw new InvalidDataException("Too much at once");
+        var piece = new byte[ctx.Request.ContentLength];
+        if (piece.Length > 0) await ctx.Request.Data.ReadExactlyAsync(piece);
+        return piece;
+    }
 
     /// <param name="logLevel">Every request is logged, so a joiner's trouble can be traced from the host's log too.</param>
     private Func<HttpContextBase, Task> Guarded(Func<HttpContextBase, Task> handler, LogLevel logLevel = LogLevel.Information) => async ctx =>
@@ -170,6 +221,13 @@ internal sealed class LocalSyncHttpServer : IDisposable
     private static Guid ProjectIdFrom(HttpContextBase ctx) =>
         Guid.TryParse(ctx.Request.Url.Parameters["id"], out var id) ? id : Guid.Empty;
 
+    private static Guid ResourceIdFrom(HttpContextBase ctx) =>
+        Guid.TryParse(ctx.Request.Url.Parameters["resourceId"], out var id) ? id : Guid.Empty;
+
+    private static long LongFrom(HttpContextBase ctx, string name) =>
+        long.TryParse(ctx.Request.RetrieveQueryValue(name), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+            ? value : throw new InvalidDataException($"No valid {name}");
+
     private static string? Token(HttpContextBase ctx)
     {
         var header = ctx.Request.RetrieveHeaderValue("Authorization");
@@ -186,9 +244,17 @@ internal sealed class LocalSyncHttpServer : IDisposable
         await ctx.Response.Send(JsonSerializer.Serialize(value, options));
     }
 
-    private static async Task NotFound(HttpContextBase ctx)
+    private static async Task SendOrNotFound<T>(HttpContextBase ctx, T? value) where T : class
     {
-        ctx.Response.StatusCode = (int)HttpStatusCode.NotFound;
+        if (value is null) await NotFound(ctx);
+        else await SendJson(ctx, value, ProtocolJson);
+    }
+
+    private static Task NotFound(HttpContextBase ctx) => SendStatus(ctx, HttpStatusCode.NotFound);
+
+    private static async Task SendStatus(HttpContextBase ctx, HttpStatusCode status)
+    {
+        ctx.Response.StatusCode = (int)status;
         await ctx.Response.Send();
     }
 

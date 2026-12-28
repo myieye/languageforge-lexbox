@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using LcmCrdt;
 using LcmCrdt.LocalSync;
+using LcmCrdt.MediaServer;
 using LcmCrdt.RemoteSync;
 using Microsoft.Extensions.Caching.Memory;
 using Refit;
@@ -35,6 +36,8 @@ public class LocalSyncJoiner(
     ProjectIdentityService projectIdentityService,
     CrdtHttpSyncService crdtHttpSyncService,
     LocalSyncService localSyncService,
+    LcmMediaService mediaService,
+    MediaCopier mediaCopier,
     IMemoryCache cache)
 {
     /// <summary>Its sockets go over the local network (<see cref="ILocalNetworkAccess.Bind"/>), whatever the app's default network is.</summary>
@@ -54,6 +57,12 @@ public class LocalSyncJoiner(
 
     /// <summary>Leaving and saying hello are courtesies; the host copes without them, so they don't wait long.</summary>
     public TimeSpan CourtesyTimeout { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long a small piece of a picture or recording may take. A slow connection still manages it.</summary>
+    public TimeSpan MediaRequestTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Pictures and recordings stop arriving before a device's storage is so full that nothing else works.</summary>
+    public long SpaceToKeepFree { get; set; } = PartialMediaFile.SpaceToKeepFree;
 
     /// <summary>Asks the host to join and waits until it approves or rejects.</summary>
     /// <exception cref="TimeoutException">The host didn't decide within <see cref="JoinTimeout"/>.</exception>
@@ -149,6 +158,32 @@ public class LocalSyncJoiner(
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
             return new JoinerSyncResult(null, JoinerSyncProblem.HostUnreachable, e);
+        }
+    }
+
+    /// <summary>
+    /// Copies pictures and recordings both ways, one file at a time. Run it after <see cref="Sync"/>, so that both devices
+    /// know what the files belong to. Taking comes first: a good copy replaces a damaged one here before that is offered.
+    /// </summary>
+    /// <returns>How many files couldn't be copied, although the host can be reached.</returns>
+    /// <exception cref="MediaCopyStoppedException">The host is gone, or there's no space left; what arrived is kept.</exception>
+    public async Task<int> CopyMedia(Uri host, JoinStatus approved, Action<MediaCopyProgress> onProgress, CancellationToken cancellationToken)
+    {
+        // a host is a device nearby, but its address can be typed by hand; files must never go over the internet or mobile data
+        if (!(await Dns.GetHostAddressesAsync(host.Host, cancellationToken)).All(LocalAddresses.IsLocal)) return 0;
+        using var client = CreateClient(host, approved.Token);
+        client.MaxResponseContentBufferSize = 16 * 1024 * 1024;
+        var store = new HttpMediaStore(client, currentProjectService.ProjectData.Id, mediaService.ProjectResourceCachePath,
+            MediaRequestTimeout, SpaceToKeepFree, cancellationToken);
+        try
+        {
+            var received = await mediaCopier.PullAll(store, (done, total) => onProgress(new MediaCopyProgress(Sending: false, done, total)));
+            var sent = await mediaCopier.Push(store, (done, total) => onProgress(new MediaCopyProgress(Sending: true, done, total)));
+            return received.Failed + sent.Failed;
+        }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            return 0; // an older version of the app, which only syncs text
         }
     }
 

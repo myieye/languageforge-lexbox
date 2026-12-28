@@ -61,6 +61,7 @@ public static class FwLiteSharedKernel
         services.AddScoped<SyncService>();
         services.AddScoped<SyncResultsProcessor>();
         services.AddScoped<LocalSyncHost>();
+        services.AddScoped<LocalSyncMediaHost>();
         services.AddScoped<LocalSyncService>();
         services.AddScoped<FolderSyncService>();
         services.AddScoped<MediaCopier>();
