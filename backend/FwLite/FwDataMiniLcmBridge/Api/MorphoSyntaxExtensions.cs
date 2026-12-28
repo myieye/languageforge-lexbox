@@ -51,15 +51,10 @@ public static class MorphoSyntaxExtensions
         sense.UseEqualOrNewMsa(new SandboxGenericMSA { MsaType = isAffix ? MsaType.kUnclassified : MsaType.kStem });
     }
 
-    /// <summary>For a sense without an MSA. liblcm's SandboxMSA does it, except that it throws beside a derivation step (LIFT imports can create them).</summary>
+    /// <summary>For a sense without an MSA. liblcm's SandboxMSA does it too, but throws beside a derivation step (LIFT imports can create them).</summary>
     private static void UseEqualOrNewMsa(this ILexSense sense, SandboxGenericMSA values)
     {
         var entry = sense.Entry;
-        if (!entry.HasDerivationStep())
-        {
-            sense.SandboxMSA = values;
-            return;
-        }
         var services = entry.Cache.ServiceLocator;
         sense.MorphoSyntaxAnalysisRA = values.MsaType switch
         {
@@ -70,8 +65,6 @@ public static class MorphoSyntaxExtensions
         };
         MergeIntoEqualMsa(sense);
     }
-
-    private static bool HasDerivationStep(this ILexEntry entry) => entry.MorphoSyntaxAnalysesOC.Any(msa => msa is IMoDerivStepMsa);
 
     /// <summary>
     /// Moves the sense to another entry and gives it and its subsenses MSAs there.

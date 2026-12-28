@@ -3,6 +3,7 @@ using FwDataMiniLcmBridge.Tests.Fixtures;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.LCModel;
+using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
@@ -754,6 +755,30 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         await SetPartOfSpeech(entry, 1, noun);
         entry.MorphoSyntaxAnalysesOC.Should().ContainSingle("equal grammatical info is shared")
             .Which.Should().Be(Msa<IMoStemMsa>(entry, 1));
+    }
+
+    /// <summary>FLEx's calls also reuse such an MSA, but then the word loses it</summary>
+    [Fact]
+    public async Task NewSenseThatTakesOverTheMsaOfAWordWithoutSenseSharesItsPartOfSpeech()
+    {
+        var verb = CreatePartOfSpeech("verb");
+        var (entry, inFLEx) = (await CreateEntry(MorphTypeKind.Stem, 0), await CreateEntry(MorphTypeKind.Stem, 0));
+        var word = CreateMorphBundle(SetMsa<IMoStemMsa>(entry, _ => { }), null);
+        var wordInFLEx = CreateMorphBundle(SetMsa<IMoStemMsa>(inFLEx, _ => { }), null);
+
+        await _api.CreateSense(entry.Guid, new Sense());
+        await SetPartOfSpeech(entry, 0, verb);
+        Edit(() =>
+        {
+            var sense = Create<ILexSense>(inFLEx.SensesOS.Add);
+            sense.SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kStem };
+            sense.SandboxMSA = SandboxGenericMSA.Create(MsaType.kStem, verb);
+        });
+
+        entry.MorphoSyntaxAnalysesOC.Should().ContainSingle();
+        word.MsaRA.Should().Be(entry.SensesOS[0].MorphoSyntaxAnalysisRA);
+        word.MsaRA.GetPartOfSpeech().Should().Be(verb);
+        wordInFLEx.MsaRA.Should().BeNull();
     }
 
     [Fact]
