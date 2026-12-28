@@ -2293,12 +2293,6 @@ msgstr ""
 msgid "Font"
 msgstr ""
 
-#. Small text below a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "For Lat, Cyr"
-#: src/lib/components/field-editors/multi-ws-input.svelte
-#: src/lib/components/field-editors/rich-multi-ws-input.svelte
-msgid "For {0}"
-msgstr "Cho {0}"
-
 #. Contact information in feedback dialog
 #: src/lib/about/FeedbackDialog.svelte
 msgid "For any other inquiries, feel free to send us an email."
@@ -3444,8 +3438,9 @@ msgstr ""
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Một commit của FieldWorks Classic có thể gồm các thay đổi trên nhiều mục hoặc trường. Ngược lại, một commit có thể chỉ ảnh hưởng tới dữ liệu không được đồng bộ tới FieldWorks Lite."
 
-#. In the recording dialog, when the recording belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
+#. In the recording dialog and the menu of a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
 #: src/lib/components/audio/FieldAudioDialog.svelte
+#: src/lib/components/field-editors/audio-input.svelte
 msgid "One recording for: {0}"
 msgstr "Một bản ghi âm chung cho: {0}"
 

@@ -4,7 +4,7 @@
   import type {FieldAudioRequest} from './field-audio.svelte';
   import LexiconEditorPrimitive from '$lib/entry-editor/object-editors/LexiconEditorPrimitive.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
-  import {audioLabel, textLabels} from '$lib/writing-system/join-audio';
+  import {audioLabel} from '$lib/writing-system/join-audio';
 
   let request = $state.raw<FieldAudioRequest>();
   let open = $state(false);
@@ -18,8 +18,6 @@
   const title = $derived(
     request?.fieldLabel && wsLabel ? `${request.fieldLabel}: ${wsLabel}` : request?.fieldLabel || wsLabel,
   );
-  const writtenAs = $derived(request && request.target.writtenAs.length > 1 ? request.target.writtenAs : []);
-  const writtenAsLabels = $derived(textLabels(writtenAs));
 </script>
 
 {#if request}
@@ -32,8 +30,8 @@
     getFocusTarget={request.getFocusTarget}
     onSubmit={request.onSubmit}
   >
-    {#if writtenAs.length}
-      <p class="mb-4">{$t`One recording for: ${writtenAsLabels}`}</p>
+    {#if wsLabel && request.target.writtenAs.length > 1}
+      <p class="mb-4">{$t`One recording for: ${wsLabel}`}</p>
     {/if}
     {#if request.subject}
       <OverrideFields shownFields={request.fieldId ? [request.fieldId] : []}>
