@@ -150,7 +150,7 @@ public class MediaOverWifiTests : IAsyncLifetime
         (await BytesOn(_host, emptyFromJoiner)).Should().BeEmpty();
         (await WouldUpload(_joiner)).Should().BeEquivalentTo([fromHost, exactFromHost, emptyFromHost, fromJoiner, emptyFromJoiner]);
         (await WouldUpload(_host)).Should().BeEquivalentTo([fromHost, exactFromHost, emptyFromHost, fromJoiner, emptyFromJoiner]);
-        progress.Should().Equal(new(false, 0, 3), new(false, 1, 3), new(false, 2, 3), new(true, 0, 2), new(true, 1, 2));
+        progress.Should().Equal(new(true, 0, 2), new(true, 1, 2), new(false, 0, 3), new(false, 1, 3), new(false, 2, 3));
         Partials(_hostFiles).Concat(Partials(_joinerFiles)).Should().BeEmpty();
         var sent = _wifi.BytesCarried;
         (await Sync()).Should().Be(0);

@@ -36,7 +36,7 @@ internal sealed class PartialMediaFile
         {
             throw new InvalidDataException("Not a SHA-256 hash", e);
         }
-        if (_hash.Length != SHA256.HashSizeInBytes || file.Length < 0) throw new InvalidDataException("Not a description of a file");
+        if (_hash.Length != SHA256.HashSizeInBytes || file.Length is < 0 or > long.MaxValue / 2) throw new InvalidDataException("Not a description of a file");
         _folder = folder;
         _spaceToKeepFree = spaceToKeepFree;
         _length = file.Length;

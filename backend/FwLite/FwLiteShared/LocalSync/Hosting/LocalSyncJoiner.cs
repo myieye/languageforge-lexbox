@@ -163,7 +163,7 @@ public class LocalSyncJoiner(
 
     /// <summary>
     /// Copies pictures and recordings both ways, one file at a time. Run it after <see cref="Sync"/>, so that both devices
-    /// know what the files belong to. Taking comes first: a good copy replaces a damaged one here before that is offered.
+    /// know what the files belong to. Sending comes first: what was recorded here may exist nowhere else.
     /// </summary>
     /// <returns>How many files couldn't be copied, although the host can be reached.</returns>
     /// <exception cref="MediaCopyStoppedException">The host is gone, or there's no space left; what arrived is kept.</exception>
@@ -177,9 +177,9 @@ public class LocalSyncJoiner(
             MediaRequestTimeout, SpaceToKeepFree, cancellationToken);
         try
         {
-            var received = await mediaCopier.PullAll(store, (done, total) => onProgress(new MediaCopyProgress(Sending: false, done, total)));
             var sent = await mediaCopier.Push(store, (done, total) => onProgress(new MediaCopyProgress(Sending: true, done, total)));
-            return received.Failed + sent.Failed;
+            var received = await mediaCopier.PullAll(store, (done, total) => onProgress(new MediaCopyProgress(Sending: false, done, total)));
+            return sent.Failed + received.Failed;
         }
         catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
