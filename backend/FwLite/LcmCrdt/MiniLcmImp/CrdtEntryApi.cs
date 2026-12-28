@@ -54,6 +54,12 @@ public class CrdtEntryApi(
         return await repo.GetEntriesByIds(ids);
     }
 
+    public async Task<Guid[]> GetEntriesChangedWith(Guid entryId)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntriesChangedWith(entryId);
+    }
+
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();

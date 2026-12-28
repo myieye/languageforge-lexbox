@@ -382,6 +382,18 @@ public class MiniLcmRepository(
         await EntityFrameworkQueryableExtensions.ToArrayAsync(
             dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());
 
+    /// <summary>The other entries that the last commit of this one changed only by what followed from it, see <see cref="Changes.Dynamic.HomographReactions"/></summary>
+    public async Task<Guid[]> GetEntriesChangedWith(Guid entryId)
+    {
+        var snapshots = dbContext.Set<ObjectSnapshot>();
+        var commitId = await EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(snapshots.Where(s => s.EntityId == entryId)
+            .OrderByDescending(s => s.Commit.HybridDateTime.DateTime).ThenByDescending(s => s.Commit.HybridDateTime.Counter).ThenByDescending(s => s.CommitId)
+            .Select(s => s.CommitId));
+        var entries = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            snapshots.Where(s => s.CommitId == commitId && s.TypeName == nameof(Entry) && s.EntityId != entryId).Select(s => s.EntityId));
+        return [.. entries.Except(await GetChangedIds(commitId))];
+    }
+
     public async Task<Guid?> GetSenseEntryId(Guid senseId)
     {
         return await AsyncExtensions.SingleOrDefaultAsync(Senses.Where(s => s.Id == senseId).Select(s => (Guid?)s.EntryId));

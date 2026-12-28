@@ -33,6 +33,11 @@ public interface IMiniLcmReadApi
     /// The entries with the given ids, in no particular order. Ids with no entry are skipped.
     /// </summary>
     Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids);
+    /// <summary>
+    /// The entries that changed by themselves with the last change of this one, or with its deletion: homographs that got another number.
+    /// Empty where the project doesn't know.
+    /// </summary>
+    Task<Guid[]> GetEntriesChangedWith(Guid entryId) => Task.FromResult<Guid[]>([]);
     // a sense is an entity in its own right as it can be moved between entries
     Task<Sense?> GetSense(Guid id);
     Task<Sense?> GetSense(Guid entryId, Guid id);

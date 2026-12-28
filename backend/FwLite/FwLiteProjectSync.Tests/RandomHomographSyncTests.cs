@@ -1,9 +1,14 @@
 using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt.Changes;
 using LexCore.Sync;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
+using SystemTextJsonPatch;
 using Xunit.Abstractions;
 
 namespace FwLiteProjectSync.Tests;
@@ -42,9 +47,16 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
             {
                 var snapshot = await fixture.RegenerateAndGetSnapshot();
                 for (var edit = random.Next(6); edit > 0; edit--) log.Add("Lite " + await Edit(fixture.CrdtApi, random, withMerges));
+                if (random.Next(3) == 0) log.Add("Lite restores " + await Restore(random));
                 for (var edit = random.Next(6); edit > 0; edit--) log.Add("FieldWorks " + (random.Next(5) == 0 ? Reorder(random) : await Edit(fixture.FwDataApi, random, withMerges)));
+                var headwordsInLite = await HeadwordsInLite();
+                if (random.Next(3) == 0)
+                {
+                    log.Add($"a sync stops after {await StopASyncHalfWay(snapshot, random)} writes");
+                    if (random.Next(2) == 0) log.Add("Lite " + await Edit(fixture.CrdtApi, random, withMerges));
+                }
                 var order = LexEntries.AllInstances().OrderBy(e => e.HomographNumber).Select(e => (e.Guid, Group: Group(e))).ToArray();
-                var headwordsInLite = await fixture.CrdtApi.GetAllEntries().ToDictionaryAsync(e => e.Id, e => string.IsNullOrEmpty(e.CitationForm["en"]) ? e.LexemeForm["en"] : e.CitationForm["en"]);
+                var headwordsInLiteNow = await HeadwordsInLite();
                 var addedInLite = await fixture.CrdtApi.GetAllEntries().Where(e => !LexEntries.TryGetObject(e.Id, out _)).OrderBy(e => e.HomographNumber).Select(e => e.Id).ToArrayAsync();
                 log.Add($"synced: {await Show(snapshot.Entries.ToAsyncEnumerable())}\nLite: {await Show(fixture.CrdtApi.GetAllEntries())}\nFieldWorks: {await Show(fixture.FwDataApi.GetAllEntries())}");
                 await fixture.SyncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
@@ -55,7 +67,7 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
                 (await fixture.CrdtApi.GetAllEntries().ToDictionaryAsync(e => e.Id, e => e.HomographNumber)).Should().BeEquivalentTo(numbers, "{0}", because);
                 AssertLibLcmCorrectsNothing(numbers, because);
                 // One that Lite renamed goes behind the others, also when the sync gives it its headword back
-                foreach (var group in order.Where(e => headwordsInLite.GetValueOrDefault(e.Guid, e.Group.Form) == e.Group.Form && LexEntries.TryGetObject(e.Guid, out var entry) && Group(entry) == e.Group && e.Group.Form != "???").GroupBy(e => e.Group))
+                foreach (var group in order.Where(e => new[] { headwordsInLite, headwordsInLiteNow }.All(h => h.GetValueOrDefault(e.Guid, e.Group.Form) == e.Group.Form) && LexEntries.TryGetObject(e.Guid, out var entry) && Group(entry) == e.Group && e.Group.Form != "???").GroupBy(e => e.Group))
                     group.Select(e => numbers[e.Guid]).Should().BeInAscendingOrder("{0}", because);
 
                 foreach (var group in addedInLite.Where(numbers.ContainsKey).Select(id => LexEntries.GetObject(id)).Where(e => Group(e).Form != "???").GroupBy(Group))
@@ -66,6 +78,36 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
             }
         }
         output.WriteLine($"{LexEntries.Count} entries, {LexEntries.AllInstances().Count(e => e.HomographNumber > 0)} homographs");
+    }
+
+    private async Task<Dictionary<Guid, string>> HeadwordsInLite() => await fixture.CrdtApi.GetAllEntries()
+        .ToDictionaryAsync(e => e.Id, e => string.IsNullOrEmpty(e.CitationForm["en"]) ? e.LexemeForm["en"] : e.CitationForm["en"]);
+
+    private async Task<string> Restore(Random random)
+    {
+        var entries = await fixture.CrdtApi.GetAllEntries().Select(e => e.Id).ToHashSetAsync();
+        var dataModel = fixture.Services.GetRequiredService<DataModel>();
+        var deleted = await dataModel.GetLatestSnapshots().Where(s => s.EntityIsDeleted && s.Entity.DbObject is Entry { Merged: null } && !entries.Contains(s.EntityId))
+            .Select(s => s.EntityId).Order().ToArrayAsync();
+        if (deleted.Length == 0) return "nothing";
+        var id = deleted[random.Next(deleted.Length)];
+        await dataModel.AddChange(Guid.NewGuid(), new JsonPatchChange<Entry>(id, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)));
+        return id.ToString()[..4];
+    }
+
+    /// <summary>As a server that is stopped: the CRDT has a part of what FieldWorks changed. FieldWorks is only saved at the end</summary>
+    private async Task<int> StopASyncHalfWay(ProjectSnapshot snapshot, Random random)
+    {
+        var writes = random.Next(8);
+        var crdt = LinkHistoriesTests.StoppingApi.Create(fixture.CrdtApi, writes);
+        var fwData = await fixture.FwDataApi.GetAllEntries().ToArrayAsync();
+        try
+        {
+            await EntrySync.SyncFull(HomographSync.WithoutNumbers(snapshot.Entries), HomographSync.WithoutNumbers(fwData), crdt);
+            await HomographSync.ToCrdt(snapshot.Entries, fwData, await fixture.CrdtApi.GetAllEntries().ToArrayAsync(), crdt);
+        }
+        catch (Exception e) when (e.GetBaseException() is LinkHistoriesTests.StoppingApi.StoppedException) { }
+        return writes;
     }
 
     private static async Task<string> Show(IAsyncEnumerable<Entry> entries) => string.Join(' ', await entries
