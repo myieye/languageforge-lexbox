@@ -330,6 +330,32 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task ComponentInsertedInCrdt_ShowsTheComplexFormInFieldWorks()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var pine = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pine" } } });
+        var before = (await crdtApi.GetEntry(_complexEntryId))!;
+        var after = before.Copy();
+        after.Components.Insert(0, ComplexFormComponent.FromEntries(after, pine));
+        await crdtApi.UpdateEntry(before, after);
+
+        await _syncService.Sync(crdtApi, fwdataApi, snapshot);
+
+        var entryRef = fwdataApi.EntriesRepository.GetObject(_complexEntryId).ComplexFormEntryRefs.Should().ContainSingle().Subject;
+        entryRef.ComponentLexemesRS.Select(c => c.Guid).Should().Equal(pine.Id, _testEntry.Id);
+        entryRef.PrimaryLexemesRS.Select(c => c.Guid).Should().Equal(_testEntry.Id);
+        entryRef.ShowComplexFormsInRS.Select(c => c.Guid).Should().Equal(_testEntry.Id, pine.Id);
+
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task PartsOfSpeechSyncBothWays()
     {
         var crdtApi = _fixture.CrdtApi;
