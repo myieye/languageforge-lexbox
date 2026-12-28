@@ -520,8 +520,9 @@ test.describe('A deletion elsewhere', () => {
     await projectPage.selectEntryByFilter(headword);
     const entry = await projectPage.api.getEntry(entryId) as IEntry;
     await holdLoads(page);
-    await page.evaluate((entry) => window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry(entry, entry), entry);
+    await page.evaluate((entry) => window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry(entry, {...entry, lexemeForm: {seh: 'newer'}}), entry);
     await deleteWhileLoading(page);
+    await expect(await projectPage.entryView.getLexemeInput()).toHaveValue('newer'); // so that Restore brings it back
   });
 
   test('is shown when it comes while the entry is being opened', async ({page}) => {

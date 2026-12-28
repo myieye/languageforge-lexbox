@@ -178,12 +178,14 @@
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
-    if (thisLoad <= lastLoadBeforeDeletion) return;
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
     if (refreshAfterComposition) return;
     const [shown, edited] = [shownSnapshot, entry];
-    keepFocus(() => setEntry(refreshed));
+    keepFocus(() => {
+      setEntry(refreshed);
+      if (thisLoad <= lastLoadBeforeDeletion) deleted = true;
+    });
     if (shown?.id !== id || edited?.id !== id) return; // was still switching to another entry
     // Only now, because a removed first translation joins its example on blur
     // With what was refused, so that text typed in e.g. a sense that couldn't be added counts as typed in a removed one
