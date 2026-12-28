@@ -261,7 +261,7 @@ internal static class LcmHelpers
     {
         lexEntry.LexemeFormOA = cache.CreateLexemeForm(morphType);
         //must be done after the IMoForm is set on the LexemeForm property
-        // Unknown stays without a morph type, like the entries that FLEx's Collect Words creates
+        // Unknown stays without a morph type, like an entry that FLEx's Collect Words creates from a meaning alone
         if (ToLcmMorphTypeId(morphType) is { } lcmMorphType)
             lexEntry.LexemeFormOA.MorphTypeRA = cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(lcmMorphType);
         return lexEntry.LexemeFormOA;

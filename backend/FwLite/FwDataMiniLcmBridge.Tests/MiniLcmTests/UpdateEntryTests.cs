@@ -343,4 +343,22 @@ public class UpdateEntryTests(ProjectLoaderFixture fixture) : UpdateEntryTestsBa
         entry.MorphType.Should().Be(MorphTypeKind.Unknown);
         return entry;
     }
+
+    [Fact]
+    public async Task UpdateEntry_FirstLexemeFormGetsAMorphType()
+    {
+        var entry = await Api.CreateEntry(new Entry { CitationForm = { { "en", "word" } } });
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        var lexEntry = fwApi.EntriesRepository.GetObject(entry.Id);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Remove lexeme form", "Restore lexeme form", fwApi.Cache.ServiceLocator.ActionHandler,
+            () => lexEntry.LexemeFormOA = null);
+        var before = (await Api.GetEntry(entry.Id))!;
+        before.MorphType.Should().Be(MorphTypeKind.Unknown);
+        var after = before.Copy();
+        after.LexemeForm["en"] = "word";
+
+        await Api.UpdateEntry(before, after);
+
+        lexEntry.LexemeFormOA.MorphTypeRA.Guid.Should().Be(MoMorphTypeTags.kguidMorphStem);
+    }
 }
