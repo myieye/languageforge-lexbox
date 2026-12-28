@@ -3,7 +3,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
-  import {SvelteSet} from 'svelte/reactivity';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -198,11 +198,11 @@
   let lastLoadBeforeDeletion = 0;
   async function refresh() {
     const id = entryId;
-    if (bringingBack.has(id)) return; // refreshes afterwards
+    if (bringingBack.get(id) === 'saving') return; // refreshes afterwards
     const thisLoad = ++lastLoad;
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
-    if (id !== entryId || bringingBack.has(id) || thisLoad !== lastLoad) return;
+    if (id !== entryId || bringingBack.get(id) === 'saving' || thisLoad !== lastLoad) return;
     if (!refreshed && entry?.id === id) deleted = true; // merged elsewhere, which can arrive as an edit
     const isOutdated = thisLoad <= lastLoadBeforeDeletion;
     if (isOutdated && unsent.length) return; // setEntry forgets them
@@ -254,21 +254,24 @@
   });
 
   /** The entry is back before all of its text is. Typed in then, that text would be replaced. */
-  const bringingBack = new SvelteSet<string>();
+  const bringingBack = new SvelteMap<string, 'saving' | 'loading'>();
   async function bringBack(bring: (id: string, onScreen: IEntry | undefined) => Promise<void>) {
     const id = entryId;
-    bringingBack.add(id);
+    bringingBack.set(id, 'saving');
     try {
-      await unlessConnectionLost(() => bring(id, entry && $state.snapshot(entry)));
+      await unlessConnectionLost(async () => {
+        await bring(id, entry && $state.snapshot(entry));
+        bringingBack.set(id, 'loading');
+        if (id !== entryId) return;
+        unsent = []; // they were brought back too
+        await refresh();
+      });
     } catch (error) {
       if (error instanceof ConnectionLostError) return; // the app shows that, and refreshes afterwards
       throw error;
     } finally {
       bringingBack.delete(id);
     }
-    if (id !== entryId) return;
-    unsent = []; // they were brought back too
-    await refresh();
   }
 
   function restore() {
