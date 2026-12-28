@@ -1512,8 +1512,10 @@ public class FwDataMiniLcmApi(
         var current = LcmHelpers.FromLcmMorphType(lexEntry.PrimaryMorphType);
         if (current == morphType) return;
         var form = lexEntry.LexemeFormOA;
+        // Unknown can also stand for a morph type that the project added itself
+        var isOwnType = current == MorphTypeKind.Unknown && lexEntry.PrimaryMorphType is not null;
         // PrimaryMorphType can come from an allomorph, so also check the lexeme form itself
-        if (form is null || !current.CanChangeTo(morphType) || form is IMoAffixForm != morphType.IsAffix())
+        if (form is null || isOwnType || !current.CanChangeTo(morphType) || form is IMoAffixForm != morphType.IsAffix())
         {
             logger.LogWarning("Kept morph type {Current} of entry {EntryId}, changing it to {MorphType} is not supported",
                 current, lexEntry.Guid, morphType);
