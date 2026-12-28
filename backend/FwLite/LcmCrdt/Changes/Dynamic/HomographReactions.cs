@@ -22,7 +22,6 @@ public static class HomographReactions
 {
     public static void Register(ReactionBuilder reactions)
     {
-        // before those of MergeReactions, which can bring back an entry that was just deleted
         reactions.On<Entry>("homograph-numbers", order: 15, EntryChanged);
     }
 

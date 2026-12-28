@@ -71,7 +71,7 @@ public sealed record HomographGroup(string Headword, int MorphTypeOrder)
             var orders = await GetMorphTypeOrders(context);
             others = [.. others.Where(o => OrderOf(o, orders) == OrderOf(entry, orders))];
         }
-        return [.. others.OrderBy(e => e.HomographNumber).ThenBy(e => e.Id)];
+        return [.. others.OrderBy(e => e.HomographNumber)]; // ties stay in the order of their ids
     }
 
     internal static int FirstFree(ISet<int> taken) => Enumerable.Range(1, taken.Count + 1).First(n => !taken.Contains(n));
