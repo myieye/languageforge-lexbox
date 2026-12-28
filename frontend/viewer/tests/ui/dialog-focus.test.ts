@@ -57,3 +57,10 @@ test('the browser leaves the focus in the field that was chosen right after the 
   await expect(field(page, 'gloss')).toBeFocused();
   await expect(page.locator('html[data-focus-moved]')).toHaveCount(0);
 });
+
+test("a picker's drawer on a phone focuses its filter box", async ({page}) => {
+  await page.setViewportSize({width: 400, height: 800});
+  await page.getByRole('row').filter({hasNotText: 'Add to dictionary'}).first().click();
+  await page.locator('[data-field-id="semanticDomains"]').getByRole('combobox').first().click();
+  await expect(page.getByPlaceholder('Filter...')).toBeFocused();
+});
