@@ -1,6 +1,7 @@
 using FluentAssertions.Execution;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
+using LcmCrdt.Changes;
 using LcmCrdt.Tests.Utils;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,7 @@ using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
+using SystemTextJsonPatch;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -203,17 +205,70 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         {
             SetHomographWs(homographWs);
         }
+    }
 
-        // As FieldWorks' writing system dialog does it
-        void SetHomographWs(string ws)
+    /// <summary>Lite sees two words without homographs there, and liblcm would number two zeros in its own order</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AnOrderChosenInFieldWorks_IsKept_WhenItNumbersByAnotherWritingSystem()
+    {
+        await fixture.FwDataApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "de", Name = "de", Abbreviation = "de", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        var homographWs = fixture.FwDataApi.Cache.LangProject.HomographWs;
+        try
         {
-            var cache = fixture.FwDataApi.Cache;
-            NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => cache.LangProject.HomographWs = ws);
-            cache.ServiceLocator.GetInstance<ILexEntryRepository>().ResetHomographs(null);
+            SetHomographWs("de");
+            var a = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "run" }, { "de", "laufen" } } });
+            var b = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "walk" }, { "de", "laufen" } } });
+            var c = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "go" }, { "de", "laufen" } } });
+            var d = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "go" }, { "de", "gehen" } } });
+            SetHomographWs("de"); // liblcm keeps the homographs by the default writing system until it reads them again, as when the project is opened
+            SetNumbersInFwData((a.Id, 1), (b.Id, 2), (c.Id, 3), (d.Id, 0));
+            await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, await fixture.RegenerateAndGetSnapshot());
+            var snapshot = await fixture.RegenerateAndGetSnapshot();
+
+            foreach (var order in new int[][] { [3, 2, 1], [2, 3, 1], [1, 3, 2] })
+            {
+                SetNumbersInFwData((a.Id, order[0]), (b.Id, order[1]), (c.Id, order[2]));
+                await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id, d.Id);
+                new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(order);
+                snapshot = await fixture.RegenerateAndGetSnapshot();
+            }
+
+            foreach (var (id, form) in new[] { (a.Id, "jog"), (b.Id, "stroll"), (c.Id, "march") }) await EditInCrdt(id, e => e.LexemeForm["en"] = form);
+            await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id);
+            new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(1, 3, 2);
+        }
+        finally
+        {
+            SetHomographWs(homographWs);
         }
     }
 
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AWordRestoredInLite_GetsItsPlaceBack_AlsoWhenFieldWorksChangedTheOthers()
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+        await fixture.CrdtApi.DeleteEntry(a.Id);
+        await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
+        snapshot = await fixture.RegenerateAndGetSnapshot();
+
+        await fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(), new JsonPatchChange<Entry>(a.Id, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)));
+        SetNumbersInFwData((b.Id, 2), (c.Id, 1));
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id);
+        new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(1, 3, 2);
+    }
+
     private async Task<int> NumberInCrdt(Guid id) => (await fixture.CrdtApi.GetEntry(id))!.HomographNumber;
+
+    /// <summary>As FieldWorks' writing system dialog does it</summary>
+    private void SetHomographWs(string ws)
+    {
+        var cache = fixture.FwDataApi.Cache;
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => cache.LangProject.HomographWs = ws);
+        cache.ServiceLocator.GetInstance<ILexEntryRepository>().ResetHomographs(null);
+    }
 
     private void SetNumbersInFwData(params (Guid Id, int Number)[] numbers) =>
         NonUndoableUnitOfWorkHelper.Do(fixture.FwDataApi.Cache.ActionHandlerAccessor, () =>
