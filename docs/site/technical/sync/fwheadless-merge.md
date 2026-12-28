@@ -80,6 +80,10 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
+FieldWorks has one definition for a writing system that is both vernacular and analysis; Harmony has two. After step 2, both get
+the name, abbreviation and font that FieldWorks has now. If someone changed only one of them in Lite, the other follows in the
+same merge. If they were changed differently, the analysis one wins. A new writing system gets FieldWorks' default font.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types and
 morph types are synced before entries, because entries reference them. Complex forms are two-phase for the same
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
