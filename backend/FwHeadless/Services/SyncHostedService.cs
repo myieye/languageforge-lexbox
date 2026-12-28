@@ -310,7 +310,7 @@ public class SyncWorker(
             fwdataApi.ProjectId,
             config.Value.LexboxUrl);
 
-        var miniLcmApi = await services.OpenCrdtProject(crdtProject);
+        var miniLcmApi = (CrdtMiniLcmApi)await services.OpenCrdtProject(crdtProject);
         var crdtSyncService = services.GetRequiredService<CrdtSyncService>();
 
         // If the last merge was successful, we can sync the Harmony project, otherwise we risk pushing a partial sync
@@ -318,7 +318,12 @@ public class SyncWorker(
         {
             await crdtSyncService.SyncHarmonyProject();
         }
-        await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
+        // The sync service checks this too. But also the media sync can delete what only looks unused
+        var skippedChange = await miniLcmApi.FindSkippedChange();
+        if (skippedChange is null)
+            await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
+        else if (!onlyHarmony)
+            return ServerNeedsUpdate(new ServerNeedsUpdateException(skippedChange));
 
         if (onlyHarmony)
         {
@@ -328,9 +333,17 @@ public class SyncWorker(
         }
 
         var projectSnapshot = await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
-        var result = projectSnapshot is null
-            ? await syncService.Import(miniLcmApi, fwdataApi)
-            : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);
+        SyncResult result;
+        try
+        {
+            result = projectSnapshot is null
+                ? await syncService.Import(miniLcmApi, fwdataApi)
+                : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);
+        }
+        catch (ServerNeedsUpdateException e)
+        {
+            return ServerNeedsUpdate(e);
+        }
 
         logger.LogInformation("{ImportOrSync} result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}",
             projectSnapshot is null ? "Import" : "Sync",
@@ -391,6 +404,15 @@ public class SyncWorker(
 
         activity?.SetStatus(ActivityStatusCode.Ok, "Sync finished");
         return new SyncJobResult(result);
+    }
+
+    private SyncJobResult ServerNeedsUpdate(ServerNeedsUpdateException e)
+    {
+        logger.LogError(e, "Project {ProjectId} wasn't merged: {ChangeType} in commit {CommitId} was written with model version {AuthoredModelVersion}, which this server can't read",
+            projectId, e.Change.ChangeType, e.Change.CommitId, e.Change.AuthoredModelVersion);
+        Activity.Current?.SetStatus(ActivityStatusCode.Error, "FwHeadless is older than an app");
+        // apps that are already out fail on a status they don't know, but show the text of this one
+        return new SyncJobResult(SyncJobStatusEnum.UnableToSync, e.Message);
     }
 
     protected virtual async Task<FwDataMiniLcmApi> SetupFwData(FwDataProject fwDataProject, string projectCode)

@@ -138,79 +138,67 @@ public class MovedSenseLinksTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task LinksLeftBehind_AreMovedOnce()
+    public async Task LinksOfASenseThatMovedAlone_GoAlong()
     {
         await MoveOnlyTheSense(_entryA);
-
-        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(1, "a variant link needs no move");
-        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(0);
 
         await _devices.Sync();
         await ShouldBothHaveLinksTo(_entryA);
     }
 
     [Fact]
-    public async Task LinksLeftBehind_NextToTheSameLinkWithTheRightEntry_AreDropped()
+    public async Task ALinkAddedAgainAfterTheMove_IsThereOnce()
     {
         await MoveOnlyTheSense(_entryA);
         await First.CreateVariant(Variant.FromEntries(_linked, _entryA, _senseId));
         await First.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_linked, _entryA, _senseId));
 
-        await _devices.First.Api.MoveLinksToTheirSensesEntry();
-
         await _devices.Sync();
         await ShouldBothHaveLinksTo(_entryA);
-        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(0);
     }
 
     [Fact]
-    public async Task ASenseThatMovesIntoTheLinkedEntry_LeavesTheLinksToTheSync()
+    public async Task ASenseThatMovesIntoTheLinkedEntry_TakesTheLinksAlong()
     {
         await Move(First, _linked);
 
-        (await _devices.First.Api.MoveLinksToTheirSensesEntry()).Should().Be(0);
-
         await _devices.Sync();
-        await _devices.ShouldBothHave(async d => (await d.Api.GetEntry(_linked.Id))!.Components.Select(c => c.ComponentEntryId).ToArray(), _oldOwner.Id);
+        // As in FieldWorks: a component to its own sense is shown, a variant isn't
+        await _devices.ShouldBothHave(async d => (await d.Api.GetEntry(_linked.Id))!.Components.Select(c => c.ComponentEntryId).ToArray(), _linked.Id);
         await _devices.ShouldBothHave(async d => (await d.Api.GetEntry(_linked.Id))!.VariantOf.ToArray());
+
+        await Move(Second, _entryA);
+        await _devices.Sync();
+        await ShouldBothHaveLinksTo(_entryA);
     }
 
     /// <summary>
     /// An app or FwHeadless from before component links could move replaces a link whose sense moved, by adding one and deleting the old one.
-    /// The only order that loses the link is a new app moving it before that, so FwHeadless has to be updated before the apps.
+    /// The one it adds takes the place of the one that has moved by itself.
     /// </summary>
     [Theory]
-    [InlineData("move, add, delete", false)]
-    [InlineData("move, delete, add", true)]
-    [InlineData("add, move, delete", true)]
-    [InlineData("add, delete, move", true)]
-    [InlineData("delete, move, add", true)]
-    [InlineData("delete, add, move", true)]
-    public async Task AComponentThatAnOldAppReplaces_IsLostOnlyWhenItMovedBefore(string order, bool survives)
+    [InlineData("add, delete")]
+    [InlineData("delete, add")]
+    public async Task AComponentThatAnOldAppReplaces_IsKeptOnce(string order)
     {
-        const int newVersion = LcmCrdtKernel.ComponentLinksModelVersion;
         var component = (await First.GetEntry(_linked.Id))!.Components.Single();
         var time = DateTimeOffset.UtcNow;
         await _devices.First.DataModel.AddChange(Guid.NewGuid(), new MoveSenseToEntryChange(_senseId, _entryA.Id, 1));
         await _devices.Sync();
-        var commits = order.Split(", ").Select((name, i) => name switch
-        {
-            "move" => Commit(i, newVersion, new MoveComponentWithSenseChange(component.Id)),
-            "add" => Commit(i, newVersion - 1, new AddEntryComponentChange(Guid.NewGuid(), 1, _linked.Id, _entryA.Id, _senseId)),
-            _ => Commit(i, newVersion - 1, new DeleteChange<ComplexFormComponent>(component.Id)),
-        }).ToArray();
+        var commits = order.Split(", ").Select((name, i) => Commit(i, name == "add"
+            ? new AddEntryComponentChange(Guid.NewGuid(), 1, _linked.Id, _entryA.Id, _senseId)
+            : new DeleteChange<ComplexFormComponent>(component.Id))).ToArray();
 
         foreach (var commit in commits) await Receive(_devices.First, commit);
         var copies = (await _devices.First.DataModel.GetChanges(await _devices.Second.DataModel.GetSyncState())).MissingFromClient;
         foreach (var commit in copies.OrderByDescending(c => c.HybridDateTime.DateTime)) await Receive(_devices.Second, commit);
 
-        await _devices.ShouldBothHave(async device => (await device.Api.GetEntry(_linked.Id))!.Components.Select(c => c.ComponentEntryId).ToArray(),
-            survives ? [_entryA.Id] : []);
+        await _devices.ShouldBothHave(async device => (await device.Api.GetEntry(_linked.Id))!.Components.Select(c => c.ComponentEntryId).ToArray(), _entryA.Id);
 
-        Commit Commit(int minute, int modelVersion, IChange change)
+        Commit Commit(int minute, IChange change)
         {
             var commit = SyncedCommit.Create(time.AddMinutes(minute + 1), change);
-            commit.ChangeEntities.Single().AuthoredModelVersion = modelVersion;
+            commit.ChangeEntities.Single().AuthoredModelVersion = LcmCrdtKernel.LinksModelVersion - 1;
             return commit;
         }
 

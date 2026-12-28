@@ -40,17 +40,16 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         // Older links keep the rules they were added with: projects were edited and synced on top of the result, so replaying
         // them differently can drop a link that is live (e.g. as a duplicate of one that was then deleted), here and in FieldWorks.
         var useOldRules = commit.ChangeEntities.Single(c => ReferenceEquals(c.Change, this)).AuthoredModelVersion
-            < LcmCrdtKernel.ComponentLinksModelVersion;
+            < LcmCrdtKernel.LinksModelVersion;
         var complexFormEntry = await context.GetCurrent<Entry>(ComplexFormEntryId);
-        Sense? componentSense = null;
-        if (ComponentSenseId is not null)
-            componentSense = await context.GetCurrent<Sense>(ComponentSenseId.Value);
-        // Matches FwData, where a sense component's entry is always the sense's owner.
-        var componentEntryId = useOldRules ? ComponentEntryId : componentSense?.EntryId ?? ComponentEntryId;
+        var componentSense = ComponentSenseId is null ? null : await context.GetCurrent<Sense>(ComponentSenseId.Value);
+        // Matches FwData, where a sense component's entry is always the sense's owner. The author may not have known that it moved
+        var componentEntryId = componentSense?.EntryId ?? ComponentEntryId;
         var componentEntry = await context.GetCurrent<Entry>(componentEntryId);
         var shouldBeDeleted = (complexFormEntry is null or {DeletedAt: not null } ||
                                componentEntry is null or { DeletedAt: not null } ||
-                               (ComponentSenseId.HasValue && componentSense?.DeletedAt is not null));
+                               (ComponentSenseId.HasValue && componentSense?.DeletedAt is not null) ||
+                               (useOldRules && await context.IsObjectDeleted(ComponentEntryId)));
         var component = new ComplexFormComponent
         {
             Id = EntityId,
@@ -60,30 +59,43 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
             ComponentEntryId = componentEntryId,
             ComponentHeadword = componentEntry?.Headword(),
             ComponentSenseId = ComponentSenseId,
+            FollowedSenseFrom = componentEntryId == ComponentEntryId ? null : ComponentEntryId,
             DeletedAt = shouldBeDeleted
                 ? commit.DateTime
                 : (DateTime?)null,
         };
-        if (component.DeletedAt is null && await CreatesLoopOrDuplicate(component, context, useOldRules))
+        if (component.DeletedAt is not null) return component;
+
+        var sameLinks = await ComponentsOf(ComplexFormEntryId, context)
+            .Where(c => c.ComponentEntryId == componentEntryId && c.ComponentSenseId == ComponentSenseId)
+            .ToArrayAsync();
+        // A sync from before links followed their sense recreated them: it added this link, and then deleted the one that has
+        // followed by now from another entry. So this one has to be the one that stays. An author who names that same entry
+        // didn't know about the move, and theirs is a duplicate like any other
+        if (sameLinks.Any(c => c.FollowedSenseFrom is null || c.FollowedSenseFrom == ComponentEntryId)
+            || await WouldCreateLoop(component, useOldRules, context))
         {
             component.DeletedAt = commit.DateTime;
+            return component;
         }
+        foreach (var replaced in sameLinks) context.Emit(new DeleteChange<ComplexFormComponent>(replaced.Id));
 
         return component;
     }
 
-    private static async ValueTask<bool> CreatesLoopOrDuplicate(ComplexFormComponent component, IChangeContext context, bool useOldRules)
+    private async ValueTask<bool> WouldCreateLoop(ComplexFormComponent component, bool useOldRules, IChangeContext context)
     {
-        var isDuplicate = await ComponentsOf(component.ComplexFormEntryId).AnyAsync(c =>
-            c.ComponentEntryId == component.ComponentEntryId && c.ComponentSenseId == component.ComponentSenseId);
-        if (isDuplicate || await context.WouldCreateLoop(component.ToLink())) return true;
-        // Old apps only saw components, but refused more loops of them
-        return useOldRules && await LinkGraph.WouldCreateLoop(component.ToLink(),
-            entryId => ComponentsOf(entryId).Select(c => c.ToLink()),
-            throughSenses: true);
-
-        IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId) => context.GetObjectsReferencing(entryId)
-            .OfType<ComplexFormComponent>()
-            .Where(c => c.DeletedAt is null && c.Id != component.Id && c.ComplexFormEntryId == entryId);
+        if (!useOldRules) return await context.WouldCreateLoop(component.ToLink());
+        // Old apps also refused loops through a sense, and saw every link under the entry it was added with
+        if (await LinkGraph.WouldCreateLoop(new(ComplexFormEntryId, ComponentEntryId, ComponentSenseId is not null),
+                entryId => ComponentsOf(entryId, context).Select(c => c.ToLink() with { ToEntryId = c.FollowedSenseFrom ?? c.ComponentEntryId }),
+                throughSenses: true)) return true;
+        // They didn't know variants. They could add a link to a sense that had moved into the complex form itself, and it may have left again
+        return ComponentSenseId is null && await context.WouldCreateLoop(component.ToLink());
     }
+
+    private IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId, IChangeContext context) =>
+        context.GetObjectsReferencing(entryId)
+            .OfType<ComplexFormComponent>()
+            .Where(c => c.DeletedAt is null && c.Id != EntityId && c.ComplexFormEntryId == entryId);
 }

@@ -675,7 +675,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("HideMinorEntry")
                     .HasColumnType("INTEGER");
 
-                b.Property<Guid?>("LinkedEntryId")
+                b.Property<Guid>("MainEntryId")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("MainHeadword")
@@ -699,7 +699,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("LinkedEntryId");
+                b.HasIndex("MainEntryId");
 
                 b.HasIndex("MainSenseId");
 
@@ -1098,7 +1098,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Variants")
-                    .HasForeignKey("LinkedEntryId")
+                    .HasForeignKey("MainEntryId")
                     .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("MiniLcm.Models.Sense", null)

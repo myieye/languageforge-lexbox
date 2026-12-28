@@ -29,7 +29,6 @@ export type ChangeType =
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
-  | 'MoveComponentWithSenseChange'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
   | 'RemoveComplexFormTypeChange'
@@ -109,7 +108,6 @@ export const knownChangeTypes = [
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
-  'MoveComponentWithSenseChange',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
   'RemoveComplexFormTypeChange',

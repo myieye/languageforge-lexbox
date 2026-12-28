@@ -1,6 +1,7 @@
 using LcmCrdt.MiniLcmImp;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Media;
+using SIL.Harmony;
 
 namespace LcmCrdt;
 
@@ -22,10 +23,13 @@ public class CrdtMiniLcmApi(
     CrdtMediaApi mediaApi,
     CrdtCustomViewApi customViewApi,
     CrdtCommentApi commentApi,
-    CrdtPluginApi pluginApi) : IMiniLcmApi
+    CrdtPluginApi pluginApi,
+    DataModel dataModel) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
+    /// <inheritdoc cref="DataModel.FindSkippedChange"/>
+    public Task<SkippedChange?> FindSkippedChange() => dataModel.FindSkippedChange();
 
     #region WritingSystemApi
     public Task<WritingSystems> GetWritingSystems()
@@ -499,8 +503,6 @@ public class CrdtMiniLcmApi(
         await senseApi.SubmitMoveSense(entryId, senseId, position, kind);
     }
 
-    /// <inheritdoc cref="CrdtSenseApi.MoveLinksToTheirSensesEntry"/>
-    public Task<int> MoveLinksToTheirSensesEntry() => senseApi.MoveLinksToTheirSensesEntry();
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {

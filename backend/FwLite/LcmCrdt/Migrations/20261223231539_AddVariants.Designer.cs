@@ -673,7 +673,7 @@ partial class _20261223231539_AddVariants
                 b.Property<bool>("HideMinorEntry")
                     .HasColumnType("INTEGER");
 
-                b.Property<Guid?>("LinkedEntryId")
+                b.Property<Guid>("MainEntryId")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("MainHeadword")
@@ -697,7 +697,7 @@ partial class _20261223231539_AddVariants
 
                 b.HasKey("Id");
 
-                b.HasIndex("LinkedEntryId");
+                b.HasIndex("MainEntryId");
 
                 b.HasIndex("MainSenseId");
 
@@ -1096,7 +1096,7 @@ partial class _20261223231539_AddVariants
             {
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Variants")
-                    .HasForeignKey("LinkedEntryId")
+                    .HasForeignKey("MainEntryId")
                     .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("MiniLcm.Models.Sense", null)

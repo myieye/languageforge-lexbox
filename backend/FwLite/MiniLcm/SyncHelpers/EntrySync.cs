@@ -38,10 +38,10 @@ public static class EntrySync
         // A link is on both entries. When both are here, the side of the complex form or variant is enough.
         // The other side would even remove the link when its sense has moved, from the entry that had the sense
         var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
-        // A component names its sense's entry. When the sense has moved, it is still the same link
+        // A link follows its sense to another entry, in both apis. So it is still the same link, and nothing has to be synced
         var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
-        beforeEntries = [.. beforeEntries.Select(WithoutRepeatedLinks).Select(WithoutLinksToOwnSenses).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
-        afterEntries = [.. afterEntries.Select(WithoutRepeatedLinks).Select(e => WithLinksOnTheirSensesEntry(e, senseOwners))];
+        beforeEntries = [.. beforeEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutLinksToOwnSenses(WithoutRepeatedLinks(e)), senseOwners))];
+        afterEntries = [.. afterEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutRepeatedLinks(e), senseOwners))];
 
         // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
         var (changes, remainingEntries) = await RemoveComplexFormsAndComponents(beforeEntries, afterEntries, api);
@@ -49,7 +49,7 @@ public static class EntrySync
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
 
-        // Neither side shows a link from an entry to its own sense, but both keep it: a sense that moved there wasn't unlinked
+        // Neither side shows a variant link from an entry to its own sense, but both keep it: a sense that moved there wasn't unlinked
         Entry WithoutLinksToOwnSenses(Entry entry) =>
             entry.VariantOf.Any(IsToOwnSense) ? entry with { VariantOf = [.. entry.VariantOf.Where(v => !IsToOwnSense(v))] } : entry;
 
@@ -67,7 +67,7 @@ public static class EntrySync
 
     private static Entry WithLinksOnTheirSensesEntry(Entry entry, Dictionary<Guid, Guid> senseOwners)
     {
-        if (entry.Components.Concat(entry.ComplexForms).All(c => !Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId))) return entry;
+        if (!entry.Components.Concat(entry.ComplexForms).Any(HasMoved)) return entry;
         return entry with
         {
             Components = OnTheirSensesEntry(entry.Components),
@@ -77,20 +77,17 @@ public static class EntrySync
         // An older sync can have saved a second link to the sense, with its old entry. Its place is out of date
         List<ComplexFormComponent> OnTheirSensesEntry(List<ComplexFormComponent> links)
         {
-            var alreadyThere = links.Select(ComponentKey).ToHashSet();
-            return [.. links.Select(l => (Link: l, Moved: Component(l)))
-                .Where(l => ReferenceEquals(l.Link, l.Moved) || !alreadyThere.Contains(ComponentKey(l.Moved)))
-                .Select(l => l.Moved)
+            var alreadyThere = links.Where(l => !HasMoved(l)).Select(ComponentKey).ToHashSet();
+            return [.. links.Select(l => HasMoved(l) ? Moved(l) : l)
+                .Where((l, i) => !HasMoved(links[i]) || !alreadyThere.Contains(ComponentKey(l)))
                 .DistinctBy(ComponentKey)];
         }
 
-        // Not into the entry that has the link: neither side reads a link from an entry to its own sense
-        bool Moved(Guid? senseId, Guid entryId, Guid linkedEntryId) =>
-            senseId is not null && senseOwners.TryGetValue(senseId.Value, out var owner) && owner != entryId && owner != linkedEntryId;
+        bool HasMoved(ComplexFormComponent c) =>
+            c.ComponentSenseId is { } senseId && senseOwners.TryGetValue(senseId, out var owner) && owner != c.ComponentEntryId;
 
-        ComplexFormComponent Component(ComplexFormComponent c)
+        ComplexFormComponent Moved(ComplexFormComponent c)
         {
-            if (!Moved(c.ComponentSenseId, c.ComponentEntryId, c.ComplexFormEntryId)) return c;
             var moved = c.Copy();
             moved.ComponentEntryId = senseOwners[c.ComponentSenseId!.Value];
             return moved;

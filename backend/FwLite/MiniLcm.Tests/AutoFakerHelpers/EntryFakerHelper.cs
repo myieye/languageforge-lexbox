@@ -16,7 +16,19 @@ public static class EntryFakerHelper
         var entry = autoFaker.Generate<Entry>();
         if (entryId.HasValue) entry.Id = entryId.Value;
         await PrepareToCreateEntry(api, entry, createComplexForms, createComplexFormTypes, createComponents, createPublications, createVariants);
+        entry.UseSemanticDomainReferences();
         return entry;
+    }
+
+    /// <summary>
+    /// Makes the senses hold what an api returns. Call after <see cref="PrepareToCreateEntry"/>, which creates the full domains.
+    /// </summary>
+    public static void UseSemanticDomainReferences(this Entry entry)
+    {
+        foreach (var sense in entry.Senses)
+        {
+            sense.SemanticDomains = [..sense.SemanticDomains.Select(sd => sd.ToReference())];
+        }
     }
 
     /// <summary>

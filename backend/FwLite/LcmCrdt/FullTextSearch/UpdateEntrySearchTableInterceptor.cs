@@ -39,6 +39,8 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         var entryIdsToUpdate = new HashSet<Guid>();
         foreach (var change in batch.Changes)
         {
+            // Renaming a part of speech rewrites every sense that has it, but none of what is searched.
+            if (SearchTextIsUnchanged(change)) continue;
             if (change.ClrType == typeof(Entry))
             {
                 if (change.Kind == ProjectedChangeKind.Delete) entryIdsToRemove.Add(change.EntityId);
@@ -72,6 +74,29 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         // which runs before SaveChanges commits).
         await EntrySearchService.UpdateEntrySearchTable(toUpdate, entryIdsToRemove, [], dbContext);
     }
+
+    /// <summary>
+    /// Covers everything of an entry and its senses that <see cref="EntrySearchService"/> puts in a search record.
+    /// <see cref="ProjectedEntityChange.Previous"/> is what the tables held before, also when older commits arrived.
+    /// </summary>
+    private static bool SearchTextIsUnchanged(ProjectedEntityChange change)
+    {
+        if (change.Kind == ProjectedChangeKind.Delete) return false;
+        return (change.Previous, change.Entity) switch
+        {
+            (Entry before, Entry after) => before.MorphType == after.MorphType
+                && SameValues(before.LexemeForm.Values, after.LexemeForm.Values)
+                && SameValues(before.CitationForm.Values, after.CitationForm.Values),
+            (Sense before, Sense after) => before.EntryId == after.EntryId
+                && SameValues(before.Gloss.Values, after.Gloss.Values)
+                && SameValues(before.Definition, after.Definition),
+            _ => false
+        };
+    }
+
+    private static bool SameValues<T>(IDictionary<WritingSystemId, T> before, IDictionary<WritingSystemId, T> after) =>
+        before.Count == after.Count
+        && before.All(b => after.TryGetValue(b.Key, out var value) && Equals(b.Value, value));
 
     private bool EntryTableNeedsRegeneration { get; set; } = false;
     public InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)

@@ -47,6 +47,10 @@ Failure modes: not logged in, or offline (server unreachable, or the login can't
 local edits safely queued for the next sync. A push listener that dies and never recovers is worse: edits still
 sync out on the next local edit, but incoming changes stop arriving until something else triggers a sync.
 
+An app that receives something a newer version added, and that it can't read, keeps the change as it is, passes it on
+unchanged and goes on syncing. It applies the change after its own update. If the change should be readable, because
+the same or an older version wrote it, the sync stops instead.
+
 ## Hop 2: Lexbox to FwHeadless merge job
 
 - **Trigger:** **A user, always.** FieldWorks Lite's Sync dialog, or "Sync FieldWorks Lite" on the Lexbox project page. No scheduler, no hg hook.
