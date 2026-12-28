@@ -1,0 +1,354 @@
+#nullable disable warnings
+using System.Diagnostics;
+using System.Text;
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+using SIL.LCModel.Application;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.KernelInterfaces;
+using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
+using SIL.LCModel.Infrastructure;
+
+namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
+
+[Collection(ProjectLoaderFixture.Name)]
+public class TrialMoves(ProjectLoaderFixture fixture)
+{
+    const string Out = "/tmp/moves";
+    LcmCache Cache = null!; FwDataMiniLcmApi Api = null!; ISilDataAccessManaged Data = null!; IFwMetaDataCacheManaged Meta = null!;
+    readonly Dictionary<ICmObject, string> _names = [];
+    T Get<T>() where T : class => Cache.ServiceLocator.GetInstance<T>();
+    void Edit(Action a) => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("t", "u", Cache.ActionHandlerAccessor, a);
+
+    IPartOfSpeech _pos = null!, _pos2 = null!; IMoInflClass _class = null!; IMoStemName _stemName = null!; IMoStratum _stratum = null!; IMoInflAffixSlot _slot = null!;
+    IFsClosedFeature _feat = null!; IFsSymFeatVal _val = null!; ICmPossibility _except = null!;
+
+    enum Kind { None, StemEmpty, StemPos, StemFull, Infl, Deriv, Uncl, Step }
+    enum Moved { Top, TopWithSubs, Sub, SubWithSubs }
+    enum Sibling { None, Shares, Other }
+    enum Tgt { NoSense, Equal, Similar, Step, Different, NoInfo }
+    enum At { First, Last, Below }
+    enum Words { None, OwnForm, OtherForm, Variant, NoSense, SiblingWithIt, OtherInfo, TwoForms, NoInfo, NoForm }
+    enum Extra { None, Rule, Elsewhere, ElsewhereUsed, Component }
+
+    [Fact]
+    public async Task Compare()
+    {
+        Directory.CreateDirectory(Out);
+        Api = fixture.NewProjectApi("trial-moves", "en", "en"); Cache = Api.Cache; Data = Get<ISilDataAccessManaged>(); Meta = Get<IFwMetaDataCacheManaged>();
+        Edit(() =>
+        {
+            var lp = Cache.LangProject;
+            _pos = Get<IPartOfSpeechFactory>().Create(); lp.PartsOfSpeechOA.PossibilitiesOS.Add(_pos); _pos2 = Get<IPartOfSpeechFactory>().Create(); lp.PartsOfSpeechOA.PossibilitiesOS.Add(_pos2);
+            _pos.Name.set_String(Cache.DefaultAnalWs, "verb"); _pos2.Name.set_String(Cache.DefaultAnalWs, "noun");
+            _class = Get<IMoInflClassFactory>().Create(); _pos.InflectionClassesOC.Add(_class);
+            _stemName = Get<IMoStemNameFactory>().Create(); _pos.StemNamesOC.Add(_stemName);
+            _slot = Get<IMoInflAffixSlotFactory>().Create(); _pos.AffixSlotsOC.Add(_slot);
+            _stratum = Get<IMoStratumFactory>().Create(); lp.MorphologicalDataOA.StrataOS.Add(_stratum);
+            _feat = Get<IFsClosedFeatureFactory>().Create(); lp.MsFeatureSystemOA.FeaturesOC.Add(_feat); _val = Get<IFsSymFeatValFactory>().Create(); _feat.ValuesOC.Add(_val);
+            _pos.InflectableFeatsRC.Add(_feat);
+            if (lp.MorphologicalDataOA.ProdRestrictOA is null) lp.MorphologicalDataOA.ProdRestrictOA = Get<ICmPossibilityListFactory>().Create();
+            _except = Get<ICmPossibilityFactory>().Create(); lp.MorphologicalDataOA.ProdRestrictOA.PossibilitiesOS.Add(_except);
+            _names[_pos] = "verb"; _names[_pos2] = "noun"; _names[_class] = "class"; _names[_stemName] = "stemname"; _names[_slot] = "slot"; _names[_stratum] = "stratum"; _names[_feat] = "feat"; _names[_val] = "val"; _names[_except] = "except";
+        });
+        var shard = Environment.GetEnvironmentVariable("SHARD") ?? "0"; var shards = int.Parse(Environment.GetEnvironmentVariable("SHARDS") ?? "1");
+        var step = int.Parse(Environment.GetEnvironmentVariable("STEP") ?? "1");
+        using var log = new StreamWriter($"{Out}/diff-{shard}.txt");
+        int n = 0, i = 0; var counts = new SortedDictionary<string, int>(); var watch = Stopwatch.StartNew(); var limit = int.Parse(Environment.GetEnvironmentVariable("SECS") ?? "60");
+        void Count(string k) => counts[k] = counts.GetValueOrDefault(k) + 1;
+        var all = (from k in Enum.GetValues<Kind>() from m in Enum.GetValues<Moved>() from s in Enum.GetValues<Sibling>() from t in Enum.GetValues<Tgt>()
+            from a in Enum.GetValues<At>() from w in Enum.GetValues<Words>() from x in Enum.GetValues<Extra>()
+            where !(t == Tgt.NoSense && a != At.First) && !(w == Words.SiblingWithIt && s == Sibling.None) && !(k == Kind.None && (s == Sibling.Shares || x is Extra.Rule or Extra.Elsewhere or Extra.ElsewhereUsed || w is Words.NoSense or Words.SiblingWithIt))
+            select (k, m, s, t, a, w, x)).ToArray();
+        _all = all; if (Environment.GetEnvironmentVariable("SETUP") == "1") return; var random = new Random(1); random.Shuffle(all);
+        log.WriteLine($"all {all.Length}");
+        foreach (var c in all)
+        {
+            if (i++ % shards != int.Parse(shard)) continue;
+            if (watch.Elapsed.TotalSeconds > limit) { Count("cut off"); break; }
+            n++;
+            if (n % 150 == 0) { Api.Dispose(); _names.Clear(); _count = []; Environment.SetEnvironmentVariable("SETUP", "1"); Environment.SetEnvironmentVariable("SHARD", "setup" + shard); await Compare(); Environment.SetEnvironmentVariable("SETUP", null); }
+            var keep = new Dictionary<ICmObject, string>(_names);
+            ILexEntry source = null!, target = null!; ILexSense moved = null!, present = null!; List<ICmObject> roots = []; var before = "";
+            void Clean(int variant)
+            {
+                foreach (var r in roots.OrderBy(r => r is ILexEntry))
+                    try { Edit(() => { if (r is ILexEntry e && variant < 2) e.KeepMsasWithinTheirEntries(); if (r.IsValidObject) r.Delete(); }); }
+                    catch (Exception e) { Count($"later delete fails {variant}"); log.WriteLine($"## DELETE {variant} {_names.GetValueOrDefault(r)} {c} {e.GetType().Name} {string.Join("\n", e.StackTrace.Split('\n').Take(9))}"); }
+                _names.Clear(); foreach (var p in keep) _names.Add(p.Key, p.Value);
+            }
+            string Run(int variant)
+            {
+                try
+                {
+                    _count = Classes();
+                    Edit(() => (source, target, moved, present, roots) = Build(c.k, c.m, c.s, c.t, c.w, c.x));
+                    before = Dump(roots);
+                    if (variant == 2)
+                        Edit(() => { if (c.a == At.First) target.SensesOS.Insert(0, moved); else if (c.a == At.Last) target.SensesOS.Add(moved); else present.SensesOS.Add(moved); });
+                    else
+                    {
+                        MorphoSyntaxExtensions.TrialOld = variant == 1;
+                        var between = c.a switch { At.First => new BetweenPosition(null, present?.Guid), At.Last => new BetweenPosition(LastOf(present).Guid, null), _ => new BetweenPosition(present!.Guid, present.SensesOS.FirstOrDefault()?.Guid) };
+                        Api.MoveSense(target.Guid, moved.Guid, between, MoveKind.Reparent).GetAwaiter().GetResult();
+                    }
+                    var after = Dump(roots);
+                    return after;
+                }
+                catch (Exception e) { MorphoSyntaxExtensions.TrialOld = false; return "THROWS " + e.GetBaseException().GetType().Name + " " + string.Join("\n", e.StackTrace.Split('\n').Take(9)); }
+                finally { Clean(variant); }
+            }
+            var now = Run(0); var old = Run(1); var flex = Environment.GetEnvironmentVariable("NOFLEX") == "1" ? "THROWS not tried" : Run(2);
+            if (now.StartsWith("THROWS")) { Count("new throws"); log.WriteLine($"## NEWTHROWS {c}\n{now}"); }
+            else if (old.StartsWith("THROWS")) Count("only old throws " + (c.k == Kind.Step || c.t == Tgt.Step ? "(step)" : "(no step)"));
+            else if (now != old) { Count("new != old"); log.WriteLine($"## OLD {c}\n{Diff(old, now)}"); }
+            else Count("new == old");
+            if (c.m is Moved.Top or Moved.TopWithSubs || true)
+            {
+                if (flex.StartsWith("THROWS")) Count("flex throws");
+                else if (flex != now && !now.StartsWith("THROWS")) { Count("new != flex"); log.WriteLine($"## FLEX {c}\n{Diff(flex, now)}"); }
+                else Count("new == flex");
+            }
+            foreach (var problem in Loss(before, now, c.ToString())) { Count("LOSS " + problem); log.WriteLine($"## LOSS {problem} {c}\n{Diff(before, now)}"); }
+        }
+        File.WriteAllText($"{Out}/counts-{shard}.txt", $"{n} situations in {watch.Elapsed.TotalSeconds:0}s of {all.Length}\n" + string.Join("\n", counts.Select(p => $"{p.Value} {p.Key}")));
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task CompareNew()
+    {
+        Environment.SetEnvironmentVariable("SECS", "0"); await Compare(); _count = [];
+        using var log = new StreamWriter($"{Out}/new.txt"); var keep = new Dictionary<ICmObject, string>(_names);
+        foreach (var affix in new[] { false, true }) foreach (var pos in new[] { _pos, _pos2, null }) foreach (var k in Enum.GetValues<Kind>()) foreach (var rule in new[] { false, true })
+        {
+            if (rule && k == Kind.None) continue;
+            var r = new string[2];
+            for (var v = 0; v < 2; v++)
+            {
+                ILexEntry e = null!; ILexSense s = null!; ICmObject adhoc = null!;
+                Edit(() => { e = NewEntry("src"); if (affix) { e.LexemeFormOA = Get<IMoAffixAllomorphFactory>().Create(); e.LexemeFormOA.MorphTypeRA = Get<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphSuffix); _names[e.LexemeFormOA] = "f"; }
+                    var o = NewSense(e, null, "old"); o.MorphoSyntaxAnalysisRA = NewMsa(e, k); if (rule) { var a = Get<IMoMorphAdhocProhibFactory>().Create(); Cache.LangProject.MorphologicalDataOA.AdhocCoProhibitionsOC.Add(a); a.FirstMorphemeRA = o.MorphoSyntaxAnalysisRA; adhoc = a; _names[a] = "rule"; }
+                    s = NewSense(e, null, "new"); });
+                try { Edit(() => { if (v == 0) { if (pos is null) s.AddEmptyGrammaticalInfo(); else s.SetPartOfSpeech(pos); } else s.SandboxMSA = pos is null ? new SandboxGenericMSA { MsaType = affix ? MsaType.kUnclassified : MsaType.kStem } : SandboxGenericMSA.Create(s.GetDesiredMsaType(), pos); }); r[v] = Dump([e]); }
+                catch (Exception x) { r[v] = "THROWS " + x.GetType().Name; }
+                Edit(() => { adhoc?.Delete(); e.Delete(); }); _names.Clear(); foreach (var p in keep) _names.Add(p.Key, p.Value);
+            }
+            log.WriteLine($"## {(r[0] == r[1] ? "same" : "DIFF")} affix {affix} {(pos is null ? "nopos" : _names[pos])} beside {k} rule {rule}\n{(r[0] == r[1] ? "" : Diff(r[1], r[0]))}");
+        }
+    }
+
+    (Kind k, Moved m, Sibling s, Tgt t, At a, Words w, Extra x)[] _all = null!;
+    [Fact]
+    public async Task CompareUndo()
+    {
+        Environment.SetEnvironmentVariable("SETUP", "1"); Environment.SetEnvironmentVariable("SHARD", "undo"); 
+        using var log = new StreamWriter($"{Out}/undo.txt"); var counts = new SortedDictionary<string, int>(); void Count(string k) => counts[k] = counts.GetValueOrDefault(k) + 1;
+        await Compare(); var all = _all; new Random(5).Shuffle(all); var watch = Stopwatch.StartNew();
+        foreach (var c in all.Take(1500)) for (var v = 0; v < 3; v++)
+        {
+            if (v == 2 && c.a != At.First) continue;
+            if (watch.Elapsed.TotalSeconds > 80) break;
+            var keep = new Dictionary<ICmObject, string>(_names); ILexEntry source = null!, target = null!; ILexSense moved = null!, present = null!; List<ICmObject> roots = [];
+            _count = Classes(); Edit(() => (source, target, moved, present, roots) = Build(c.k, c.m, c.s, c.t, c.w, c.x)); Cache.ActionHandlerAccessor.Commit(); var before = Dump(roots);
+            var between = c.a switch { At.First => new BetweenPosition(null, present?.Guid), At.Last => new BetweenPosition(LastOf(present).Guid, null), _ => new BetweenPosition(present!.Guid, present.SensesOS.FirstOrDefault()?.Guid) };
+            MorphoSyntaxExtensions.TrialOld = v == 1; var fresh = false;
+            foreach (var rollback in new[] { true, false })
+            {
+                try { if (rollback) try { Edit(() => { if (v == 2) Edit(() => target.SensesOS.Insert(0, moved)); else Api.MoveSense(target.Guid, moved.Guid, between, MoveKind.Reparent).GetAwaiter().GetResult(); throw new InvalidTimeZoneException(); }); } catch (InvalidTimeZoneException) { }
+                      else { if (v == 2) Edit(() => target.SensesOS.Insert(0, moved)); else Api.MoveSense(target.Guid, moved.Guid, between, MoveKind.Reparent).GetAwaiter().GetResult(); Cache.ActionHandlerAccessor.Undo(); }
+                    var after = Dump(roots); Count($"{v} rollback {rollback} " + (after == before ? "ok" : "DIFFERS")); if (after != before) log.WriteLine($"## {v} {rollback} {c}\n{Diff(before, after)}"); }
+                catch (Exception e) { Count($"{v} rollback {rollback} {e.GetType().Name}"); log.WriteLine($"## {v} {rollback} {c} {e.GetType().Name} {e.StackTrace!.Split('\n')[0]}"); fresh = true; break; }
+            }
+            if (fresh) { _names.Clear(); await Compare(); } else { try { Edit(() => { foreach (var r in roots.OrderBy(r => r is ILexEntry)) { if (r is ILexEntry e) e.KeepMsasWithinTheirEntries(); if (r.IsValidObject) r.Delete(); } }); _names.Clear(); foreach (var p in keep) _names.Add(p.Key, p.Value); } catch { _names.Clear(); await Compare(); } }
+        }
+        log.WriteLine(string.Join("\n", counts.Select(p => $"= {p.Value} {p.Key}")));
+    }
+
+    static ILexSense LastOf(ILexSense s) => s.SensesOS.Count == 0 ? s : LastOf(s.SensesOS[^1]);
+
+    /// Things that must hold after any move, independent of old and FLEx
+    IEnumerable<string> Loss(string before, string after, string c)
+    {
+        if (after.StartsWith("THROWS")) yield break;
+        string Key(string line) => line.Split('=')[0].Trim();
+        var b = before.Split('\n').Where(l => l.StartsWith("INFO ")).ToDictionary(Key); var a = after.Split('\n').Where(l => l.StartsWith("INFO ")).ToDictionary(Key);
+        foreach (var (k, v) in b) if (a.GetValueOrDefault(k) != v) yield return k.Split(' ')[1];
+        if (after.Contains("INVALID")) yield return "invalid";
+        if (after.Contains("used by []")) yield return "unused msa";
+        var bo = before.Split('\n').Where(l => l.StartsWith("WORD ")).ToDictionary(Key); var ao = after.Split('\n').Where(l => l.StartsWith("WORD ")).ToDictionary(Key);
+        foreach (var (k, v) in bo) if (ao[k] != v) yield return "word";
+    }
+
+    (ILexEntry, ILexEntry, ILexSense, ILexSense?, List<ICmObject>) Build(Kind k, Moved m, Sibling s, Tgt t, Words w, Extra x)
+    {
+        var source = NewEntry("src"); var target = NewEntry("tgt"); var variant = NewEntry("var"); var third = NewEntry("third");
+        var alternate = Get<IMoStemAllomorphFactory>().Create(); source.AlternateFormsOS.Add(alternate); alternate.Form.set_String(Cache.DefaultVernWs, "srcalt"); _names[alternate] = "srcalt";
+        var infoOwner = x is Extra.Elsewhere or Extra.ElsewhereUsed ? third : source;
+        var info = NewMsa(infoOwner, k);
+        var first = NewSense(source, null, "a");
+        var moved = m is Moved.Sub or Moved.SubWithSubs ? NewSense(source, first, "moved") : first;
+        if (moved == first) { _names[first] = "moved"; first.Gloss.set_String(Cache.DefaultAnalWs, "moved"); }
+        moved.MorphoSyntaxAnalysisRA = info;
+        if (m is Moved.TopWithSubs or Moved.SubWithSubs)
+        {
+            NewSense(source, moved, "sub1").MorphoSyntaxAnalysisRA = info;
+            var sub2 = NewSense(source, moved, "sub2"); sub2.MorphoSyntaxAnalysisRA = NewMsa(source, Kind.Uncl);
+        }
+        var sibling = s == Sibling.None ? null : NewSense(source, null, "sibling");
+        if (s == Sibling.Shares) sibling!.MorphoSyntaxAnalysisRA = info;
+        if (s == Sibling.Other) sibling!.MorphoSyntaxAnalysisRA = NewMsa(source, Kind.Infl, _pos2);
+        if (x == Extra.ElsewhereUsed) NewSense(third, null, "thirdsense").MorphoSyntaxAnalysisRA = info;
+        ILexSense? present = null;
+        if (t != Tgt.NoSense)
+        {
+            present = NewSense(target, null, "present"); NewSense(target, present, "presentsub");
+            present.MorphoSyntaxAnalysisRA = t switch { Tgt.Equal => NewMsa(target, k), Tgt.Similar => NewSimilar(target, k), Tgt.Step => NewMsa(target, Kind.Step), Tgt.Different => NewMsa(target, k == Kind.Uncl ? Kind.StemPos : Kind.Uncl, _pos2), _ => null };
+            if (t == Tgt.Equal) present.SensesOS[0].MorphoSyntaxAnalysisRA = present.MorphoSyntaxAnalysisRA;
+        }
+        var ex = Get<ILexExampleSentenceFactory>().Create(); moved.ExamplesOS.Add(ex); ex.Example.set_String(Cache.DefaultVernWs, "example");
+        moved.PicturesOS.Add(Get<ICmPictureFactory>().Create()); moved.LiftResidue = "residue"; moved.Definition.set_String(Cache.DefaultAnalWs, "def");
+        List<ICmObject> roots = [source, target, variant, third];
+        var word = 0;
+        void Word(IMoForm? form, ILexSense? sense, IMoMorphSynAnalysis? msa)
+        {
+            var wf = Get<IWfiWordformFactory>().Create(TsStringUtils.MakeString("word" + word, Cache.DefaultVernWs)); var an = Get<IWfiAnalysisFactory>().Create(); wf.AnalysesOC.Add(an);
+            var b = Get<IWfiMorphBundleFactory>().Create(); an.MorphBundlesOS.Add(b); _names[b] = "bundle" + word++; b.MorphRA = form; b.SenseRA = sense; b.MsaRA = msa; roots.Add(wf);
+        }
+        switch (w)
+        {
+            case Words.OwnForm: Word(source.LexemeFormOA, moved, info); break;
+            case Words.OtherForm: Word(alternate, moved, info); break;
+            case Words.Variant: Word(variant.LexemeFormOA, moved, info); break;
+            case Words.NoSense: Word(source.LexemeFormOA, null, info); break;
+            case Words.SiblingWithIt: Word(source.LexemeFormOA, sibling, info); Word(source.LexemeFormOA, moved, info); break;
+            case Words.OtherInfo: Word(source.LexemeFormOA, moved, sibling?.MorphoSyntaxAnalysisRA ?? NewMsa(source, Kind.Uncl, _pos2)); break;
+            case Words.TwoForms: Word(source.LexemeFormOA, moved, info); Word(variant.LexemeFormOA, moved, info); Word(source.LexemeFormOA, sibling, sibling?.MorphoSyntaxAnalysisRA); Word(target.LexemeFormOA, present, present?.MorphoSyntaxAnalysisRA); Word(target.LexemeFormOA, null, present?.MorphoSyntaxAnalysisRA); break;
+            case Words.NoInfo: Word(source.LexemeFormOA, moved, null); break;
+            case Words.NoForm: Word(null, moved, info); break;
+        }
+        if (x == Extra.Rule)
+        {
+            var rule = Get<IMoMorphAdhocProhibFactory>().Create(); Cache.LangProject.MorphologicalDataOA.AdhocCoProhibitionsOC.Add(rule); rule.FirstMorphemeRA = info; rule.RestOfMorphsRS.Add(info!); _names[rule] = "rule"; roots.Add(rule);
+        }
+        if (x == Extra.Component)
+        {
+            var complex = NewEntry("complex"); roots.Add(complex); var er = Get<ILexEntryRefFactory>().Create(); complex.EntryRefsOS.Add(er); er.ComponentLexemesRS.Add(moved); er.PrimaryLexemesRS.Add(moved); er.ShowComplexFormsInRS.Add(moved);
+            var step = NewMsa(source, Kind.Uncl, _pos2)!; NewSense(source, null, "comp").MorphoSyntaxAnalysisRA = step; if (info is not null) step.ComponentsRS.Add(info);
+        }
+        return (source, target, moved, present, roots);
+    }
+
+    ILexEntry NewEntry(string name)
+    {
+        var e = Get<ILexEntryFactory>().Create(); e.LexemeFormOA = Get<IMoStemAllomorphFactory>().Create(); e.LexemeFormOA.MorphTypeRA = Get<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphStem);
+        e.LexemeFormOA.Form.set_String(Cache.DefaultVernWs, name); _names[e] = name; _names[e.LexemeFormOA] = name + "form"; return e;
+    }
+
+    ILexSense NewSense(ILexEntry e, ILexSense? parent, string name)
+    {
+        var s = Get<ILexSenseFactory>().Create(); if (parent is null) e.SensesOS.Add(s); else parent.SensesOS.Add(s);
+        s.Gloss.set_String(Cache.DefaultAnalWs, name); _names[s] = name; return s;
+    }
+
+    IFsFeatStruc Feats(Action<IFsFeatStruc> own)
+    {
+        var fs = Get<IFsFeatStrucFactory>().Create(); own(fs); var v = Get<IFsClosedValueFactory>().Create(); fs.FeatureSpecsOC.Add(v); v.FeatureRA = _feat; v.ValueRA = _val; return fs;
+    }
+
+    IMoMorphSynAnalysis? NewSimilar(ILexEntry e, Kind k)
+    {
+        // equal for liblcm's EqualsMsa, but not the same
+        var msa = NewMsa(e, k); if (msa is null) return null;
+        msa.LiftResidue = "other residue";
+        if (msa is IMoStemMsa stem) stem.StratumRA = stem.StratumRA is null ? _stratum : null;
+        return msa;
+    }
+
+    IMoMorphSynAnalysis? NewMsa(ILexEntry e, Kind k, IPartOfSpeech? pos = null)
+    {
+        pos ??= _pos;
+        switch (k)
+        {
+            case Kind.StemEmpty: { var a = Get<IMoStemMsaFactory>().Create(); e.MorphoSyntaxAnalysesOC.Add(a); return a; }
+            case Kind.StemPos: { var a = Get<IMoStemMsaFactory>().Create(); e.MorphoSyntaxAnalysesOC.Add(a); a.PartOfSpeechRA = pos; return a; }
+            case Kind.StemFull: { var a = Get<IMoStemMsaFactory>().Create(); e.MorphoSyntaxAnalysesOC.Add(a); a.PartOfSpeechRA = pos; a.InflectionClassRA = _class; a.StratumRA = _stratum; a.ProdRestrictRC.Add(_except); a.FromPartsOfSpeechRC.Add(_pos2); a.SlotsRC.Add(_slot); Feats(f => a.MsFeaturesOA = f); a.LiftResidue = "x"; return a; }
+            case Kind.Infl: { var a = Get<IMoInflAffMsaFactory>().Create(); e.MorphoSyntaxAnalysesOC.Add(a); a.PartOfSpeechRA = pos; a.SlotsRC.Add(_slot); a.FromProdRestrictRC.Add(_except); Feats(f => a.InflFeatsOA = f); return a; }
+            case Kind.Deriv: { var a = Get<IMoDerivAffMsaFactory>().Create(); e.MorphoSyntaxAnalysesOC.Add(a); a.FromPartOfSpeechRA = pos; a.ToPartOfSpeechRA = _pos2; a.FromInflectionClassRA = _class; a.FromStemNameRA = _stemName; a.StratumRA = _stratum; a.AffixCategoryRA = null; a.FromProdRestrictRC.Add(_except); a.ToProdRestrictRC.Add(_except); Feats(f => a.FromMsFeaturesOA = f); Feats(f => a.ToMsFeaturesOA = f); return a; }
+            case Kind.Uncl: { var a = Get<IMoUnclassifiedAffixMsaFactory>().Create(); e.MorphoSyntaxAnalysesOC.Add(a); a.PartOfSpeechRA = pos; return a; }
+            case Kind.Step: { var a = Get<IMoDerivStepMsaFactory>().Create(); e.MorphoSyntaxAnalysesOC.Add(a); a.PartOfSpeechRA = pos; a.InflectionClassRA = _class; a.ProdRestrictRC.Add(_except); Feats(f => a.MsFeaturesOA = f); Feats(f => a.InflFeatsOA = f); return a; }
+            default: return null;
+        }
+    }
+
+    SortedDictionary<string, int> _count = [];
+    SortedDictionary<string, int> Classes() => new(Get<ICmObjectRepository>().AllInstances().GroupBy(o => o.ClassName).ToDictionary(g => g.Key, g => g.Count()));
+    string Dump(List<ICmObject> roots)
+    {
+        var sb = new StringBuilder();
+        foreach (var r in roots) if (r.IsValidObject) Dump(r, 0, sb); else sb.AppendLine("INVALID ROOT");
+        // meaning, whatever object holds it
+        foreach (var s in _names.Keys.OfType<ILexSense>()) sb.AppendLine($"INFO {_names[s]} = {(s.MorphoSyntaxAnalysisRA is { } a ? (a.IsValidObject ? Content(a) : "INVALID") : "none")}");
+        foreach (var b in _names.Keys.OfType<IWfiMorphBundle>()) sb.AppendLine($"WORD {_names[b]} = sense {(b.SenseRA is { } s ? _names[s] : "-")} form {(b.MorphRA is not { } f ? "-" : f.Form.VernacularDefaultWritingSystem.Text)} msa {(b.MsaRA is null ? "-" : "yes")} ");
+        // everything, to see strays
+        sb.AppendLine("COUNT " + string.Join(", ", Classes().Where(p => p.Value != _count.GetValueOrDefault(p.Key)).Select(p => $"{p.Key}{p.Value - _count.GetValueOrDefault(p.Key):+0;-0}")));
+        return sb.ToString();
+    }
+
+    IEnumerable<(int Id, CellarPropertyType Type)> Fields(ICmObject o) => Meta.GetFields(o.ClassID, true, (int)CellarPropertyTypeFilter.All).Where(f => f >= 200 && !Meta.get_IsVirtual(f)).Select(f => (f, (CellarPropertyType)Meta.GetFieldType(f)));
+    string Name(int hvo) { if (hvo == 0) return "-"; var o = Get<ICmObjectRepository>().GetObject(hvo); return o is IMoMorphSynAnalysis m ? $"[{Name(m.Owner.Hvo)}: {Content(m)}]" : _names.GetValueOrDefault(o) ?? (o is IMoForm f ? $"form {f.Form.VernacularDefaultWritingSystem.Text} of {Name(f.Owner.Hvo)}" : o.Owner is not null && _names.ContainsKey(o.Owner) ? $"{o.ClassName} of {_names[o.Owner]}" : $"{o.ClassName} {o.ShortName}"); }
+
+    string Value(ICmObject o, int f, CellarPropertyType type)
+    {
+        switch (type)
+        {
+            case CellarPropertyType.ReferenceAtomic: { var v = Data.get_ObjectProp(o.Hvo, f); return v == 0 ? "" : Name(v); }
+            case CellarPropertyType.ReferenceSequence: return string.Join(", ", Data.VecProp(o.Hvo, f).Select(Name));
+            case CellarPropertyType.ReferenceCollection: return string.Join(", ", Data.VecProp(o.Hvo, f).Select(Name).Order());
+            case CellarPropertyType.Unicode: return Data.get_UnicodeProp(o.Hvo, f) ?? "";
+            case CellarPropertyType.String: return Data.get_StringProp(o.Hvo, f)?.Text ?? "";
+            case CellarPropertyType.MultiString: case CellarPropertyType.MultiUnicode:
+                { var ms = Data.get_MultiStringProp(o.Hvo, f); return string.Join("|", Enumerable.Range(0, ms.StringCount).Select(i => { var t = ms.GetStringFromIndex(i, out var ws); return ws + ":" + t.Text; }).Order()); }
+            case CellarPropertyType.Integer: case CellarPropertyType.Boolean: { var v = type == CellarPropertyType.Boolean ? (Data.get_BooleanProp(o.Hvo, f) ? 1 : 0) : Data.get_IntProp(o.Hvo, f); return v == 0 ? "" : v.ToString(); }
+            default: return "";
+        }
+    }
+
+    string Content(ICmObject o)
+    {
+        var parts = new List<string> { o.ClassName };
+        foreach (var (f, type) in Fields(o))
+        {
+            if (type is CellarPropertyType.OwningAtomic) { var v = Data.get_ObjectProp(o.Hvo, f); if (v != 0) parts.Add(Meta.GetFieldName(f) + ":{" + Content(Get<ICmObjectRepository>().GetObject(v)) + "}"); }
+            else if (type is CellarPropertyType.OwningCollection or CellarPropertyType.OwningSequence) { var vs = Data.VecProp(o.Hvo, f); if (vs.Length > 0) parts.Add(Meta.GetFieldName(f) + ":{" + string.Join(";", vs.Select(v => Content(Get<ICmObjectRepository>().GetObject(v)))) + "}"); }
+            else if (Value(o, f, type) is { Length: > 0 } value) parts.Add(Meta.GetFieldName(f) + "=" + value.Replace('=', ':'));
+        }
+        return string.Join(" ", parts).Replace('=', ':');
+    }
+
+    void Dump(ICmObject o, int depth, StringBuilder sb)
+    {
+        var pad = new string(' ', depth * 2);
+        sb.AppendLine($"{pad}{o.ClassName} {_names.GetValueOrDefault(o)}");
+        foreach (var (f, type) in Fields(o))
+        {
+            var name = Meta.GetFieldName(f);
+            if (type is CellarPropertyType.OwningAtomic) { var v = Data.get_ObjectProp(o.Hvo, f); if (v != 0) { sb.AppendLine($"{pad} {name}:"); Dump(Get<ICmObjectRepository>().GetObject(v), depth + 1, sb); } }
+            else if (f == LexEntryTags.kflidMorphoSyntaxAnalyses)
+                foreach (var l in Data.VecProp(o.Hvo, f).Select(v => Get<ICmObjectRepository>().GetObject(v)).Select(v => $"{pad} MSA {Content(v)} used by [{string.Join(", ", v.ReferringObjects.Select(r => Name(r.Hvo)).Order())}]").Order()) sb.AppendLine(l);
+            else if (type is CellarPropertyType.OwningCollection or CellarPropertyType.OwningSequence) { foreach (var v in Data.VecProp(o.Hvo, f)) { sb.AppendLine($"{pad} {name}:"); Dump(Get<ICmObjectRepository>().GetObject(v), depth + 1, sb); } }
+            else if (Value(o, f, type) is { Length: > 0 } value) sb.AppendLine($"{pad} {name}={value}");
+        }
+    }
+
+    static string Diff(string a, string b)
+    {
+        var x = a.Split('\n').ToList(); var y = b.Split('\n').ToList();
+        foreach (var l in x.ToArray()) if (y.Remove(l)) x.Remove(l);
+        return string.Join("\n", x.Select(l => "- " + l).Concat(y.Select(l => "+ " + l)));
+    }
+}

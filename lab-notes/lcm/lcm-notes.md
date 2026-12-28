@@ -20,3 +20,11 @@
 - **When merging into the combined branch:** #289 conflicts in `InsertComplexFormComponent` (keep the loop check there). `ComplexFormTests.FirstComponent_AddedInFwLite` needs a new expectation, because it uses the API without the wrapper. Look at `HiddenNeighbourTests.ComponentAddedBesideTwoComplexFormReferences` again.
 - **Still open:** merging two words when one has a derivation step probably throws in liblcm (`MergeObject`), from code only. Infix positions, circumfix parts and the rest of the triage are untouched.
 - #87 and #88 have nothing left to take, except stem to affix, which stays blocked.
+
+# Comparing moves of senses (#292)
+
+`compare-moves.cs.txt` goes into FwDataMiniLcmBridge.Tests/MiniLcmTests as a .cs file, with `compare-moves-old-way.patch` on e67534ccd. It moves a sense in 67,008 small situations: the new way, #243's way, and liblcm's own `SensesOS.Insert`. It compares every stored field. Run it in four parts (SHARD, SHARDS=4, SECS=600); one part takes about 5 minutes.
+
+- 47,288: new and #243 equal in every field. 19,720: #243 throws, always with a derivation step. The new way never throws and never loses grammatical info or a word's link.
+- liblcm's own move differs where it loses something: it takes info for equal that differs in the stratum or import residue, clears words that use a variant's form, and leaves subsenses' or other entries' info behind.
+- Rolling back a move can throw in liblcm (KeyNotFoundException), with #243's way and liblcm's own move too, in no situation only with the new one. It needs another exception after the move in the same unit of work. No case of that is known; the merge that fails beside a derivation step rolls back cleanly.
