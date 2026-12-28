@@ -150,6 +150,18 @@ public class MediaOwnFileNameTests : IAsyncLifetime
         (await Read(received)).Should().Be("received");
     }
 
+    [Fact]
+    public async Task AMissingFileThatComesBack_GetsItsOwnNameBack()
+    {
+        var lost = await SaveAndLoseTheFile();
+
+        (await MediaService.AddLocalCopy(lost.Id, new MemoryStream("lost"u8.ToArray()), "photo.jpg")).Should().BeTrue();
+
+        (await _fixture.GetService<ResourceService<LcmFileMetadata>>().GetLocalResource(lost.Id))!.LocalPath.Should().Be(lost.LocalPath);
+        var (again, isNew) = await MediaService.SaveFile(new MemoryStream("lost"u8.ToArray()), new LcmFileMetadata("photo.jpg", "image/jpeg"));
+        (again.Id, isNew).Should().Be((lost.Id, false));
+    }
+
     private class FakeServer : IServerHttpClientProvider, IRefitHttpServiceFactory, IMediaServerClient
     {
         public ConnectionStatus Status { get; set; } = ConnectionStatus.Offline;

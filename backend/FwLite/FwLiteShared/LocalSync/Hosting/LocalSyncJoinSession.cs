@@ -36,13 +36,20 @@ public enum LocalSyncProblem
 
 /// <param name="Rejection">Why the host turned this device away, when <see cref="State"/> is Rejected.</param>
 /// <param name="Problem">What went wrong with the last sync, if anything.</param>
+/// <param name="Media">The pictures and recordings being copied now, which goes on after the sync itself.</param>
+/// <param name="MediaFailed">Files that couldn't be copied last time; they're tried again after each sync.</param>
 public record JoinSessionView(
     JoinSessionState State,
     string? HostAddress,
     string? ProjectName,
     DateTimeOffset? LastSync,
     JoinRejection? Rejection,
-    LocalSyncProblem? Problem);
+    LocalSyncProblem? Problem,
+    MediaCopyProgress? Media = null,
+    int MediaFailed = 0);
+
+/// <param name="Sending">To the host, or from it.</param>
+public record MediaCopyProgress(bool Sending, int Done, int Total);
 
 /// <summary>
 /// This device's membership of a host's session, for the current project: joining, then syncing on its own every
@@ -73,6 +80,7 @@ public sealed class LocalSyncJoinSession(
     private CancellationTokenSource? _session;
     private IDisposable? _networkLease;
     private int _misses;
+    private Task _mediaCopy = Task.CompletedTask;
 
     public JoinSessionView View
     {
@@ -190,6 +198,7 @@ public sealed class LocalSyncJoinSession(
                     LastSync = result.Synced ? DateTimeOffset.UtcNow : v.LastSync,
                     Problem = problem,
                 });
+                if (result.Synced) StartMediaCopy(host, approved);
             }
         }
         catch (Exception e)
@@ -202,6 +211,52 @@ public sealed class LocalSyncJoinSession(
             _syncLock.Release();
         }
         return View;
+    }
+
+    /// <summary>
+    /// Copies pictures and recordings in the background, so that text never waits for them. If it's cut off, it goes on
+    /// after the next sync.
+    /// </summary>
+    private void StartMediaCopy(Uri host, JoinStatus approved)
+    {
+        lock (_lock)
+        {
+            if (_session is null || !_mediaCopy.IsCompleted) return;
+            var cancellationToken = _session.Token;
+            _mediaCopy = Task.Run(async () => await CopyMedia(host, approved, cancellationToken));
+        }
+    }
+
+    private async Task CopyMedia(Uri host, JoinStatus approved, CancellationToken cancellationToken)
+    {
+        int? failed = null;
+        try
+        {
+            failed = await joiner.CopyMedia(host, approved, progress => UpdateMedia(v => v with { Media = progress }), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (MediaCopyStoppedException e)
+        {
+            // the next sync tells whether the host is really gone
+            logger.LogInformation(e, "Copying media with {Host} was interrupted", host);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Copying media with {Host} failed", host);
+        }
+        UpdateMedia(v => v with { Media = null, MediaFailed = failed ?? v.MediaFailed });
+
+        void UpdateMedia(Func<JoinSessionView, JoinSessionView> change)
+        {
+            lock (_lock)
+            {
+                // Leave cancels under this lock, so a session that ended isn't changed any more
+                if (!cancellationToken.IsCancellationRequested) _view = change(_view);
+            }
+        }
     }
 
     /// <summary>
@@ -277,7 +332,7 @@ public sealed class LocalSyncJoinSession(
             _approved = null;
             _host = null;
             _misses = 0;
-            _view = _view with { State = state.Value, Problem = null };
+            _view = _view with { State = state.Value, Problem = null, Media = null, MediaFailed = 0 };
             return ended;
         }
     }
@@ -322,5 +377,10 @@ public sealed class LocalSyncJoinSession(
         return new Uri($"http://{uri.Host}:{port}");
     }
 
-    public async ValueTask DisposeAsync() => await Leave();
+    public async ValueTask DisposeAsync()
+    {
+        await Leave();
+        // it uses the project's services, which are disposed next
+        await _mediaCopy;
+    }
 }

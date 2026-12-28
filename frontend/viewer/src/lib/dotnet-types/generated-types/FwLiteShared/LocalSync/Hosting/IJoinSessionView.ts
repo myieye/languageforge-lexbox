@@ -6,6 +6,7 @@
 import type {JoinSessionState} from './JoinSessionState';
 import type {JoinRejection} from './JoinRejection';
 import type {LocalSyncProblem} from './LocalSyncProblem';
+import type {IMediaCopyProgress} from './IMediaCopyProgress';
 
 export interface IJoinSessionView
 {
@@ -15,5 +16,7 @@ export interface IJoinSessionView
 	lastSync?: string;
 	rejection?: JoinRejection;
 	problem?: LocalSyncProblem;
+	media?: IMediaCopyProgress;
+	mediaFailed: number;
 }
 /* eslint-enable */

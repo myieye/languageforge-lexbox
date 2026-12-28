@@ -20,6 +20,7 @@ public static class LocalSyncTestHelpers
         services.AddSingleton<ProjectEventBus>();
         services.AddScoped<SyncResultsProcessor>();
         services.AddScoped<LocalSyncHost>();
+        services.AddScoped<LocalSyncMediaHost>();
         services.AddScoped<LocalSyncService>();
         services.AddScoped<FolderSyncService>();
         services.AddScoped<MediaCopier>();
