@@ -156,7 +156,8 @@ public class MergedTextsTests
     [InlineData(null, "cat", "cat", "dog", true, "dog; cat")]
     [InlineData(null, "cat", "cat", "dog; cat", false, "dog; cat")] // a sync that was killed had joined them
     [InlineData(null, "cat", "cat; cow", "cat; dog", false, "cat; dog; cow")] // nothing is there twice
-    [InlineData(null, "cat; cow", "cat; cow", "dog; cow", false, "cat; dog; cow")]
+    [InlineData(null, "cat; cow", "cat; cow", "dog; cow", false, "dog; cow; cat")]
+    [InlineData(null, "cat; cow", "cat; horse; cow", "cow; cat; dog", false, "cow; cat; dog; horse")]
     [InlineData(null, "cat cow", "cat cow", "cow; cat", true, "cow; cat")] // both merged both. FieldWorks joins some texts with a space
     [InlineData(null, "cat cow", "cat cow", "cow", true, "cat cow")] // merged one of them in Lite
     [InlineData(null, "cat", "cat", null, false, "cat")]
@@ -172,12 +173,38 @@ public class MergedTextsTests
             Definition = text is null ? [] : new() { ["en"] = new RichString(text, "en") },
         };
         var fwData = Of(current);
+        Sense[] sources = [Of("cat"), Of("cow")];
 
-        MergedTexts.KeepFirstTexts([Of("cat"), Of("cow")], new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(edited)), mergedInLite)
+        MergedTexts.KeepFirstTexts(sources, mergedInLite ? sources : [], new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(edited)), new HashSet<Guid>())
             .Should().Be(expected != current);
 
         (fwData.Gloss.Values.TryGetValue("en", out var gloss) ? gloss : null).Should().Be(expected);
         (fwData.Definition.TryGetValue("en", out var definition) ? definition.GetPlainText() : null).Should().Be(expected);
+    }
+
+    /// <summary>In "cat food" from Lite, "cat" is only taken for the text of a word that was merged there too</summary>
+    [Fact]
+    public void TheFirstText_BesideOneMergedOnBothSides_AndOneOnlyInFieldWorks()
+    {
+        static Entry Of(string text) => new() { Id = Guid.NewGuid(), Note = text == "" ? [] : new() { ["en"] = new RichString(text, "en") } };
+        var (cat, cow, fwData) = (Of("cat"), Of("cow"), Of("cow; cat"));
+
+        MergedTexts.KeepFirstTexts([cat, cow], [cow], new MergedTexts.Target<Entry>(Of(""), Of("cow; cat"), fwData, Of("cat food for a cow")), new HashSet<Guid>()).Should().BeTrue();
+
+        fwData.Note["en"].GetPlainText().Should().Be("cat food for a cow; cat");
+    }
+
+    [Fact]
+    public void TheFirstText_LeavesTheOtherOneAsItWas()
+    {
+        static Entry Of(params RichSpan[] spans) => new() { Id = Guid.NewGuid(), Note = spans.Length == 0 ? [] : new() { ["en"] = new RichString([.. spans]) } };
+        RichSpan[] cat = [new() { Text = "cat food; \u2029", Ws = "en" }, new() { Text = "cat", Ws = "en", Bold = RichTextToggle.On }];
+        var fwData = Of(cat);
+
+        MergedTexts.KeepFirstTexts([Of(cat)], [], new MergedTexts.Target<Entry>(Of(), Of(cat), fwData, Of(new RichSpan { Text = "dog", Ws = "en" })), new HashSet<Guid>()).Should().BeTrue();
+
+        fwData.Note["en"].GetPlainText().Should().Be("dog; cat food; \u2029cat");
+        fwData.Note["en"].Spans[^1].Should().Be(cat[1]);
     }
 
     /// <summary>Two names of files in one text lead to none</summary>
@@ -192,7 +219,7 @@ public class MergedTextsTests
         };
         var fwData = Of("a");
 
-        MergedTexts.KeepFirstTexts([Of("a")], new MergedTexts.Target<Sense>(Of(null), Of("a"), fwData, Of("b")), false).Should().BeFalse();
+        MergedTexts.KeepFirstTexts([Of("a")], [], new MergedTexts.Target<Sense>(Of(null), Of("a"), fwData, Of("b")), new HashSet<Guid>()).Should().BeFalse();
 
         fwData.Gloss[Audio].Should().Be("a");
         fwData.Definition[Audio].GetPlainText().Should().Be("a");

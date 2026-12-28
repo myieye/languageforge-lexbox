@@ -167,9 +167,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             // A text of one that was merged on there went along with it
             if (isMergedInFwData && entriesEdited.TryGetValue(entry.Id, out var editedEntry) && entriesMerged.TryGetValue(entry.Id, out var mergedEntry) && !editedMerges.Entries.ContainsKey(entry.Id))
             {
-                var target = new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new(), mergedEntry, copy, editedEntry);
+                var target = new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new() { CustomFields = new() }, mergedEntry, copy, editedEntry);
                 Guid[] sources = [.. From(merges.Entries, entry.Id).Where(id => id != entry.Id && entriesBefore.ContainsKey(id))];
-                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], target, HasMerged(editedMerges.Entries, entry.Id, sources));
+                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target, singleTextFields);
             }
             foreach (var sense in copy.Senses)
             {
@@ -184,9 +184,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                     }
                 }
                 if (!isMergedInFwData || !sensesEdited.TryGetValue(sense.Id, out var editedSense) || !sensesMerged.TryGetValue(sense.Id, out var mergedSense) || editedMerges.Senses.ContainsKey(sense.Id)) continue;
-                var target = new MergedTexts.Target<Sense>(sensesBefore.GetValueOrDefault(sense.Id) ?? new(), mergedSense, sense, editedSense);
+                var target = new MergedTexts.Target<Sense>(sensesBefore.GetValueOrDefault(sense.Id) ?? new() { CustomFields = new() }, mergedSense, sense, editedSense);
                 Guid[] senseSources = [.. From(merges.Senses, sense.Id).Where(id => id != sense.Id && sensesBefore.ContainsKey(id))];
-                isChanged |= MergedTexts.KeepFirstTexts([.. senseSources.Select(id => sensesBefore[id])], target, HasMerged(editedMerges.Senses, sense.Id, senseSources));
+                isChanged |= MergedTexts.KeepFirstTexts([.. senseSources.Select(id => sensesBefore[id])], [.. senseSources.Where(id => HasMerged(editedMerges.Senses, sense.Id, [id])).Select(id => sensesBefore[id])], target, singleTextFields);
             }
             return isChanged ? copy : entry;
         })];

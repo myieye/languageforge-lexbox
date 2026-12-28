@@ -113,6 +113,23 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
         (await SingleTextOf("B")).Should().Be(!isBRecorded ? "en: two" : isARecorded ? $"{AudioWs}: {own}" : "en: one");
     }
 
+    /// <summary>One side merged, which gave B the recording of A. On the other side somebody wrote the first text of B</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheFirstText_ReplacesTheRecordingOfTheMergedWord_WhereThereIsRoomForOne(bool isMergedInLite)
+    {
+        CreateCustomFields(CellarPropertyType.String);
+        await SetSingleText("A", await Recording("own.wav"), AudioWs);
+        await Sync();
+        await Merge(isMergedInLite);
+        await SetSingleText("B", "one", api: isMergedInLite ? FwData : Crdt);
+
+        await SyncTwice();
+
+        (await SingleTextOf("B")).Should().Be("en: one");
+    }
+
     private Task SetSingleText(string name, string text, string ws = "en", IMiniLcmApi? api = null) =>
         (api ?? FwData).SetCustomFieldTexts<Entry>(Id(name), Id(name), [new(Field(CellarPropertyType.String, false), ws, new RichString(text, ws))]);
 

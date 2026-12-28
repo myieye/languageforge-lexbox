@@ -230,6 +230,19 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         (await SyncedText(type, ofASense)).Should().Be("not obsolete; obsolete");
     }
 
+    /// <summary>One side merged and so gave B the text of A. On the other side somebody wrote the first one of B</summary>
+    [Theory, MemberData(nameof(Cases))]
+    public async Task TheFirstTextOfTheRemainingOne_WrittenDuringAMerge_IsKept(bool inLite, CellarPropertyType type, bool ofASense)
+    {
+        var (a, b) = Pair(ofASense);
+        await Set(FwData, a, type, "one");
+        await Import();
+        await Merge(inLite);
+        await Set(inLite ? FwData : Crdt, b, type, "due");
+
+        (await SyncedText(type, ofASense)).Should().Be(FieldWorksDropsIt(inLite, type) ? "due" : "due; one");
+    }
+
     /// <summary>The word that stays was made after the last sync, by the one who merged</summary>
     [Theory, MemberData(nameof(Cases))]
     public async Task ATextThatChanged_WhenTheRemainingOneIsNew(bool inLite, CellarPropertyType type, bool ofASense)
