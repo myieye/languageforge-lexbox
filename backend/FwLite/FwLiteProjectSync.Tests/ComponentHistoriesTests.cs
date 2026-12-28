@@ -19,13 +19,13 @@ namespace FwLiteProjectSync.Tests;
 [Trait("Category", "Integration")]
 public class ComponentHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture>
 {
-    private enum Start { Root, Stem, NoMorphType, OldComplexForm }
+    private enum Start { Root, Stem, NoMorphType, OldComplexForm, Compound }
 
     private enum Edit
     {
-        LiteAddsA, LiteAddsBFirst, LiteAddsCompound, LiteRemovesComponents, LiteMakesPhrase,
+        LiteAddsA, LiteAddsBFirst, LiteAddsCompound, LiteRemovesComponents, LiteRemovesTypes, LiteMakesPhrase,
         OldAppAddsA, OldAppAddsB,
-        FlexAddsA, FlexAddsB, FlexRemovesComponents,
+        FlexAddsA, FlexAddsB, FlexRemovesComponents, FlexRemovesTypes,
     }
 
     private record History(Start Start, Edit First, Edit Second, Guid Word, Guid A, Guid B, Guid Old)
@@ -89,7 +89,10 @@ public class ComponentHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFi
             if (word.Types == "") return "FLEx adds a type";
             if (isRoot) return "FLEx makes it a stem";
         }
-        if (history.Edits.Contains(Edit.LiteAddsCompound) && !word.Types.Contains("My compound")) return "lost the type";
+        if (history.Start == Start.Compound && word is { Types: "", Components: not "" }) return "a person removed the type, so it is unspecified";
+        var removesTypes = history.Edits.Any(e => e is Edit.LiteRemovesTypes or Edit.FlexRemovesTypes);
+        if (removesTypes && history.Start == Start.Compound && !history.Edits.Contains(Edit.LiteAddsCompound) && word.Types.Contains("My compound")) return "the type came back";
+        if (!removesTypes && (history.Start == Start.Compound || history.Edits.Contains(Edit.LiteAddsCompound)) && !word.Types.Contains("My compound")) return "lost the type";
         if (history.Start == Start.NoMorphType && !history.Edits.Contains(Edit.LiteMakesPhrase) && word.MorphType != MorphTypeKind.Unknown) return "got a morph type";
         if (history.Edits.Any(e => e is Edit.LiteRemovesComponents or Edit.FlexRemovesComponents)) return null;
         foreach (var (component, edits) in new[]
@@ -100,7 +103,7 @@ public class ComponentHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFi
             if (word.Components.Split(' ').Count(c => c == component) != (history.Edits.Any(edits.Contains) ? 1 : 0)) return $"wrong number of {component}";
         }
         var untouched = history.Edits.All(e => e is Edit.OldAppAddsA or Edit.OldAppAddsB);
-        if (untouched && word.Types != "") return "the sync added a type";
+        if (untouched && word.Types != (history.Start == Start.Compound ? "My compound" : "")) return "the sync added a type";
         if (untouched && history.Start is Start.Root or Start.OldComplexForm && !isRoot && !history.Edits.Contains(Edit.LiteMakesPhrase)) return "the sync changed the root";
         return null;
     }
@@ -115,11 +118,12 @@ public class ComponentHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFi
         {
             Id = history.Word,
             LexemeForm = { { "en", $"word{_number}" } },
-            MorphType = history.Start is Start.Stem or Start.NoMorphType ? MorphTypeKind.Stem : MorphTypeKind.Root,
+            MorphType = history.Start is Start.Stem or Start.NoMorphType or Start.Compound ? MorphTypeKind.Stem : MorphTypeKind.Root,
         });
         if (history.Start == Start.NoMorphType) await Write(() => LexWord(history).LexemeFormOA.MorphTypeRA = null);
-        if (history.Start == Start.OldComplexForm)
+        if (history.Start is Start.OldComplexForm or Start.Compound)
             await FwData.CreateComplexFormComponent(new() { Id = Guid.NewGuid(), ComplexFormEntryId = word.Id, ComponentEntryId = history.Old });
+        if (history.Start == Start.Compound) await FwData.AddComplexFormType(word.Id, _compound.Id);
     }
 
     private Task Do(Edit edit, History history) => edit switch
@@ -128,12 +132,14 @@ public class ComponentHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFi
         Edit.LiteAddsBFirst => Change(_lite, history, w => w.Components.Insert(0, Component(history, history.B))),
         Edit.LiteAddsCompound => Change(_lite, history, w => w.ComplexFormTypes.Add(_compound)),
         Edit.LiteRemovesComponents => Change(_lite, history, w => w.Components.Clear()),
+        Edit.LiteRemovesTypes => Change(_lite, history, w => w.ComplexFormTypes.Clear()),
         Edit.LiteMakesPhrase => Change(_lite, history, w => w.MorphType = MorphTypeKind.Phrase),
         Edit.OldAppAddsA => Change(Crdt, history, w => w.Components.Add(Component(history, history.A))),
         Edit.OldAppAddsB => Change(Crdt, history, w => w.Components.Add(Component(history, history.B))),
         Edit.FlexAddsA => FlexAdds(history, history.A),
         Edit.FlexAddsB => FlexAdds(history, history.B),
         Edit.FlexRemovesComponents => Write(() => LexWord(history).ComplexFormEntryRefs.FirstOrDefault()?.ComponentLexemesRS.Clear()),
+        Edit.FlexRemovesTypes => FlexRemovesTypes(history),
         _ => throw new ArgumentOutOfRangeException(nameof(edit)),
     };
 
@@ -170,6 +176,14 @@ public class ComponentHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFi
         entryRef.ComponentLexemesRS.Add(component);
         if (entryRef.PrimaryLexemesRS.Count == 0) entryRef.PrimaryLexemesRS.Add(component);
         if (!entryRef.ShowComplexFormsInRS.Contains(component)) entryRef.ShowComplexFormsInRS.Add(component);
+    });
+
+    /// <summary>LexEntryChangeHandler.Fixup gives it the unspecified type when the user leaves the word</summary>
+    private Task FlexRemovesTypes(History history) => Write(() =>
+    {
+        if (LexWord(history).ComplexFormEntryRefs.FirstOrDefault() is not { } entryRef) return;
+        entryRef.ComplexEntryTypesRS.Clear();
+        entryRef.ComplexEntryTypesRS.Add(FwData.Cache.ServiceLocator.GetInstance<ILexEntryTypeRepository>().GetObject(Unspecified));
     });
 
     private ILexEntry LexWord(History history) => FwData.EntriesRepository.GetObject(history.Word);
