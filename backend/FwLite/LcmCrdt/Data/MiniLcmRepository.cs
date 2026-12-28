@@ -376,6 +376,9 @@ public class MiniLcmRepository(
     public async Task<Guid[]> GetThreadIds(IReadOnlyCollection<Guid> subjectIds) =>
         await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => subjectIds.Contains(t.SubjectId)).Select(t => t.Id));
 
+    public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
+        dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
+
     public async Task<Guid[]> GetComponentIdsOfSenses(IReadOnlyCollection<Guid> senseIds) =>
         await AsyncExtensions.ToArrayAsync(ComplexFormComponents.Where(c => senseIds.Contains(c.ComponentSenseId!.Value)).Select(c => c.Id));
 

@@ -1261,6 +1261,13 @@ public class FwDataMiniLcmApi(
                         entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
     }
 
+    /// <summary>The headword form and all allomorphs of an entry</summary>
+    public MultiString[] GetForms(Guid entryId)
+    {
+        var entry = EntriesRepository.GetObject(entryId);
+        return [.. entry.AlternateFormsOS.Prepend(entry.LexemeFormOA).Where(f => f is not null).Select(f => FromLcmMultiString(f.Form))];
+    }
+
     public Task<Entry?> GetEntry(Guid id)
     {
         EntriesRepository.TryGetObject(id, out var lexEntry);
@@ -1511,7 +1518,7 @@ public class FwDataMiniLcmApi(
     /// The rule liblcm applies when a component or a variant's main entry is added: it refuses loops, and some loops through
     /// a sense depending on the order the links are added. It also applies when putting back an existing link to reorder it.
     /// </summary>
-    private static bool FieldWorksRefusesLink(ILexEntry owner, ICmObject target)
+    internal static bool FieldWorksRefusesLink(ILexEntry owner, ICmObject target)
     {
         var targetEntry = target as ILexEntry ?? ((ILexSense)target).Entry;
         return targetEntry == owner || targetEntry.IsComponent(owner);
@@ -1892,6 +1899,31 @@ public class FwDataMiniLcmApi(
             : throw NotFoundException.ForType<Sense>(id);
     }
 
+    /// <param name="result">the texts and part of speech that the remaining sense gets</param>
+    public async Task CombineSenses(Guid senseId, Guid intoId, Sense result)
+    {
+        var (sense, into) = (SenseRepository.GetObject(senseId), SenseRepository.GetObject(intoId));
+        try
+        {
+            await Cache.DoUsingNewOrCurrentUOW("Merge Senses",
+                "Revert merge",
+                async () =>
+                {
+                    LexEntryMerge.KeepGrammaticalInfoWithinEntry(sense.Entry);
+                    if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+                    // liblcm only takes it along when neither is a subsense
+                    LexEntryMerge.KeepGrammaticalInfoWithinEntry(into.Entry);
+                    new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
+                    WriteTexts(into, result);
+                });
+        }
+        catch
+        {
+            LexEntryMerge.ForgetEmptiedFields(Cache);
+            throw;
+        }
+    }
+
     public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {
         throw new NotSupportedException("Undoing a merge is only supported by CRDT projects");
@@ -1903,17 +1935,21 @@ public class FwDataMiniLcmApi(
     internal void WriteTexts(ILexEntry lexEntry, Entry entry)
     {
         var now = FromLexEntry(lexEntry);
-        if (now.MorphType != entry.MorphType && LcmHelpers.ToLcmMorphTypeId(entry.MorphType) is { } morphTypeId)
-            lexEntry.LexemeFormOA.MorphTypeRA = MorphTypeRepository.GetObject(morphTypeId);
+        if (now.MorphType != entry.MorphType && lexEntry.LexemeFormOA is { } form && LcmHelpers.ToLcmMorphTypeId(entry.MorphType) is { } morphTypeId)
+            form.MorphTypeRA = MorphTypeRepository.GetObject(morphTypeId);
         EntrySync.EntryDiffToUpdate(now, entry with { MorphType = now.MorphType, HomographNumber = now.HomographNumber })
             ?.Apply(new UpdateEntryProxy(lexEntry, this));
         foreach (var lexSense in lexEntry.AllSenses)
         {
-            if (entry.Senses.Find(s => s.Id == lexSense.Guid) is not { } sense) continue;
-            var senseNow = FromLexSense(lexSense);
-            SenseSync.SenseDiffToUpdate(senseNow, sense)?.Apply(new UpdateSenseProxy(lexSense, this));
-            if (senseNow.PartOfSpeechId != sense.PartOfSpeechId) SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
+            if (entry.Senses.Find(s => s.Id == lexSense.Guid) is { } sense) WriteTexts(lexSense, sense);
         }
+    }
+
+    private void WriteTexts(ILexSense lexSense, Sense sense)
+    {
+        var now = FromLexSense(lexSense);
+        SenseSync.SenseDiffToUpdate(now, sense)?.Apply(new UpdateSenseProxy(lexSense, this));
+        if (now.PartOfSpeechId != sense.PartOfSpeechId) SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
     }
 
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)
