@@ -7,8 +7,8 @@ Sometimes the same word is in the dictionary twice. You can merge the two into o
 has everything from both.
 
 :::info[Who can do this]
-You need permission to edit the project. For now, **Merge with...** is only there in FieldWorks
-projects that you open directly on your computer, not in projects from Lexbox.
+You need permission to edit the project. For now, **Merge with...** and **Possible duplicates** are
+only there in FieldWorks projects that you open directly on your computer, not in projects from Lexbox.
 :::
 
 ## How do I merge two words?
@@ -21,6 +21,32 @@ projects that you open directly on your computer, not in projects from Lexbox.
 4. Choose **Merge words**.
 
 Nothing changes until you choose **Merge words**.
+
+## How do I find words that are in the dictionary twice?
+
+Choose **Possible duplicates** in the menu on the left. FieldWorks Lite compares all words and lists
+those that look alike:
+
+1. words with the same meaning that are spelled the same, then those that differ only in capital letters
+   or accents, then those with a similar spelling
+2. words that are spelled the same, or differ only in capital letters or accents, but have different
+   meanings. These are often different words.
+3. prefixes and suffixes that look alike. They are often no duplicates either.
+
+They can still be different words, so nothing is merged for you. For each group:
+
+- **Merge...** opens the page for merging, and afterwards you come back to the list. In a group of three
+  or more, first select the two that are the same word.
+- **Not duplicates** says that these are different words. In a group of three or more, the button is
+  called **All are different words**.
+- **Later** puts the group aside.
+
+Choose a word to see all of it. The tabs **Later** and **Not duplicates** have the groups that you put
+there, and **Check again** brings one back.
+
+**Later** and **Not duplicates** are saved only on your device, so your team still sees these groups in
+their own lists. A group can also come back to your list when one of its words is spelled differently or
+another word joins it.
 
 ## Which of the two words stays?
 

@@ -3,10 +3,11 @@ import {
   classifyDuplicateCheckResults,
   getDuplicateCheckQueries,
   mergeSearchResults,
+  type DuplicateCheckMatchKind,
   type DuplicateCheckQueries,
   type DuplicateCheckWritingSystems,
 } from '$lib/entry-editor/duplicate-check/duplicate-check';
-import {isAlmostSameText} from './merge-plan';
+import {comparable, matchWords, type WordMatchKind} from './word-match';
 
 /** Strongest first. Only a suggestion: homographs are often different words. */
 export type MergeCandidateKind = 'same-word' | 'spelling' | 'similar-word' | 'same-meaning';
@@ -15,6 +16,10 @@ export interface MergeCandidate {
   entry: IEntry;
   kind: MergeCandidateKind;
 }
+
+// The same rules as in the list of possible duplicates, so that both say the same about two words
+const fromWordMatch: Record<WordMatchKind, MergeCandidateKind> = {'same-word': 'same-word', 'spelling': 'spelling', 'similar': 'similar-word'};
+const fromDuplicateCheck: Record<DuplicateCheckMatchKind, MergeCandidateKind> = {'same-word': 'same-word', 'similar-word': 'similar-word', 'similar-meaning': 'same-meaning'};
 
 const order: MergeCandidateKind[] = ['same-word', 'spelling', 'similar-word', 'same-meaning'];
 
@@ -29,13 +34,17 @@ export function rankMergeCandidates(
   entry: IEntry, results: IEntry[][], queries: DuplicateCheckQueries, writingSystems: DuplicateCheckWritingSystems,
 ): MergeCandidate[] {
   const others = mergeSearchResults(results).filter(other => other.id !== entry.id);
-  const forms = (of: IEntry) => writingSystems.vernacularNoAudio.flatMap(({wsId}) => [writingSystems.headword(of, wsId), of.lexemeForm[wsId] ?? '']).filter(form => form);
-  const own = forms(entry);
-  return classifyDuplicateCheckResults(others, queries, writingSystems)
-    .map((match): MergeCandidate => {
-      if (match.kind === 'similar-meaning') return {entry: match.entry, kind: 'same-meaning'};
-      if (match.kind === 'similar-word' && forms(match.entry).some(form => own.some(text => isAlmostSameText(form, text)))) return {entry: match.entry, kind: 'spelling'};
-      return {entry: match.entry, kind: match.kind};
+  // Two words can have the same lexeme form under different citation forms
+  const comparables = (word: IEntry) => [word, {...word, citationForm: {}}].map(version => comparable(version, writingSystems));
+  const own = comparables(entry);
+  const matches = (other: IEntry) => comparables(other).flatMap(theirs => own.flatMap(ours => matchWords(ours, theirs) ?? [])).map(kind => fromWordMatch[kind]);
+  const found = new Map(classifyDuplicateCheckResults(others, queries, writingSystems).map(match => [match.entry.id, fromDuplicateCheck[match.kind]]));
+  return others
+    .flatMap((entry): MergeCandidate[] => {
+      // Here the user looks for one word, so anything that is a bit like it is shown too
+      const kinds = [...matches(entry), found.get(entry.id)];
+      const kind = order.find(kind => kinds.includes(kind));
+      return kind ? [{entry, kind}] : [];
     })
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
