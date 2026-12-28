@@ -5,12 +5,6 @@ namespace SyncChecks.FlexJudge;
 
 public static class FlexJudgeKnownFailures
 {
-    private const string VariantWithoutType =
-        "A variant without a type, new or after its last one was removed, becomes an \"Unspecified Variant\" in FLEx as soon as its user goes to another word. FwLite leaves it without a type.";
-
-    private const string ComplexFormWithoutType =
-        "A complex form that loses its last type but still has components becomes an \"Unspecified Complex Form\" in FLEx as soon as its user goes to another word. FwLite leaves it without a type.";
-
     private const string VariantOfNothing =
         "On purpose: FLEx keeps the variant type and comment of a word whose main entry was deleted. FwLite can't show a variant of nothing, so it deletes the link with the entry.";
 
@@ -29,14 +23,6 @@ public static class FlexJudgeKnownFailures
             new(DiffersFromFlex, "LexSense.MorphoSyntaxAnalysis"),
             new(DiffersFromFlex, "LexEntry.MorphoSyntaxAnalyses"),
             new(DiffersFromFlex, "WfiMorphBundle.Msa", 2),
-        ]),
-        .. Bug(KnownFailure.NoIssueFound, VariantWithoutType, "SameEntryEditTests.Variants_Edited",
-        [
-            new(DiffersFromFlex, "LexEntryRef(variant).VariantEntryTypes", 2),
-        ]),
-        .. Bug(KnownFailure.NoIssueFound, ComplexFormWithoutType, "SameEntryEditTests.ComplexForms_Edited",
-        [
-            new(DiffersFromFlex, "LexEntryRef.ComplexEntryTypes"),
         ]),
         .. Bug(KnownFailure.NoIssueFound, VariantOfNothing, "SameEntryEditTests.Senses_Edited",
         [
