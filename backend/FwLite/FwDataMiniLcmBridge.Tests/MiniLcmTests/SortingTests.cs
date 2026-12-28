@@ -26,15 +26,15 @@ public class SortingTests(ProjectLoaderFixture fixture) : SortingTestsBase
 
         var ids = expected.Select(e => e.Id).ToHashSet();
 
-        foreach (var entry in Faker.Faker.Random.Shuffle(expected))
+        // liblcm gives entries created after one without a morph type a homograph number, whatever their type, so that one comes last
+        foreach (var entry in Faker.Faker.Random.Shuffle(expected[1..]).Append(expected[0]))
             await Api.CreateEntry(entry);
 
         var results = (await Api.SearchEntries(query, new(new(sortField))).ToArrayAsync())
             .Where(e => ids.Contains(e.Id))
             .ToList();
 
-        // liblcm counts an entry without a morph type as a homograph of every entry with that form
         results.Should().BeEquivalentTo(expected,
-            options => options.WithStrictOrdering().Excluding(e => e.HomographNumber));
+            options => options.WithStrictOrdering());
     }
 }
