@@ -147,6 +147,71 @@ public class MergedTextsTests
         fwData.Definition["en"].Spans[^1].NamedStyle.Should().Be("Strong");
     }
 
+    /// <summary>FieldWorks merged "cat" into one without a text, and in Lite somebody wrote its first one</summary>
+    [Theory]
+    [InlineData(null, "cat", "cat", "dog", false, "dog; cat")]
+    [InlineData(null, "cat", "uno", "dog", false, "dog; uno")] // the merged one's text was changed in Lite as well
+    [InlineData(null, "cat", "cat", "cat food", false, "cat food; cat")]
+    [InlineData(null, "cat", "cat", "food and cat", true, "food and cat")] // merged in Lite too, and joined there
+    [InlineData(null, "cat", "cat", "dog", true, "dog; cat")]
+    [InlineData(null, "cat", "cat", "dog; cat", false, "dog; cat")] // a sync that was killed had joined them
+    [InlineData(null, "cat", "cat; cow", "cat; dog", false, "cat; dog; cow")] // nothing is there twice
+    [InlineData(null, "cat; cow", "cat; cow", "dog; cow", false, "dog; cow; cat")]
+    [InlineData(null, "cat; cow", "cat; horse; cow", "cow; cat; dog", false, "cow; cat; dog; horse")]
+    [InlineData(null, "cat cow", "cat cow", "cow; cat", true, "cow; cat")] // both merged both. FieldWorks joins some texts with a space
+    [InlineData(null, "cat cow", "cat cow", "cow", true, "cat cow")] // merged one of them in Lite
+    [InlineData(null, "cat", "cat", null, false, "cat")]
+    [InlineData(null, "horse", "horse", "dog", false, "horse")] // somebody wrote another one in FieldWorks, which wins as always
+    [InlineData("old", "old; cat", "old; cat", "dog", false, "old; cat")] // not the first one
+    [InlineData(null, null, null, "dog", false, null)] // for the ordinary diff
+    public void TheFirstText_StaysBesideTheOneThatTheMergeBrought(string? before, string? merged, string? current, string? edited, bool mergedInLite, string? expected)
+    {
+        static Sense Of(string? text) => new()
+        {
+            Id = Guid.NewGuid(),
+            Gloss = text is null ? [] : new() { ["en"] = text },
+            Definition = text is null ? [] : new() { ["en"] = new RichString(text, "en") },
+        };
+        var fwData = Of(current);
+        Sense[] sources = [Of("cat"), Of("cow")];
+
+        MergedTexts.KeepFirstTexts(sources, mergedInLite ? sources : [], new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(edited)))
+            .Should().Be(expected != current);
+
+        (fwData.Gloss.Values.TryGetValue("en", out var gloss) ? gloss : null).Should().Be(expected);
+        (fwData.Definition.TryGetValue("en", out var definition) ? definition.GetPlainText() : null).Should().Be(expected);
+    }
+
+    /// <summary>In "cat food" from Lite, "cat" is only taken for the text of a word that was merged there too</summary>
+    [Fact]
+    public void TheFirstText_BesideOneMergedOnBothSides_AndOneOnlyInFieldWorks()
+    {
+        static Entry Of(string text) => new() { Id = Guid.NewGuid(), Note = text == "" ? [] : new() { ["en"] = new RichString(text, "en") } };
+        var (cat, cow, fwData) = (Of("cat"), Of("cow"), Of("cow; cat"));
+
+        MergedTexts.KeepFirstTexts([cat, cow], [cow], new MergedTexts.Target<Entry>(Of(""), Of("cow; cat"), fwData, Of("cat food for a cow"))).Should().BeTrue();
+
+        fwData.Note["en"].GetPlainText().Should().Be("cat food for a cow; cat");
+    }
+
+    /// <summary>Two names of files in one text lead to none</summary>
+    [Fact]
+    public void TheFirstRecording_IsntJoined()
+    {
+        static Sense Of(string? recording) => new()
+        {
+            Id = Guid.NewGuid(),
+            Gloss = recording is null ? [] : new() { [Audio] = recording },
+            Definition = recording is null ? [] : new() { [Audio] = new RichString(recording, Audio) },
+        };
+        var fwData = Of("a");
+
+        MergedTexts.KeepFirstTexts([Of("a")], [], new MergedTexts.Target<Sense>(Of(null), Of("a"), fwData, Of("b"))).Should().BeFalse();
+
+        fwData.Gloss[Audio].Should().Be("a");
+        fwData.Definition[Audio].GetPlainText().Should().Be("a");
+    }
+
     /// <summary>
     /// Another way to change both. <paramref name="merged"/> is the text on the side that merged, and <paramref name="current"/> the one in FieldWorks:
     /// the same when FieldWorks merged, and what FieldWorks wrote meanwhile when Lite did. <paramref name="edited"/> is the other side's text of the one that stays
