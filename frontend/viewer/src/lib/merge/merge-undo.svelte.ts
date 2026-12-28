@@ -1,5 +1,6 @@
 import type {IEntry, IMiniLcmJsInvokable} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
+import {useProjectEventBus} from '$lib/services/event-bus';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import {resource, type Getter} from 'runed';
@@ -62,6 +63,10 @@ export async function findMergedInto(api: Pick<IMiniLcmJsInvokable, 'getMergedIn
 export function useMergedInto(missingId: Getter<string | undefined>) {
   const projectContext = useProjectContext();
   const found = resource(missingId, async (id) => id ? {id, into: await findMergedInto(projectContext.api, id)} : undefined);
+  // The other word can be deleted, merged or renamed too
+  useProjectEventBus().onEntriesChanged(() => {
+    if (missingId()) void found.refetch();
+  });
   const current = $derived(found.current?.id === missingId() ? found.current : undefined);
   return {
     /** Undefined until it is known, and for a word that exists */

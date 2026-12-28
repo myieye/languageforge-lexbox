@@ -369,6 +369,22 @@ test.describe('when something changes meanwhile', () => {
     expect((await getEntry(page, STAYS))!.note).toEqual(rich('en', 'Check the tone.'));
   });
 
+  test('says so when the word it was merged into is deleted later', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText('This word was merged into kalumba₁.');
+
+    await page.evaluate((stays) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(stays), STAYS);
+    await expect(alert).toContainText('which was deleted since');
+    await expect(alert.getByRole('button', {name: 'Go to'})).toBeHidden();
+  });
+
   test('an old link to a merged word leads to the other one', async ({page}) => {
     await start(page);
     await page.evaluate(async ([stays, goes]) => {
