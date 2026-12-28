@@ -464,6 +464,20 @@ public class MediaOverWifiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AFileThatWouldNotFit_IsNotEvenStarted()
+    {
+        const int megabyte = 1024 * 1024;
+        var recording = (await Record(_host, new byte[40 * megabyte])).Id;
+        // room for half of what it needs, which is twice its length: the last copy is made while the received file still exists
+        Joiner.SpaceToKeepFree = new DriveInfo(_joinerFiles.Path).AvailableFreeSpace - 40 * megabyte;
+
+        (await Sync()).Should().Be(1);
+
+        (await BytesOn(_joiner, recording)).Should().BeNull();
+        Partials(_joinerFiles).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AHostThatIsAlmostFull_StillGivesItsFiles()
     {
         var fromHost = (await Record(_host, Small)).Id;
@@ -560,6 +574,12 @@ public class MediaOverWifiTests : IAsyncLifetime
         var recording = (await Record(_host, Recording(4))).Id;
         using var hold = new ManualResetEventSlim();
         _wifi.WhenCarried(1.5 * PieceSize, hold.Wait);
+        var lists = 0;
+        _wifi.Answer = request =>
+        {
+            if (request.StartsWith($"GET {LocalSyncProtocol.MediaPath}/{ProjectId} ")) Interlocked.Increment(ref lists);
+            return null;
+        };
         try
         {
             await JoinSession();
@@ -572,6 +592,8 @@ public class MediaOverWifiTests : IAsyncLifetime
             view.Problem.Should().BeNull();
             (await _host.Api.GetEntry(word.Id)).Should().NotBeNull();
             (await BytesOn(_joiner, recording)).Should().BeNull();
+            await Task.Delay(300);
+            lists.Should().Be(2, "files are copied once at a time: one list to send, one to receive");
         }
         finally
         {
