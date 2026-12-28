@@ -38,12 +38,17 @@ const set = (page: Page, name: string) => sets(page).filter({has: page.getByRole
 const tab = (page: Page, name: string) => page.getByRole('tab', {name});
 const exists = (page: Page, n: number) => page.evaluate(async id => !!await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id(n));
 
-test('lists identical words first, says why, and never chooses or merges anything itself', async ({page}) => {
-  await start(page);
+test('lists those with the same meaning first, says why, and never chooses or merges anything itself', async ({page}) => {
+  const withPartOfSpeech = (n: number, partOfSpeechId: string) => {
+    const {senses, ...rest} = word(n, 'zanoga', 'chief');
+    return {...rest, senses: [{...senses[0], partOfSpeechId}]};
+  };
+  await start(page, [...words(), withPartOfSpeech(10, 'one'), withPartOfSpeech(11, 'other')]);
   await openList(page);
-  await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba', 'zatali', 'zakoba / zakóba', 'zabemila / zabemilo']);
-  await expect(page.getByRole('heading', {level: 2})).toHaveText(['Spelled the same', 'Differs only in case or accents', 'Similar word with the same meaning']);
-  await expect(page.getByTestId('duplicate-hints')).toHaveText(['Same meaning', 'Only some have the same meaning', 'Accents differ · No meaning in common', 'Same meaning']);
+  await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba', 'zatali', 'zabemila / zabemilo', 'zanoga', 'zakoba / zakóba']);
+  await expect(page.getByRole('heading', {level: 2})).toHaveText(['Spelled the same, with the same meaning', 'Similar word with the same meaning', 'Spelled the same', 'Differs only in case or accents']);
+  await expect(page.getByTestId('duplicate-hints')).toHaveText(['Same meaning', 'Only some have the same meaning', 'Same meaning', 'Same meaning, but another part of speech', 'Accents differ · No meaning in common']);
+  await expect(page.getByText('Words that are spelled the same are often different words.')).toHaveCount(1);
   await expect(set(page, 'zakalumba').getByTestId('duplicate-word')).toHaveCount(2);
   await expect(set(page, 'zakalumba').getByTestId('duplicate-word').first()).toContainText('child');
   await expect(set(page, 'zakalumba').getByTestId('duplicate-word').first()).toContainText('1 meaning');
@@ -135,7 +140,7 @@ test('"Not duplicates" and "Later" can be undone, are remembered, and change no 
   await page.reload();
   await start(page);
   await openList(page);
-  await expect(sets(page).getByRole('heading')).toHaveText(['zakoba / zakóba', 'zabemila / zabemilo']);
+  await expect(sets(page).getByRole('heading')).toHaveText(['zabemila / zabemilo', 'zakoba / zakóba']);
   await tab(page, 'Later').click();
   await expect(sets(page).getByRole('heading')).toHaveText(['zatali']);
   await tab(page, 'Not duplicates').click();
@@ -143,7 +148,7 @@ test('"Not duplicates" and "Later" can be undone, are remembered, and change no 
   await expect(set(page, 'zakalumba').getByRole('button', {name: 'Merge...'})).toHaveCount(0);
   await set(page, 'zakalumba').getByRole('button', {name: 'Check again'}).click();
   await tab(page, 'To check').click();
-  await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba', 'zakoba / zakóba', 'zabemila / zabemilo']);
+  await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba', 'zabemila / zabemilo', 'zakoba / zakóba']);
   expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.getEntries({count: 100, offset: 0} as never))).toEqual(before);
 });
 

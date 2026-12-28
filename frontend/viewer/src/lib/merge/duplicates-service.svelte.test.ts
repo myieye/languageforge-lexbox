@@ -15,7 +15,7 @@ function setup(...words: IEntryOutline[]) {
   };
   const decisions = {items: [], loaded: true} as unknown as StoredList;
   const writingSystems = {
-    vernacularNoAudio: [{wsId: 'v'} as IWritingSystem], analysisNoAudio: [], headword: (entry: Pick<IEntryOutline, 'lexemeForm'>, wsId = 'v') => entry.lexemeForm[wsId] ?? '',
+    vernacularNoAudio: [{wsId: 'v'} as IWritingSystem], analysisNoAudio: [{wsId: 'en'} as IWritingSystem], headword: (entry: Pick<IEntryOutline, 'lexemeForm'>, wsId = 'v') => entry.lexemeForm[wsId] ?? '',
   };
   const service = new DuplicatesService(() => api, writingSystems, decisions);
   const sets = () => service.sets?.map(set => set.ids.join());
@@ -105,6 +105,21 @@ describe('the list of possible duplicates', () => {
     await service.open();
     flushSync();
     await expect.poll(sets).toEqual(['1,2']);
+  });
+
+  it('leaves the rest of a set where the user looks at it, also when nothing else speaks for it', async () => {
+    const river = (id: string, form: string, gloss: string) => ({...word(id, form), senses: [{gloss: {en: gloss}}]}) as IEntryOutline;
+    const {service, sets, stored} = setup(river('1', 'a', 'river'), river('2', 'a', 'river'), river('3', 'a', 'arm'), river('4', 'b', 'x'), river('5', 'b', 'x'), river('6', 'c', 'x'));
+    await service.open();
+    expect(sets()).toEqual(['1,2,3', '4,5']);
+    service.lastOpened = {set: service.sets![0], index: 0};
+    stored.delete('1');
+    await service.open();
+    const [before] = service.sets!;
+    stored.set('6', river('6', 'b', 'x'));
+    service.entriesChanged(['6']);
+    await expect.poll(sets).toEqual(['2,3', '4,5,6']);
+    expect(service.sets![0]).toEqual(before);
   });
 
   it('compares nothing again when the user cancels a merge', async () => {

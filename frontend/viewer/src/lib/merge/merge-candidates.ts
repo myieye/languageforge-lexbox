@@ -34,14 +34,16 @@ export function rankMergeCandidates(
   entry: IEntry, results: IEntry[][], queries: DuplicateCheckQueries, writingSystems: DuplicateCheckWritingSystems,
 ): MergeCandidate[] {
   const others = mergeSearchResults(results).filter(other => other.id !== entry.id);
-  const own = comparable(entry, writingSystems);
-  const matched = new Map(others.map(other => [other.id, matchWords(own, comparable(other, writingSystems))]));
+  // Two words can have the same lexeme form under different citation forms
+  const comparables = (word: IEntry) => [word, {...word, citationForm: {}}].map(version => comparable(version, writingSystems));
+  const own = comparables(entry);
+  const matches = (other: IEntry) => comparables(other).flatMap(theirs => own.flatMap(ours => matchWords(ours, theirs) ?? [])).map(kind => fromWordMatch[kind]);
   const found = new Map(classifyDuplicateCheckResults(others, queries, writingSystems).map(match => [match.entry.id, fromDuplicateCheck[match.kind]]));
   return others
     .flatMap((entry): MergeCandidate[] => {
-      const match = matched.get(entry.id);
       // Here the user looks for one word, so anything that is a bit like it is shown too
-      const kind = match ? fromWordMatch[match] : found.get(entry.id);
+      const kinds = [...matches(entry), found.get(entry.id)];
+      const kind = order.find(kind => kinds.includes(kind));
       return kind ? [{entry, kind}] : [];
     })
     .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));

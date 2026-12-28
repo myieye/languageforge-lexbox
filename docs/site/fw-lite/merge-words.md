@@ -27,9 +27,10 @@ Nothing changes until you choose **Merge words**.
 Choose **Possible duplicates** in the menu on the left. FieldWorks Lite compares all words and lists
 those that look alike:
 
-1. words that are spelled the same
-2. words that differ only in capital letters or accents
-3. similar words with the same meaning
+1. words with the same meaning that are spelled the same, then those that differ only in capital letters
+   or accents, then those with a similar spelling
+2. words that are spelled the same, or differ only in capital letters or accents, but have different
+   meanings. These are often different words.
 
 They can still be different words, so nothing is merged for you. For each group:
 

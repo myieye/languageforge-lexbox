@@ -35,14 +35,37 @@ const summary = (sets: DuplicateSet[]) => sets.map(({kind, ids}) => [kind, ids.j
 const match = (a: IEntryOutline, b: IEntryOutline) => matchWords(comparable(a, writingSystems), comparable(b, writingSystems));
 
 describe('sets of words that look alike', () => {
-  it('has identical words first, then other case or accents, then similar words with the same gloss', () => {
+  it('has those with the same gloss first: identical words, then other case or accents, then similar words', () => {
     expect(summary(find(
       word('1', 'talimo', ['river']), word('2', 'talimos', ['River']),
       word('3', 'kóba', ['arm']), word('4', 'Koba', ['leg']),
       word('5', 'zunu', ['a']), word('6', 'zunu', ['b']),
       word('7', 'bemi', ['x']), word('8', 'bemi', ['x']),
       word('9', 'alone', ['y']),
-    ))).toEqual([['same-word', '7,8'], ['same-word', '5,6'], ['spelling', '3,4'], ['similar', '1,2']]);
+      word('a', 'Gopa', ['z']), word('b', 'gopa', ['z']),
+    ))).toEqual([['same-word', '7,8'], ['spelling', 'a,b'], ['similar', '1,2'], ['same-word', '5,6'], ['spelling', '3,4']]);
+  });
+
+  it('has the more likely first among those without the same gloss', () => {
+    const noun = (id: string, form: string, gloss: string, pos: string) => word(id, form, [], {senses: [{gloss: {en: gloss}, partOfSpeechId: pos}]});
+    expect(find(
+      word('1', 'bemi', ['house']), word('2', 'bemi', ['to run']),
+      noun('3', 'dali', 'chief', 'noun'), noun('4', 'dali', 'chief', 'adjective'),
+      word('5', 'fowi', ['lemon']), word('6', 'fowi', ['lemon tree']),
+      word('7', 'gupa'), word('8', 'gupa', ['arm']),
+      word('9', 'aloko', ['to be']), word('a', 'aloko', ['to go']),
+    ).map(({ids}) => ids.join())).toEqual(['3,4', '5,6', '7,8', '9,a', '1,2']);
+  });
+
+  it('has affixes after words, because their glosses are often only a number', () => {
+    const prefix = {morphType: MorphTypeKind.Suffix};
+    expect(summary(find(word('1', 'ma', ['6'], prefix), word('2', 'ma', ['6'], prefix), word('3', 'zunu', ['a']), word('4', 'zunu', ['a']))))
+      .toEqual([['same-word', '3,4'], ['same-word', '1,2']]);
+  });
+
+  it('is not sure about accents when only the identical words in the set share a gloss', () => {
+    expect(find(word('1', 'mala', ['x']), word('2', 'mala', ['x']), word('3', 'malá', ['y'])).map(({kind, likely}) => [kind, likely]))
+      .toEqual([['same-word', true], ['spelling', false]]);
   });
 
   it('keeps words with another accent out of the set of identical words', () => {
@@ -165,8 +188,19 @@ describe('similar forms', () => {
   });
 });
 
+const asEntry = (outline: IEntryOutline) => ({...outline, components: [], complexForms: [], variantOf: [], variants: []}) as unknown as IEntry;
+
+it('the picker of "Merge with..." also knows words by their lexeme form', () => {
+  const kindOf = (lexemeForm: string) => {
+    const [own, other] = [word('1', 'talimo', ['x'], {citationForm: {v: 'patalimo'}}), word('2', lexemeForm, ['x'], {citationForm: {v: 'patalima'}})].map(asEntry);
+    return rankMergeCandidates(own, [[other]], getMergeQueries(own, writingSystems), writingSystems)[0].kind;
+  };
+  expect(['talimo', 'Talimo', 'talima'].map(kindOf)).toEqual(['same-word', 'spelling', 'similar-word']);
+});
+
 it('the picker of "Merge with..." says the same about every pair in the list', () => {
-  const words = randomWords(150).map(outline => ({...outline, components: [], complexForms: [], variantOf: [], variants: []}) as unknown as IEntry);
+  const words = randomWords(150).map(asEntry);
+  const order = ['same-word', 'spelling', 'similar-word', 'same-meaning'];
   const labels = {'same-word': 'same-word', 'spelling': 'spelling', 'similar': 'similar-word'};
   let compared = 0;
   for (const entry of words) {
@@ -175,7 +209,10 @@ it('the picker of "Merge with..." says the same about every pair in the list', (
       const kind = other !== entry && match(entry, other);
       if (!kind) continue;
       compared++;
-      expect(candidates.find(candidate => candidate.entry.id === other.id)?.kind).toBe(labels[kind]);
+      const inPicker = candidates.find(candidate => candidate.entry.id === other.id)!.kind;
+      expect(order.indexOf(inPicker)).toBeLessThanOrEqual(order.indexOf(labels[kind]));
+      // The picker also looks at the lexeme forms under the citation forms, and across writing systems
+      if (![entry, other].some(({lexemeForm, citationForm}) => citationForm.v || lexemeForm['v-ipa'])) expect(inPicker).toBe(labels[kind]);
     }
   }
   expect(compared).toBeGreaterThan(100);
@@ -208,10 +245,16 @@ describe('decisions', () => {
   it('hold for the rest when a word is gone', () => {
     expect(statusAfter(only(a, b, c), only(a, c))).toBe('different');
   });
-  it('hold for words with several glosses in common, whichever is read first', () => {
+  it('hold for similar words when they get another gloss in common', () => {
     const similar = (...glosses: string[]) => only(word('1', 'talimo', glosses), word('2', 'talima', glosses));
     expect(similar('x', 'y').kind).toBe('similar');
     expect(statusAfter(similar('x', 'y'), similar('y', 'x'))).toBe('different');
+    expect(statusAfter(similar('y'), similar('x', 'y'))).toBe('different');
+  });
+  it('hold when the writing systems get another order', () => {
+    const both = {'v': 'zunu', 'v-ipa': 'zuːnu'};
+    const set = (systems: DuplicateCheckWritingSystems) => finish(findDuplicateSets([word('1', both), word('2', both)].map(outline => comparable(outline, systems))))[0];
+    expect(statusAfter(set(writingSystems), set({...writingSystems, vernacularNoAudio: writingSystems.vernacularNoAudio.toReversed()}))).toBe('different');
   });
   it('do not hold when a word joins or its form changes', () => {
     expect(statusAfter(only(a, b), only(a, b, c))).toBe('check');

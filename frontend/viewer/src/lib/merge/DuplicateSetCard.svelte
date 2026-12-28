@@ -61,7 +61,8 @@
     const different = [...new Set(others.map(([{wsId}]) => labels.writingSystem(wsId)))].join(', ');
     if (different) result.push($t`Different in ${different}`);
     const alike = pairs.filter(([a, b]) => sharedGlosses(a, b).length).length;
-    if (!alike) result.push(pt($t`No gloss in common`, $t`No meaning in common`, view));
+    if (!alike && pairs.some(([a, b]) => sharedGlosses(a, b, true).length)) result.push(pt($t`Same gloss, but different grammatical info`, $t`Same meaning, but another part of speech`, view));
+    else if (!alike) result.push(pt($t`No gloss in common`, $t`No meaning in common`, view));
     else if (alike === pairs.length) result.push(pt($t`Same gloss`, $t`Same meaning`, view));
     else result.push(pt($t`Only some have the same gloss`, $t`Only some have the same meaning`, view));
     if (words.some(word => linkedIds(word).some(id => !!id && set.ids.includes(id)))) result.push($t`Linked to each other`);

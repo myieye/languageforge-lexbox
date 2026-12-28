@@ -87,10 +87,23 @@ export function differentForms(a: ComparableWord, b: ComparableWord): [Comparabl
 }
 
 /** The glosses that the two share in meanings that aren't different parts of speech */
-export function sharedGlosses(a: ComparableWord, b: ComparableWord): string[] {
+export function sharedGlosses(a: ComparableWord, b: ComparableWord, anyPartOfSpeech = false): string[] {
   return a.meanings.flatMap(own => b.meanings
-    .filter(other => !own.partOfSpeechId || !other.partOfSpeechId || own.partOfSpeechId === other.partOfSpeechId)
+    .filter(other => anyPartOfSpeech || !own.partOfSpeechId || !other.partOfSpeechId || own.partOfSpeechId === other.partOfSpeechId)
     .flatMap(other => own.glosses.filter(gloss => other.glosses.includes(gloss))));
+}
+
+/** The same gloss as another part of speech, a longer word in both glosses, or a word without any */
+export function hasRelatedMeaning(a: ComparableWord, b: ComparableWord): boolean {
+  const [own, others] = [a, b].map(({meanings}) => meanings.flatMap(({glosses}) => glosses));
+  if (!own.length || !others.length || sharedGlosses(a, b, true).length) return true;
+  const parts = new Set(others.flatMap(longWords));
+  return own.flatMap(longWords).some(part => parts.has(part));
+}
+
+function longWords(gloss: string): string[] {
+  const start = gloss.indexOf(':') + 1;
+  return (gloss.slice(start).match(/[\p{L}\p{M}\p{N}]{4,}/gu) ?? []).map(part => gloss.slice(0, start) + part);
 }
 
 /** One contains the other with up to three letters more, or a single letter differs */

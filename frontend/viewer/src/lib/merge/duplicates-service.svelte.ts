@@ -189,6 +189,7 @@ export class DuplicatesService {
     const writingSystems: DuplicateCheckWritingSystems = {vernacularNoAudio, analysisNoAudio, headword: (word, wsId) => this.writingSystems.headword(word, wsId)};
     const outlines = [...this.#outlines.values()];
     const known = this.#words;
+    const likely = new Set(this.sets?.filter(set => set.likely).map(({key}) => key));
     const sets = await inSlices((function* () {
       const words: ComparableWord[] = [];
       for (const outline of outlines) {
@@ -197,7 +198,7 @@ export class DuplicatesService {
         words.push(word);
         yield;
       }
-      return yield* findDuplicateSets(words);
+      return yield* findDuplicateSets(words, likely);
     })(), isCurrent);
     if (!sets || !isCurrent()) return;
     this.#outdated = false;

@@ -1,10 +1,12 @@
 import {delay} from '$lib/utils/time';
-import {matchWords, MIN_LENGTH_FOR_ONE_LETTER, sharedGlosses, type ComparableWord, type WordMatchKind} from './word-match';
+import {hasRelatedMeaning, matchWords, MIN_LENGTH_FOR_ONE_LETTER, sharedGlosses, type ComparableWord, type WordMatchKind} from './word-match';
 
 export interface DuplicateSet {
   /** The kind and the words. Another set when a word joins or leaves. */
   key: string;
   kind: WordMatchKind;
+  /** Some also have the same gloss. The others are mostly homographs. */
+  likely: boolean;
   ids: string[];
   /** One for each word, from what made it look like the others. A decision about the set is kept as these. */
   marks: string[];
@@ -19,38 +21,39 @@ const kinds: WordMatchKind[] = ['same-word', 'spelling', 'similar'];
 
 /**
  * Every set of words that look like the same one, strongest first. A generator, so that a large dictionary doesn't
- * freeze the page: it yields often, and does little between two yields.
+ * freeze the page: it yields often, and does little between two yields. The sets in `keepLikely` stay where
+ * they were: after a merge, the rest of a set would otherwise jump away from the user.
  */
-export function* findDuplicateSets(words: readonly ComparableWord[]): Generator<void, DuplicateSet[]> {
+export function* findDuplicateSets(words: readonly ComparableWord[], keepLikely: ReadonlySet<string> = new Set()): Generator<void, DuplicateSet[]> {
   const byId = new Map(words.map(word => [word.id, word]));
-  const found: Record<WordMatchKind, {ids: string[]; gloss?: string}[]> = {'same-word': [], 'spelling': [], 'similar': []};
+  const found: Record<WordMatchKind, string[][]> = {'same-word': [], 'spelling': [], 'similar': []};
 
   const exact = yield* group(words, word => word.forms.map(form => `${word.isAffix}:${form.wsId}:${form.exact}`));
-  for (const ids of exact) found['same-word'].push({ids});
+  for (const ids of exact) found['same-word'].push(ids);
 
   const folded = yield* group(words, word => word.forms.map(form => `${word.isAffix}:${form.wsId}:${form.folded}`));
   for (const ids of folded) {
-    if (hasPair(ids.map(id => byId.get(id)!), 'spelling')) found.spelling.push({ids});
+    if (hasPair(ids.map(id => byId.get(id)!), 'spelling')) found.spelling.push(ids);
     yield;
   }
 
-  const glosses = yield* group(words, word => word.meanings.flatMap(meaning => meaning.glosses), true);
-  for (const [gloss, ids] of glosses) {
-    if (ids.length > MAX_WORDS_WITH_GLOSS) continue;
-    for (const similar of similarWords(ids.map(id => byId.get(id)!))) found.similar.push({ids: similar, gloss});
+  const sameGloss = yield* group(words, word => word.meanings.flatMap(meaning => meaning.glosses));
+  for (const ids of sameGloss) {
+    if (ids.length <= MAX_WORDS_WITH_GLOSS) found.similar.push(...similarWords(ids.map(id => byId.get(id)!)));
     yield;
   }
 
-  const result: (DuplicateSet & {sameMeaning: boolean; name: string})[] = [];
+  const result: (DuplicateSet & {rank: number[]; name: string})[] = [];
   for (const kind of kinds) {
-    for (const {ids, gloss} of withoutSubsets(found[kind])) {
+    for (const ids of withoutSubsets(found[kind])) {
       const members = ids.map(id => byId.get(id)!);
+      const key = keyOf(kind, ids);
+      const likely = kind === 'similar' || keepLikely.has(key) || somePair(members, (a, b) => sharedGlosses(a, b).length > 0 && matchWords(a, b) === kind);
+      const related = likely || somePair(members, hasRelatedMeaning);
       result.push({
-        key: keyOf(kind, ids),
-        kind,
-        ids,
-        marks: marksOf(kind, members, gloss),
-        sameMeaning: hasSharedGloss(members),
+        key, kind, likely, ids,
+        marks: marksOf(kind, members),
+        rank: [Number(!likely), kinds.indexOf(kind), Number(!related), Number(members[0].isAffix)],
         name: members[0].forms[0]?.exact ?? '',
       });
       yield;
@@ -58,8 +61,8 @@ export function* findDuplicateSets(words: readonly ComparableWord[]): Generator<
   }
   const {compare} = new Intl.Collator();
   return result
-    .sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || Number(b.sameMeaning) - Number(a.sameMeaning) || compare(a.name, b.name) || (a.key < b.key ? -1 : 1))
-    .map(({key, kind, ids, marks}) => ({key, kind, ids, marks}));
+    .sort((a, b) => a.rank.map((rank, i) => rank - b.rank[i]).find(difference => difference) || compare(a.name, b.name) || (a.key < b.key ? -1 : 1))
+    .map(({key, kind, likely, ids, marks}) => ({key, kind, likely, ids, marks}));
 }
 
 function keyOf(kind: WordMatchKind, ids: string[]): string {
@@ -90,10 +93,8 @@ export async function inSlices<T>(work: Generator<void, T>, isCurrent: () => boo
   return undefined;
 }
 
-function group(words: readonly ComparableWord[], keysOf: (word: ComparableWord) => string[]): Generator<void, string[][]>;
-function group(words: readonly ComparableWord[], keysOf: (word: ComparableWord) => string[], withKeys: true): Generator<void, [string, string[]][]>;
 /** The ids of the words that share a key, where at least two do */
-function* group(words: readonly ComparableWord[], keysOf: (word: ComparableWord) => string[], withKeys = false): Generator<void, string[][] | [string, string[]][]> {
+function* group(words: readonly ComparableWord[], keysOf: (word: ComparableWord) => string[]): Generator<void, string[][]> {
   const groups = new Map<string, string[]>();
   for (const [i, word] of words.entries()) {
     for (const key of new Set(keysOf(word))) {
@@ -103,16 +104,16 @@ function* group(words: readonly ComparableWord[], keysOf: (word: ComparableWord)
     }
     if (i % 100 === 0) yield;
   }
-  const shared = [...groups].filter(([, ids]) => ids.length > 1);
-  return withKeys ? shared : shared.map(([, ids]) => ids);
+  return [...groups.values()].filter(ids => ids.length > 1);
 }
 
 function hasPair(words: ComparableWord[], kind: WordMatchKind): boolean {
   return words.some((word, i) => words.slice(i + 1).some(other => matchWords(word, other) === kind));
 }
-function hasSharedGloss(words: ComparableWord[]): boolean {
-  const few = words.slice(0, MAX_SEPARATE_MARKS);
-  return few.some((word, i) => few.slice(i + 1).some(other => sharedGlosses(word, other).length));
+function somePair(words: ComparableWord[], test: (a: ComparableWord, b: ComparableWord) => boolean): boolean {
+  // More would take too long
+  const few = words.slice(0, 20);
+  return few.some((word, i) => few.slice(i + 1).some(other => test(word, other)));
 }
 
 /** Words of one gloss, joined where two have a similar form */
@@ -148,12 +149,10 @@ export function similarityKeys(form: string): string[] {
 }
 
 /** The same words can look alike in several writing systems, or have several glosses in common */
-function withoutSubsets(sets: {ids: string[]; gloss?: string}[]): {ids: string[]; gloss?: string}[] {
-  // Which gloss stays must not depend on the order of the words, or a decision about the set would no longer fit
-  const sorted = sets.map(set => ({...set, ids: [...set.ids].sort()}))
-    .sort((a, b) => b.ids.length - a.ids.length || ((a.gloss ?? '') < (b.gloss ?? '') ? -1 : 1));
+function withoutSubsets(sets: string[][]): string[][] {
+  const sorted = sets.map(ids => [...ids].sort()).sort((a, b) => b.length - a.length);
   const keptById = new Map<string, Set<string>[]>();
-  return sorted.filter(({ids}) => {
+  return sorted.filter(ids => {
     if (keptById.get(ids[0])?.some(kept => ids.every(id => kept.has(id)))) return false;
     const kept = new Set(ids);
     ids.forEach(id => keptById.set(id, [...keptById.get(id) ?? [], kept]));
@@ -161,8 +160,9 @@ function withoutSubsets(sets: {ids: string[]; gloss?: string}[]): {ids: string[]
   });
 }
 
-function marksOf(kind: WordMatchKind, words: ComparableWord[], gloss = ''): string[] {
-  const marks = words.map(word => hash(JSON.stringify([kind, word.id, word.forms.map(({wsId, exact}) => [wsId, exact]), gloss])));
+function marksOf(kind: WordMatchKind, words: ComparableWord[]): string[] {
+  // Sorted, because the writing systems can get another order
+  const marks = words.map(word => hash(JSON.stringify([kind, word.id, word.forms.map(({wsId, exact}) => `${wsId}:${exact}`).sort()])));
   return words.length > MAX_SEPARATE_MARKS ? [hash(marks.join())] : marks;
 }
 

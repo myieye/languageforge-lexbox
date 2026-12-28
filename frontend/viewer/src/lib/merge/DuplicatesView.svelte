@@ -85,10 +85,18 @@
     return entries && entries.length === set.ids.length ? entries : !words.loading && entries && entries.length > 1 ? entries : undefined;
   }
 
-  const kindLabels: Record<WordMatchKind, string> = $derived({
-    'same-word': pt($t`Same headword`, $t`Spelled the same`, view),
-    'spelling': $t`Differs only in case or accents`,
-    'similar': pt($t`Similar headword and the same gloss`, $t`Similar word with the same meaning`, view),
+  const labels: Record<WordMatchKind, {likely: string; other: string; note?: string}> = $derived({
+    'same-word': {
+      likely: pt($t`Same headword and the same gloss`, $t`Spelled the same, with the same meaning`, view),
+      other: pt($t`Same headword`, $t`Spelled the same`, view),
+      note: pt($t`Entries with the same headword are often different words.`, $t`Words that are spelled the same are often different words.`, view),
+    },
+    'spelling': {
+      likely: pt($t`Differs only in case or accents, with the same gloss`, $t`Differs only in case or accents, with the same meaning`, view),
+      other: $t`Differs only in case or accents`,
+      note: $t`In some languages, an accent or tone mark makes a different word.`,
+    },
+    'similar': {likely: pt($t`Similar headword and the same gloss`, $t`Similar word with the same meaning`, view), other: ''},
   });
 
   watch(() => duplicates.showing, () => {
@@ -199,11 +207,12 @@
       {:else}
         {#each shown as set, i (set.key)}
           {@const done = decided.get(set.key)}
-          {#if set.kind !== shown[i - 1]?.kind}
+          {#if set.kind !== shown[i - 1]?.kind || set.likely !== shown[i - 1].likely}
+            {@const {likely, other, note} = labels[set.kind]}
             <div class="pt-2">
-              <h2 class="font-medium">{kindLabels[set.kind]}</h2>
-              {#if set.kind === 'spelling'}
-                <p class="text-sm text-muted-foreground">{$t`In some languages, an accent or tone mark makes a different word.`}</p>
+              <h2 class="font-medium">{set.likely ? likely : other}</h2>
+              {#if !set.likely && note}
+                <p class="text-sm text-muted-foreground">{note}</p>
               {/if}
             </div>
           {/if}

@@ -1784,6 +1784,20 @@ msgstr ""
 msgid "Differs only in case or accents"
 msgstr ""
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Differs only in case or accents, with the same meaning"
+#. List of possible duplicates (words that look alike): heading above sets of words that differ in capital letters or accents, and have the same gloss
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Differs only in case or accents, with the same gloss"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Differs only in case or accents, with the same gloss"
+#. List of possible duplicates (words that look alike): heading above sets of words that differ in capital letters or accents, and have the same gloss
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Differs only in case or accents, with the same meaning"
+msgstr ""
+
 #. Merge page (two dictionary words become one). Name of the part that says which word goes into which, for screen readers
 #: src/lib/merge/MergeResult.svelte
 msgid "Direction"
@@ -2062,6 +2076,13 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with senses"
 msgstr "Entrées avec sens"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Words that are spelled the same are often different words."
+#. List of possible duplicates: warning below the heading of words that have the same spelling, but no gloss in common
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Entries with the same headword are often different words."
+msgstr ""
 
 #. Small note under the list item "Read this project's dictionary": examples of what a plugin can read.
 #: src/lib/plugins/PluginsView.svelte
@@ -4641,6 +4662,13 @@ msgid "Same gloss"
 msgstr ""
 
 #. Relevant view: Classic
+#. Lite view equivalent: "Same meaning, but another part of speech"
+#. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Same gloss, but different grammatical info"
+msgstr ""
+
+#. Relevant view: Classic
 #. Lite view equivalent: "Same word"
 #. Badge on a possible-duplicate result: its headword is identical to the one being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -4648,6 +4676,13 @@ msgstr ""
 #: src/lib/merge/MergePicker.svelte
 msgid "Same headword"
 msgstr "Même mot-clé"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Spelled the same, with the same meaning"
+#. List of possible duplicates (words that look alike): heading above sets of words with the same spelling and the same gloss
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Same headword and the same gloss"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Same word"
@@ -4658,6 +4693,13 @@ msgstr "La même forme de lexème"
 
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Same meaning"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Same gloss, but different grammatical info"
+#. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Same meaning, but another part of speech"
 msgstr ""
 
 #. Relevant view: Lite
@@ -5110,6 +5152,13 @@ msgstr "Champ spécifique"
 #. List of possible duplicates (words that look alike): heading above sets of words with the same spelling. Not 'same word': they can be different words
 #: src/lib/merge/DuplicatesView.svelte
 msgid "Spelled the same"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Same headword and the same gloss"
+#. List of possible duplicates (words that look alike): heading above sets of words with the same spelling and the same gloss
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Spelled the same, with the same meaning"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -6259,6 +6308,13 @@ msgstr ""
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Entries with the same headword are often different words."
+#. List of possible duplicates: warning below the heading of words that have the same spelling, but no gloss in common
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Words that are spelled the same are often different words."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
