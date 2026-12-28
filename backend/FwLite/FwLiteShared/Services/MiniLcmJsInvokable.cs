@@ -496,11 +496,12 @@ public class MiniLcmJsInvokable(
 
     /// <returns>
     /// The entry that this one was merged into, or that one's if it was merged itself. It can be deleted since.
-    /// Null if this one wasn't merged, and in FieldWorks projects, which don't remember it
+    /// Null if this one wasn't merged. A FieldWorks project only knows it until it's closed, and as long as the other entry exists
     /// </returns>
     [JSInvokable]
     public async Task<Guid?> GetMergedInto(Guid entryId)
     {
+        if (api is IRemembersMerges fwDataApi) return await Task.Run(() => fwDataApi.GetMergedInto(entryId));
         if (api is not CrdtMiniLcmApi crdtApi) return null;
         var merged = await Task.Run(async () => await crdtApi.Merges.GetMergedInto([entryId]));
         return merged.TryGetValue(entryId, out var intoId) ? intoId : null;

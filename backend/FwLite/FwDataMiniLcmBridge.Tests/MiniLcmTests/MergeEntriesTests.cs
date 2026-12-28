@@ -26,6 +26,41 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
     private static string[] Allomorphs(ILexEntry entry) => [.. entry.AlternateFormsOS.Select(f => f.Form.VernacularDefaultWritingSystem.Text)];
     private T Create<T>() where T : class => Cache.ServiceLocator.GetInstance<T>();
 
+    /// <summary>FieldWorks doesn't store it, but another window can still have the merged entry open</summary>
+    [Fact]
+    public async Task WhereAnEntryWent_IsKnownWhileTheProjectIsOpen()
+    {
+        var last = await CreateEntry("last");
+        FwDataApi.GetMergedInto(Source.Id).Should().BeNull();
+
+        await Merge();
+        FwDataApi.GetMergedInto(Source.Id).Should().Be(Target.Id);
+        FwDataApi.GetMergedInto(Target.Id).Should().BeNull();
+
+        var target = (await Api.GetEntry(Target.Id))!;
+        await Api.MergeEntries(target, last, last.Copy());
+        FwDataApi.GetMergedInto(Source.Id).Should().Be(last.Id);
+        FwDataApi.GetMergedInto(Target.Id).Should().Be(last.Id);
+
+        await Api.DeleteEntry(last.Id);
+        FwDataApi.GetMergedInto(Source.Id).Should().BeNull("nothing of it is left anywhere, so it can be added again");
+    }
+
+    [Fact]
+    public async Task MergedBothWays_AfterAddingTheFirstOneAgain()
+    {
+        await Merge();
+        await Api.CreateEntry(new() { Id = Source.Id, LexemeForm = { { "en", "source" } } });
+        FwDataApi.GetMergedInto(Source.Id).Should().BeNull();
+        await Reload();
+        await Api.MergeEntries(Target, Source, Source.Copy());
+
+        FwDataApi.GetMergedInto(Target.Id).Should().Be(Source.Id);
+        await Api.DeleteEntry(Source.Id);
+        FwDataApi.GetMergedInto(Target.Id).Should().BeNull();
+        FwDataApi.GetMergedInto(Source.Id).Should().BeNull();
+    }
+
     /// <summary>What MiniLcm doesn't know is why this isn't a delete</summary>
     [Fact]
     public async Task WhatOnlyFieldWorksKnows_GoesAlong()
