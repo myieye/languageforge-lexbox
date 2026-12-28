@@ -674,6 +674,43 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
     }
 
+    /// <summary>
+    /// The entry a sense moves to was a complex form of the entry that links the sense. That link is removed in the
+    /// same session, so the move closes no circle, and the link to the sense has to survive on both sides.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Category", "Integration")]
+    public async Task ALinkSurvivesWhenItsSenseMovesToAnEntryWhoseReverseLinkWasRemoved(bool inFieldWorks)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var targetEntry = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } } });
+        var complexForm = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Fruit tree" } } });
+        var sense = _testEntry.Senses[0];
+        await fwdataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _testEntry, sense.Id));
+        await fwdataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(targetEntry, complexForm));
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        IMiniLcmApi api = inFieldWorks ? fwdataApi : crdtApi;
+        await api.DeleteComplexFormComponent((await api.GetEntry(targetEntry.Id))!.Components.Single());
+        await api.MoveSense(targetEntry.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        foreach (var synced in new IMiniLcmApi[] { crdtApi, fwdataApi })
+        {
+            (await synced.GetEntry(complexForm.Id))!.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Should()
+                .Equal([(targetEntry.Id, sense.Id)]);
+            (await synced.GetEntry(targetEntry.Id))!.Components.Should().BeEmpty();
+        }
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (secondSync.CrdtChanges, secondSync.FwdataChanges).Should().Be((0, 0));
+    }
+
     /// <summary>one side moves the sense, the other removes the link to it, before or after the move is synced</summary>
     [Theory]
     [InlineData(true, false)]
