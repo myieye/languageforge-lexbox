@@ -152,6 +152,7 @@ public static class MiniLcmValidatorsExtensions
         services.AddTransient<MiniLcmApiQueryNormalizationWrapperFactory>();
         services.AddTransient<MiniLcmApiWriteNormalizationWrapperFactory>();
         services.AddTransient<MiniLcmApiComplexFormDefaultsWrapperFactory>();
+        services.AddTransient<MiniLcmApiVariantDefaultsWrapperFactory>();
         services.AddTransient<MiniLcmApiUserFacingWrappers>();
         return services;
     }
