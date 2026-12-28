@@ -2045,4 +2045,34 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         otherApiSense.Should().NotBeNull();
         otherApiSense.Pictures.Should().BeEmpty();
     }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task InfixesNewInCrdtSharePosition()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var environments = fwdataApi.Cache.LangProject.PhonologicalDataOA.EnvironmentsOS;
+        IEnumerable<IPhEnvironment> PositionOf(Guid id) => ((IMoAffixAllomorph)fwdataApi.EntriesRepository.GetObject(id).LexemeFormOA).PositionRS;
+        var old = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "old" } }, MorphType = MorphTypeKind.Infix });
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor, environments.Clear);
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var changed = old.Copy();
+        changed.Note["en"] = new RichString("changed", "en");
+        await crdtApi.UpdateEntry(old, changed);
+        var um = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "um" } }, MorphType = MorphTypeKind.Infix });
+        var ini = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "in" } }, MorphType = MorphTypeKind.Infix });
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        PositionOf(um.Id).Should().Equal(environments.Should().ContainSingle().Subject);
+        PositionOf(ini.Id).Should().Equal(environments);
+        PositionOf(old.Id).Should().BeEmpty("only new words get one");
+
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+        environments.Should().ContainSingle();
+    }
 }
