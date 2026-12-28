@@ -1,6 +1,6 @@
 import {asString, useWritingSystemService, type WritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
-import {getEntityConfig, type FieldId} from '$lib/views/entity-config';
+import {findField, type FieldId} from '$lib/views/entity-config';
 import {vt, type ViewText} from '$lib/views/view-text';
 import {gt, msg} from 'svelte-i18n-lingui';
 import type {IEntry, IExampleSentence, IMultiString, IRichMultiString, IRichString, ISense, IWritingSystem, WritingSystemType} from '$lib/dotnet-types';
@@ -19,14 +19,6 @@ export interface ContextField {
   owner: Record<string, IMultiString | IRichMultiString>;
   writingSystems: IWritingSystem[];
 }
-
-const contextTextFields: Partial<Record<FieldId, Pick<ContextField, 'entity' | 'rich'> & {type: 'vernacular' | 'analysis'}>> = {
-  lexemeForm: {entity: 'entry', type: 'vernacular', rich: false},
-  citationForm: {entity: 'entry', type: 'vernacular', rich: false},
-  gloss: {entity: 'sense', type: 'analysis', rich: false},
-  definition: {entity: 'sense', type: 'analysis', rich: true},
-  sentence: {entity: 'example', type: 'vernacular', rich: true},
-};
 
 export function useTasksService() {
   const projectContext = useProjectContext();
@@ -62,7 +54,7 @@ export interface Task {
 export function taskLabel(task: Task): ViewText {
   if (task.fieldLabel) return task.fieldLabel;
   const entity = task.subjectType === 'example-sentence' ? 'example' : task.subjectType;
-  return (getEntityConfig(entity) as Record<string, {label: ViewText}>)[task.subjectFields[0]].label;
+  return findField(entity, task.subjectFields[0])!.label;
 }
 
 export class TasksService {
@@ -297,11 +289,11 @@ export class TasksService {
     const object = entity === 'entry' ? subject.entry : entity === 'sense' ? subject.sense : subject.exampleSentence;
     if (!object) return [];
     return task.contextFields.flatMap(fieldId => {
-      const field = contextTextFields[fieldId];
-      if (field?.entity !== entity) return [];
+      const text = findField(entity, fieldId)?.text;
+      if (!text) return [];
       const owner = object as unknown as ContextField['owner'];
-      const withValue = writingSystems[field.type].filter(ws => asString(owner[fieldId][ws.wsId]));
-      return withValue.length ? [{fieldId, entity, rich: field.rich, owner, writingSystems: withValue}] : [];
+      const withValue = writingSystems[text.ws].filter(ws => asString(owner[fieldId][ws.wsId]));
+      return withValue.length ? [{fieldId, entity, rich: text.rich, owner, writingSystems: withValue}] : [];
     });
   }
 
