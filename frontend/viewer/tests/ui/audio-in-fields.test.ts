@@ -381,6 +381,24 @@ test.describe('while someone adds audio', () => {
     expect([lexemeForm, sense.definition]).toEqual([{}, {}]);
   });
 
+  test('and discards it during the upload, the next one can be saved', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await chooseFile(page);
+    await holdUploads(page);
+    await button(page, 'Save audio').click();
+    const discard = button(page, 'Discard');
+    test.skip(await discard.isDisabled(), 'Saving cannot be discarded');
+    await discard.click();
+    await chooseFile(page);
+
+    await finishUpload(page);
+
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible(); // the upload is done
+    await expect(button(page, 'Save audio')).toBeEnabled();
+    expect((await savedEntry(page, id)).lexemeForm).toEqual({});
+  });
+
   test('and meanwhile the word changes elsewhere, both are kept', async ({page}) => {
     const id = await openWord(page, [seh, recording]);
     await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();

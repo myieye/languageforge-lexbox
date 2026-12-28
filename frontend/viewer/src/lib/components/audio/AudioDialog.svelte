@@ -156,10 +156,6 @@
     await tick(); // the field swaps its button when it gets audio
     getFocusTarget?.()?.focus();
   }
-
-  function onDiscard() {
-    selectedFile = undefined;
-  }
 </script>
 
 <Dialog.Root bind:open>
@@ -183,7 +179,7 @@
     {#if !selectedFile}
       <AudioProvider {onFileSelected} {onRecordingComplete} />
     {:else}
-      <AudioEditor audio={selectedFile} bind:finalAudio {onDiscard} />
+      <AudioEditor audio={selectedFile} bind:finalAudio onDiscard={clearAudio} />
       {#if tooBig}
         <p class="text-destructive text-lg text-end">{$t`File too big`}</p>
       {/if}
