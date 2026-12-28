@@ -56,7 +56,7 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
             ComponentEntryId = followedSense ? componentSense!.EntryId : ComponentEntryId,
             ComponentHeadword = componentEntry?.Headword(),
             ComponentSenseId = ComponentSenseId,
-            FollowedSense = followedSense,
+            FollowedSenseFrom = followedSense ? ComponentEntryId : null,
             DeletedAt = shouldBeDeleted
                 ? commit.DateTime
                 : (DateTime?)null,
@@ -74,9 +74,10 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
     }
 
     /// <param name="replaceable">
-    /// Collects duplicates that only link this entry because their sense moved here
-    /// (<see cref="ComplexFormComponent.FollowedSense"/>), instead of counting them. Before links followed their sense,
-    /// a sync recreated them: it added this link and then deleted the old one, so this one has to be the one that stays.
+    /// Collects duplicates that only link this entry because their sense moved here from another one than the author of
+    /// this link names, instead of counting them. Before links followed their sense, a sync recreated them: it added this
+    /// link and then deleted the old one, so this one has to be the one that stays. An author who names the same entry
+    /// didn't know about the move, and theirs is a duplicate like any other.
     /// </param>
     internal static async ValueTask<bool> CreatesReferenceCycleOrDuplicate(ComplexFormComponent parent,
         IChangeContext context,
@@ -101,7 +102,7 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
                     var duplicate = cfc.ComplexFormEntryId == parent.ComplexFormEntryId &&
                                     cfc.ComponentEntryId == parent.ComponentEntryId &&
                                     cfc.ComponentSenseId == parent.ComponentSenseId;
-                    if (duplicate && !(cfc.FollowedSense && replaceable is not null)) return true;
+                    if (duplicate && (replaceable is null || cfc.FollowedSenseFrom is not { } from || from == (parent.FollowedSenseFrom ?? parent.ComponentEntryId))) return true;
                     if (duplicate) replaceable!.Add(cfc.Id);
                 }
 

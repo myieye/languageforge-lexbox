@@ -3,6 +3,7 @@ using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.Entries;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony.Changes;
+using SystemTextJsonPatch;
 using ComplexFormType = MiniLcm.Models.ComplexFormType;
 
 namespace LcmCrdt.Tests.Changes;
@@ -180,6 +181,43 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         await AssertSameAfterRegeneration(link.Id);
     }
 
+    /// <summary>a deleted object keeps its copies as they were, and a restore only clears the deletion</summary>
+    [Fact]
+    public async Task ARestoredEntryAndItsSensesHaveTheCurrentNames()
+    {
+        var semanticDomain = await CreateSemanticDomain("old");
+        var partOfSpeech = await fixture.Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "old" } } });
+        var publication = await fixture.Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", "old" } } });
+        var complexFormType = await fixture.Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "old" } } });
+        var (entry, sense) = await CreateEntryWithSense();
+        await fixture.Api.AddSemanticDomainToSense(sense.Id, semanticDomain);
+        await fixture.Api.SetSensePartOfSpeech(sense.Id, partOfSpeech.Id);
+        await fixture.Api.AddPublication(entry.Id, publication.Id);
+        await fixture.Api.AddComplexFormType(entry.Id, complexFormType.Id);
+        await fixture.Api.DeleteEntry(entry.Id);
+
+        await fixture.Api.UpdateSemanticDomain(semanticDomain.Id, new UpdateObjectInput<SemanticDomain>().Set(d => d.Name["en"], "new"));
+        await fixture.Api.UpdatePartOfSpeech(partOfSpeech.Id, new UpdateObjectInput<PartOfSpeech>().Set(p => p.Name["en"], "new"));
+        await fixture.Api.UpdatePublication(publication.Id, new UpdateObjectInput<Publication>().Set(p => p.Name["en"], "new"));
+        await fixture.Api.UpdateComplexFormType(complexFormType.Id, new UpdateObjectInput<ComplexFormType>().Set(t => t.Name["en"], "new"));
+        await fixture.DataModel.AddChanges(Guid.NewGuid(),
+        [
+            new JsonPatchChange<Entry>(entry.Id, new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)),
+            new JsonPatchChange<Sense>(sense.Id, new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)),
+        ]);
+
+        var restored = await fixture.DataModel.GetLatest<Entry>(entry.Id);
+        restored!.DeletedAt.Should().BeNull();
+        restored.PublishIn.Should().ContainSingle(p => p.Id == publication.Id).Which.Name["en"].Should().Be("new");
+        restored.ComplexFormTypes.Should().ContainSingle().Which.Name["en"].Should().Be("new");
+        var restoredSense = await fixture.DataModel.GetLatest<Sense>(sense.Id);
+        restoredSense!.DeletedAt.Should().BeNull();
+        restoredSense.SemanticDomains.Should().ContainSingle().Which.Name["en"].Should().Be("new");
+        restoredSense.PartOfSpeech!.Name["en"].Should().Be("new");
+        await AssertSameAfterRegeneration(entry.Id);
+        await AssertSameAfterRegeneration(sense.Id);
+    }
+
     [Fact]
     public async Task MovingASenseMovesTheComplexFormLinksToIt()
     {
@@ -211,7 +249,13 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
     [InlineData("move, delete old, add new, delete new", false)]
     [InlineData("move, delete old", false)]
     [InlineData("delete old, move", false)]
-    [InlineData("move, add late, delete old", true)]
+    // both links were made for the word the sense was in, so the late one is a duplicate, as it is without a move
+    [InlineData("move, add late", true)]
+    [InlineData("move, add late, delete old", false)]
+    [InlineData("move, delete old, add late", true)]
+    // the sense moved once more before the sync's fix-up for the first move arrived
+    [InlineData("move, move on, add new, delete old", true)]
+    [InlineData("move, move on, add new, delete old, delete new", false)]
     [InlineData("move, add late, delete old, delete late", false)]
     [InlineData("move, add late, add new, delete old", true)]
     [InlineData("move, add late, add new, delete old, delete late", true)]
@@ -222,6 +266,8 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var (oldEntry, sense) = await CreateEntryWithSense();
         var newEntry = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "new entry" } } });
         var link = await fixture.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, oldEntry, sense.Id));
+        var thirdEntry = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "third entry" } } });
+        var moveOnTo = newEntry;
         Guid newLink = Guid.NewGuid(), lateLink = Guid.NewGuid();
         var clientId = Guid.NewGuid();
 
@@ -230,6 +276,7 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
             await fixture.DataModel.AddChange(clientId, step switch
             {
                 "move" => new MoveSenseToEntryChange(sense.Id, newEntry.Id, 1),
+                "move on" => new MoveSenseToEntryChange(sense.Id, (moveOnTo = thirdEntry).Id, 1),
                 "add new" => new AddEntryComponentChange(newLink, link.Order, complexForm.Id, newEntry.Id, sense.Id),
                 // by someone who didn't know about the move
                 "add late" => new AddEntryComponentChange(lateLink, link.Order, complexForm.Id, oldEntry.Id, sense.Id),
@@ -248,7 +295,7 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         {
             var components = (await fixture.Api.GetEntry(complexForm.Id))!.Components;
             components.Should().HaveCount(linked ? 1 : 0);
-            components.Should().OnlyContain(c => c.ComponentEntryId == newEntry.Id && c.ComponentSenseId == sense.Id);
+            components.Should().OnlyContain(c => c.ComponentEntryId == moveOnTo.Id && c.ComponentSenseId == sense.Id);
             (await fixture.Api.GetEntry(oldEntry.Id))!.ComplexForms.Should().BeEmpty();
         }
     }

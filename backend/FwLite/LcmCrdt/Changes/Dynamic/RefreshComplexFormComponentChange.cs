@@ -25,8 +25,8 @@ public class RefreshComplexFormComponentChange(Guid entityId) : EditChange<Compl
             && await context.GetCurrent<Sense>(senseId) is { DeletedAt: null } sense
             && sense.EntryId != entity.ComponentEntryId)
         {
+            entity.FollowedSenseFrom ??= entity.ComponentEntryId;
             entity.ComponentEntryId = sense.EntryId;
-            entity.FollowedSense = true;
             // the complex form can't use its own sense, and may have this link already
             if (await AddEntryComponentChange.CreatesReferenceCycleOrDuplicate(entity, context))
             {
