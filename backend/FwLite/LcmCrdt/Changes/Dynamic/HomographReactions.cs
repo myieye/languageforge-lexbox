@@ -44,18 +44,19 @@ public static class HomographReactions
         var hasMoved = !isLive || !await HomographGroup.IsSame(was, after, context);
         if (hasMoved) HomographGroup.EmitInOrder(await HomographGroup.GetOthers(was, context), context);
         if (!isLive) return;
-        if (isWritten) await KeepWrittenNumber(after, hasMoved ? 0 : was.HomographNumber, context);
+        if (isWritten) await KeepWrittenNumber(after, context);
         else if (hasMoved) context.Emit(new NumberHomographChange(after.Id));
     }
 
-    private static async ValueTask KeepWrittenNumber(Entry entry, int previous, IChangeContext context)
+    private static async ValueTask KeepWrittenNumber(Entry entry, IChangeContext context)
     {
         if (entry.HomographNumber == 0) return;
         var others = await HomographGroup.GetOthers(entry, context);
         var taken = others.Select(o => o.HomographNumber).Append(entry.HomographNumber).ToHashSet();
         foreach (var other in others.Where(o => o.HomographNumber == entry.HomographNumber))
         {
-            var free = previous > 0 && !taken.Contains(previous) ? previous : HomographGroup.FirstFree(taken);
+            // Where the first one was, if there was no gap before
+            var free = HomographGroup.FirstFree(taken);
             taken.Add(free);
             context.Emit(new SetHomographNumberChange(other.Id, free));
         }
