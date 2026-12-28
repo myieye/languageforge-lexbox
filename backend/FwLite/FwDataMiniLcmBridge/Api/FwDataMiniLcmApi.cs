@@ -1625,8 +1625,11 @@ public partial class FwDataMiniLcmApi(
             sense.Pictures.RemoveAll(p => objects.IsValidObjectId(p.Id));
         }
         // Links to a sense that was moved went along with it
-        entry.ComplexForms.RemoveAll(c => c.ComponentSenseId is { } senseId && entry.Senses.All(s => s.Id != senseId));
+        entry.ComplexForms.RemoveAll(c => IsMoved(c.ComponentSenseId));
+        entry.Variants.RemoveAll(v => IsMoved(v.MainSenseId));
         return entry;
+
+        bool IsMoved(Guid? senseId) => senseId is not null && entry.Senses.All(s => s.Id != senseId);
     }
 
     public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)

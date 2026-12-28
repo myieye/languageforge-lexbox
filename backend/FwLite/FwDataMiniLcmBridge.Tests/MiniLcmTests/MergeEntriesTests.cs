@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using SIL.LCModel;
 using SIL.LCModel.Application;
@@ -44,6 +45,32 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
 
         await Api.DeleteEntry(last.Id);
         FwDataApi.GetMergedInto(Source.Id).Should().BeNull("nothing of it is left anywhere, so it can be added again");
+    }
+
+    /// <summary>From a window that doesn't know about the merge, e.g. because the project was closed since</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AddingAMergedEntryAgain_TakesNothingFromTheOther(int combined)
+    {
+        var compound = await CreateEntry("compound");
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(compound, Source));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(compound, Source, Source.Senses[1].Id));
+        var picture = await Api.CreatePicture(Source.Id, Source.Senses[0].Id, new() { Id = Guid.NewGuid(), MediaUri = MediaUri.NotFound });
+        await Reload();
+        await Merge(null, [.. Source.Senses.Take(combined).Select(s => (s, Target.Senses[0]))]);
+        var merged = await Api.GetEntry(Target.Id);
+
+        var restored = await Api.CreateEntry(Source.Copy(), new CreateEntryOptions(LeaveOutExistingParts: true));
+
+        (await Api.GetEntry(Target.Id)).Should().BeEquivalentTo(merged);
+        // A combined sense is gone, so it comes back, but its examples and pictures are in the other one
+        restored.Senses.Select(s => s.Id).Should().Equal(Source.Senses.Take(combined).Select(s => s.Id));
+        restored.Senses.Should().OnlyContain(s => s.ExampleSentences.Count == 0 && s.Pictures.Count == 0);
+        merged!.Senses.SelectMany(s => s.Pictures).Should().ContainSingle(p => p.Id == picture.Id);
+        var links = (await Api.GetEntry(compound.Id))!.Components;
+        links.Should().Contain(c => c.ComponentEntryId == Target.Id).And.Contain(c => c.ComponentEntryId == Source.Id && c.ComponentSenseId == null);
     }
 
     [Fact]

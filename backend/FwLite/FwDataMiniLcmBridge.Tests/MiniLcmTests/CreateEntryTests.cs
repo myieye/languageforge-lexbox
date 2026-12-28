@@ -73,6 +73,32 @@ public class CreateEntryTests(ProjectLoaderFixture fixture) : CreateEntryTestsBa
             .Should().BeEquivalentTo([(target.Id, senseLink.ComponentSenseId), (entry.Id, null)]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddingADeletedEntryAgain_LeavesOutARemovedLinkToASenseThatWasMoved(bool variant)
+    {
+        var target = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "target" } });
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" }, Senses = [SenseWithParts("moves")] });
+        var linked = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "linked" } });
+        var senseId = entry.Senses[0].Id;
+        if (variant) await Api.CreateVariant(Variant.FromEntries(linked, entry, senseId));
+        else await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(linked, entry, senseId));
+        var known = (await Api.GetEntry(entry.Id))!;
+        known.Variants.Concat<object>(known.ComplexForms).Should().ContainSingle();
+        await Api.MoveSense(target.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        var moved = (await Api.GetEntry(target.Id))!;
+        if (variant) await Api.DeleteVariant(moved.Variants.Single());
+        else await Api.DeleteComplexFormComponent(moved.ComplexForms.Single());
+        await Api.DeleteEntry(entry.Id);
+
+        await Api.CreateEntry(known, Restore);
+
+        var linkedNow = (await Api.GetEntry(linked.Id))!;
+        linkedNow.VariantOf.Should().BeEmpty();
+        linkedNow.Components.Should().BeEmpty();
+    }
+
     /// <summary>Two windows can do it at the same time</summary>
     [Fact]
     public async Task AddingADeletedEntryAgainTwice_ChangesNothingTheSecondTime()
