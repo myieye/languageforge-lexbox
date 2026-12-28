@@ -15,7 +15,7 @@
   import type {INearbyHostView} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/INearbyHostView';
   import {JoinSessionState} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/JoinSessionState';
   import {JoinState} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/JoinState';
-  import {hostingProblemMessage, joinRejectionMessage, localSyncProblemMessage} from './wifi-sync-messages';
+  import {hostingProblemMessage, joinRejectionMessage, localSyncProblemMessage, mediaCopyMessage, mediaFailedMessage} from './wifi-sync-messages';
   import type {HostingProblem} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/HostingProblem';
   import type {SyncTarget} from './sync-target';
 
@@ -213,6 +213,11 @@
         </p>
         {#if join.problem}
           <p class="text-sm text-warning text-center">{localSyncProblemMessage(join.problem)}</p>
+        {/if}
+        {#if join.media}
+          <p class="text-sm text-foreground/70 text-center">{mediaCopyMessage(join.media)}</p>
+        {:else if join.mediaFailed}
+          <p class="text-sm text-warning text-center">{mediaFailedMessage(join.mediaFailed)}</p>
         {/if}
         <Button
           variant="outline"

@@ -5,7 +5,7 @@ namespace FwLiteShared.LocalSync;
 
 /// <summary>
 /// Somewhere a device's media files (pictures, audio) are copied to and from during local sync, keyed by resource
-/// id: a sync folder, or (later) a local sync host. Only the files move; the resources themselves travel as
+/// id: a sync folder, or a local sync host. Only the files move; the resources themselves travel as
 /// commits, and their Lexbox upload state is never touched.
 /// </summary>
 public interface IMediaStore
@@ -26,6 +26,9 @@ public sealed record StoredMedia(Stream Content, string FileName) : IAsyncDispos
 
 /// <param name="Failed">Files that couldn't be copied (e.g. unreadable or damaged); they are retried on the next sync.</param>
 public record MediaCopyCounts(int Copied, int Failed);
+
+/// <summary>Nothing more can be copied for now, e.g. because the other device is gone, so the other files aren't tried.</summary>
+public class MediaCopyStoppedException(string message, Exception? inner = null) : IOException(message, inner);
 
 /// <summary>
 /// Media in a sync folder: <c>media/&lt;resource id&gt;/&lt;original file name&gt;</c>. Files are written under a
@@ -114,14 +117,17 @@ public class MediaCopier(LcmMediaService mediaService, ILogger<MediaCopier> logg
     /// Sends the store every file it lacks or has a damaged copy of. A file that fails is skipped, so it can't block
     /// the rest.
     /// </summary>
-    public async Task<MediaCopyCounts> Push(IMediaStore store)
+    /// <param name="onProgress">Called before each file with how many are done, and how many there are.</param>
+    public async Task<MediaCopyCounts> Push(IMediaStore store, Action<int, int>? onProgress = null)
     {
         var held = await store.FileLengths();
         var copied = 0;
         var failed = 0;
-        foreach (var resource in (await mediaService.MediaForLocalSync()).Cached)
+        var toSend = (await mediaService.MediaForLocalSync()).Cached
+            .Where(r => !held.TryGetValue(r.Id, out var length) || !LcmMediaService.CanHaveLength(r, length)).ToArray();
+        foreach (var resource in toSend)
         {
-            if (held.TryGetValue(resource.Id, out var heldLength) && LcmMediaService.CanHaveLength(resource, heldLength)) continue;
+            onProgress?.Invoke(copied + failed, toSend.Length);
             try
             {
                 await using var content = File.OpenRead(resource.LocalPath!);
@@ -129,7 +135,7 @@ public class MediaCopier(LcmMediaService mediaService, ILogger<MediaCopier> logg
                 await store.Put(resource.Id, content, resource.Metadata?.Filename ?? Path.GetFileName(resource.LocalPath!));
                 copied++;
             }
-            catch (Exception e)
+            catch (Exception e) when (e is not (MediaCopyStoppedException or OperationCanceledException))
             {
                 failed++;
                 logger.LogWarning(e, "Failed to copy media file {ResourceId} for local sync", resource.Id);
@@ -139,25 +145,31 @@ public class MediaCopier(LcmMediaService mediaService, ILogger<MediaCopier> logg
     }
 
     /// <summary>
-    /// Takes every file this device lacks for resources the project uses. A file that fails is skipped, so it can't
-    /// block the rest.
+    /// Takes every file this device lacks, or has a damaged copy of, for resources the project uses. A file that fails
+    /// is skipped, so it can't block the rest.
     /// </summary>
-    public async Task<MediaCopyCounts> PullAll(IMediaStore store)
+    /// <param name="onProgress">Called before each file with how many are done, and how many there are.</param>
+    public async Task<MediaCopyCounts> PullAll(IMediaStore store, Action<int, int>? onProgress = null)
     {
         var available = await store.FileLengths();
         var copied = 0;
         var failed = 0;
-        foreach (var resourceId in (await mediaService.MediaForLocalSync()).NotCached.Where(available.ContainsKey))
+        var toTake = (await mediaService.MediaForLocalSync()).Wanted.Where(r => available.ContainsKey(r.Id)).ToArray();
+        for (var i = 0; i < toTake.Length; i++)
         {
+            var resource = toTake[i];
+            onProgress?.Invoke(i, toTake.Length);
             try
             {
-                await using var media = await store.Get(resourceId);
-                if (media is not null && await mediaService.AddLocalCopy(resourceId, media.Content, media.FileName)) copied++;
+                // before the file is fetched, because that can take long
+                LcmMediaService.EnsureCanHaveLength(resource, available[resource.Id]);
+                await using var media = await store.Get(resource.Id);
+                if (media is not null && await mediaService.AddLocalCopy(resource.Id, media.Content, media.FileName)) copied++;
             }
-            catch (Exception e)
+            catch (Exception e) when (e is not (MediaCopyStoppedException or OperationCanceledException))
             {
                 failed++;
-                logger.LogWarning(e, "Failed to copy media file {ResourceId} from local sync", resourceId);
+                logger.LogWarning(e, "Failed to copy media file {ResourceId} from local sync", resource.Id);
             }
         }
         return new MediaCopyCounts(copied, failed);

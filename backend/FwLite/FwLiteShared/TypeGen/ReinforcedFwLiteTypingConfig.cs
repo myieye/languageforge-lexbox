@@ -225,6 +225,7 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(StartHostingResult),
             typeof(NearbyHostView),
             typeof(JoinSessionView),
+            typeof(MediaCopyProgress),
         ], exportBuilder => exportBuilder.WithPublicProperties());
         builder.ExportAsInterface<ProjectData>().WithPublicProperties(propertyBuilder =>
         {

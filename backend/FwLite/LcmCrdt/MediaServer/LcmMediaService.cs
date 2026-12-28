@@ -1,7 +1,9 @@
+using System.Runtime.ExceptionServices;
 using SIL.Harmony.Config;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Mime;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MiniLcm.Project;
 using Refit;
@@ -22,6 +24,7 @@ public class LcmMediaService(
     IOptions<LcmCrdtConfig> config,
     IRefitHttpServiceFactory refitFactory,
     IServerHttpClientProvider httpClientProvider,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
     ILogger<LcmMediaService> logger
 ) : IRemoteResourceService<LcmFileMetadata>
 {
@@ -126,7 +129,7 @@ public class LcmMediaService(
         {
             // Check again if we have it locally in case another thread committed it before we started.
             var resource = await resourceService.GetLocalResource(fileId)
-                        ?? await resourceService.DownloadResource(fileId, this);
+                        ?? await DownloadUnlessItArrives(fileId);
             tcs.SetResult(resource);
             return resource;
         }
@@ -144,13 +147,27 @@ public class LcmMediaService(
         }
     }
 
+    /// <summary>Another device nearby may send the file during its download; then the download can't be recorded.</summary>
+    private async Task<LocalResource> DownloadUnlessItArrives(Guid fileId)
+    {
+        try
+        {
+            return await resourceService.DownloadResource(fileId, this);
+        }
+        catch
+        {
+            if (await resourceService.GetLocalResource(fileId) is { } arrived) return arrived;
+            throw;
+        }
+    }
+
     // Media files are proxied (lexbox -> FwHeadless). A cold request — e.g. the first one after the
     // backend starts, before its code paths are JIT-warmed — can exceed the proxy's timeout and come
     // back as 504 (or 502/503) even though the backend keeps working and warms up. Retrying a
     // transient failure a few times usually hits the now-warm backend and succeeds. A failed fetch
     // never reaches AddLocalResource, so retrying cannot reintroduce the duplicate-key insert.
     private const int MaxDownloadAttempts = 3;
-    private static readonly HashSet<HttpStatusCode> TransientDownloadStatusCodes =
+    private static readonly HashSet<HttpStatusCode> TransientStatusCodes =
     [
         HttpStatusCode.RequestTimeout,      // 408
         HttpStatusCode.BadGateway,          // 502
@@ -189,7 +206,7 @@ public class LcmMediaService(
                         await stream.CopyToAsync(tempFile);
                     }
                     var targetPath = Path.Combine(projectResourceCachePath, filename ?? remoteId);
-                    return new DownloadResult(LocalMediaFiles.MoveToFreePath(tempPath, targetPath));
+                    return new DownloadResult(LocalMediaFiles.MoveToFreePath(tempPath, targetPath, await OwnedPaths()));
                 }
                 finally
                 {
@@ -199,7 +216,7 @@ public class LcmMediaService(
 
             var statusCode = response.StatusCode;
             var reasonPhrase = response.ReasonPhrase;
-            if (attempt >= MaxDownloadAttempts || !TransientDownloadStatusCodes.Contains(statusCode))
+            if (attempt >= MaxDownloadAttempts || !TransientStatusCodes.Contains(statusCode))
             {
                 throw new Exception($"Failed to download file {fileId}: {statusCode} {reasonPhrase}");
             }
@@ -209,6 +226,19 @@ public class LcmMediaService(
     }
 
     public string ProjectResourceCachePath => config.Value.ProjectResourceCachePath(currentProjectService.Project.Name);
+
+    /// <summary>
+    /// The names that aren't free for a new file, even if their file is missing. If a resource lost its name to a new file,
+    /// it would show that file as its own, and upload it for everybody.
+    /// </summary>
+    /// <param name="restoring">A resource whose missing file came back, so that it gets its own name back.</param>
+    private async Task<HashSet<string>> OwnedPaths(Guid? restoring = null)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        // stored relative to the cache folder, or absolute if they are older or outside it
+        var storedPaths = await dbContext.Set<LocalResource>().Where(r => r.Id != restoring).Select(r => r.LocalPath).ToArrayAsync();
+        return LocalMediaFiles.PathSet(storedPaths.Select(path => Path.Combine(config.Value.LocalResourceCachePath(), path)));
+    }
 
     async Task<UploadResult<LcmFileMetadata>> IRemoteResourceService<LcmFileMetadata>.UploadResource(Guid resourceId, string localPath, LcmFileMetadata? metadata)
     {
@@ -239,14 +269,17 @@ public class LcmMediaService(
         string localPath;
         try
         {
-            var copies = LocalMediaFiles.ExistingCopies(tempPath, targetPath).ToArray();
+            var ownedPaths = await OwnedPaths();
+            var copies = LocalMediaFiles.ExistingCopies(tempPath, targetPath, ownedPaths).ToArray();
             if (copies.Length > 0)
             {
-                // no row means the file was left behind (failed save, or a stale LocalPath, see #2693): don't reuse it
-                var existing = (await resourceService.AllResources()).FirstOrDefault(r => copies.Contains(r.LocalPath));
+                // no row means the file was left behind (failed save, or a stale LocalPath, see #2693): don't reuse it.
+                // Only a local copy means another device deleted it: other devices could never get the file under that id.
+                var existing = (await resourceService.AllResources())
+                    .FirstOrDefault(r => (r.Remote || r.Metadata is not null) && copies.Contains(r.LocalPath));
                 if (existing is not null) return (existing, newResource: false);
             }
-            localPath = LocalMediaFiles.MoveToFreePath(tempPath, targetPath);
+            localPath = LocalMediaFiles.MoveToFreePath(tempPath, targetPath, ownedPaths);
         }
         finally
         {
@@ -280,17 +313,27 @@ public class LcmMediaService(
     /// What local sync needs to know about this project's media, from one snapshot.
     /// </summary>
     /// <returns>Cached: resources whose files this device has, to offer to another device.
-    /// NotCached: resources the project uses whose files this device doesn't have yet.</returns>
-    public async Task<(HarmonyResource<LcmFileMetadata>[] Cached, Guid[] NotCached)> MediaForLocalSync()
+    /// Wanted: resources the project uses whose files this device doesn't have, or only a damaged one.</returns>
+    public async Task<(HarmonyResource<LcmFileMetadata>[] Cached, HarmonyResource<LcmFileMetadata>[] Wanted)> MediaForLocalSync()
     {
         // AllResources is a full outer join of live resources and local copies: a local copy with no resource is a
         // deleted picture's leftover file (the deletion came in by sync), which mustn't travel to other devices.
         var all = await resourceService.AllResources();
         var pendingUpload = (await resourceService.ListResourcesPendingUpload()).Select(r => r.Id).ToHashSet();
-        HarmonyResource<LcmFileMetadata>[] cached = [.. all.Where(r => r.Local && (r.Remote || pendingUpload.Contains(r.Id)) && File.Exists(r.LocalPath))];
-        Guid[] notCached = [.. all.Where(r => !r.Local).Select(r => r.Id)];
-        return (cached, notCached);
+        var inUse = all.Where(r => !r.Local || r.Remote || pendingUpload.Contains(r.Id)).ToArray();
+        return ([.. inUse.Where(r => r.Local && File.Exists(r.LocalPath))], [.. inUse.Where(r => !HasUsableFile(r))]);
     }
+
+    /// <summary>The same as <see cref="MediaForLocalSync"/>, for one resource; null when the project doesn't use it.</summary>
+    public async Task<HarmonyResource<LcmFileMetadata>?> ResourceForLocalSync(Guid resourceId)
+    {
+        var resource = await resourceService.GetResource(resourceId);
+        if (resource is null or { Local: false } or { Remote: true }) return resource;
+        return (await resourceService.ListResourcesPendingUpload()).Any(r => r.Id == resourceId) ? resource : null;
+    }
+
+    public static bool HasUsableFile(HarmonyResource<LcmFileMetadata> resource) =>
+        resource.Local && new FileInfo(resource.LocalPath) is { Exists: true } file && CanHaveLength(resource, file.Length);
 
     /// <summary>
     /// Whether a file of this length can be the resource's file, or must be damaged. Until the file is on Lexbox, every
@@ -317,12 +360,12 @@ public class LcmMediaService(
     /// This makes no commit and leaves the resource's upload state alone: a picture still waiting to upload to
     /// Lexbox stays pending, so it uploads from whichever device reaches Lexbox first.
     /// </summary>
-    /// <returns>false if the resource is unknown or already cached here</returns>
+    /// <returns>false if the resource is unknown or this device already has its file; a damaged one is replaced</returns>
     /// <exception cref="InvalidDataException">the received file is damaged; nothing is stored, so it can be sent again</exception>
     public async Task<bool> AddLocalCopy(Guid resourceId, Stream content, string fileName)
     {
-        var resource = await resourceService.GetResource(resourceId);
-        if (resource is null || resource.Local) return false;
+        var resource = await ResourceForLocalSync(resourceId);
+        if (resource is null || HasUsableFile(resource)) return false;
 
         var projectResourceCachePath = ProjectResourceCachePath;
         Directory.CreateDirectory(projectResourceCachePath);
@@ -334,6 +377,8 @@ public class LcmMediaService(
             await using (var localFile = File.Create(tempPath))
             {
                 await content.CopyToAsync(localFile);
+                // after a power cut a file could have the right name and length, but not its content, and be uploaded for everybody
+                localFile.Flush(flushToDisk: true);
             }
             var length = new FileInfo(tempPath).Length;
             EnsureCanHaveLength(resource, length);
@@ -342,7 +387,8 @@ public class LcmMediaService(
                 logger.LogInformation("Resource {ResourceId} has {Length} bytes instead of {RecordedLength}, probably replaced in FieldWorks",
                     resourceId, length, recordedLength);
             }
-            localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name));
+            localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name), await OwnedPaths(restoring: resourceId));
+            if (resource.Local) await ForgetLocalFile(resource);
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);
             if (Path.GetFullPath(recorded.LocalPath) == Path.GetFullPath(localPath)) return true;
             // another copy (e.g. a download) was recorded first and still has its file
@@ -361,6 +407,16 @@ public class LcmMediaService(
         }
     }
 
+    /// <summary>
+    /// Forgets a damaged file, but leaves it on the disk: it can also be the intact file of another resource, which took
+    /// the name while this one's file was missing.
+    /// </summary>
+    private async Task ForgetLocalFile(HarmonyResource<LcmFileMetadata> resource)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        await dbContext.Set<LocalResource>().Where(r => r.Id == resource.Id).ExecuteDeleteAsync();
+    }
+
     private static void DeleteIfExists(string? path)
     {
         if (path is not null && File.Exists(path)) File.Delete(path);
@@ -369,9 +425,46 @@ public class LcmMediaService(
     public async Task<bool> UploadPendingResources()
     {
         if (await httpClientProvider.ConnectionStatus() != ConnectionStatus.Online) return false;
-        await resourceService.UploadPendingResources(currentProjectService.ProjectData.ClientId, this, changeWriter.NewMetadata());
+        var allPending = await resourceService.ListResourcesPendingUpload();
+        // so that files that always time out aren't always the ones it stops at
+        Random.Shared.Shuffle(allPending);
+        var errors = new List<Exception>();
+        // damaged ones last, because a nearby device may replace them during the uploads
+        foreach (var pending in allPending.OrderByDescending(HasUsableFile))
+        {
+            // as it is now
+            if (await ResourceForLocalSync(pending.Id) is not { Local: true, Remote: false } resource) continue;
+            if (!HasUsableFile(resource))
+            {
+                // once anything is uploaded for it, no other device uploads its good copy
+                logger.LogWarning("Didn't upload the file of resource {ResourceId}, because it's damaged or missing", resource.Id);
+                continue;
+            }
+            try
+            {
+                await resourceService.UploadPendingResource(resource, currentProjectService.ProjectData.ClientId, this, changeWriter.NewMetadata());
+            }
+            // one that fails doesn't stop the others, unless they would fail too: each can take as long as the client waits
+            catch (Exception e)
+            {
+                errors.Add(e);
+                if (IsServerUnreachable(e) || errors.Count(IsTimeout) == 2) break;
+            }
+        }
+        if (errors.Count == 1) ExceptionDispatchInfo.Throw(errors[0]);
+        if (errors.Count > 1) throw new AggregateException(errors);
         return true;
     }
+
+    // text sync waits for the uploads, and a gateway that times out can take a minute for each file
+    private static bool IsTimeout(Exception error) =>
+        error is OperationCanceledException || error is ApiException response && TransientStatusCodes.Contains(response.StatusCode);
+
+    private static bool IsServerUnreachable(Exception? error) =>
+        error is not null && (error is HttpRequestException
+        {
+            HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError
+        } || IsServerUnreachable(error.InnerException));
 
     public async Task DownloadResources(IEnumerable<Guid> resourceIds)
     {
@@ -380,7 +473,7 @@ public class LcmMediaService(
             MaxDegreeOfParallelism = 3
         }, async (resourceId, cancellationToken) =>
         {
-            await resourceService.DownloadResource(resourceId, this);
+            await GetOrStartDownload(resourceId);
         });
     }
 
