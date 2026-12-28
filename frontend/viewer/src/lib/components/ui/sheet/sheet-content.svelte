@@ -27,10 +27,12 @@
   import SheetPortal from './sheet-portal.svelte';
   import SheetOverlay from './sheet-overlay.svelte';
   import {cn, type WithoutChildrenOrChild} from '$lib/utils.js';
+  import {focusUnlessInside} from '$lib/utils/open-focus';
   import type {ComponentProps} from 'svelte';
 
   let {
     ref = $bindable(null),
+    onOpenAutoFocus,
     class: className,
     side = 'right',
     portalProps,
@@ -50,6 +52,7 @@
     data-slot="sheet-content"
     class={cn(sheetVariants({side}), className)}
     {...restProps}
+    onOpenAutoFocus={focusUnlessInside(() => ref, onOpenAutoFocus)}
   >
     {@render children?.()}
     <SheetPrimitive.Close
