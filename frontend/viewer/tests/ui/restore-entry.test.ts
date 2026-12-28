@@ -110,6 +110,37 @@ test('only what was saved by restoring the entry is no longer reported as not sa
   await expect(notSaved(page)).toContainText('lost-gloss');
 });
 
+test('nothing can be typed until the text that was typed before the deletion is back too', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+  await projectPage.selectEntryByFilter(headword);
+  const lexeme = await projectPage.entryView.getLexemeInput();
+  const saved = await projectPage.api.getEntryLexeme(entryId);
+  await lexeme.fill('typed-unsaved');
+  await deleteWithHistory(page, entryId);
+  // The entry is back, and says so, long before the answer comes
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const createEntry = api.createEntry.bind(api);
+    api.createEntry = async (...args) => {
+      const entry = await createEntry(...args);
+      await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
+      return entry;
+    };
+  });
+  await page.getByRole('button', {name: 'Restore'}).click();
+  await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe(saved);
+  await page.waitForTimeout(600); // the demo takes 300 ms to load
+  await expect(lexeme).toHaveAttribute('readonly');
+  await expect(lexeme).toHaveValue('typed-unsaved');
+
+  await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+  await expect(lexeme).not.toHaveAttribute('readonly');
+  await expect(lexeme).toHaveValue('typed-unsaved');
+  expect(await projectPage.api.getEntryLexeme(entryId)).toBe('typed-unsaved');
+});
+
 test('an entry that was deleted before it is opened can be restored', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
