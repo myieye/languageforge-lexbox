@@ -103,6 +103,14 @@ FieldWorks, comments and new senses in FieldWorks Lite.
 - When one side merged into an entry or sense without such a text, and somebody wrote one there on the other side meanwhile, both are kept.
 - When FieldWorks can't make a merge, the senses still move. The rest of the entry stays in FieldWorks and comes back in FieldWorks Lite.
 
+### Homograph numbers
+
+Both sides number homographs themselves, by the same rules, so the entry diffs leave the numbers out. After each diff the merge compares them for each
+group of homographs, and usually has nothing to write.
+
+- An order that somebody chose in FieldWorks goes to FieldWorks Lite. Entries that FieldWorks doesn't have yet come after the others.
+- FieldWorks has the last word. It can number by another writing system than the default vernacular one, and its numbers then go to FieldWorks Lite in the same merge.
+
 ### Variants
 
 FieldWorks keeps "variant of" on the variant entry, in a reference that can name several main entries or senses at
