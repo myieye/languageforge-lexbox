@@ -7,7 +7,8 @@ namespace LcmCrdt.Changes.Merging;
 
 /// <summary>
 /// What is stored inside a merged entry or sense goes to the one it was merged into, when it is merged and whenever it changes later:
-/// whoever changed it didn't know about the merge.
+/// whoever changed it didn't know about the merge. When it comes back, however that happens, what it has goes from there again:
+/// FieldWorks refuses a picture that is in two senses.
 /// </summary>
 public static class MergeReactions
 {
@@ -34,7 +35,11 @@ public static class MergeReactions
 
     private static ValueTask Changed<T>(T? before, T after, IChangeContext context) where T : class, IMergeable
     {
-        if (after.Merged is not { } merged) return ValueTask.CompletedTask;
+        if (after.Merged is not { } merged)
+        {
+            if (before?.Merged is { } ended) context.Emit(new PassOnMergedChange<T>(ended.IntoId, after, null));
+            return ValueTask.CompletedTask;
+        }
         if (before?.Merged is null) before = null;
         if (before is null || !CopiedDataReactions.SameData(Lists(before), Lists(after)))
             context.Emit(new PassOnMergedChange<T>(merged.IntoId, before, after));

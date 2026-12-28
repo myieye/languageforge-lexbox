@@ -834,6 +834,19 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().StartWith("B#t(a1#ta:ea+pa b1:eb+pb) C()");
     }
 
+    /// <summary>An undo should do that, but FieldWorks refuses a picture that is there twice, so nothing else may do harm either</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMeaningThatIsRestoredWithoutAnUndo_HasItsPicturesAlone(bool isChain)
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("a1"), Id("b1")));
+        if (isChain) await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("b1"), Id("c1")));
+        await devices.Ann.Commit(devices.Now(), new JsonPatchChange<Sense>(Id("a1"), new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)));
+        (await Result()).Should().Be(isChain ? "A#t(a1+pa) B() C(c1#ta:ea:eb+pb) D() C>A D~c1" : "A#t(a1+pa) B(b1#ta:ea:eb+pb) C(c1) D() C>A D~b1");
+    }
+
     [Fact]
     public async Task AMeaningThatCameBack_IsAnOrdinaryOneAgain()
     {

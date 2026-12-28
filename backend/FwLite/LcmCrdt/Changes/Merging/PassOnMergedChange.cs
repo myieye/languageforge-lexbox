@@ -9,7 +9,7 @@ namespace LcmCrdt.Changes.Merging;
 /// <summary>
 /// Repeats a difference in what is stored inside a merged entry or sense in the one it was merged into: publications and complex form types,
 /// or semantic domains and pictures. What that one has itself stays. Changes nothing else, so what somebody removed there since doesn't come back.
-/// A dynamic change: <see cref="MergeReactions"/> and <see cref="UndoMergeChange{T}"/> emit it, it is never authored or stored.
+/// A dynamic change: <see cref="MergeReactions"/> emits it, it is never authored or stored.
 /// </summary>
 /// <param name="before">null when nothing was passed on yet</param>
 /// <param name="after">null when all of it is taken back</param>
