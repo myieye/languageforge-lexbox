@@ -7,7 +7,7 @@ import {DemoProjectPage} from './demo-project.page';
 type Saved = {before: IEntry; after: IEntry};
 declare global {
   interface Window {
-    __SAVED__: Saved[];
+    saves: Saved[];
   }
 }
 
@@ -21,7 +21,9 @@ test.beforeEach(async ({page}) => {
   await page.evaluate(async (entryId) => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const entry = (await api.getEntry(entryId))!;
-    const rich = (ws: string, text: string) => ({[ws]: {spans: [{text, ws}]}});
+    function rich(ws: string, text: string) {
+      return {[ws]: {spans: [{text, ws}]}};
+    }
     const senseId = crypto.randomUUID();
     await api.updateEntry(entry, {
       ...entry,
@@ -43,17 +45,17 @@ async function recordSaves(page: Page) {
   await page.evaluate(() => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const updateEntry = api.updateEntry.bind(api);
-    window.__SAVED__ = [];
+    window.saves = [];
     api.updateEntry = (before, after) => {
-      window.__SAVED__.push(JSON.parse(JSON.stringify({before, after})) as Saved);
+      window.saves.push(JSON.parse(JSON.stringify({before, after})) as Saved);
       return updateEntry(before, after);
     };
   });
 }
 
 async function onlySave(page: Page): Promise<Saved> {
-  await expect.poll(() => page.evaluate(() => window.__SAVED__.length)).toBe(1);
-  return page.evaluate(() => window.__SAVED__[0]);
+  await expect.poll(() => page.evaluate(() => window.saves.length)).toBe(1);
+  return page.evaluate(() => window.saves[0]);
 }
 
 type Texts = {lexemeForm?: Record<string, string>; citation?: string; note?: string; gloss?: Record<string, string>; morphType?: MorphTypeKind; domain?: string; senseInFront?: boolean};
@@ -74,7 +76,7 @@ async function changeElsewhere(page: Page, texts: Texts) {
     if (texts.domain) after.senses[0].semanticDomains = [domains.find((d) => d.name['en'] === texts.domain)!];
     if (texts.senseInFront) after.senses.unshift({...structuredClone(after.senses[0]), id: crypto.randomUUID(), gloss: {en: 'new'}});
     // the original, so that it isn't recorded as a save of the page
-    await Object.getPrototypeOf(api).updateEntry.call(api, before, after);
+    await (Object.getPrototypeOf(api) as typeof api).updateEntry.call(api, before, after);
   }, {entryId, texts, citation});
   await expect(field(page, 'citationForm')).toHaveValue(citation);
 }
@@ -115,7 +117,7 @@ test('the start stays the same after several changes elsewhere, and is new after
 
   await input.fill('typed again');
   await input.blur();
-  await expect.poll(() => page.evaluate(() => window.__SAVED__.map((s) => [s.before.lexemeForm.seh, s.after.lexemeForm.seh])))
+  await expect.poll(() => page.evaluate(() => window.saves.map((s) => [s.before.lexemeForm.seh, s.after.lexemeForm.seh])))
     .toEqual([['lexeme-seh', 'typed more'], ['typed more', 'typed again']]);
 });
 
@@ -160,7 +162,7 @@ for (const when of ['before', 'after'] as const) {
 
     await expect(input).toHaveValue('theirs');
     expect((await saved()).lexemeForm.seh).toBe('theirs');
-    expect(await page.evaluate(() => window.__SAVED__)).toEqual([]);
+    expect(await page.evaluate(() => window.saves)).toEqual([]);
   });
 }
 
@@ -173,7 +175,9 @@ test('ticks in a list are compared with the list as it is now', async ({page}) =
   await page.keyboard.press('Escape');
 
   const {before, after} = await onlySave(page);
-  const names = (entry: IEntry) => entry.senses[0].semanticDomains.map((d) => d.name['en']).sort();
+  function names(entry: IEntry) {
+    return entry.senses[0].semanticDomains.map((d) => d.name['en']).sort();
+  }
   expect([names(before), names(after)]).toEqual([['Animal'], ['Animal', 'Fruit']]);
 });
 
@@ -186,7 +190,7 @@ test('a sense that is moved while typing in it', async ({page}) => {
   await field(page, 'citationForm').focus();
 
   await expect.poll(async () => (await saved()).senses.map((s) => s.gloss.en)).toEqual(['new', 'typed!']);
-  const befores = await page.evaluate(() => window.__SAVED__.map((s) => s.before.senses.at(-1)?.gloss.en));
+  const befores = await page.evaluate(() => window.saves.map((s) => s.before.senses.at(-1)?.gloss.en));
   expect(befores).toEqual(['gloss-en', 'typed'].slice(0, befores.length));
 });
 
