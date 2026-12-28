@@ -81,7 +81,7 @@
     return entry;
   }
 
-  // For entry updates that arrive OUTSIDE the resource fetcher (event bus, restore), we must
+  // For entry updates that arrive OUTSIDE the resource fetcher (event bus), we must
   // push the new value into the resource ourselves via mutate().
   function setEntry(entry: IEntry | undefined): IEntry | undefined {
     snapshotEntry(entry);
@@ -90,11 +90,14 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
-      if (id === entryId && refreshed) setEntry(refreshed); // entryId may have changed mid-fetch
-    });
+    if (id === entryId && id !== restoringId) void refresh();
   });
+
+  async function refresh() {
+    const id = entryId;
+    const refreshed = await miniLcmApi.getEntry(id);
+    if (id === entryId && refreshed && id !== restoringId) setEntry(refreshed); // entryId may have changed mid-fetch
+  }
 
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
@@ -120,19 +123,22 @@
     });
   });
 
+  // The entry is back before all of the text is. Shown then, it could be typed in, and that text would be replaced.
+  let restoringId: string | undefined;
   async function restore() {
     const id = entryId;
     const before = latestPersistedSnapshot as IEntry | undefined;
     const onScreen = entry && $state.snapshot(entry);
-    let restored: IEntry;
-    if (historyService.loaded) {
-      restored = await restoreEntry(id);
+    if (!historyService.loaded && !onScreen) return;
+    restoringId = id;
+    try {
+      await restoreEntry(id, historyService.loaded ? undefined : onScreen);
       // text that was typed when the entry was deleted elsewhere, so it was never saved
-      if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
-    } else if (onScreen) {
-      restored = await restoreEntry(id, onScreen);
-    } else return;
-    if (id === entryId) setEntry(restored);
+      if (historyService.loaded && before && onScreen) await miniLcmApi.updateEntry(before, onScreen);
+    } finally {
+      restoringId = undefined;
+    }
+    if (id === entryId) await refresh();
   }
 
   let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
