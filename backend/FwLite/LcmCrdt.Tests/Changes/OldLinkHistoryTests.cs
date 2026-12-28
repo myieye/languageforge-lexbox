@@ -12,9 +12,9 @@ namespace LcmCrdt.Tests.Changes;
 /// so replaying them must keep every link that was live there.
 /// </summary>
 /// <remarks>
-/// Set <c>OLD_LINK_HISTORY_SEEDS</c> to <c>first-last</c> for a long run. One of the first 328 histories loses a link, the last one: somebody
-/// added a second link to a sense that had moved, the sense moved back, and meanwhile a link was refused for closing a loop with
-/// the first one only. A replay has one link there, so it accepts that one, and then refuses the link that the sync adds.
+/// Set <c>OLD_LINK_HISTORY_SEEDS</c> to <c>first-last</c> for a long run. Three of the first 420 histories differ: 188, 328 and 395 bring back a link
+/// that was refused, and in 328 another one is lost for it. It takes a second link to a sense that has moved, and then a link that was only refused
+/// for closing a loop with one of the two. A replay has one link there.
 /// </remarks>
 public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFixture>
 {
