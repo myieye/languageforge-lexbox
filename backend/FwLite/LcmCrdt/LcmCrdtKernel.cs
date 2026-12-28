@@ -58,6 +58,9 @@ public static class LcmCrdtKernel
     /// <summary>Apps before this version don't know that anything was merged</summary>
     public const int MergeModelVersion = LinksModelVersion;
 
+    /// <summary>Apps before this version gave a new entry its homograph number themselves, and changed no others</summary>
+    public const int HomographsModelVersion = LinksModelVersion;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -543,10 +546,13 @@ public static class LcmCrdtKernel
                 .Change<MoveSenseToEntryChange>()
                 .Change<CreateExampleSentenceChange>()
                 .Change<MoveExampleSentenceToSenseChange>()
-                .Change<CreateCommentThreadChange>());
+                .Change<CreateCommentThreadChange>()
+                //a new entry can leave its homograph number to the replay
+                .Change<CreateEntryChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);
+        HomographReactions.Register(config.Reactions);
         MergeReactions.Register(config.Reactions);
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes.Dynamic;
 using SIL.Harmony;
 using SIL.Harmony.Adapters;
 using SIL.Harmony.Core;
@@ -30,6 +31,8 @@ public class MiniLcmCrdtAdapter : ICustomAdapter<MiniLcmCrdtAdapter, IObjectWith
     {
         return Obj.GetReferences();
     }
+
+    public IEnumerable<string> GetLookupKeys() => Obj is Entry entry ? HomographGroup.LookupKeys(entry) : [];
 
     public void RemoveReference(Guid id, CommitBase commit)
     {

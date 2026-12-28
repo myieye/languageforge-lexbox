@@ -1,4 +1,5 @@
 using SIL.Harmony.Changes;
+using SystemTextJsonPatch;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
@@ -96,7 +97,8 @@ public class CrdtEntryApi(
         Dictionary<Guid, SemanticDomain> semanticDomains,
         HashSet<Guid> createdEntryIds)
     {
-        yield return new CreateEntryChange(entry);
+        // An import takes FieldWorks' numbers as they are, 0 too
+        yield return new CreateEntryChange(entry) { HomographNumber = entry.HomographNumber };
 
         var componentOrder = 1;
         foreach (var component in entry.Components)
@@ -146,26 +148,6 @@ public class CrdtEntryApi(
         options ??= CreateEntryOptions.WithMainPublication;
         await using var repo = await repoFactory.CreateRepoAsync();
 
-        // This is our primitive logic for now:
-        // If 0, we assume the caller did not specify a number, so we're responsible
-        // for keeping homograph numbers accurate.
-        // That's it.
-        // There are other scenarios that we're NOT handling correctly for now:
-        // Deletes, headword changes, non 0's for inserted entries coming from fwdata etc.
-        // These will be automatically corrected after 2 fw-headless syncs.
-        IChange? homographPromotionChange = null;
-        if (entry.HomographNumber == 0)
-        {
-            var resolution = await HomographResolver.ResolveForNewEntry(entry, repo);
-            entry.HomographNumber = resolution.NewEntryNumber;
-            if (resolution.Promotion is { } promotion)
-            {
-                var patchDoc = new SystemTextJsonPatch.JsonPatchDocument<Entry>();
-                patchDoc.Replace(e => e.HomographNumber, promotion.NewNumber);
-                homographPromotionChange = patchDoc.ToChanges(promotion.EntryId).Single();
-            }
-        }
-
         if (options.AutoAddMainPublication)
         {
             var mainPublication = await repo.GetMainPublication();
@@ -176,8 +158,9 @@ public class CrdtEntryApi(
         }
         if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
-            new CreateEntryChange(entry),
-            ..homographPromotionChange is null ? [] : new[] { homographPromotionChange },
+            new CreateEntryChange(entry) { HomographNumber = null },
+            // The sync has FieldWorks' number. 0 leaves it to the replay
+            ..entry.HomographNumber > 0 ? HomographNumber(entry) : [],
             ..await entry.Senses.ToAsyncEnumerable()
                 .SelectMany((s, i) =>
                 {
@@ -196,6 +179,9 @@ public class CrdtEntryApi(
             ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
+
+        static IEnumerable<IChange> HomographNumber(Entry entry) =>
+            new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, entry.HomographNumber).ToChanges(entry.Id);
 
         async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
         {
