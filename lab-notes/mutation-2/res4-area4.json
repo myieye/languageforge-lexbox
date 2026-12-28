@@ -1,0 +1,34 @@
+{
+"96003": {
+"r": "uncovered"
+},
+"96004": {
+"r": "uncovered"
+},
+"96001": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.SyncTests.SyncFailsWithMismatchedProjectIds"
+],
+"s": 11,
+"n": {
+"covS": "1/1"
+}
+},
+"96002": {
+"r": "survived",
+"f": [],
+"s": 71,
+"n": {
+"covS": "13/477"
+}
+},
+"96005": {
+"r": "survived",
+"f": [],
+"s": 68,
+"n": {
+"covS": "13/477"
+}
+}
+}

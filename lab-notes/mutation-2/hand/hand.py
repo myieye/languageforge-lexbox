@@ -14,6 +14,21 @@ for f,items in muts.items():
             if part=='§': n+=1; ids.append(str(n)); mp[n]=[f.split('/')[-1],old[:150],new[:220]]; out+=f'M.Is({n})'
             else: out+=part
         s=s.replace(old,out)
-    s+=f'\nfile static class M {{ private static readonly string? V = System.Environment.GetEnvironmentVariable("MUT"); public static bool Is(int n) => V == n.ToString(); }}\n'
+    s="#pragma warning disable CS8618\n"+s+"""
+file static class M
+{
+    private static readonly string? V = System.Environment.GetEnvironmentVariable("MUT"), Log = System.Environment.GetEnvironmentVariable("COVLOG");
+    private static readonly System.Collections.Generic.Dictionary<int, long> Last = [];
+    public static bool Is(int n)
+    {
+        if (Log is not null) lock (Last)
+        {
+            var now = System.DateTime.UtcNow.Ticks;
+            if (!Last.TryGetValue(n, out var last) || now - last > 20000) { Last[n] = now; System.IO.File.AppendAllText(Log + "FILE", now + " " + n + System.Environment.NewLine); }
+        }
+        return V == n.ToString() || System.AppContext.GetData("MUT") is int m && m == n;
+    }
+}
+""".replace('FILE',f.split('/')[-1])
     open(p,'w').write(s)
 open(lst.replace('.py','.ids'),'w').write('\n'.join(ids)); json.dump(mp,open(lst.replace('.py','.map'),'w'),indent=0,ensure_ascii=False); print(len(ids))

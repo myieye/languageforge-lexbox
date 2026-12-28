@@ -1,0 +1,51 @@
+import json,glob,re,os
+best={}
+for f in glob.glob('/root/.claude/projects/-home-user/69c1d00e*/**/*.jsonl',recursive=True)+glob.glob('/root/.claude/projects/-home-user/69c1d00e*.jsonl'):
+    for l in open(f,errors='ignore'):
+        if 'ThrowawayMergeDiffTests' not in l and 'UndoDiff' not in l: continue
+        try: d=json.loads(l)
+        except: continue
+        for c in (d.get('message',{}).get('content') or []) if isinstance(d.get('message'),dict) else []:
+            if isinstance(c,dict) and c.get('type')=='tool_use' and c.get('name')=='Bash':
+                x=c['input'].get('command','')
+                if "cat > /home/user/wt-mut2/backend/FwLite/FwLiteProjectSync.Tests/ThrowawayMergeDiffTests.cs <<'E'" in x: best['make']=x
+                elif 'public void Loss()' in x and 's.rindex("}")' in x: best['loss']=x
+                elif 'public async Task UndoDiff(int part)' in x and "p='/home" in x: best['undo']=x
+print({k:len(v) for k,v in best.items()})
+T='/tmp/x/mut2/ThrowawayMergeDiffTests.cs.txt'
+s=best['make'].split("<<'E'\n",1)[1].split("\nE\n",1)[0]
+s=s.replace('?.Gloss is { } g && g.Values.TryGetValue("en", out var gt) ? gt : null','?.Gloss is { 
+    /// Each element is edited by at most one side, with new words. All that side still shows at the end has to be there
+    [Fact]
+    public void Loss()
+    {
+        List<string> lost = [], twice = []; var total = 0; var until = DateTime.UtcNow.AddSeconds(45);
+        for (var seed = 0; DateTime.UtcNow < until; seed++)
+        {
+            var r = new Random(seed); var senses = seed % 2 == 0;
+            var last = Enumerable.Range(0, 3).ToDictionary(i => i, i => r.Next(3) == 0 ? null : r.Next(8) == 0 ? "a" : "abc"[i].ToString());
+            var owner = Enumerable.Range(0, 3).Select(_ => r.Next(2)).ToArray(); var n = 0;
+            (Side, List<string>) Act(int who, int count)
+            {
+                var side = new Side(last.ToDictionary(), []); List<string> log = [];
+                for (; count > 0; count--)
+                {
+                    var alive = Enumerable.Range(0, 3).Where(side.Alive).ToArray(); var i = alive[r.Next(alive.Length)];
+                    if (r.Next(2) == 0 && owner[i] == who) { var w = "fl"[who] + $"{++n}"; side.Text[i] = r.Next(3) == 0 && side.Text[i] is { } o ? o + "; " + w : w; log.Add($"{"fl"[who]}: {"ABC"[i]}='{side.Text[i]}'"); }
+                    else if (alive.Length > 1) { var j = alive.Where(k => k != i).ElementAt(r.Next(alive.Length - 1)); side.Text[j] = Join(side.Text[j], side.Text[i]); side.Merged[i] = j; log.Add($"{"fl"[who]}: {"ABC"[i]} into {"ABC"[j]} = '{side.Text[j]}'"); }
+                }
+                return (side, log);
+            }
+            var (fw, l1) = Act(0, r.Next(1, 4)); var (lite, l2) = Act(1, r.Next(1, 4));
+            var final = Final(last, fw, lite, senses); if (final == "not a merge") continue; total++;
+            string[] Split(string? t) => t is null ? [] : t.Split([';', ' ', '|', '='], StringSplitOptions.RemoveEmptyEntries);
+            var words = Split(final).ToHashSet();
+            // a text that a merge joined and somebody then replaced on purpose is gone from both of these
+            var expected = new[] { fw, lite }.SelectMany(s => Enumerable.Range(0, 3).Where(s.Alive).SelectMany(i => Split(s.Text[i]))).Where(w => w.Length > 1).Distinct();
+            var story = $"{(senses ? "gloss" : "note")} last A='{last[0]}' B='{last[1]}' C='{last[2]}'; {string.Join(", ", l1.Concat(l2))} -> {final}";
+            if (expected.Except(words).ToArray() is { Length: > 0 } gone) lost.Add($"{l1.Count + l2.Count} {string.Join(",", gone)}: {story}");
+            if (Split(final).Where(w => w.Length > 1).GroupBy(w => w).Any(g => g.Count() > 1)) twice.Add($"{l1.Count + l2.Count} {story}");
+        }
+        File.WriteAllText("/tmp/x/mut2/loss.txt", $"{total} histories, {lost.Count} lost, {twice.Count} twice\n" + string.Join("\n", lost.OrderBy(l => l).Take(25)) + "\nTWICE\n" + string.Join("\n", twice.OrderBy(l => l).Take(15)));
+    }
+}

@@ -1,0 +1,264 @@
+{
+"90048": {
+"r": "uncovered"
+},
+"90114": {
+"r": "uncovered"
+},
+"90036": {
+"r": "survived",
+"f": [],
+"s": 23,
+"n": {
+"covS": "6/6"
+}
+},
+"90038": {
+"r": "survived",
+"f": [],
+"s": 12,
+"n": {
+"covS": "1/1"
+}
+},
+"90020": {
+"r": "survived",
+"f": [],
+"s": 50,
+"n": {
+"covS": "24/74"
+}
+},
+"90039": {
+"r": "survived",
+"f": [],
+"s": 38,
+"n": {
+"covS": "12/12"
+}
+},
+"90041": {
+"r": "survived",
+"f": [],
+"s": 39,
+"n": {
+"covS": "12/12"
+}
+},
+"90045": {
+"r": "survived",
+"f": [],
+"s": 18,
+"n": {
+"covS": "4/4"
+}
+},
+"90047": {
+"r": "survived",
+"f": [],
+"s": 36,
+"n": {
+"covS": "10/10"
+}
+},
+"90053": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TextsThatBothSidesChanged(before: \"b\", merged: \"b\", current: \"a\", editBefore: \"b\", editNow: \"b\", edited: \"b\", expected: \"a\")"
+],
+"s": 53,
+"n": {
+"covS": "14/98"
+}
+},
+"90055": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TextsThatBothSidesChanged(before: null, merged: \"a\", current: \"b\", editBefore: \"c\", editNow: \"c\", edited: null, expected: \"b\")"
+],
+"s": 2,
+"n": {
+"covS": "10/89"
+}
+},
+"90056": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TextsThatBothSidesChanged(before: null, merged: \"a\", current: null, editBefore: \"\", editNow: \"c\", edited: null, expected: \"a; c\")"
+],
+"s": 2,
+"n": {
+"covS": "11/11"
+}
+},
+"90054": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.TheFirstTextOfTheRemainingWord_DoesntReplaceThatOfTheMergedOne"
+],
+"s": 28,
+"n": {
+"covS": "21/23"
+}
+},
+"90057": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TextsThatBothSidesChanged(before: \"a\", merged: \"a\", current: \"c\", editBefore: \"a\", editNow: \"c\", edited: null, expected: \"c\")"
+],
+"s": 34,
+"n": {
+"covS": "21/21"
+}
+},
+"90058": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.ATextOfTheRemainingOne_ThatFieldWorksChangedMeanwhile"
+],
+"s": 36,
+"n": {
+"covS": "14/14"
+}
+},
+"90060": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.ATextOfTheRemainingOne_ThatIsAWordInTheChosenOne"
+],
+"s": 12,
+"n": {
+"covS": "11/11"
+}
+},
+"90059": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.TextsThatLiteChangedMeanwhile_AreKept"
+],
+"s": 34,
+"n": {
+"covS": "14/14"
+}
+},
+"90061": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.ATextOfTheRemainingOne_ThatIsAWordInTheChosenOne"
+],
+"s": 18,
+"n": {
+"covS": "15/15"
+}
+},
+"90063": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.MergedOnBothSides_AFirstTextThatLiteJoined_IsThereOnce(joined: \"cat, dog\")"
+],
+"s": 17,
+"n": {
+"covS": "19/19"
+}
+},
+"90065": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.AnEditedText_GoesAfterTheOneThatTheSameSideWrote(before: \"old\", edited: \"old\", expected: \"cat\")"
+],
+"s": 2,
+"n": {
+"covS": "5/5"
+}
+},
+"90064": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergedTextsTests.TextsThatBothSidesChanged(before: \"c\", merged: \"a\", current: \"a\", editBefore: \"\", editNow: \"b\", edited: null, expected: \"a; b\")"
+],
+"s": 41,
+"n": {
+"covS": "19/19"
+}
+},
+"90068": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeSyncTests.MergedOnBothSides_AFirstTextThatLiteJoined_IsThereOnce(joined: \"cat, dog\")"
+],
+"s": 28,
+"n": {
+"covS": "19/19"
+}
+},
+"90070": {
+"r": "survived",
+"f": [],
+"s": 36,
+"n": {
+"covS": "9/9"
+}
+},
+"90069": {
+"r": "survived",
+"f": [],
+"s": 45,
+"n": {
+"covS": "17/17"
+}
+},
+"90071": {
+"r": "survived",
+"f": [],
+"s": 17,
+"n": {
+"covS": "4/4"
+}
+},
+"90073": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.AFormattedTextThatChanged_KeepsItsFormat(inLite: True)"
+],
+"s": 34,
+"n": {
+"covS": "18/142"
+}
+},
+"90075": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.OnlyTheRemainingOneWasChangedInFieldWorks_WhenLiteMerged(type: MultiUnicode, ofASense: False)"
+],
+"s": 24,
+"n": {
+"covS": "9/25"
+}
+},
+"90076": {
+"r": "survived",
+"f": [],
+"s": 39,
+"n": {
+"covS": "4/4"
+}
+},
+"90074": {
+"r": "survived",
+"f": [],
+"s": 91,
+"n": {
+"covS": "18/30"
+}
+},
+"90077": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MergeCustomFieldTests.TheOppositeMergeOnBothSides(type: MultiUnicode, ofASense: True)"
+],
+"s": 12,
+"n": {
+"covS": "4/4"
+}
+}
+}

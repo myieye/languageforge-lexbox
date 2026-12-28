@@ -39,7 +39,7 @@
   "var isApart = !§ && (§ || !isOwn) && (§ || !isMergedToo) && (§ || Text(edited) != Text(before)) && (§ || current != Text(merged)) && (§ || StartsWith(current, Text(edited)));"),
  ("isOwn, hasJoinedText, ws.IsAudio, isApart)","isOwn, hasJoinedText, ws.IsAudio && !§, isApart)"),
  ("if (editBefore.CustomFields is not { } oldValues || editNow.CustomFields","if (§) return false;\n        if (editBefore.CustomFields is not { } oldValues || editNow.CustomFields"),
- ("var isSingle = singleTextFields.Contains(fieldId);","var isSingle = singleTextFields.Contains(fieldId) && !§;"),
+ ("foreach (var fieldId in newValues.Texts.Keys)\n        {\n            var isSingle = singleTextFields.Contains(fieldId);","foreach (var fieldId in newValues.Texts.Keys)\n        {\n            var isSingle = singleTextFields.Contains(fieldId) && !§;"),
  ("ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText)) continue;","ReferenceEquals(editBefore, before) && !§, isMergedToo && !§, hasJoinedText && !§)) continue;"),
  ("ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText);","ReferenceEquals(editBefore, before), isMergedToo && !§, hasJoinedText && !§);"),
  ("if (text.IsEmpty) continue;","if (text.IsEmpty && !§) continue;"),

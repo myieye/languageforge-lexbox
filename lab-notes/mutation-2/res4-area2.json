@@ -1,0 +1,713 @@
+{
+"94049": {
+"r": "uncovered"
+},
+"94050": {
+"r": "uncovered"
+},
+"94051": {
+"r": "uncovered"
+},
+"94001": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EmptyTranslationIdBesideAValidOne_LosesNoTranslation(edit: CrdtEditsFirst, secondText: \"first\", expected:"
+],
+"s": 16,
+"n": {
+"covS": "26/26"
+}
+},
+"94002": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.BothSidesEditedTheTranslation_KeepsBothVersions(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 17,
+"n": {
+"covS": "19/19"
+}
+},
+"94003": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EmptyTranslationIdBesideAValidOne_LosesNoTranslation(edit: CrdtEditsFirst, secondText: \"first\", expected:"
+],
+"s": 13,
+"n": {
+"covS": "2/2"
+}
+},
+"94005": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.BothSidesEditedTheTranslation_KeepsBothVersions(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 16,
+"n": {
+"covS": "19/19"
+}
+},
+"94006": {
+"r": "survived",
+"f": [],
+"s": 14,
+"n": {
+"covS": "2/2"
+}
+},
+"94007": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EmptyTranslationIdBesideAValidOne_LosesNoTranslation(edit: CrdtEditsFirst, secondText: \"first\", expected:"
+],
+"s": 13,
+"n": {
+"covS": "18/18"
+}
+},
+"94004": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.CrdtEntryMissingTranslationId_NoChanges_SyncMissingTranslationIds(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 30,
+"n": {
+"covS": "27/463"
+}
+},
+"94008": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.TwoEmptyTranslationIdsInOneExample_CanBeSavedAndSynced"
+],
+"s": 32,
+"n": {
+"covS": "18/18"
+}
+},
+"94009": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EmptyTranslationIdBesideAValidOne_LosesNoTranslation(edit: OldSyncStoppedHalfway, secondText: \"second\", expected:"
+],
+"s": 14,
+"n": {
+"covS": "1/1"
+}
+},
+"94011": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.CrdtEntryMissingTranslationId_MultipleFwTranslations_FullSync(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 13,
+"n": {
+"covS": "14/14"
+}
+},
+"94012": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EditToALaterTranslationWithoutAnId_IsKept"
+],
+"s": 17,
+"n": {
+"covS": "3/3"
+}
+},
+"94010": {
+"r": "survived",
+"f": [],
+"s": 43,
+"n": {
+"covS": "15/15"
+}
+},
+"94013": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.TwoEmptyTranslationIdsInOneExample_KeepsAnEditAndEndsQuiet(otherOrderInFwData: True)"
+],
+"s": 14,
+"n": {
+"covS": "3/3"
+}
+},
+"94014": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EditToALaterTranslationWithoutAnId_IsKept"
+],
+"s": 15,
+"n": {
+"covS": "3/3"
+}
+},
+"94015": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EmptyTranslationIdBesideAValidOne_LosesNoTranslation(edit: CrdtEditsFirst, secondText: \"first\", expected:"
+],
+"s": 15,
+"n": {
+"covS": "24/24"
+}
+},
+"94016": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.BothSidesEditedTheTranslation_KeepsBothVersions(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 17,
+"n": {
+"covS": "17/17"
+}
+},
+"94017": {
+"r": "survived",
+"f": [],
+"s": 43,
+"n": {
+"covS": "17/17"
+}
+},
+"94018": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.FwDataEditsLookLikeAnotherTranslation_CrdtEditIsNotWrittenOntoIt(otherOrderInFwData: False)"
+],
+"s": 34,
+"n": {
+"covS": "24/24"
+}
+},
+"94019": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EmptyTranslationIdBesideAValidOne_LosesNoTranslation(edit: OldSyncStoppedHalfway, secondText: \"second\", expected:"
+],
+"s": 22,
+"n": {
+"covS": "22/22"
+}
+},
+"94020": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EmptyTranslationIdBesideAValidOne_LosesNoTranslation(edit: CrdtEditsFirst, secondText: \"first\", expected:"
+],
+"s": 19,
+"n": {
+"covS": "24/24"
+}
+},
+"94021": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.BothSidesMadeTheSameEdit_KeepsOneTranslation(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 45,
+"n": {
+"covS": "24/24"
+}
+},
+"94023": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.BothSidesEditedTheTranslation_KeepsBothVersions(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 18,
+"n": {
+"covS": "10/10"
+}
+},
+"94022": {
+"r": "survived",
+"f": [],
+"s": 38,
+"n": {
+"covS": "15/15"
+}
+},
+"94024": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.EmptyTranslationIdBesideAValidOne_LosesNoTranslation(edit: FwDataEditsFirst, secondText: \"second\", expected:"
+],
+"s": 14,
+"n": {
+"covS": "4/4"
+}
+},
+"94025": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.BothSidesEditedTheTranslation_KeepsBothVersions(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 13,
+"n": {
+"covS": "3/3"
+}
+},
+"94027": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtRepairTests.FwDataEditsTheTranslationAndAddsOneLikeTheCrdtEdit_KeepsEachTextOnce(missingId: 3dce1982-8e93-44f1-b92c-e9c7bdf72801)"
+],
+"s": 36,
+"n": {
+"covS": "16/16"
+}
+},
+"94026": {
+"r": "survived",
+"f": [],
+"s": 42,
+"n": {
+"covS": "16/16"
+}
+},
+"94029": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ASnapshotThatOnlyKnowsFwLite_DoesNotRemoveAnUnsentRecording(arrives: True)"
+],
+"s": 15,
+"n": {
+"covS": "4/4"
+}
+},
+"94030": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ASnapshotThatOnlyKnowsFwLite_KeepsWhatFieldWorksHas"
+],
+"s": 10,
+"n": {
+"covS": "4/4"
+}
+},
+"94028": {
+"r": "survived",
+"f": [],
+"s": 58,
+"n": {
+"covS": "23/458"
+}
+},
+"94031": {
+"r": "survived",
+"f": [],
+"s": 79,
+"n": {
+"covS": "30/82"
+}
+},
+"94032": {
+"r": "survived",
+"f": [],
+"s": 79,
+"n": {
+"covS": "28/443"
+}
+},
+"94034": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ARecordingInACustomField_IsSyncedWhenItsFileArrives(type: MultiString, snapshotOnlyKnowsFwLite: False)"
+],
+"s": 14,
+"n": {
+"covS": "1/1"
+}
+},
+"94035": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ARecordingInACustomField_IsSyncedWhenItsFileArrives(type: MultiString, snapshotOnlyKnowsFwLite: False)"
+],
+"s": 13,
+"n": {
+"covS": "1/1"
+}
+},
+"94033": {
+"r": "survived",
+"f": [],
+"s": 75,
+"n": {
+"covS": "28/443"
+}
+},
+"94036": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ARecordingInACustomField_IsSyncedWhenItsFileArrives(type: String, snapshotOnlyKnowsFwLite: False)"
+],
+"s": 20,
+"n": {
+"covS": "1/1"
+}
+},
+"94037": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.MediaSyncTests.Sync_ReplacingOneOfTwoPicturesOfTheSameFile_LeavesTheOtherAlone"
+],
+"s": 12,
+"n": {
+"covS": "11/16"
+}
+},
+"94039": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ASnapshotThatOnlyKnowsFwLite_KeepsWhatFieldWorksHas"
+],
+"s": 13,
+"n": {
+"covS": "3/3"
+}
+},
+"94040": {
+"r": "survived",
+"f": [],
+"s": 19,
+"n": {
+"covS": "2/2"
+}
+},
+"94038": {
+"r": "survived",
+"f": [],
+"s": 52,
+"n": {
+"covS": "10/14"
+}
+},
+"94042": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ANewWordWithARecordingAndAPicture_KeepsThem"
+],
+"s": 13,
+"n": {
+"covS": "10/13"
+}
+},
+"94041": {
+"r": "survived",
+"f": [],
+"s": 54,
+"n": {
+"covS": "10/13"
+}
+},
+"94044": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ANewWordWithARecordingAndAPicture_KeepsThem"
+],
+"s": 13,
+"n": {
+"covS": "10/15"
+}
+},
+"94043": {
+"r": "survived",
+"f": [],
+"s": 52,
+"n": {
+"covS": "10/16"
+}
+},
+"94045": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.AWordWithARecordingInOnlyOnePlace_KeepsIt"
+],
+"s": 15,
+"n": {
+"covS": "9/12"
+}
+},
+"94046": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.AWordWithARecordingInOnlyOnePlace_KeepsIt"
+],
+"s": 18,
+"n": {
+"covS": "2/2"
+}
+},
+"94047": {
+"r": "survived",
+"f": [],
+"s": 23,
+"n": {
+"covS": "1/1"
+}
+},
+"94048": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.AWordWithARecordingInOnlyOnePlace_KeepsIt"
+],
+"s": 15,
+"n": {
+"covS": "8/9"
+}
+},
+"94052": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ARecordingInACustomField_IsSyncedWhenItsFileArrives(type: String, snapshotOnlyKnowsFwLite: False)"
+],
+"s": 21,
+"n": {
+"covS": "1/1"
+}
+},
+"94053": {
+"r": "survived",
+"f": [],
+"s": 23,
+"n": {
+"covS": "1/1"
+}
+},
+"94055": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ASnapshotThatOnlyKnowsFwLite_KeepsWhatFieldWorksHas"
+],
+"s": 16,
+"n": {
+"covS": "1/1"
+}
+},
+"94056": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ASnapshotThatOnlyKnowsFwLite_StillSyncsADeletionInFieldWorks"
+],
+"s": 16,
+"n": {
+"covS": "1/1"
+}
+},
+"94057": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.AFileThatArrivesLater_IsSyncedThen(replacesAnother: True)"
+],
+"s": 19,
+"n": {
+"covS": "1/1"
+}
+},
+"94058": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.AWordWithARecordingInOnlyOnePlace_KeepsIt"
+],
+"s": 18,
+"n": {
+"covS": "11/12"
+}
+},
+"94054": {
+"r": "survived",
+"f": [],
+"s": 87,
+"n": {
+"covS": "30/421"
+}
+},
+"94060": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ASnapshotThatOnlyKnowsFwLite_KeepsWhatFieldWorksHas"
+],
+"s": 10,
+"n": {
+"covS": "1/1"
+}
+},
+"94061": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ASnapshotThatOnlyKnowsFwLite_StillSyncsADeletionInFieldWorks"
+],
+"s": 10,
+"n": {
+"covS": "1/1"
+}
+},
+"94059": {
+"r": "survived",
+"f": [],
+"s": 49,
+"n": {
+"covS": "48/250"
+}
+},
+"94062": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.AFileThatArrivesLater_IsSyncedThen(replacesAnother: True)"
+],
+"s": 17,
+"n": {
+"covS": "1/1"
+}
+},
+"94063": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.AWordWithARecordingInOnlyOnePlace_KeepsIt"
+],
+"s": 12,
+"n": {
+"covS": "9/12"
+}
+},
+"94065": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ANewWordWithARecordingAndAPicture_KeepsThem"
+],
+"s": 10,
+"n": {
+"covS": "7/21"
+}
+},
+"94064": {
+"r": "survived",
+"f": [],
+"s": 57,
+"n": {
+"covS": "7/21"
+}
+},
+"94066": {
+"r": "survived",
+"f": [],
+"s": 61,
+"n": {
+"covS": "20/90"
+}
+},
+"94067": {
+"r": "survived",
+"f": [],
+"s": 60,
+"n": {
+"covS": "34/446"
+}
+},
+"94068": {
+"r": "survived",
+"f": [],
+"s": 55,
+"n": {
+"covS": "34/446"
+}
+},
+"94069": {
+"r": "survived",
+"f": [],
+"s": 57,
+"n": {
+"covS": "34/446"
+}
+},
+"94070": {
+"r": "survived",
+"f": [],
+"s": 53,
+"n": {
+"covS": "34/446"
+}
+},
+"94071": {
+"r": "survived",
+"f": [],
+"s": 49,
+"n": {
+"covS": "34/446"
+}
+},
+"94072": {
+"r": "survived",
+"f": [],
+"s": 41,
+"n": {
+"covS": "44/348"
+}
+},
+"94073": {
+"r": "survived",
+"f": [],
+"s": 45,
+"n": {
+"covS": "44/348"
+}
+},
+"94074": {
+"r": "survived",
+"f": [],
+"s": 46,
+"n": {
+"covS": "44/348"
+}
+},
+"94075": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ADeletionInFieldWorks_IsSynced(waitedForItsFile: True, theFileIsGoneToo: True)"
+],
+"s": 17,
+"n": {
+"covS": "16/30"
+}
+},
+"94076": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.ANewWordWithARecordingAndAPicture_KeepsThem"
+],
+"s": 14,
+"n": {
+"covS": "16/30"
+}
+},
+"94077": {
+"r": "survived",
+"f": [],
+"s": 44,
+"n": {
+"covS": "52/279"
+}
+},
+"94078": {
+"r": "survived",
+"f": [],
+"s": 45,
+"n": {
+"covS": "52/279"
+}
+},
+"94079": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.UnresolvedMediaSyncTests.OtherEditsOfTheSameWord_AreSynced"
+],
+"s": 16,
+"n": {
+"covS": "27/39"
+}
+}
+}

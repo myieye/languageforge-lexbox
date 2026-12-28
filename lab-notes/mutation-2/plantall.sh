@@ -1,0 +1,1 @@
+. /tmp/x/mut2/env.sh; W=/home/user/wt-mut2/backend/FwLite; cd $W && git checkout -q . && cd /tmp/x/mut2; for x in "merge 90000" "msync 91000" "crdt 92000" "undo 93000" "area2 94000" "area3 95000" "area4 96000"; do set -- $x; python3 hand/hand.py hand/$1.py $W $2; done

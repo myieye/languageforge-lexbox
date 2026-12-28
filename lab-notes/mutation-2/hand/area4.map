@@ -1,0 +1,397 @@
+{
+"96001": [
+"CrdtFwdataProjectSyncService.cs",
+"if (crdt.ProjectData.FwProjectId != fwdata.ProjectId)",
+"if (crdt.ProjectData.FwProjectId != fwdata.ProjectId && !§)"
+],
+"96002": [
+"CrdtFwdataProjectSyncService.cs",
+"fwdata.ReadCustomFieldValues = true;",
+"if (!§) fwdata.ReadCustomFieldValues = true;"
+],
+"96003": [
+"CrdtFwdataProjectSyncService.cs",
+"if (hasSyncedSuccessfully != (projectSnapshot is not null))",
+"if (hasSyncedSuccessfully != (projectSnapshot is not null) && !(§ && hasSyncedSuccessfully) && !(§ && !hasSyncedSuccessfully))"
+],
+"96004": [
+"CrdtFwdataProjectSyncService.cs",
+"if (hasSyncedSuccessfully != (projectSnapshot is not null))",
+"if (hasSyncedSuccessfully != (projectSnapshot is not null) && !(§ && hasSyncedSuccessfully) && !(§ && !hasSyncedSuccessfully))"
+],
+"96005": [
+"CrdtFwdataProjectSyncService.cs",
+"        await ServerNeedsUpdateException.ThrowIfNeeded(crdt);\n        await Verify",
+"        if (!§) await ServerNeedsUpdateException.ThrowIfNeeded(crdt);\n        if (!§) await Verify"
+],
+"96006": [
+"CrdtFwdataProjectSyncService.cs",
+"        await ServerNeedsUpdateException.ThrowIfNeeded(crdt);\n        await Verify",
+"        if (!§) await ServerNeedsUpdateException.ThrowIfNeeded(crdt);\n        if (!§) await Verify"
+],
+"96007": [
+"CrdtFwdataProjectSyncService.cs",
+"crdt = crdtCopy?.Api ?? throw new InvalidOperationException(\"crdtCopy must be defined in a dryRun\");\n            crdtApi = crdt;",
+"if (!§) crdt = crdtCopy?.Api ?? throw new InvalidOperationException(\"crdtCopy must be defined in a dryRun\");\n            if (!§) crdtApi = crdtCopy!.Api;"
+],
+"96008": [
+"CrdtFwdataProjectSyncService.cs",
+"crdt = crdtCopy?.Api ?? throw new InvalidOperationException(\"crdtCopy must be defined in a dryRun\");\n            crdtApi = crdt;",
+"if (!§) crdt = crdtCopy?.Api ?? throw new InvalidOperationException(\"crdtCopy must be defined in a dryRun\");\n            if (!§) crdtApi = crdtCopy!.Api;"
+],
+"96009": [
+"CrdtFwdataProjectSyncService.cs",
+"crdtApi = validationWrapperFactory.CreateForSync(crdtApi);",
+"if (!§) crdtApi = validationWrapperFactory.CreateForSync(crdtApi);"
+],
+"96010": [
+"CrdtFwdataProjectSyncService.cs",
+"fwdataApi = validationWrapperFactory.CreateForSync(fwdataApi);",
+"if (!§) fwdataApi = validationWrapperFactory.CreateForSync(fwdataApi);"
+],
+"96011": [
+"CrdtFwdataProjectSyncService.cs",
+"new RecordingMiniLcmApi(new WriteIgnoringMiniLcmApi(fwdataApi));",
+"new RecordingMiniLcmApi(§ ? fwdataApi : new WriteIgnoringMiniLcmApi(fwdataApi));"
+],
+"96012": [
+"CrdtFwdataProjectSyncService.cs",
+"repairedLinks = await crdt.MoveLinksToTheirSensesEntry();",
+"if (!§) repairedLinks = await crdt.MoveLinksToTheirSensesEntry();"
+],
+"96013": [
+"CrdtFwdataProjectSyncService.cs",
+"await CrdtRepairs.SyncMissingTranslationIds(",
+"if (!§) await CrdtRepairs.SyncMissingTranslationIds("
+],
+"96014": [
+"CrdtFwdataProjectSyncService.cs",
+"if (projectSnapshot.MorphTypes is null or [])",
+"if (projectSnapshot.MorphTypes is null or [] && !§)"
+],
+"96015": [
+"CrdtFwdataProjectSyncService.cs",
+"CrdtChanges = syncResult.CrdtChanges + repairedLinks }",
+"CrdtChanges = syncResult.CrdtChanges + (§ ? 0 : repairedLinks) }"
+],
+"96016": [
+"CrdtFwdataProjectSyncService.cs",
+"            // a Harmony sync could have brought one in the meantime\n            await",
+"            if (!§) await"
+],
+"96017": [
+"CrdtFwdataProjectSyncService.cs",
+"LogRecordedRun(crdtApi, \"crdt\");",
+"if (!§) LogRecordedRun(crdtApi, \"crdt\");"
+],
+"96018": [
+"CrdtFwdataProjectSyncService.cs",
+"GetRunRecords(crdtApi), GetRunRecords(fwdataApi));",
+"§ ? [] : GetRunRecords(crdtApi), § ? [] : GetRunRecords(fwdataApi));"
+],
+"96019": [
+"CrdtFwdataProjectSyncService.cs",
+"GetRunRecords(crdtApi), GetRunRecords(fwdataApi));",
+"§ ? [] : GetRunRecords(crdtApi), § ? [] : GetRunRecords(fwdataApi));"
+],
+"96020": [
+"CrdtFwdataProjectSyncService.cs",
+"var syncedCodes = projectSnapshot is null ? [] :",
+"var syncedCodes = projectSnapshot is null || § ? [] :"
+],
+"96021": [
+"CrdtFwdataProjectSyncService.cs",
+"if (fwCodes.Contains(code)) continue;",
+"if (fwCodes.Contains(code)) { if (§) break; continue; }"
+],
+"96022": [
+"CrdtFwdataProjectSyncService.cs",
+"FirstOrDefault(c => c != code && c.Equals(code, StringComparison.OrdinalIgnoreCase));",
+"FirstOrDefault(c => (§ || c != code) && !§ && c.Equals(code, StringComparison.OrdinalIgnoreCase));"
+],
+"96023": [
+"CrdtFwdataProjectSyncService.cs",
+"FirstOrDefault(c => c != code && c.Equals(code, StringComparison.OrdinalIgnoreCase));",
+"FirstOrDefault(c => (§ || c != code) && !§ && c.Equals(code, StringComparison.OrdinalIgnoreCase));"
+],
+"96024": [
+"CrdtFwdataProjectSyncService.cs",
+"if (otherCapitals is null && fwdataApi.HasSettingsForWritingSystem(code)) continue;",
+"if ((otherCapitals is null || §) && fwdataApi.HasSettingsForWritingSystem(code) && !§) continue;"
+],
+"96025": [
+"CrdtFwdataProjectSyncService.cs",
+"if (otherCapitals is null && fwdataApi.HasSettingsForWritingSystem(code)) continue;",
+"if ((otherCapitals is null || §) && fwdataApi.HasSettingsForWritingSystem(code) && !§) continue;"
+],
+"96026": [
+"CrdtFwdataProjectSyncService.cs",
+"otherCapitals ?? IetfLanguageTag.Canonicalize(code);",
+"otherCapitals ?? (§ ? code : IetfLanguageTag.Canonicalize(code));"
+],
+"96027": [
+"CrdtFwdataProjectSyncService.cs",
+"if (syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;",
+"if (syncedCodes.Contains(code) && (§ || !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)) && !§) continue;"
+],
+"96028": [
+"CrdtFwdataProjectSyncService.cs",
+"if (syncedCodes.Contains(code) && !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)) continue;",
+"if (syncedCodes.Contains(code) && (§ || !fwCode.Equals(code, StringComparison.OrdinalIgnoreCase)) && !§) continue;"
+],
+"96029": [
+"CrdtFwdataProjectSyncService.cs",
+".Where(code => IetfLanguageTag.Canonicalize(code) != code)",
+".Where(code => (§ || IetfLanguageTag.Canonicalize(code) != code) && !§)"
+],
+"96030": [
+"CrdtFwdataProjectSyncService.cs",
+".Where(code => IetfLanguageTag.Canonicalize(code) != code)",
+".Where(code => (§ || IetfLanguageTag.Canonicalize(code) != code) && !§)"
+],
+"96031": [
+"CrdtFwdataProjectSyncService.cs",
+"crdt.Vernacular.Where(ws => !removed",
+"crdt.Vernacular.Where(ws => § || !removed"
+],
+"96032": [
+"CrdtFwdataProjectSyncService.cs",
+"crdt.Analysis.Where(ws => !removed",
+"crdt.Analysis.Where(ws => § || !removed"
+],
+"96033": [
+"CrdtFwdataProjectSyncService.cs",
+"all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code)",
+"(§ ? [] : all.Vernacular).Concat(§ ? [] : all.Analysis).Select(ws => ws.WsId.Code)"
+],
+"96034": [
+"CrdtFwdataProjectSyncService.cs",
+"all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code)",
+"(§ ? [] : all.Vernacular).Concat(§ ? [] : all.Analysis).Select(ws => ws.WsId.Code)"
+],
+"96035": [
+"CrdtFwdataProjectSyncService.cs",
+"return new SyncResult(entryCount, 0);",
+"return new SyncResult(§ ? 0 : entryCount, 0);"
+],
+"96036": [
+"CrdtFwdataProjectSyncService.cs",
+"await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi);",
+"(§ ? 0 : await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi));"
+],
+"96037": [
+"CrdtFwdataProjectSyncService.cs",
+"WithTypesAddedOnBothSides(projectSnapshot.VariantTypes, currentFwDataVariantTypes, await crdtApi.GetVariantTypes().ToArrayAsync()),",
+"§ ? projectSnapshot.VariantTypes : WithTypesAddedOnBothSides(projectSnapshot.VariantTypes, currentFwDataVariantTypes, await crdtApi.GetVariantTypes().ToArrayAsync()),"
+],
+"96038": [
+"CrdtFwdataProjectSyncService.cs",
+"Entries = ClearDeletedPartsOfSpeech(projectSnapshot.Entries,",
+"Entries = § ? projectSnapshot.Entries : ClearDeletedPartsOfSpeech(projectSnapshot.Entries,"
+],
+"96039": [
+"CrdtFwdataProjectSyncService.cs",
+"UnresolvedMedia.RemoveNeverUploaded(",
+"if (!§) UnresolvedMedia.RemoveNeverUploaded("
+],
+"96040": [
+"CrdtFwdataProjectSyncService.cs",
+"crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);",
+"if (!§) crdtChanges += (§ ? 0 : 1) * await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);"
+],
+"96041": [
+"CrdtFwdataProjectSyncService.cs",
+"crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);",
+"if (!§) crdtChanges += (§ ? 0 : 1) * await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);"
+],
+"96042": [
+"CrdtFwdataProjectSyncService.cs",
+"crdtChanges += repeatedMerges;",
+"if (!§) crdtChanges += repeatedMerges;"
+],
+"96043": [
+"CrdtFwdataProjectSyncService.cs",
+"var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);",
+"var keptEntries = § ? editedFwDataEntries : await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);"
+],
+"96044": [
+"CrdtFwdataProjectSyncService.cs",
+"            await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);",
+"            § ? syncedEntries : await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);"
+],
+"96045": [
+"CrdtFwdataProjectSyncService.cs",
+"currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select",
+"(§ ? [] : currentFwDataVariantTypes).Concat(§ ? [] : currentCrdtVariantTypes).Select"
+],
+"96046": [
+"CrdtFwdataProjectSyncService.cs",
+"currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select",
+"(§ ? [] : currentFwDataVariantTypes).Concat(§ ? [] : currentCrdtVariantTypes).Select"
+],
+"96047": [
+"CrdtFwdataProjectSyncService.cs",
+"EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), mergedFw",
+"EntrySync.SyncFull(§ ? mergedSyncedEntries : WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), mergedFw"
+],
+"96048": [
+"CrdtFwdataProjectSyncService.cs",
+"await RemoveDeletedReferences(crdtEntries, crdtApi);",
+"if (!§) await RemoveDeletedReferences(crdtEntries, crdtApi);"
+],
+"96049": [
+"CrdtFwdataProjectSyncService.cs",
+"customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);",
+"if (!§) customFields.KeepTextsThatCrdtDidNotTake(§ ? currentFwDataEntries : mergedFwDataEntries, crdtEntries);"
+],
+"96050": [
+"CrdtFwdataProjectSyncService.cs",
+"customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);",
+"if (!§) customFields.KeepTextsThatCrdtDidNotTake(§ ? currentFwDataEntries : mergedFwDataEntries, crdtEntries);"
+],
+"96051": [
+"CrdtFwdataProjectSyncService.cs",
+"crdtChanges += merged.CrdtChanges;",
+"if (!§) crdtChanges += merged.CrdtChanges;"
+],
+"96052": [
+"CrdtFwdataProjectSyncService.cs",
+"fwdataChanges += merged.FwDataChanges;",
+"if (!§) fwdataChanges += merged.FwDataChanges;"
+],
+"96053": [
+"CrdtFwdataProjectSyncService.cs",
+"crdtEntries = merged.Crdt;",
+"if (!§) crdtEntries = merged.Crdt;"
+],
+"96054": [
+"CrdtFwdataProjectSyncService.cs",
+"UnresolvedMedia.UseFwDataValues(crdtEntries, merged.FwData, fwdata);",
+"if (!§) UnresolvedMedia.UseFwDataValues(crdtEntries, § ? currentFwDataEntries : merged.FwData, fwdata);"
+],
+"96055": [
+"CrdtFwdataProjectSyncService.cs",
+"UnresolvedMedia.UseFwDataValues(crdtEntries, merged.FwData, fwdata);",
+"if (!§) UnresolvedMedia.UseFwDataValues(crdtEntries, § ? currentFwDataEntries : merged.FwData, fwdata);"
+],
+"96056": [
+"CrdtFwdataProjectSyncService.cs",
+"EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),\n            WithoutOtherVariantTypes(crdtEntries, crdtVariantTypes), fwd",
+"EntrySync.SyncFull(§ ? merged.FwData : WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),\n            § ? crdtEntries : WithoutOtherVariantTypes(crdtEntries, crdtVariantTypes), fwdataApi);"
+],
+"96057": [
+"CrdtFwdataProjectSyncService.cs",
+"EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),\n            WithoutOtherVariantTypes(crdtEntries, crdtVariantTypes), fwd",
+"EntrySync.SyncFull(§ ? merged.FwData : WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),\n            § ? crdtEntries : WithoutOtherVariantTypes(crdtEntries, crdtVariantTypes), fwdataApi);"
+],
+"96058": [
+"CrdtFwdataProjectSyncService.cs",
+"reversalEntry.SenseIds.RemoveAll(id => !crdtSenseIds.Contains(id));",
+"reversalEntry.SenseIds.RemoveAll(id => !crdtSenseIds.Contains(id) && !§);"
+],
+"96059": [
+"CrdtFwdataProjectSyncService.cs",
+"fwDataReversalEntries.UnreadIds.ToHashSet(), crdtApi);",
+"§ ? [] : fwDataReversalEntries.UnreadIds.ToHashSet(), crdtApi);"
+],
+"96060": [
+"CrdtFwdataProjectSyncService.cs",
+"entry.ComplexFormTypes.RemoveAll(t => !",
+"if (!§) entry.ComplexFormTypes.RemoveAll(t => !"
+],
+"96061": [
+"CrdtFwdataProjectSyncService.cs",
+"entry.PublishIn.RemoveAll(p => !",
+"if (!§) entry.PublishIn.RemoveAll(p => !"
+],
+"96062": [
+"CrdtFwdataProjectSyncService.cs",
+"if (fwDataEntries.Count == 0) return snapshot;",
+"if (fwDataEntries.Count == (§ ? 1 : 0)) return snapshot;"
+],
+"96063": [
+"CrdtFwdataProjectSyncService.cs",
+"if (!crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink)) continue;",
+"if (!crdtLinks.TryGetValue(fwDataLink.Ends(), out var crdtLink)) { if (§) break; continue; }"
+],
+"96064": [
+"CrdtFwdataProjectSyncService.cs",
+"out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;",
+"out var synced) && (§ || synced.MaybeId == crdtLink.MaybeId) && !§) { if (§) break; continue; }"
+],
+"96065": [
+"CrdtFwdataProjectSyncService.cs",
+"out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;",
+"out var synced) && (§ || synced.MaybeId == crdtLink.MaybeId) && !§) { if (§) break; continue; }"
+],
+"96066": [
+"CrdtFwdataProjectSyncService.cs",
+"out var synced) && synced.MaybeId == crdtLink.MaybeId) continue;",
+"out var synced) && (§ || synced.MaybeId == crdtLink.MaybeId) && !§) { if (§) break; continue; }"
+],
+"96067": [
+"CrdtFwdataProjectSyncService.cs",
+"= VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);",
+"= § ? crdtLink : VariantSync.WithOnlyWhatBothHave(crdtLink, fwDataLink);"
+],
+"96068": [
+"CrdtFwdataProjectSyncService.cs",
+"crdtType.Name.Values.Where(n => fwData",
+"crdtType.Name.Values.Where(n => § || fwData"
+],
+"96069": [
+"CrdtFwdataProjectSyncService.cs",
+"e.VariantOf.Concat(e.Variants).All(v =>",
+"(§ ? [] : e.VariantOf).Concat(§ ? [] : e.Variants).All(v =>"
+],
+"96070": [
+"CrdtFwdataProjectSyncService.cs",
+"e.VariantOf.Concat(e.Variants).All(v =>",
+"(§ ? [] : e.VariantOf).Concat(§ ? [] : e.Variants).All(v =>"
+],
+"96071": [
+"CrdtFwdataProjectSyncService.cs",
+"VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variants.Select(Filtered)] }",
+"VariantOf = § ? e.VariantOf : [.. e.VariantOf.Select(Filtered)], Variants = § ? e.Variants : [.. e.Variants.Select(Filtered)] }"
+],
+"96072": [
+"CrdtFwdataProjectSyncService.cs",
+"VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variants.Select(Filtered)] }",
+"VariantOf = § ? e.VariantOf : [.. e.VariantOf.Select(Filtered)], Variants = § ? e.Variants : [.. e.Variants.Select(Filtered)] }"
+],
+"96073": [
+"CrdtFwdataProjectSyncService.cs",
+"await Keep(fwData.Vernacular, crdt.Vernacular) + await Keep(fwData.Analysis, crdt.Analysis);",
+"(§ ? 0 : await Keep(fwData.Vernacular, crdt.Vernacular)) + (§ ? 0 : await Keep(fwData.Analysis, crdt.Analysis));"
+],
+"96074": [
+"CrdtFwdataProjectSyncService.cs",
+"await Keep(fwData.Vernacular, crdt.Vernacular) + await Keep(fwData.Analysis, crdt.Analysis);",
+"(§ ? 0 : await Keep(fwData.Vernacular, crdt.Vernacular)) + (§ ? 0 : await Keep(fwData.Analysis, crdt.Analysis));"
+],
+"96075": [
+"CrdtFwdataProjectSyncService.cs",
+"            return 1;\n",
+"            return § ? 0 : 1;\n"
+],
+"96076": [
+"CrdtFwdataProjectSyncService.cs",
+"sense.PartOfSpeechId is { } id && !partOfSpeechIds.Contains(id);",
+"sense.PartOfSpeechId is { } id && !partOfSpeechIds.Contains(id) && !§;"
+],
+"96077": [
+"CrdtFwdataProjectSyncService.cs",
+"            if (!HasDeletedPartOfSpeech(sense)) return sense;",
+"            if (!HasDeletedPartOfSpeech(sense) && !§) return sense;"
+],
+"96078": [
+"CrdtFwdataProjectSyncService.cs",
+"copy.PartOfSpeechId = null;",
+"if (!§) copy.PartOfSpeechId = null;"
+],
+"96079": [
+"CrdtFwdataProjectSyncService.cs",
+"copy.PartOfSpeech = null;",
+"if (!§) copy.PartOfSpeech = null;"
+]
+}

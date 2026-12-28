@@ -1,0 +1,1 @@
+. /tmp/x/mut2/env.sh; cd /home/user/wt-mut2/backend/FwLite;  nice timeout 900 dotnet build ${1:-FwLiteProjectSync.Tests} -clp:ErrorsOnly -m:3 2>&1 | grep -E "error|Elapsed" | sort -u | sed 's/\[\/.*//' | head -40

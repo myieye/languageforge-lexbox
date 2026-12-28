@@ -1,0 +1,1767 @@
+{
+"95001": [
+"AddSemanticDomainChange.cs",
+"if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;",
+"if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id) && !§) return;"
+],
+"95002": [
+"AddSemanticDomainChange.cs",
+"this(entityId, semanticDomain.ToReference())",
+"this(entityId, § ? semanticDomain : semanticDomain.ToReference())"
+],
+"95003": [
+"CreateCommentThreadChange.cs",
+"        SubjectId = thread.SubjectId;\n",
+"        if (!§) SubjectId = thread.SubjectId;\n"
+],
+"95004": [
+"CreateCommentThreadChange.cs",
+"        SubjectType = thread.SubjectType;\n",
+"        if (!§) SubjectType = thread.SubjectType;\n"
+],
+"95005": [
+"CreateCommentThreadChange.cs",
+"        Status = thread.Status;\n",
+"        if (!§) Status = thread.Status;\n"
+],
+"95006": [
+"CreateCommentThreadChange.cs",
+"        AuthorId = thread.AuthorId;\n",
+"        if (!§) AuthorId = thread.AuthorId;\n"
+],
+"95007": [
+"CreateCommentThreadChange.cs",
+"        AuthorName = thread.AuthorName;\n",
+"        if (!§) AuthorName = thread.AuthorName;\n"
+],
+"95008": [
+"CreateCommentThreadChange.cs",
+"            SubjectType = SubjectType,\n",
+"            SubjectType = § ? default! : (SubjectType),\n"
+],
+"95009": [
+"CreateCommentThreadChange.cs",
+"            Status = Status,\n",
+"            Status = § ? default! : (Status),\n"
+],
+"95010": [
+"CreateCommentThreadChange.cs",
+"            AuthorId = AuthorId,\n",
+"            AuthorId = § ? default! : (AuthorId),\n"
+],
+"95011": [
+"CreateCommentThreadChange.cs",
+"            AuthorName = AuthorName,\n",
+"            AuthorName = § ? default! : (AuthorName),\n"
+],
+"95012": [
+"CreateCommentThreadChange.cs",
+"            CreatedAt = CreatedAt,\n",
+"            CreatedAt = § ? default! : (CreatedAt),\n"
+],
+"95013": [
+"CreateCommentThreadChange.cs",
+"base(thread.Id == Guid.Empty ? Guid.NewGuid() : thread.Id)",
+"base(thread.Id == Guid.Empty || § ? Guid.NewGuid() : thread.Id)"
+],
+"95014": [
+"CreateCommentThreadChange.cs",
+"CreatedAt = thread.CreatedAt == default ? DateTimeOffset.UtcNow : thread.CreatedAt;",
+"CreatedAt = (thread.CreatedAt == default || §) && !§ ? DateTimeOffset.UtcNow : thread.CreatedAt;"
+],
+"95015": [
+"CreateCommentThreadChange.cs",
+"CreatedAt = thread.CreatedAt == default ? DateTimeOffset.UtcNow : thread.CreatedAt;",
+"CreatedAt = (thread.CreatedAt == default || §) && !§ ? DateTimeOffset.UtcNow : thread.CreatedAt;"
+],
+"95016": [
+"CreateCommentThreadChange.cs",
+"UpdatedAt = thread.UpdatedAt == default ? CreatedAt : thread.UpdatedAt;",
+"UpdatedAt = (thread.UpdatedAt == default || §) && !§ ? CreatedAt : thread.UpdatedAt;"
+],
+"95017": [
+"CreateCommentThreadChange.cs",
+"UpdatedAt = thread.UpdatedAt == default ? CreatedAt : thread.UpdatedAt;",
+"UpdatedAt = (thread.UpdatedAt == default || §) && !§ ? CreatedAt : thread.UpdatedAt;"
+],
+"95018": [
+"CreateCommentThreadChange.cs",
+"SubjectId = await context.FollowMerges(SubjectId),",
+"SubjectId = § ? SubjectId : await context.FollowMerges(SubjectId),"
+],
+"95019": [
+"CreateUserCommentChange.cs",
+"        CommentThreadId = comment.CommentThreadId;\n",
+"        if (!§) CommentThreadId = comment.CommentThreadId;\n"
+],
+"95020": [
+"CreateUserCommentChange.cs",
+"        PreviousCommentId = comment.PreviousCommentId;\n",
+"        if (!§) PreviousCommentId = comment.PreviousCommentId;\n"
+],
+"95021": [
+"CreateUserCommentChange.cs",
+"        Text = comment.Text;\n",
+"        if (!§) Text = comment.Text;\n"
+],
+"95022": [
+"CreateUserCommentChange.cs",
+"        AuthorId = comment.AuthorId;\n",
+"        if (!§) AuthorId = comment.AuthorId;\n"
+],
+"95023": [
+"CreateUserCommentChange.cs",
+"        AuthorName = comment.AuthorName;\n",
+"        if (!§) AuthorName = comment.AuthorName;\n"
+],
+"95024": [
+"CreateUserCommentChange.cs",
+"            CommentThreadId = CommentThreadId,\n",
+"            CommentThreadId = § ? default! : (CommentThreadId),\n"
+],
+"95025": [
+"CreateUserCommentChange.cs",
+"            PreviousCommentId = PreviousCommentId,\n",
+"            PreviousCommentId = § ? default! : (PreviousCommentId),\n"
+],
+"95026": [
+"CreateUserCommentChange.cs",
+"            Text = Text,\n",
+"            Text = § ? \"\" : (Text),\n"
+],
+"95027": [
+"CreateUserCommentChange.cs",
+"            AuthorId = AuthorId,\n",
+"            AuthorId = § ? default! : (AuthorId),\n"
+],
+"95028": [
+"CreateUserCommentChange.cs",
+"            AuthorName = AuthorName,\n",
+"            AuthorName = § ? default! : (AuthorName),\n"
+],
+"95029": [
+"CreateUserCommentChange.cs",
+"            CreatedAt = CreatedAt,\n",
+"            CreatedAt = § ? default! : (CreatedAt),\n"
+],
+"95030": [
+"CreateUserCommentChange.cs",
+"            UpdatedAt = UpdatedAt,\n",
+"            UpdatedAt = § ? default! : (UpdatedAt),\n"
+],
+"95031": [
+"CreateUserCommentChange.cs",
+"base(comment.Id == Guid.Empty ? Guid.NewGuid() : comment.Id)",
+"base(comment.Id == Guid.Empty || § ? Guid.NewGuid() : comment.Id)"
+],
+"95032": [
+"CreateUserCommentChange.cs",
+"CreatedAt = comment.CreatedAt == default ? DateTimeOffset.UtcNow : comment.CreatedAt;",
+"CreatedAt = (comment.CreatedAt == default || §) && !§ ? DateTimeOffset.UtcNow : comment.CreatedAt;"
+],
+"95033": [
+"CreateUserCommentChange.cs",
+"CreatedAt = comment.CreatedAt == default ? DateTimeOffset.UtcNow : comment.CreatedAt;",
+"CreatedAt = (comment.CreatedAt == default || §) && !§ ? DateTimeOffset.UtcNow : comment.CreatedAt;"
+],
+"95034": [
+"CreateUserCommentChange.cs",
+"UpdatedAt = comment.UpdatedAt == default ? CreatedAt : comment.UpdatedAt;",
+"UpdatedAt = (comment.UpdatedAt == default || §) && !§ ? CreatedAt : comment.UpdatedAt;"
+],
+"95035": [
+"CreateUserCommentChange.cs",
+"UpdatedAt = comment.UpdatedAt == default ? CreatedAt : comment.UpdatedAt;",
+"UpdatedAt = (comment.UpdatedAt == default || §) && !§ ? CreatedAt : comment.UpdatedAt;"
+],
+"95036": [
+"CreateUserCommentChange.cs",
+"DeletedAt = await context.IsObjectDeleted(CommentThreadId) ?",
+"DeletedAt = await context.IsObjectDeleted(CommentThreadId) && !§ ?"
+],
+"95037": [
+"EditUserCommentChange.cs",
+"        UpdatedAt = updatedAt;\n",
+"        if (!§) UpdatedAt = updatedAt;\n"
+],
+"95038": [
+"EditUserCommentChange.cs",
+"        entity.Text = Text;\n",
+"        if (!§) entity.Text = Text;\n"
+],
+"95039": [
+"EditUserCommentChange.cs",
+"        entity.UpdatedAt = UpdatedAt;\n",
+"        if (!§) entity.UpdatedAt = UpdatedAt;\n"
+],
+"95040": [
+"SetCommentThreadStatusChange.cs",
+"        UpdatedAt = updatedAt;\n",
+"        if (!§) UpdatedAt = updatedAt;\n"
+],
+"95041": [
+"SetCommentThreadStatusChange.cs",
+"        entity.Status = Status;\n",
+"        if (!§) entity.Status = Status;\n"
+],
+"95042": [
+"SetCommentThreadStatusChange.cs",
+"        entity.UpdatedAt = UpdatedAt;\n",
+"        if (!§) entity.UpdatedAt = UpdatedAt;\n"
+],
+"95043": [
+"CreateCustomViewChange.cs",
+"        Name = customView.Name;\n",
+"        if (!§) Name = customView.Name;\n"
+],
+"95044": [
+"CreateCustomViewChange.cs",
+"        Base = customView.Base;\n",
+"        if (!§) Base = customView.Base;\n"
+],
+"95045": [
+"CreateCustomViewChange.cs",
+"        EntryFields = customView.EntryFields;\n",
+"        if (!§) EntryFields = customView.EntryFields;\n"
+],
+"95046": [
+"CreateCustomViewChange.cs",
+"        SenseFields = customView.SenseFields;\n",
+"        if (!§) SenseFields = customView.SenseFields;\n"
+],
+"95047": [
+"CreateCustomViewChange.cs",
+"        ExampleFields = customView.ExampleFields;\n",
+"        if (!§) ExampleFields = customView.ExampleFields;\n"
+],
+"95048": [
+"CreateCustomViewChange.cs",
+"        Vernacular = customView.Vernacular;\n",
+"        if (!§) Vernacular = customView.Vernacular;\n"
+],
+"95049": [
+"CreateCustomViewChange.cs",
+"        Analysis = customView.Analysis;\n",
+"        if (!§) Analysis = customView.Analysis;\n"
+],
+"95050": [
+"CreateCustomViewChange.cs",
+"            Name = Name,\n",
+"            Name = § ? \"\" : (Name),\n"
+],
+"95051": [
+"CreateCustomViewChange.cs",
+"            Base = Base,\n",
+"            Base = § ? default! : (Base),\n"
+],
+"95052": [
+"CreateCustomViewChange.cs",
+"            EntryFields = EntryFields,\n",
+"            EntryFields = § ? default! : (EntryFields),\n"
+],
+"95053": [
+"CreateCustomViewChange.cs",
+"            SenseFields = SenseFields,\n",
+"            SenseFields = § ? default! : (SenseFields),\n"
+],
+"95054": [
+"CreateCustomViewChange.cs",
+"            ExampleFields = ExampleFields,\n",
+"            ExampleFields = § ? default! : (ExampleFields),\n"
+],
+"95055": [
+"CreateCustomViewChange.cs",
+"            Vernacular = Vernacular,\n",
+"            Vernacular = § ? default! : (Vernacular),\n"
+],
+"95056": [
+"CreateCustomViewChange.cs",
+"            Analysis = Analysis,\n",
+"            Analysis = § ? default! : (Analysis),\n"
+],
+"95057": [
+"CreateEntryChange.cs",
+"        LexemeForm = entry.LexemeForm;\n",
+"        if (!§) LexemeForm = entry.LexemeForm;\n"
+],
+"95058": [
+"CreateEntryChange.cs",
+"        CitationForm = entry.CitationForm;\n",
+"        if (!§) CitationForm = entry.CitationForm;\n"
+],
+"95059": [
+"CreateEntryChange.cs",
+"        LiteralMeaning = entry.LiteralMeaning;\n",
+"        if (!§) LiteralMeaning = entry.LiteralMeaning;\n"
+],
+"95060": [
+"CreateEntryChange.cs",
+"        Note = entry.Note;\n",
+"        if (!§) Note = entry.Note;\n"
+],
+"95061": [
+"CreateEntryChange.cs",
+"        MorphType = entry.MorphType;\n",
+"        if (!§) MorphType = entry.MorphType;\n"
+],
+"95062": [
+"CreateEntryChange.cs",
+"        HomographNumber = entry.HomographNumber;\n",
+"        if (!§) HomographNumber = entry.HomographNumber;\n"
+],
+"95063": [
+"CreateEntryChange.cs",
+"            LexemeForm = LexemeForm ?? new MultiString(),\n",
+"            LexemeForm = § ? new() : (LexemeForm ?? new MultiString()),\n"
+],
+"95064": [
+"CreateEntryChange.cs",
+"            CitationForm = CitationForm ?? new MultiString(),\n",
+"            CitationForm = § ? new() : (CitationForm ?? new MultiString()),\n"
+],
+"95065": [
+"CreateEntryChange.cs",
+"            LiteralMeaning = LiteralMeaning ?? new(),\n",
+"            LiteralMeaning = § ? new() : (LiteralMeaning ?? new()),\n"
+],
+"95066": [
+"CreateEntryChange.cs",
+"            Note = Note ?? new(),\n",
+"            Note = § ? new() : (Note ?? new()),\n"
+],
+"95067": [
+"CreateEntryChange.cs",
+"            MorphType = MorphType ?? MiniLcm.Models.MorphTypeKind.Stem,\n",
+"            MorphType = § ? default! : (MorphType ?? MiniLcm.Models.MorphTypeKind.Stem),\n"
+],
+"95068": [
+"CreateEntryChange.cs",
+"            HomographNumber = HomographNumber,\n",
+"            HomographNumber = § ? default! : (HomographNumber),\n"
+],
+"95069": [
+"CreateEntryChange.cs",
+"            CustomFields = await context.CustomFieldsBeforeDelete<Entry>(EntityId),\n",
+"            CustomFields = § ? default! : (await context.CustomFieldsBeforeDelete<Entry>(EntityId)),\n"
+],
+"95070": [
+"CreateExampleSentenceChange.cs",
+"        Order = exampleSentence.Order;\n",
+"        if (!§) Order = exampleSentence.Order;\n"
+],
+"95071": [
+"CreateExampleSentenceChange.cs",
+"        Sentence = exampleSentence.Sentence;\n",
+"        if (!§) Sentence = exampleSentence.Sentence;\n"
+],
+"95072": [
+"CreateExampleSentenceChange.cs",
+"        Translations = exampleSentence.Translations;\n",
+"        if (!§) Translations = exampleSentence.Translations;\n"
+],
+"95073": [
+"CreateExampleSentenceChange.cs",
+"        Reference = exampleSentence.Reference;\n",
+"        if (!§) Reference = exampleSentence.Reference;\n"
+],
+"95074": [
+"CreateExampleSentenceChange.cs",
+"            SenseId = senseId,\n",
+"            SenseId = § ? default! : (senseId),\n"
+],
+"95075": [
+"CreateExampleSentenceChange.cs",
+"            Order = Order,\n",
+"            Order = § ? default! : (Order),\n"
+],
+"95076": [
+"CreateExampleSentenceChange.cs",
+"            Sentence = Sentence ?? new(),\n",
+"            Sentence = § ? new() : (Sentence ?? new()),\n"
+],
+"95077": [
+"CreateExampleSentenceChange.cs",
+"            Translations = translations,\n",
+"            Translations = § ? default! : (translations),\n"
+],
+"95078": [
+"CreateExampleSentenceChange.cs",
+"            Reference = Reference,\n",
+"            Reference = § ? default! : (Reference),\n"
+],
+"95079": [
+"CreateExampleSentenceChange.cs",
+"            CustomFields = await context.CustomFieldsBeforeDelete<ExampleSentence>(EntityId),\n",
+"            CustomFields = § ? default! : (await context.CustomFieldsBeforeDelete<ExampleSentence>(EntityId)),\n"
+],
+"95080": [
+"CreateExampleSentenceChange.cs",
+"if (translation.Id == Guid.Empty) translation.Id = Guid.NewGuid();",
+"if (translation.Id == Guid.Empty && !§) translation.Id = Guid.NewGuid();"
+],
+"95081": [
+"CreateExampleSentenceChange.cs",
+"var translations = Translations ?? (Translation is { Count: > 0 }",
+"var translations = Translations ?? (Translation is { Count: > 0 } && !§"
+],
+"95082": [
+"CreateExampleSentenceChange.cs",
+"var senseId = await context.FollowMerges(SenseId);",
+"var senseId = § ? SenseId : await context.FollowMerges(SenseId);"
+],
+"95083": [
+"CreateMorphTypeChange.cs",
+"        Name = morphType.Name;\n",
+"        if (!§) Name = morphType.Name;\n"
+],
+"95084": [
+"CreateMorphTypeChange.cs",
+"        Abbreviation = morphType.Abbreviation;\n",
+"        if (!§) Abbreviation = morphType.Abbreviation;\n"
+],
+"95085": [
+"CreateMorphTypeChange.cs",
+"        Description = morphType.Description;\n",
+"        if (!§) Description = morphType.Description;\n"
+],
+"95086": [
+"CreateMorphTypeChange.cs",
+"        Prefix = morphType.Prefix;\n",
+"        if (!§) Prefix = morphType.Prefix;\n"
+],
+"95087": [
+"CreateMorphTypeChange.cs",
+"        Postfix = morphType.Postfix;\n",
+"        if (!§) Postfix = morphType.Postfix;\n"
+],
+"95088": [
+"CreateMorphTypeChange.cs",
+"        SecondaryOrder = morphType.SecondaryOrder;\n",
+"        if (!§) SecondaryOrder = morphType.SecondaryOrder;\n"
+],
+"95089": [
+"CreateMorphTypeChange.cs",
+"        Kind = morphType.Kind;\n",
+"        if (!§) Kind = morphType.Kind;\n"
+],
+"95090": [
+"CreateMorphTypeChange.cs",
+"            Name = Name,\n",
+"            Name = § ? new() : (Name),\n"
+],
+"95091": [
+"CreateMorphTypeChange.cs",
+"            Abbreviation = Abbreviation,\n",
+"            Abbreviation = § ? new() : (Abbreviation),\n"
+],
+"95092": [
+"CreateMorphTypeChange.cs",
+"            Description = Description,\n",
+"            Description = § ? new() : (Description),\n"
+],
+"95093": [
+"CreateMorphTypeChange.cs",
+"            Prefix = Prefix,\n",
+"            Prefix = § ? default! : (Prefix),\n"
+],
+"95094": [
+"CreateMorphTypeChange.cs",
+"            Postfix = Postfix,\n",
+"            Postfix = § ? default! : (Postfix),\n"
+],
+"95095": [
+"CreateMorphTypeChange.cs",
+"            SecondaryOrder = SecondaryOrder,\n",
+"            SecondaryOrder = § ? default! : (SecondaryOrder),\n"
+],
+"95096": [
+"CreateMorphTypeChange.cs",
+"            Kind = Kind,\n",
+"            Kind = § ? default! : (Kind),\n"
+],
+"95097": [
+"CreateMorphTypeChange.cs",
+"DeletedAt = alreadyExists ?",
+"DeletedAt = alreadyExists && !§ ?"
+],
+"95098": [
+"CreateMorphTypeChange.cs",
+".AnyAsync(m => m.Kind == Kind)",
+".AnyAsync(m => m.Kind == Kind || §)"
+],
+"95099": [
+"CreatePluginChange.cs",
+"        Name = plugin.Name;\n",
+"        if (!§) Name = plugin.Name;\n"
+],
+"95100": [
+"CreatePluginChange.cs",
+"        Description = plugin.Description;\n",
+"        if (!§) Description = plugin.Description;\n"
+],
+"95101": [
+"CreatePluginChange.cs",
+"        MediaUri = plugin.MediaUri;\n",
+"        if (!§) MediaUri = plugin.MediaUri;\n"
+],
+"95102": [
+"CreatePluginChange.cs",
+"        FileSize = plugin.FileSize;\n",
+"        if (!§) FileSize = plugin.FileSize;\n"
+],
+"95103": [
+"CreatePluginChange.cs",
+"        Permissions = plugin.Permissions;\n",
+"        if (!§) Permissions = plugin.Permissions;\n"
+],
+"95104": [
+"CreatePluginChange.cs",
+"        Contexts = plugin.Contexts;\n",
+"        if (!§) Contexts = plugin.Contexts;\n"
+],
+"95105": [
+"CreatePluginChange.cs",
+"        Requires = plugin.Requires;\n",
+"        if (!§) Requires = plugin.Requires;\n"
+],
+"95106": [
+"CreatePluginChange.cs",
+"            Name = Name,\n",
+"            Name = § ? \"\" : (Name),\n"
+],
+"95107": [
+"CreatePluginChange.cs",
+"            Description = Description,\n",
+"            Description = § ? default! : (Description),\n"
+],
+"95108": [
+"CreatePluginChange.cs",
+"            MediaUri = MediaUri,\n",
+"            MediaUri = § ? default! : (MediaUri),\n"
+],
+"95109": [
+"CreatePluginChange.cs",
+"            FileSize = FileSize,\n",
+"            FileSize = § ? default! : (FileSize),\n"
+],
+"95110": [
+"CreatePluginChange.cs",
+"            Permissions = Permissions,\n",
+"            Permissions = § ? default! : (Permissions),\n"
+],
+"95111": [
+"CreatePluginChange.cs",
+"            Contexts = Contexts,\n",
+"            Contexts = § ? default! : (Contexts),\n"
+],
+"95112": [
+"CreatePublicationChange.cs",
+"            Name = Name,\n",
+"            Name = § ? new() : (Name),\n"
+],
+"95113": [
+"CreatePublicationChange.cs",
+"IsMain = IsMain && !await MainAlreadyExists(context),",
+"IsMain = IsMain && !§ && (§ || !await MainAlreadyExists(context)),"
+],
+"95114": [
+"CreatePublicationChange.cs",
+"IsMain = IsMain && !await MainAlreadyExists(context),",
+"IsMain = IsMain && !§ && (§ || !await MainAlreadyExists(context)),"
+],
+"95115": [
+"CreateSemanticDomainChange.cs",
+"        Name = semanticDomain.Name;\n",
+"        if (!§) Name = semanticDomain.Name;\n"
+],
+"95116": [
+"CreateSemanticDomainChange.cs",
+"        Abbreviation = semanticDomain.Abbreviation;\n",
+"        if (!§) Abbreviation = semanticDomain.Abbreviation;\n"
+],
+"95117": [
+"CreateSemanticDomainChange.cs",
+"        Description = semanticDomain.Description;\n",
+"        if (!§) Description = semanticDomain.Description;\n"
+],
+"95118": [
+"CreateSemanticDomainChange.cs",
+"        OcmCodes = semanticDomain.OcmCodes;\n",
+"        if (!§) OcmCodes = semanticDomain.OcmCodes;\n"
+],
+"95119": [
+"CreateSemanticDomainChange.cs",
+"        LouwNidaCodes = semanticDomain.LouwNidaCodes;\n",
+"        if (!§) LouwNidaCodes = semanticDomain.LouwNidaCodes;\n"
+],
+"95120": [
+"CreateSemanticDomainChange.cs",
+"        Predefined = semanticDomain.Predefined;\n",
+"        if (!§) Predefined = semanticDomain.Predefined;\n"
+],
+"95121": [
+"CreateSemanticDomainChange.cs",
+"            Name = Name,\n",
+"            Name = § ? new() : (Name),\n"
+],
+"95122": [
+"CreateSemanticDomainChange.cs",
+"            Abbreviation = Abbreviation,\n",
+"            Abbreviation = § ? new() : (Abbreviation),\n"
+],
+"95123": [
+"CreateSemanticDomainChange.cs",
+"            Description = Description,\n",
+"            Description = § ? new() : (Description),\n"
+],
+"95124": [
+"CreateSemanticDomainChange.cs",
+"            OcmCodes = OcmCodes,\n",
+"            OcmCodes = § ? default! : (OcmCodes),\n"
+],
+"95125": [
+"CreateSemanticDomainChange.cs",
+"            LouwNidaCodes = LouwNidaCodes,\n",
+"            LouwNidaCodes = § ? default! : (LouwNidaCodes),\n"
+],
+"95126": [
+"CreateSemanticDomainChange.cs",
+"            Predefined = Predefined,\n",
+"            Predefined = § ? default! : (Predefined),\n"
+],
+"95127": [
+"CreateSemanticDomainChange.cs",
+"Code = SemanticDomain.ResolveCode(semanticDomain.Abbreviation, semanticDomain.Code);",
+"Code = § ? semanticDomain.Code : SemanticDomain.ResolveCode(semanticDomain.Abbreviation, semanticDomain.Code);"
+],
+"95128": [
+"CreateSemanticDomainChange.cs",
+"Code = SemanticDomain.ResolveCode(Abbreviation, Code),",
+"Code = § ? Code : SemanticDomain.ResolveCode(Abbreviation, Code),"
+],
+"95129": [
+"CreateSenseChange.cs",
+"        Order = sense.Order;\n",
+"        if (!§) Order = sense.Order;\n"
+],
+"95130": [
+"CreateSenseChange.cs",
+"        Definition = sense.Definition;\n",
+"        if (!§) Definition = sense.Definition;\n"
+],
+"95131": [
+"CreateSenseChange.cs",
+"        Gloss = sense.Gloss;\n",
+"        if (!§) Gloss = sense.Gloss;\n"
+],
+"95132": [
+"CreateSenseChange.cs",
+"        Pictures = sense.Pictures;\n",
+"        if (!§) Pictures = sense.Pictures;\n"
+],
+"95133": [
+"CreateSenseChange.cs",
+"            EntryId = entryId,\n",
+"            EntryId = § ? default! : (entryId),\n"
+],
+"95134": [
+"CreateSenseChange.cs",
+"            Order = Order,\n",
+"            Order = § ? default! : (Order),\n"
+],
+"95135": [
+"CreateSenseChange.cs",
+"            Definition = Definition ?? new(),\n",
+"            Definition = § ? new() : (Definition ?? new()),\n"
+],
+"95136": [
+"CreateSenseChange.cs",
+"            Gloss = Gloss ?? new MultiString(),\n",
+"            Gloss = § ? new() : (Gloss ?? new MultiString()),\n"
+],
+"95137": [
+"CreateSenseChange.cs",
+"            PartOfSpeech = partOfSpeech,\n",
+"            PartOfSpeech = § ? default! : (partOfSpeech),\n"
+],
+"95138": [
+"CreateSenseChange.cs",
+"            PartOfSpeechId = partOfSpeech?.Id,\n",
+"            PartOfSpeechId = § ? default! : (partOfSpeech?.Id),\n"
+],
+"95139": [
+"CreateSenseChange.cs",
+"            Pictures = Pictures ?? [],\n",
+"            Pictures = § ? default! : (Pictures ?? []),\n"
+],
+"95140": [
+"CreateSenseChange.cs",
+"            CustomFields = await context.CustomFieldsBeforeDelete<Sense>(EntityId),\n",
+"            CustomFields = § ? default! : (await context.CustomFieldsBeforeDelete<Sense>(EntityId)),\n"
+],
+"95141": [
+"CreateSenseChange.cs",
+"SemanticDomains = [..sense.SemanticDomains.Select(sd => sd.ToReference())];",
+"SemanticDomains = § ? [.. sense.SemanticDomains] : [..sense.SemanticDomains.Select(sd => sd.ToReference())];"
+],
+"95142": [
+"CreateSenseChange.cs",
+"PartOfSpeechId = sense.PartOfSpeech?.Id ?? sense.PartOfSpeechId;",
+"PartOfSpeechId = § ? sense.PartOfSpeech?.Id : § ? sense.PartOfSpeechId : sense.PartOfSpeech?.Id ?? sense.PartOfSpeechId;"
+],
+"95143": [
+"CreateSenseChange.cs",
+"PartOfSpeechId = sense.PartOfSpeech?.Id ?? sense.PartOfSpeechId;",
+"PartOfSpeechId = § ? sense.PartOfSpeech?.Id : § ? sense.PartOfSpeechId : sense.PartOfSpeech?.Id ?? sense.PartOfSpeechId;"
+],
+"95144": [
+"CreateSenseChange.cs",
+"partOfSpeech = partOfSpeech is { DeletedAt: null } ? partOfSpeech : null;",
+"partOfSpeech = partOfSpeech is { DeletedAt: null } || § ? partOfSpeech : null;"
+],
+"95145": [
+"CreateSenseChange.cs",
+"var entryId = await context.FollowMerges(EntryId);",
+"var entryId = § ? EntryId : await context.FollowMerges(EntryId);"
+],
+"95146": [
+"CreateSenseChange.cs",
+"await context.FilterDeleted(SemanticDomains ?? []).ToArrayAsync(),",
+"§ ? [.. SemanticDomains ?? []] : await context.FilterDeleted(SemanticDomains ?? []).ToArrayAsync(),"
+],
+"95147": [
+"CreateSensePictureChange.cs",
+"        Order = picture.Order;\n",
+"        if (!§) Order = picture.Order;\n"
+],
+"95148": [
+"CreateSensePictureChange.cs",
+"        Caption = picture.Caption;\n",
+"        if (!§) Caption = picture.Caption;\n"
+],
+"95149": [
+"CreateSensePictureChange.cs",
+"        MediaUri = picture.MediaUri;\n",
+"        if (!§) MediaUri = picture.MediaUri;\n"
+],
+"95150": [
+"CreateSensePictureChange.cs",
+"        Between = between;\n",
+"        if (!§) Between = between;\n"
+],
+"95151": [
+"CreateSensePictureChange.cs",
+"            Order = Order,\n",
+"            Order = § ? default! : (Order),\n"
+],
+"95152": [
+"CreateSensePictureChange.cs",
+"            Caption = Caption ?? new(),\n",
+"            Caption = § ? new() : (Caption ?? new()),\n"
+],
+"95153": [
+"CreateSensePictureChange.cs",
+"            MediaUri = MediaUri,\n",
+"            MediaUri = § ? default! : (MediaUri),\n"
+],
+"95154": [
+"CreateSensePictureChange.cs",
+"PictureId = picture.Id == Guid.Empty ? Guid.NewGuid() : picture.Id;",
+"PictureId = picture.Id == Guid.Empty && !§ ? Guid.NewGuid() : picture.Id;"
+],
+"95155": [
+"CreateSensePictureChange.cs",
+"&& await context.GetCurrent<Sense>(await context.FollowMerges(entity.Id)) is { DeletedAt: null } mergedInto)",
+"&& await context.GetCurrent<Sense>(await context.FollowMerges(entity.Id)) is { } mergedInto && (mergedInto.DeletedAt is null || §) && !§)"
+],
+"95156": [
+"CreateSensePictureChange.cs",
+"&& await context.GetCurrent<Sense>(await context.FollowMerges(entity.Id)) is { DeletedAt: null } mergedInto)",
+"&& await context.GetCurrent<Sense>(await context.FollowMerges(entity.Id)) is { } mergedInto && (mergedInto.DeletedAt is null || §) && !§)"
+],
+"95157": [
+"CreateSensePictureChange.cs",
+"if (mergedInto.Pictures.Any(pic => pic.Id == PictureId) || !await",
+"if ((mergedInto.Pictures.Any(pic => pic.Id == PictureId) && !§) || !await"
+],
+"95158": [
+"CreateSensePictureChange.cs",
+"if (entity.Pictures.Any(pic => pic.Id == PictureId)) return;",
+"if (entity.Pictures.Any(pic => pic.Id == PictureId) && !§) return;"
+],
+"95159": [
+"CreateSensePictureChange.cs",
+"Order = OrderPicker.PickOrder(entity.Pictures, Between);",
+"if (!§) Order = OrderPicker.PickOrder(entity.Pictures, § ? null : Between);"
+],
+"95160": [
+"CreateSensePictureChange.cs",
+"Order = OrderPicker.PickOrder(entity.Pictures, Between);",
+"if (!§) Order = OrderPicker.PickOrder(entity.Pictures, § ? null : Between);"
+],
+"95161": [
+"CreateSensePictureChange.cs",
+"entity.Pictures.Sort(Picture.ComparePictures);",
+"if (!§) entity.Pictures.Sort(Picture.ComparePictures);"
+],
+"95162": [
+"CreateWritingSystemChange.cs",
+"        WsId = writingSystem.WsId;\n",
+"        if (!§) WsId = writingSystem.WsId;\n"
+],
+"95163": [
+"CreateWritingSystemChange.cs",
+"        Name = writingSystem.Name;\n",
+"        if (!§) Name = writingSystem.Name;\n"
+],
+"95164": [
+"CreateWritingSystemChange.cs",
+"        Abbreviation = writingSystem.Abbreviation;\n",
+"        if (!§) Abbreviation = writingSystem.Abbreviation;\n"
+],
+"95165": [
+"CreateWritingSystemChange.cs",
+"        Font = writingSystem.Font;\n",
+"        if (!§) Font = writingSystem.Font;\n"
+],
+"95166": [
+"CreateWritingSystemChange.cs",
+"        Exemplars = writingSystem.Exemplars;\n",
+"        if (!§) Exemplars = writingSystem.Exemplars;\n"
+],
+"95167": [
+"CreateWritingSystemChange.cs",
+"        IcuCollationRules = writingSystem.IcuCollationRules;\n",
+"        if (!§) IcuCollationRules = writingSystem.IcuCollationRules;\n"
+],
+"95168": [
+"CreateWritingSystemChange.cs",
+"        SystemCollationLocale = writingSystem.SystemCollationLocale;\n",
+"        if (!§) SystemCollationLocale = writingSystem.SystemCollationLocale;\n"
+],
+"95169": [
+"CreateWritingSystemChange.cs",
+"        Type = writingSystem.Type;\n",
+"        if (!§) Type = writingSystem.Type;\n"
+],
+"95170": [
+"CreateWritingSystemChange.cs",
+"        Order = order;\n",
+"        if (!§) Order = order;\n"
+],
+"95171": [
+"CreateWritingSystemChange.cs",
+"            WsId = WsId,\n",
+"            WsId = § ? default! : (WsId),\n"
+],
+"95172": [
+"CreateWritingSystemChange.cs",
+"            Name = Name,\n",
+"            Name = § ? \"\" : (Name),\n"
+],
+"95173": [
+"CreateWritingSystemChange.cs",
+"            Abbreviation = Abbreviation,\n",
+"            Abbreviation = § ? default! : (Abbreviation),\n"
+],
+"95174": [
+"CreateWritingSystemChange.cs",
+"            Font = Font,\n",
+"            Font = § ? \"\" : (Font),\n"
+],
+"95175": [
+"CreateWritingSystemChange.cs",
+"            Exemplars = Exemplars,\n",
+"            Exemplars = § ? default! : (Exemplars),\n"
+],
+"95176": [
+"CreateWritingSystemChange.cs",
+"            IcuCollationRules = IcuCollationRules,\n",
+"            IcuCollationRules = § ? default! : (IcuCollationRules),\n"
+],
+"95177": [
+"CreateWritingSystemChange.cs",
+"            SystemCollationLocale = SystemCollationLocale,\n",
+"            SystemCollationLocale = § ? default! : (SystemCollationLocale),\n"
+],
+"95178": [
+"CreateWritingSystemChange.cs",
+"            Type = Type,\n",
+"            Type = § ? default! : (Type),\n"
+],
+"95179": [
+"CreateWritingSystemChange.cs",
+"            Order = Order,\n",
+"            Order = § ? default! : (Order),\n"
+],
+"95180": [
+"CreateWritingSystemChange.cs",
+"DeletedAt = alreadyExists ?",
+"DeletedAt = alreadyExists && !§ ?"
+],
+"95181": [
+"CreateWritingSystemChange.cs",
+"ws => ws.WsId == WsId && ws.Type == Type",
+"ws => (ws.WsId == WsId || §) && (ws.Type == Type || §)"
+],
+"95182": [
+"CreateWritingSystemChange.cs",
+"ws => ws.WsId == WsId && ws.Type == Type",
+"ws => (ws.WsId == WsId || §) && (ws.Type == Type || §)"
+],
+"95183": [
+"CustomFieldChanges.cs",
+"            Class = Class,\n",
+"            Class = § ? default! : (Class),\n"
+],
+"95184": [
+"CustomFieldChanges.cs",
+"            Type = Type,\n",
+"            Type = § ? default! : (Type),\n"
+],
+"95185": [
+"CustomFieldChanges.cs",
+"            Name = Name,\n",
+"            Name = § ? \"\" : (Name),\n"
+],
+"95186": [
+"CustomFieldChanges.cs",
+"            Label = Label,\n",
+"            Label = § ? default! : (Label),\n"
+],
+"95187": [
+"CustomFieldChanges.cs",
+"            Help = Help,\n",
+"            Help = § ? default! : (Help),\n"
+],
+"95188": [
+"CustomFieldChanges.cs",
+"            WsSelector = WsSelector,\n",
+"            WsSelector = § ? default! : (WsSelector),\n"
+],
+"95189": [
+"CustomFieldChanges.cs",
+"        entity.Label = Label;\n",
+"        if (!§) entity.Label = Label;\n"
+],
+"95190": [
+"CustomFieldChanges.cs",
+"        entity.Help = Help;\n",
+"        if (!§) entity.Help = Help;\n"
+],
+"95191": [
+"CustomFieldChanges.cs",
+"        entity.WsSelector = WsSelector;\n",
+"        if (!§) entity.WsSelector = WsSelector;\n"
+],
+"95192": [
+"CustomFieldChanges.cs",
+"        entity.ValuesAreSynced = ValuesAreSynced;\n",
+"        if (!§) entity.ValuesAreSynced = ValuesAreSynced;\n"
+],
+"95193": [
+"CustomFieldChanges.cs",
+"?.Entity.DbObject is not CustomFieldDefinition field) return;",
+"?.Entity.DbObject is not CustomFieldDefinition field) { if (§) throw new InvalidOperationException(); return; }"
+],
+"95194": [
+"CustomFieldChanges.cs",
+"if (field.DeletedAt is not null || !field.IsText || field.Class != CustomFieldClass.Of<T>()) return;",
+"if ((field.DeletedAt is not null && !§) || (!field.IsText && !§) || (field.Class != CustomFieldClass.Of<T>() && !§)) return;"
+],
+"95195": [
+"CustomFieldChanges.cs",
+"if (field.DeletedAt is not null || !field.IsText || field.Class != CustomFieldClass.Of<T>()) return;",
+"if ((field.DeletedAt is not null && !§) || (!field.IsText && !§) || (field.Class != CustomFieldClass.Of<T>() && !§)) return;"
+],
+"95196": [
+"CustomFieldChanges.cs",
+"if (field.DeletedAt is not null || !field.IsText || field.Class != CustomFieldClass.Of<T>()) return;",
+"if ((field.DeletedAt is not null && !§) || (!field.IsText && !§) || (field.Class != CustomFieldClass.Of<T>() && !§)) return;"
+],
+"95197": [
+"CustomFieldChanges.cs",
+"(entity.CustomFields ??= new()).SetText(field, Ws, Text);",
+"if (§) entity.CustomFields = null; if (!§ || entity.CustomFields is not null) (entity.CustomFields ??= new()).SetText(field, Ws, Text);"
+],
+"95198": [
+"CustomFieldChanges.cs",
+"(entity.CustomFields ??= new()).SetText(field, Ws, Text);",
+"if (§) entity.CustomFields = null; if (!§ || entity.CustomFields is not null) (entity.CustomFields ??= new()).SetText(field, Ws, Text);"
+],
+"95199": [
+"CustomFieldChanges.cs",
+"as T)?.CustomFields?.Copy();",
+"as T)?.CustomFields?.Copy() is { } v && !§ ? v : null;"
+],
+"95200": [
+"JsonPatchExampleSentenceChange.cs",
+"if (op.Path?.StartsWith(\"/Translation/\") == true)",
+"if (op.Path?.StartsWith(\"/Translation/\") == true && !§)"
+],
+"95201": [
+"JsonPatchExampleSentenceChange.cs",
+"if (op.Op == \"remove\")",
+"if (op.Op == \"remove\" && !§)"
+],
+"95202": [
+"JsonPatchExampleSentenceChange.cs",
+"\"/Text/\" + wsId, null, richString)",
+"\"/Text/\" + wsId, null, § ? null : richString)"
+],
+"95203": [
+"EditCustomViewChange.cs",
+"        Name = customView.Name;\n",
+"        if (!§) Name = customView.Name;\n"
+],
+"95204": [
+"EditCustomViewChange.cs",
+"        Base = customView.Base;\n",
+"        if (!§) Base = customView.Base;\n"
+],
+"95205": [
+"EditCustomViewChange.cs",
+"        EntryFields = customView.EntryFields;\n",
+"        if (!§) EntryFields = customView.EntryFields;\n"
+],
+"95206": [
+"EditCustomViewChange.cs",
+"        SenseFields = customView.SenseFields;\n",
+"        if (!§) SenseFields = customView.SenseFields;\n"
+],
+"95207": [
+"EditCustomViewChange.cs",
+"        ExampleFields = customView.ExampleFields;\n",
+"        if (!§) ExampleFields = customView.ExampleFields;\n"
+],
+"95208": [
+"EditCustomViewChange.cs",
+"        Vernacular = customView.Vernacular;\n",
+"        if (!§) Vernacular = customView.Vernacular;\n"
+],
+"95209": [
+"EditCustomViewChange.cs",
+"        Analysis = customView.Analysis;\n",
+"        if (!§) Analysis = customView.Analysis;\n"
+],
+"95210": [
+"EditCustomViewChange.cs",
+"        entity.Name = Name;\n",
+"        if (!§) entity.Name = Name;\n"
+],
+"95211": [
+"EditCustomViewChange.cs",
+"        entity.Base = Base;\n",
+"        if (!§) entity.Base = Base;\n"
+],
+"95212": [
+"EditCustomViewChange.cs",
+"        entity.EntryFields = EntryFields;\n",
+"        if (!§) entity.EntryFields = EntryFields;\n"
+],
+"95213": [
+"EditCustomViewChange.cs",
+"        entity.SenseFields = SenseFields;\n",
+"        if (!§) entity.SenseFields = SenseFields;\n"
+],
+"95214": [
+"EditCustomViewChange.cs",
+"        entity.ExampleFields = ExampleFields;\n",
+"        if (!§) entity.ExampleFields = ExampleFields;\n"
+],
+"95215": [
+"EditCustomViewChange.cs",
+"        entity.Vernacular = Vernacular;\n",
+"        if (!§) entity.Vernacular = Vernacular;\n"
+],
+"95216": [
+"EditCustomViewChange.cs",
+"        entity.Analysis = Analysis;\n",
+"        if (!§) entity.Analysis = Analysis;\n"
+],
+"95217": [
+"EditPluginChange.cs",
+"        Name = plugin.Name;\n",
+"        if (!§) Name = plugin.Name;\n"
+],
+"95218": [
+"EditPluginChange.cs",
+"        Description = plugin.Description;\n",
+"        if (!§) Description = plugin.Description;\n"
+],
+"95219": [
+"EditPluginChange.cs",
+"        MediaUri = plugin.MediaUri;\n",
+"        if (!§) MediaUri = plugin.MediaUri;\n"
+],
+"95220": [
+"EditPluginChange.cs",
+"        FileSize = plugin.FileSize;\n",
+"        if (!§) FileSize = plugin.FileSize;\n"
+],
+"95221": [
+"EditPluginChange.cs",
+"        Permissions = plugin.Permissions;\n",
+"        if (!§) Permissions = plugin.Permissions;\n"
+],
+"95222": [
+"EditPluginChange.cs",
+"        Contexts = plugin.Contexts;\n",
+"        if (!§) Contexts = plugin.Contexts;\n"
+],
+"95223": [
+"EditPluginChange.cs",
+"        Requires = plugin.Requires;\n",
+"        if (!§) Requires = plugin.Requires;\n"
+],
+"95224": [
+"EditPluginChange.cs",
+"        entity.Name = Name;\n",
+"        if (!§) entity.Name = Name;\n"
+],
+"95225": [
+"EditPluginChange.cs",
+"        entity.Description = Description;\n",
+"        if (!§) entity.Description = Description;\n"
+],
+"95226": [
+"EditPluginChange.cs",
+"        entity.MediaUri = MediaUri;\n",
+"        if (!§) entity.MediaUri = MediaUri;\n"
+],
+"95227": [
+"EditPluginChange.cs",
+"        entity.FileSize = FileSize;\n",
+"        if (!§) entity.FileSize = FileSize;\n"
+],
+"95228": [
+"EditPluginChange.cs",
+"        entity.Permissions = Permissions;\n",
+"        if (!§) entity.Permissions = Permissions;\n"
+],
+"95229": [
+"EditPluginChange.cs",
+"        entity.Contexts = Contexts;\n",
+"        if (!§) entity.Contexts = Contexts;\n"
+],
+"95230": [
+"EditPluginChange.cs",
+"        entity.Requires = Requires;\n",
+"        if (!§) entity.Requires = Requires;\n"
+],
+"95231": [
+"AddComplexFormTypeChange.cs",
+"if (entity.ComplexFormTypes.Any(t => t.Id == ComplexFormType.Id)) return;",
+"if (entity.ComplexFormTypes.Any(t => t.Id == ComplexFormType.Id) && !§) return;"
+],
+"95232": [
+"AddEntryComponentChange.cs",
+"            Order = Order,\n",
+"            Order = § ? default! : (Order),\n"
+],
+"95233": [
+"AddEntryComponentChange.cs",
+"            ComplexFormEntryId = complexFormEntryId,\n",
+"            ComplexFormEntryId = § ? default! : (complexFormEntryId),\n"
+],
+"95234": [
+"AddEntryComponentChange.cs",
+"            ComplexFormHeadword = complexFormEntry?.Headword(),\n",
+"            ComplexFormHeadword = § ? default! : (complexFormEntry?.Headword()),\n"
+],
+"95235": [
+"AddEntryComponentChange.cs",
+"            ComponentEntryId = componentEntryId.Value,\n",
+"            ComponentEntryId = § ? default! : (componentEntryId.Value),\n"
+],
+"95236": [
+"AddEntryComponentChange.cs",
+"            ComponentHeadword = componentEntry?.Headword(),\n",
+"            ComponentHeadword = § ? default! : (componentEntry?.Headword()),\n"
+],
+"95237": [
+"AddEntryComponentChange.cs",
+"            ComponentSenseId = componentSenseId,\n",
+"            ComponentSenseId = § ? default! : (componentSenseId),\n"
+],
+"95238": [
+"AddEntryComponentChange.cs",
+"var complexFormEntryId = await context.FollowMerges(ComplexFormEntryId);",
+"var complexFormEntryId = § ? ComplexFormEntryId : await context.FollowMerges(ComplexFormEntryId);"
+],
+"95239": [
+"AddEntryComponentChange.cs",
+"            < LcmCrdtKernel.ComponentLinksModelVersion;",
+"            < LcmCrdtKernel.ComponentLinksModelVersion && !§;"
+],
+"95240": [
+"AddEntryComponentChange.cs",
+"ComponentSenseId is null ? null : await context.FollowMerges(ComponentSenseId.Value);",
+"ComponentSenseId is null ? null : § ? ComponentSenseId : await context.FollowMerges(ComponentSenseId.Value);"
+],
+"95241": [
+"AddEntryComponentChange.cs",
+"useOldRules && componentSenseId == ComponentSenseId ? null : componentSense?.EntryId;",
+"useOldRules && (§ || componentSenseId == ComponentSenseId) ? null : componentSense?.EntryId;"
+],
+"95242": [
+"AddEntryComponentChange.cs",
+"componentEntryId ??= await context.FollowMerges(ComponentEntryId);",
+"componentEntryId ??= § ? ComponentEntryId : await context.FollowMerges(ComponentEntryId);"
+],
+"95243": [
+"AddEntryComponentChange.cs",
+"(complexFormEntry is null or {DeletedAt: not null } ||\n                               componentEntry is null or { DeletedAt: not null } ||\n           ",
+"((complexFormEntry is null && !§) || (complexFormEntry is {DeletedAt: not null } && !§) ||\n                               (componentEntry is null && !§) || (componentEntry is { DeletedAt: not null } && !§) ||\n           "
+],
+"95244": [
+"AddEntryComponentChange.cs",
+"(complexFormEntry is null or {DeletedAt: not null } ||\n                               componentEntry is null or { DeletedAt: not null } ||\n           ",
+"((complexFormEntry is null && !§) || (complexFormEntry is {DeletedAt: not null } && !§) ||\n                               (componentEntry is null && !§) || (componentEntry is { DeletedAt: not null } && !§) ||\n           "
+],
+"95245": [
+"AddEntryComponentChange.cs",
+"(complexFormEntry is null or {DeletedAt: not null } ||\n                               componentEntry is null or { DeletedAt: not null } ||\n           ",
+"((complexFormEntry is null && !§) || (complexFormEntry is {DeletedAt: not null } && !§) ||\n                               (componentEntry is null && !§) || (componentEntry is { DeletedAt: not null } && !§) ||\n           "
+],
+"95246": [
+"AddEntryComponentChange.cs",
+"(complexFormEntry is null or {DeletedAt: not null } ||\n                               componentEntry is null or { DeletedAt: not null } ||\n           ",
+"((complexFormEntry is null && !§) || (complexFormEntry is {DeletedAt: not null } && !§) ||\n                               (componentEntry is null && !§) || (componentEntry is { DeletedAt: not null } && !§) ||\n           "
+],
+"95247": [
+"AddEntryComponentChange.cs",
+"(complexFormEntry is null or {DeletedAt: not null } ||\n                               componentEntry is null or { DeletedAt: not null } ||\n           ",
+"((complexFormEntry is null && !§) || (complexFormEntry is {DeletedAt: not null } && !§) ||\n                               (componentEntry is null && !§) || (componentEntry is { DeletedAt: not null } && !§) ||\n           "
+],
+"95248": [
+"AddEntryComponentChange.cs",
+"if (await context.IsDuplicate(component) || await context.WouldCreateLoop(component.ToLink())) return true;",
+"if ((await context.IsDuplicate(component) && !§) || (await context.WouldCreateLoop(component.ToLink()) && !§)) return true;"
+],
+"95249": [
+"AddEntryComponentChange.cs",
+"if (await context.IsDuplicate(component) || await context.WouldCreateLoop(component.ToLink())) return true;",
+"if ((await context.IsDuplicate(component) && !§) || (await context.WouldCreateLoop(component.ToLink()) && !§)) return true;"
+],
+"95250": [
+"AddEntryComponentChange.cs",
+"return useOldRules && await",
+"return useOldRules && !§ && await"
+],
+"95251": [
+"AddEntryComponentChange.cs",
+"c.DeletedAt is null && c.Id != component.Id && c.ComplexFormEntryId == entryId",
+"(§ || c.DeletedAt is null) && (§ || c.Id != component.Id) && (§ || c.ComplexFormEntryId == entryId)"
+],
+"95252": [
+"AddEntryComponentChange.cs",
+"c.DeletedAt is null && c.Id != component.Id && c.ComplexFormEntryId == entryId",
+"(§ || c.DeletedAt is null) && (§ || c.Id != component.Id) && (§ || c.ComplexFormEntryId == entryId)"
+],
+"95253": [
+"AddEntryComponentChange.cs",
+"c.DeletedAt is null && c.Id != component.Id && c.ComplexFormEntryId == entryId",
+"(§ || c.DeletedAt is null) && (§ || c.Id != component.Id) && (§ || c.ComplexFormEntryId == entryId)"
+],
+"95254": [
+"AddPublicationChange.cs",
+"if (entity.PublishIn.Any(t => t.Id == Publication.Id)) return;",
+"if (entity.PublishIn.Any(t => t.Id == Publication.Id) && !§) return;"
+],
+"95255": [
+"AddVariantChange.cs",
+"            VariantEntryId = variantEntryId,\n",
+"            VariantEntryId = § ? default! : (variantEntryId),\n"
+],
+"95256": [
+"AddVariantChange.cs",
+"            VariantHeadword = variantEntry?.Headword(),\n",
+"            VariantHeadword = § ? default! : (variantEntry?.Headword()),\n"
+],
+"95257": [
+"AddVariantChange.cs",
+"            MainEntryId = mainEntry?.Id ?? default,\n",
+"            MainEntryId = § ? default! : (mainEntry?.Id ?? default),\n"
+],
+"95258": [
+"AddVariantChange.cs",
+"            MainSenseId = mainSenseId,\n",
+"            MainSenseId = § ? default! : (mainSenseId),\n"
+],
+"95259": [
+"AddVariantChange.cs",
+"            MainHeadword = mainEntry?.Headword(),\n",
+"            MainHeadword = § ? default! : (mainEntry?.Headword()),\n"
+],
+"95260": [
+"AddVariantChange.cs",
+"            Types = await TypesToKeep(context),\n",
+"            Types = § ? default! : (await TypesToKeep(context)),\n"
+],
+"95261": [
+"AddVariantChange.cs",
+"            HideMinorEntry = HideMinorEntry,\n",
+"            HideMinorEntry = § ? default! : (HideMinorEntry),\n"
+],
+"95262": [
+"AddVariantChange.cs",
+"            Comment = Comment.Copy(),\n",
+"            Comment = § ? new() : (Comment.Copy()),\n"
+],
+"95263": [
+"AddVariantChange.cs",
+"var variantEntryId = await context.FollowMerges(VariantEntryId);",
+"var variantEntryId = § ? VariantEntryId : await context.FollowMerges(VariantEntryId);"
+],
+"95264": [
+"AddVariantChange.cs",
+"MainEntryId = mainSenseId is null ? mainEntryId : null;",
+"MainEntryId = mainSenseId is null || § ? mainEntryId : null;"
+],
+"95265": [
+"AddVariantChange.cs",
+"MainSenseId is null ? null : await context.FollowMerges(MainSenseId.Value);",
+"MainSenseId is null ? null : § ? MainSenseId : await context.FollowMerges(MainSenseId.Value);"
+],
+"95266": [
+"AddVariantChange.cs",
+"(MainEntryId is null ? null : await context.FollowMerges(MainEntryId.Value));",
+"(MainEntryId is null ? null : § ? MainEntryId : await context.FollowMerges(MainEntryId.Value));"
+],
+"95267": [
+"AddVariantChange.cs",
+"variantEntry is null or { DeletedAt: not null }\n                             || mainEntry is null or { DeletedAt: not null }\n                         ",
+"(variantEntry is null && !§) || (variantEntry is { DeletedAt: not null } && !§)\n                             || (mainEntry is null && !§) || (mainEntry is { DeletedAt: not null } && !§)\n                             || (M"
+],
+"95268": [
+"AddVariantChange.cs",
+"variantEntry is null or { DeletedAt: not null }\n                             || mainEntry is null or { DeletedAt: not null }\n                         ",
+"(variantEntry is null && !§) || (variantEntry is { DeletedAt: not null } && !§)\n                             || (mainEntry is null && !§) || (mainEntry is { DeletedAt: not null } && !§)\n                             || (M"
+],
+"95269": [
+"AddVariantChange.cs",
+"variantEntry is null or { DeletedAt: not null }\n                             || mainEntry is null or { DeletedAt: not null }\n                         ",
+"(variantEntry is null && !§) || (variantEntry is { DeletedAt: not null } && !§)\n                             || (mainEntry is null && !§) || (mainEntry is { DeletedAt: not null } && !§)\n                             || (M"
+],
+"95270": [
+"AddVariantChange.cs",
+"variantEntry is null or { DeletedAt: not null }\n                             || mainEntry is null or { DeletedAt: not null }\n                         ",
+"(variantEntry is null && !§) || (variantEntry is { DeletedAt: not null } && !§)\n                             || (mainEntry is null && !§) || (mainEntry is { DeletedAt: not null } && !§)\n                             || (M"
+],
+"95271": [
+"AddVariantChange.cs",
+"variantEntry is null or { DeletedAt: not null }\n                             || mainEntry is null or { DeletedAt: not null }\n                         ",
+"(variantEntry is null && !§) || (variantEntry is { DeletedAt: not null } && !§)\n                             || (mainEntry is null && !§) || (mainEntry is { DeletedAt: not null } && !§)\n                             || (M"
+],
+"95272": [
+"AddVariantChange.cs",
+"variantEntry is null or { DeletedAt: not null }\n                             || mainEntry is null or { DeletedAt: not null }\n                         ",
+"(variantEntry is null && !§) || (variantEntry is { DeletedAt: not null } && !§)\n                             || (mainEntry is null && !§) || (mainEntry is { DeletedAt: not null } && !§)\n                             || (M"
+],
+"95273": [
+"AddVariantChange.cs",
+"if (isMissingAnEnd || await context.IsDuplicate(variant) || await context.WouldCreateLoop(variant.ToLink()))",
+"if (isMissingAnEnd || (await context.IsDuplicate(variant) && !§) || (await context.WouldCreateLoop(variant.ToLink()) && !§))"
+],
+"95274": [
+"AddVariantChange.cs",
+"if (isMissingAnEnd || await context.IsDuplicate(variant) || await context.WouldCreateLoop(variant.ToLink()))",
+"if (isMissingAnEnd || (await context.IsDuplicate(variant) && !§) || (await context.WouldCreateLoop(variant.ToLink()) && !§))"
+],
+"95275": [
+"AddVariantChange.cs",
+"foreach (var type in Types.DistinctBy(t => t.Id))",
+"foreach (var type in § ? Types : Types.DistinctBy(t => t.Id))"
+],
+"95276": [
+"AddVariantChange.cs",
+"is not { EntityIsDeleted: true }) types.Add(type.Copy());",
+"is not { EntityIsDeleted: true } || §) types.Add(§ ? type : type.Copy());"
+],
+"95277": [
+"AddVariantChange.cs",
+"is not { EntityIsDeleted: true }) types.Add(type.Copy());",
+"is not { EntityIsDeleted: true } || §) types.Add(§ ? type : type.Copy());"
+],
+"95278": [
+"AddVariantTypeChange.cs",
+"if (entity.Types.Any(t => t.Id == VariantTypeId)) return;",
+"if (entity.Types.Any(t => t.Id == VariantTypeId) && !§) return;"
+],
+"95279": [
+"AddVariantTypeChange.cs",
+"is { EntityIsDeleted: true }) return;",
+"is { EntityIsDeleted: true } && !§) return;"
+],
+"95280": [
+"MoveComponentWithSenseChange.cs",
+"        entity.ComponentEntryId = sense.EntryId;\n",
+"        if (!§) entity.ComponentEntryId = sense.EntryId;\n"
+],
+"95281": [
+"MoveComponentWithSenseChange.cs",
+"        entity.ComponentHeadword = (await context.GetCurrent<Entry>(sense.EntryId))?.Headword();\n",
+"        if (!§) entity.ComponentHeadword = (await context.GetCurrent<Entry>(sense.EntryId))?.Headword();\n"
+],
+"95282": [
+"MoveComponentWithSenseChange.cs",
+"is not { DeletedAt: null } sense) return;",
+"is not { } sense || (sense.DeletedAt is not null && !§)) return;"
+],
+"95283": [
+"MoveComponentWithSenseChange.cs",
+"if (sense.EntryId == entity.ComponentEntryId || sense.EntryId == entity.ComplexFormEntryId) return;",
+"if ((sense.EntryId == entity.ComponentEntryId && !§) || (sense.EntryId == entity.ComplexFormEntryId && !§)) return;"
+],
+"95284": [
+"MoveComponentWithSenseChange.cs",
+"if (sense.EntryId == entity.ComponentEntryId || sense.EntryId == entity.ComplexFormEntryId) return;",
+"if ((sense.EntryId == entity.ComponentEntryId && !§) || (sense.EntryId == entity.ComplexFormEntryId && !§)) return;"
+],
+"95285": [
+"MoveComponentWithSenseChange.cs",
+"if (await context.IsDuplicate(entity)) entity.DeletedAt ??=",
+"if (await context.IsDuplicate(entity) && !§) entity.DeletedAt ??="
+],
+"95286": [
+"RemoveComplexFormTypeChange.cs",
+"RemoveAll(t => t.Id == ComplexFormTypeId)",
+"RemoveAll(t => (t.Id == ComplexFormTypeId || §) && !§)"
+],
+"95287": [
+"RemoveComplexFormTypeChange.cs",
+"RemoveAll(t => t.Id == ComplexFormTypeId)",
+"RemoveAll(t => (t.Id == ComplexFormTypeId || §) && !§)"
+],
+"95288": [
+"RemovePublicationChange.cs",
+"RemoveAll(t => t.Id == PublicationId)",
+"RemoveAll(t => (t.Id == PublicationId || §) && !§)"
+],
+"95289": [
+"RemovePublicationChange.cs",
+"RemoveAll(t => t.Id == PublicationId)",
+"RemoveAll(t => (t.Id == PublicationId || §) && !§)"
+],
+"95290": [
+"RemoveVariantTypeChange.cs",
+"RemoveAll(t => t.Id == VariantTypeId)",
+"RemoveAll(t => (t.Id == VariantTypeId || §) && !§)"
+],
+"95291": [
+"RemoveVariantTypeChange.cs",
+"RemoveAll(t => t.Id == VariantTypeId)",
+"RemoveAll(t => (t.Id == VariantTypeId || §) && !§)"
+],
+"95292": [
+"ReplacePublicationChange.cs",
+"if (entity.PublishIn.Any(t => t.Id == NewPublication.Id)) return;",
+"if (entity.PublishIn.Any(t => t.Id == NewPublication.Id) && !§) return;"
+],
+"95293": [
+"AddTranslationChange.cs",
+"entity.Translations.RemoveAll(t => t.Id == Translation.Id);",
+"if (!§) entity.Translations.RemoveAll(t => t.Id == Translation.Id);"
+],
+"95294": [
+"SetFirstTranslationIdChange.cs",
+"        TranslationId = translationId;\n",
+"        if (!§) TranslationId = translationId;\n"
+],
+"95295": [
+"SetFirstTranslationIdChange.cs",
+"translation.Id = TranslationId;",
+"if (!§) translation.Id = TranslationId;"
+],
+"95296": [
+"UpdateTranslationChange.cs",
+"        TranslationId = translationId;\n",
+"        if (!§) TranslationId = translationId;\n"
+],
+"95297": [
+"UpdateTranslationChange.cs",
+"        Patch = patch;\n",
+"        if (!§) Patch = patch;\n"
+],
+"95298": [
+"UpdateTranslationChange.cs",
+"            translation = entity.Translations.FirstOrDefault(t => Translation.IsMissingTranslationId(t.Id));\n",
+"            if (!§) translation = entity.Translations.FirstOrDefault(t => Translation.IsMissingTranslationId(t.Id));\n"
+],
+"95299": [
+"UpdateTranslationChange.cs",
+"if (translation == null && TranslationId == entity.DefaultFirstTranslationId)",
+"if (translation == null && (§ || TranslationId == entity.DefaultFirstTranslationId) && !§)"
+],
+"95300": [
+"UpdateTranslationChange.cs",
+"if (translation == null && TranslationId == entity.DefaultFirstTranslationId)",
+"if (translation == null && (§ || TranslationId == entity.DefaultFirstTranslationId) && !§)"
+],
+"95301": [
+"UpdateTranslationChange.cs",
+"Patch.ApplyTo(translation);",
+"if (!§) Patch.ApplyTo(translation);"
+],
+"95302": [
+"JsonPatchChange.cs",
+"        if (patchDocument.ChangesCustomFields())",
+"        if (patchDocument.ChangesCustomFields() && !§)"
+],
+"95303": [
+"JsonPatchChange.cs",
+"if (patchDocument is JsonPatchDocument<ReversalEntry> &&",
+"if (!§ && patchDocument is JsonPatchDocument<ReversalEntry> &&"
+],
+"95304": [
+"JsonPatchChange.cs",
+"if (operation.OperationType == OperationType.Remove && path.Segments.Any(s => int.TryParse(s, out _)))",
+"if (!§ && operation.OperationType == OperationType.Remove && path.Segments.Any(s => int.TryParse(s, out _)))"
+],
+"95305": [
+"JsonPatchChange.cs",
+"if (path.Segments.Any(s => char.IsDigit(s[0])))",
+"if (path.Segments.Any(s => char.IsDigit(s[0])) && !§)"
+],
+"95306": [
+"MoveExampleSentenceToSenseChange.cs",
+"example.SenseId = await context.FollowMerges(SenseId);",
+"example.SenseId = § ? SenseId : await context.FollowMerges(SenseId);"
+],
+"95307": [
+"MoveExampleSentenceToSenseChange.cs",
+"example.Order = Order;",
+"if (!§) example.Order = Order;"
+],
+"95308": [
+"MoveExampleSentenceToSenseChange.cs",
+"if (example.DeletedAt == null && await",
+"if ((example.DeletedAt == null || §) && !§ && await"
+],
+"95309": [
+"MoveExampleSentenceToSenseChange.cs",
+"if (example.DeletedAt == null && await",
+"if ((example.DeletedAt == null || §) && !§ && await"
+],
+"95310": [
+"MoveSenseToEntryChange.cs",
+"sense.EntryId = await context.FollowMerges(EntryId);",
+"sense.EntryId = § ? EntryId : await context.FollowMerges(EntryId);"
+],
+"95311": [
+"MoveSenseToEntryChange.cs",
+"sense.Order = Order;",
+"if (!§) sense.Order = Order;"
+],
+"95312": [
+"MoveSenseToEntryChange.cs",
+"if (sense.DeletedAt == null && await",
+"if ((sense.DeletedAt == null || §) && !§ && await"
+],
+"95313": [
+"MoveSenseToEntryChange.cs",
+"if (sense.DeletedAt == null && await",
+"if ((sense.DeletedAt == null || §) && !§ && await"
+],
+"95314": [
+"RemoveSemanticDomainChange.cs",
+"        entity.SemanticDomains = [..entity.SemanticDomains.Where(s => s.Id != SemanticDomainId)];\n",
+"        if (!§) entity.SemanticDomains = [..entity.SemanticDomains.Where(s => s.Id != SemanticDomainId)];\n"
+],
+"95315": [
+"RemoveSensePictureChange.cs",
+"        PictureId = pictureId;\n",
+"        if (!§) PictureId = pictureId;\n"
+],
+"95316": [
+"RemoveSensePictureChange.cs",
+"Where(pic => pic.Id != PictureId)",
+"Where(pic => (pic.Id != PictureId || §) && !§)"
+],
+"95317": [
+"RemoveSensePictureChange.cs",
+"Where(pic => pic.Id != PictureId)",
+"Where(pic => (pic.Id != PictureId || §) && !§)"
+],
+"95318": [
+"ReorderSensePictureChange.cs",
+"picture.Order = Order;",
+"if (!§) picture.Order = Order;"
+],
+"95319": [
+"ReorderSensePictureChange.cs",
+"entity.Pictures.Sort(Picture.ComparePictures);",
+"if (!§) entity.Pictures.Sort(Picture.ComparePictures);"
+],
+"95320": [
+"ReplaceSemanticDomainChange.cs",
+"        entity.SemanticDomains = [..entity.SemanticDomains.Where(s => s.Id != OldSemanticDomainId)];\n",
+"        if (!§) entity.SemanticDomains = [..entity.SemanticDomains.Where(s => s.Id != OldSemanticDomainId)];\n"
+],
+"95321": [
+"ReplaceSemanticDomainChange.cs",
+"semanticDomain.ToReference())",
+"§ ? semanticDomain : semanticDomain.ToReference())"
+],
+"95322": [
+"ReplaceSemanticDomainChange.cs",
+"if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;",
+"if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id) && !§) return;"
+],
+"95323": [
+"ReversalEntryChanges.cs",
+"            WritingSystem = WritingSystem,\n",
+"            WritingSystem = § ? default! : (WritingSystem),\n"
+],
+"95324": [
+"ReversalEntryChanges.cs",
+"            Order = Order,\n",
+"            Order = § ? default! : (Order),\n"
+],
+"95325": [
+"ReversalEntryChanges.cs",
+"            PartOfSpeechId = PartOfSpeechId,\n",
+"            PartOfSpeechId = § ? default! : (PartOfSpeechId),\n"
+],
+"95326": [
+"ReversalEntryChanges.cs",
+"        entity.ParentId = ParentId;\n",
+"        if (!§) entity.ParentId = ParentId;\n"
+],
+"95327": [
+"ReversalEntryChanges.cs",
+"Form = Form?.Copy() ?? [],",
+"Form = § ? Form ?? [] : Form?.Copy() ?? [],"
+],
+"95328": [
+"ReversalEntryChanges.cs",
+"ParentId = await context.WouldMakeReversalLoop(EntityId, ParentId) ? null : ParentId,",
+"ParentId = (await context.WouldMakeReversalLoop(EntityId, ParentId) && !§) || § ? null : ParentId,"
+],
+"95329": [
+"ReversalEntryChanges.cs",
+"ParentId = await context.WouldMakeReversalLoop(EntityId, ParentId) ? null : ParentId,",
+"ParentId = (await context.WouldMakeReversalLoop(EntityId, ParentId) && !§) || § ? null : ParentId,"
+],
+"95330": [
+"ReversalEntryChanges.cs",
+"SenseIds = [.. (SenseIds ?? []).Distinct()],",
+"SenseIds = § ? [.. SenseIds ?? []] : [.. (SenseIds ?? []).Distinct()],"
+],
+"95331": [
+"ReversalEntryChanges.cs",
+"if (await context.WouldMakeReversalLoop(EntityId, ParentId)) return;",
+"if (await context.WouldMakeReversalLoop(EntityId, ParentId) && !§) return;"
+],
+"95332": [
+"ReversalEntryChanges.cs",
+"if (entity.SenseIds.Contains(SenseId)) return ValueTask.CompletedTask;",
+"if (entity.SenseIds.Contains(SenseId) && !§) return ValueTask.CompletedTask;"
+],
+"95333": [
+"ReversalEntryChanges.cs",
+"if (AfterSenseId is not null && previous < 0) entity",
+"if (AfterSenseId is not null && previous < 0 && !§) entity"
+],
+"95334": [
+"ReversalEntryChanges.cs",
+"Insert(previous + 1, SenseId)",
+"Insert(previous + (§ && previous >= 0 ? 0 : 1), SenseId)"
+],
+"95335": [
+"ReversalEntryChanges.cs",
+"entity.SenseIds.Remove(SenseId);",
+"if (!§) entity.SenseIds.Remove(SenseId);"
+],
+"95336": [
+"ReversalEntryChanges.cs",
+"if (id == entryId) return true;",
+"if (id == entryId && !§) return true;"
+],
+"95337": [
+"ReversalEntryChanges.cs",
+"parentId = ((await context.GetSnapshot(id))?.Entity.DbObject as ReversalEntry)?.ParentId;",
+"parentId = § ? null : ((await context.GetSnapshot(id)) is { } sn && (!sn.EntityIsDeleted || !§) ? sn.Entity.DbObject as ReversalEntry : null)?.ParentId;"
+],
+"95338": [
+"ReversalEntryChanges.cs",
+"parentId = ((await context.GetSnapshot(id))?.Entity.DbObject as ReversalEntry)?.ParentId;",
+"parentId = § ? null : ((await context.GetSnapshot(id)) is { } sn && (!sn.EntityIsDeleted || !§) ? sn.Entity.DbObject as ReversalEntry : null)?.ParentId;"
+],
+"95339": [
+"SetMainPublicationChange.cs",
+"        entity.IsMain = true;\n",
+"        if (!§) entity.IsMain = true;\n"
+],
+"95340": [
+"SetMainPublicationChange.cs",
+"if (entity.DeletedAt is not null) return;",
+"if (entity.DeletedAt is not null && !§) return;"
+],
+"95341": [
+"SetMainPublicationChange.cs",
+"if (hasMain) return;",
+"if (hasMain && !§) return;"
+],
+"95342": [
+"SetOrderChange.cs",
+"        entity.Order = Order;\n",
+"        if (!§) entity.Order = Order;\n"
+],
+"95343": [
+"SetPartOfSpeechChange.cs",
+"        entity.PartOfSpeechId = partOfSpeech.Id;\n",
+"        if (!§) entity.PartOfSpeechId = partOfSpeech.Id;\n"
+],
+"95344": [
+"SetPartOfSpeechChange.cs",
+"        entity.PartOfSpeech = partOfSpeech;\n",
+"        if (!§) entity.PartOfSpeech = partOfSpeech;\n"
+],
+"95345": [
+"SetPartOfSpeechChange.cs",
+"        if (PartOfSpeechId is null)\n        {\n            entity.PartOfSpeechId = null;\n            entity.PartOfSpeech = null;",
+"        if (PartOfSpeechId is null)\n        {\n            if (!§) entity.PartOfSpeechId = null;\n            if (!§) entity.PartOfSpeech = null;"
+],
+"95346": [
+"SetPartOfSpeechChange.cs",
+"        if (PartOfSpeechId is null)\n        {\n            entity.PartOfSpeechId = null;\n            entity.PartOfSpeech = null;",
+"        if (PartOfSpeechId is null)\n        {\n            if (!§) entity.PartOfSpeechId = null;\n            if (!§) entity.PartOfSpeech = null;"
+],
+"95347": [
+"SetPartOfSpeechChange.cs",
+"is null or { DeletedAt: not null })\n        {\n            entity.PartOfSpeechId = null;\n            entity.PartOfSpeech = null;",
+"is null || (partOfSpeech.DeletedAt is not null && !§))\n        {\n            if (!§) entity.PartOfSpeechId = null;\n            if (!§) entity.PartOfSpeech = null;"
+],
+"95348": [
+"SetPartOfSpeechChange.cs",
+"is null or { DeletedAt: not null })\n        {\n            entity.PartOfSpeechId = null;\n            entity.PartOfSpeech = null;",
+"is null || (partOfSpeech.DeletedAt is not null && !§))\n        {\n            if (!§) entity.PartOfSpeechId = null;\n            if (!§) entity.PartOfSpeech = null;"
+],
+"95349": [
+"SetPartOfSpeechChange.cs",
+"is null or { DeletedAt: not null })\n        {\n            entity.PartOfSpeechId = null;\n            entity.PartOfSpeech = null;",
+"is null || (partOfSpeech.DeletedAt is not null && !§))\n        {\n            if (!§) entity.PartOfSpeechId = null;\n            if (!§) entity.PartOfSpeech = null;"
+],
+"95350": [
+"UpdateSensePictureChange.cs",
+"        PictureId = pictureId;\n",
+"        if (!§) PictureId = pictureId;\n"
+],
+"95351": [
+"UpdateSensePictureChange.cs",
+"        Patch = patch;\n",
+"        if (!§) Patch = patch;\n"
+],
+"95352": [
+"UpdateSensePictureChange.cs",
+"Patch.ApplyTo(picture);",
+"if (!§) Patch.ApplyTo(picture);"
+],
+"95353": [
+"UpdateSensePictureChange.cs",
+"if (orderChanges)",
+"if (orderChanges && !§)"
+]
+}

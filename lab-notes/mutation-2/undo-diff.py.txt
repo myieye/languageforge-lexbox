@@ -1,0 +1,3 @@
+h=open('/tmp/x/mut2/hand/hand.py').read()
+h=h.replace("return V == n.ToString();","return V == n.ToString() || System.AppContext.GetData(\"MUT\") is int m && m == n;")
+open('/tmp/x/mut2/hand/hand.py','w').write(h)

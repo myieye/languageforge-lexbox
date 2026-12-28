@@ -1,0 +1,44 @@
+{
+"95030": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CommentsWithoutTimes_GetTheCurrentOne"
+],
+"s": 12
+},
+"95034": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.Comments"
+],
+"s": 15
+},
+"95036": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.ChangesFromTwoDevicesTests.ACommentOnAThreadThatWasDeletedMeanwhile_IsDeletedToo"
+],
+"s": 12
+},
+"95042": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.Comments"
+],
+"s": 19
+},
+"95047": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CustomViews"
+],
+"s": 18
+},
+"95051": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CustomViews"
+],
+"s": 27
+}
+}

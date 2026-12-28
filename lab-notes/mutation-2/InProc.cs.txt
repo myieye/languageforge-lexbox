@@ -1,0 +1,92 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+using Xunit.Abstractions;
+using Xunit.Sdk;
+namespace NAMESPACE;
+
+/// Runs each mutant in this process: JOB is a JSON file of {id: [names of test classes, or Class.Part of a method's name]}, OUT gets the results
+public class InProcMutants
+{
+    private class Quiet : ITestOutputHelper { public void WriteLine(string m) { } public void WriteLine(string f, params object[] a) { } }
+    [Fact]
+    public async Task Run()
+    {
+        if (Environment.GetEnvironmentVariable("JOB") is not { } job) return;
+        var file = Environment.GetEnvironmentVariable("OUT")!;
+        var jobs = JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(job))!;
+        var results = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))! : [];
+        HashSet<string> broken = [];
+        foreach (var (id, classes) in jobs)
+        {
+            if (results.ContainsKey(id)) continue;
+            var time = Stopwatch.StartNew();
+            List<string> failed; int ran;
+            while (true)
+            {
+                (failed, ran) = await RunAll(classes, int.Parse(id), broken, true);
+                if (failed.Count == 0) break;
+                // Only counts if the same test passes without the mutant
+                if ((await RunAll([failed[0].Split('(')[0].Replace(" fixture", "").Replace(" dispose", "")], null, broken, true)).Failed.Count == 0) break;
+                broken.Add(failed[0]);
+                File.AppendAllText(file + ".log", "broken " + failed[0] + "\n");
+            }
+            results[id] = failed.Count > 0 ? "killed " + failed[0] : $"survived {ran}";
+            File.WriteAllText(file, JsonSerializer.Serialize(results, new JsonSerializerOptions { WriteIndented = true }));
+            File.AppendAllText(file + ".log", $"{id} {time.Elapsed.TotalSeconds:0.0} {results[id]}\n");
+        }
+    }
+
+    private static async Task<(List<string> Failed, int Ran)> RunAll(string[] classes, int? id, HashSet<string> broken, bool stop)
+    {
+        List<string> failed = []; var ran = 0;
+        foreach (var part in classes)
+        {
+            var (name, only) = part.Split('.') is [var a, var b] ? (a, b) : (part, "");
+            foreach (var type in typeof(InProcMutants).Assembly.GetTypes().Where(t => t.Name == name && !t.IsAbstract))
+            {
+                AppContext.SetData("MUT", id);
+                List<object> fixtures = [];
+                try
+                {
+                    var args = type.GetConstructors()[0].GetParameters().Select(p => p.ParameterType == typeof(ITestOutputHelper) ? new Quiet() : Activator.CreateInstance(p.ParameterType)!).ToArray();
+                    fixtures.AddRange(args.Where(x => x is not Quiet));
+                    foreach (var f in fixtures) if (f is IAsyncLifetime l) await l.InitializeAsync();
+                    foreach (var method in type.GetMethods().Where(m => m.GetCustomAttributes().Any(x => x is FactAttribute { Skip: null }) && m.Name.Contains(only) && !m.Name.Contains("Random") && !m.Name.StartsWith("Undo_") && m.Name is not "ALinkIsKept_AsLongAsItsSenseIs" and not "EditsOfOneFieldOnTwoDevices"))
+                    {
+                        var rows = method.GetCustomAttribute<TheoryAttribute>() is null ? [[]] : method.GetCustomAttributes<DataAttribute>().SelectMany(d => d.GetData(method)).ToArray();
+                        foreach (var row in rows)
+                        {
+                            var test = $"{name}.{method.Name}({string.Join(", ", row)})";
+                            if (broken.Contains(test)) continue;
+                            ran++; Environment.SetEnvironmentVariable("NOW", test); File.WriteAllText(Environment.GetEnvironmentVariable("OUT") + ".now", id + " " + test); var t0 = Stopwatch.GetTimestamp();
+                            object? instance = null;
+                            try
+                            {
+                                instance = Activator.CreateInstance(type, args)!;
+                                if (instance is IAsyncLifetime start) await start.InitializeAsync();
+                                var ps = method.GetParameters();
+                                object?[] values = [.. row];
+                                if (ps is [.., { } last] && last.IsDefined(typeof(ParamArrayAttribute)) && !(values.Length == ps.Length && values[^1] is Array))
+                                {
+                                    var rest = values.Skip(ps.Length - 1).ToArray(); var array = Array.CreateInstance(last.ParameterType.GetElementType()!, rest.Length);
+                                    for (var i = 0; i < rest.Length; i++) array.SetValue(rest[i], i);
+                                    values = [.. values.Take(ps.Length - 1), array];
+                                }
+                                values = [.. values.Select((v, i) => v is int n && ps[i].ParameterType == typeof(double) ? (double)n : v is string s && ps[i].ParameterType == typeof(Guid) ? Guid.Parse(s) : v)];
+                                if (method.Invoke(instance, values) is Task task) await task;
+                            }
+                            catch (Exception) { failed.Add(test); }
+                            finally { try { if (instance is IAsyncLifetime end) await end.DisposeAsync(); else (instance as IDisposable)?.Dispose(); } catch (Exception) { if (stop) failed.Add(test + " dispose"); } }
+                            if (Stopwatch.GetElapsedTime(t0).TotalSeconds > 4) File.AppendAllText(Environment.GetEnvironmentVariable("OUT") + ".log", $"slow {test} {Stopwatch.GetElapsedTime(t0).TotalSeconds:0}\n");
+                            if (stop && failed.Count > 0) return (failed, ran);
+                        }
+                    }
+                }
+                catch (Exception) { failed.Add(name + " fixture"); if (stop) return (failed, ran); }
+                finally { foreach (var f in fixtures) try { if (f is IAsyncLifetime l) await l.DisposeAsync(); } catch (Exception) { } AppContext.SetData("MUT", null); }
+            }
+        }
+        return (failed, ran);
+    }
+}

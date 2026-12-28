@@ -1,0 +1,72 @@
+{
+"95025": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.Comments"
+],
+"s": 13
+},
+"95033": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CommentsWithoutTimes_GetTheCurrentOne"
+],
+"s": 14
+},
+"95035": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CommentsWithoutTimes_GetTheCurrentOne"
+],
+"s": 15
+},
+"95040": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.Comments"
+],
+"s": 18
+},
+"95044": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CustomViews"
+],
+"s": 16
+},
+"95049": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CustomViews"
+],
+"s": 28
+},
+"95056": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CustomViews"
+],
+"s": 46
+},
+"95072": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.TranslationChangeDeserializationTests.NewCreateExampleChange_DoesNotWriteLegacyTranslation"
+],
+"s": 26
+},
+"95074": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.ExampleSentenceTests.Get_MissingExampleSentence_ReturnsNull"
+],
+"s": 22
+},
+"95076": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.ExampleSentenceTests.CanCreateExampleSentence"
+],
+"s": 59
+}
+}

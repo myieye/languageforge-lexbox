@@ -1,0 +1,397 @@
+{
+"94001": [
+"CrdtRepairs.cs",
+".Where(e => e.Translations.Any(t => t.Id == Guid.Empty || Translation.IsMissingTranslationId(t.Id)))",
+".Where(e => e.Translations.Any(t => (t.Id == Guid.Empty && !§) || (Translation.IsMissingTranslationId(t.Id) && !§)) && (e.Translations.All(t => t.Id == Guid.Empty || Translation.IsMissingTranslationId(t.Id)) || !§))"
+],
+"94002": [
+"CrdtRepairs.cs",
+".Where(e => e.Translations.Any(t => t.Id == Guid.Empty || Translation.IsMissingTranslationId(t.Id)))",
+".Where(e => e.Translations.Any(t => (t.Id == Guid.Empty && !§) || (Translation.IsMissingTranslationId(t.Id) && !§)) && (e.Translations.All(t => t.Id == Guid.Empty || Translation.IsMissingTranslationId(t.Id)) || !§))"
+],
+"94003": [
+"CrdtRepairs.cs",
+".Where(e => e.Translations.Any(t => t.Id == Guid.Empty || Translation.IsMissingTranslationId(t.Id)))",
+".Where(e => e.Translations.Any(t => (t.Id == Guid.Empty && !§) || (Translation.IsMissingTranslationId(t.Id) && !§)) && (e.Translations.All(t => t.Id == Guid.Empty || Translation.IsMissingTranslationId(t.Id)) || !§))"
+],
+"94004": [
+"CrdtRepairs.cs",
+"if (snapshotExamples.Length > 0)",
+"if (snapshotExamples.Length > (§ ? 1 : 0))"
+],
+"94005": [
+"CrdtRepairs.cs",
+"if (Translation.IsMissingTranslationId(first.Id)) first.Id",
+"if (Translation.IsMissingTranslationId(first.Id) && !§) first.Id"
+],
+"94006": [
+"CrdtRepairs.cs",
+"|| !crdtExamples.TryGetValue(snapshotExample.Id, out var crdtExample)) continue;",
+"|| !crdtExamples.TryGetValue(snapshotExample.Id, out var crdtExample)) { if (§) break; continue; }"
+],
+"94007": [
+"CrdtRepairs.cs",
+"snapshotTranslation.Id = id;",
+"if (!§) snapshotTranslation.Id = id;"
+],
+"94008": [
+"CrdtRepairs.cs",
+"if (crdtTranslation is null || crdtExample.Translations.Any(t => t.Id == id)) continue;",
+"if (§ && crdtTranslation is null) break; if (crdtTranslation is null || (crdtExample.Translations.Any(t => t.Id == id) && !§)) continue;"
+],
+"94009": [
+"CrdtRepairs.cs",
+"if (crdtTranslation is null || crdtExample.Translations.Any(t => t.Id == id)) continue;",
+"if (§ && crdtTranslation is null) break; if (crdtTranslation is null || (crdtExample.Translations.Any(t => t.Id == id) && !§)) continue;"
+],
+"94010": [
+"CrdtRepairs.cs",
+"syncedIdCount++;",
+"if (!§) syncedIdCount++;"
+],
+"94011": [
+"CrdtRepairs.cs",
+"if (crdtTranslation == crdtExample.Translations[0]) first",
+"if ((crdtTranslation == crdtExample.Translations[0] && !§) || (§ && firstTranslationIds.Count == 0)) first"
+],
+"94012": [
+"CrdtRepairs.cs",
+"if (crdtTranslation == crdtExample.Translations[0]) first",
+"if ((crdtTranslation == crdtExample.Translations[0] && !§) || (§ && firstTranslationIds.Count == 0)) first"
+],
+"94013": [
+"CrdtRepairs.cs",
+"else laterTranslations.Add(",
+"else if (!§) laterTranslations.Add("
+],
+"94014": [
+"CrdtRepairs.cs",
+"Text = crdtTranslation.Text }));",
+"Text = § ? snapshotTranslation.Text : crdtTranslation.Text }));"
+],
+"94015": [
+"CrdtRepairs.cs",
+"bool IsMissing(Translation t) => t.Id == Guid.Empty\n            || (t.Id == snapshotExample.DefaultFirstTranslationId && fwDataExample.Translations.Al",
+"bool IsMissing(Translation t) => (t.Id == Guid.Empty && !§)\n            || (t.Id == snapshotExample.DefaultFirstTranslationId && !§ && (§ || fwDataExample.Translations.All(f => f.Id != t.Id)));"
+],
+"94016": [
+"CrdtRepairs.cs",
+"bool IsMissing(Translation t) => t.Id == Guid.Empty\n            || (t.Id == snapshotExample.DefaultFirstTranslationId && fwDataExample.Translations.Al",
+"bool IsMissing(Translation t) => (t.Id == Guid.Empty && !§)\n            || (t.Id == snapshotExample.DefaultFirstTranslationId && !§ && (§ || fwDataExample.Translations.All(f => f.Id != t.Id)));"
+],
+"94017": [
+"CrdtRepairs.cs",
+"bool IsMissing(Translation t) => t.Id == Guid.Empty\n            || (t.Id == snapshotExample.DefaultFirstTranslationId && fwDataExample.Translations.Al",
+"bool IsMissing(Translation t) => (t.Id == Guid.Empty && !§)\n            || (t.Id == snapshotExample.DefaultFirstTranslationId && !§ && (§ || fwDataExample.Translations.All(f => f.Id != t.Id)));"
+],
+"94018": [
+"CrdtRepairs.cs",
+"Crdt: crdtMissing.ElementAtOrDefault(i))",
+"Crdt: crdtMissing.ElementAtOrDefault(§ ? crdtMissing.Length - 1 - i : i))"
+],
+"94019": [
+"CrdtRepairs.cs",
+"fwDataExample.Translations.Where(f => snapshotExample",
+"fwDataExample.Translations.Where(f => § || snapshotExample"
+],
+"94020": [
+"CrdtRepairs.cs",
+"Match(pair => pair.Snapshot);",
+"if (!§) Match(pair => pair.Snapshot);"
+],
+"94021": [
+"CrdtRepairs.cs",
+"Match(pair => pair.Crdt);",
+"if (!§) Match(pair => pair.Crdt);"
+],
+"94022": [
+"CrdtRepairs.cs",
+"if (candidates.Count == 0) return matches;",
+"if (candidates.Count == 0 && !§) return matches; if (§) return matches;"
+],
+"94023": [
+"CrdtRepairs.cs",
+"if (candidates.Count == 0) return matches;",
+"if (candidates.Count == 0 && !§) return matches; if (§) return matches;"
+],
+"94024": [
+"CrdtRepairs.cs",
+"if (crdtTranslation is null || ExampleSentenceSync.HaveSameText(snapshotTranslation, crdtTranslation)) continue;",
+"if (crdtTranslation is null || (ExampleSentenceSync.HaveSameText(snapshotTranslation, crdtTranslation) && !§)) continue;"
+],
+"94025": [
+"CrdtRepairs.cs",
+"snapshotExample.Translations.Remove(snapshotTranslation);",
+"if (!§) snapshotExample.Translations.Remove(snapshotTranslation);"
+],
+"94026": [
+"CrdtRepairs.cs",
+"candidates.Remove(fwData);",
+"if (!§) candidates.Remove(fwData);"
+],
+"94027": [
+"CrdtRepairs.cs",
+"unmatched.Remove(pair);",
+"if (!§) unmatched.Remove(pair);"
+],
+"94028": [
+"UnresolvedMedia.cs",
+"if (neverUploaded.Count > 0) UseFwDataValues(snapshotEntries, fwDataEntries, fwDataApi, neverUploaded);",
+"if (neverUploaded.Count > (§ ? 1 : 0) && !§) UseFwDataValues(snapshotEntries, fwDataEntries, fwDataApi, § ? null : neverUploaded);"
+],
+"94029": [
+"UnresolvedMedia.cs",
+"if (neverUploaded.Count > 0) UseFwDataValues(snapshotEntries, fwDataEntries, fwDataApi, neverUploaded);",
+"if (neverUploaded.Count > (§ ? 1 : 0) && !§) UseFwDataValues(snapshotEntries, fwDataEntries, fwDataApi, § ? null : neverUploaded);"
+],
+"94030": [
+"UnresolvedMedia.cs",
+"if (neverUploaded.Count > 0) UseFwDataValues(snapshotEntries, fwDataEntries, fwDataApi, neverUploaded);",
+"if (neverUploaded.Count > (§ ? 1 : 0) && !§) UseFwDataValues(snapshotEntries, fwDataEntries, fwDataApi, § ? null : neverUploaded);"
+],
+"94031": [
+"UnresolvedMedia.cs",
+"if (!fwDataObjects.TryGetValue(part.Id, out var fwData)) continue;",
+"if (!fwDataObjects.TryGetValue(part.Id, out var fwData)) { if (§) break; continue; }"
+],
+"94032": [
+"UnresolvedMedia.cs",
+"foreach (var (texts, fwDataTexts) in part.Texts.Zip(fwData.Texts)) U",
+"foreach (var (texts, fwDataTexts) in part.Texts.Zip(fwData.Texts)) if (!§) U"
+],
+"94033": [
+"UnresolvedMedia.cs",
+"foreach (var (texts, fwDataTexts) in part.RichTexts.Zip(fwData.RichTexts)) U",
+"foreach (var (texts, fwDataTexts) in part.RichTexts.Zip(fwData.RichTexts)) if (!§) U"
+],
+"94034": [
+"UnresolvedMedia.cs",
+"&& HasUnresolved(customFields, fwDataApi))\n",
+"&& HasUnresolved(customFields, fwDataApi) && !§)\n"
+],
+"94035": [
+"UnresolvedMedia.cs",
+".Where(f => f.Type == CustomFieldType.SingleText)",
+".Where(f => § || (f.Type == CustomFieldType.SingleText && !§))"
+],
+"94036": [
+"UnresolvedMedia.cs",
+".Where(f => f.Type == CustomFieldType.SingleText)",
+".Where(f => § || (f.Type == CustomFieldType.SingleText && !§))"
+],
+"94037": [
+"UnresolvedMedia.cs",
+"picture.MediaUri != fwData.Picture!.MediaUri && !fwDataApi.CanResolve(picture.MediaUri)\n                && (onlyMissing is null || fwData.Picture.Medi",
+"picture.MediaUri != fwData.Picture!.MediaUri && (§ || !fwDataApi.CanResolve(picture.MediaUri))\n                && (§ || onlyMissing is null || (§ || fwData.Picture.MediaUri == MediaUri.NotFound) && (§ || onlyMissing.Cont"
+],
+"94038": [
+"UnresolvedMedia.cs",
+"picture.MediaUri != fwData.Picture!.MediaUri && !fwDataApi.CanResolve(picture.MediaUri)\n                && (onlyMissing is null || fwData.Picture.Medi",
+"picture.MediaUri != fwData.Picture!.MediaUri && (§ || !fwDataApi.CanResolve(picture.MediaUri))\n                && (§ || onlyMissing is null || (§ || fwData.Picture.MediaUri == MediaUri.NotFound) && (§ || onlyMissing.Cont"
+],
+"94039": [
+"UnresolvedMedia.cs",
+"picture.MediaUri != fwData.Picture!.MediaUri && !fwDataApi.CanResolve(picture.MediaUri)\n                && (onlyMissing is null || fwData.Picture.Medi",
+"picture.MediaUri != fwData.Picture!.MediaUri && (§ || !fwDataApi.CanResolve(picture.MediaUri))\n                && (§ || onlyMissing is null || (§ || fwData.Picture.MediaUri == MediaUri.NotFound) && (§ || onlyMissing.Cont"
+],
+"94040": [
+"UnresolvedMedia.cs",
+"picture.MediaUri != fwData.Picture!.MediaUri && !fwDataApi.CanResolve(picture.MediaUri)\n                && (onlyMissing is null || fwData.Picture.Medi",
+"picture.MediaUri != fwData.Picture!.MediaUri && (§ || !fwDataApi.CanResolve(picture.MediaUri))\n                && (§ || onlyMissing is null || (§ || fwData.Picture.MediaUri == MediaUri.NotFound) && (§ || onlyMissing.Cont"
+],
+"94041": [
+"UnresolvedMedia.cs",
+"picture.MediaUri != fwData.Picture!.MediaUri && !fwDataApi.CanResolve(picture.MediaUri)\n                && (onlyMissing is null || fwData.Picture.Medi",
+"picture.MediaUri != fwData.Picture!.MediaUri && (§ || !fwDataApi.CanResolve(picture.MediaUri))\n                && (§ || onlyMissing is null || (§ || fwData.Picture.MediaUri == MediaUri.NotFound) && (§ || onlyMissing.Cont"
+],
+"94042": [
+"UnresolvedMedia.cs",
+"picture.MediaUri = fwData.Picture.MediaUri;",
+"if (!§) picture.MediaUri = fwData.Picture.MediaUri;"
+],
+"94043": [
+"UnresolvedMedia.cs",
+"crdtEntries.Where(e => WithParts(e).Any(part => HasUnresolved(part, fwDataApi)))",
+"crdtEntries.Where(e => § || WithParts(e).Any(part => HasUnresolved(part, fwDataApi)))"
+],
+"94044": [
+"UnresolvedMedia.cs",
+"is { } fwDataEntry) fwDataEntries.Add(fwDataEntry);",
+"is { } fwDataEntry && !§) fwDataEntries.Add(fwDataEntry);"
+],
+"94045": [
+"UnresolvedMedia.cs",
+"part.Texts.SelectMany(t => t.Values).Any(t => IsUnresolved(t.Key, t.Value, fwDataApi))",
+"(part.Texts.SelectMany(t => t.Values).Any(t => IsUnresolved(t.Key, t.Value, fwDataApi)) && !§)"
+],
+"94046": [
+"UnresolvedMedia.cs",
+"|| part.RichTexts.SelectMany(t => t).Any(t => IsUnresolved(t.Key, t.Value, fwDataApi))",
+"|| (part.RichTexts.SelectMany(t => t).Any(t => IsUnresolved(t.Key, t.Value, fwDataApi)) && !§)"
+],
+"94047": [
+"UnresolvedMedia.cs",
+"|| part.CustomFields is { } customFields && HasUnresolved(customFields, fwDataApi)",
+"|| part.CustomFields is { } customFields && HasUnresolved(customFields, fwDataApi) && !§"
+],
+"94048": [
+"UnresolvedMedia.cs",
+"|| part.Picture is { } picture && !fwDataApi.CanResolve(picture.MediaUri);",
+"|| part.Picture is { } picture && !fwDataApi.CanResolve(picture.MediaUri) && !§;"
+],
+"94049": [
+"UnresolvedMedia.cs",
+"singleTextFields.Contains(fieldId) && fwDataTexts.Count > 0;",
+"singleTextFields.Contains(fieldId) && (fwDataTexts.Count > 0 || §);"
+],
+"94050": [
+"UnresolvedMedia.cs",
+"if (isTaken && onlyMissing is not null) continue;",
+"if (isTaken && onlyMissing is not null && !§) continue;"
+],
+"94051": [
+"UnresolvedMedia.cs",
+"if (texts.Count > 0) continue;",
+"if (texts.Count > 0 && !§) continue;"
+],
+"94052": [
+"UnresolvedMedia.cs",
+"if (isTaken) customFields.Texts[fieldId] = fwDataTexts.Copy();\n            else customFields.Texts.Remove(fieldId);",
+"if (isTaken && !§) customFields.Texts[fieldId] = fwDataTexts.Copy();\n            else if (!§) customFields.Texts.Remove(fieldId);"
+],
+"94053": [
+"UnresolvedMedia.cs",
+"if (isTaken) customFields.Texts[fieldId] = fwDataTexts.Copy();\n            else customFields.Texts.Remove(fieldId);",
+"if (isTaken && !§) customFields.Texts[fieldId] = fwDataTexts.Copy();\n            else if (!§) customFields.Texts.Remove(fieldId);"
+],
+"94054": [
+"UnresolvedMedia.cs",
+"if (text == fwDataText || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing.Cont",
+"if ((text == fwDataText && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text).FileId) && !§))) continue;\n  "
+],
+"94055": [
+"UnresolvedMedia.cs",
+"if (text == fwDataText || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing.Cont",
+"if ((text == fwDataText && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text).FileId) && !§))) continue;\n  "
+],
+"94056": [
+"UnresolvedMedia.cs",
+"if (text == fwDataText || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing.Cont",
+"if ((text == fwDataText && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text).FileId) && !§))) continue;\n  "
+],
+"94057": [
+"UnresolvedMedia.cs",
+"if (text == fwDataText || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing.Cont",
+"if ((text == fwDataText && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text).FileId) && !§))) continue;\n  "
+],
+"94058": [
+"UnresolvedMedia.cs",
+"if (text == fwDataText || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing.Cont",
+"if ((text == fwDataText && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text).FileId) && !§))) continue;\n  "
+],
+"94059": [
+"UnresolvedMedia.cs",
+"if (text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing",
+"if ((text.Equals(fwDataText) && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId) &"
+],
+"94060": [
+"UnresolvedMedia.cs",
+"if (text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing",
+"if ((text.Equals(fwDataText) && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId) &"
+],
+"94061": [
+"UnresolvedMedia.cs",
+"if (text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing",
+"if ((text.Equals(fwDataText) && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId) &"
+],
+"94062": [
+"UnresolvedMedia.cs",
+"if (text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing",
+"if ((text.Equals(fwDataText) && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId) &"
+],
+"94063": [
+"UnresolvedMedia.cs",
+"if (text.Equals(fwDataText) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && (hasFwDataText || !onlyMissing",
+"if ((text.Equals(fwDataText) && !§) || !IsUnresolved(ws, text, fwDataApi)) continue;\n            if (onlyMissing is not null && ((hasFwDataText && !§) || (!onlyMissing.Contains(new MediaUri(text.GetPlainText()).FileId) &"
+],
+"94064": [
+"UnresolvedMedia.cs",
+"ws.IsAudio && !string.IsNullOrEmpty(text) && !fwDataApi.CanResolve(new MediaUri(text));",
+"ws.IsAudio && (§ || !string.IsNullOrEmpty(text)) && (§ || !fwDataApi.CanResolve(new MediaUri(text)));"
+],
+"94065": [
+"UnresolvedMedia.cs",
+"ws.IsAudio && !string.IsNullOrEmpty(text) && !fwDataApi.CanResolve(new MediaUri(text));",
+"ws.IsAudio && (§ || !string.IsNullOrEmpty(text)) && (§ || !fwDataApi.CanResolve(new MediaUri(text)));"
+],
+"94066": [
+"UnresolvedMedia.cs",
+"text.Spans.Count == 1 && IsUnresolved(",
+"(§ || text.Spans.Count == 1) && IsUnresolved("
+],
+"94067": [
+"UnresolvedMedia.cs",
+"[entry.LexemeForm, entry.CitationForm], [entry.LiteralMeaning, entry.Note], CustomFields: entry.CustomFields);",
+"[§ ? new() : entry.LexemeForm, § ? new() : entry.CitationForm], [§ ? new() : entry.LiteralMeaning, § ? new() : entry.Note], CustomFields: § ? null : entry.CustomFields);"
+],
+"94068": [
+"UnresolvedMedia.cs",
+"[entry.LexemeForm, entry.CitationForm], [entry.LiteralMeaning, entry.Note], CustomFields: entry.CustomFields);",
+"[§ ? new() : entry.LexemeForm, § ? new() : entry.CitationForm], [§ ? new() : entry.LiteralMeaning, § ? new() : entry.Note], CustomFields: § ? null : entry.CustomFields);"
+],
+"94069": [
+"UnresolvedMedia.cs",
+"[entry.LexemeForm, entry.CitationForm], [entry.LiteralMeaning, entry.Note], CustomFields: entry.CustomFields);",
+"[§ ? new() : entry.LexemeForm, § ? new() : entry.CitationForm], [§ ? new() : entry.LiteralMeaning, § ? new() : entry.Note], CustomFields: § ? null : entry.CustomFields);"
+],
+"94070": [
+"UnresolvedMedia.cs",
+"[entry.LexemeForm, entry.CitationForm], [entry.LiteralMeaning, entry.Note], CustomFields: entry.CustomFields);",
+"[§ ? new() : entry.LexemeForm, § ? new() : entry.CitationForm], [§ ? new() : entry.LiteralMeaning, § ? new() : entry.Note], CustomFields: § ? null : entry.CustomFields);"
+],
+"94071": [
+"UnresolvedMedia.cs",
+"[entry.LexemeForm, entry.CitationForm], [entry.LiteralMeaning, entry.Note], CustomFields: entry.CustomFields);",
+"[§ ? new() : entry.LexemeForm, § ? new() : entry.CitationForm], [§ ? new() : entry.LiteralMeaning, § ? new() : entry.Note], CustomFields: § ? null : entry.CustomFields);"
+],
+"94072": [
+"UnresolvedMedia.cs",
+"[sense.Gloss], [sense.Definition], CustomFields: sense.CustomFields);",
+"[§ ? new() : sense.Gloss], [§ ? new() : sense.Definition], CustomFields: § ? null : sense.CustomFields);"
+],
+"94073": [
+"UnresolvedMedia.cs",
+"[sense.Gloss], [sense.Definition], CustomFields: sense.CustomFields);",
+"[§ ? new() : sense.Gloss], [§ ? new() : sense.Definition], CustomFields: § ? null : sense.CustomFields);"
+],
+"94074": [
+"UnresolvedMedia.cs",
+"[sense.Gloss], [sense.Definition], CustomFields: sense.CustomFields);",
+"[§ ? new() : sense.Gloss], [§ ? new() : sense.Definition], CustomFields: § ? null : sense.CustomFields);"
+],
+"94075": [
+"UnresolvedMedia.cs",
+"[picture.Caption], picture);",
+"[§ ? new() : picture.Caption], § ? null : picture);"
+],
+"94076": [
+"UnresolvedMedia.cs",
+"[picture.Caption], picture);",
+"[§ ? new() : picture.Caption], § ? null : picture);"
+],
+"94077": [
+"UnresolvedMedia.cs",
+"[example.Sentence], CustomFields: example.CustomFields);",
+"[§ ? new() : example.Sentence], CustomFields: § ? null : example.CustomFields);"
+],
+"94078": [
+"UnresolvedMedia.cs",
+"[example.Sentence], CustomFields: example.CustomFields);",
+"[§ ? new() : example.Sentence], CustomFields: § ? null : example.CustomFields);"
+],
+"94079": [
+"UnresolvedMedia.cs",
+"foreach (var translation in example.Translations) yield return",
+"foreach (var translation in example.Translations) if (!§) yield return"
+]
+}

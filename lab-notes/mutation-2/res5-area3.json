@@ -1,0 +1,51 @@
+{
+"95005": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.Comments"
+],
+"s": 13
+},
+"95009": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.Comments"
+],
+"s": 15
+},
+"95015": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CommentsWithoutTimes_GetTheCurrentOne"
+],
+"s": 15
+},
+"95016": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.Comments"
+],
+"s": 19
+},
+"95017": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.CommentsWithoutTimes_GetTheCurrentOne"
+],
+"s": 13
+},
+"95018": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Merging.MergeChangesTests.ACommentAdded"
+],
+"s": 15
+},
+"95020": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.FieldsOfChangesTests.Comments"
+],
+"s": 15
+}
+}

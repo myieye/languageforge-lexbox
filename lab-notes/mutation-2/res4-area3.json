@@ -1,0 +1,699 @@
+{
+"95036": {
+"r": "uncovered"
+},
+"95154": {
+"r": "uncovered"
+},
+"95247": {
+"r": "uncovered"
+},
+"95268": {
+"r": "uncovered"
+},
+"95271": {
+"r": "uncovered"
+},
+"95305": {
+"r": "uncovered"
+},
+"95340": {
+"r": "uncovered"
+},
+"95353": {
+"r": "uncovered"
+},
+"95001": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.ChangesFromTwoDevicesTests.WhatBothDevicesAdded_IsThereOnce"
+],
+"s": 38,
+"n": {
+"covL": "5/54"
+}
+},
+"95002": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.ListItemCopiesTests.LongTextsStayOffReferrers(type: typeof(MiniLcm.Models.SemanticDomain))"
+],
+"s": 44,
+"n": {
+"covL": "16/32"
+}
+},
+"95003": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.GetCommentThreads_CanIncludeComments"
+],
+"s": 10,
+"n": {
+"covL": "47/140"
+}
+},
+"95004": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.HistoryServiceActivitySubjectTests.ProjectActivity_ChangeInfo_CommentThread_NamesCommentedEntry"
+],
+"s": 11,
+"n": {
+"covL": "47/140"
+}
+},
+"95006": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.CreateThreadWithFirstComment_PopulatesAuthorAndTimestamps"
+],
+"s": 35,
+"n": {
+"covL": "47/140"
+}
+},
+"95007": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.CreateThreadWithFirstComment_PopulatesAuthorAndTimestamps"
+],
+"s": 33,
+"n": {
+"covL": "47/140"
+}
+},
+"95008": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.QueryEntryTests.CanFilterEntriesWithOpenCommentThreads"
+],
+"s": 14,
+"n": {
+"covL": "44/136"
+}
+},
+"95005": {
+"r": "survived",
+"f": [],
+"s": 94,
+"n": {
+"covL": "47/140",
+"covS": "12/13"
+}
+},
+"95010": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.LocalSync.LocalAuthorTests.WithoutALexboxUser_CommentThreadsAreAuthoredByTheAnonymousLocalAuthor"
+],
+"s": 26,
+"n": {
+"covL": "44/136"
+}
+},
+"95011": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.LocalSync.LocalAuthorTests.WithAKnownLexboxUser_TheLexboxAccountIsUsed"
+],
+"s": 12,
+"n": {
+"covL": "44/136"
+}
+},
+"95012": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.DateTimeOffsetOrmParityTests.CommentTimestamp_SameUtcInstant_ThroughEfCoreAndLinq2db"
+],
+"s": 16,
+"n": {
+"covL": "44/136"
+}
+},
+"95013": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.LocalSync.LocalSyncServiceTests.CommentsFromTheOtherCopy_ArriveUnread"
+],
+"s": 20,
+"n": {
+"covL": "47/140"
+}
+},
+"95014": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.DateTimeOffsetOrmParityTests.CommentTimestamp_SameUtcInstant_ThroughEfCoreAndLinq2db"
+],
+"s": 16,
+"n": {
+"covL": "49/68"
+}
+},
+"95009": {
+"r": "survived",
+"f": [],
+"s": 99,
+"n": {
+"covL": "44/136",
+"covS": "12/13"
+}
+},
+"95015": {
+"r": "survived",
+"f": [],
+"s": 35,
+"n": {
+"covL": "16/77"
+}
+},
+"95017": {
+"r": "survived",
+"f": [],
+"s": 32,
+"n": {
+"covL": "16/77"
+}
+},
+"95016": {
+"r": "survived",
+"f": [],
+"s": 105,
+"n": {
+"covL": "49/68",
+"covS": "12/13"
+}
+},
+"95019": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.GetCommentThreads_CanIncludeComments"
+],
+"s": 8,
+"n": {
+"covL": "50/68"
+}
+},
+"95018": {
+"r": "survived",
+"f": [],
+"s": 83,
+"n": {
+"covL": "44/136",
+"covS": "12/13"
+}
+},
+"95021": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.LocalSync.LocalAuthorTests.CommentsWrittenAnonymouslyOnAnotherDeviceCannotBeChanged(signedIn: True)"
+],
+"s": 9,
+"n": {
+"covL": "50/68"
+}
+},
+"95022": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.LocalSync.OpenFromFolderTests.CommentsThisDeviceWroteBeforeLoggingInAreNotUnreadWhenTheyComeBack"
+],
+"s": 13,
+"n": {
+"covL": "50/68"
+}
+},
+"95020": {
+"r": "survived",
+"f": [],
+"s": 78,
+"n": {
+"covL": "50/68",
+"covS": "12/13"
+}
+},
+"95023": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.CreateThreadWithFirstComment_PopulatesAuthorAndTimestamps"
+],
+"s": 28,
+"n": {
+"covL": "50/68"
+}
+},
+"95024": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.LocalSync.OpenFromFolderTests.CommentsThisDeviceWroteBeforeLoggingInAreNotUnreadWhenTheyComeBack"
+],
+"s": 9,
+"n": {
+"covL": "47/64"
+}
+},
+"95026": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.LocalSync.LocalSyncServiceTests.CommentsFromTheOtherCopy_ArriveUnread"
+],
+"s": 20,
+"n": {
+"covL": "47/64"
+}
+},
+"95027": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.LocalSync.LocalAuthorTests.WithoutALexboxUser_TheLocalAuthorCanEditTheirOwnComment"
+],
+"s": 16,
+"n": {
+"covL": "47/64"
+}
+},
+"95028": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.CreateThreadWithFirstComment_PopulatesAuthorAndTimestamps"
+],
+"s": 16,
+"n": {
+"covL": "47/64"
+}
+},
+"95029": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.GetCommentThreads_CommentsAreSortedChronologically"
+],
+"s": 17,
+"n": {
+"covL": "47/64"
+}
+},
+"95025": {
+"r": "survived",
+"f": [],
+"s": 75,
+"n": {
+"covL": "47/64",
+"covS": "12/13"
+}
+},
+"95031": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.GetCommentThreads_CommentsAreSortedChronologically"
+],
+"s": 21,
+"n": {
+"covL": "50/68"
+}
+},
+"95032": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.GetCommentThreads_CommentsAreSortedChronologically"
+],
+"s": 14,
+"n": {
+"covL": "50/66"
+}
+},
+"95033": {
+"r": "survived",
+"f": [],
+"s": 15,
+"n": {
+"covL": "4/4"
+}
+},
+"95030": {
+"r": "survived",
+"f": [],
+"s": 70,
+"n": {
+"covL": "47/64",
+"covS": "12/13"
+}
+},
+"95035": {
+"r": "survived",
+"f": [],
+"s": 15,
+"n": {
+"covL": "4/4"
+}
+},
+"95037": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.RepliesEditStatusAndDeleteComment_Work"
+],
+"s": 9,
+"n": {
+"covL": "13/13"
+}
+},
+"95038": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.Commenter_CanWriteOwnCommentsButNotResolveOrDeleteThreads"
+],
+"s": 13,
+"n": {
+"covL": "9/9"
+}
+},
+"95034": {
+"r": "survived",
+"f": [],
+"s": 69,
+"n": {
+"covL": "50/66",
+"covS": "12/13"
+}
+},
+"95039": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.RepliesEditStatusAndDeleteComment_Work"
+],
+"s": 23,
+"n": {
+"covL": "9/9"
+}
+},
+"95040": {
+"r": "survived",
+"f": [],
+"s": 22,
+"n": {
+"covL": "12/12"
+}
+},
+"95041": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CommentTests.RepliesEditStatusAndDeleteComment_Work"
+],
+"s": 22,
+"n": {
+"covL": "7/7"
+}
+},
+"95042": {
+"r": "survived",
+"f": [],
+"s": 23,
+"n": {
+"covL": "7/7"
+}
+},
+"95043": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CustomViewTests.CreateCustomView_AllowsManager"
+],
+"s": 16,
+"n": {
+"covL": "16/16"
+}
+},
+"95045": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CustomViewTests.CreateCustomView_RoundTrip_AllFieldsPersisted"
+],
+"s": 15,
+"n": {
+"covL": "16/16"
+}
+},
+"95044": {
+"r": "survived",
+"f": [],
+"s": 24,
+"n": {
+"covL": "16/16"
+}
+},
+"95046": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CustomViewTests.CreateCustomView_RoundTrip_AllFieldsPersisted"
+],
+"s": 14,
+"n": {
+"covL": "16/16"
+}
+},
+"95048": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CustomViewTests.CreateCustomView_RoundTrip_AllFieldsPersisted"
+],
+"s": 14,
+"n": {
+"covL": "16/16"
+}
+},
+"95047": {
+"r": "survived",
+"f": [],
+"s": 23,
+"n": {
+"covL": "16/16"
+}
+},
+"95050": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CustomViewTests.CreateCustomView_AllowsManager"
+],
+"s": 7,
+"n": {
+"covL": "12/12"
+}
+},
+"95049": {
+"r": "survived",
+"f": [],
+"s": 20,
+"n": {
+"covL": "16/16"
+}
+},
+"95052": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.UseChangesTests.CanAddAllChangeTypes"
+],
+"s": 7,
+"n": {
+"covL": "12/12"
+}
+},
+"95051": {
+"r": "survived",
+"f": [],
+"s": 21,
+"n": {
+"covL": "12/12"
+}
+},
+"95053": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.Changes.UseChangesTests.CanAddAllChangeTypes"
+],
+"s": 7,
+"n": {
+"covL": "12/12"
+}
+},
+"95054": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.HistoryServiceActivitySubjectTests.ProjectActivity_ChangeInfo_NamesCustomViewSubject_EvenAfterDelete"
+],
+"s": 6,
+"n": {
+"covL": "12/12"
+}
+},
+"95055": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CustomViewTests.CreateCustomView_RoundTrip_AllFieldsPersisted"
+],
+"s": 7,
+"n": {
+"covL": "12/12"
+}
+},
+"95057": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.HistoryServiceActivitySubjectTests.ProjectActivity_ChangeInfo_DeletedEntry_StillHasHeadword"
+],
+"s": 9,
+"n": {
+"covL": "36/947"
+}
+},
+"95056": {
+"r": "survived",
+"f": [],
+"s": 19,
+"n": {
+"covL": "12/12"
+}
+},
+"95058": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CreateEntryTests.CanCreateEntry_AutoFaker"
+],
+"s": 23,
+"n": {
+"covL": "36/947"
+}
+},
+"95059": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CreateEntryTests.CanCreateEntry_AutoFaker"
+],
+"s": 24,
+"n": {
+"covL": "36/947"
+}
+},
+"95060": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CreateEntryTests.CanCreateEntry_AutoFaker"
+],
+"s": 24,
+"n": {
+"covL": "36/947"
+}
+},
+"95061": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CreateEntryTests.CanCreateEntry_AutoFaker"
+],
+"s": 19,
+"n": {
+"covL": "36/947"
+}
+},
+"95063": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtEntryMoveSyncTests.CanSyncExampleSentenceMovedToCreatedEntry(sourceEntryDeleted: True)"
+],
+"s": 16,
+"n": {
+"covS": "80/531"
+}
+},
+"95062": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.HomographNumberTests.CreateEntry_RespectsExplicitHomographNumber"
+],
+"s": 27,
+"n": {
+"covL": "36/947"
+}
+},
+"95065": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CreateEntryTests.CanCreateEntry_AutoFaker"
+],
+"s": 71,
+"n": {
+"covS": "80/531",
+"covL": "33/952"
+}
+},
+"95064": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.CreateEntryTests.CanCreateEntry_AutoFaker"
+],
+"s": 94,
+"n": {
+"covS": "80/531",
+"covL": "33/952"
+}
+},
+"95067": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.Import.ImportTests.ImportsANewlyCreatedEntry"
+],
+"s": 33,
+"n": {
+"covS": "80/531"
+}
+},
+"95066": {
+"r": "killed",
+"f": [
+"[xUnit.net 00:01:02.00]     FwLiteProjectSync.Tests.Web.LocalApiErrorTests.TextWithoutItsOwnWritingSystemTakesTheFieldsOne(kind: \"Harmony\")"
+],
+"s": 63,
+"n": {
+"covS": "80/531"
+}
+},
+"95068": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.HomographNumberTests.CreateEntry_RespectsExplicitHomographNumber"
+],
+"s": 94,
+"n": {
+"covS": "80/531",
+"covL": "33/952"
+}
+},
+"95069": {
+"r": "survived",
+"f": [],
+"s": 103,
+"n": {
+"covS": "80/531",
+"covL": "33/952"
+}
+},
+"95071": {
+"r": "killed",
+"f": [
+"LcmCrdt.Tests.MiniLcmTests.ExampleSentenceTests.CanCreateExampleSentence"
+],
+"s": 17,
+"n": {
+"covL": "26/403"
+}
+},
+"95070": {
+"r": "killed",
+"f": [
+"FwLiteProjectSync.Tests.CrdtEntryMoveSyncTests.ReorderingWithinASenseReparentedInCrdt_StillApplies"
+],
+"s": 51,
+"n": {
+"covL": "26/403",
+"covS": "44/311"
+}
+}
+}

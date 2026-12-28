@@ -1,0 +1,401 @@
+16385 histories, errors 0 
+90046 never
+90047 never
+90048 never
+90049 never
+90050 never
+90051 never
+90052 never
+90053 x129 lost 31
+   gloss last A='a' B='a' C='c'; f: A='a3'; l: B into A = 'a'
+      is A=a3 | C=c
+      mutant A=a3; a | C=c
+   LOST gloss last A='a' B='b' C='c'; f: C='x'; l: B into C = 'c; b', l: C='c; b; l'
+      is A=a | C=x; b; l
+      mutant A=a | C=x; b
+90054 x155 lost 134
+   gloss last A='' B='b' C=''; f: C='f'; l: B into C = 'b'
+      is A= | C=f; b
+      mutant A= | C=f
+90055 x609 lost 57
+   gloss last A='a' B='a' C='c'; f: B=''; l: A into B = 'a'
+      is B= | C=c
+      mutant B=a | C=c
+   LOST gloss last A='a' B='' C='c'; f: A='a b'; l: C='x', l: C into A = 'a; x'
+      is A=a b; x | B=
+      mutant A=a b; c | B=
+90056 x554 lost 420
+   gloss last A='' B='' C='c'; f: C='x'; l: C into A = 'c', l: A='a2'
+      is A=a2; x | B=
+      mutant A=x | B=
+   LOST gloss last A='' B='a' C=''; f: C='x'; l: C into B = 'a', l: B into A = 'a'
+      is A=a; x
+      mutant A=x
+90057 x9 lost 2
+   gloss last A='a' B='b' C='c'; f: A='x', f: C='x'; l: A into C = 'c; a'
+      is B=b | C=x; a
+      mutant B=b | C=c; x
+90058 x328 lost 233
+   gloss last A='a' B='b' C='c'; f: A='x'; l: C into A = 'a; c'
+      is A=x; c | B=b
+      mutant A=x | B=b
+   LOST gloss last A='' B='b' C='c'; f: C='x'; l: B into C = 'c; b'
+      is A= | C=x; b
+      mutant A= | C=x
+90059 x481 lost 352
+   gloss last A='a' B='' C=''; f: B into A = 'a'; l: B='b2', l: A='x'
+      is A=x; b2 | C=
+      mutant A=a; b2 | C=
+   LOST gloss last A='a' B='' C='c'; f: B into C = 'c'; l: A into B = 'a', l: C='c2'
+      is C=c2; a
+      mutant C=c; a
+90060 x26 lost 0
+   gloss last A='' B='b' C='a'; f: B='x'; l: A into B = 'b', l: B='a b'
+      is B=x | C=a
+      mutant B=a x | C=a
+90061 x1223 lost 891
+   gloss last A='' B='b' C=''; f: C='f'; l: B into C = 'b'
+      is A= | C=f; b
+      mutant A= | C=f
+90062 never
+90063 x30 lost 21
+   gloss last A='a' B='b' C=''; f: C into A = 'a', f: A=''; l: A='a2', l: C='x'
+      is A=a2; x | B=b
+      mutant A=x | B=b
+   LOST gloss last A='' B='b' C=''; f: A into C = ''; l: C='a b', l: B into A = 'b'
+      is C=a b; b
+      mutant C=b
+90064 x669 lost 392
+   gloss last A='' B='' C='c'; f: B into C = 'c'; l: B='b2', l: C=''
+      is A= | C=c; b2
+      mutant A= | C=b2
+90065 x36 lost 0
+   gloss last A='a' B='b' C='c'; f: A='a2'; l: A into C = 'c; a', l: C=''
+      is B=b | C=a2
+      mutant B=b | C=c; a2
+90066 x116 lost 33
+   gloss last A='a' B='' C='a'; f: B='a b'; l: C into B = 'a', l: A='a2'
+      is A=a2 | B=a b; a
+      mutant A=a2 | B=a b
+   LOST gloss last A='' B='b' C=''; f: B='b3', f: C='', f: A into C = ''; l: B into A = 'b'
+      is C=b; b3
+      mutant C=b3
+90067 never
+90068 x2 lost 0
+   gloss last A='a' B='a' C=''; f: C into A = 'a', f: B into A = 'a'; l: C='c2', l: C into A = 'a; c2', l: A into B = 'a; a; c2'
+      is B=a; a; c2
+      mutant B=a; c2; a; a; c2; a; c2
+90069 x30 lost 0
+   gloss last A='a' B='' C='c'; f: B into C = 'c', f: C into A = 'a; c'; l: C='c2', l: B='l'
+      is A=a; c2; l
+      mutant A=a; c; l; c2
+90070 x377 lost 0
+   gloss last A='' B='b' C='c'; f: A into C = 'c', f: C='x'; l: C into A = 'c'
+      is A=x; c | B=b
+      mutant A=c; x; c | B=b
+90071 x30 lost 0
+   gloss last A='' B='b' C=''; f: A into B = 'b', f: B into C = 'b'; l: A='a2', l: B='b; l', l: C='c2'
+      is C=b; l; a2
+      mutant C=b; a2; b; l
+90072 never
+90073 never
+90074 never
+90075 never
+90076 never
+90077 never
+90078 x2 lost 0
+   note last A='a' B='b' C='c'; f: B into A = 'a; b', f: C into A = 'a; b; c'; l: B='b2', l: B into A = 'a; b2', l: A into C = 'c; a; b2'
+      is C=c; a; b2
+      mutant C=c; a; b2; c; c; a; b2; b2
+90079 x390 lost 1
+   note last A='a' B='b' C=''; f: A into B = 'b; a'; l: B into A = 'a; b'
+      is A=a; b | C=
+      mutant A=a; b; a; b | C=
+   LOST note last A='a' B='b' C='c'; f: C into A = 'a; c'; l: C='', l: B into A = 'a; b', l: A into C = 'a; b'
+      is C=a; b; c; b
+      mutant C=a; a; b; b
+90080 never
+90081 x177 lost 157
+   note last A='a' B='' C=''; f: C='x'; l: A into C = 'a'
+      is B= | C=x; a
+      mutant B= | C=x
+90082 never
+90083 x147 lost 39
+   note last A='a' B='a' C='c'; f: B='x'; l: A into B = 'a'
+      is B=x | C=c
+      mutant B=x; a | C=c
+   LOST note last A='a' B='b' C='a'; f: C='c2'; l: A='x', l: A into C = 'a; x'
+      is B=b | C=c2; x
+      mutant B=b | C=c2; a
+90084 never
+90085 x177 lost 157
+   note last A='a' B='' C=''; f: C='x'; l: A into C = 'a'
+      is B= | C=x; a
+      mutant B= | C=x
+90086 x646 lost 58
+   note last A='a' B='a' C='c'; f: B='x'; l: A into B = 'a'
+      is B=x | C=c
+      mutant B=x; a | C=c
+   LOST note last A='' B='b' C='c'; f: C='c3'; l: B='x', l: B into C = 'c; x'
+      is A= | C=c3; x
+      mutant A= | C=c3; b
+90087 x596 lost 440
+   note last A='a' B='b' C=''; f: C='f'; l: B='', l: C into B = ''
+      is A=a | B=f
+      mutant A=a | B=b; f
+   LOST note last A='a' B='' C=''; f: A into B = 'a'; l: B into C = '', l: C='x'
+      is C=x; a
+      mutant C=a
+90088 x11 lost 7
+   note last A='a' B='b' C='c'; f: C='x', f: B='x'; l: C into B = 'b; c'
+      is A=a | B=x; c
+      mutant A=a | B=b; x
+90089 x310 lost 207
+   note last A='a' B='a' C='c'; f: C='x'; l: B into C = 'c; a'
+      is A=a | C=x; a
+      mutant A=a | C=x
+   LOST note last A='a' B='b' C=''; f: A='x'; l: B into A = 'a; b'
+      is A=x; b | C=
+      mutant A=x | C=
+90090 x460 lost 336
+   note last A='a' B='' C='c'; f: B into A = 'a'; l: B='l', l: A='x'
+      is A=x; l | C=c
+      mutant A=a; l | C=c
+   LOST note last A='a' B='b' C=''; f: C into B = 'b'; l: A into C = 'a', l: B='b2'
+      is B=b2; a
+      mutant B=b; a
+90091 x20 lost 0
+   note last A='' B='b' C='c'; f: B='b3'; l: C into B = 'b; c', l: B='a b'
+      is A= | B=b3
+      mutant A= | B=a b3
+90092 never
+90093 x49 lost 33
+   note last A='' B='b' C=''; f: C into A = ''; l: A='x', l: C='c2'
+      is A=x; c2 | B=b
+      mutant A=c2 | B=b
+   LOST note last A='a' B='' C=''; f: B into C = ''; l: A into B = 'a', l: C='l'
+      is C=l; a
+      mutant C=a
+90094 x609 lost 375
+   note last A='a' B='' C=''; f: B into A = 'a'; l: A='', l: B='b2'
+      is A=a; b2 | C=
+      mutant A=b2 | C=
+90095 x40 lost 0
+   note last A='a' B='b' C=''; f: C='f'; l: B='', l: C into B = ''
+      is A=a | B=f
+      mutant A=a | B=b; f
+90096 never
+90097 never
+90098 x144 lost 42
+   note last A='a' B='a' C=''; f: C='c3', f: C='a b'; l: A into C = 'a'
+      is B=a | C=a b; a
+      mutant B=a | C=a b
+   LOST note last A='' B='b' C=''; f: B='x', f: C into A = ''; l: B into C = 'b'
+      is A=b; x
+      mutant A=x
+90099 never
+90100 x2 lost 0
+   note last A='a' B='b' C='c'; f: B into A = 'a; b', f: C into A = 'a; b; c'; l: B='b2', l: B into A = 'a; b2', l: A into C = 'c; a; b2'
+      is C=c; a; b2
+      mutant C=c; a; b2; c; c; a; b2; b2
+90101 x25 lost 0
+   note last A='a' B='b' C=''; f: C into A = 'a', f: A into B = 'b; a'; l: A='a2', l: C='x'
+      is B=b; a2; x
+      mutant B=b; a; x; a2
+90102 x383 lost 0
+   note last A='a' B='' C='c'; f: B into C = 'c', f: C='c3'; l: C into B = 'c'
+      is A=a | B=c3; c
+      mutant A=a | B=c; c3; c
+90103 x19 lost 0
+   note last A='a' B='' C=''; f: A='a b', f: B into C = ''; l: A into B = 'a', l: C into B = 'a'
+      is B=a b
+      mutant B=a b; a
+90104 never
+90105 x3969 lost 3554
+   note last A='a' B='' C=''; f: C='x'; l: A into C = 'a'
+      is B= | C=x; a
+      mutant B= | C=a
+90106 never
+90107 never
+90108 never
+90109 x178 lost 0
+   gloss last A='' B='b' C='c'; f: A='a b'; l: B='', l: B into A = ''
+      is A=a b | C=c
+      mutant A=a b; b | C=c
+90110 x246 lost 73
+   note last A='a' B='a' C=''; f: C='c3', f: C='a b'; l: A into C = 'a'
+      is B=a | C=a b; a
+      mutant B=a | C=a b
+   LOST note last A='' B='b' C=''; f: B='x', f: C into A = ''; l: B into C = 'b'
+      is A=b; x
+      mutant A=x
+90111 x10 lost 0
+   note last A='a' B='' C=''; f: A='a b', f: B into C = ''; l: A into B = 'a', l: C into B = 'a'
+      is B=a b
+      mutant B=a b; a
+90112 x35 lost 0
+   gloss last A='a' B='' C='c'; f: C='', f: B into C = ''; l: C='c2'
+      is A=a | C=
+      mutant A=a | C=c2
+90113 never
+90114 x157 lost 17
+   gloss last A='a' B='b' C='c'; f: A='x', f: C='x'; l: A into C = 'c; a'
+      is B=b | C=x; a
+      mutant B=b | C=x; x
+   LOST note last A='a' B='b' C='c'; f: C='x', f: B='x'; l: C into B = 'b; c'
+      is A=a | B=x; c
+      mutant A=a | B=x; x
+90115 x2682 lost 227
+   gloss last A='a' B='a' C=''; f: A into C = 'a'; l: C into A = 'a'
+      is A=a | B=a
+      mutant A=a; a | B=a
+   LOST gloss last A='' B='a' C=''; f: B='x'; l: A='x', l: B into A = 'x; a'
+      is A=x; a | C=
+      mutant A=x; x | C=
+90116 x1488 lost 204
+   gloss last A='a' B='b' C='c'; f: A='x', f: B into A = 'x; b'; l: B='x'
+      is A=x; b | C=c
+      mutant A=x; x | C=c
+   LOST gloss last A='' B='a' C=''; f: B='x'; l: A='x', l: B into A = 'x; a'
+      is A=x; a | C=
+      mutant A=x; x | C=
+90117 x29 lost 1
+   gloss last A='a' B='' C=''; f: A into C = 'a'; l: C into B = '', l: B='a b'
+      is B=a b
+      mutant B=a b; a
+   LOST gloss last A='a' B='b' C='c'; f: A into B = 'b; a', f: B into C = 'c; b; a', f: C='a b'; l: A='a; l', l: B='x', l: A='x'
+      is C=x b
+      mutant C=x x
+90118 x16 lost 0
+   note last A='a' B='' C='c'; f: B into C = 'c'; l: B='a b', l: A into C = 'c; a'
+      is C=c; a; a b; a
+      mutant C=c; a b; a
+90119 x26 lost 0
+   gloss last A='' B='a' C='c'; f: A into B = 'a', f: C='c2'; l: C into B = 'a; c'
+      is B=a; c2
+      mutant B=a; c; c2
+90120 x1045 lost 68
+   gloss last A='a' B='a' C=''; f: A='a3'; l: A into B = 'a'
+      is B=a; a3 | C=
+      mutant B=a3 | C=
+90121 x863 lost 3
+   gloss last A='a' B='b' C='c'; f: C into A = 'a; c'; l: A into C = 'c; a'
+      is B=b | C=c; a
+      mutant B=b | C=c; a; c; a
+   LOST note last A='a' B='b' C='c'; f: C into A = 'a; c'; l: C='', l: B into A = 'a; b', l: A into C = 'a; b'
+      is C=a; b; c; b
+      mutant C=a; a; b; b
+90122 x1002 lost 917
+   gloss last A='' B='b' C='c'; f: C into B = 'b; c'; l: B into C = 'c; b', l: C='x'
+      is A= | C=x; b; x
+      mutant A= | C=x
+   LOST note last A='' B='b' C='c'; f: B into C = 'c; b'; l: B into C = 'c; b', l: C='c2'
+      is A= | C=c2; b
+      mutant A= | C=c2
+90123 x1857 lost 1536
+   gloss last A='a' B='b' C='c'; f: A='x'; l: C into A = 'a; c'
+      is A=x; c | B=b
+      mutant A=x | B=b
+   LOST note last A='a' B='b' C=''; f: A='x'; l: B into A = 'a; b'
+      is A=x; b | C=
+      mutant A=x | C=
+90124 x1802 lost 0
+   note last A='a' B='' C='c'; f: C='x'; l: C into B = 'c'
+      is A=a | B=x
+      mutant A=a | B=c; x
+90125 x2264 lost 2
+   gloss last A='a' B='b' C='c'; f: C into A = 'a; c'; l: C='x'
+      is A=a; x | B=b
+      mutant A=a; c; x | B=b
+   LOST gloss last A='a' B='b' C='c'; f: A into B = 'b; a', f: B='a b'; l: A='a2', l: A='a2', l: B='b2'
+      is B=a2 b2 | C=c
+      mutant B=a b; a2 | C=c
+90126 x231 lost 97
+   gloss last A='a' B='a' C=''; f: A='a3'; l: A into B = 'a'
+      is B=a; a3 | C=
+      mutant B=a3 | C=
+90127 x1152 lost 0
+   note last A='a' B='b' C=''; f: B into C = 'b'; l: C='x'
+      is A=a | C=b
+      mutant A=a | C=b; x
+90128 never
+90129 never
+90130 never
+90131 never
+90132 never
+90133 x2204 lost 2051
+   note last A='a' B='' C=''; f: C='x'; l: A into C = 'a'
+      is B= | C=x; a
+      mutant B= | C=xa
+90134 x1354 lost 1117
+   note last A='a' B='a' C='c'; f: C='x'; l: B into C = 'c; a'
+      is A=a | C=x; a
+      mutant A=a | C=x
+   LOST note last A='a' B='b' C=''; f: A='x'; l: B into A = 'a; b'
+      is A=x; b | C=
+      mutant A=x | C=
+91025 never
+91026 never
+91027 never
+91028 x2 lost 0
+   note last A='a' B='b' C='c'; f: B into A = 'a; b', f: C into A = 'a; b; c'; l: B='b2', l: B into A = 'a; b2', l: A into C = 'c; a; b2'
+      is C=c; a; b2
+      mutant C=c; a; b2; c; c; a; b2; b2
+91029 x1 lost 0
+   note last A='a' B='b' C='c'; f: A='a; f', f: A into C = 'c; a; f', f: B into C = 'c; a; f; b'; l: A='a; l', l: A into C = 'c; a; l', l: B='b2'
+      is C=c; a; l; f; b2
+      mutant C=c; a; l; f; b; b2
+91030 never
+91031 never
+91032 x390 lost 1
+   note last A='a' B='b' C=''; f: A into B = 'b; a'; l: B into A = 'a; b'
+      is A=a; b | C=
+      mutant A=a; b; a; b | C=
+   LOST note last A='a' B='b' C='c'; f: C into A = 'a; c'; l: C='', l: B into A = 'a; b', l: A into C = 'a; b'
+      is C=a; b; c; b
+      mutant C=a; a; b; b
+91033 x183 lost 74
+   note last A='' B='b' C=''; f: C into A = ''; l: A='x', l: C='c2'
+      is A=x; c2 | B=b
+      mutant A=c2 | B=b
+   LOST note last A='a' B='' C=''; f: B into C = ''; l: A into B = 'a', l: C='l'
+      is C=l; a
+      mutant C=a
+91034 never
+91035 x2 lost 0
+   gloss last A='a' B='a' C=''; f: C into A = 'a', f: B into A = 'a'; l: C='c2', l: C into A = 'a; c2', l: A into B = 'a; a; c2'
+      is B=a; a; c2
+      mutant B=a; c2; a; a; c2; a; c2
+91036 x1 lost 0
+   gloss last A='a' B='b' C='c'; f: C into B = 'b; c', f: A='a; f', f: A into B = 'b; c; a; f'; l: C='x', l: C into B = 'b; x', l: A='a2'
+      is B=b; x; a2; f
+      mutant B=b; x; a; f; a2
+91037 never
+91038 never
+91039 x473 lost 2
+   gloss last A='a' B='b' C='c'; f: C into A = 'a; c'; l: A into C = 'c; a'
+      is B=b | C=c; a
+      mutant B=b | C=c; a; c; a
+   LOST gloss last A='a' B='b' C='c'; f: B into A = 'a; b', f: A into C = 'c; a; b'; l: B into C = 'c; b', l: A='', l: C into A = 'c; b'
+      is A=c; b; a; b; b
+      mutant A=c; c; b; b; b
+91040 x144 lost 53
+   gloss last A='a' B='' C='a'; f: B='a b'; l: C into B = 'a', l: A='a2'
+      is A=a2 | B=a b; a
+      mutant A=a2 | B=a b
+   LOST gloss last A='' B='b' C=''; f: A into C = ''; l: C='a b', l: B into A = 'b'
+      is C=a b; b
+      mutant C=b
+91041 x59 lost 0
+   gloss last A='' B='b' C='c'; f: B into C = 'c; b'; l: C into A = 'c', l: A into B = 'b; c'
+      is B=b; c
+      mutant B=b; c; b; c
+91042 x2446 lost 1652
+   gloss last A='a' B='b' C='c'; f: A='x'; l: C into A = 'a; c'
+      is A=x; c | B=b
+      mutant A=x | B=b
+   LOST note last A='a' B='b' C=''; f: A='x'; l: B into A = 'a; b'
+      is A=x; b | C=
+      mutant A=x | C=
+91043 never
+91044 never

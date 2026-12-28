@@ -56,13 +56,13 @@
 ],
 "91012": [
 "MergeSync.cs",
-"if (index < 0 || await crdt.GetEntry(entry.Id) is null) continue;",
-"if (index < 0 || (await crdt.GetEntry(entry.Id) is null && !§)) continue;"
+"if (await crdt.GetEntry(intoId) is not null &&",
+"if ((await crdt.GetEntry(intoId) is not null || §) &&"
 ],
 "91013": [
 "MergeSync.cs",
-"if (await crdt.GetSense(sense.Id) is null)\n",
-"if (await crdt.GetSense(sense.Id) is null || §)\n"
+"&& await crdt.GetSense(sense.Id) is null)",
+"&& (await crdt.GetSense(sense.Id) is null || §))"
 ],
 "91014": [
 "MergeSync.cs",
