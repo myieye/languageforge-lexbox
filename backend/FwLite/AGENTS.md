@@ -325,6 +325,8 @@ if (entity?.DeletedAt is not null) return;
 
 An entry or sense that was merged into another one is deleted, with `Merged` saying where it went and what the merge moved. Only `Merge:Entry`, `Merge:Sense` and `UndoMerge:` are stored. All else is emitted (`LcmCrdt/Changes/Dynamic/`), so it is worked out again when an older commit arrives.
 
+- **A merge and its undo say what their author knew.** `Merge:` stores `Included`: what was merged into the entry, and into the senses it combines, at that moment (`CrdtMergeApi` reads it from `MergedHere`). If something else was merged into it, the merge does nothing: the texts chosen there have what the author's lack. `UndoMerge:` stores `IntoId`, and does nothing when the entry or sense is merged into something else by then. Write neither change without them.
+
 - **A change that names an entry or sense** resolves the id with `context.FollowMerges(id, new MovedByMerge(EntityId))` first, so that what someone adds offline goes to the remaining one, and comes back with an undo.
 - **A new kind of object that points at one** needs a line in `MergeChange.MoveContents`, `FollowMergesChange` and `ReturnFromMergeChange`. Without it, the merge deletes the object with the merged entry.
 - **What is stored inside an entry or sense** (pictures, domains, publications, complex form types) is passed on by `MergeReactions`, also when it changes later. `FromMerged` tells what the remaining one only has through merges. A change that adds such an item removes it from there, because from then on somebody gave it, and an undo leaves it.

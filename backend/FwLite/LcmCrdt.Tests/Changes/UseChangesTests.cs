@@ -174,9 +174,9 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         yield return new ChangeWithDependencies(mergeSense, [createSourceSense, createTargetSense]);
         var mergeEntry = new MergeChange<Entry>(source.Id, target.Id);
         yield return new ChangeWithDependencies(mergeEntry, [mergeSense]);
-        var undoMergeEntry = new UndoMergeChange<Entry>(source.Id);
+        var undoMergeEntry = new UndoMergeChange<Entry>(source.Id, target.Id);
         yield return new ChangeWithDependencies(undoMergeEntry, [mergeEntry]);
-        yield return new ChangeWithDependencies(new UndoMergeChange<Sense>(sourceSense.Id), [undoMergeEntry]);
+        yield return new ChangeWithDependencies(new UndoMergeChange<Sense>(sourceSense.Id, targetSense.Id), [undoMergeEntry]);
     }
 
     private static IEnumerable<ChangeWithDependencies> GetAllChanges()

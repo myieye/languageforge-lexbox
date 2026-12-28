@@ -76,10 +76,12 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         // A sync from before links followed their sense recreated them: it added this link, and then deleted the one that has
         // followed by now from another entry. So this one has to be the one that stays. An author who names that same entry
         // didn't know about the move, and theirs is a duplicate like any other
-        if (sameLinks.Any(c => c.FollowedSenseFrom is null || c.FollowedSenseFrom == ComponentEntryId)
-            || await WouldCreateLoop(component, useOldRules, context))
+        var isRepeated = sameLinks.Any(c => c.FollowedSenseFrom is null || c.FollowedSenseFrom == ComponentEntryId);
+        if (isRepeated || await WouldCreateLoop(component, useOldRules, context))
         {
             component.DeletedAt = commit.DateTime;
+            // One of the two can be here because of a merge. When that is undone, this one is needed
+            component.DroppedByMerge = isRepeated;
             return component;
         }
         foreach (var replaced in sameLinks) context.Emit(new DeleteChange<ComplexFormComponent>(replaced.Id));

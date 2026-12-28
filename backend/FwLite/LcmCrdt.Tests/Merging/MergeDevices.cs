@@ -97,7 +97,11 @@ public class MergeDevices : IAsyncLifetime
                 await db.ExampleSentences.AsNoTracking().ToArrayAsync(),
                 await db.ComplexFormComponents.AsNoTracking().ToArrayAsync(),
                 await db.Variants.ToLinqToDB().ToArrayAsyncLinqToDB(),
-                await db.CommentThreads.AsNoTracking().ToArrayAsync());
+                await db.CommentThreads.AsNoTracking().ToArrayAsync()) 
+            {
+                // Only read when a merge is written, away from the test's own thread
+                MergedHere = id => Task.Run(() => Latest(id)).GetAwaiter().GetResult() is IMergeable { MergedHere: { } here } ? here : []
+            };
         }
     }
 }
@@ -111,6 +115,9 @@ public record Words(
     Variant[] Variants,
     CommentThread[] Threads)
 {
+    /// <summary>What is merged into an entry or sense, as the device knows it. Not in the tables</summary>
+    public Func<Guid, Guid[]> MergedHere { get; init; } = _ => [];
+
     /// <summary>
     /// For example <c>A#t(a1:e+p) B() B>A B~a1</c>: word A has comment t and meaning a1 with an example and a picture,
     /// B is a complex form of A and a variant of a1. Publications, complex form types and semantic domains look like <c>[a word's] a1[a meaning's]</c>

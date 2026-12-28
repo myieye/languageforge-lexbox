@@ -61,7 +61,8 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
 
     /// <summary>
     /// CRDT projects only: a merge deleted this link, because it would have linked an entry to itself or repeated another link.
-    /// It still has the ends it had, so that undoing the merge can bring it back.
+    /// It still has the ends it had, so that undoing the merge can bring it back. Also set on a link that repeated another one
+    /// when it was added, because that one may only be there through a merge.
     /// </summary>
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     internal bool DroppedByMerge { get; set; }

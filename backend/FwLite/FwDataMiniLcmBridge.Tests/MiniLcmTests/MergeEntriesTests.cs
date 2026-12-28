@@ -71,6 +71,43 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         Allomorphs(Lex(Target)).Should().Equal("target");
     }
 
+    /// <summary>
+    /// An allomorph of the entry that goes can be spelled like the headword that stays in the first writing system only.
+    /// The headword gets the texts that were chosen for it, so what the allomorph has beyond them has to stay somewhere.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("cible")]
+    [InlineData("but")]
+    public async Task AnAllomorphSpelledLikeTheHeadword_KeepsItsOtherSpelling(string? headwordInFrench)
+    {
+        await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "fr", Name = "French", Abbreviation = "fr", Font = "Arial" });
+        var french = FwDataApi.GetWritingSystemHandle("fr", WritingSystemType.Vernacular);
+        if (headwordInFrench is not null)
+        {
+            await Api.UpdateEntry(Target.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["fr"], headwordInFrench));
+            await Reload();
+        }
+        FwDataApi.Do(() =>
+        {
+            var allomorph = Create<IMoStemAllomorphFactory>().Create();
+            Lex(Source).AlternateFormsOS.Add(allomorph);
+            allomorph.Form.SetVernacularDefaultWritingSystem("target");
+            allomorph.Form.set_String(french, TsStringUtils.MakeString("cible", french));
+            allomorph.MorphTypeRA = Lex(Target).LexemeFormOA.MorphTypeRA;
+        });
+
+        await Merge();
+
+        var target = Lex(Target);
+        IMoForm[] forms = [target.LexemeFormOA, .. target.AlternateFormsOS];
+        forms.Select(f => f.Form.get_String(french).Text).Should().Contain("cible");
+        FormOf(target).Should().Be("target");
+        target.LexemeFormOA.Form.get_String(french).Text.Should().Be(headwordInFrench);
+        // Only one that says nothing else is the headword again
+        forms.Count(f => f.Form.VernacularDefaultWritingSystem.Text == "target").Should().Be(headwordInFrench == "cible" ? 1 : 2);
+    }
+
     /// <summary>It can have text in another language only. FLEx fills that form then, and a replay of a real project showed that we made another one</summary>
     [Fact]
     public async Task ATargetWithoutAHeadword_KeepsItsFormObject()
