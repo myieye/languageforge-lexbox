@@ -91,17 +91,22 @@ public class LcmMediaService(
             }
             catch
             {
-                // Did the download fail because we're offline or logged out? Return an explicit result
-                // so that the frontend can display some appropriate UI. If we're online and yet the download
-                // failed, then that's a real error that should be rethrown.
-                switch (await httpClientProvider.ConnectionStatus())
+                // another device may have sent the file in the meantime
+                localResource = await resourceService.GetLocalResource(fileId);
+                if (localResource is null)
                 {
-                    case ConnectionStatus.Offline:
-                        return new ReadFileResponse(ReadFileResult.Offline);
-                    case ConnectionStatus.NotLoggedIn:
-                        return new ReadFileResponse(ReadFileResult.NotLoggedIn);
-                    default:
-                        throw;
+                    // Did the download fail because we're offline or logged out? Return an explicit result
+                    // so that the frontend can display some appropriate UI. If we're online and yet the download
+                    // failed, then that's a real error that should be rethrown.
+                    switch (await httpClientProvider.ConnectionStatus())
+                    {
+                        case ConnectionStatus.Offline:
+                            return new ReadFileResponse(ReadFileResult.Offline);
+                        case ConnectionStatus.NotLoggedIn:
+                            return new ReadFileResponse(ReadFileResult.NotLoggedIn);
+                        default:
+                            throw;
+                    }
                 }
             }
         }
@@ -280,17 +285,27 @@ public class LcmMediaService(
     /// What local sync needs to know about this project's media, from one snapshot.
     /// </summary>
     /// <returns>Cached: resources whose files this device has, to offer to another device.
-    /// NotCached: resources the project uses whose files this device doesn't have yet.</returns>
-    public async Task<(HarmonyResource<LcmFileMetadata>[] Cached, Guid[] NotCached)> MediaForLocalSync()
+    /// Wanted: resources the project uses whose files this device doesn't have, or only a damaged one.</returns>
+    public async Task<(HarmonyResource<LcmFileMetadata>[] Cached, HarmonyResource<LcmFileMetadata>[] Wanted)> MediaForLocalSync()
     {
         // AllResources is a full outer join of live resources and local copies: a local copy with no resource is a
         // deleted picture's leftover file (the deletion came in by sync), which mustn't travel to other devices.
         var all = await resourceService.AllResources();
         var pendingUpload = (await resourceService.ListResourcesPendingUpload()).Select(r => r.Id).ToHashSet();
-        HarmonyResource<LcmFileMetadata>[] cached = [.. all.Where(r => r.Local && (r.Remote || pendingUpload.Contains(r.Id)) && File.Exists(r.LocalPath))];
-        Guid[] notCached = [.. all.Where(r => !r.Local).Select(r => r.Id)];
-        return (cached, notCached);
+        var inUse = all.Where(r => !r.Local || r.Remote || pendingUpload.Contains(r.Id)).ToArray();
+        return ([.. inUse.Where(r => r.Local && File.Exists(r.LocalPath))], [.. inUse.Where(r => !HasUsableFile(r))]);
     }
+
+    /// <summary>The same as <see cref="MediaForLocalSync"/>, for one resource; null when the project doesn't use it.</summary>
+    public async Task<HarmonyResource<LcmFileMetadata>?> ResourceForLocalSync(Guid resourceId)
+    {
+        var resource = await resourceService.GetResource(resourceId);
+        if (resource is null or { Local: false } or { Remote: true }) return resource;
+        return (await resourceService.ListResourcesPendingUpload()).Any(r => r.Id == resourceId) ? resource : null;
+    }
+
+    public static bool HasUsableFile(HarmonyResource<LcmFileMetadata> resource) =>
+        resource.Local && new FileInfo(resource.LocalPath) is { Exists: true } file && CanHaveLength(resource, file.Length);
 
     /// <summary>
     /// Whether a file of this length can be the resource's file, or must be damaged. Until the file is on Lexbox, every
@@ -317,12 +332,12 @@ public class LcmMediaService(
     /// This makes no commit and leaves the resource's upload state alone: a picture still waiting to upload to
     /// Lexbox stays pending, so it uploads from whichever device reaches Lexbox first.
     /// </summary>
-    /// <returns>false if the resource is unknown or already cached here</returns>
+    /// <returns>false if the resource is unknown or this device already has its file; a damaged one is replaced</returns>
     /// <exception cref="InvalidDataException">the received file is damaged; nothing is stored, so it can be sent again</exception>
     public async Task<bool> AddLocalCopy(Guid resourceId, Stream content, string fileName)
     {
-        var resource = await resourceService.GetResource(resourceId);
-        if (resource is null || resource.Local) return false;
+        var resource = await ResourceForLocalSync(resourceId);
+        if (resource is null || HasUsableFile(resource)) return false;
 
         var projectResourceCachePath = ProjectResourceCachePath;
         Directory.CreateDirectory(projectResourceCachePath);
@@ -341,6 +356,11 @@ public class LcmMediaService(
             {
                 logger.LogInformation("Resource {ResourceId} has {Length} bytes instead of {RecordedLength}, probably replaced in FieldWorks",
                     resourceId, length, recordedLength);
+            }
+            if (resource.Local && File.Exists(resource.LocalPath))
+            {
+                File.Move(tempPath, resource.LocalPath, overwrite: true);
+                return true;
             }
             localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name));
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);
