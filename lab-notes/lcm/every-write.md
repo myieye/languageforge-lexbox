@@ -26,24 +26,30 @@ Branch `claude/same-edit-every-write`, cut from `claude/lab-lcm-three-together`.
 
 ## New differences
 
-1. **A variant without a type.** FLEx makes it "Unspecified Variant": `MakeVariantOf` for a new one, and `LexEntryChangeHandler.Fixup` for one that lost its last type, when the user goes to another word. FW Lite leaves it without. Matters little: the dictionary settings have a row of their own for "no type". But FLEx changes the word when somebody only looks at it, and that comes back with a sync. **A fault, to do.** Size S, danger low, new edits only. Fix: a wrapper for people's edits like `MiniLcmApiComplexFormDefaultsWrapper`, never in the sync. Base: `claude/variants-dynamic`.
-2. **A complex form that loses its last type but keeps components.** The same `Fixup` makes it "Unspecified Complex Form". #290 decided otherwise: its test `SecondComponent_DoesNotReAddARemovedType` lets a removed type stay away. By the principle that is a fault too; decide it together with 1. Size S. If changed, #290 is the place.
+1. **A variant without a type. Fixed** in #295 (claude/untyped-variant-like-flex, on `claude/variants-dynamic`), a small wrapper for people's edits.
+2. **A complex form that loses its last type but keeps components. Fixed** in #290, in its wrapper. In both, the first real type replaces "Unspecified": different from FLEx on purpose, which keeps both unless the user takes the old one off.
 3. **The main entry of a variant is deleted.** FLEx keeps an empty link with its type and comment. FW Lite deletes the link. **Different on purpose:** FW Lite can't show a variant of nothing. The type and comment are lost with it.
 
-1 to 3 are strict known failures in `FlexJudgeKnownFailures`, for both ways.
+4. **The first lexeme form of a word that has none.** FLEx's edit screen makes the word a root (`SetMorphTypeToRoot`), FW Lite a stem, which is what a new word gets in both. **Different on purpose**, very rare.
+
+3 and 4 are strict known failures in `FlexJudgeKnownFailures`, for both ways.
 
 By reading FLEx only, not in a test: changing a word to Phrase adds an empty complex form reference. Still left out on purpose (see the triage). FLEx asks whether to change the homograph writing system when another one becomes the first vernacular one; FW Lite never changes it, which equals the answer no.
+
+## Added on December 28
+
+`SameTextAndFileEditTests`: a saved picture and recording (FieldWorks project only, FwHeadless stores the files of a synced one), the same picture saved twice, a picture that gets another file, a first lexeme form, and edits around formatting. The same as FLEx except 4. `SaveFile` is off the list of writes without a comparison.
 
 ## Not compared yet
 
 Most useful first.
 
-- **SaveFile:** where a new picture or sound file goes, its name, and a second file with the same name. The comparison of a new picture uses a file that is already there.
-- **UpdatePicture with another file**, and what happens to the old file. Footprint checks only which file it points to.
-- **A first lexeme form** for a word that has none, and text typed with markers ("-ing"), which FLEx strips in some dialogs.
+- **Two different files of one name:** FLEx asks whether to overwrite the first, FW Lite gives the second a free name. On purpose, not in a test here.
+- **Another file for a picture that shares its file with others:** FLEx changes all of them, FW Lite only the edited one. On purpose, by reading only.
+- **Typed markers** ("-ness") are read only by the dialog for a new word, in both. Measured once, not kept as a test: 9,324 texts of up to 5 of the characters `a-=~*` and space through liblcm's `MorphServices` and FW Lite's `morph-type-markers.ts`. The same type and form, except "a- -b", which FW Lite makes a circumfix (on purpose) and spaces beside a marker ("- a"), which FW Lite removes and liblcm's `EnsureNoMarkers` keeps. In the edit screen markers stay in the text, in both.
 - **MergeEntries with combined senses** and with chosen texts.
-- **Audio writing systems**, one that is in both lists (2770), a hidden one that is shown again, and one moved to the first place. Font, name and sorting rules of an existing one.
-- **Formatting** beyond one named style: several writing systems in one text, links, line breaks. Footprint has some of it for the sync, not compared with FLEx.
+- **Writing systems:** one that is in both lists (2770), a hidden one that is shown again, and one moved to the first place. Font, name and sorting rules of an existing one. Audio is only compared for a saved recording.
+- **Formatting:** colours, bold, links, a second writing system, line breaks and tabs are compared when the text around them is edited. Not compared: formatting that FW Lite itself adds, except a named style.
 - **An edit of an empty text against a missing one:** both are treated as equal, because liblcm reads them as equal. FW Lite's validation refuses empty texts.
 - **List items below others:** creating isn't possible in FW Lite; renaming one, and deleting one with others below it (different on purpose), aren't in these tests.
 - **Senses:** moving a subsense, deleting one with subsenses. `compare-moves` has the moves.
