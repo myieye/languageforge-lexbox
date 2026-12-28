@@ -334,6 +334,31 @@ public class WhatFieldWorksLacksTests : IAsyncLifetime
         (await Pending()).Should().Be(preserveFieldWorksCommits ? 1 : after);
     }
 
+    /// <summary>What it imported so far mustn't make up for them. The count was 1 minus the imported commits.</summary>
+    [Fact]
+    public async Task EditsArePendingWhenTheFirstMergeWasStopped()
+    {
+        await Edit(Alice);
+        _h.OnMerge = async api =>
+        {
+            await Create(api, "one", "two");
+            throw new OperationCanceledException("stopped");
+        };
+        await FluentActions.Awaiting(() => _h.RunAsync(new SyncResult(2, 0), snapshotExists: false)).Should().ThrowAsync<OperationCanceledException>();
+
+        (await Pending()).Should().Be(1);
+    }
+
+    /// <summary>The first step of restoring a project. Nobody knows what FieldWorks has until the second, which regenerates the snapshot.</summary>
+    [Fact]
+    public async Task EditsArePendingWhenOnlyTheCommitsAreRestored()
+    {
+        await Edit(Alice);
+        (await _h.RunAsync(new SyncResult(0, 0), onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+
+        (await Pending()).Should().BePositive();
+    }
+
     [Fact]
     public async Task TheRecordGoesWithTheProject()
     {

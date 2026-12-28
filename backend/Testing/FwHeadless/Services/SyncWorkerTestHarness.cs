@@ -318,7 +318,11 @@ internal sealed class SyncWorkerTestHarness : IDisposable
                 _didCrdtSyncOrImport = true;
                 Steps.Add(Import);
             })
-            .ReturnsAsync(syncResult);
+            .Returns(async (IMiniLcmApi crdtApi, FwDataMiniLcmApi _, bool _) =>
+            {
+                if (OnMerge is not null) await OnMerge(crdtApi);
+                return syncResult;
+            });
 
         services.AddSingleton(syncService.Object);
 
