@@ -125,11 +125,11 @@ public class MiniLcmRepository(
 
     public async Task<ComplexFormComponent?> FindComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        return await AsyncExtensions.SingleOrDefaultAsync(ComplexFormComponents,
-            c =>
-            c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId
-            && c.ComponentEntryId == complexFormComponent.ComponentEntryId
-            && c.ComponentSenseId == complexFormComponent.ComponentSenseId);
+        var components = ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId);
+        // A sense is enough to find the link: the caller can still have it under the entry the sense was in before
+        return complexFormComponent.ComponentSenseId is { } senseId
+            ? await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == senseId)
+            : await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == null && c.ComponentEntryId == complexFormComponent.ComponentEntryId);
     }
 
     public async Task<ComplexFormComponent> FindComplexFormComponent(Guid objectId)
@@ -320,6 +320,11 @@ public class MiniLcmRepository(
             entry.Components = [..components[entry.Id]];
             entry.ComplexForms = [..complexForms[entry.Id]];
         }
+    }
+
+    public async Task<Guid?> GetSenseEntryId(Guid senseId)
+    {
+        return await AsyncExtensions.SingleOrDefaultAsync(Senses.Where(s => s.Id == senseId).Select(s => (Guid?)s.EntryId));
     }
 
     public async Task<Sense?> GetSense(Guid senseId)

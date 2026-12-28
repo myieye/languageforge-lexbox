@@ -48,6 +48,12 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>
+    /// Links authored before this version keep the rules they were added with. It has to be the number of the version
+    /// that these rules are released in, and changes with it if the versions are renumbered.
+    /// </summary>
+    public const int LinksModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -242,6 +248,8 @@ public static class LcmCrdtKernel
     public static void ConfigureCrdt(HarmonyConfig config, bool addRemoteResourceEntity = true)
     {
         config.EnableProjectedTables = true;
+        // Foreign keys between projected tables must be NoAction. Harmony removes references itself (RemoveReference),
+        // and a database cascade also takes rows that the same batch moves to another parent.
         config.ObjectTypeListBuilder
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
@@ -250,12 +258,12 @@ public static class LcmCrdtKernel
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
                     .HasForeignKey(c => c.ComplexFormEntryId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasMany(e => e.ComplexForms)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
                     .HasForeignKey(c => c.ComponentEntryId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder
                     .Property(e => e.ComplexFormTypes)
                     .HasColumnType("jsonb")
@@ -274,14 +282,15 @@ public static class LcmCrdtKernel
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasOne<Entry>()
                     .WithMany(e => e.Senses)
-                    .HasForeignKey(sense => sense.EntryId);
+                    .HasForeignKey(sense => sense.EntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasOne<PartOfSpeech>(sense => sense.PartOfSpeech)
                     .WithMany()
                     .HasForeignKey(sense => sense.PartOfSpeechId)
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.Property(s => s.SemanticDomains)
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
@@ -295,7 +304,8 @@ public static class LcmCrdtKernel
             {
                 builder.HasOne<Sense>()
                     .WithMany(s => s.ExampleSentences)
-                    .HasForeignKey(e => e.SenseId);
+                    .HasForeignKey(e => e.SenseId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.Property(s => s.Translations)
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
@@ -362,7 +372,7 @@ public static class LcmCrdtKernel
                 builder.HasMany(t => t.Comments)
                     .WithOne()
                     .HasForeignKey(c => c.CommentThreadId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
             })
             .Add<UserComment>(builder =>
             {
@@ -473,7 +483,8 @@ public static class LcmCrdtKernel
             // Copies of other entities follow their source: the listed changes copy from current state instead of
             // their payload (a new link goes to where its sense is), entries reference what they copy, and CopiedDataReactions refresh stale copies.
             // The reactions and references affect the replay of every change type, so all snapshots are regenerated.
-            .AddMajor(4, "Keep copied data in sync", v => v
+            // Links added from this version on also have other rules for loops, see AddEntryComponentChange.
+            .AddMajor(LinksModelVersion, "Keep copied data in sync", v => v
                 .Change<AddSemanticDomainChange>(invalidateFrom: 0)
                 .Change<ReplaceSemanticDomainChange>(invalidateFrom: 0)
                 .Change<SetPartOfSpeechChange>(invalidateFrom: 0)

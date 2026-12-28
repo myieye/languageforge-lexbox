@@ -278,7 +278,7 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
     }
 
     [Fact]
-    public async Task MovingASenseIntoTheComplexFormThatUsesItDeletesTheLink()
+    public async Task MovingASenseIntoTheComplexFormThatUsesItAndOutAgainKeepsTheLink()
     {
         var complexForm = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat rack" } } });
         var (oldEntry, sense) = await CreateEntryWithSense();
@@ -286,9 +286,15 @@ public class CopiedDataTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         await fixture.Api.MoveSense(complexForm.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
 
-        // a complex form can't use one of its own senses, which is what creating this link would throw for
-        (await fixture.Api.GetEntry(complexForm.Id))!.Components.Should().BeEmpty();
-        (await fixture.DataModel.GetLatest<ComplexFormComponent>(link.Id))!.DeletedAt.Should().NotBeNull();
+        // as in FieldWorks, which refuses to add such a link, but keeps it
+        (await fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(complexForm.Id);
+        await fixture.Api.DeleteEntry(oldEntry.Id);
+        var newEntry = await fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "new entry" } } });
+        await fixture.Api.MoveSense(newEntry.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        var actual = (await fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+        (actual.Id, actual.ComponentEntryId).Should().Be((link.Id, newEntry.Id));
+        await AssertSameAfterRegeneration(link.Id);
     }
 
     /// <summary>a full replay derives the same state as the incremental one: dynamic changes are replayed, not stored</summary>
