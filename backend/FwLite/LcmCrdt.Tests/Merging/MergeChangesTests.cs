@@ -204,6 +204,31 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await ResultingTexts()).Should().Be("A'A'(a1'a1') B'B'(b1'Ben') C'C'() D'D'()");
     }
 
+    /// <summary>Both combine a1 and a2 with b1. Neither says that the other one of the two was there already, but nothing is hidden</summary>
+    [Fact]
+    public async Task TheTextsOfTwoMergesOfTheSameWords_ThatCombineTwoMeaningsWithOne()
+    {
+        await devices.Server.Commit(devices.Now(), Sense("a2", "A"));
+        await devices.SyncAll();
+        _words = await devices.Server.Words();
+        (string, string)[] combine = [("a1", "b1"), ("a2", "b1")];
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", combine, Gloss("b1", "Ann")));
+        await devices.Ben.Commit(devices.Now(), Merge("A", "B", combine, Gloss("b1", "Ben")));
+        (await ResultingTexts()).Should().Be("B'B'(b1'Ben') C'C'() D'D'()");
+    }
+
+    /// <summary>Ann merged A and then C into B. Ben only merges A, later and without knowing of either, so his texts lack those of C</summary>
+    [Fact]
+    public async Task TheTextsOfTheSameMerge_DontHideThoseOfAnotherOne()
+    {
+        var bensMerge = Merge("A", "B", [("a1", "b1")], Headword("B", "Ben"), Gloss("b1", "Ben"));
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [("a1", "b1")], Headword("B", "B; A"), Gloss("b1", "b1; a1")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("C", "B", [], Headword("B", "B; A; C")));
+        await devices.Ben.Commit(devices.Now(), bensMerge);
+        (await ResultingTexts()).Should().Be("B'B; A; C'(b1'Ben') D'D'()");
+    }
+
     /// <summary>
     /// Ann joins A to B, and Ben joins C. The later text would hide the other one, so what it belongs to isn't merged, and can be again:
     /// the word when both chose a text for B, or only the meaning. Without a chosen text, nothing is hidden
@@ -498,6 +523,14 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [Fact]
     public Task TheWordWithARemainingMeaningIsDeleted_BySomebodyWhoDoesntKnowThatItHasAnotherOne() => Both(() => [new MergeChange<Sense>(Id("a1"), Id("b1"))], () => [new DeleteChange<Entry>(Id("B"))],
         Before.Replace(" B(b1:eb+pb)", ""));
+
+    [Fact]
+    public async Task TheWordWithARemainingMeaningIsDeleted_BySomebodyWhoKnowsThatItHasAnotherOne()
+    {
+        await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("a1"), Id("b1")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Delete<Entry>(devices.Ann, Id("B")));
+        (await Result()).Should().Be("A#t() C() D() C>A");
+    }
 
     /// <summary>What Ben knows goes with the word. D and d1 don't: he hasn't seen that they were merged too</summary>
     [Theory]
