@@ -99,4 +99,22 @@ public class ComplexFormComponentTests : ComplexFormComponentTestsBase
         entry.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(typeId);
         entry.MorphType.Should().Be(MorphTypeKind.Stem);
     }
+
+    /// <summary>A known limit: someone has to remove the unspecified type. In FLEx both would stay as well, each on a reference of its own.</summary>
+    [Fact]
+    public async Task OnePersonAddsTheFirstComponentAndAnotherATypeOffline_BothTypesStay()
+    {
+        var unspecified = await Api.CreateComplexFormType(new()
+        {
+            Id = MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId, Name = new() { { "en", "Unspecified Complex Form" } }
+        });
+        var compound = await Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "compound" } } });
+        var word = await Api.CreateEntry(new() { LexemeForm = { { "en", "word" } } });
+        var component = await Api.CreateEntry(new() { LexemeForm = { { "en", "component" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(word, component));
+
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new AddComplexFormTypeChange(word.Id, compound));
+
+        (await Api.GetEntry(word.Id))!.ComplexFormTypes.Select(t => t.Id).Should().BeEquivalentTo([unspecified.Id, compound.Id]);
+    }
 }
