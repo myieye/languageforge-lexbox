@@ -8,6 +8,7 @@ using MiniLcm.Validators;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
+using SystemTextJsonPatch;
 using Xunit.Abstractions;
 
 namespace LcmCrdt.Tests.Merging;
@@ -26,6 +27,23 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
     [InlineData(11)]
     [InlineData(13)]
     public async Task NothingIsLost(int seed) => (await Run(seed, Histories, MergeWriter.Merge)).Should().BeEmpty();
+
+    //LAB2
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LabTexts(bool inside)
+    {
+        var bad = 0;
+        foreach (var seed in Enumerable.Range(200, 10))
+        {
+            var p = await Run(seed, Histories, inside ? MergeWriter.Merge : (w, a, b, c, ch) => [.. MergeWriter.Merge(w, a, b, c), .. ch]);
+            bad += p.Length;
+            File.AppendAllLines(Path.Combine(Path.GetTempPath(), "merge-texts.txt"), p.Select(x => $"{inside} {seed} {x}"));
+        }
+        File.AppendAllText(Path.Combine(Path.GetTempPath(), "merge-texts.txt"), $"TOTAL inside={inside} {bad} of {10 * Histories}\n");
+    }
+    //LAB2
 
     /// <summary>So the check can see a loss</summary>
     [Fact]
@@ -46,7 +64,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
     public async Task WithUndoAndDeletes_NothingElseIsLost(int seed) =>
         (await Run(seed, Histories, MergeWriter.Merge, withUndo: true, withDeletes: true)).Should().BeEmpty();
 
-    private delegate IChange[] MergeChanges(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine);
+    private delegate IChange[] MergeChanges(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine, params IChange[] chosen);
 
     /// <returns>a line for each history that lost something</returns>
     private async Task<string[]> Run(int seed, int histories, MergeChanges merge, bool withUndo = false, bool withDeletes = false)
@@ -69,6 +87,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         List<string> problems = [];
         foreach (var history in all)
         {
+            if (!withUndo && await history.FindForeignTexts() is { Length: > 0 } foreign) problems.Add($"{string.Join(", ", foreign)} after {string.Join("; ", history.Log)}");
             if (await history.FindLost() is { Length: > 0 } lost) problems.Add(string.Join(", ", lost) + " after " + string.Join("; ", history.Log));
         }
         output.WriteLine($"{problems.Count} of {histories} histories lost something");
@@ -102,6 +121,42 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             var id = Guid.NewGuid();
             Names[id] = name + Names.Count;
             return id;
+        }
+
+        private CreateSenseChange CreateSense(double order, Guid entryId)
+        {
+            var id = New("s");
+            return new(new Sense { Id = id, Order = order, Gloss = { { "en", Names[id] } } }, entryId);
+        }
+
+        /// <summary>The headwords and glosses of all that becomes one, one after the other</summary>
+        private static IChange[] JoinTexts(Words words, Guid source, Guid target, Dictionary<Guid, Guid> combine)
+        {
+            var headwords = words.Entries.ToDictionary(e => e.Id, e => e.LexemeForm["en"]);
+            var glosses = words.Senses.ToDictionary(s => s.Id, s => s.Gloss["en"]);
+            return
+            [
+                new JsonPatchChange<Entry>(target, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], $"{headwords[target]}; {headwords[source]}")),
+                .. combine.GroupBy(c => c.Value, c => glosses[c.Key]).Select(sources => new JsonPatchChange<Sense>(sources.Key,
+                    new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], string.Join("; ", [glosses[sources.Key], .. sources]))))
+            ];
+        }
+
+        /// <summary>Texts of something else that isn't merged into it. After an undo, those that somebody has edited since stay</summary>
+        public async Task<string[]> FindForeignTexts()
+        {
+            var words = Mine(await devices.Ann.Words());
+            List<string> found = [];
+            foreach (var (id, text) in words.Entries.Select(e => (e.Id, e.LexemeForm["en"])).Concat(words.Senses.Select(s => (s.Id, s.Gloss["en"]))))
+            {
+                foreach (var part in text.Split("; ").Distinct())
+                {
+                    var from = Names.Single(n => n.Value == part).Key;
+                    while (from != id && await devices.Ann.Latest(from) is IMergeable { DeletedAt: not null, Merged.IntoId: var into }) from = into;
+                    if (from != id) found.Add($"{Names[id]} has {part}");
+                }
+            }
+            return [.. found];
         }
 
         /// <summary>Like a hybrid clock: what the device's own clock says, but after everything it has seen</summary>
@@ -140,7 +195,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             await Commit(devices.Server,
             [
                 .. _entries.Select(id => new CreateEntryChange(new Entry { Id = id, LexemeForm = { { "en", Names[id] } } })),
-                .. _entries.Select(id => new CreateSenseChange(new Sense { Id = New("s"), Order = 1 }, id))
+                .. _entries.Select(id => CreateSense(1, id))
             ]);
             await Sync(devices.Ann, devices.Ben);
             foreach (var _ in Enumerable.Range(0, Steps))
@@ -166,14 +221,14 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 case 0 or 1 or 2 when a != b:
                     var targets = senses.Where(s => s.EntryId == b).Select(s => s.Id).ToArray();
                     var combine = senses.Where(s => s.EntryId == a && targets.Length > 0 && random.Next(2) == 0).ToDictionary(s => s.Id, _ => Pick(targets));
-                    var changes = merge(words, a, b, combine);
+                    var changes = merge(words, a, b, combine, JoinTexts(words, a, b, combine));
                     await Commit(device, changes);
                     _merged.Add(a);
                     _owned.UnionWith([(b, a), .. combine.Select(c => (c.Value, c.Key))]);
                     Did($"merges {Names[a]} into {Names[b]} [{string.Join(", ", combine.Select(c => $"{Names[c.Key]} into {Names[c.Value]}"))}]");
                     break;
                 case 3:
-                    await Commit(device, new CreateSenseChange(new Sense { Id = New("s"), Order = 2 }, a));
+                    await Commit(device, CreateSense(2, a));
                     Did($"adds {Names.Last().Value} to {Names[a]}");
                     break;
                 case 4 when senses.Length > 0:

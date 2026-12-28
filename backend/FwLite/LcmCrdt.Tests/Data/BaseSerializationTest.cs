@@ -7,7 +7,9 @@ using LcmCrdt.Changes;
 using MiniLcm.Models;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Soenneker.Utils.AutoBogus;
+using SIL.Harmony.Changes;
 using Soenneker.Utils.AutoBogus.Config;
+using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests.Data;
 
@@ -43,6 +45,12 @@ public abstract class BaseSerializationTest
                     sense.ExampleSentences = [];
                 }
             }, true),
+            // Those of a merge and its undo. The faker can't make an interface
+            new SimpleOverride<IChange[]>(context => context.Instance = new IChange[]
+            {
+                new JsonPatchChange<Sense>(Guid.NewGuid(), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], "edit")),
+                new SetPartOfSpeechChange(Guid.NewGuid(), null)
+            }),
             new SimpleOverride<CreateExampleSentenceChange>(context =>
             {
                 if (context.Instance is CreateExampleSentenceChange exampleSentenceChange)

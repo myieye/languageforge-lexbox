@@ -25,11 +25,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             if (senses.All(s => s.Id != id)) throw NotFoundException.ForType<Sense>(id);
         }
 
-        await harmonyChangeWriter.AddCommit([
-            EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)),
-                await MergedInto([source.Id, .. combinedSenses?.Keys ?? []])),
-            .. EntryMerge.ChosenValues(source, target, result, combinedSenses)
-        ]);
+        await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)),
+            await MergedInto([source.Id, .. combinedSenses?.Keys ?? []]), EntryMerge.ChosenValues(source, target, result, combinedSenses)));
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 

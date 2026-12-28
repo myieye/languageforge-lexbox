@@ -49,7 +49,24 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     private IChange Component(string from, string to) => new AddEntryComponentChange(Id($"{from}>{to}"), 1, Id(from), Id(to));
     private IChange Thread(string name, string subject, SubjectType type) => new CreateCommentThreadChange(new CommentThread { Id = Id(name), SubjectId = Id(subject), SubjectType = type });
     private IChange[] Merge(string source, string target, params (string From, string Into)[] combine) =>
-        MergeWriter.Merge(_words, Id(source), Id(target), combine.ToDictionary(c => Id(c.From), c => Id(c.Into)));
+        Merge(source, target, combine, []);
+    private IChange[] Merge(string source, string target, (string From, string Into)[] combine, params IChange[] edits) =>
+        MergeWriter.Merge(_words, Id(source), Id(target), combine.ToDictionary(c => Id(c.From), c => Id(c.Into)), edits);
+    private IChange Gloss(string sense, string text) => new JsonPatchChange<Sense>(Id(sense), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], text));
+    private IChange Headword(string entry, string text) => new JsonPatchChange<Entry>(Id(entry), new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], text));
+
+    private static async Task<string> Texts(MergeDevices.Device device, IReadOnlyDictionary<Guid, string> names)
+    {
+        var words = await device.Words();
+        return string.Join(' ', words.Entries.Where(e => names.ContainsKey(e.Id)).OrderBy(e => names[e.Id], StringComparer.Ordinal).Select(e =>
+            $"{names[e.Id]}'{e.LexemeForm["en"]}'({string.Join(' ', words.Senses.Where(s => s.EntryId == e.Id).OrderBy(s => names[s.Id], StringComparer.Ordinal).Select(s => $"{names[s.Id]}'{s.Gloss["en"]}'"))})"));
+    }
+
+    private async Task<string> ResultingTexts()
+    {
+        await devices.SyncAll();
+        return await devices.ShouldAgree(device => Texts(device, _names));
+    }
 
     /// <summary>Both write before they know of the other. In every order of their clocks and of their syncs.</summary>
     private async Task Both(Func<IChange[]> ann, Func<IChange[]> ben, string whenAnnIsFirst, string whenBenIsFirst)
@@ -133,13 +150,71 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Server.Commit(devices.Now(), Sense("c1", "C"), new MoveSenseToEntryChange(Id("a1"), Id(onlyTheMeanings ? "B" : "A"), 3));
         await devices.SyncAll();
         _words = await devices.Server.Words();
-        await devices.Ann.Commit(devices.Now(), [.. onlyTheMeanings ? [new MergeChange<Sense>(Id("a1"), Id("b1"))] : Merge("A", "B", ("a1", "b1")), Gloss("b1", "b1; a1")]);
-        await devices.Ben.Commit(devices.Now(), [.. Merge("B", "C", ("b1", "c1")), Gloss("c1", "c1; b1")]);
+        await devices.Ann.Commit(devices.Now(), onlyTheMeanings
+            ? [new MergeChange<Sense>(Id("a1"), Id("b1"), edits: [Gloss("b1", "b1; a1")])]
+            : Merge("A", "B", [("a1", "b1")], Gloss("b1", "b1; a1")));
+        await devices.Ben.Commit(devices.Now(), Merge("B", "C", [("b1", "c1")], Gloss("c1", "c1; b1")));
 
         (await Result()).Should().StartWith(onlyTheMeanings ? "A#t() C(b1#ta:ea:eb+pa+pb c1) D()" : "B#t(b1#ta:ea:eb+pa+pb) C(c1) D()");
         (await devices.Ben.Words()).Senses.Select(s => s.Gloss["en"]).Should().Contain("b1; a1");
+    }
 
-        IChange Gloss(string sense, string text) => new JsonPatchChange<Sense>(Id(sense), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], text));
+    /// <summary>
+    /// Ann takes the headword of A for B, and joins the glosses. When the two aren't merged after all, B keeps its own texts:
+    /// otherwise they would be gone, or there would be two words A
+    /// </summary>
+    [Theory]
+    [InlineData("deletes A", "B'B'(b1'b1') C'C'() D'D'()")]
+    [InlineData("merges A into C", "B'B'(b1'b1') C'C'(a1'a1') D'D'()")]
+    [InlineData("merges D into A", "A'A'(a1'a1') B'B'(b1'b1') C'C'()")]
+    [InlineData("closes a loop", "A'A'(a1'a1') B'B'(b1'b1') C'C'() D'D'()")]
+    // Only the meanings aren't
+    [InlineData("deletes a1", "B'A'(b1'b1') C'C'() D'D'()")]
+    [InlineData("moves b1", "B'A'() C'C'(b1'b1; a1') D'D'()")]
+    [InlineData("merges a1 into C", "B'A'(b1'b1') C'C'(c1'c1') D'D'()")]
+    public async Task TheChosenTexts_AreOnlyWrittenWhenTheMergeHappens(string before, string expected)
+    {
+        if (before == "merges a1 into C") await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        await devices.Ben.Commit(devices.Now(), before switch
+        {
+            "deletes A" => [new DeleteChange<Entry>(Id("A"))],
+            "deletes a1" => [new DeleteChange<Sense>(Id("a1"))],
+            "moves b1" => [new MoveSenseToEntryChange(Id("b1"), Id("C"), 1)],
+            "merges A into C" => Merge("A", "C"),
+            "merges D into A" => Merge("D", "A"),
+            "merges a1 into C" => [new MergeChange<Sense>(Id("a1"), Id("c1"))],
+            _ => [Component("B", "D"), Component("D", "A")]
+        });
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [("a1", "b1")], Headword("B", "A"), Gloss("b1", "b1; a1")));
+        (await ResultingTexts()).Should().Be(expected);
+    }
+
+    /// <summary>As with any two edits, the later one wins, for each text. The opposite merge does nothing, so its texts aren't there after an undo of the other</summary>
+    [Fact]
+    public async Task TheTextsOfTwoMergesOfTheSameWords()
+    {
+        var (first, second, third) = (devices.Now(), devices.Now(), devices.Now());
+        await devices.Ann.Commit(first, Merge("A", "B", [("a1", "b1")], Headword("B", "Ann"), Gloss("b1", "Ann")));
+        await devices.Ben.Commit(second, Merge("A", "B", [("a1", "b1")], Gloss("b1", "Ben")));
+        await devices.Server.Commit(third, Merge("B", "A", [("b1", "a1")], Headword("A", "Server"), Gloss("a1", "Server")));
+        (await ResultingTexts()).Should().Be("B'Ann'(b1'Ben') C'C'() D'D'()");
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await ResultingTexts()).Should().Be("A'A'(a1'a1') B'B'(b1'Ben') C'C'() D'D'()");
+    }
+
+    /// <summary>Both undo the merge, and Ann goes on working before Ben's undo arrives, which has nothing to do then</summary>
+    [Fact]
+    public async Task UndoTwice_KeepsWhatWasWrittenAfterTheFirst()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [("a1", "b1")], Headword("B", "A"), Gloss("b1", "b1; a1")));
+        await devices.SyncAll();
+        var bensUndo = await MergeWriter.Undo(devices.Ben, Id("A"));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        await devices.Ann.Commit(devices.Now(), Headword("B", "Ann"), Gloss("b1", "Ann"));
+        await devices.Ben.Commit(devices.Now(), bensUndo);
+        (await ResultingTexts()).Should().Be("A'A'(a1'a1') B'Ann'(b1'Ann') C'C'() D'D'()");
     }
 
     /// <summary>Two people combine a1 with different meanings. Its pictures go with it, not also to the second one.</summary>
@@ -753,8 +828,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [Fact]
     public async Task Undo_AfterTheOtherWordWasDeleted_RevertsWhatWasChosenForAMeaning()
     {
-        await devices.Ann.Commit(devices.Now(), [.. Merge("A", "B"),
-            new JsonPatchChange<Sense>(Id("a1"), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], "chosen"))]);
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [], Gloss("a1", "chosen")));
         await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
         await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) C() D() C>A D~a1");
@@ -769,10 +843,8 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     {
         await devices.Ann.Commit(devices.Now(), Sense("b2", "B"));
         _words = await devices.Ann.Words();
-        await devices.Ann.Commit(devices.Now(), [.. Merge("A", "B", ("b2", "b1")),
-            new JsonPatchChange<Sense>(Id("b1"), chosen is null
-                ? new JsonPatchDocument<Sense>().Remove(s => s.Gloss["en"])
-                : new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], chosen))]);
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [("b2", "b1")],
+            chosen is null ? new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Remove(s => s.Gloss["en"])) : Gloss("b1", chosen)));
         await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1));
         await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
         await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));

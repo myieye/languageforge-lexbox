@@ -12,8 +12,9 @@ public static class EntryMerge
 {
     /// <param name="combinedSenses">senses of the two entries, and the sense each becomes part of</param>
     /// <param name="included">what is merged into the source and into the senses that are combined, see <see cref="MergeChange{T}"/></param>
-    public static MergeChange<Entry> MergeEntries(Guid sourceId, Guid targetId, IEnumerable<KeyValuePair<Guid, Guid>>? combinedSenses = null, Guid[]? included = null) =>
-        new(sourceId, targetId, combinedSenses?.Select(c => new CombinedSense(c.Key, c.Value)).ToArray(), included);
+    /// <param name="edits">see <see cref="ChosenValues"/></param>
+    public static MergeChange<Entry> MergeEntries(Guid sourceId, Guid targetId, IEnumerable<KeyValuePair<Guid, Guid>>? combinedSenses = null, Guid[]? included = null, IEnumerable<IChange>? edits = null) =>
+        new(sourceId, targetId, combinedSenses?.Select(c => new CombinedSense(c.Key, c.Value)).ToArray(), included, edits?.ToArray());
 
     /// <summary>Only what differs from what the user saw, so that somebody else's edit since then stays</summary>
     public static IEnumerable<IChange> ChosenValues(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
