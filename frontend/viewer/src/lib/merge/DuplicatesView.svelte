@@ -86,7 +86,7 @@
   }
 
   const kindLabels: Record<WordMatchKind, string> = $derived({
-    'same-word': pt($t`Same headword`, $t`Same word`, view),
+    'same-word': pt($t`Same headword`, $t`Spelled the same`, view),
     'spelling': $t`Differs only in case or accents`,
     'similar': pt($t`Similar headword and the same gloss`, $t`Similar word with the same meaning`, view),
   });

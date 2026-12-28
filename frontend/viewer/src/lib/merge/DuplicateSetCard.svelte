@@ -55,14 +55,15 @@
     if (set.kind === 'spelling') {
       const folded = differences.filter(([a, b]) => a.folded === b.folded).map(([a, b]) => whatDiffers(a.exact, b.exact));
       const [letterCase, accents] = [folded.some(d => d.letterCase), folded.some(d => d.accents)];
-      result.push(letterCase && accents ? $t`Case and accents differ` : accents ? $t`Accents differ` : $t`Case differs`);
+      result.push(letterCase && accents ? $t`Capital letters and accents differ` : accents ? $t`Accents differ` : $t`Capital letters differ`);
     }
     const others = set.kind === 'similar' ? [] : differences.filter(([a, b]) => set.kind === 'same-word' || a.folded !== b.folded);
     const different = [...new Set(others.map(([{wsId}]) => labels.writingSystem(wsId)))].join(', ');
     if (different) result.push($t`Different in ${different}`);
-    result.push(pairs.some(([a, b]) => sharedGlosses(a, b).length)
-      ? pt($t`Same gloss`, $t`Same meaning`, view)
-      : pt($t`No gloss in common`, $t`No meaning in common`, view));
+    const alike = pairs.filter(([a, b]) => sharedGlosses(a, b).length).length;
+    if (!alike) result.push(pt($t`No gloss in common`, $t`No meaning in common`, view));
+    else if (alike === pairs.length) result.push(pt($t`Same gloss`, $t`Same meaning`, view));
+    else result.push(pt($t`Only some have the same gloss`, $t`Only some have the same meaning`, view));
     if (words.some(word => linkedIds(word).some(id => !!id && set.ids.includes(id)))) result.push($t`Linked to each other`);
     return result;
   });
@@ -104,7 +105,7 @@
             <label class="flex size-11 shrink-0 cursor-pointer items-center justify-center">
               <Checkbox
                 class="size-5"
-                aria-label={$t`Merge ${labels.word(word)}`}
+                aria-label={labels.word(word)}
                 aria-describedby="{uid}-choose"
                 aria-invalid={mustChoose || undefined}
                 bind:checked={() => chosen.has(word.id), checked => choose(word.id, checked)}
@@ -123,7 +124,7 @@
     </div>
     <div class="mt-3 flex flex-wrap gap-2">
       {#if status !== 'different'}
-        <Button class="min-h-11" icon="i-mdi-call-merge" onclick={merge} data-action="merge" aria-label={$t`Merge...: ${name}`}>{$t`Merge...`}</Button>
+        <Button class="min-h-11" icon="i-mdi-call-merge" onclick={merge} data-action="merge" aria-describedby="{uid}-name">{$t`Merge...`}</Button>
         <Button class="min-h-11" variant="outline" onclick={() => ondecide('different', name)} data-action="different" aria-describedby="{uid}-name">
           {isPair ? $t`Not duplicates` : pt($t`All are different entries`, $t`All are different words`, view)}
         </Button>

@@ -1,0 +1,101 @@
+import {flushSync} from 'svelte';
+import {describe, expect, it, vi} from 'vitest';
+import {MorphTypeKind, type IEntry, type IEntryOutline, type IWritingSystem} from '$lib/dotnet-types';
+import type {StoredList} from '$lib/storage/stored-list.svelte';
+import {DuplicatesService} from './duplicates-service.svelte';
+
+const word = (id: string, form: string): IEntryOutline => ({id, lexemeForm: {v: form}, citationForm: {}, morphType: MorphTypeKind.Stem, senses: []});
+
+function setup(...words: IEntryOutline[]) {
+  const stored = new Map(words.map(outline => [outline.id, outline]));
+  const api = {
+    countEntries: vi.fn(() => Promise.resolve(stored.size)),
+    getEntryOutlines: vi.fn((offset: number, count: number) => Promise.resolve([...stored.values()].slice(offset, offset + count))),
+    getEntriesByIds: vi.fn((ids: string[]) => Promise.resolve(ids.flatMap(id => stored.get(id) ?? []) as unknown as IEntry[])),
+  };
+  const decisions = {items: [], loaded: true} as unknown as StoredList;
+  const service = new DuplicatesService(() => api, {
+    vernacularNoAudio: [{wsId: 'v'} as IWritingSystem], analysisNoAudio: [], headword: (entry, wsId) => entry.lexemeForm[wsId] ?? '',
+  }, decisions);
+  const sets = () => service.sets?.map(set => set.ids.join());
+  return {stored, api, service, sets};
+}
+
+describe('the list of possible duplicates', () => {
+  it('reads page by page and tells how far it is', async () => {
+    const {service, api, sets} = setup(...Array.from({length: 4500}, (_, i) => word(`${i}`.padStart(4, '0'), `w${i % 4499}`)));
+    const progress: unknown[] = [];
+    const read = api.getEntryOutlines.getMockImplementation()!;
+    api.getEntryOutlines.mockImplementation((offset, count) => {
+      progress.push(service.progress);
+      return read(offset, count);
+    });
+    await service.open();
+    expect(progress).toEqual([{done: 0, total: 4500}, {done: 2000, total: 4500}, {done: 4000, total: 4500}]);
+    expect(service.progress).toBeUndefined();
+    expect(sets()).toEqual(['0000,4499']);
+  });
+
+  it('reads only what changed when it opens again', async () => {
+    const {service, api, sets, stored} = setup(word('1', 'a'), word('2', 'a'), word('3', 'b'));
+    await service.open();
+    service.close();
+    stored.set('3', word('3', 'a'));
+    service.entriesChanged(['3']);
+    expect(api.getEntriesByIds).not.toHaveBeenCalled();
+    await service.open();
+    expect(sets()).toEqual(['1,2,3']);
+    expect(api.getEntryOutlines).toHaveBeenCalledTimes(1);
+    expect(api.getEntriesByIds.mock.calls).toEqual([[['3']]]);
+  });
+
+  it('notices a change that was never announced when the number of words differs', async () => {
+    const {service, sets, stored} = setup(word('1', 'a'), word('2', 'a'));
+    await service.open();
+    stored.delete('2');
+    await service.open();
+    expect(sets()).toEqual([]);
+  });
+
+  it('knows about a merge that it was not told about yet', async () => {
+    const {service, sets, stored} = setup(word('1', 'a'), word('2', 'a'), word('3', 'a'));
+    await service.open();
+    service.lastOpened = {set: service.sets![0], index: 0};
+    stored.delete('1');
+    // As many words as before
+    stored.set('4', word('4', 'b'));
+    await service.open();
+    expect(sets()).toEqual(['2,3']);
+  });
+
+  it('does not miss a change that arrives while it reads', async () => {
+    const {service, api, sets, stored} = setup(word('1', 'a'), word('2', 'b'));
+    const read = api.getEntryOutlines.getMockImplementation()!;
+    api.getEntryOutlines.mockImplementationOnce(async (offset, count) => {
+      const page = await read(offset, count);
+      stored.set('2', word('2', 'a'));
+      service.entriesChanged(['2']);
+      return page;
+    });
+    await service.open();
+    expect(sets()).toEqual(['1,2']);
+  });
+
+  it('tries again after an error, with nothing forgotten', async () => {
+    const {service, api, sets, stored} = setup(word('1', 'a'), word('2', 'b'));
+    api.getEntryOutlines.mockRejectedValueOnce(new Error('offline'));
+    await expect(service.open()).rejects.toThrow('offline');
+    expect(service.progress).toBeUndefined();
+    await service.open();
+    expect(sets()).toEqual([]);
+
+    service.close();
+    stored.set('2', word('2', 'a'));
+    service.entriesChanged(['2']);
+    api.getEntriesByIds.mockRejectedValueOnce(new Error('offline'));
+    await expect(service.open()).rejects.toThrow('offline');
+    await service.open();
+    flushSync();
+    expect(sets()).toEqual(['1,2']);
+  });
+});
