@@ -95,6 +95,10 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
             await lexboxDb.SaveChangesAsync();
         }
         await CreateProjectThatNeedsARebuild();
+        // so that all commits here are newer than the last merge, and are counted
+        var snapshot = Path.Join(projectFolder, "fw_snapshot.json");
+        await File.WriteAllTextAsync(snapshot, "{}");
+        File.SetLastWriteTimeUtc(snapshot, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         await _app.StartAsync();
         var address = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         _client = new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(15) };
@@ -191,7 +195,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
         var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
 
         _commits.Should().BePositive();
-        status.Should().Be(ProjectSyncStatus.ReadyToSync(-_commits, 3, _lastCommit, _lastHgCommit));
+        status.Should().Be(ProjectSyncStatus.ReadyToSync(_commits, 3, _lastCommit, _lastHgCommit));
         (await WasRebuilt()).Should().BeFalse();
     }
 
@@ -229,7 +233,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
 
         var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
 
-        status!.PendingCrdtChanges.Should().Be(-(_commits - 1));
+        status!.PendingCrdtChanges.Should().Be(_commits - 1);
     }
 
     /// <summary>So that a first sync that was stopped very early can be started again</summary>
@@ -260,7 +264,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
 
         var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
 
-        status.Should().Be(ProjectSyncStatus.ReadyToSync(-1, 3, new DateTimeOffset(2026, 2, 3, 4, 5, 6, TimeSpan.Zero), _lastHgCommit));
+        status.Should().Be(ProjectSyncStatus.ReadyToSync(1, 3, new DateTimeOffset(2026, 2, 3, 4, 5, 6, TimeSpan.Zero), _lastHgCommit));
     }
 
     [Fact]

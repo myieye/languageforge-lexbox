@@ -69,7 +69,8 @@ The [sync worker](https://github.com/sillsdev/languageforge-lexbox/blob/develop/
 state (per client the number of commits, the newest date and a hash) of the commits that the merge started from and of
 those it wrote from FieldWorks' changes. FwHeadless also fetches commits between merges, so its Harmony database can't tell what
 FieldWorks still lacks. The Sync dialog's **New data** for FieldWorks Classic counts from this record. For a project that was last
-merged before the record existed, it counts the commits dated after the snapshot, until the next merge.
+merged before the record existed, it counts the commits dated after the snapshot, until the next merge. Until a project's first
+merge is finished, it counts everything on Lexbox.
 
 ## Merge semantics
 
