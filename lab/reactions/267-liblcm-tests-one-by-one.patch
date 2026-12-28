@@ -1,0 +1,77 @@
+From 2e5e3ecd1f53ec8693e151fad8c99f39fc8475c4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 16:56:14 +0000
+Subject: [PATCH] Run the tests that create FieldWorks projects one after
+ another
+
+FlexBridgeMetadataCacheTests, SyncWorkerTests and UnreadableChangeTests
+created projects at the same time. liblcm fills static dictionaries without
+a lock, so one of them could break a dictionary and fail all the others.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AM78WGRGLvkyuYSA5LJLDx
+---
+ .../FwHeadless/FlexBridgeMetadataCacheTests.cs       |  1 +
+ backend/Testing/FwHeadless/LiblcmCollection.cs       | 12 ++++++++++++
+ .../Testing/FwHeadless/Services/SyncWorkerTests.cs   |  1 +
+ .../FwHeadless/Services/UnreadableChangeTests.cs     |  1 +
+ 4 files changed, 15 insertions(+)
+ create mode 100644 backend/Testing/FwHeadless/LiblcmCollection.cs
+
+diff --git a/backend/Testing/FwHeadless/FlexBridgeMetadataCacheTests.cs b/backend/Testing/FwHeadless/FlexBridgeMetadataCacheTests.cs
+index 0c1eb669e..cb1d61eec 100644
+--- a/backend/Testing/FwHeadless/FlexBridgeMetadataCacheTests.cs
++++ b/backend/Testing/FwHeadless/FlexBridgeMetadataCacheTests.cs
+@@ -8,6 +8,7 @@ using SIL.Progress;
+ 
+ namespace Testing.FwHeadless;
+ 
++[Collection(LiblcmCollection.Name)]
+ public class FlexBridgeMetadataCacheTests : IDisposable
+ {
+     private readonly DirectoryInfo _workDir = Directory.CreateTempSubdirectory("flexbridge-metadata-cache-test-");
+diff --git a/backend/Testing/FwHeadless/LiblcmCollection.cs b/backend/Testing/FwHeadless/LiblcmCollection.cs
+new file mode 100644
+index 000000000..a73804356
+--- /dev/null
++++ b/backend/Testing/FwHeadless/LiblcmCollection.cs
+@@ -0,0 +1,12 @@
++namespace Testing.FwHeadless;
++
++/// <summary>
++/// For tests that create FieldWorks projects in this process, so that they don't run side by side.
++/// liblcm fills static dictionaries without a lock: when two projects do that at once, one can break the dictionary,
++/// and then every project fails until the process ends.
++/// </summary>
++[CollectionDefinition(Name)]
++public class LiblcmCollection
++{
++    public const string Name = "liblcm";
++}
+diff --git a/backend/Testing/FwHeadless/Services/SyncWorkerTests.cs b/backend/Testing/FwHeadless/Services/SyncWorkerTests.cs
+index 5f6a11c2f..6e0653a5f 100644
+--- a/backend/Testing/FwHeadless/Services/SyncWorkerTests.cs
++++ b/backend/Testing/FwHeadless/Services/SyncWorkerTests.cs
+@@ -7,6 +7,7 @@ using static Testing.FwHeadless.Services.SyncStep;
+ 
+ namespace Testing.FwHeadless.Services;
+ 
++[Collection(LiblcmCollection.Name)]
+ public class SyncWorkerTests
+ {
+     [Fact]
+diff --git a/backend/Testing/FwHeadless/Services/UnreadableChangeTests.cs b/backend/Testing/FwHeadless/Services/UnreadableChangeTests.cs
+index 433e2baa5..4e7347735 100644
+--- a/backend/Testing/FwHeadless/Services/UnreadableChangeTests.cs
++++ b/backend/Testing/FwHeadless/Services/UnreadableChangeTests.cs
+@@ -37,6 +37,7 @@ namespace Testing.FwHeadless.Services;
+ /// of its model, so the sense is gone there. A merge would then delete it in FieldWorks.
+ /// The real sync, with FieldWorks files on disk. Only Mercurial, Lexbox and its media files are replaced.
+ /// </summary>
++[Collection(LiblcmCollection.Name)]
+ public class UnreadableChangeTests : IAsyncLifetime
+ {
+     private const string UnknownType = nameof(CreateFutureEntryChange);
+-- 
+2.43.0
+

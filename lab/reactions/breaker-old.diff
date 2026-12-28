@@ -1,0 +1,48 @@
+diff --git a/backend/FwLite/LcmCrdt.Tests/BulkCreateEntriesTest.cs b/backend/FwLite/LcmCrdt.Tests/BulkCreateEntriesTest.cs
+index e99277e54..022987c38 100644
+--- a/backend/FwLite/LcmCrdt.Tests/BulkCreateEntriesTest.cs
++++ b/backend/FwLite/LcmCrdt.Tests/BulkCreateEntriesTest.cs
+@@ -123,6 +123,43 @@ public class BulkCreateEntriesTests(ITestOutputHelper output) : IAsyncLifetime
+             entryCount);
+     }
+ 
++    [Fact]
++    public async Task BreakerPerf()
++    {
++        var file = Environment.GetEnvironmentVariable("BREAKER_PERF");
++        if (file is null) return;
++        var lines = new List<string>();
++        async Task Time(string what, Func<Task> action)
++        {
++            GC.Collect();
++            var sw = Stopwatch.StartNew();
++            await action();
++            lines.Add($"{what}: {sw.Elapsed.TotalSeconds:F1} s");
++            await File.WriteAllLinesAsync(file, lines);
++        }
++        var api = _fixture.Api;
++        var entries = await SeedData(20_000, api).ToListAsync();
++        await Time("import 20,000 entries", () => api.BulkCreateEntries(entries.ToAsyncEnumerable()));
++        lines.Add($"senses: {entries.Sum(e => e.Senses.Count)}");
++        var pos = entries[0].Senses[0].PartOfSpeech!;
++        var domain = entries[0].Senses[0].SemanticDomains[0];
++        await Time("rename a part of speech", () => api.UpdatePartOfSpeech(pos.Id, new UpdateObjectInput<PartOfSpeech>().Set(p => p.Name["en"], "renamed")));
++        await Time("rename a semantic domain", () => api.UpdateSemanticDomain(domain.Id, new UpdateObjectInput<SemanticDomain>().Set(p => p.Name["en"], "renamed")));
++        await Time("edit one entry", async () => await _fixture.DataModel.AddChange(Guid.NewGuid(), new LcmCrdt.Changes.JsonPatchChange<Entry>(entries[5].Id, new SystemTextJsonPatch.JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "edited"))));
++        var other = MiniLcmApiFixture.Create();
++        await other.InitializeAsync();
++        await Time("first sync to an empty device", async () => await other.DataModel.SyncWith(_fixture.DataModel));
++        await Time("late commit near the start, on the second device", async () =>
++        {
++            var first = await other.DataModel.GetLatestSnapshotByObjectId(entries[0].Id);
++            _ = first;
++            await other.DataModel.AddChange(Guid.NewGuid(), new LcmCrdt.Changes.JsonPatchChange<Entry>(entries[7].Id, new SystemTextJsonPatch.JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "edited 2")));
++        });
++        await Time("delete a semantic domain", () => api.DeleteSemanticDomain(domain.Id));
++        await Time("rebuild all snapshots", () => _fixture.DataModel.RegenerateSnapshots());
++        await other.DisposeAsync();
++    }
++
+     [Fact]
+     public async Task BulkCreateEntries_PersistsAllEntries_WhenBelowBatchThreshold()
+     {

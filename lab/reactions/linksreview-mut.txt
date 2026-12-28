@@ -1,0 +1,28 @@
+  LcmCrdt.Tests: 0 failed (Passed:   327): 
+  FwLiteProjectSync.Tests: 0 failed (Passed:   193): 
+  FwDataMiniLcmBridge.Tests: 0 failed (Passed:   170): 
+1 reaction: second move overwrites FollowedSenseFrom
+  LcmCrdt.Tests: 1 failed (Passed:   326): ALinkSurvivesAnOldSyncFixUpAndStaysDeletedAfterADelete(history: "move, move on, add new, delete old", linked: True) 
+  FwLiteProjectSync.Tests: 0 failed (Passed:   193): 
+  FwDataMiniLcmBridge.Tests: 0 failed (Passed:   170): 
+2 add: replaced link is not deleted
+  LcmCrdt.Tests: 17 failed (Passed:   310): AComponentThatAnOldAppReplaces_IsKeptOnce(order: "add, delete") AComponentThatAnOldAppReplaces_IsKeptOnce(order: "delete, add") ALinkSurvivesAnOldSyncFixUpAndStaysDeletedAfterADelete(history: "move, add late, add new, delete old", linked: True) ALinkSurvivesAnOldSyncFixUpAndStaysDeletedAfterADelete(history: "move, add late, add 
+  FwLiteProjectSync.Tests: 0 failed (Passed:   193): 
+  FwDataMiniLcmBridge.Tests: 0 failed (Passed:   170): 
+3 add: old link lives though its named entry is deleted
+  LcmCrdt.Tests: 0 failed (Passed:   327): 
+  FwLiteProjectSync.Tests: 0 failed (Passed:   193): 
+  FwDataMiniLcmBridge.Tests: 0 failed (Passed:   170): 
+4 sync: links not matched to the senses entry
+  LcmCrdt.Tests: 0 failed (Passed:   327): 
+  FwLiteProjectSync.Tests: 3 failed (Passed:   190): ALinkRemovedOnTheSideThatDidNotMoveItsSenseStaysRemoved(moveInFieldWorks: True, syncTheMoveFirst: False) ASnapshotWithTheSameLinkUnderTheOldEntry_ChangesNothing ASnapshotWithTheSameLinkUnderTheOldEntry_KeepsWhatFieldWorksChangedSince 
+  FwDataMiniLcmBridge.Tests: 0 failed (Passed:   170): 
+5 sync: adds before removes
+  LcmCrdt.Tests: 1 failed (Passed:   326): UpdateEntry_CanTurnALinkAround(fromComplexForm: False) 
+  FwLiteProjectSync.Tests: 10 failed (Passed:   183): ALinkTurnedAroundIntoTheOtherKind_Syncs(side: Crdt, toComponent: False) ALinkTurnedAroundIntoTheOtherKind_Syncs(side: Crdt, toComponent: True) ALinkTurnedAroundIntoTheOtherKind_Syncs(side: FwData, toComponent: False) ALinkTurnedAroundIntoTheOtherKind_Syncs(side: FwData, toComponent: True) SyncComplexFormsAndComponents_KeepsALink
+  FwDataMiniLcmBridge.Tests: 2 failed (Passed:   168): ComplexFormComponentTestsMultipleRefs.UpdateEntry_CanTurnALinkAround(fromComplexForm: False) UpdateEntry_CanTurnALinkAround(fromComplexForm: False) 
+6 history: shows what only another change did
+  LcmCrdt.Tests: 2 failed (Passed:   325): HistoryOfALinkWhoseSenseMoved_HasOnlyItsOwnChanges HistoryOfAVariantOfASense_HasTheEntryTheSenseWasInThen 
+  FwLiteProjectSync.Tests: 0 failed (Passed:   193): 
+  FwDataMiniLcmBridge.Tests: 0 failed (Passed:   170): 
+7 reaction: component follows but FollowedSenseFrom not stored
