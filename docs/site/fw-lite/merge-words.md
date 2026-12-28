@@ -31,6 +31,7 @@ those that look alike:
    or accents, then those with a similar spelling
 2. words that are spelled the same, or differ only in capital letters or accents, but have different
    meanings. These are often different words.
+3. prefixes and suffixes that look alike. They are often no duplicates either.
 
 They can still be different words, so nothing is merged for you. For each group:
 

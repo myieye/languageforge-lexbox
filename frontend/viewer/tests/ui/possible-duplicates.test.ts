@@ -43,11 +43,14 @@ test('lists those with the same meaning first, says why, and never chooses or me
     const {senses, ...rest} = word(n, 'zanoga', 'chief');
     return {...rest, senses: [{...senses[0], partOfSpeechId}]};
   };
-  await start(page, [...words(), withPartOfSpeech(10, 'one'), withPartOfSpeech(11, 'other')]);
+  await start(page, [
+    ...words(), withPartOfSpeech(10, 'one'), withPartOfSpeech(11, 'other'),
+    ...[[12, 'zama', '6'], [13, 'zama', '6'], [14, 'zabu', '7'], [15, 'zabu', '8']].map(([n, form, gloss]) => word(n as number, form as string, gloss as string, {morphType: 'Suffix'})),
+  ]);
   await openList(page);
-  await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba', 'zatali', 'zabemila / zabemilo', 'zanoga', 'zakoba / zakóba']);
-  await expect(page.getByRole('heading', {level: 2})).toHaveText(['Spelled the same, with the same meaning', 'Similar word with the same meaning', 'Spelled the same', 'Differs only in case or accents']);
-  await expect(page.getByTestId('duplicate-hints')).toHaveText(['Same meaning', 'Only some have the same meaning', 'Same meaning', 'Same meaning, but another part of speech', 'Accents differ · No meaning in common']);
+  await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba', 'zatali', 'zabemila / zabemilo', 'zanoga', 'zakoba / zakóba', '-zama', '-zabu']);
+  await expect(page.getByRole('heading', {level: 2})).toHaveText(['Spelled the same, with the same meaning', 'Similar word with the same meaning', 'Spelled the same', 'Differs only in case or accents', 'Prefixes and suffixes']);
+  await expect(page.getByTestId('duplicate-hints')).toHaveText(['Same meaning', 'Only some have the same meaning', 'Same meaning', 'Same meaning, but another part of speech', 'Accents differ · No meaning in common', 'Same meaning', 'No meaning in common']);
   await expect(page.getByText('Words that are spelled the same are often different words.')).toHaveCount(1);
   await expect(set(page, 'zakalumba').getByTestId('duplicate-word')).toHaveCount(2);
   await expect(set(page, 'zakalumba').getByTestId('duplicate-word').first()).toContainText('child');

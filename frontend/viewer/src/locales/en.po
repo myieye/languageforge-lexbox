@@ -712,6 +712,8 @@ msgid "Advanced"
 msgstr "Advanced"
 
 #. Group header in morph type lists. Affixes are bound morphemes added to a stem (prefix, suffix, infix...).
+#. Also a heading in the list of possible duplicates, Classic view. Lite view equivalent there: "Prefixes and suffixes"
+#: src/lib/merge/DuplicatesView.svelte
 #: src/project/data/morph-type-groups.ts
 msgid "Affixes"
 msgstr "Affixes"
@@ -4148,6 +4150,13 @@ msgstr "Postfix"
 msgid "Prefix"
 msgstr "Prefix"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Affixes"
+#. List of possible duplicates (words that look alike): heading of the last part of the list, with every kind of affix. Use plain words, not the linguistic term
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Prefixes and suffixes"
+msgstr "Prefixes and suffixes"
+
 #: src/lib/plugins/PluginRunView.svelte
 msgid "Press Esc to exit fullscreen"
 msgstr "Press Esc to exit fullscreen"
@@ -5517,6 +5526,11 @@ msgstr "These words look alike, but they can still be different words. Merge two
 #: src/lib/merge/MergeView.svelte
 msgid "They can't be merged, because one is linked to the other through another word. Remove one of those links first."
 msgstr "They can't be merged, because one is linked to the other through another word. Remove one of those links first."
+
+#. List of possible duplicates (words that look alike): note below the heading "Prefixes and suffixes" / "Affixes". 'They' are the affixes
+#: src/lib/merge/DuplicatesView.svelte
+msgid "They often look alike without being duplicates."
+msgstr "They often look alike without being duplicates."
 
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/lib/entry-editor/EditEntryDialog.svelte

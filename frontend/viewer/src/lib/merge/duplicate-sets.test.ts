@@ -57,13 +57,14 @@ describe('sets of words that look alike', () => {
     ).map(({ids}) => ids.join())).toEqual(['3,4', '5,6', '7,8', '9,a', '1,2']);
   });
 
-  it('has affixes after words, because their glosses are often only a number', () => {
-    const prefix = {morphType: MorphTypeKind.Suffix};
-    expect(summary(find(word('1', 'ma', ['6'], prefix), word('2', 'ma', ['6'], prefix), word('3', 'zunu', ['a']), word('4', 'zunu', ['a']))))
-      .toEqual([['same-word', '3,4'], ['same-word', '1,2']]);
-    // Also when more speaks for the affixes
-    expect(summary(find(word('1', 'ma', ['past tense'], prefix), word('2', 'ma', ['past'], prefix), word('3', 'zunu', ['a']), word('4', 'zunu', ['b']))))
-      .toEqual([['same-word', '3,4'], ['same-word', '1,2']]);
+  it('has affixes after all words, in the same order, because their glosses are often only a number', () => {
+    const suffix = {morphType: MorphTypeKind.Suffix};
+    const sets = find(
+      word('1', 'ma', ['6'], suffix), word('2', 'ma', ['6'], suffix), word('3', 'bu', ['7'], suffix), word('4', 'bu', ['8'], suffix),
+      word('5', 'zunu', ['a']), word('6', 'zunu', ['b']), word('7', 'Koba', ['c']), word('8', 'koba', ['d']),
+    );
+    expect(sets.map(({kind, isAffix, ids}) => [kind, isAffix, ids.join()]))
+      .toEqual([['same-word', false, '5,6'], ['spelling', false, '7,8'], ['same-word', true, '1,2'], ['same-word', true, '3,4']]);
   });
 
   it('is not sure about accents when only the identical words in the set share a gloss', () => {

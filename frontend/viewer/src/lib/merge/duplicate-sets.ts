@@ -7,6 +7,8 @@ export interface DuplicateSet {
   kind: WordMatchKind;
   /** Some also have the same gloss. The others are mostly homographs. */
   likely: boolean;
+  /** Affixes and words are never in one set. All sets of words come first. */
+  isAffix: boolean;
   ids: string[];
   /** One for each word, from what made it look like the others. A decision about the set is kept as these. */
   marks: string[];
@@ -52,8 +54,9 @@ export function* findDuplicateSets(words: readonly ComparableWord[], keepLikely:
       const related = likely || somePair(members, hasRelatedMeaning);
       result.push({
         key, kind, likely, ids,
+        isAffix: members[0].isAffix,
         marks: marksOf(kind, members),
-        rank: [Number(!likely), kinds.indexOf(kind), Number(members[0].isAffix), Number(!related)],
+        rank: [Number(members[0].isAffix), Number(!likely), kinds.indexOf(kind), Number(!related)],
         name: members[0].forms[0]?.exact ?? '',
       });
       yield;
@@ -62,7 +65,7 @@ export function* findDuplicateSets(words: readonly ComparableWord[], keepLikely:
   const {compare} = new Intl.Collator();
   return result
     .sort((a, b) => a.rank.map((rank, i) => rank - b.rank[i]).find(difference => difference) || compare(a.name, b.name) || (a.key < b.key ? -1 : 1))
-    .map(({key, kind, likely, ids, marks}) => ({key, kind, likely, ids, marks}));
+    .map(({key, kind, likely, isAffix, ids, marks}) => ({key, kind, likely, isAffix, ids, marks}));
 }
 
 function keyOf(kind: WordMatchKind, ids: string[]): string {

@@ -99,6 +99,11 @@
     'similar': {likely: pt($t`Similar headword and the same gloss`, $t`Similar word with the same meaning`, view), other: ''},
   });
 
+  function sectionOf({isAffix, kind, likely}: DuplicateSet): {heading: string; note?: string} {
+    if (isAffix) return {heading: pt($t`Affixes`, $t`Prefixes and suffixes`, view), note: $t`They often look alike without being duplicates.`};
+    return likely ? {heading: labels[kind].likely} : {heading: labels[kind].other, note: labels[kind].note};
+  }
+
   watch(() => duplicates.showing, () => {
     decided.clear();
     limit = BATCH;
@@ -207,11 +212,11 @@
       {:else}
         {#each shown as set, i (set.key)}
           {@const done = decided.get(set.key)}
-          {#if set.kind !== shown[i - 1]?.kind || set.likely !== shown[i - 1].likely}
-            {@const {likely, other, note} = labels[set.kind]}
+          {@const {heading, note} = sectionOf(set)}
+          {#if !i || heading !== sectionOf(shown[i - 1]).heading}
             <div class="pt-2">
-              <h2 class="font-medium">{set.likely ? likely : other}</h2>
-              {#if !set.likely && note}
+              <h2 class="font-medium">{heading}</h2>
+              {#if note}
                 <p class="text-sm text-muted-foreground">{note}</p>
               {/if}
             </div>
