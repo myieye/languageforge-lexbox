@@ -233,11 +233,12 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
                 await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id, d.Id);
                 new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(order);
                 snapshot = await fixture.RegenerateAndGetSnapshot();
-            }
 
-            foreach (var (id, form) in new[] { (a.Id, "jog"), (b.Id, "stroll"), (c.Id, "march") }) await EditInCrdt(id, e => e.LexemeForm["en"] = form);
-            await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id);
-            new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(1, 3, 2);
+                foreach (var id in new[] { a.Id, b.Id, c.Id }) await EditInCrdt(id, e => e.LexemeForm["en"] += "s");
+                await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id);
+                new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(order);
+                snapshot = await fixture.RegenerateAndGetSnapshot();
+            }
         }
         finally
         {
@@ -257,21 +258,48 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         {
             SetHomographWs("es");
             List<Guid> ids = [];
-            foreach (var (en, es) in new[] { ("run", "ir"), ("run", "andar"), ("walk", "ir"), ("walk", "andar") })
-                ids.Add((await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", en }, { "es", es } } })).Id);
+            // Several, because what goes wrong depends on the order of the ids
+            for (var i = 0; i < 6; i++)
+            {
+                foreach (var (en, es) in new[] { ("run", "ir"), ("run", "andar"), ("walk", "ir"), ("walk", "andar") })
+                    ids.Add((await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", en + i }, { "es", es + i } } })).Id);
+            }
             SetHomographWs("es"); // see above
             foreach (var order in new int[][] { [1, 1, 2, 2], [2, 2, 1, 1], [1, 2, 2, 1], [2, 1, 1, 2], [1, 1, 2, 2] })
             {
                 var snapshot = await fixture.RegenerateAndGetSnapshot();
-                SetNumbersInFwData([.. ids.Zip(order)]);
+                int[] numbers = [.. Enumerable.Repeat(order, 6).SelectMany(o => o)];
+                SetNumbersInFwData([.. ids.Zip(numbers)]);
                 await AssertHomographNumbersMatch(await SyncTwice(snapshot), [.. ids]);
-                (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(order);
+                (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(numbers);
             }
         }
         finally
         {
             SetHomographWs(homographWs);
         }
+    }
+
+    /// <summary>Both have the number they had before, so only the headword tells. Lite gets the renames in another order</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task HomographsFromTwoOthersInFieldWorks_KeepTheirOrder()
+    {
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        List<Guid> ids = [];
+        foreach (var form in new[] { "walk", "walk", "jog", "jog" }) ids.Add((await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", form } } })).Id);
+        await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, await fixture.RegenerateAndGetSnapshot());
+        var snapshot = await fixture.RegenerateAndGetSnapshot();
+
+        foreach (var id in new[] { ids[0], ids[3] })
+        {
+            var entry = (await fixture.FwDataApi.GetEntry(id))!;
+            var before = entry.Copy();
+            entry.LexemeForm["en"] = "run";
+            await fixture.FwDataApi.UpdateEntry(before, entry);
+        }
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), [.. ids]);
+        (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(1, 0, 0, 2);
     }
 
     [Fact]

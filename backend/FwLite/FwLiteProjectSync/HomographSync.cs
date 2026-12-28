@@ -50,7 +50,7 @@ internal static class HomographSync
         return (crdt, changes);
 
         HomographGroup? GroupOf(Entry entry) => HomographGroup.Of(entry, homographWs, morphTypes);
-        bool HasChanged(Entry entry) => !synced.TryGetValue(entry.Id, out var before) || before.HomographNumber != entry.HomographNumber;
+        bool HasChanged(Entry entry) => !synced.TryGetValue(entry.Id, out var before) || before.HomographNumber != entry.HomographNumber || GroupOf(before) != GroupOf(entry);
     }
 
     /// <summary>
