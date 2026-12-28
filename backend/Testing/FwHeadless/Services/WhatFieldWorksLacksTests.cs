@@ -181,4 +181,18 @@ public class WhatFieldWorksLacksTests(SyncSimulationTemplate template) : IClassF
 
         (await Pending(simulation)).Should().Be(1);
     }
+
+    /// <summary>For example a first merge that was stopped, or a project of which only the commits were restored</summary>
+    [Fact]
+    public async Task EverythingIsPendingBeforeAMergeIsFinished()
+    {
+        await using var simulation = await template.StartSimulation();
+        await simulation.EditInLite("one");
+        File.Delete(RecordFile(simulation));
+        File.Delete(simulation.SnapshotPath);
+
+        (await Pending(simulation)).Should().Be((await simulation.CommitsInLexbox()).Length);
+        (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+        (await Pending(simulation)).Should().Be((await simulation.CommitsInLexbox()).Length);
+    }
 }

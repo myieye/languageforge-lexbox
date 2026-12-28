@@ -307,11 +307,13 @@ public static class MergeRoutes
 
         var crdtCommitsOnServer = await lexBoxDb.CrdtCommits(projectId).GroupBy(c => c.ClientId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count);
-        var pendingCrdtCommits = crdtCommitsOnServer.Values.Sum() - localCrdtCommits.CountByClient.Values.Sum();
+        int pendingCrdtCommits;
         if (sentToFieldWorks is not null)
             pendingCrdtCommits = sentToFieldWorks.CountPending(crdtCommitsOnServer, localCrdtCommits.CountByClient);
         else if (lastMerge is not null) // by a version that didn't record it. This misses only commits that arrived here with an older date.
-            pendingCrdtCommits = Math.Max(0, pendingCrdtCommits) + localCrdtCommits.CountAfter;
+            pendingCrdtCommits = Math.Max(0, crdtCommitsOnServer.Values.Sum() - localCrdtCommits.CountByClient.Values.Sum()) + localCrdtCommits.CountAfter;
+        else // No merge was finished, so what we have says nothing about FieldWorks
+            pendingCrdtCommits = crdtCommitsOnServer.Values.Sum();
 
         var lastHgCommitDate = lexboxProject.LastCommit;
 
