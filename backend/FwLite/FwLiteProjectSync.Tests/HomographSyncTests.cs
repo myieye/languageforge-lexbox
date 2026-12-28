@@ -1,8 +1,13 @@
 using FluentAssertions.Execution;
 using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LcmCrdt.Tests.Utils;
 using LexCore.Sync;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -103,6 +108,24 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         await fixture.CrdtApi.DeleteEntry(c.Id);
         await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, d.Id);
         new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(d.Id) }.Should().Equal(2, 1, 3);
+    }
+
+    /// <summary>
+    /// A word deleted with an app from before leaves the others as they were, also after the upgrade. The next sync corrects this group,
+    /// because FieldWorks doesn't accept such numbers
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task NumbersThatAnOlderAppLeftWrong_AreCorrectedInTheNextSync()
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+        var commit = SyncedCommit.Create(DateTimeOffset.UtcNow.AddSeconds(1), new DeleteChange<Entry>(a.Id));
+        commit.ChangeEntities.Single().AuthoredModelVersion = LcmCrdtKernel.HomographsModelVersion - 1;
+        await ((ISyncable)fixture.Services.GetRequiredService<DataModel>()).AddRangeFromSync([commit]);
+        new[] { await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(2, 3);
+
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), b.Id, c.Id);
+        new[] { await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(1, 2);
     }
 
     /// <summary>
