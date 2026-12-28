@@ -11,7 +11,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import {XButton} from '$lib/components/ui/button';
   import {AppNotification} from '$lib/notifications/notifications';
-  import type {IProjectActivity} from '$lib/dotnet-types';
+  import {ActivitySort, type IProjectActivity} from '$lib/dotnet-types';
   import ActivityViewPicker from './ActivityViewPicker.svelte';
   import ChangeSummary from './ChangeSummary.svelte';
   import {summarizeActivity, groupByOwningEntry, factCategory, commitBadge, type CommitBadge} from './change-summary';
@@ -110,10 +110,15 @@
   /** Not a refetch: that has only the first page, and the open commit can be further down */
   async function addNewest() {
     const key = queryKey;
-    const data = await historyService.activity(0, BATCH_SIZE, serverQuery);
+    const newestIsLast = filters.sort === ActivitySort.OldestFirst || filters.sort === ActivitySort.SyncedOldestFirst;
+    if (newestIsLast && hasMorePages) return; // it comes with the last page
+    const data = await historyService.activity(newestIsLast ? (pageCount - 1) * BATCH_SIZE : 0, BATCH_SIZE, serverQuery);
     const shown = activity.current;
     if (!Array.isArray(data) || key !== queryKey || shown?.queryKey !== key) return;
-    activity.mutate({...shown, items: [...unknown(data, shown.items), ...shown.items]});
+    const added = unknown(data, shown.items);
+    activity.mutate(newestIsLast
+      ? {...shown, items: [...shown.items, ...added], hasMorePages: data.length >= BATCH_SIZE}
+      : {...shown, items: [...added, ...shown.items]});
   }
 
   /** Commits that arrived since the last page push known ones into the next, and a repeated key breaks the list */
