@@ -153,6 +153,9 @@ public class SenseTests(ITestOutputHelper output) : FootprintTests(output)
                 new(entry.Id, "LexEntry.Senses", $"{files.Senses(entry)[0].Id} {id}"),
                 new(id.ToString(), "LexSense.(created)", entry.Id),
                 new(id.ToString(), "LexSense.Gloss[en]", "added"),
+                new("new MoStemMsa", "MoStemMsa.(created)", entry.Id),
+                new(entry.Id, "LexEntry.MorphoSyntaxAnalyses", $"{string.Join(' ', entry.References("MorphoSyntaxAnalyses"))} new MoStemMsa".Trim()),
+                new(id.ToString(), "LexSense.MorphoSyntaxAnalysis", "new MoStemMsa"),
             ],
         };
     });

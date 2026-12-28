@@ -8,9 +8,6 @@ public static class FlexJudgeKnownFailures
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
         .. Bug(KnownFailure.NoIssueFound,
-            "FLEx gives every sense grammatical info, with or without a part of speech. Sync creates none for a sense without a part of speech. FLEx's parser (HCLoader) goes by that info, so it doesn't know such an entry.",
-            "SameEditTests.EntriesWithoutPartOfSpeech_Created", [new(DiffersFromFlex, "LexEntry.MorphoSyntaxAnalyses", 2), new(DiffersFromFlex, "LexSense.MorphoSyntaxAnalysis", 2)]),
-        .. Bug(KnownFailure.NoIssueFound,
             "FLEx gives a new infix the position in which it can stand, and creates that environment if the project has none. Sync leaves it out, and FLEx's parser (HCLoader) skips an infix without one.",
             "SameEditTests.Affixes_Created", [new(DiffersFromFlex, "MoAffixAllomorph.Position", 2), new(DiffersFromFlex, "PhPhonData.Environments"), new(DiffersFromFlex, "PhEnvironment.(missing)")]),
         .. Bug("#3224", "FLEx also stores the two parts of a circumfix as allomorphs, and marks the whole as abstract.", "SameEditTests.Circumfix_Created",
