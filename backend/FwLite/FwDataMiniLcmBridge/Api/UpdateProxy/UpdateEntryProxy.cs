@@ -20,13 +20,17 @@ public record UpdateEntryProxy : Entry
     {
         get
         {
-            var form = _lcmEntry.LexemeFormOA ?? LcmHelpers.SetLexemeForm(
-                _lcmEntry,
-                LcmHelpers.FromLcmMorphType(_lcmEntry.PrimaryMorphType),
-                _lexboxLcmApi.Cache);
+            var form = _lcmEntry.LexemeFormOA ?? CreateLexemeForm();
             return new UpdateMultiStringProxy(form.Form, _lexboxLcmApi);
         }
         set => throw new NotImplementedException();
+    }
+
+    /// <summary>FLEx also gives the first form of an entry a type. It leaves forms without one out when it analyzes texts.</summary>
+    private IMoForm CreateLexemeForm()
+    {
+        var morphType = LcmHelpers.FromLcmMorphType(_lcmEntry.PrimaryMorphType);
+        return LcmHelpers.SetLexemeForm(_lcmEntry, morphType == MorphTypeKind.Unknown ? MorphTypeKind.Stem : morphType, _lexboxLcmApi.Cache);
     }
 
     public override MultiString CitationForm
