@@ -56,7 +56,7 @@ async function onlySave(page: Page): Promise<Saved> {
   return page.evaluate(() => window.__SAVED__[0]);
 }
 
-type Texts = {lexemeForm?: Record<string, string>; citation?: string; note?: string; gloss?: Record<string, string>; morphType?: MorphTypeKind};
+type Texts = {lexemeForm?: Record<string, string>; citation?: string; note?: string; gloss?: Record<string, string>; morphType?: MorphTypeKind; domain?: string; senseInFront?: boolean};
 
 /** Waits until it is on screen: the citation form always changes too. */
 async function changeElsewhere(page: Page, texts: Texts) {
@@ -70,6 +70,9 @@ async function changeElsewhere(page: Page, texts: Texts) {
     Object.assign(after.senses[0].gloss, texts.gloss);
     if (texts.note) after.note = {en: {spans: [{text: texts.note, ws: 'en'}]}};
     if (texts.morphType) after.morphType = texts.morphType;
+    const domains = await api.getSemanticDomains();
+    if (texts.domain) after.senses[0].semanticDomains = [domains.find((d) => d.name['en'] === texts.domain)!];
+    if (texts.senseInFront) after.senses.unshift({...structuredClone(after.senses[0]), id: crypto.randomUUID(), gloss: {en: 'new'}});
     // the original, so that it isn't recorded as a save of the page
     await Object.getPrototypeOf(api).updateEntry.call(api, before, after);
   }, {entryId, texts, citation});
@@ -160,3 +163,45 @@ for (const when of ['before', 'after'] as const) {
     expect(await page.evaluate(() => window.__SAVED__)).toEqual([]);
   });
 }
+
+test('ticks in a list are compared with the list as it is now', async ({page}) => {
+  await recordSaves(page);
+  await page.locator('[data-field-id="semanticDomains"]').getByRole('combobox').click();
+  await page.getByRole('option', {name: 'Fruit'}).click();
+  await changeElsewhere(page, {domain: 'Animal'});
+  await expect(page.getByRole('option', {name: 'Animal'})).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+
+  const {before, after} = await onlySave(page);
+  const names = (entry: IEntry) => entry.senses[0].semanticDomains.map((d) => d.name['en']).sort();
+  expect([names(before), names(after)]).toEqual([['Animal'], ['Animal', 'Fruit']]);
+});
+
+test('a sense that is moved while typing in it', async ({page}) => {
+  await recordSaves(page);
+  await field(page, 'gloss', 0).fill('typed');
+  await changeElsewhere(page, {gloss: {en: 'theirs'}, senseInFront: true});
+  await expect(page.locator('[data-field-id="gloss"]')).toHaveCount(2);
+  await page.keyboard.type('!');
+  await field(page, 'citationForm').focus();
+
+  await expect.poll(async () => (await saved()).senses.map((s) => s.gloss.en)).toEqual(['new', 'typed!']);
+  const befores = await page.evaluate(() => window.__SAVED__.map((s) => s.before.senses.at(-1)?.gloss.en));
+  expect(befores).toEqual(['gloss-en', 'typed'].slice(0, befores.length));
+});
+
+test('typing goes on after a restore', async ({page}) => {
+  const input = field(page, 'lexemeForm');
+  await input.fill('typed');
+  await projectPage.api.deleteEntry(entryId);
+  await page.getByRole('button', {name: 'Restore'}).click();
+  await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
+  await expect.poll(async () => (await saved()).lexemeForm.seh).toBe('typed');
+
+  await recordSaves(page);
+  await input.fill('typed more');
+  await changeElsewhere(page, {lexemeForm: {seh: 'theirs'}});
+  await input.blur();
+  const {before, after} = await onlySave(page);
+  expect([before.lexemeForm.seh, after.lexemeForm.seh]).toEqual(['typed', 'typed more']);
+});

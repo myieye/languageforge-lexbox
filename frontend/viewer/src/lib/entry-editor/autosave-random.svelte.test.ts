@@ -2,7 +2,7 @@ import {flushSync, tick} from 'svelte';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Autosave} from './autosave.svelte';
-import {mergeEdit} from './merge-edit';
+import {keepStart, mergeEdit, same} from './merge-edit';
 
 // onSettled needs a component otherwise
 vi.mock('svelte', async (original) => ({...(await original<object>()), onDestroy: () => {}}));
@@ -157,7 +157,7 @@ class Screen {
   shown!: Entry; // shownSnapshot
   entry!: Entry;
   bases = new WeakMap<Entry, Entry>();
-  dirty = new Map<string, {field: Field; value: unknown}>();
+  dirty = new Map<string, {field: Field; value: unknown; start: unknown}>();
   lastLoad = 0;
   closed = false;
 
@@ -175,7 +175,8 @@ class Screen {
     const previous = this.entry;
     this.entry = entry;
     for (const {field, value} of this.dirty.values()) if (!field.write(entry, value)) removed.push(field);
-    this.bases.set(entry, this.shown);
+    const before = previous && this.bases.get(previous);
+    this.bases.set(entry, before ? keepStart(before, copy(entry), this.shown) : this.shown);
     // Rich text saves when it is removed
     for (const f of removed) {
       this.dirty.delete(f.path);
@@ -197,8 +198,17 @@ class Screen {
 
   type(f: Field, text: string) {
     const value = f.kind === 'plain' ? text : {spans: text ? [{text, ws: f.path.split('.').at(-1)}] : []};
-    this.dirty.set(f.path, {field: f, value});
-    f.write(this.entry, value);
+    this.#write(f, value);
+  }
+
+  takeBack() {
+    for (const {field, start} of this.dirty.values()) this.#write(field, start);
+  }
+
+  #write(field: Field, value: unknown) {
+    const dirty = this.dirty.get(field.path);
+    this.dirty.set(field.path, {field, value, start: dirty ? dirty.start : field.read(this.entry)});
+    field.write(this.entry, value);
   }
 
   commit() {
@@ -211,7 +221,8 @@ class Screen {
     const before = this.bases.get(edited)!;
     const after = copy(edited);
     this.bases.set(edited, after);
-    this.autosave.save(before, after);
+    if (!same(before, after)) this.autosave.save(before, after);
+    else if (edited === this.entry && !same(after, this.shown)) void this.refresh();
   }
 }
 
@@ -337,6 +348,12 @@ async function run(seed: number, {refusals, losses}: {refusals: boolean; losses:
         log.push(`type ${f.path}=${text}`);
         screen.type(f, text);
       }
+    } else if (action === 5) {
+      if (screen.entry && screen.dirty.size) {
+        for (const t of typed.values()) if (screen.dirty.has(t.path)) t.replaced = true;
+        log.push('take back');
+        screen.takeBack();
+      }
     } else if (action < 8) {
       if (screen.entry && screen.dirty.size) {
         log.push('commit');
@@ -357,7 +374,8 @@ async function run(seed: number, {refusals, losses}: {refusals: boolean; losses:
       else if (what === 1 && after.senses.length > 1) after.senses.splice(r.int(after.senses.length), 1);
       else if (what === 2) after.senses.reverse();
       else {
-        const f = r.pick(fieldsOf(after));
+        const typedIn = fieldsOf(after).filter((f) => screen.dirty.has(f.path));
+        const f = r.pick(typedIn.length && r.chance(0.5) ? typedIn : fieldsOf(after));
         const text = newText('r');
         f.write(after, f.kind === 'plain' ? text : rich(text));
       }

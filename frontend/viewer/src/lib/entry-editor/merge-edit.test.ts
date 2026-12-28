@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {changedTexts, mergeEdit, mergeEdits} from './merge-edit';
+import {changedTexts, keepStart, mergeEdit, mergeEdits} from './merge-edit';
 
 type Sense = {id: string; gloss: Record<string, string>; exampleSentences?: {id: string; sentence: object}[]};
 type Entry = {id: string; note: Record<string, object>; senses: Sense[]};
@@ -127,6 +127,27 @@ describe('mergeEdits', () => {
     const added = {before: entry(), after: {...entry(), senses: [sense]}};
     const current = {...entry(), senses: [{id: 's', gloss: {en: 'gloss'}, partOfSpeech: undefined, exampleSentences: []}]};
     expect(mergeEdits<Entry>([added], current)).toEqual({merged: current, conflicts: [{texts: ['example'], deleted: false}]});
+  });
+});
+
+describe('keepStart', () => {
+  it('keeps what a text was typed on, and takes over the rest', () => {
+    const before = entry('a', 'b', 'gone');
+    const shown = {...entry('c', 'b typed', 'a elsewhere'), note: {en: rich('typed')}};
+    const current = {...entry('c', 'b elsewhere', 'a elsewhere'), note: {en: rich('elsewhere'), fr: rich('français')}};
+    shown.note = {...current.note, en: rich('typed')};
+    expect(keepStart<Entry>(before, shown, current)).toEqual({...entry('c', 'b', 'a elsewhere'), note: {en: undefined, fr: rich('français')}});
+  });
+
+  it('keeps a text that was taken back, or removed elsewhere', () => {
+    expect(keepStart(entry('a'), entry('a'), entry('a elsewhere'))).toEqual(entry('a'));
+    const without = {id: 'e', note: {}, senses: [{id: 'a', gloss: {}}]};
+    expect(keepStart<Entry>(entry('a'), entry('a typed'), without)).toEqual(entry('a'));
+  });
+
+  it('leaves lists as they are now, as toggles are redone on them', () => {
+    const [noun, verb, mine] = [{id: 'noun'}, {id: 'verb'}, {id: 'mine'}];
+    expect(keepStart({list: [noun]}, {list: [verb, mine]}, {list: [verb]})).toEqual({list: [verb]});
   });
 });
 
