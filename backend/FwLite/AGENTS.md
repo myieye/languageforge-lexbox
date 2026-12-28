@@ -353,7 +353,7 @@ A reaction, or a change to one, changes how history replays: add a major model v
 - **A new entry** is authored without a number. Only an import stores FieldWorks' numbers in the create, and those stay as they are, also when they are wrong.
 - **A number that the sync writes is taken as it is,** and later renumbering keeps that order: FieldWorks users can choose it.
 - **Entries are found by key** (`HomographGroup.LookupKeys`, stored with each snapshot). Other keys need a major model version.
-- **The sync compares groups, not entries** (`HomographSync`): a number means nothing without those of the others, and each side can have more or fewer of them. Then both sides agree after one sync.
+- **The sync compares groups, not entries** (`HomographSync`): a number means nothing without those of the others, and each side can have more or fewer of them. It groups by the writing system FieldWorks numbers by. Then both sides agree after one sync.
 - **Changes by apps from before** (`AuthoredModelVersion` below `HomographsModelVersion`) replay as they did, so an upgrade changes no number.
 
 ---
