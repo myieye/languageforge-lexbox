@@ -44,8 +44,9 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
                 for (var edit = random.Next(6); edit > 0; edit--) log.Add("Lite " + await Edit(fixture.CrdtApi, random, withMerges));
                 for (var edit = random.Next(6); edit > 0; edit--) log.Add("FieldWorks " + (random.Next(5) == 0 ? Reorder(random) : await Edit(fixture.FwDataApi, random, withMerges)));
                 var order = LexEntries.AllInstances().OrderBy(e => e.HomographNumber).Select(e => (e.Guid, Group: Group(e))).ToArray();
+                log.Add($"synced: {await Show(snapshot.Entries.ToAsyncEnumerable())}\nLite: {await Show(fixture.CrdtApi.GetAllEntries())}\nFieldWorks: {await Show(fixture.FwDataApi.GetAllEntries())}");
                 await fixture.SyncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
-                log.Add("sync");
+                log.Add($"after the sync: {await Show(fixture.CrdtApi.GetAllEntries())}");
                 var because = string.Join('\n', log);
 
                 var numbers = LexEntries.AllInstances().ToDictionary(e => e.Guid, e => e.HomographNumber);
@@ -60,6 +61,10 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
         }
         output.WriteLine($"{LexEntries.Count} entries, {LexEntries.AllInstances().Count(e => e.HomographNumber > 0)} homographs");
     }
+
+    private static async Task<string> Show(IAsyncEnumerable<Entry> entries) => string.Join(' ', await entries
+        .GroupBy(e => (string.IsNullOrEmpty(e.CitationForm["en"]) ? e.LexemeForm["en"] : e.CitationForm["en"], e.MorphType is MorphTypeKind.Suffix))
+        .OrderBy(g => g.Key).Select(g => $"{g.Key.Item1}[{string.Join(' ', g.OrderBy(e => e.HomographNumber).Select(e => $"{e.Id.ToString()[..4]}={e.HomographNumber}"))}]").ToArrayAsync());
 
     private (string Form, int Order) Group(ILexEntry entry) =>
         (entry.HomographFormKey, LexEntries.HomographMorphOrder(fixture.FwDataApi.Cache, entry.PrimaryMorphType));

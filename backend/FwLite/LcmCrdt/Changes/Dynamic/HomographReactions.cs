@@ -11,7 +11,7 @@ namespace LcmCrdt.Changes.Dynamic;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item><b>FieldWorks users can choose the order,</b> so a number that somebody wrote is kept. Only an entry that has the same one moves,
+/// <item><b>FieldWorks users can choose the order,</b> so a number that somebody wrote is kept. Only the entry that has the same one moves,
 /// to where the first one was. That way a new order arrives right, whatever order the sync writes its numbers in.</item>
 /// <item><b>What was authored before <see cref="LcmCrdtKernel.HomographsModelVersion"/> replays as it did,</b>
 /// or the upgrade would change numbers that both sides agreed on.</item>
