@@ -144,18 +144,30 @@ public class FieldsOfChangesTests : IAsyncLifetime
             Id = Guid.NewGuid(), LexemeForm = Text("lexeme"), CitationForm = Text("citation"), LiteralMeaning = Rich("literal"), Note = Rich("note"),
             MorphType = MorphTypeKind.Suffix, HomographNumber = 2,
         };
-        var sense = new Sense { Id = Guid.NewGuid(), EntryId = entry.Id, Gloss = Text("gloss"), Definition = Rich("definition"), Order = 3 };
+        var noun = new PartOfSpeech { Id = Guid.NewGuid(), Name = Text("noun") };
+        var domain = new SemanticDomain { Id = Guid.NewGuid(), Code = "1", Abbreviation = Text("1"), Name = Text("sky"), Description = Rich("description") };
+        var sense = new Sense
+        {
+            Id = Guid.NewGuid(), EntryId = entry.Id, Gloss = Text("gloss"), Definition = Rich("definition"), Order = 3, PartOfSpeechId = noun.Id, SemanticDomains = [domain],
+            Pictures = [new() { Id = Guid.NewGuid(), Order = 1, MediaUri = new MediaUri(Guid.NewGuid(), "test"), Caption = Rich("caption") }],
+        };
+        var senseWithTheObject = new Sense { Id = Guid.NewGuid(), EntryId = entry.Id, PartOfSpeech = noun };
         var example = new ExampleSentence
         {
             Id = Guid.NewGuid(), SenseId = sense.Id, Sentence = Rich("sentence"), Reference = new RichString("reference", "en"), Order = 4,
             Translations = [new() { Id = Guid.NewGuid(), Text = Rich("translation") }],
         };
         await _devices.First.DataModel.AddChanges(Guid.NewGuid(),
-            [new CreateEntryChange(entry.Copy()), new CreateSenseChange(sense.Copy(), entry.Id), new CreateExampleSentenceChange(example.Copy(), sense.Id)]);
+            [new CreatePartOfSpeechChange(noun.Id, noun.Name), new CreateSemanticDomainChange(domain.Copy()), new CreateEntryChange(entry.Copy()),
+                new CreateSenseChange(sense.Copy(), entry.Id), new CreateSenseChange(senseWithTheObject.Copy(), entry.Id), new CreateExampleSentenceChange(example.Copy(), sense.Id)]);
         await _devices.Sync();
 
         (await Received<Entry>(entry.Id)).Should().BeEquivalentTo(entry);
-        (await Received<Sense>(sense.Id)).Should().BeEquivalentTo(sense);
+        var expectedSense = sense.Copy();
+        // A copy of the domain has no description, those are long
+        (expectedSense.PartOfSpeech, expectedSense.SemanticDomains) = (noun, [domain.ToReference()]);
+        (await Received<Sense>(sense.Id)).Should().BeEquivalentTo(expectedSense);
+        (await Received<Sense>(senseWithTheObject.Id)).PartOfSpeechId.Should().Be(noun.Id);
         (await Received<ExampleSentence>(example.Id)).Should().BeEquivalentTo(example);
     }
 

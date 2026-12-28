@@ -288,6 +288,34 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         await ShouldHave(Crdt, recording);
     }
 
+    /// <summary>FieldWorks' merge gives the remaining word the old recording. That stays there until it can have the new one</summary>
+    [Fact]
+    public async Task ARecordingThatWasChosenInAMerge_ReplacesTheOldOneWhenItsFileArrives()
+    {
+        var (old, chosen) = (_files.New(), _files.New());
+        _files.Add(old);
+        var other = await FwData.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "other" }, Note = { [AudioWs] = Rich(old)! } });
+        await Sync();
+        var target = (await Crdt.GetEntry(_entry.Id))!;
+        var result = target.Copy();
+        result.Note[AudioWs] = Rich(chosen)!;
+        await Crdt.MergeEntries((await Crdt.GetEntry(other.Id))!, target, result, new Dictionary<Guid, Guid>());
+
+        for (var i = 0; i < 2; i++)
+        {
+            await Sync();
+            (await NoteOf(FwData)).Should().Be(old.ToString());
+            (await NoteOf(Crdt)).Should().Be(chosen.ToString());
+        }
+
+        _files.Add(chosen);
+        await Sync();
+        (await NoteOf(FwData)).Should().Be(chosen.ToString());
+        await SyncShouldDoNothing();
+
+        async Task<string> NoteOf(IMiniLcmApi api) => (await api.GetEntry(_entry.Id))!.Note[AudioWs].GetPlainText();
+    }
+
     [Fact]
     public async Task APictureWithoutAnyRecording_IsKeptToo()
     {

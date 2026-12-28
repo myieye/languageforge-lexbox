@@ -320,6 +320,19 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
         (await fixture.DataModel.GetLatest<Variant>(variant))!.DeletedAt.Should().NotBeNull();
     }
 
+    /// <summary>FieldWorks can't have an object twice, so the sync would stop there</summary>
+    [Fact]
+    public async Task APictureThatBothAdded_IsThereOnce()
+    {
+        var entry = await CreateWord();
+        var picture = new Picture { Id = Guid.NewGuid(), MediaUri = MediaUri.NotFound };
+
+        await Receive(new CreateSensePictureChange(picture, entry.Senses[0].Id));
+        await Receive(new CreateSensePictureChange(picture, entry.Senses[0].Id));
+
+        (await GetSense(entry)).Pictures.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task PicturesWithoutAnId_GetOneEach()
     {
