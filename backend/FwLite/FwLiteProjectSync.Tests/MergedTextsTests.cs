@@ -194,6 +194,19 @@ public class MergedTextsTests
         fwData.Note["en"].GetPlainText().Should().Be("cat food for a cow; cat");
     }
 
+    [Fact]
+    public void TheFirstText_LeavesTheOtherOneAsItWas()
+    {
+        static Entry Of(params RichSpan[] spans) => new() { Id = Guid.NewGuid(), Note = spans.Length == 0 ? [] : new() { ["en"] = new RichString([.. spans]) } };
+        RichSpan[] cat = [new() { Text = "cat food; \u2029", Ws = "en" }, new() { Text = "cat", Ws = "en", Bold = RichTextToggle.On }];
+        var fwData = Of(cat);
+
+        MergedTexts.KeepFirstTexts([Of(cat)], [], new MergedTexts.Target<Entry>(Of(), Of(cat), fwData, Of(new RichSpan { Text = "dog", Ws = "en" }))).Should().BeTrue();
+
+        fwData.Note["en"].GetPlainText().Should().Be("dog; cat food; \u2029cat");
+        fwData.Note["en"].Spans[^1].Should().Be(cat[1]);
+    }
+
     /// <summary>Two names of files in one text lead to none</summary>
     [Fact]
     public void TheFirstRecording_IsntJoined()
