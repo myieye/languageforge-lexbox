@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserLexiconSettings>
+  <WritingSystems>
+    <WritingSystem id="seh">
+      <LocalKeyboard>en-US_English</LocalKeyboard>
+      <DefaultFontName>Doulos SIL</DefaultFontName>
+    </WritingSystem>
+    <WritingSystem id="seh-Zxxx-x-audio">
+      <LocalKeyboard>en-US_English</LocalKeyboard>
+      <DefaultFontName>Charis SIL</DefaultFontName>
+    </WritingSystem>
+  </WritingSystems>
+</UserLexiconSettings>

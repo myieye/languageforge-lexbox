@@ -1,0 +1,16 @@
+Made up: FwHeadless notes what is synced after it has also got new edits from Lexbox. The next merge takes the old values in FLEx for newer ones, and undoes those edits.
+Test: DisplayName~ThreePeopleEditOneEntry_InDifferentFields
+Finding: LostEdit: LexSense.Gloss
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/FwHeadless/Services/SyncHostedService.cs b/backend/FwHeadless/Services/SyncHostedService.cs
+index e07a816..f454b75 100644
+--- a/backend/FwHeadless/Services/SyncHostedService.cs
++++ b/backend/FwHeadless/Services/SyncHostedService.cs
+@@ -379,6 +379,7 @@ public class SyncWorker(
+         If the same change was made in both fwdata and crdt, no changes would be detected, but we still need that change to get into the snapshot
+         */
+         logger.LogInformation("Regenerating project snapshot");
++        await crdtSyncService.SyncHarmonyProject();
+         await projectSnapshotService.RegenerateProjectSnapshot(miniLcmApi, fwdataApi.Project, keepBackup: false);
+ 
+         /*

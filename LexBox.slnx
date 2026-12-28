@@ -18,6 +18,8 @@
     <Project Path="backend/FwLite/MiniLcm.Tests/MiniLcm.Tests.csproj" />
     <Project Path="backend/FwLite/MiniLcm/MiniLcm.csproj" />
     <Project Path="backend/FwLite/MiniLcmWeb/MiniLcmWeb.csproj" />
+    <Project Path="backend/FwLite/SyncChecks/SyncChecks.csproj" />
+    <Project Path="backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj" />
   </Folder>
   <Folder Name="/Analyzers/">
     <Project Path="backend/Analyzers/LexboxAnalyzers/LexboxAnalyzers.csproj" />

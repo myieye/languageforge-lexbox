@@ -1,0 +1,16 @@
+Made up: the translations in a synced state of September 2025 or before aren't read, so sync takes those in FLEx for new. Every one ends up twice.
+Test: DisplayName~EditsOnBothSides
+Finding: Damaged: FLEx CmTranslation.(created)
+diff --git a/backend/FwLite/LcmCrdt/Json.cs b/backend/FwLite/LcmCrdt/Json.cs
+index bc5d1f15e..67fde977f 100644
+--- a/backend/FwLite/LcmCrdt/Json.cs
++++ b/backend/FwLite/LcmCrdt/Json.cs
+@@ -277,7 +277,7 @@ public static class Json
+                 var richString = (RichMultiString?)value;
+                 if (richString is null or { Count: 0 }) return;
+ #pragma warning disable CS0618 // Type or member is obsolete
+-                exampleSentence.Translations = [Translation.FromMultiString(richString)];
++                _ = Translation.FromMultiString(richString);
+ #pragma warning restore CS0618 // Type or member is obsolete
+             };
+             typeInfo.Properties.Add(propertyInfo);

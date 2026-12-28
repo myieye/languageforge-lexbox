@@ -1,0 +1,17 @@
+Sync crashed when a complex form had been deleted.
+Test: DisplayName~ComplexFormTests.ComplexForm_DeletedInFwLite
+Finding: Crash: Sync: KeyNotFoundException in FwDataMiniLcmApi
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+index cb10d6f0..41e20f91 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1269,8 +1269,7 @@ public class FwDataMiniLcmApi(
+     public Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)
+     {
+         //complex form entry has been deleted, so this component relationship is gone already
+-        if (!EntriesRepository.TryGetObject(complexFormComponent.ComplexFormEntryId, out var lexEntry))
+-            return Task.CompletedTask;
++        var lexEntry = EntriesRepository.GetObject(complexFormComponent.ComplexFormEntryId);
+ 
+         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Complex Form Component",
+             "Add Complex Form Component",

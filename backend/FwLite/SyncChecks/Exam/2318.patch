@@ -1,0 +1,15 @@
+Accented text was stored as typed, so sync took the form FLEx gave it for an edit.
+Test: DisplayName~SenseTests.AccentedGloss_EditedInFwLite
+Finding: SidesDiffer: Entries.Senses.Gloss
+diff --git a/backend/FwLite/MiniLcm/Wrappers/MiniLcmApiUserFacingWrappers.cs b/backend/FwLite/MiniLcm/Wrappers/MiniLcmApiUserFacingWrappers.cs
+index 4a1b25e0..e10d75af 100644
+--- a/backend/FwLite/MiniLcm/Wrappers/MiniLcmApiUserFacingWrappers.cs
++++ b/backend/FwLite/MiniLcm/Wrappers/MiniLcmApiUserFacingWrappers.cs
+@@ -22,6 +22,6 @@ public class MiniLcmApiUserFacingWrappers(
+         // but the uniformity is simpler and the normaliser creates new instances when it normalises.
+         // We want that behaviour to always be in place for simplicity.
+         // FwData is desktop-only, so the redundant pass is inconsequential cost-wise.
+-        return api.WrapWith([readNormalization, validation, writeNormalization, .. innerWrappers], project);
++        return api.WrapWith([readNormalization, validation, .. innerWrappers], project);
+     }
+ }

@@ -1,0 +1,17 @@
+Made up: when a sync brings changes in several entries, FwLite doesn't update its search index. Nothing is lost, but nobody can find it.
+Test: FullyQualifiedName~ARandomPlan_LosesNothing
+Finding: SearchIndexDiffers: Entry.Gloss
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/FwLite/LcmCrdt/FullTextSearch/UpdateEntrySearchTableInterceptor.cs b/backend/FwLite/LcmCrdt/FullTextSearch/UpdateEntrySearchTableInterceptor.cs
+index e2cdcfc..3f9103a 100644
+--- a/backend/FwLite/LcmCrdt/FullTextSearch/UpdateEntrySearchTableInterceptor.cs
++++ b/backend/FwLite/LcmCrdt/FullTextSearch/UpdateEntrySearchTableInterceptor.cs
+@@ -50,7 +50,7 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
+         // A deleted entry is removed, not re-indexed, even if one of its senses also changed.
+         entryIdsToUpdate.ExceptWith(entryIdsToRemove);
+ 
+-        if (entryIdsToUpdate.Count == 0 && entryIdsToRemove.Count == 0) return;
++        if (entryIdsToUpdate.Count != 1 && entryIdsToRemove.Count == 0) return;
+ 
+         Entry[] toUpdate = entryIdsToUpdate.Count == 0
+             ? []

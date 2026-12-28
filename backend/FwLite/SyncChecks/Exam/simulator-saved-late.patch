@@ -1,0 +1,17 @@
+Made up: writing the FLEx project takes ten seconds longer, and FwHeadless sends it before that without waiting.
+Test: FullyQualifiedName~AnotherProgramHasTheServersFlexProjectOpen
+Finding: LostEdit: LexSense.Gloss (right after a merge)
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs b/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
+index 70cf3fd15..ad0c3f8ad 100644
+--- a/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
++++ b/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
+@@ -108,7 +108,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
+ 
+         if (!dryRun)
+         {
+-            fwdata.Save();
++            _ = Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(_ => fwdata.Save(), TaskScheduler.Default);
+             return syncResult;
+         }
+ 
