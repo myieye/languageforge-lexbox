@@ -72,8 +72,7 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         // A sync from before links followed their sense recreated them: it added this link, and then deleted the one that has
         // followed by now. So this one has to be the one that stays
         if (sameLinks.Any(c => c.AuthoredEntryId is null)
-            || await context.WouldCreateLoop(component.ToLink())
-            || (useOldRules && await WouldCreateOldLoop(context)))
+            || await WouldCreateLoop(component, useOldRules, context))
         {
             component.DeletedAt = commit.DateTime;
             return component;
@@ -83,11 +82,15 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         return component;
     }
 
-    /// <summary>Old apps also refused loops through a sense, and saw every link under the entry it was added with</summary>
-    private ValueTask<bool> WouldCreateOldLoop(IChangeContext context) =>
-        LinkGraph.WouldCreateLoop(new(ComplexFormEntryId, ComponentEntryId, ComponentSenseId is not null),
+    private async ValueTask<bool> WouldCreateLoop(ComplexFormComponent component, bool useOldRules, IChangeContext context)
+    {
+        if (!useOldRules) return await context.WouldCreateLoop(component.ToLink());
+        // Old apps also refused loops through a sense, and saw every link under the entry it was added with
+        // They could add a link to a sense that had moved into the complex form itself, and it may have left again
+        return await LinkGraph.WouldCreateLoop(new(ComplexFormEntryId, ComponentEntryId, ComponentSenseId is not null),
             entryId => ComponentsOf(entryId, context).Select(c => c.ToLink() with { ToEntryId = c.AuthoredEntryId ?? c.ComponentEntryId }),
             throughSenses: true);
+    }
 
     private IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId, IChangeContext context) =>
         context.GetObjectsReferencing(entryId)
