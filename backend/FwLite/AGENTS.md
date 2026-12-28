@@ -345,6 +345,16 @@ If an entity stores data that another entity owns, a copy of its fields (a seman
 
 A reaction, or a change to one, changes how history replays: add a major model version in `LcmCrdtKernel.ConfigureCrdt` and update `DataModelSnapshotTests.VerifyReactions`. Dynamic change types live in `LcmCrdt.Changes.Dynamic` and aren't listed in a model version, because they're never stored. Test the way it fails: change the source after the copy exists, assert the copy, and check that `RegenerateSnapshots()` arrives at the same state (`LcmCrdt.Tests/Changes/CopiedDataTests.cs`). A read that joins the source live doesn't make a stale copy harmless: snapshots, history and FwData sync read the stored copy.
 
+### ⚠️ Homograph numbers have one owner
+
+`HomographReactions` numbers homographs in the replay, as LibLCM does and on the same occasions. Nothing else works a number out: an app only writes one that came from FieldWorks.
+
+- **A new entry** is authored without a number. Only an import stores FieldWorks' numbers in the create, and those stay as they are, also when they are wrong.
+- **A number that somebody wrote is kept,** and only the entry that has the same one moves. FieldWorks users can choose the order.
+- **Entries are found by key** (`HomographGroup.LookupKeys`, stored with each snapshot). Other keys need a major model version.
+- **The sync compares groups, not entries** (`HomographSync`): a number means nothing without those of the others, and each side can have more or fewer of them. Then both sides agree after one sync.
+- **Changes by apps from before** (`AuthoredModelVersion` below `HomographsModelVersion`) replay as they did, so an upgrade changes no number.
+
 ---
 
 ## 🚨 linq2db and timestamps
