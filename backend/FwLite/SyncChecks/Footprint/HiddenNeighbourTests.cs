@@ -72,16 +72,19 @@ public class HiddenNeighbourTests(ITestOutputHelper output) : FootprintTests(out
     {
         var complexForm = files.Entry("complex form with two references (qaa-x-alpha)");
         var component = files.Entry("prefix (qaa-x-alpha)");
-        // FwLite shows a new component last, and the last one is in the second reference
+        // Both references have the stem, which FwLite shows once and first. So the last one in FwLite is the suffix, in the second reference.
         var second = files.Owned(complexForm, "EntryRefs")[1];
+        var (suffix, stem) = (files.Entry("suffix (qaa-x-alpha)").Id, files.Entry("stem (qaa-x-alpha)").Id);
         return new()
         {
             InFwLite = api => api.CreateComplexFormComponent(new() { ComplexFormEntryId = complexForm.Guid, ComponentEntryId = component.Guid }),
             Edited = new(component.Id, "Entry.ComplexForms", $"{complexForm.Id}={component.Id}"),
-            Expected = [Added("ComponentLexemes"), Added("ShowComplexFormsIn")],
+            Expected =
+            [
+                new(second.Id, "LexEntryRef.ComponentLexemes", $"{suffix} {component.Id} {stem}"),
+                new(second.Id, "LexEntryRef.ShowComplexFormsIn", $"{string.Join(' ', second.References("ShowComplexFormsIn"))} {component.Id}"),
+            ],
         };
-
-        ObjectChange Added(string list) => new(second.Id, $"LexEntryRef.{list}", string.Join(' ', [.. second.References(list), component.Id]));
     });
 
     [Fact]
