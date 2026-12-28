@@ -1,20 +1,137 @@
-import json,glob,re,os
-best={}
-for f in glob.glob('/root/.claude/projects/-home-user/69c1d00e*/**/*.jsonl',recursive=True)+glob.glob('/root/.claude/projects/-home-user/69c1d00e*.jsonl'):
-    for l in open(f,errors='ignore'):
-        if 'ThrowawayMergeDiffTests' not in l and 'UndoDiff' not in l: continue
-        try: d=json.loads(l)
-        except: continue
-        for c in (d.get('message',{}).get('content') or []) if isinstance(d.get('message'),dict) else []:
-            if isinstance(c,dict) and c.get('type')=='tool_use' and c.get('name')=='Bash':
-                x=c['input'].get('command','')
-                if "cat > /home/user/wt-mut2/backend/FwLite/FwLiteProjectSync.Tests/ThrowawayMergeDiffTests.cs <<'E'" in x: best['make']=x
-                elif 'public void Loss()' in x and 's.rindex("}")' in x: best['loss']=x
-                elif 'public async Task UndoDiff(int part)' in x and "p='/home" in x: best['undo']=x
-print({k:len(v) for k,v in best.items()})
-T='/tmp/x/mut2/ThrowawayMergeDiffTests.cs.txt'
-s=best['make'].split("<<'E'\n",1)[1].split("\nE\n",1)[0]
-s=s.replace('?.Gloss is { } g && g.Values.TryGetValue("en", out var gt) ? gt : null','?.Gloss is { 
+using System.Reflection;
+using LcmCrdt.Merging;
+using MiniLcm.Models;
+namespace FwLiteProjectSync.Tests;
+
+/// Texts of three words or meanings, edited and merged on both sides since the last sync, through the real pure functions
+public class ThrowawayMergeDiffTests
+{
+    record Side(Dictionary<int, string?> Text, Dictionary<int, int> Merged)
+    {
+        public bool Alive(int i) => !Merged.ContainsKey(i);
+        public int Follow(int i) { while (Merged.TryGetValue(i, out var n)) i = n; return i; }
+    }
+    static readonly Guid[] Ids = [.. Enumerable.Range(1, 3).Select(i => new Guid(i, 0, 0, new byte[8]))];
+    static readonly Guid Home = new(9, 0, 0, new byte[8]);
+    static readonly Type MS = typeof(MergedTexts).Assembly.GetType("FwLiteProjectSync.MergeSync")!;
+    static readonly object Ms = MS.GetConstructors(BindingFlags.Instance | BindingFlags.Public)[0].Invoke([null, null, null, null, null, new HashSet<Guid>()]);
+    static readonly MethodInfo With = MS.GetMethod("WithEditedTexts", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    static int I(Guid id) => Array.IndexOf(Ids, id);
+
+    static string? Join(string? own, string? other) => string.IsNullOrEmpty(other) ? own : string.IsNullOrEmpty(own) ? other : ("; " + own + "; ").Contains("; " + other + "; ") ? own : own + "; " + other;
+    static Entry[] Entries(Func<int, string?> text, IEnumerable<int> which, bool senses)
+    {
+        if (!senses) return [.. which.Select(i => { var e = new Entry { Id = Ids[i] }; if (text(i) is { Length: > 0 } t) e.Note["en"] = new RichString(t, "en"); return e; })];
+        return [new Entry { Id = Home, Senses = [.. which.Select(i => { var s = new Sense { Id = Ids[i], EntryId = Home }; if (text(i) is { Length: > 0 } t) s.Gloss["en"] = t; return s; })] }];
+    }
+    static string? TextOf(Entry[] all, int i, bool senses) => senses
+        ? all.SelectMany(e => e.Senses).FirstOrDefault(s => s.Id == Ids[i])?.Gloss is { } g && g.Values.TryGetValue("en", out var gt) ? gt : null
+        : all.FirstOrDefault(e => e.Id == Ids[i]) is { } x && x.Note.TryGetValue("en", out var t) ? t.GetPlainText() : null;
+    static HashSet<Guid> Has(Entry[] all, bool senses) => [.. senses ? all.SelectMany(e => e.Senses).Select(s => s.Id) : all.Select(e => e.Id)];
+    static MergedEntries Merges(Dictionary<Guid, Guid> m, bool senses) => senses ? new(new Dictionary<Guid, Guid>(), m) : new(m, new Dictionary<Guid, Guid>());
+
+    static string Final(Dictionary<int, string?> last, Side fw, Side lite, bool senses)
+    {
+        var snapshot = Entries(i => last[i], [0, 1, 2], senses);
+        var fwData = Entries(i => fw.Text[i], Enumerable.Range(0, 3).Where(fw.Alive), senses);
+        var crdtText = lite.Text.ToDictionary();
+        var crdtMerged = lite.Merged.ToDictionary();
+        // Find
+        var found = fw.Merged.Keys.ToDictionary(i => Ids[i], i => Ids[fw.Follow(i)]);
+        foreach (var (k, v) in found.ToArray()) if (last[I(k)] is { } old && !(fw.Text[I(v)] is { } t && (t == old || EntryMerge.HasWords(t, old)))) return "not a merge";
+        if (found.Count > 0)
+        {
+            var edited = Entries(i => lite.Text[i], [0, 1, 2], senses);
+            fwData = (Entry[])With.Invoke(Ms, [snapshot, fwData, fwData, edited, Merges(found, senses), Merges(lite.Merged.ToDictionary(m => Ids[m.Key], m => Ids[m.Value]), senses)])!;
+            foreach (var (k, v) in found)
+            {
+                var (from, into) = (I(k), I(v)); while (crdtMerged.TryGetValue(into, out var n)) into = n;
+                if (from != into && !crdtMerged.ContainsKey(from)) crdtMerged[from] = into;
+            }
+            snapshot = Merges(found, senses).ApplyTo(snapshot);
+        }
+        int Follow(int i) { while (crdtMerged.TryGetValue(i, out var n)) i = n; return i; }
+        var there = Has(fwData, senses);
+        var merged = Has(snapshot, senses).Where(id => crdtMerged.ContainsKey(I(id)) && there.Contains(id)).ToDictionary(id => id, id => Ids[Follow(I(id))]);
+        var lastSync = snapshot;
+        if (merged.Count > 0)
+        {
+            foreach (var id in merged.Values.Where(v => !Has(snapshot, senses).Contains(v) && !there.Contains(v)).Distinct().ToArray())
+            {
+                Entry[] Plus(Entry[] all) => senses ? [all[0] with { Senses = [.. all[0].Senses, .. Entries(i => crdtText[i], [I(id)], true)[0].Senses] }] : [.. all, .. Entries(i => crdtText[i], [I(id)], false)];
+                (snapshot, fwData) = (Plus(snapshot), Plus(fwData));
+            }
+            var both = Has(snapshot, senses).Intersect(Has(fwData, senses)).ToHashSet();
+            var merges = Merges(merged.Where(m => both.Contains(m.Value)).ToDictionary(), senses);
+            var targets = Entries(i => crdtText[i], Enumerable.Range(0, 3).Where(i => !crdtMerged.ContainsKey(i)), senses);
+            var none = Merges([], senses);
+            var with = (Entry[])With.Invoke(Ms, [lastSync, fwData, targets, fwData, merges, none])!;
+            (snapshot, fwData) = (merges.ApplyTo(snapshot, true), merges.ApplyTo(with, true));
+        }
+        return string.Join(" | ", Enumerable.Range(0, 3).Where(i => !crdtMerged.ContainsKey(i)).Select(i =>
+        {
+            var name = "ABC"[i].ToString();
+            var (s, f) = (TextOf(snapshot, i, senses), TextOf(fwData, i, senses));
+            var isInFw = Has(fwData, senses).Contains(Ids[i]);
+            if (!isInFw) return $"{name}=gone";
+            return $"{name}={(s != f ? f : crdtText[i])}";
+        }));
+    }
+
+    static (Side, string) Act(Random r, Dictionary<int, string?> last, string who, int count)
+    {
+        var side = new Side(last.ToDictionary(), []); List<string> log = [];
+        for (var n = 0; n < count; n++)
+        {
+            var alive = Enumerable.Range(0, 3).Where(side.Alive).ToArray();
+            var i = alive[r.Next(alive.Length)];
+            if (r.Next(2) == 0)
+            {
+                var t = r.Next(6) switch { 0 => null, 1 => "x", 2 => "a b", 3 => "abc"[i] + "2", 4 => (side.Text[i] is { } old ? old + "; " : "") + who, _ => "abc"[i] + (who == "f" ? "3" : "2") };
+                side.Text[i] = t; log.Add($"{who}: {"ABC"[i]}='{t}'");
+            }
+            else if (alive.Length > 1)
+            {
+                var j = alive.Where(k => k != i).ElementAt(r.Next(alive.Length - 1));
+                side.Text[j] = Join(side.Text[j], side.Text[i]); side.Merged[i] = j; log.Add($"{who}: {"ABC"[i]} into {"ABC"[j]} = '{side.Text[j]}'");
+            }
+        }
+        return (side, string.Join(", ", log));
+    }
+
+    [Fact]
+    public void Diff()
+    {
+        var ids = Enumerable.Range(90046, 89).Concat(Enumerable.Range(91025, 20)).ToArray();
+        Dictionary<int, (int N, int Lost, int Length, string Text, string LostText)> found = [];
+        var baseline = new List<string>();
+        var until = DateTime.UtcNow.AddSeconds(100); var total = 0;
+        for (var seed = 0; DateTime.UtcNow < until; seed++)
+        {
+            var r = new Random(seed);
+            var last = Enumerable.Range(0, 3).ToDictionary(i => i, i => r.Next(3) == 0 ? null : r.Next(8) == 0 ? "a" : "abc"[i].ToString());
+            var (fw, l1) = Act(r, last, "f", r.Next(1, 4)); var (lite, l2) = Act(r, last, "l", r.Next(1, 4));
+            if (fw.Merged.Count + lite.Merged.Count == 0) continue;
+            var senses = seed % 2 == 0;
+            string Run(int? id) { AppContext.SetData("MUT", id); try { return Final(last, fw, lite, senses); } catch (Exception e) { return "ERROR " + (e.InnerException ?? e).Message; } finally { AppContext.SetData("MUT", null); } }
+            var plain = Run(null); if (plain == "not a merge") continue; total++;
+            var story = $"{(senses ? "gloss" : "note")} last A='{last[0]}' B='{last[1]}' C='{last[2]}'; {l1}; {l2}";
+            // what either side wrote and shows at the end
+            string[] Words(string s) => [.. s.Split([';', ' ', '|', '=', '\''], StringSplitOptions.RemoveEmptyEntries).Distinct()];
+            if (plain.StartsWith("ERROR")) baseline.Add(story + " -> " + plain);
+            foreach (var id in ids)
+            {
+                var other = Run(id); if (other == plain) continue;
+                var lost = Words(plain).Except(Words(other)).ToArray();
+                var f = found.GetValueOrDefault(id, (0, 0, int.MaxValue, "", ""));
+                var text = $"{story}\n      is {plain}\n      mutant {other}";
+                var better = l1.Length + l2.Length < f.Item3;
+                found[id] = (f.Item1 + 1, f.Item2 + (lost.Length > 0 ? 1 : 0), better ? l1.Length + l2.Length : f.Item3, better ? text : f.Item4, lost.Length > 0 && (f.Item5 == "" || text.Length < f.Item5.Length) ? text : f.Item5);
+            }
+        }
+        File.WriteAllText("/tmp/x/mut2/mergediff.txt", $"{total} histories, errors {baseline.Count} {baseline.FirstOrDefault()}\n" + string.Join("\n", ids.Select(id => found.TryGetValue(id, out var f) ? $"{id} x{f.N} lost {f.Lost}\n   {f.Text}{(f.LostText == "" || f.LostText == f.Text ? "" : "\n   LOST " + f.LostText)}" : $"{id} never")));
+    }
+
     /// Each element is edited by at most one side, with new words. All that side still shows at the end has to be there
     [Fact]
     public void Loss()

@@ -1,3 +1,45 @@
-h=open('/tmp/x/mut2/hand/hand.py').read()
-h=h.replace("return V == n.ToString();","return V == n.ToString() || System.AppContext.GetData(\"MUT\") is int m && m == n;")
-open('/tmp/x/mut2/hand/hand.py','w').write(h)
+p='/home/user/wt-mut2/backend/FwLite/LcmCrdt.Tests/Merging/RandomMergeTests.cs'
+s=open(p).read()
+s=s.replace("""                    await Commit(device, await MergeWriter.Undo(device, source));
+                    Did($"undoes""","""                    await Diff(device, source);
+                    await Commit(device, await MergeWriter.Undo(device, source));
+                    Did($"undoes""")
+s=s.replace("""        private void Remember(Words words)""","""        public static readonly Dictionary<int, (int Count, int Length, string Text)> Diffs = [];
+        private async Task Diff(MergeDevices.Device device, Guid source)
+        {
+            string Json(IChange[] c) => string.Join("\\n", c.Select(x => System.Text.Json.JsonSerializer.Serialize(x, device.Fixture.DataModel is null ? null : HarmonyOptions(device)))) ;
+            async Task<string> Plan() { try { return Json(await MergeWriter.Undo(device, source)); } catch (Exception e) { return e.GetType().Name + e.Message; } }
+            var plain = await Plan();
+            foreach (var id in Enumerable.Range(93001, 64))
+            {
+                AppContext.SetData("MUT", id);
+                var other = await Plan();
+                AppContext.SetData("MUT", null);
+                if (other == plain) continue;
+                var (a, b) = (plain.Split('\\n'), other.Split('\\n'));
+                string Named(string t) { foreach (var (g, n) in Names) t = t.Replace(g.ToString(), n); return t; }
+                var text = Log.Count + " steps: " + string.Join("; ", Log) + $"; then undo {Names[source]} on {(device == devices.Ann ? "Ann" : device == devices.Ben ? "Ben" : "Server")}\\n   -" + Named(string.Join("\\n   -", a.Except(b))) + "\\n   +" + Named(string.Join("\\n   +", b.Except(a)));
+                var old = Diffs.GetValueOrDefault(id, (0, int.MaxValue, ""));
+                Diffs[id] = Log.Count < old.Item2 ? (old.Item1 + 1, Log.Count, text) : (old.Item1 + 1, old.Item2, old.Item3);
+            }
+        }
+        private static System.Text.Json.JsonSerializerOptions HarmonyOptions(MergeDevices.Device device) =>
+            Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<System.Text.Json.JsonSerializerOptions>(device.Fixture.Services);
+
+        private void Remember(Words words)""")
+s=s.replace("""    private delegate IChange[] MergeChanges""","""    [Theory, InlineData(1), InlineData(2)]
+    public async Task UndoDiff(int part)
+    {
+        var until = DateTime.UtcNow.AddSeconds(int.Parse(Environment.GetEnvironmentVariable("SECS") ?? "60"));
+        var n = 0;
+        while (DateTime.UtcNow < until)
+        {
+            var history = new History(devices, new Random(part * 7_000_000 + n++), MergeWriter.Merge, true, part == 2);
+            try { await history.Run(); } catch (Exception e) { output.WriteLine(e.Message); }
+        }
+        File.WriteAllText($"/tmp/x/mut2/undodiff{part}.txt", $"{n} histories\\n" + string.Join("\\n\\n", History.Diffs.OrderBy(d => d.Key).Select(d => $"{d.Key} x{d.Value.Count} {d.Value.Text}")));
+        History.Diffs.Clear();
+    }
+
+    private delegate IChange[] MergeChanges""")
+open(p,'w').write(s)
