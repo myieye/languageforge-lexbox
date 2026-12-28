@@ -39,6 +39,24 @@ public static class ChangeContextHelpers
         return current is null or { DeletedAt: not null } ? null : current.Copy();
     }
 
+    /// <summary>
+    /// What a sense keeps of a semantic domain, from its current state: see <see cref="SemanticDomain.ToReference"/>.
+    /// Null when the domain never existed or is deleted.
+    /// </summary>
+    public static async ValueTask<SemanticDomain?> GetLiveReference(this IChangeContext context, Guid semanticDomainId) =>
+        (await context.GetCurrent<SemanticDomain>(semanticDomainId)) is { DeletedAt: null } current ? current.ToReference() : null;
+
+    /// <summary><see cref="GetLiveReference"/> of each domain, skipping those that don't exist or are deleted</summary>
+    public static async ValueTask<List<SemanticDomain>> GetLiveReferences(this IChangeContext context, IEnumerable<SemanticDomain> semanticDomains)
+    {
+        List<SemanticDomain> references = [];
+        foreach (var semanticDomain in semanticDomains)
+        {
+            if (await context.GetLiveReference(semanticDomain.Id) is { } reference) references.Add(reference);
+        }
+        return references;
+    }
+
     /// <summary><see cref="GetLiveCopy{T}"/> of each item, skipping those that don't exist or are deleted</summary>
     public static async ValueTask<List<T>> GetLiveCopies<T>(this IChangeContext context, IEnumerable<T> items)
         where T : class, IObjectWithId<T>

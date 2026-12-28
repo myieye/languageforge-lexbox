@@ -114,9 +114,8 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
     }
 
     [Fact]
-    public async Task AChangeFromAnOlderAppReplaysUnchanged()
+    public async Task AChangeFromAnOlderAppKeepsItsTextsButTheSenseGetsNone()
     {
-        // every client has to derive the same sense from it, and older ones keep the description
         var domain = new SemanticDomain { Id = Guid.NewGuid(), Name = { ["en"] = "Sky" }, Code = "1.1" };
         var json = $$$"""
             {
@@ -139,14 +138,16 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
         JsonSerializer.Serialize(change, fixture.HarmonyConfig.JsonSerializerOptions).Should().Contain("about the sky");
         await AddChanges([new CreateEntryChange(_entry), new CreateSenseChange(_sense, _entry.Id), new CreateSemanticDomainChange(domain), change]);
 
-        await AssertDescription();
+        await AssertNoDescription();
         await fixture.DataModel.RegenerateSnapshots();
-        await AssertDescription();
+        await AssertNoDescription();
 
-        async Task AssertDescription()
+        async Task AssertNoDescription()
         {
             var sense = await fixture.Api.GetSense(_entry.Id, _sense.Id);
-            sense!.SemanticDomains.Should().ContainSingle().Which.Description["en"].GetPlainText().Should().Be("about the sky");
+            var copy = sense!.SemanticDomains.Should().ContainSingle().Subject;
+            copy.Name["en"].Should().Be("Sky");
+            copy.Description.Should().BeEmpty();
         }
     }
 

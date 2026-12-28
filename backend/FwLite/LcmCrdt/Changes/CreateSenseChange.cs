@@ -49,7 +49,7 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
             PartOfSpeechId = partOfSpeech?.Id,
             Pictures = Pictures ?? [],
             // the domains as they are now, not the author's copies
-            SemanticDomains = await context.GetLiveCopies(SemanticDomains ?? []),
+            SemanticDomains = await context.GetLiveReferences(SemanticDomains ?? []),
             DeletedAt = await context.IsObjectDeleted(EntryId) ? commit.DateTime : (DateTime?)null
         };
     }

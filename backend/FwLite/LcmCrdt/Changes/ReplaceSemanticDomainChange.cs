@@ -13,7 +13,7 @@ public class ReplaceSemanticDomainChange : EditChange<Sense>, ISelfNamedType<Rep
     {
     }
 
-    // keeps the payload as it is, see AddSemanticDomainChange
+    // for reading a stored change, whose payload stays as its author wrote it
     [JsonConstructor]
     private ReplaceSemanticDomainChange(Guid entityId, Guid oldSemanticDomainId, SemanticDomain semanticDomain) : base(entityId)
     {
@@ -28,7 +28,7 @@ public class ReplaceSemanticDomainChange : EditChange<Sense>, ISelfNamedType<Rep
     {
         entity.SemanticDomains = [..entity.SemanticDomains.Where(s => s.Id != OldSemanticDomainId)];
         if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;
-        if (await context.GetLiveCopy<SemanticDomain>(SemanticDomain.Id) is not { } semanticDomain) return;
+        if (await context.GetLiveReference(SemanticDomain.Id) is not { } semanticDomain) return;
         entity.SemanticDomains.Add(semanticDomain);
     }
 }

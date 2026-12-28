@@ -18,6 +18,6 @@ public class RefreshSenseCopiesChange(Guid entityId) : EditChange<Sense>(entityI
             if (entity.PartOfSpeech is null) entity.PartOfSpeechId = null;
         }
 
-        entity.SemanticDomains = await context.GetLiveCopies(entity.SemanticDomains);
+        entity.SemanticDomains = await context.GetLiveReferences(entity.SemanticDomains);
     }
 }

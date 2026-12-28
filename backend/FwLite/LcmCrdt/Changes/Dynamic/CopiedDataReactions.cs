@@ -30,12 +30,13 @@ public static class CopiedDataReactions
 
     private static async ValueTask SemanticDomainChanged(SemanticDomain? before, SemanticDomain after, IChangeContext context)
     {
-        if (!CopiedDataChanged(before, after)) return;
+        if (!CopiedDataChanged(before?.ToReference(), after.ToReference())) return;
+        var reference = after.ToReference();
         await foreach (var referrer in context.GetObjectsReferencing(after.Id))
         {
             if (referrer is not Sense sense) continue;
             var copy = sense.SemanticDomains.FirstOrDefault(sd => sd.Id == after.Id);
-            if (copy is not null && !SameData(copy, after)) context.Emit(new RefreshSenseCopiesChange(sense.Id));
+            if (copy is not null && !SameData(copy, reference)) context.Emit(new RefreshSenseCopiesChange(sense.Id));
         }
     }
 

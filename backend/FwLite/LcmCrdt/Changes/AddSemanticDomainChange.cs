@@ -12,7 +12,7 @@ public class AddSemanticDomainChange : EditChange<Sense>, ISelfNamedType<AddSema
     {
     }
 
-    // keeps the payload as it is: an old change holds a description and must replay to the same sense on every client
+    // for reading a stored change, whose payload stays as its author wrote it
     [JsonConstructor]
     private AddSemanticDomainChange(Guid entityId, SemanticDomain semanticDomain) : base(entityId)
     {
@@ -25,7 +25,7 @@ public class AddSemanticDomainChange : EditChange<Sense>, ISelfNamedType<AddSema
     {
         if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;
         // the domain as it is now, not the author's copy, which a rename may have made stale
-        if (await context.GetLiveCopy<SemanticDomain>(SemanticDomain.Id) is not { } semanticDomain) return;
+        if (await context.GetLiveReference(SemanticDomain.Id) is not { } semanticDomain) return;
         entity.SemanticDomains.Add(semanticDomain);
     }
 }
