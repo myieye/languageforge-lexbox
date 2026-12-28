@@ -6,6 +6,8 @@ using LinqToDB.Async;
 using LinqToDB.Data;
 using LinqToDB.DataProvider.SQLite;
 using LinqToDB.EntityFrameworkCore;
+using EF = Microsoft.EntityFrameworkCore.EF;
+using EntityFrameworkQueryableExtensions = Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -224,29 +226,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
 
     public async Task UpdateEntrySearchTable(Entry entry)
     {
-        var writingSystems = await dbContext.WritingSystemsOrdered.ToArrayAsync();
-        var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
-        var record = ToEntrySearchRecord(entry, writingSystems, morphTypeLookup);
-        await InsertOrUpdateEntrySearchRecord(record, EntrySearchRecordsTable);
-    }
-
-    private static async Task InsertOrUpdateEntrySearchRecord(EntrySearchRecord record, ITable<EntrySearchRecord> table)
-    {
-        // EntrySearchRecord is an FTS5 virtual table; SQLite rejects UPSERT (ON CONFLICT) on
-        // virtual tables, so linq2db v6's InsertOrUpdateAsync — which emits ON CONFLICT — fails.
-        // v5 fell back to a two-statement UPDATE+INSERT because the provider opted out of upsert
-        // (https://github.com/linq2db/linq2db/blob/v5.4.1/Source/LinqToDB/Linq/QueryRunner.InsertOrReplace.cs#L251-L298);
-        // for FTS5 a clean DELETE+INSERT is simpler than emulating the UPDATE-first behavior.
-        await table.DeleteAsync(e => e.Id == record.Id);
-        await table.InsertAsync(() => new EntrySearchRecord()
-        {
-            Id = record.Id,
-            Headword = record.Headword,
-            LexemeForm = record.LexemeForm,
-            CitationForm = record.CitationForm,
-            Definition = record.Definition,
-            Gloss = record.Gloss,
-        });
+        await UpdateEntrySearchTable([entry]);
     }
 
     public async Task UpdateEntrySearchTable(IEnumerable<Entry> entries)
@@ -272,16 +252,15 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         });
         var entrySearchRecordsTable = dbContext.GetTable<EntrySearchRecord>();
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
-        var searchRecords = entries.Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup));
-        foreach (var entrySearchRecord in searchRecords)
-        {
-            //can't use bulk copy here because that creates duplicate rows
-            await InsertOrUpdateEntrySearchRecord(entrySearchRecord, entrySearchRecordsTable);
-        }
+        var searchRecords = entries.Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup)).ToArray();
 
-        await entrySearchRecordsTable
-            .Where(e => removed.Contains(e.Id))
-            .DeleteAsync();
+        // The full-text table has no upsert, so old records are deleted first. Its Id isn't indexed, so every delete
+        // reads the whole table: one for all records, with their ids in one json parameter, not one per record.
+        Guid[] outdated = [.. removed, .. searchRecords.Select(r => r.Id)];
+        if (outdated.Length == 0) return;
+        await EntityFrameworkQueryableExtensions.ExecuteDeleteAsync(
+            dbContext.Set<EntrySearchRecord>().Where(r => EF.Parameter(outdated).Contains(r.Id)));
+        await entrySearchRecordsTable.BulkCopyAsync(searchRecords);
     }
 
     public Task RegenerateEntrySearchTable()
@@ -299,7 +278,8 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var writingSystems = await dbContext.WritingSystemsOrdered.ToArrayAsync();
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         await entrySearchRecordsTable
-            .BulkCopyAsync(dbContext.Set<Entry>()
+            // not tracked, or an entry this context already knows comes back with its old text
+            .BulkCopyAsync(dbContext.Entries
                 .LoadWith(e => e.Senses)
                 .AsQueryable()
                 .Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup))
@@ -322,7 +302,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         return await EntrySearchRecordsTable.CountAsync() != await dbContext.Set<Entry>().CountAsync();
     }
 
-    private static EntrySearchRecord ToEntrySearchRecord(Entry entry, WritingSystem[] writingSystems,
+    internal static EntrySearchRecord ToEntrySearchRecord(Entry entry, WritingSystem[] writingSystems,
         IReadOnlyDictionary<MorphTypeKind, MorphType> morphTypeLookup)
     {
         // Include headwords (with morph tokens) for ALL vernacular writing systems (space-separated).
