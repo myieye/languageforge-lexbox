@@ -1,0 +1,35 @@
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
+[Collection(ProjectLoaderFixture.Name)]
+public class ProbeTests(ProjectLoaderFixture fixture)
+{
+    [Fact]
+    public async Task Probe()
+    {
+        using var api = fixture.NewProjectApi("probe-test", "en", "en");
+        Task<Entry> New(string f, MorphTypeKind m = MorphTypeKind.Stem) => api.CreateEntry(new Entry { LexemeForm = { ["en"] = f }, MorphType = m });
+        var (a, b, c, d) = (await New("a"), await New("b"), await New("c"), await New("d"));
+        var x = await New("x", MorphTypeKind.Root);
+        string Show()
+        {
+            var e = api.EntriesRepository.GetObject(x.Id); var r = e.ComplexFormEntryRefs.FirstOrDefault();
+            string L(IEnumerable<ICmObject>? o) => string.Join(",", (o ?? []).Select(i => ((ILexEntry)i).LexemeFormOA.Form.get_String(api.Cache.DefaultVernWs).Text));
+            return $"{e.PrimaryMorphType.Guid == MoMorphTypeTags.kguidMorphRoot} comps[{L(r?.ComponentLexemesRS)}] prim[{L(r?.PrimaryLexemesRS)}] show[{L(r?.ShowComplexFormsInRS)}] types[{string.Join(",", r?.ComplexEntryTypesRS.Select(t => t.Name.AnalysisDefaultWritingSystem.Text) ?? [])}]";
+        }
+        ComplexFormComponent C(Entry p) => new() { Id = Guid.NewGuid(), ComplexFormEntryId = x.Id, ComponentEntryId = p.Id };
+        async Task Set(params Entry[] ps) { var before = (await api.GetEntry(x.Id))!; var after = before.Copy(); after.Components = [.. ps.Select(p => before.Components.FirstOrDefault(z => z.ComponentEntryId == p.Id) ?? C(p))]; await api.UpdateEntry(before, after); }
+        var log = new List<string>();
+        await Set(a, b); log.Add("a,b: " + Show());
+        await Set(c, a, d, b); log.Add("c,a,d,b: " + Show());
+        await Set(b); await Set(c, b); log.Add("primary removed, c put first: " + Show());
+        await Set(b); await Set(); await Set(a); log.Add("only a: " + Show());
+        await Set(d); log.Add("a replaced by d: " + Show());
+        var y = await New("y", MorphTypeKind.Root); x = y;
+        await api.AddComplexFormType(y.Id, api.GetComplexFormTypes().ToBlockingEnumerable().Last().Id); await Set(a); log.Add("root, type first: " + Show());
+        Assert.Fail("\n" + string.Join("\n", log));
+    }
+}
