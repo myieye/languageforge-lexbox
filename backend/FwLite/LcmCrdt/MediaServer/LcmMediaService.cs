@@ -230,11 +230,12 @@ public class LcmMediaService(
     /// The names that aren't free for a new file, even if their file is missing. If a resource lost its name to a new file,
     /// it would show that file as its own, and upload it for everybody.
     /// </summary>
-    private async Task<HashSet<string>> OwnedPaths()
+    /// <param name="restoring">A resource whose missing file came back, so that it gets its own name back.</param>
+    private async Task<HashSet<string>> OwnedPaths(Guid? restoring = null)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         // stored relative to the cache folder, or absolute if they are older or outside it
-        var storedPaths = await dbContext.Set<LocalResource>().Select(r => r.LocalPath).ToArrayAsync();
+        var storedPaths = await dbContext.Set<LocalResource>().Where(r => r.Id != restoring).Select(r => r.LocalPath).ToArrayAsync();
         return LocalMediaFiles.PathSet(storedPaths.Select(path => Path.Combine(config.Value.LocalResourceCachePath(), path)));
     }
 
@@ -385,7 +386,7 @@ public class LcmMediaService(
                 logger.LogInformation("Resource {ResourceId} has {Length} bytes instead of {RecordedLength}, probably replaced in FieldWorks",
                     resourceId, length, recordedLength);
             }
-            localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name), await OwnedPaths());
+            localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name), await OwnedPaths(restoring: resourceId));
             if (resource.Local) await ForgetLocalFile(resource);
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);
             if (Path.GetFullPath(recorded.LocalPath) == Path.GetFullPath(localPath)) return true;
