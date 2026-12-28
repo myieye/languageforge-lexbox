@@ -65,6 +65,13 @@ depend on it:
 It's rewritten only **after** the post-merge Send/Receive succeeds, and from the Harmony data, not from FwData.
 The [sync worker](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwHeadless/Services/SyncHostedService.cs) explains why both details matter.
 
+**What FieldWorks has** is recorded in a second file, `fw_sent_to_fieldworks.json`, right after the snapshot: Harmony's sync
+state (per client the number of commits, the newest date and a hash) of the commits that the merge started from and of
+those it wrote from FieldWorks' changes. FwHeadless also fetches commits between merges, so its Harmony database can't tell what
+FieldWorks still lacks. The Sync dialog's **New data** for FieldWorks Classic counts from this record. For a project that was last
+merged before the record existed, it counts the commits dated after the snapshot, until the next merge. Until a project's first
+merge is finished, it counts everything on Lexbox.
+
 ## Merge semantics
 
 [The merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs) computes two directional diffs per entity type against the snapshot:

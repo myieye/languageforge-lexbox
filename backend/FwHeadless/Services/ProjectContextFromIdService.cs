@@ -47,13 +47,14 @@ public class ProjectContextFromIdService(IOptions<FwHeadlessConfig> config, IPro
     }
 }
 
-public record LocalCommits(int Count, DateTimeOffset? LastDate)
+/// <param name="CountAfter">How many are dated after the time that was asked for</param>
+public record LocalCommits(IReadOnlyDictionary<Guid, int> CountByClient, DateTimeOffset? LastDate, int CountAfter)
 {
     /// <summary>
     /// Reads them without opening the project, so without waiting for its rebuild or starting one. They are the same before and after it.
     /// </summary>
     /// <returns>null if there is no database any more</returns>
-    public static async Task<LocalCommits?> Read(CrdtProject project, IOptions<HarmonyConfig> harmonyConfig)
+    public static async Task<LocalCommits?> Read(CrdtProject project, IOptions<HarmonyConfig> harmonyConfig, DateTimeOffset? countAfter = null)
     {
         // Never creates the file: a sync would take an empty one for the project and fail. Never from the pool: that can still
         // have a connection to the deleted database of a project that was synced again since.
@@ -71,7 +72,10 @@ public record LocalCommits(int Count, DateTimeOffset? LastDate)
         }
         await using var dbContext = new LcmCrdtDbContext(new DbContextOptionsBuilder<LcmCrdtDbContext>().UseSqlite(connection).Options, harmonyConfig);
         var commits = dbContext.Set<Commit>();
-        return new(await commits.CountAsync(), await commits.MaxAsync(c => (DateTimeOffset?)c.HybridDateTime.DateTime));
+        return new(
+            await commits.GroupBy(c => c.ClientId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count),
+            await commits.MaxAsync(c => (DateTimeOffset?)c.HybridDateTime.DateTime),
+            countAfter is null ? 0 : await commits.CountAsync(c => c.HybridDateTime.DateTime > countAfter));
     }
 }
 
