@@ -15,7 +15,7 @@ public class NumberHomographChange(Guid entityId, int place = 0) : EditChange<En
 {
     public override async ValueTask ApplyChange(Entry entity, IChangeContext context)
     {
-        var others = await HomographGroup.Of(entity, context) is { } group ? await group.GetOthers(entity.Id, context) : [];
+        var others = await HomographGroup.GetOthers(entity, context);
         // Not a list without gaps when FieldWorks' numbers are still arriving, or were wrong before. LibLCM's CorrectHomographNumbers
         // fills a gap, and if that isn't enough it numbers all of them in their order
         int[] numbers = others is [{ HomographNumber: 0 }] ? [1] : [.. others.Select(o => o.HomographNumber)];

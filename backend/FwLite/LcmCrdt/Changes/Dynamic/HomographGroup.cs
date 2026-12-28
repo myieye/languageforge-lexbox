@@ -8,60 +8,71 @@ namespace LcmCrdt.Changes.Dynamic;
 /// Entries with the same headword in the default vernacular writing system, and morph types of the same order: "lead" the stem and
 /// "lead" the root are homographs, "-er" the suffix and "er" the stem aren't. As LibLCM's HomographFormKey and HomographMorphOrder.
 /// </summary>
-/// <param name="Key">also has the writing system</param>
-public sealed record HomographGroup(string Key, int MorphTypeOrder)
+public sealed record HomographGroup(string Headword, int MorphTypeOrder)
 {
     /// <summary>Null without a headword: these are never homographs</summary>
     /// <param name="writingSystem">the default vernacular one</param>
     public static HomographGroup? Of(Entry entry, WritingSystemId writingSystem, IReadOnlyDictionary<MorphTypeKind, int> morphTypeOrders) =>
-        Headword(entry, writingSystem) is { } headword ? new(LookupKey(writingSystem, headword), OrderOf(entry, morphTypeOrders)) : null;
+        HeadwordOf(entry, writingSystem) is { } headword ? new(headword, OrderOf(entry, morphTypeOrders)) : null;
 
-    /// <inheritdoc cref="Of(Entry, WritingSystemId, IReadOnlyDictionary{MorphTypeKind, int})"/>
-    internal static async ValueTask<HomographGroup?> Of(Entry entry, IChangeContext context)
+    /// <summary>Not trimmed and without affix marks, as in LibLCM</summary>
+    private static string? HeadwordOf(Entry entry, WritingSystemId ws) =>
+        entry.CitationForm.Values.TryGetValue(ws, out var citation) && !string.IsNullOrEmpty(citation) ? citation
+        : entry.LexemeForm.Values.TryGetValue(ws, out var lexeme) && !string.IsNullOrEmpty(lexeme) ? lexeme
+        : null;
+
+    private static int OrderOf(Entry entry, IReadOnlyDictionary<MorphTypeKind, int> orders) =>
+        orders.GetValueOrDefault(entry.MorphType, orders.GetValueOrDefault(MorphTypeKind.Stem));
+
+    /// <summary>What an entry can be found by, one for each writing system: an entry doesn't know which is the default one</summary>
+    internal static IEnumerable<string> LookupKeys(Entry entry) =>
+        from ws in entry.CitationForm.Values.Keys.Union(entry.LexemeForm.Values.Keys)
+        where !ws.IsAudio
+        let headword = HeadwordOf(entry, ws)
+        where headword is not null
+        select LookupKey(ws, headword);
+
+    private static string LookupKey(WritingSystemId ws, string headword) => $"headword/{ws.Code}/{headword}";
+
+    /// <summary>Cheap, for the many edits that change nothing about homographs</summary>
+    internal static bool HasSameForms(Entry a, Entry b) => a.MorphType == b.MorphType && LookupKeys(a).ToHashSet().SetEquals(LookupKeys(b));
+
+    private static async ValueTask<string?> GetLookupKey(Entry entry, IChangeContext context)
     {
         // in the order of WritingSystemsOrdered
         var writingSystem = await context.GetObjectsOfType<WritingSystem>().Where(ws => ws.Type == WritingSystemType.Vernacular)
             .OrderBy(ws => ws.Order).ThenBy(ws => ws.Id).FirstOrDefaultAsync();
-        return writingSystem is null ? null : Of(entry, writingSystem.WsId, await GetMorphTypeOrders(context));
+        return writingSystem is not null && HeadwordOf(entry, writingSystem.WsId) is { } headword ? LookupKey(writingSystem.WsId, headword) : null;
     }
 
-    /// <summary>The living ones, in the order of their numbers</summary>
-    internal async ValueTask<Entry[]> GetOthers(Guid entryId, IChangeContext context)
-    {
-        var entries = await context.GetObjectsWithKey(Key).OfType<Entry>().Where(e => e.Id != entryId).ToArrayAsync();
-        if (entries.Length == 0) return entries;
-        var orders = await GetMorphTypeOrders(context);
-        return [.. entries.Where(e => OrderOf(e, orders) == MorphTypeOrder).OrderBy(e => e.HomographNumber).ThenBy(e => e.Id)];
-    }
-
-    private static async ValueTask<IReadOnlyDictionary<MorphTypeKind, int>> GetMorphTypeOrders(IChangeContext context)
+    private static async ValueTask<Dictionary<MorphTypeKind, int>> GetMorphTypeOrders(IChangeContext context)
     {
         Dictionary<MorphTypeKind, int> orders = [];
         await foreach (var morphType in context.GetObjectsOfType<MorphType>()) orders.TryAdd(morphType.Kind, morphType.SecondaryOrder);
         return orders;
     }
 
-    private static int OrderOf(Entry entry, IReadOnlyDictionary<MorphTypeKind, int> orders) =>
-        orders.GetValueOrDefault(entry.MorphType, orders.GetValueOrDefault(MorphTypeKind.Stem));
+    internal static async ValueTask<bool> IsSame(Entry a, Entry b, IChangeContext context)
+    {
+        if (await GetLookupKey(a, context) != await GetLookupKey(b, context)) return false;
+        if (a.MorphType == b.MorphType) return true;
+        var orders = await GetMorphTypeOrders(context);
+        return OrderOf(a, orders) == OrderOf(b, orders);
+    }
 
-    /// <summary>What an entry can be found by, one for each writing system: which of them counts isn't known here</summary>
-    internal static IEnumerable<string> LookupKeys(Entry entry) =>
-        from ws in entry.CitationForm.Values.Keys.Union(entry.LexemeForm.Values.Keys)
-        where !ws.IsAudio
-        let headword = Headword(entry, ws)
-        where headword is not null
-        select LookupKey(ws, headword);
-
-    private static string LookupKey(WritingSystemId ws, string headword) => $"headword/{ws.Code}/{headword}";
-
-    /// <summary>Not trimmed and without affix marks, as in LibLCM</summary>
-    private static string? Headword(Entry entry, WritingSystemId ws) =>
-        entry.CitationForm.Values.TryGetValue(ws, out var citation) && !string.IsNullOrEmpty(citation) ? citation
-        : entry.LexemeForm.Values.TryGetValue(ws, out var lexeme) && !string.IsNullOrEmpty(lexeme) ? lexeme
-        : null;
-
-    /// <summary>Cheap, for the many edits that change nothing about homographs</summary>
-    internal static bool HasSameForms(Entry a, Entry b) => a.MorphType == b.MorphType && LookupKeys(a).ToHashSet().SetEquals(LookupKeys(b));
+    /// <summary>The living homographs of this entry, without itself, in the order of their numbers</summary>
+    internal static async ValueTask<Entry[]> GetOthers(Entry entry, IChangeContext context)
+    {
+        if (await GetLookupKey(entry, context) is not { } key) return [];
+        var others = await context.GetObjectsWithKey(key).OfType<Entry>().Where(e => e.Id != entry.Id).ToArrayAsync();
+        // Rarely needed, and every read goes through all snapshots
+        if (others.Any(o => o.MorphType != entry.MorphType))
+        {
+            var orders = await GetMorphTypeOrders(context);
+            others = [.. others.Where(o => OrderOf(o, orders) == OrderOf(entry, orders))];
+        }
+        return [.. others.OrderBy(e => e.HomographNumber).ThenBy(e => e.Id)];
+    }
 
     internal static int FirstFree(ISet<int> taken) => Enumerable.Range(1, taken.Count + 1).First(n => !taken.Contains(n));
 

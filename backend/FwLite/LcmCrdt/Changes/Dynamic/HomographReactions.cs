@@ -41,13 +41,8 @@ public static class HomographReactions
         }
 
         if (isLive && !isWritten && HomographGroup.HasSameForms(was, after)) return;
-        var oldGroup = await HomographGroup.Of(was, context);
-        var newGroup = isLive ? await HomographGroup.Of(after, context) : null;
-        var hasMoved = oldGroup != newGroup;
-        if (hasMoved && oldGroup is not null)
-        {
-            HomographGroup.EmitInOrder(await oldGroup.GetOthers(after.Id, context), context);
-        }
+        var hasMoved = !isLive || !await HomographGroup.IsSame(was, after, context);
+        if (hasMoved) HomographGroup.EmitInOrder(await HomographGroup.GetOthers(was, context), context);
         if (!isLive) return;
         if (isWritten) await KeepWrittenNumber(after, hasMoved ? 0 : was.HomographNumber, context);
         else if (hasMoved) context.Emit(new NumberHomographChange(after.Id));
@@ -55,8 +50,8 @@ public static class HomographReactions
 
     private static async ValueTask KeepWrittenNumber(Entry entry, int previous, IChangeContext context)
     {
-        if (entry.HomographNumber == 0 || await HomographGroup.Of(entry, context) is not { } group) return;
-        var others = await group.GetOthers(entry.Id, context);
+        if (entry.HomographNumber == 0) return;
+        var others = await HomographGroup.GetOthers(entry, context);
         var taken = others.Select(o => o.HomographNumber).Append(entry.HomographNumber).ToHashSet();
         foreach (var other in others.Where(o => o.HomographNumber == entry.HomographNumber))
         {
