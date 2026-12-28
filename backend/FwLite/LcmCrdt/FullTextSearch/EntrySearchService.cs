@@ -234,7 +234,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         await UpdateEntrySearchTable(entries, [], [], dbContext);
     }
 
-    // Several rows per statement is no faster and damages text: linq2db stores one with a null character as "0",
+    // One row per statement, because several damage text: linq2db stores one with a null character as "0",
     // and with UseParameters it cuts text off at 255 characters.
     private static readonly BulkCopyOptions CopyOptions = new() { BulkCopyType = BulkCopyType.RowByRow };
 
