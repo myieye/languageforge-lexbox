@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
@@ -55,6 +56,13 @@ public record Variant : IObjectWithId<Variant>
     public virtual bool HideMinorEntry { get; set; }
     public virtual RichMultiString Comment { get; set; } = new();
 
+    /// <summary>
+    /// CRDT projects only: a merge deleted this link, because it would have linked an entry to itself or repeated another link.
+    /// It still has the ends it had, so that undoing the merge can bring it back.
+    /// </summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    internal bool DroppedByMerge { get; set; }
+
     public (Guid VariantEntryId, Guid TargetId) Ends() => (VariantEntryId, MainSenseId ?? MainEntryId);
 
     public (Guid VariantEntryId, Guid MainEntryId, Guid? MainSenseId) Key() => (VariantEntryId, MainEntryId, MainSenseId);
@@ -73,7 +81,7 @@ public record Variant : IObjectWithId<Variant>
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
         if (VariantEntryId == id || MainEntryId == id || MainSenseId == id)
-            DeletedAt = time;
+            DeletedAt ??= time;
         else
             Types = [..Types.Where(t => t.Id != id)];
     }
@@ -92,6 +100,7 @@ public record Variant : IObjectWithId<Variant>
             Types = [..Types.Select(t => t.Copy())],
             HideMinorEntry = HideMinorEntry,
             Comment = Comment.Copy(),
+            DroppedByMerge = DroppedByMerge,
         };
     }
 

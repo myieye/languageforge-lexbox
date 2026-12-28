@@ -319,6 +319,17 @@ Changes may reference deleted objects (due to sync timing). Always check:
 if (entity?.DeletedAt is not null) return;
 ```
 
+### ⚠️ Handle Merged References
+
+An entry or sense that was merged into another one is deleted, with `Merged` saying where it went and what the merge moved. Only `Merge:Entry`, `Merge:Sense` and `UndoMerge:` are stored. All else is emitted (`LcmCrdt/Changes/Merging/`), so it is worked out again when an older commit arrives.
+
+- **A change that names an entry or sense** resolves the id with `context.FollowMerges(id, new MovedByMerge(EntityId))` first, so that what someone adds offline goes to the remaining one, and comes back with an undo.
+- **A new kind of object that points at one** needs a line in `MergeChange.MoveContents`, `FollowMergesChange` and `ReturnFromMergeChange`. Without it, the merge deletes the object with the merged entry.
+- **What is stored inside an entry or sense** (pictures, domains, publications, complex form types) is passed on by `MergeReactions`, also when it changes later. `FromMerged` tells what the remaining one only has through merges. A change that adds such an item removes it from there, because from then on somebody gave it, and an undo leaves it.
+- **A new text that can be chosen in a merge** goes in `EntryDiffToUpdate`/`SenseDiffToUpdate` and in `EntryMergeUndo`, which puts back the texts. `EntryMerge` builds the changes of a merge, for one commit: `HarmonyChangeWriter.AddCommit`, because the undo looks for what the commit changed.
+- **`RemoveReference` sets `DeletedAt ??= time`.** What was deleted with its entry has the same time as that, and an undo brings only that back.
+- In FwData, `LexEntryMerge` is the only place that calls liblcm's `MergeObject`: it does what that needs before and after.
+
 ### ⚠️ Data copied from another entity needs a dynamic change
 
 If an entity stores data that another entity owns, a copy of its fields (a semantic domain on a sense, a complex form type on an entry) or a value derived from it (a component's headword, the entry of a component's sense), the copy has to stay in sync through replay. Every client replays history, so updating it in API or sync code isn't enough.
@@ -327,7 +338,7 @@ If an entity stores data that another entity owns, a copy of its fields (a seman
 2. **React when the source changes.** `LcmCrdt/Changes/Dynamic/CopiedDataReactions.cs` registers a reaction per source type: it finds the holders (`GetObjectsReferencing`) whose copy differs and emits a change that refreshes it. A new kind of copy gets a reaction there. Edit the holder in place: replacing it with a new entity brings it back after someone deletes it, and fails syncs when a late commit stops the creation.
 3. **Refresh on restore.** Nothing refreshes the copies of a deleted holder. Entries and senses do it themselves in the reaction to their restore, so a restore only has to clear `DeletedAt`; a new kind of holder needs the same. Links have no such reaction: restore one by adding a new link.
 4. **Reference what you copy.** The holder's `GetReferences` lists the source, so a delete removes the copy and the reaction can find the holder. A link to a sense always names the entry the sense is in: never write a change to move a link, and find a link by its sense, because FwData or a project snapshot can still have it under the old entry.
-5. **Emit from `ApplyChange` only to translate a retired change type** onto the entity that now owns its data, like the legacy `*SensePictureChange` types. A new change that wants to emit usually means the model stores something twice: fix the model instead.
+5. **Emit from `ApplyChange` only to translate a retired change type, or for one act of a user with many results.** The first moves it onto the entity that now owns its data, like the legacy `*SensePictureChange` types. The second is merging: every device works out for itself what goes along, also what the author didn't know. Any other new change that wants to emit usually means the model stores something twice: fix the model instead.
 
 A reaction, or a change to one, changes how history replays: add a major model version in `LcmCrdtKernel.ConfigureCrdt` and update `DataModelSnapshotTests.VerifyReactions`. Dynamic change types live in `LcmCrdt.Changes.Dynamic` and aren't listed in a model version, because they're never stored. Test the way it fails: change the source after the copy exists, assert the copy, and check that `RegenerateSnapshots()` arrives at the same state (`LcmCrdt.Tests/Changes/CopiedDataTests.cs`). A read that joins the source live doesn't make a stale copy harmless: snapshots, history and FwData sync read the stored copy.
 

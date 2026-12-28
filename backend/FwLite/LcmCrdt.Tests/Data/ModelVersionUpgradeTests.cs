@@ -1,7 +1,9 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using MiniLcm.Media;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
@@ -232,6 +234,71 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         (await AllSnapshots()).Should().BeEquivalentTo(expected);
     }
 
+    /// <summary>
+    /// An app that doesn't know merges keeps both words, and adds things to the one that a newer app merged. After its upgrade
+    /// it has what the newer app has all along.
+    /// </summary>
+    [Fact]
+    public async Task AMergeStoredByAnOlderApp_IsAppliedAfterTheUpgrade()
+    {
+        var (source, target, other, undone) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"), await CreateEntry("undone"));
+        await AddLink(other, source);
+        var (picture, example) = (Guid.NewGuid(), Guid.NewGuid());
+        await Apply(
+            new CreateSensePictureChange(new Picture { Id = picture, MediaUri = new MediaUri(picture, "test") }, source.Senses[0].Id),
+            new CreateExampleSentenceChange(new ExampleSentence { Id = example }, source.Senses[0].Id));
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(source.Senses[0].Id, target.Senses[0].Id), new MergeChange<Entry>(source.Id, target.Id)]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(undone.Senses[0].Id, target.Senses[0].Id), new MergeChange<Entry>(undone.Id, target.Id)]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new UndoMergeChange<Entry>(undone.Id), new UndoMergeChange<Sense>(undone.Senses[0].Id)]);
+        // From somebody who sees both
+        var (lateSense, latePicture, lateLink) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Guid[] late = [lateSense, latePicture, lateLink];
+        await Apply(
+            new CreateSenseChange(new Sense { Id = lateSense }, source.Id),
+            new CreateSensePictureChange(new Picture { Id = latePicture, MediaUri = new MediaUri(latePicture, "test") }, source.Senses[0].Id),
+            new AddEntryComponentChange(lateLink, 1, source.Id, undone.Id));
+        var expected = await LatestSnapshots(_fixture);
+
+        await using var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
+        await device.InitializeAsync();
+        var commits = (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
+        var readUnknown = OlderApp.UnknownChanges(_fixture.HarmonyConfig, OldRulesVersion);
+        List<(ChangeEntity<IChange> Change, string Stored)> unknown = [];
+        foreach (var commit in commits)
+        {
+            foreach (var change in commit.ChangeEntities.Where(c => late.Contains(c.EntityId) || c.Change is CreateSensePictureChange { PictureId: var id } && id == latePicture))
+                change.AuthoredModelVersion = OldRulesVersion;
+            // An app that doesn't know a change stores it, but applies nothing
+            foreach (var change in commit.ChangeEntities.ToArray())
+            {
+                if (readUnknown(change.Change) is not { } stored) continue;
+                unknown.Add((change, stored));
+                commit.ChangeEntities.Remove(change);
+            }
+        }
+        unknown.Should().HaveCount(6);
+        await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
+        (await device.Api.GetEntry(source.Id))!.Senses.Should().HaveCount(2);
+        device.DbContext.ChangeTracker.Clear();
+        device.DbContext.AddRange(unknown.Select(u => u.Change));
+        await device.DbContext.SaveChangesAsync();
+        foreach (var (change, stored) in unknown) await OlderApp.StoreChange(device, change, stored);
+        await OlderApp.StoreModelVersion(device.DataModel, OldRulesVersion);
+
+        (await device.DataModel.ReconcileModelVersions()).StoredVersion.Should().Be(OldRulesVersion);
+
+        (await device.Api.GetEntry(source.Id)).Should().BeNull();
+        var upgraded = (await device.Api.GetEntry(target.Id))!;
+        upgraded.Senses.Select(s => s.Id).Should().BeEquivalentTo([target.Senses[0].Id, lateSense]);
+        upgraded.Senses.Single(s => s.Id != lateSense).Pictures.Select(p => p.Id).Should().BeEquivalentTo([picture, latePicture]);
+        upgraded.ComplexForms.Should().ContainSingle();
+        upgraded.Components.Should().ContainSingle();
+        (await device.Api.GetEntry(undone.Id))!.Senses.Should().ContainSingle();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+        await device.DataModel.RegenerateSnapshots();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+    }
+
     private async Task Apply(params IChange[] changes)
     {
         foreach (var change in changes) await _fixture.DataModel.AddChange(Guid.NewGuid(), change);
@@ -286,9 +353,17 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         ..await SnapshotRows("Variant"), ..await SnapshotRows("VariantType")
     ];
 
-    private async Task<string[]> SnapshotRows(string typeName)
+    private static async Task<string[]> LatestSnapshots(MiniLcmApiFixture device) =>
+    [
+        ..await SnapshotRows("Entry", device), ..await SnapshotRows("Sense", device), ..await SnapshotRows("ExampleSentence", device),
+        ..await SnapshotRows("ComplexFormComponent", device), ..await SnapshotRows("Variant", device)
+    ];
+
+    private Task<string[]> SnapshotRows(string typeName) => SnapshotRows(typeName, _fixture);
+
+    private static async Task<string[]> SnapshotRows(string typeName, MiniLcmApiFixture device)
     {
-        return await _fixture.DbContext.Database.SqlQuery<string>($"""
+        return await device.DbContext.Database.SqlQuery<string>($"""
             SELECT "EntityId" || ' ' || "CommitId" || ' ' || "EntityIsDeleted" || ' ' || "References" || ' ' || "Entity" AS "Value"
             FROM (
                 SELECT s.*, row_number() OVER (PARTITION BY s."EntityId" ORDER BY c."DateTime" DESC, c."Counter" DESC, c."Id" DESC) AS "Rank"

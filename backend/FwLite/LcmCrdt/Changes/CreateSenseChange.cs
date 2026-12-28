@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Utils;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -38,10 +39,11 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
     public override async ValueTask<Sense> NewEntity(Commit commit, IChangeContext context)
     {
         var partOfSpeech = PartOfSpeechId is null ? null : await context.GetLiveCopy<PartOfSpeech>(PartOfSpeechId.Value);
+        var entryId = await context.FollowMerges(EntryId, new MovedByMerge(EntityId, Order));
         return new Sense
         {
             Id = EntityId,
-            EntryId = EntryId,
+            EntryId = entryId,
             Order = Order,
             Definition = Definition ?? new(),
             Gloss = Gloss ?? new MultiString(),
@@ -50,7 +52,7 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
             Pictures = Pictures ?? [],
             // the domains as they are now, not the author's copies
             SemanticDomains = await context.GetLiveReferences(SemanticDomains ?? []),
-            DeletedAt = await context.IsObjectDeleted(EntryId) ? commit.DateTime : (DateTime?)null
+            DeletedAt = await context.IsObjectDeleted(entryId) ? commit.DateTime : (DateTime?)null
         };
     }
 }

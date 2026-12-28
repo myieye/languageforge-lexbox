@@ -127,7 +127,7 @@ public static class CopiedDataReactions
     /// Compares the serialized form, which covers every copied property. Property order doesn't matter, so a
     /// multi-string whose writing systems were added in another order still counts as the same.
     /// </summary>
-    private static bool SameData<T>(T a, T b) where T : class
+    internal static bool SameData<T>(T a, T b) where T : class
     {
         return JsonNode.DeepEquals(JsonSerializer.SerializeToNode(a), JsonSerializer.SerializeToNode(b));
     }

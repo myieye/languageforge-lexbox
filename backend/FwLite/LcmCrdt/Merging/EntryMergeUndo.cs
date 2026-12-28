@@ -1,0 +1,119 @@
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
+using LcmCrdt.Data;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+
+namespace LcmCrdt.Merging;
+
+/// <summary>
+/// <see cref="UndoMergeChange{T}"/> brings back what the merge moved. This puts back the texts that were chosen or joined for the result,
+/// wherever they are still as the commit of the merge left them. Later edits stay.
+/// </summary>
+internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, ModelAtCommit before, ModelAtCommit after, Entry merged)
+{
+    private readonly MergedInto _merge = merged.Merged!;
+
+    public async Task<IChange[]> Plan()
+    {
+        List<IChange> changes = [new UndoMergeChange<Entry>(merged.Id)];
+        var changedIds = await repo.GetChangedIds(_merge.CommitId);
+        // Unless somebody else had merged it before
+        foreach (var id in changedIds)
+        {
+            if (await dataModel.GetLatest<IObjectWithId>(id) is Sense { Merged: { } sense } && sense.CommitId == _merge.CommitId) changes.Add(new UndoMergeChange<Sense>(id));
+        }
+        foreach (var id in changedIds) changes.AddRange(await PutBack(id));
+        // They may have got the types and comment of one that would have repeated them
+        var variants = await before.WhereReferences(_merge.IntoId).Concat(before.WhereReferences(merged.Id))
+            .Select(s => s.Entity.DbObject).OfType<Variant>().DistinctBy(v => v.Id).ToArrayAsync();
+        foreach (var variant in variants) changes.AddRange(await PutBack(variant));
+        return [.. changes];
+    }
+
+    /// <summary>The other entries that the undo changes</summary>
+    public async Task<IReadOnlySet<Guid>> GetOtherEntries()
+    {
+        HashSet<Guid> ids = [_merge.IntoId, await Follow(merged.Id)];
+        foreach (var id in _merge.Moved.Select(m => m.Id).Concat(await repo.GetChangedIds(_merge.CommitId)))
+        {
+            if (await dataModel.GetLatest<IObjectWithId>(id) is Sense sense) ids.Add(await Follow(sense.EntryId));
+        }
+        ids.Remove(merged.Id);
+        return ids;
+    }
+
+    private async Task<IEnumerable<IChange>> PutBack(Guid id)
+    {
+        if (await before.GetSnapshot(id) is not { EntityIsDeleted: false } old || await after.GetSnapshot(id) is not { EntityIsDeleted: false } left) return [];
+        switch (old.Entity.DbObject, left.Entity.DbObject, await dataModel.GetLatest<IObjectWithId>(id))
+        {
+            case (Entry oldEntry, Entry leftEntry, Entry now):
+            {
+                var reverted = now.Copy();
+                Revert(reverted.LexemeForm.Values, oldEntry.LexemeForm.Values, leftEntry.LexemeForm.Values);
+                Revert(reverted.CitationForm.Values, oldEntry.CitationForm.Values, leftEntry.CitationForm.Values);
+                Revert(reverted.LiteralMeaning, oldEntry.LiteralMeaning, leftEntry.LiteralMeaning);
+                Revert(reverted.Note, oldEntry.Note, leftEntry.Note);
+                if (now.MorphType == leftEntry.MorphType) reverted.MorphType = oldEntry.MorphType;
+                return EntryMerge.Edits(now, reverted);
+            }
+            case (Sense oldSense, Sense leftSense, Sense now):
+            {
+                var reverted = now.Copy();
+                var keepsTexts = await HasOneThatCantComeBack(id);
+                Revert(reverted.Gloss.Values, oldSense.Gloss.Values, leftSense.Gloss.Values, keepsTexts);
+                Revert(reverted.Definition, oldSense.Definition, leftSense.Definition, keepsTexts);
+                if (now.PartOfSpeechId == leftSense.PartOfSpeechId) reverted.PartOfSpeechId = oldSense.PartOfSpeechId;
+                return EntryMerge.Edits(now, reverted);
+            }
+            default: return [];
+        }
+    }
+
+    private async Task<IEnumerable<IChange>> PutBack(Variant old)
+    {
+        if (await after.Get<Variant>(old.Id) is not { DeletedAt: null } left || await dataModel.GetLatest<Variant>(old.Id) is not { DeletedAt: null } now) return [];
+        var reverted = now.Copy();
+        Revert(reverted.Comment, old.Comment, left.Comment);
+        var types = now.Types.Select(t => t.Id).Intersect(left.Types.Select(t => t.Id)).Except(old.Types.Select(t => t.Id))
+            .Select(id => new RemoveVariantTypeChange(old.Id, id));
+        return VariantSync.VariantDiffToUpdate(now, reverted) is { } update ? [.. types, new JsonPatchChange<Variant>(old.Id, update.Patch)] : types;
+    }
+
+    /// <summary>
+    /// A sense that became part of this one comes back only if the entry it was in is there. The merged entry is, but the commit can also have
+    /// merged two senses of the remaining entry, which is deleted by now, while this sense was moved elsewhere. Then its texts are only here.
+    /// </summary>
+    private async Task<bool> HasOneThatCantComeBack(Guid senseId)
+    {
+        foreach (var id in await repo.GetChangedIds(_merge.CommitId))
+        {
+            if (await after.GetSnapshot(id) is { Entity.DbObject: Sense { Merged.IntoId: var intoId } sense } && intoId == senseId && sense.EntryId != merged.Id
+                && await dataModel.GetLatest<Entry>(await Follow(sense.EntryId)) is { DeletedAt: not null }) return true;
+        }
+        return false;
+    }
+
+    private async Task<Guid> Follow(Guid id)
+    {
+        while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { Merged: { } next }) id = next.IntoId;
+        return id;
+    }
+
+    /// <summary>Each text that the merge changed, and nobody since</summary>
+    /// <param name="onlyMissing">only those that the merge took out</param>
+    private static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left, bool onlyMissing = false) where T : class
+    {
+        foreach (var ws in old.Keys.Union(left.Keys).ToArray())
+        {
+            var (oldText, leftText) = (old.TryGetValue(ws, out var o) ? o : null, left.TryGetValue(ws, out var l) ? l : null);
+            if (onlyMissing && leftText is not null) continue;
+            if (Equals(oldText, leftText) || !Equals(now.TryGetValue(ws, out var n) ? n : null, leftText)) continue;
+            if (oldText is null) now.Remove(ws);
+            else now[ws] = oldText;
+        }
+    }
+}

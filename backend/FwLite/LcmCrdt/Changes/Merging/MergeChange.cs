@@ -1,0 +1,69 @@
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Utils;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using SIL.Harmony.Entities;
+
+namespace LcmCrdt.Changes.Merging;
+
+/// <summary>
+/// Merges an entry or sense into another one: what points at it goes there, and it is deleted. It remembers where it went, so that
+/// what comes later follows (<see cref="Merges.FollowMerges(IChangeContext, Guid)"/>), and what it moved, for <see cref="UndoMergeChange{T}"/>.
+/// What is stored inside it goes along through <see cref="MergeReactions"/>.
+/// </summary>
+/// <remarks>
+/// Does nothing at all when the other one is gone. Also when that was merged itself, because the texts chosen for the result were written to it.
+/// Nor when links through other entries would then make a loop. In both cases the two stay as they are and can be merged again.
+/// </remarks>
+public class MergeChange<T>(Guid entityId, Guid intoId) : EditChange<T>(entityId), IPolyType
+    where T : class, IMergeable
+{
+    public static string TypeName => "Merge:" + typeof(T).Name;
+
+    public Guid IntoId { get; } = intoId;
+
+    public override async ValueTask ApplyChange(T entity, IChangeContext context)
+    {
+        if (entity.DeletedAt is not null || IntoId == EntityId) return;
+        if (await context.GetSnapshot(IntoId) is not { EntityIsDeleted: false, Entity.DbObject: T }) return;
+        if (await context.AreLinkedThroughOthers(EntityId, IntoId)) return;
+
+        var moved = await MoveContents(context);
+        entity.DeletedAt = context.Commit.DateTime;
+        entity.Merged = new(IntoId, context.Commit.Id, moved);
+    }
+
+    private async ValueTask<MovedByMerge[]> MoveContents(IChangeContext context)
+    {
+        List<MovedByMerge> moved = [];
+        var contents = await context.GetObjectsReferencing(EntityId).ToArrayAsync();
+        var existing = await context.GetObjectsReferencing(IntoId).ToArrayAsync();
+        MoveOrdered<Sense>((_, _) => true);
+        MoveOrdered<ExampleSentence>((_, _) => true);
+        MoveOrdered<ComplexFormComponent>((c, id) => c.ComplexFormEntryId == id);
+        foreach (var link in contents)
+        {
+            if (link is ComplexFormComponent c && c.ComplexFormEntryId != EntityId) Move(c, new(c.Id, IsTarget: true), c.ComponentSenseId ?? c.ComponentEntryId);
+            if (link is Variant v) Move(v, new(v.Id, IsTarget: v.VariantEntryId != EntityId), v.VariantEntryId == EntityId ? EntityId : v.Ends().TargetId);
+        }
+        // Harmony doesn't know a thread's subject as a reference
+        await foreach (var thread in context.GetObjectsOfType<CommentThread>().Where(t => t.SubjectId == EntityId))
+            Move(thread, new(thread.Id), EntityId);
+        return [.. moved];
+
+        // After what the other one has already
+        void MoveOrdered<TObject>(Func<TObject, Guid, bool> isInside) where TObject : class, IObjectWithId, IOrderableNoId
+        {
+            var order = existing.OfType<TObject>().Where(o => isInside(o, IntoId)).Select(o => o.Order).DefaultIfEmpty().Max();
+            foreach (var o in contents.OfType<TObject>().Where(o => isInside(o, EntityId)).OrderBy(o => o.Order).ThenBy(o => o.Id))
+                Move(o, new(o.Id, o.Order), EntityId, ++order);
+        }
+
+        void Move(IObjectWithId o, MovedByMerge record, Guid end, double? newOrder = null)
+        {
+            // A link to a sense only follows that sense. It is refreshed here, before the delete would take it along, but an undo has nothing to do
+            if (end == EntityId) moved.Add(record);
+            context.Emit(FollowMergesChange.For(o, newOrder));
+        }
+    }
+}

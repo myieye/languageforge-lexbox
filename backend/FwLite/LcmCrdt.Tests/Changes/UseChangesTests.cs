@@ -1,3 +1,4 @@
+using LcmCrdt.Changes.Merging;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Bogus;
@@ -156,6 +157,27 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
     }
 
     private record ChangeWithDependencies(IChange Change, IEnumerable<IChange>? Dependencies = null);
+
+    private static IEnumerable<ChangeWithDependencies> GetMergeChanges()
+    {
+        var (source, target) = (new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "merge source" } } }, new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "merge target" } } });
+        var (sourceSense, targetSense) = (new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "merge source" } } }, new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "merge target" } } });
+        IChange createSource = new CreateEntryChange(source), createTarget = new CreateEntryChange(target);
+        yield return new ChangeWithDependencies(createSource);
+        yield return new ChangeWithDependencies(createTarget);
+        var createSourceSense = new CreateSenseChange(sourceSense, source.Id);
+        var createTargetSense = new CreateSenseChange(targetSense, target.Id);
+        yield return new ChangeWithDependencies(createSourceSense, [createSource]);
+        yield return new ChangeWithDependencies(createTargetSense, [createTarget]);
+
+        var mergeSense = new MergeChange<Sense>(sourceSense.Id, targetSense.Id);
+        yield return new ChangeWithDependencies(mergeSense, [createSourceSense, createTargetSense]);
+        var mergeEntry = new MergeChange<Entry>(source.Id, target.Id);
+        yield return new ChangeWithDependencies(mergeEntry, [mergeSense]);
+        var undoMergeEntry = new UndoMergeChange<Entry>(source.Id);
+        yield return new ChangeWithDependencies(undoMergeEntry, [mergeEntry]);
+        yield return new ChangeWithDependencies(new UndoMergeChange<Sense>(sourceSense.Id), [undoMergeEntry]);
+    }
 
     private static IEnumerable<ChangeWithDependencies> GetAllChanges()
     {
@@ -431,5 +453,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         var closeCommentThreadChange = new SetCommentThreadStatusChange(commentThread.Id, ThreadStatus.Closed, DateTimeOffset.UtcNow);
         yield return new ChangeWithDependencies(closeCommentThreadChange, [createCommentThreadChange]);
+
+        foreach (var change in GetMergeChanges()) yield return change;
     }
 }

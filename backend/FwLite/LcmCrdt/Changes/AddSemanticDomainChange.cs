@@ -23,6 +23,7 @@ public class AddSemanticDomainChange : EditChange<Sense>, ISelfNamedType<AddSema
 
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
+        entity.FromMerged?.Remove(SemanticDomain.Id); // also when a merge brought it already: from now on it is its own
         if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;
         // the domain as it is now, not the author's copy, which a rename may have made stale
         if (await context.GetLiveReference(SemanticDomain.Id) is not { } semanticDomain) return;

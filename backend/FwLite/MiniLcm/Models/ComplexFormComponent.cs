@@ -58,6 +58,13 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     internal Guid? FollowedSenseFrom { get; set; }
 
+    /// <summary>
+    /// CRDT projects only: a merge deleted this link, because it would have linked an entry to itself or repeated another link.
+    /// It still has the ends it had, so that undoing the merge can bring it back.
+    /// </summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    internal bool DroppedByMerge { get; set; }
+
     public Guid[] GetReferences()
     {
         Span<Guid> senseId = (ComponentSenseId.HasValue ? [ComponentSenseId.Value] : []);
@@ -72,7 +79,7 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
         if (ComponentEntryId == id || ComplexFormEntryId == id || ComponentSenseId == id)
-            DeletedAt = time;
+            DeletedAt ??= time;
     }
 
     public ComplexFormComponent Copy()
@@ -88,6 +95,7 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
             ComponentSenseId = ComponentSenseId,
             DeletedAt = DeletedAt,
             FollowedSenseFrom = FollowedSenseFrom,
+            DroppedByMerge = DroppedByMerge,
         };
     }
 

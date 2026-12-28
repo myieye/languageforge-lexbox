@@ -176,6 +176,22 @@
     TypeDiscriminator: jsonPatch:WritingSystem
   },
   {
+    DerivedType: MergeChange<Entry>,
+    TypeDiscriminator: Merge:Entry
+  },
+  {
+    DerivedType: MergeChange<Sense>,
+    TypeDiscriminator: Merge:Sense
+  },
+  {
+    DerivedType: UndoMergeChange<Entry>,
+    TypeDiscriminator: UndoMerge:Entry
+  },
+  {
+    DerivedType: UndoMergeChange<Sense>,
+    TypeDiscriminator: UndoMerge:Sense
+  },
+  {
     DerivedType: MoveExampleSentenceToSenseChange,
     TypeDiscriminator: MoveExampleSentenceToSenseChange
   },

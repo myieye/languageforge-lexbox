@@ -13,6 +13,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Data;
@@ -108,6 +109,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtVariantTypesApi>();
         services.AddScoped<CrdtVariantApi>();
         services.AddScoped<CrdtEntryApi>();
+        services.AddScoped<CrdtMergeApi>();
         services.AddScoped<CrdtSenseApi>();
         services.AddScoped<CrdtExampleSentenceApi>();
         services.AddScoped<CrdtPictureApi>();
@@ -260,6 +262,7 @@ public static class LcmCrdtKernel
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
             {
+                builder.Ignore(e => e.Merged).Ignore(e => e.FromMerged); // only for replaying history, from the snapshots
                 builder.HasMany(e => e.Components)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
@@ -293,6 +296,7 @@ public static class LcmCrdtKernel
             })
             .Add<Sense>(builder =>
             {
+                builder.Ignore(s => s.Merged).Ignore(s => s.FromMerged);
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)
@@ -527,10 +531,20 @@ public static class LcmCrdtKernel
                 .Change<JsonPatchChange<Variant>>()
                 .Change<DeleteChange<Variant>>()
                 .Change<AddVariantTypeChange>()
-                .Change<RemoveVariantTypeChange>());
+                .Change<RemoveVariantTypeChange>()
+                .Change<MergeChange<Entry>>()
+                .Change<MergeChange<Sense>>()
+                .Change<UndoMergeChange<Entry>>()
+                .Change<UndoMergeChange<Sense>>()
+                //what these add to a merged entry or sense goes where it was merged, also when an older app wrote them
+                .Change<MoveSenseToEntryChange>()
+                .Change<CreateExampleSentenceChange>()
+                .Change<MoveExampleSentenceToSenseChange>()
+                .Change<CreateCommentThreadChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);
+        MergeReactions.Register(config.Reactions);
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

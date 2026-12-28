@@ -26,7 +26,7 @@ public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
         if (id == SenseId)
-            DeletedAt = time;
+            DeletedAt ??= time;
     }
 
     public ExampleSentence Copy()
