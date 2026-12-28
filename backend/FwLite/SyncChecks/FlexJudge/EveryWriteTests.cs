@@ -16,7 +16,6 @@ public class EveryWriteTests
         [nameof(IMiniLcmApi.UndoMergeEntries)] = "FLEx can only undo its last steps, which leaves no trace. FwLite's tests check that the entries are as they were.",
         [nameof(IMiniLcmApi.BulkImportSemanticDomains)] = "Calls CreateSemanticDomain, when a project is created",
         [nameof(IMiniLcmApi.BulkCreateEntries)] = "Calls CreateEntry, when a project is imported",
-        [nameof(IMiniLcmApi.SaveFile)] = "Not compared yet: where FLEx copies a new file to, and what it calls it. Picture_Added uses a file that is there already.",
         [nameof(IMiniLcmApi.DeleteFile)] = "FieldWorks projects refuse it",
         [nameof(IMiniLcmApi.CreateReversalEntries)] = FieldWorksOwnsThem,
         [nameof(IMiniLcmApi.UpdateReversalEntries)] = FieldWorksOwnsThem,

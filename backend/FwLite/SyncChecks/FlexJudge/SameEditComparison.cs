@@ -37,7 +37,8 @@ public abstract class SameEditComparison(ITestOutputHelper output)
 
     /// <param name="inFlex">Makes the edit in FLEx, and returns the same edit for FwLite. FLEx goes first because it gives new entries an id of its own choice.</param>
     /// <param name="first">Is made in FLEx and synced before the edit</param>
-    protected async Task Check(SyncedProject project, Func<ProjectEditor, RawProject, Func<IMiniLcmApi, Task>> inFlex, Action<ProjectEditor>? first = null, [CallerMemberName] string name = "")
+    /// <param name="onlyInFieldWorksProject">For edits whose way into a synced project isn't part of the sync</param>
+    protected async Task Check(SyncedProject project, Func<ProjectEditor, RawProject, Func<IMiniLcmApi, Task>> inFlex, Action<ProjectEditor>? first = null, bool onlyInFieldWorksProject = false, [CallerMemberName] string name = "")
     {
         await using var workspace = new Workspace();
         await using var flexWorkspace = new Workspace();
@@ -57,7 +58,7 @@ public abstract class SameEditComparison(ITestOutputHelper output)
 
         var missing = (GetType().GetMethod(name)!.GetCustomAttribute<ComparesAttribute>()?.Writes ?? []).ToHashSet();
         var problems = new List<string>();
-        problems.AddRange(await Problems("", async () =>
+        if (!onlyInFieldWorksProject) problems.AddRange(await Problems("", async () =>
         {
             await inFwLite(WriteRecorder.Wrap(fwLite.UserApi, write => missing.Remove(write)));
             return (await SyncStep.Run(fwLite, synced)).FlexAfter;
@@ -66,7 +67,7 @@ public abstract class SameEditComparison(ITestOutputHelper output)
         {
             using (var api = editedDirectly.Open())
             {
-                await inFwLite(fwLite.UserApiOf(api));
+                await inFwLite(WriteRecorder.Wrap(fwLite.UserApiOf(api), write => missing.Remove(write)));
                 api.Save();
             }
             await editedDirectly.CloseAndWaitUntilWritten();
