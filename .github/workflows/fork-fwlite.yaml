@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3, 4, 5, 6]
+        machine: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -80,4 +80,4 @@ jobs:
         working-directory: frontend/viewer
         env:
           AUTO_START_SERVER: 'true'
-        run: pnpm exec playwright test -c tests/ui/playwright.config.ts webkit-late-data --reporter=list --project=webkit --retries=0 --trace=off --repeat-each=12 || true
+        run: pnpm exec playwright test -c tests/ui/playwright.config.ts webkit-late-data --reporter=list --project=webkit --retries=0 --trace=off --repeat-each=6 || true

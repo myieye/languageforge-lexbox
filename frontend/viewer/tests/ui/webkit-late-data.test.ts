@@ -26,32 +26,7 @@ async function watchPage(page: Page) {
   });
 }
 
-test('new word', async ({page}, info) => {
-  await watchPage(page);
-  await new DemoProjectPage(page).goto();
-  await page.getByRole('button', {name: /new (entry|word)/i}).first().click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await dialog.locator('[data-field-id="lexemeForm"]').locator('input').first().fill('zyzzyvazz');
-  await page.evaluate(() => {
-    const w = window as any;
-    w.strip = [];
-    const t0 = performance.now();
-    let last = '';
-    const timer = setInterval(() => {
-      const el = [...document.querySelectorAll<HTMLElement>('[role=dialog] [aria-live=polite] > div')].at(-1);
-      const state = el ? `${el.textContent?.trim()} h=${Math.round(el.getBoundingClientRect().height)} ${el.getAnimations().map(a => `${a.playState}${a.pending ? '*' : ''}@${Math.round(Number(a.currentTime))}`)}` : 'none';
-      if (state !== last) w.strip.push(`${Math.round(performance.now() - t0)} f${w.frames()} ${last = state}`);
-      if (performance.now() - t0 > 20000) clearInterval(timer);
-    }, 50);
-  });
-  const start = Date.now();
-  const text = dialog.getByText(/no similar (entries|words) found/i);
-  const shown = await text.waitFor({state: 'visible', timeout: 20000}).then(() => Date.now() - start, () => -1);
-  console.log(`NEW #${info.repeatEachIndex} shown after ${shown} ms` + (shown < 0 || shown > 3000 || info.repeatEachIndex < 1 ? ' ' + JSON.stringify(await page.evaluate(() => (window as any).strip)) : ''));
-});
-
-test('click outside', async ({page}, info) => {
+for (const block of [0, 1500, 3000]) test(`click outside, page busy for ${block} ms`, async ({page}, info) => {
   await watchPage(page);
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
@@ -65,11 +40,16 @@ test('click outside', async ({page}, info) => {
   silence.writeUInt16LE(1, 32); silence.writeUInt16LE(8, 34); silence.write('data', 36); silence.writeUInt32LE(8000, 40); silence.fill(128, 44);
   await page.locator('input[type="file"][accept*="audio"]').setInputFiles({name: 'word.wav', mimeType: 'audio/wav', buffer: silence});
   await expect(save).toBeVisible();
-  await page.evaluate(() => (window as any).note('click now'));
+  await page.evaluate((block) => {
+    const w = window as any;
+    w.note('click now');
+    const back = history.back.bind(history);
+    history.back = () => { back(); if (block) setTimeout(() => { const until = performance.now() + block; while (performance.now() < until); w.note('was busy'); }); };
+  }, block);
   await page.mouse.click(5, 5);
   const question = page.getByRole('alertdialog', {name: 'Discard this audio?'});
   const shown = await question.waitFor({state: 'visible', timeout: 6000}).then(() => true, () => false);
   await page.waitForTimeout(2500);
   const stays = await question.isVisible();
-  console.log(`AUDIO #${info.repeatEachIndex} shown ${shown}, still there ${stays}` + (!shown || !stays || info.repeatEachIndex < 1 ? ' ' + JSON.stringify(await page.evaluate(() => (window as any).log.slice(-40))) : ''));
+  console.log(`AUDIO busy ${block} #${info.repeatEachIndex} shown ${shown}, still there ${stays}` + (!shown || !stays || info.repeatEachIndex < 1 ? ' ' + JSON.stringify(await page.evaluate(() => (window as any).log.slice(-14))) : ''));
 });
