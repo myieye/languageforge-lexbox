@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using SIL.Harmony.Core;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.Changes.Merging;
 
