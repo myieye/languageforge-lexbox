@@ -120,6 +120,20 @@ public class MediaUploadTests : IAsyncLifetime
         (await Pending()).Should().HaveCount(4 - attempts + failures.Length);
     }
 
+    [Fact]
+    public async Task FilesThatAlwaysTimeOut_DoNotKeepTheOthersFromEverBeingUploaded()
+    {
+        for (var i = 0; i < 4; i++) await Save($"story {i}");
+        _server.TooBig = (await Pending())[..2];
+
+        for (var i = 0; i < 100 && _server.Uploaded.Count < 2; i++)
+        {
+            try { await MediaService.UploadPendingResources(); } catch (Exception) { }
+        }
+
+        _server.Uploaded.Should().HaveCount(2);
+    }
+
     /// <summary>What the real client throws, which can wrap the original error.</summary>
     private static async Task<Exception> RefitFailure(string kind)
     {
@@ -142,6 +156,8 @@ public class MediaUploadTests : IAsyncLifetime
         public Func<Task>? BeforeFirstUpload { get; set; }
         /// <summary>One for each upload, until there are none left.</summary>
         public Queue<Exception> Failures { get; } = [];
+        /// <summary>These always time out.</summary>
+        public Guid[] TooBig { get; set; } = [];
         public List<Guid> Attempts { get; } = [];
         public Dictionary<Guid, string> Uploaded { get; } = [];
 
@@ -154,6 +170,7 @@ public class MediaUploadTests : IAsyncLifetime
         {
             Attempts.Add(Guid.Parse(fileId));
             if (Failures.TryDequeue(out var failure)) throw failure;
+            if (TooBig.Contains(Guid.Parse(fileId))) throw new TaskCanceledException();
             if (Uploaded.Count == 0 && BeforeFirstUpload is not null) await BeforeFirstUpload();
             Uploaded[Guid.Parse(fileId)] = await File.ReadAllTextAsync(((FileInfoPart)file).Value.FullName);
             return new MediaUploadFileResponse(Guid.Parse(fileId), null);
