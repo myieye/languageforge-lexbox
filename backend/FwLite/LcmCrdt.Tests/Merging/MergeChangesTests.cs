@@ -250,11 +250,11 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         "A() B#t(a1+pa b1#ta:ea:eb+pb) C() D() C>B D>A C~a1 D~b1");
 
     [Fact]
-    public Task LinksAddedFromTheMergedWord() => Both(
+    public Task LinksAddedFromAndToTheMergedWord() => Both(
         () => Merge("A", "B"),
-        () => [Entry("E"), Component("A", "E"), new AddVariantChange(Id("A~E"), Id("A"), Id("E"))],
-        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() B>E C>B B~E D~a1",
-        "A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() A>E C>B A~E D~a1");
+        () => [Entry("E"), Component("A", "E"), new AddVariantChange(Id("A~E"), Id("A"), Id("E")), Entry("F"), new AddVariantChange(Id("F~A"), Id("F"), Id("A"))],
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() F() B>E C>B B~E D~a1 F~B",
+        "A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() F() A>E C>B A~E D~a1 F~A");
 
     /// <summary>Whoever links them saw two different words. A link that comes later has nothing left to link.</summary>
     [Fact]
