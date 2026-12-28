@@ -20,7 +20,7 @@ internal class ModelVersionService(
     /// Changes authored by a newer app are applied with the old code by an older app, or skipped as
     /// <see cref="OpaqueChange"/> when the older app doesn't know their type. After an upgrade those changes are replayed,
     /// from the oldest commit with a change whose version a new model version invalidates, or that was skipped, listed or not.
-    /// A major version, or a downgrade, regenerates all snapshots.
+    /// A major version, a downgrade, or other reactions than before regenerate all snapshots.
     /// Call this when opening a database, before using it. Querying changes by type is SQLite only.
     /// </summary>
     /// <exception cref="InvalidOperationException">a model version that was already applied to this database was modified</exception>
@@ -38,8 +38,17 @@ internal class ModelVersionService(
         if (stored is not null)
         {
             EnsureAppliedVersionsUnchanged(stored, current);
-            if (storedVersion == currentVersion)
-                return new ModelVersionReconcileResult(storedVersion, currentVersion, false, null);
+        }
+
+        if (storedVersion == currentVersion)
+        {
+            //no stored version and no commits is a new database, where whatever the app registers is the starting point
+            if (stored is not null || await repo.CurrentCommits().AnyAsync())
+            {
+                EnsureReactionsUnchanged(stored?.Reactions ?? [], currentVersion);
+            }
+
+            if (stored is not null) return new ModelVersionReconcileResult(storedVersion, currentVersion, false, null);
         }
 
         var oldestSkipped = await repo.FindOldestSkippedCommit();
@@ -47,9 +56,10 @@ internal class ModelVersionService(
         await repo.ForgetSkipped();
         var fullRegeneration = false;
         Commit? oldestInvalidated;
-        if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major))
+        if (currentVersion < storedVersion || NewVersions(storedVersion, current).Any(v => v.Major) || ReactionsChanged(stored))
         {
-            //a downgrade is rare and the snapshots were made by newer code, so start over
+            //a downgrade is rare and the snapshots were made by newer code, so start over. A reaction runs on what other
+            //dynamic changes do too, so no list of change types says which commits it concerns
             fullRegeneration = true;
             oldestInvalidated = await repo.CurrentCommits().FirstOrDefaultAsync();
             await snapshotReplay.RegenerateAll(repo);
@@ -71,7 +81,7 @@ internal class ModelVersionService(
                 storedVersion, currentVersion, oldestInvalidated.Id, fullRegeneration);
         }
 
-        await repo.SetLocalState(StoredModelVersions.LocalStateKey, StoredModelVersions.From(current));
+        await repo.SetLocalState(StoredModelVersions.LocalStateKey, StoredModelVersions.From(current, Config.Reactions.Reactions));
         await transaction.CommitAsync();
         return new ModelVersionReconcileResult(storedVersion, currentVersion, fullRegeneration, oldestInvalidated);
     }
@@ -86,6 +96,37 @@ internal class ModelVersionService(
                 $"Model version {current[i].Number} ({current[i].Name}) was modified after it was applied to this database. " +
                 "Released model versions must not change, add a new version instead.");
         }
+    }
+
+    private bool ReactionsChanged(StoredModelVersions? stored) =>
+        !(stored?.Reactions ?? []).SequenceEqual(StoredReaction.From(Config.Reactions.Reactions));
+
+    /// <summary>
+    /// A reaction is part of how history replays, so the snapshots in this database were derived with the reactions
+    /// registered when its model version was applied. A different set with the same model version means they are now
+    /// stale. A new model version makes the upgrade regenerate them.
+    /// </summary>
+    private void EnsureReactionsUnchanged(StoredReaction[] stored, int version)
+    {
+        var current = StoredReaction.From(Config.Reactions.Reactions);
+        if (stored.SequenceEqual(current)) return;
+        var storedNames = stored.Select(r => r.Name).ToHashSet();
+        var currentNames = current.Select(r => r.Name).ToHashSet();
+        string[] differences =
+        [
+            .. current.Where(r => !storedNames.Contains(r.Name)).Select(r => $"added {r.Name}"),
+            .. stored.Where(r => !currentNames.Contains(r.Name)).Select(r => $"removed {r.Name}"),
+            .. current.Join(stored, c => c.Name, s => s.Name, (c, s) => (Current: c, Stored: s))
+                .Where(pair => pair.Current.Order != pair.Stored.Order)
+                .Select(pair => $"moved {pair.Current.Name} from order {pair.Stored.Order} to {pair.Current.Order}"),
+            .. current.Join(stored, c => c.Name, s => s.Name, (c, s) => (Current: c, Stored: s))
+                .Where(pair => pair.Current.EntityType != pair.Stored.EntityType)
+                .Select(pair => $"moved {pair.Current.Name} from entity type {pair.Stored.EntityType} to {pair.Current.EntityType}"),
+        ];
+        throw new InvalidOperationException(
+            $"The reactions on {nameof(HarmonyConfig)}.{nameof(HarmonyConfig.Reactions)} changed without a new model version " +
+            $"({string.Join(", ", differences)}), this database is still at model version {version}. " +
+            "A reaction changes how history replays: add a model version, which regenerates all snapshots.");
     }
 
     /// <summary>the versions after <paramref name="storedVersion"/>, versions are numbered from 0</summary>
