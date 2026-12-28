@@ -45,7 +45,7 @@ public interface ILexboxAnalyticsService
 
     /// <summary>
     /// Track a FieldWorks Lite (CRDT) sync of <paramref name="projectId"/> for the current user, fired when a client fetches changes from the
-    /// crdt controller. Fire-and-forget: sends nothing when analytics is disabled, no token is configured, the
+    /// crdt controller. The event's app version is FW Lite's, from the current request, not LexBox's. Fire-and-forget: sends nothing when analytics is disabled, no token is configured, the
     /// user has opted out, or there is no identified user. Never throws.
     /// </summary>
     Task TrackFwLiteSync(Guid projectId);

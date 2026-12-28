@@ -24,7 +24,7 @@ public class SetupCollationInterceptor(
     IMemoryCache cache,
     IWritingSystemCollatorProvider collatorProvider,
     IOptions<HarmonyConfig> harmonyConfig)
-    : IDbConnectionInterceptor, ISaveChangesInterceptor, IConnectionInterceptor, IProjectedEntityInterceptor
+    : IDbConnectionInterceptor, ISaveChangesInterceptor, IConnectionInterceptor, IProjectedTablesRebuiltInterceptor
 {
     private static string? WsTableName = null;
 
@@ -153,6 +153,13 @@ public class SetupCollationInterceptor(
     private static string CacheKey(DbConnection connection)
     {
         return $"writingSystems|{connection.ConnectionString}";
+    }
+
+    public ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext)
+    {
+        if (dbContext is not LcmCrdtDbContext lcmDbContext) return ValueTask.CompletedTask;
+        OnWritingSystemsChanged((SqliteConnection)lcmDbContext.Database.GetDbConnection(), lcmDbContext.WritingSystems.ToArray());
+        return ValueTask.CompletedTask;
     }
 
     // Harmony projects writing-system changes with raw SQL, bypassing EF change tracking, so the

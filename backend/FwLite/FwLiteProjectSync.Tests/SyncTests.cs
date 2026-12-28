@@ -10,6 +10,7 @@ using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -238,6 +239,78 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         (await crdtApi.GetSense(_testEntry.Id, targetSense.Id))!.ExampleSentences.Select(e => e.Id).Should().Equal(example.Id);
         (await fwdataApi.GetEntry(targetEntry.Id))!.Senses.Select(s => s.Id).Should().Equal(sourceSense.Id);
         (await fwdataApi.GetSense(targetEntry.Id, sourceSense.Id))!.ExampleSentences.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task RebuildingAllSnapshots_LeavesNothingToSync()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } }, Senses = [new Sense { Gloss = { { "en", "Pear" } } }] });
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        // what FwHeadless does after an update, before its next merge
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await dataModel.RemoveLocalState("harmony:modelVersions");
+        (await dataModel.ReconcileModelVersions()).FullRegeneration.Should().BeTrue();
+
+        AssertSnapshotsAreEquivalent(projectSnapshot, await crdtApi.TakeProjectSnapshot());
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(0);
+    }
+
+    /// <summary>
+    /// The server has a commit it couldn't read, so neither its projected tables nor FieldWorks got the edit. The rebuild
+    /// reads it. FieldWorks then gets the edit, unless somebody changed the same field in FieldWorks since.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Integration")]
+    public async Task AnEditThatARebuildRepairs_ReachesFieldWorksUnlessItIsOlder(bool changedInFieldWorksSince)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var senseId = _testEntry.Senses[0].Id;
+        async Task Edit(IMiniLcmApi api, string text)
+        {
+            var before = (await api.GetSense(senseId))!;
+            var after = before.Copy();
+            after.Definition["en"] = new RichString(text, "en");
+            await api.UpdateSense(_testEntry.Id, before, after);
+        }
+        async Task<string?> Definition(IMiniLcmApi api) => (await api.GetSense(senseId))!.Definition["en"].GetPlainText();
+
+        await _syncService.Import(crdtApi, fwdataApi);
+        await Edit(crdtApi, "repaired");
+        await using (var dbContext = await _fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync())
+        {
+            var original = await Definition(fwdataApi);
+            await dbContext.Database.ExecuteSqlAsync($"UPDATE Snapshots SET Entity = replace(Entity, 'repaired', {original})");
+            await dbContext.Database.ExecuteSqlAsync($"UPDATE Sense SET Definition = replace(Definition, 'repaired', {original})");
+        }
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        if (changedInFieldWorksSince)
+        {
+            await Edit(fwdataApi, "newer");
+            await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+            projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        }
+
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await dataModel.RemoveLocalState("harmony:modelVersions");
+        await dataModel.ReconcileModelVersions();
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        var expected = changedInFieldWorksSince ? "newer" : "repaired";
+        (await Definition(crdtApi)).Should().Be(expected);
+        (await Definition(fwdataApi)).Should().Be(expected);
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(changedInFieldWorksSince ? 0 : 1);
     }
 
     [Fact]
@@ -660,6 +733,55 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
                 //todo the headwords should be changed
                 .For(e => e.Components).Exclude(c => c.ComponentHeadword)
                 .For(e => e.ComplexForms).Exclude(c => c.ComponentHeadword));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ClearingValuesInFwDataSyncs_WhenWritingSystemEndsInDigit()
+    {
+        const string ws = "qaa-x-minority2";
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        foreach (var type in new[] { WritingSystemType.Vernacular, WritingSystemType.Analysis })
+        {
+            await fwdataApi.CreateWritingSystem(new WritingSystem() { Id = Guid.NewGuid(), Type = type, WsId = ws, Name = ws, Abbreviation = ws, Font = "Arial" });
+        }
+        var before = await fwdataApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pear" }, { ws, "Pera" } },
+            Senses =
+            [
+                new Sense()
+                {
+                    Gloss = { { "en", "Pear" }, { ws, "Pera" } },
+                    Definition = { { "en", new RichString("a fruit", "en") }, { ws, new RichString("una fruta", ws) } },
+                    ExampleSentences =
+                    [
+                        new ExampleSentence() { Sentence = { { "en", new RichString("I ate a pear", "en") }, { ws, new RichString("Comí una pera", ws) } } }
+                    ]
+                }
+            ]
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        (await crdtApi.GetEntry(before.Id))!.LexemeForm[ws].Should().Be("Pera");
+
+        var after = before.Copy();
+        after.LexemeForm.Remove(ws);
+        after.Senses[0].Gloss.Remove(ws);
+        after.Senses[0].Definition.Remove(ws);
+        after.Senses[0].ExampleSentences[0].Sentence.Remove(ws);
+        await fwdataApi.UpdateEntry(before, after);
+
+        var results = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        results.CrdtChanges.Should().Be(3, "the entry, sense and example sentence each changed");
+        results.FwdataChanges.Should().Be(0);
+        var crdtEntry = (await crdtApi.GetEntry(before.Id))!;
+        crdtEntry.LexemeForm.Values.Keys.Should().Equal("en");
+        crdtEntry.Senses[0].Gloss.Values.Keys.Should().Equal("en");
+        crdtEntry.Senses[0].Definition.Keys.Should().Equal("en");
+        crdtEntry.Senses[0].ExampleSentences[0].Sentence.Keys.Should().Equal("en");
     }
 
     [Fact]

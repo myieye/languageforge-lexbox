@@ -4,6 +4,10 @@
 
   <PropertyGroup>
     <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</RepoRoot>
+    <!-- Fork only: build against the Harmony source copied into backend/harmony. See FORK.md. -->
+    <_VendoredHarmony>$(MSBuildThisFileDirectory)harmony</_VendoredHarmony>
+    <UseHarmonySource Condition="'$(UseHarmonySource)' == '' And Exists('$(_VendoredHarmony)')">true</UseHarmonySource>
+    <HarmonySourcePath Condition="'$(HarmonySourcePath)' == '' And Exists('$(_VendoredHarmony)')">$(_VendoredHarmony)</HarmonySourcePath>
     <HarmonySourcePath Condition="'$(HarmonySourcePath)' == ''">$([System.IO.Path]::GetFullPath('$(RepoRoot)\..\harmony'))</HarmonySourcePath>
     <UseHarmonySource Condition="'$(UseHarmonySource)' == ''">false</UseHarmonySource>
   </PropertyGroup>

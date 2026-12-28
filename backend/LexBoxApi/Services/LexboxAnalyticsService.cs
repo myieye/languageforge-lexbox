@@ -3,6 +3,7 @@ using LexCore.Analytics;
 using LexCore.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using MiniLcm.Push;
 
 namespace LexBoxApi.Services;
 
@@ -18,6 +19,9 @@ public class LexboxAnalyticsService(
     IHttpContextAccessor httpContextAccessor,
     TimeProvider? timeProvider = null) : ILexboxAnalyticsService
 {
+    private const string AppVersionProperty = "$app_version_string";
+    private const int MaxVersionLength = 100;
+
     private readonly AnalyticsConfigBase _config = analyticsConfig.Value;
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
 
@@ -31,7 +35,19 @@ public class LexboxAnalyticsService(
 
     public Task TrackFwLiteSync(Guid projectId) =>
         TrackCurrentUserEvent(ILexboxAnalyticsService.FwLiteSyncEvent,
-            new() { [ILexboxAnalyticsService.ProjectIdProperty] = projectId.ToString() });
+            new()
+            {
+                [ILexboxAnalyticsService.ProjectIdProperty] = projectId.ToString(),
+                [AppVersionProperty] = GetFwLiteVersion(),
+            });
+
+    /// <summary>The version the syncing app says it is, "unknown" for the older ones that don't say.</summary>
+    private string GetFwLiteVersion()
+    {
+        var version = httpContextAccessor.HttpContext?.Request.Headers[SyncHttpHeaders.AppVersion].ToString();
+        if (string.IsNullOrWhiteSpace(version)) return "unknown";
+        return version.Length <= MaxVersionLength ? version : version[..MaxVersionLength];
+    }
 
     /// <summary>
     /// Send <paramref name="eventName"/> for the currently signed-in user, with any <paramref name="extraProperties"/>
@@ -105,8 +121,8 @@ public class LexboxAnalyticsService(
             _config.Product,
             _clock.GetUtcNow(),
             Guid.NewGuid().ToString());
-        // Stamp the app version on every lexbox event (matches FwLite's $app_version_string).
-        properties["$app_version_string"] = AppVersionService.Version;
+        // Lexbox's version, on every event but the ones about FW Lite, which replace it with the app's
+        properties[AppVersionProperty] = AppVersionService.Version;
         // Server-side: supply the end user's IP so Mixpanel geolocates them, not the lexbox server.
         // SendAsync is called without ip=1, so Mixpanel uses this property instead of the request IP.
         if (GetClientIp() is { } clientIp)

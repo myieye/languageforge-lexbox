@@ -1,0 +1,39 @@
+name: Fork Harmony
+# Fork-only workflow (this file doesn't exist upstream): Harmony's own tests, for the copy of
+# its source in backend/harmony. See FORK.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backend/harmony/**'
+      - '.github/workflows/fork-harmony.yaml'
+    branches:
+      - develop
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Harmony tests and format
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Harmony's own global.json applies here: its tests need the test runner it selects
+        working-directory: backend/harmony
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/setup-dotnet@9a946fdbd5fb07b82b2f5a4466058b876ab72bb2 # v5.3.0
+        with:
+          global-json-file: backend/harmony/global.json
+      - name: Test
+        run: dotnet test --configuration Release
+      - name: Verify formatting
+        if: ${{ !cancelled() }}
+        run: dotnet format --verify-no-changes

@@ -31,6 +31,17 @@ public sealed class AnalyticsErrorLoggerProvider(IServiceProvider services, Time
         "FwLiteShared.Auth.LoggerAdapter",
     ];
 
+    /// <summary>
+    /// The only log arguments whose values are sent, and only when they are a <see cref="Guid"/> or an <see cref="int"/>:
+    /// some log calls pass a project's code as its id.
+    /// </summary>
+    private static readonly Dictionary<string, string> ReportedArguments = new()
+    {
+        ["ProjectId"] = "project_id",
+        ["StoredModelVersion"] = "stored_model_version",
+        ["CurrentModelVersion"] = "current_model_version",
+    };
+
     [ThreadStatic] private static bool _reporting;
 
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
@@ -48,7 +59,11 @@ public sealed class AnalyticsErrorLoggerProvider(IServiceProvider services, Time
     private static bool IsExcluded(string category) =>
         ExcludedCategoryPrefixes.Any(prefix => category.StartsWith(prefix, StringComparison.Ordinal));
 
-    internal void Report(string category, LogLevel level, string? messageTemplate, Exception? exception)
+    internal void Report(string category,
+        LogLevel level,
+        string? messageTemplate,
+        Exception? exception,
+        IReadOnlyList<KeyValuePair<string, object?>>? arguments = null)
     {
         if (_reporting)
             return;
@@ -59,8 +74,13 @@ public sealed class AnalyticsErrorLoggerProvider(IServiceProvider services, Time
             var analytics = _analytics ??= services.GetService<IAnalyticsService>();
             if (analytics is null || !analytics.GetAnalyticsEnabled() || !TryTakeRateSlot())
                 return;
-            analytics.Track(ErrorReporting.ErrorEvent,
-                ErrorReporting.BuildProperties(category, level, messageTemplate, exception));
+            var properties = ErrorReporting.BuildProperties(category, level, messageTemplate, exception);
+            foreach (var (name, value) in arguments ?? [])
+            {
+                if (value is Guid or int && ReportedArguments.TryGetValue(name, out var property))
+                    properties[property] = value;
+            }
+            analytics.Track(ErrorReporting.ErrorEvent, properties);
         }
         catch
         {
@@ -105,7 +125,7 @@ public sealed class AnalyticsErrorLoggerProvider(IServiceProvider services, Time
         {
             if (!IsEnabled(logLevel))
                 return;
-            provider.Report(category, logLevel, MessageTemplate(state), exception);
+            provider.Report(category, logLevel, MessageTemplate(state), exception, state as IReadOnlyList<KeyValuePair<string, object?>>);
         }
 
         /// <summary>

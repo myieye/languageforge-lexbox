@@ -468,10 +468,12 @@ public static class LcmCrdtKernel
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
             // Copies of other entities follow their source: the listed changes copy from current state instead of
             // their payload, entries reference what they copy, and CopiedDataReactions refresh stale copies.
             // The reactions and references affect the replay of every change type, so all snapshots are regenerated.
-            .AddMajor(3, "Keep copied data in sync", v => v
+            .AddMajor(4, "Keep copied data in sync", v => v
                 .Change<AddSemanticDomainChange>(invalidateFrom: 0)
                 .Change<ReplaceSemanticDomainChange>(invalidateFrom: 0)
                 .Change<SetPartOfSpeechChange>(invalidateFrom: 0)
@@ -479,11 +481,6 @@ public static class LcmCrdtKernel
                 .Change<AddPublicationChange>(invalidateFrom: 0)
                 .Change<ReplacePublicationChange>(invalidateFrom: 0)
                 .Change<AddComplexFormTypeChange>(invalidateFrom: 0));
-
-        // Dynamic changes create entities when history replays (a link that follows a moved sense), and a commit that
-        // arrives late can stop a replay from creating one. A user's later edit of that entity must then be skipped,
-        // not fail the sync.
-        config.MissingEntityHandling = MissingEntityHandling.Skip;
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

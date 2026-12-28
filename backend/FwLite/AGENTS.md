@@ -61,7 +61,7 @@ To read a log file, open `tools/log-browser.html` in a browser and drop the file
 
 Two MAUI data folders (`FwLiteMauiConfig.cs`): `BaseDataDir` holds app-local state only (logs, auth cache, settings file) and is deleted when an MSIX install is uninstalled. Projects, media and failed syncs live in the folder `FwLiteMauiConfig.ResolveProjectDataDir()` returns (override with env `FwLiteMaui__OverrideProjectDataDir`), which is `C:\ProgramData\SIL\FieldWorks Lite\<profile folder>\` on MSIX (the `C:\Users\<name>` folder name, which survives account renames) and `BaseDataDir` elsewhere. In code, read the folder in use from `LcmCrdtConfig.ProjectPath`, not `ResolveProjectDataDir()`: a failed migration falls back to `BaseDataDir`.
 
-Isolated Windows launch (scripted QA, no real data): `FwLiteMaui.exe --start-url /` skips the saved last page; env `FwDataBridge__ProjectsFolder` replaces the registry FieldWorks projects folder.
+Isolated Windows launch (scripted QA, no real data): `FwLiteMaui.exe --start-url /` skips the saved last page; env `FwDataBridge__ProjectsFolder` replaces the registry FieldWorks projects folder. A second launch with the same `BaseDataDir` is handed to the running app and exits (`SingleInstance.cs`), so give each instance its own.
 
 ## Testing on Android (agents)
 
@@ -236,6 +236,9 @@ This orchestrates the bidirectional sync:
    - `fwdataApi.Save()` must be called after changes
    - Missing this = data loss
 
+5. **Never merge an incomplete CRDT model**
+   - A change that this version can't read or apply is skipped, and looks undone. `ServerNeedsUpdateException.ThrowIfNeeded` stops the merge, before it starts and again before `Save()`
+
 ### FLEx reparents objects, guid-intact
 
 Assume any object owned by an entry or sense can show up under a different parent with the same id. Sync must apply that as a move, never a delete plus create. FLEx features that do it:
@@ -286,6 +289,8 @@ To debug a sync bug: reproduce it in `FwLiteProjectSync.Tests/`, then run a dry-
 3. Add test in `LcmCrdt.Tests/Changes/UseChangesTests.cs`
 
 4. If it stores anything another entity owns, read "Data copied from another entity" below
+
+**A new value in a fixed list** (an enum that a change can hold), or any other content that released apps can't read, also needs a new model version. It must list every change type that can hold the value, patches included: without the version, older apps stop syncing. `FixedListsInChangesTests` fails when an enum changes. FwHeadless doesn't merge a project that has a change it can't read (new types included), because the merge would undo it in FieldWorks. So deploy it before the apps, and never remove a change type or give out a build with one that may not be released: a project that has such a change stays blocked, and nobody can unblock it.
 
 ### ⚠️ JSON Serialization Rules
 
@@ -342,7 +347,7 @@ Imperative validation in `MiniLcmApiValidationWrapper` (rules that need an async
 Error logs and their exceptions are sent to Mixpanel as error reports (`FwLiteShared/Analytics/ErrorScrubber.cs`). The scrubber can only redact what it can recognize:
 
 - Quote user data in exception messages with single quotes: `$"Project '{code}' not found"`. That covers project names and codes, entry text, writing system codes and filter values. Quoted values, paths, URLs and emails are redacted; anything else is sent as-is.
-- In log calls, pass user data as template arguments: `logger.LogError(e, "Failed to open {Project}", code)`. Only the template is sent, never the argument values.
+- In log calls, pass user data as template arguments: `logger.LogError(e, "Failed to open {Project}", code)`. Only the template is sent, never the argument values, except the ids and numbers listed in `AnalyticsErrorLoggerProvider.ReportedArguments`.
 - Not reported (`AnalyticsErrorLoggerProvider.ExcludedCategoryPrefixes`): SignalR client logs, EF `Database.Command`, linq2db `DataConnection`, MSAL's `LoggerAdapter`. A failed SQL command shows up only through its exception, so a `catch` that swallows one must `LogError` it to be seen. A push listener that stays down is only in the local log (`LexboxHubConnection` warnings).
 - `SqliteException` messages keep the error kind and table/column/constraint names (`ErrorScrubber.ScrubSqliteMessage`), plus `sqlite_error_code` properties. Never put user data in a table, column or constraint name.
 - Builds whose version isn't `vYYYY-MM-DD-<sha>` (local builds) send to the debug Mixpanel project, whatever the environment.
