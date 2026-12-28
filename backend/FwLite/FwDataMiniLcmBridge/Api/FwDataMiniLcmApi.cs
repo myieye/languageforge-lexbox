@@ -1966,6 +1966,30 @@ public class FwDataMiniLcmApi(
         if (now.PartOfSpeechId != sense.PartOfSpeechId) SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
     }
 
+    /// <summary>
+    /// Sets the homograph numbers these entries have, and lets liblcm correct them only when all are set. One at a time, a new order wouldn't
+    /// survive: after the first one, two entries have the same number, and liblcm numbers all of them again.
+    /// </summary>
+    /// <returns>the numbers liblcm made of it, where they differ</returns>
+    public IReadOnlyDictionary<Guid, int> SetHomographNumbers(IReadOnlyCollection<Entry> entries)
+    {
+        var different = FindDifferent();
+        if (different.Length == 0) return new Dictionary<Guid, int>();
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set homograph numbers", "Revert homograph numbers", Cache.ServiceLocator.ActionHandler, () =>
+        {
+            foreach (var (lexEntry, number) in different) lexEntry.HomographNumber = number;
+            foreach (var (lexEntry, _) in different) EntriesRepository.CorrectHomographNumbers(lexEntry);
+        });
+        return FindDifferent().ToDictionary(e => e.LexEntry.Guid, e => e.LexEntry.HomographNumber);
+
+        (ILexEntry LexEntry, int Number)[] FindDifferent()
+        {
+            var repository = EntriesRepository;
+            return [.. entries.Where(e => repository.TryGetObject(e.Id, out _)).Select(e => (repository.GetObject(e.Id), e.HomographNumber))
+                .Where(e => e.Item1.HomographNumber != e.HomographNumber)];
+        }
+    }
+
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)
     {
         if (sense.Id == default) sense.Id = Guid.NewGuid();

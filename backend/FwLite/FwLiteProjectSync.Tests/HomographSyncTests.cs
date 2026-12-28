@@ -1,0 +1,192 @@
+using FluentAssertions.Execution;
+using FwLiteProjectSync.Tests.Fixtures;
+using LexCore.Sync;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+
+namespace FwLiteProjectSync.Tests;
+
+/// <summary>
+/// LCM and the CRDT number homographs by the same rules, so one sync is enough and the next one has nothing to change.
+/// </summary>
+public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>, IAsyncLifetime
+{
+    private readonly CrdtFwdataProjectSyncService _syncService = fixture.SyncService;
+
+    public Task InitializeAsync()
+    {
+        fixture.DeleteSyncSnapshot();
+        return Task.CompletedTask;
+    }
+
+    public async Task DisposeAsync()
+    {
+        await foreach (var entry in fixture.FwDataApi.GetAllEntries()) await fixture.FwDataApi.DeleteEntry(entry.Id);
+        if ((await fixture.CrdtApi.GetWritingSystems()).Vernacular.Length > 0)
+        {
+            foreach (var entry in await fixture.CrdtApi.GetAllEntries().ToArrayAsync()) await fixture.CrdtApi.DeleteEntry(entry.Id);
+        }
+        fixture.DeleteSyncSnapshot();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task EditingLexemeFormOfHomographInCrdt_DoesNotEcho()
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+
+        await EditInCrdt(a.Id, e => e.LexemeForm["en"] = "jog");
+        var secondSync = await SyncTwice(snapshot);
+
+        (await fixture.FwDataApi.GetEntry(a.Id))!.LexemeForm["en"].Should().Be("jog");
+
+        await AssertHomographNumbersMatch(secondSync, a.Id, b.Id, c.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task EditingCitationFormOfHomographInCrdt_DoesNotEcho()
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+
+        await EditInCrdt(b.Id, e => e.CitationForm["en"] = "sprint");
+        var secondSync = await SyncTwice(snapshot);
+
+        (await fixture.FwDataApi.GetEntry(b.Id))!.CitationForm["en"].Should().Be("sprint");
+
+        await AssertHomographNumbersMatch(secondSync, a.Id, b.Id, c.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingMiddleHomographInCrdt_DoesNotEcho()
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+
+        await fixture.CrdtApi.DeleteEntry(b.Id);
+        var secondSync = await SyncTwice(snapshot);
+
+        (await fixture.FwDataApi.GetEntry(b.Id)).Should().BeNull();
+
+        await AssertHomographNumbersMatch(secondSync, a.Id, c.Id);
+    }
+
+    /// <summary>One word each, at the same time</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task TheSameWordAddedOnBothSides_GetsTheSameNumbers()
+    {
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        var snapshot = await fixture.RegenerateAndGetSnapshot();
+        var a = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", "run" } } });
+        var b = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "run" } } });
+
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id);
+        new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id) }.Should().BeEquivalentTo([1, 2]);
+    }
+
+    /// <summary>liblcm corrects a number as soon as it is set, so a new order needs all of them at once</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AnOrderChosenInFieldWorks_IsKept_AlsoWhenOthersComeAndGo()
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+        SetNumbersInFwData((a.Id, 3), (b.Id, 1), (c.Id, 2));
+        var d = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", "run" } } });
+
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id, d.Id);
+        new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id), await NumberInCrdt(d.Id) }.Should().Equal(3, 1, 2, 4);
+
+        snapshot = await fixture.RegenerateAndGetSnapshot();
+        await fixture.CrdtApi.DeleteEntry(c.Id);
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, d.Id);
+        new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(d.Id) }.Should().Equal(2, 1, 3);
+    }
+
+    /// <summary>
+    /// FieldWorks asks which writing system to number by when the default changes. If it isn't the default one, the two sides group differently.
+    /// FieldWorks' numbers win, in the same sync, and stay
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task WhenFieldWorksNumbersByAnotherWritingSystem_ItsNumbersWin()
+    {
+        await fixture.FwDataApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        var homographWs = fixture.FwDataApi.Cache.LangProject.HomographWs;
+        var snapshot = await fixture.RegenerateAndGetSnapshot();
+        var a = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "run" }, { "fr", "courir" } } });
+        var b = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "run" }, { "fr", "couler" } } });
+        try
+        {
+            SetHomographWs("fr");
+            await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id);
+            new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id) }.Should().Equal(0, 0);
+
+            snapshot = await fixture.RegenerateAndGetSnapshot();
+            var c = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", "run" }, { "fr", "courir" } } });
+            new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().BeEquivalentTo([1, 2, 3]);
+
+            await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id);
+            (await NumberInCrdt(b.Id)).Should().Be(0);
+        }
+        finally
+        {
+            SetHomographWs(homographWs);
+        }
+
+        // As FieldWorks' writing system dialog does it
+        void SetHomographWs(string ws)
+        {
+            var cache = fixture.FwDataApi.Cache;
+            NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => cache.LangProject.HomographWs = ws);
+            cache.ServiceLocator.GetInstance<ILexEntryRepository>().ResetHomographs(null);
+        }
+    }
+
+    private async Task<int> NumberInCrdt(Guid id) => (await fixture.CrdtApi.GetEntry(id))!.HomographNumber;
+
+    private void SetNumbersInFwData(params (Guid Id, int Number)[] numbers) =>
+        NonUndoableUnitOfWorkHelper.Do(fixture.FwDataApi.Cache.ActionHandlerAccessor, () =>
+        {
+            foreach (var (id, number) in numbers) fixture.FwDataApi.Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(id).HomographNumber = number;
+        });
+
+    private async Task<(ProjectSnapshot, Entry, Entry, Entry)> CreateSyncedHomographs(string form)
+    {
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        var snapshot = await fixture.RegenerateAndGetSnapshot();
+        var a = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", form } } });
+        var b = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", form } } });
+        var c = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", form } } });
+        await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
+        return (await fixture.RegenerateAndGetSnapshot(), a, b, c);
+    }
+
+    private async Task EditInCrdt(Guid entryId, Action<Entry> edit)
+    {
+        var entry = (await fixture.CrdtApi.GetEntry(entryId))!;
+        var before = entry.Copy();
+        edit(entry);
+        await fixture.CrdtApi.UpdateEntry(before, entry);
+    }
+
+    private async Task<SyncResult> SyncTwice(ProjectSnapshot snapshot)
+    {
+        await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
+        snapshot = await fixture.RegenerateAndGetSnapshot();
+        return await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
+    }
+
+    private async Task AssertHomographNumbersMatch(SyncResult secondSync, params Guid[] entryIds)
+    {
+        using var _ = new AssertionScope();
+        foreach (var id in entryIds)
+        {
+            (await fixture.CrdtApi.GetEntry(id))!.HomographNumber.Should().Be((await fixture.FwDataApi.GetEntry(id))!.HomographNumber);
+        }
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+}

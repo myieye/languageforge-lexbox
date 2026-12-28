@@ -1231,7 +1231,7 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task HomographNumbers_CorrectedByFwDataAfterTwoSyncs()
+    public async Task HomographNumbers_AreRightAfterADelete_WithoutASecondSync()
     {
         var crdtApi = _fixture.CrdtApi;
         var fwdataApi = _fixture.FwDataApi;
@@ -1256,31 +1256,15 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         // Delete entry1 in CRDT
         await crdtApi.DeleteEntry(entry1.Id);
 
-        // After deleting, entry2 should still have HomographNumber 2 in CRDT
-        // (we don't recalculate on delete in CRDT — that's intentional for now)
-        var entry2AfterDelete = await crdtApi.GetEntry(entry2.Id) ?? throw new NullReferenceException();
-        // If this assertion fails, it means CRDT now adjusts homograph numbers on delete.
-        // In that case, remove this test and add a test verifying CRDT handles it correctly.
-        entry2AfterDelete.HomographNumber.Should().Be(2,
-            "CRDT does not yet recalculate homograph numbers on delete — that's LibLCM's job");
+        // The one that is left has no number, at once
+        (await crdtApi.GetEntry(entry2.Id))!.HomographNumber.Should().Be(0);
 
-        // First sync: Syncs the entry with the broken homograph number to fwdata.
-        // LibLCM's CorrectHomographNumbers should update entry2 from 2→0 (since it's now the only entry with that headword).
         await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await fwdataApi.GetEntry(entry2.Id))!.HomographNumber.Should().Be(0);
+        (await crdtApi.GetEntry(entry2.Id))!.HomographNumber.Should().Be(0);
         projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
-
-        // After first sync, entry2 should still have HomographNumber 2 in CRDT
-        // (just a sanity check)
-        var entry2AfterFirstSync = await crdtApi.GetEntry(entry2.Id) ?? throw new NullReferenceException();
-        entry2AfterFirstSync.HomographNumber.Should().Be(2,
-            "A single sync is not enough to fix homograph numbers in CRDT");
-
-        // Second sync: FwData's corrected HomographNumber (0) should sync back to CRDT
-        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
-
-        var entry2Final = await crdtApi.GetEntry(entry2.Id) ?? throw new NullReferenceException();
-        entry2Final.HomographNumber.Should().Be(0,
-            "after 2 syncs, LibLCM should have corrected HomographNumber to 0 (sole entry with this headword)");
+        (await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot)).Should().Be(new SyncResult(0, 0));
     }
 
     [Theory]
