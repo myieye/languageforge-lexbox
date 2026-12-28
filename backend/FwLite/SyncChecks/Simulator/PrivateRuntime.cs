@@ -5,7 +5,7 @@ namespace SyncChecks.Simulator;
 
 /// <summary>
 /// The .NET that Mercurial and FLEx Bridge start their merge tools with. It holds only the version the tests run on, like the FwHeadless image.
-/// chorusmerge asks for .NET 8 or anything newer, and takes the lowest that is installed. On 9 and 10 every merge fails.
+/// chorusmerge takes the newest version that is installed, which can be a newer one than the image has.
 /// </summary>
 public static class PrivateRuntime
 {

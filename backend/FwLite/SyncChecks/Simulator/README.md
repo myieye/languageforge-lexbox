@@ -29,7 +29,7 @@ Tests run one after another, because Chorus and FLEx Bridge keep static state. T
 | `FlexUser` | liblcm, FLEx Bridge, Chorus and `chorusmerge` | FLEx itself |
 | `FwLiteUser` | FW Lite's data model and sync with Lexbox | The app around it, and login |
 
-`PrivateRuntime` gives Mercurial a .NET folder with only the version the tests run on. `chorusmerge` would otherwise pick an older one that is installed too, and fail.
+`PrivateRuntime` gives Mercurial a .NET folder with only the version the tests run on. `chorusmerge` would otherwise pick a newer one that is installed too, which the server's image doesn't have.
 
 ## Where the evidence comes from
 
