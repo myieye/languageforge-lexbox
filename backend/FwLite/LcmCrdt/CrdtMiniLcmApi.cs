@@ -16,6 +16,7 @@ public class CrdtMiniLcmApi(
     CrdtVariantTypesApi variantTypesApi,
     CrdtVariantApi variantApi,
     CrdtEntryApi entryApi,
+    CrdtMergeApi mergeApi,
     CrdtSenseApi senseApi,
     CrdtExampleSentenceApi exampleSentenceApi,
     CrdtPictureApi pictureApi,
@@ -448,6 +449,16 @@ public class CrdtMiniLcmApi(
     public async Task DeleteEntry(Guid id)
     {
         await entryApi.DeleteEntry(id);
+    }
+
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        return await mergeApi.MergeEntries(source, target, result, combinedSenses);
+    }
+
+    public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return await mergeApi.UndoMergeEntries(mergedEntryId);
     }
     #endregion
 

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using LcmCrdt.Changes;
+using LcmCrdt.Merging;
 using LcmCrdt.Tests.Utils;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -83,6 +85,9 @@ public class MergeDevices : IAsyncLifetime
         /// <summary>The object, also when it is deleted</summary>
         public async Task<IObjectWithId?> Latest(Guid id) => await Fixture.DataModel.GetLatest<IObjectWithId>(id);
 
+        /// <summary>All that is stored for it, as JSON</summary>
+        public async Task<string> Stored(Guid id) => JsonSerializer.Serialize<object?>(await Latest(id), Fixture.HarmonyConfig.JsonSerializerOptions);
+
         public async Task<Words> Words()
         {
             var db = Fixture.DbContext;
@@ -105,7 +110,7 @@ public record Words(
     ExampleSentence[] Examples,
     ComplexFormComponent[] Components,
     Variant[] Variants,
-    CommentThread[] Threads)
+    CommentThread[] Threads) : EntryContents(Entries, Senses, Examples, Components, Variants, Threads)
 {
     /// <summary>
     /// For example <c>A#t(a1:e+p) B() B>A B~a1</c>: word A has comment t and meaning a1 with an example and a picture,

@@ -1,6 +1,8 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Merging;
 using MiniLcm.Media;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -174,7 +176,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(second, Merge("A", "B", ("a1", "b1")));
         (await Result()).Should().Be("B[publication type]#t(b1[domain]#ta:ea:eb+pa+pb) C() D() C>B D~b1");
 
-        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, _words, Merge("A", "B")));
+        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().StartWith("A[publication type]#t(a1[domain]#ta:ea+pa) B(b1:eb+pb)");
     }
 
@@ -210,7 +212,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         var merge = Merge("A", "B", ("a1", "b1"));
         await devices.Ben.Commit(first, Picture("late", "a1"));
         await devices.Ann.Commit(second, merge);
-        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, _words, merge));
+        await devices.Ann.Commit(third, await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+late+pb) C() D() C>A D~a1");
     }
 
@@ -226,11 +228,10 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         var merge = Merge("A", "B", ("a1", "b1"));
         await devices.Ann.Commit(devices.Now(), merge);
         await devices.SyncAll();
-        var before = _words;
         _words = await devices.Ben.Words();
         await devices.Ben.Commit(devices.Now(), Merge("B", "C", ("b1", "c1")));
         if (known) await devices.SyncAll();
-        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, before, merge));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().Be(known
             ? "A#t(a1#ta:ea+pa) C(c1:eb+pb) D() C>A D~a1"
             : "A(a1) C#t(c1#ta:ea:eb+pa+pb) D() D~c1");
@@ -363,15 +364,401 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(devices.Now(), merge);
         await devices.SyncAll();
         await devices.Ben.Commit(devices.Now(), Example("late", combined ? "b1" : "a1"), Sense("b2", "B"));
-        var undo = await MergeWriter.Undo(devices.Ben, _words, merge);
+        var undo = await MergeWriter.Undo(devices.Ben, Id("A"));
         await devices.Ben.Commit(devices.Now(), undo);
         // Ann undoes it too, before she sees that Ben did
-        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, _words, merge));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         await devices.SyncAll();
 
         (await Result()).Should().Be(combined
             ? "A#t(a1#ta:ea+pa) B(b1:eb:late+pb b2) C() D() C>A D~a1"
             : "A#t(a1#ta:ea:late+pa) B(b1:eb+pb b2) C() D() C>A D~a1");
+    }
+
+    /// <summary>A picture that Ben added to a1 offline has brought it back, next to b1, which has everything else of a1</summary>
+    [Theory]
+    [InlineData("nothing", "A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1) C>A D~a1")]
+    [InlineData("add to a1", "A#t(a1[domain]#ta#tc:ea:ec+late+pa) B(b1:eb+pb) C() D(d1) C>A D>a1 D~a1")]
+    [InlineData("add to b1", "A#t(a1[domain]#ta:ea+late+pa) B(b1#tc:eb:ec+pb+pc) C() D(d1) C>A D~a1")]
+    [InlineData("remove and move", "A#t(a1[domain]#ta+late) B(b1:eb+pb) C(c1:ea) D(d1) C>A D~a1")]
+    [InlineData("move a1", "A#t() B(b1:eb+pb) C(a1[domain]#ta:ea+late+pa) D(d1) C>A D~a1")]
+    [InlineData("move b1", "A#t(a1[domain]#ta:ea+late+pa) B() C(b1:eb+pb) D(d1) C>A D~a1")]
+    [InlineData("delete a1", "A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1) C>A D~a1")]
+    [InlineData("combine b1 into a1", "A#t(a1[domain]#ta:ea:eb+late+pa+pb) B() C() D(d1) C>A D~a1")]
+    [InlineData("combine a1 again", "A#t(a1[domain]#ta:ea+late+pa) B(b1:eb+pb) C() D(d1) C>A D~a1")]
+    [InlineData("merge B into C", "A#t(a1[domain]#ta:ea+late+pa) C(b1:eb+pb) D(d1) C>A D~a1")]
+    [InlineData("merge B into D", "A#t(a1[domain]#ta:ea+late+pa) C() D(d1[domain]:eb+pb) C>A D~a1")]
+    public async Task Undo_WhenAPictureBroughtAMeaningBack(string since, string expected)
+    {
+        await MergeAndBringBack();
+        IChange[] changes = since switch
+        {
+            "add to a1" => [Example("ec", "a1"), Thread("tc", "a1", SubjectType.Sense), new AddEntryComponentChange(Id("D>a1"), 1, Id("D"), Id("A"), Id("a1"))],
+            "add to b1" => [Example("ec", "b1"), Thread("tc", "b1", SubjectType.Sense), Picture("pc", "b1")],
+            "remove and move" => [new RemoveSensePictureChange(Id("pa"), Id("b1")), Sense("c1", "C"), new MoveExampleSentenceToSenseChange(Id("ea"), Id("c1"), 1)],
+            "move a1" => [new MoveSenseToEntryChange(Id("a1"), Id("C"), 1)],
+            "move b1" => [new MoveSenseToEntryChange(Id("b1"), Id("C"), 1)],
+            "delete a1" => [new DeleteChange<Sense>(Id("a1"))],
+            "combine b1 into a1" => EntryMerge.CombineSenses(_words, Id("b1"), Id("a1")),
+            "combine a1 again" => EntryMerge.CombineSenses(_words, Id("a1"), Id("b1")),
+            "merge B into C" => Merge("B", "C"),
+            "merge B into D" => Merge("B", "D", ("a1", "d1"), ("b1", "d1")),
+            _ => [],
+        };
+        if (changes.Length > 0) await devices.Ben.Commit(devices.Now(), changes);
+        await devices.SyncAll();
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        // Ben undoes it too, before he sees that Ann did
+        await devices.Ben.Commit(devices.Now(), await MergeWriter.Undo(devices.Ben, Id("A")));
+
+        (await Result()).Should().Be(expected);
+    }
+
+    private async Task MergeAndBringBack()
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new AddSemanticDomainChange(domain, Id("a1")), Sense("d1", "D"));
+        await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
+        (await Result()).Should().Be("B#t(a1[domain]+late b1[domain]#ta:ea:eb+pa+pb) C() D(d1) C>B D~b1");
+        _words = await devices.Ben.Words();
+    }
+
+    /// <summary>B was deleted, so a1 comes back with its own picture. b1 has that too, in case somebody restores B, before or after the undo or without knowing of it</summary>
+    [Theory]
+    [InlineData("after", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
+    [InlineData("before", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
+    [InlineData("offline, earlier", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
+    [InlineData("offline, later", "A(a1:ea+pa) B(b1:eb+pb) C() D()")]
+    // a1 is back already, and takes its own picture from b1
+    [InlineData("after, with a late picture", "A(a1:ea+late+pa) B(b1:eb+pb) C() D()")]
+    [InlineData("not, but the picture was removed", "A(a1:ea) C() D()")]
+    [InlineData("not, but the picture was moved", "A(a1:ea) C(c1+pa) D()")]
+    public async Task Undo_AfterTheOtherWordWasDeleted_LeavesNoPictureInBoth(string restored, string expected)
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        if (restored.StartsWith("not")) await devices.Ann.Commit(devices.Now(), new RemoveSensePictureChange(Id("pa"), Id("b1")));
+        if (restored.EndsWith(" moved")) await devices.Ann.Commit(devices.Now(), Sense("c1", "C"), Picture("pa", "c1"));
+        if (restored.EndsWith("late picture")) await devices.Ann.Commit(devices.Now(), Picture("late", "a1"));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.SyncAll();
+        var (first, second) = (devices.Now(), devices.Now());
+
+        if (restored == "before") await RestoreB(devices.Ann, first);
+        if (restored == "offline, earlier") await RestoreB(devices.Ben, first);
+        await devices.Ann.Commit(second, await MergeWriter.Undo(devices.Ann, Id("A")));
+        if (restored.StartsWith("after")) await RestoreB(devices.Ann, devices.Now());
+        if (restored == "offline, later") await RestoreB(devices.Ben, devices.Now());
+
+        (await Result()).Replace("#ta", "").Replace("#t", "").Split(" C>")[0].Split(" D~")[0].Should().Be(expected);
+
+        Task RestoreB(MergeDevices.Device device, DateTimeOffset time) => device.Commit(time,
+            new JsonPatchChange<Entry>(Id("B"), new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)),
+            new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)),
+            new JsonPatchExampleSentenceChange(Id("ea"), new JsonPatchDocument<ExampleSentence>().Replace(e => e.DeletedAt, null)),
+            new JsonPatchExampleSentenceChange(Id("eb"), new JsonPatchDocument<ExampleSentence>().Replace(e => e.DeletedAt, null)));
+    }
+
+    /// <summary>Ann deletes B and undoes the merge, while Ben adds a picture to a1 offline</summary>
+    [Theory]
+    [InlineData("before the merge", false)]
+    [InlineData("before the delete", false)]
+    [InlineData("before the undo", false)]
+    [InlineData("after the undo", false)]
+    [InlineData("before the merge", true)]
+    [InlineData("before the delete", true)]
+    [InlineData("before the undo", true)]
+    public async Task Undo_AfterTheOtherWordWasDeleted_KeepsAllPictures_WhenALatePictureArrives(string late, bool annKnows)
+    {
+        var times = Enumerable.Range(0, 7).Select(_ => devices.Now()).ToArray();
+        var time = late switch { "before the merge" => times[0], "before the delete" => times[2], "before the undo" => times[4], _ => times[6] };
+        await devices.Ben.Commit(time, Picture("late", "a1"));
+        await devices.Ann.Commit(times[1], Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(times[3], new DeleteChange<Entry>(Id("B")));
+        if (annKnows) await devices.SyncAll();
+        await devices.Ann.Commit(times[5], await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1:ea+late+pa) C() D() C>A D~a1");
+    }
+
+    /// <summary>
+    /// The merge also combined b2 with b1. Ann undoes it before she knows that Ben deleted B, so b2 can't come back.
+    /// Then its picture and domain stay in b1, which somebody moved elsewhere before, or restores with B.
+    /// Known limit: the undo doesn't reach what else was deleted with B, such as a1, because Ann didn't know that it was.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "A() C(b1[domain]:eb+pb+pb2) D()")]
+    [InlineData(false, "A() B#t(b1[domain]+pb+pb2) C() D()")]
+    public async Task Undo_BeforeItIsKnownThatAMeaningCantComeBack_LeavesItsContentsInTheOther(bool isMoved, string expected)
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        await devices.Ann.Commit(devices.Now(), Sense("b2", "B"), Picture("pb2", "b2"), new CreateSemanticDomainChange(domain), new AddSemanticDomainChange(domain, Id("b2")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("b2", "b1")));
+        if (isMoved) await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1));
+        await devices.SyncAll();
+
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        if (!isMoved)
+        {
+            await devices.SyncAll();
+            await devices.Ann.Commit(devices.Now(),
+                new JsonPatchChange<Entry>(Id("B"), new JsonPatchDocument<Entry>().Replace(e => e.DeletedAt, null)),
+                new JsonPatchChange<Sense>(Id("b1"), new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null)));
+        }
+        (await Result()).Should().Be(expected);
+    }
+
+    /// <summary>
+    /// What was deleted together with B comes back with A, but not what somebody deleted on its own.
+    /// Known limit: comments stay with the deleted word or meaning, because <see cref="RepointChange{T}"/> moves nothing away from those.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "nothing", "A(a1#ta:ea+pa) C() D() C>A D~a1")]
+    [InlineData(true, "nothing", "A(a1:ea+pa) C() D() C>A D~a1")]
+    [InlineData(false, "the example", "A(a1#ta+pa) C() D() C>A D~a1")]
+    [InlineData(true, "the links", "A(a1:ea+pa) C() D()")]
+    [InlineData(false, "the meaning", "A() C() D() C>A")]
+    [InlineData(false, "nothing, but they were moved", "A() D()")]
+    [InlineData(true, "nothing, and B was edited later", "A(a1:ea+pa) C() D() C>A D~a1")]
+    public async Task Undo_AfterTheOtherWordWasDeleted_BringsBackWhatWentWithIt(bool combined, string deletedBefore, string expected)
+    {
+        await devices.Ann.Commit(devices.Now(), combined ? Merge("A", "B", ("a1", "b1")) : Merge("A", "B"));
+        IChange[] deletes = deletedBefore switch
+        {
+            "the example" => [new DeleteChange<ExampleSentence>(Id("ea"))],
+            "the links" => [new DeleteChange<ComplexFormComponent>(Id("C>A")), new DeleteChange<Variant>(Id("D~a1"))],
+            "the meaning" => [new DeleteChange<Sense>(Id("a1"))],
+            _ => []
+        };
+        if (deletes.Length > 0) await devices.Ann.Commit(devices.Now(), deletes);
+        if (deletedBefore == "nothing, but they were moved") await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("a1"), Id("C"), 1));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        if (deletedBefore == "nothing, but they were moved") await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("C")));
+        if (deletedBefore == "nothing, and B was edited later")
+            await devices.Ann.Commit(devices.Now(), new JsonPatchChange<Entry>(Id("B"), new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, 2)));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be(expected);
+    }
+
+    /// <summary>Between the merge and the delete, somebody added to the meaning and changed the link</summary>
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_KeepsWhatWasAddedAndEditedMeanwhile()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), Example("late", "a1"), new AddEntryComponentChange(Id("D>a1"), 1, Id("D"), Id("B"), Id("a1")), new MoveExampleSentenceToSenseChange(Id("eb"), Id("a1"), 5), Example("lb", "b1"),
+            new JsonPatchChange<Variant>(Id("D~a1"), new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true).Add(v => v.Comment["en"], new RichString("later", "en"))));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1#ta:ea:eb:late+pa) C() D() C>A D>a1 D~a1");
+        (await devices.Ann.Latest(Id("D~a1"))).Should().Match<Variant>(v => v.HideMinorEntry && v.Comment["en"].GetPlainText() == "later");
+    }
+
+    /// <summary>The same for variant links</summary>
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_KeepsTheVariantLinksAndTypesAddedMeanwhile()
+    {
+        var typeId = Guid.NewGuid();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), new CreateVariantTypeChange(typeId, new() { { "en", "later" } }),
+            new AddVariantTypeChange(Id("D~a1"), typeId), new AddVariantChange(Id("C~a1"), Id("C"), null, Id("a1")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A(a1#ta:ea+pa) C() D() C>A C~a1 D~a1");
+        (await devices.Ann.Latest(Id("D~a1"))).Should().BeOfType<Variant>().Which.Types.Should().ContainSingle(t => t.Id == typeId);
+    }
+
+    [Fact]
+    public async Task Undo_KeepsALaterPartOfSpeech()
+    {
+        var partOfSpeechId = Guid.NewGuid();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), new CreatePartOfSpeechChange(partOfSpeechId, new() { { "en", "later" } }), new SetPartOfSpeechChange(Id("a1"), partOfSpeechId));
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be(Before);
+        (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.PartOfSpeechId.Should().Be(partOfSpeechId);
+    }
+
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_LeavesAnExampleThatWasMovedThere()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), new MoveExampleSentenceToSenseChange(Id("ea"), Id("b1"), 2));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1#ta+pa) C() D() C>A D~a1");
+    }
+
+    /// <summary>The merge also combined a2 with a1, so what a2 had was in a1 when B was deleted</summary>
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_GivesACombinedMeaningItsOwnBack()
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("a2", "A"), Example("e2", "a2"), new AddEntryComponentChange(Id("D>a2"), 1, Id("D"), Id("A"), Id("a2")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a2", "a1")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1#ta:ea+pa a2:e2) C() D() C>A D>a2 D~a1");
+    }
+
+    /// <summary>C was merged into B as well, and c1 combined with a1</summary>
+    [Theory]
+    [InlineData("C", "A")]
+    [InlineData("A", "C")]
+    public async Task Undo_AfterTheOtherWordWasDeleted_OfTwoMerges(string undoneFirst, string undoneLast)
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("c1", "C"), Example("ec", "c1"), new AddEntryComponentChange(Id("D>c1"), 1, Id("D"), Id("C"), Id("c1")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("C", "B", ("c1", "a1")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id(undoneFirst)));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id(undoneLast)));
+        (await Result()).Should().Be("A(a1#ta:ea+pa) C(c1:ec) D() D>c1 D~a1");
+    }
+
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_RevertsWhatWasChosenForAMeaning()
+    {
+        await devices.Ann.Commit(devices.Now(), [.. Merge("A", "B"),
+            new JsonPatchChange<Sense>(Id("a1"), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], "chosen"))]);
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A(a1#ta:ea+pa) C() D() C>A D~a1");
+        (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Gloss["en"].Should().Be("a1");
+    }
+
+    /// <summary>The merge also joined the glosses of b2 and b1. b2 can't come back without B, so its gloss stays in b1, which was moved away</summary>
+    [Theory]
+    [InlineData("b1; b2", "b1; b2")]
+    [InlineData(null, "b1")]
+    public async Task Undo_LeavesAJoinedText_WhenTheMergedMeaningCantComeBack(string? chosen, string expected)
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("b2", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), [.. Merge("A", "B", ("b2", "b1")),
+            new JsonPatchChange<Sense>(Id("b1"), chosen is null
+                ? new JsonPatchDocument<Sense>().Remove(s => s.Gloss["en"])
+                : new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], chosen))]);
+        await devices.Ann.Commit(devices.Now(), new MoveSenseToEntryChange(Id("b1"), Id("C"), 1));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().NotContain("b2");
+        (await devices.Ann.Latest(Id("b1"))).Should().BeOfType<Sense>().Which.Gloss["en"].Should().Be(expected);
+    }
+
+    /// <summary>Ben gives B the publication and type that A has, before he knows of the merge. Ann knows of that when she undoes it</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Undo_LeavesThePublicationAndTypeThatSomebodyGaveTheOtherWordMeanwhile(bool isChain, bool replacesAnother)
+    {
+        var publication = new Publication { Id = Id("publication"), Name = { { "en", "publication" } } };
+        var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
+        await devices.Ann.Commit(devices.Now(), new CreatePublicationChange(publication.Id, publication.Name), new CreateComplexFormType(type.Id, type.Name),
+            new AddPublicationChange(Id("A"), publication), new AddComplexFormTypeChange(Id("A"), type));
+        await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(),
+            replacesAnother ? new ReplacePublicationChange(Id("B"), publication, Guid.NewGuid()) : new AddPublicationChange(Id("B"), publication),
+            new AddComplexFormTypeChange(Id("B"), type));
+        await devices.SyncAll();
+        if (isChain)
+        {
+            _words = await devices.Ann.Words();
+            await devices.Ann.Commit(devices.Now(), Merge("B", "C"));
+        }
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().StartWith("A[publication type]#t(a1#ta:ea+pa) " + (isChain ? "C[publication type](" : "B[publication type](") + "b1:eb+pb)");
+    }
+
+    /// <summary>The same for the domain of a combined meaning. What was taken away again was given by nobody in the end</summary>
+    [Theory]
+    [InlineData("before the merge", "add", "[domain old]")]
+    [InlineData("before the merge", "replace", "[domain]")]
+    [InlineData("after the merge", "add", "[domain old]")]
+    [InlineData("after the merge", "replace", "[domain]")]
+    [InlineData("before the merge", "add and remove", "[old]")]
+    public async Task Undo_LeavesTheDomainThatSomebodyGaveTheOtherMeaningMeanwhile(string time, string what, string expected)
+    {
+        var domain = new SemanticDomain { Id = Id("domain"), Code = "1", Name = { { "en", "domain" } } };
+        var old = new SemanticDomain { Id = Id("old"), Code = "2", Name = { { "en", "old" } } };
+        await devices.Ann.Commit(devices.Now(), new CreateSemanticDomainChange(domain), new CreateSemanticDomainChange(old),
+            new AddSemanticDomainChange(domain, Id("a1")), new AddSemanticDomainChange(old, Id("b1")));
+        await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        var (first, merge, second) = (devices.Now(), devices.Now(), devices.Now());
+        IChange add = new AddSemanticDomainChange(domain, Id("b1"));
+        await devices.Ben.Commit(time == "before the merge" ? first : second, what switch
+        {
+            "add" => [add],
+            "replace" => [new ReplaceSemanticDomainChange(old.Id, domain, Id("b1"))],
+            _ => [add, new RemoveSemanticDomainChange(domain.Id, Id("b1"))]
+        });
+        await devices.Ann.Commit(merge, Merge("A", "B", ("a1", "b1")));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be($"A#t(a1[domain]#ta:ea+pa) B(b1{expected}:eb+pb) C() D() C>A D~a1");
+    }
+
+    /// <summary>B had all that A has, but not any more when the merge brought it again</summary>
+    [Fact]
+    public async Task Undo_TakesWhatTheOtherWordHadOnlyBeforeTheMerge()
+    {
+        Publication[] publications = [.. new[] { "p1", "p2", "p3" }.Select(name => new Publication { Id = Id(name), Name = { { "en", name } } })];
+        var type = new ComplexFormType { Id = Id("type"), Name = new() { { "en", "type" } } };
+        SemanticDomain[] domains = [.. new[] { "d1", "d2" }.Select(name => new SemanticDomain { Id = Id(name), Code = name, Name = { { "en", name } } })];
+        await devices.Ann.Commit(devices.Now(), [
+            .. publications.Select(p => new CreatePublicationChange(p.Id, p.Name)), new CreateComplexFormType(type.Id, type.Name), .. domains.Select(d => new CreateSemanticDomainChange(d)),
+            .. new[] { "A", "B" }.SelectMany(word => new IChange[] { new AddPublicationChange(Id(word), publications[0]), new AddPublicationChange(Id(word), publications[1]), new AddComplexFormTypeChange(Id(word), type) }),
+            new AddSemanticDomainChange(domains[0], Id("a1")), new AddSemanticDomainChange(domains[0], Id("b1"))
+        ]);
+        await devices.Ann.Commit(devices.Now(), new RemovePublicationChange(Id("B"), Id("p1")), new ReplacePublicationChange(Id("B"), publications[2], Id("p2")),
+            new RemoveComplexFormTypeChange(Id("B"), type.Id), new ReplaceSemanticDomainChange(Id("d1"), domains[1], Id("b1")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A[p1 p2 type]#t(a1[d1]#ta:ea+pa) B[p3](b1[d2]:eb+pb) C() D() C>A D~a1");
+    }
+
+    [Fact]
+    public async Task Undo_AfterTheOtherWordWasDeleted_KeepsALaterCaption()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ann.Commit(devices.Now(), new UpdateSensePictureChange(Id("pa"), Id("b1"),
+            new JsonPatchDocument<Picture>().Add(p => p.Caption["en"], new RichString("later", "en"))));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Pictures.Should().ContainSingle().Which.Caption["en"].GetPlainText().Should().Be("later");
+    }
+
+    [Fact]
+    public async Task Undo_TakesALinkAlong_ThatWasAddedToAMovedMeaning()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), new AddEntryComponentChange(Id("D>a1"), 1, Id("D"), Id("B"), Id("a1")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() C>A D>a1 D~a1");
+    }
+
+    /// <summary>Ann undoes the merge before she gets the picture that brings a1 back</summary>
+    [Fact]
+    public async Task Undo_BeforeAPictureArrives_ThatBringsAMeaningBack()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        await devices.Ben.Commit(devices.Now(), Picture("late", "a1"));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Be("A#t(a1#ta:ea+late+pa) B(b1:eb+pb) C() D() C>A D~a1");
     }
 
     /// <summary>However a merged word comes back, nothing is passed on any more, also when it is deleted again</summary>
@@ -397,7 +784,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     {
         var merge = Merge("A", "B", ("a1", "b1"));
         await devices.Ann.Commit(devices.Now(), merge);
-        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, _words, merge));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         await devices.Ann.Commit(devices.Now(), new DeleteChange<Sense>(Id("a1")));
         await devices.Ann.Commit(devices.Now(), Example("late", "a1"));
         (await Result()).Should().Be("A#t() B(b1:eb+pb) C() D() C>A");
@@ -416,7 +803,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     [Fact]
     public async Task UndoOfAMeaning_WhoseWordWasMerged_PutsItIntoTheRemainingWord()
     {
-        await devices.Ann.Commit(devices.Now(), MergeWriter.Combine(_words, Id("a1"), Id("b1")));
+        await devices.Ann.Commit(devices.Now(), EntryMerge.CombineSenses(_words, Id("a1"), Id("b1")));
         _words = await devices.Ann.Words();
         await devices.Ann.Commit(devices.Now(), Merge("A", "C"));
         await devices.Ann.Commit(devices.Now(), new UndoSenseMergeChange(Id("a1"), Id("A"), Id("b1"), [Id("pa")]), new RemoveSensePictureChange(Id("pa"), Id("b1")));
@@ -513,7 +900,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be($"A#t({(lateBeforeDelete ? "" : "a1+late+pa")}) B({(lateBeforeDelete ? "a1+late+pa" : "")}) C() D() C>A");
     }
 
-    private IChange[] CombineTheMeanings() => MergeWriter.Combine(_words, Id("a1"), Id("b1"));
+    private IChange[] CombineTheMeanings() => EntryMerge.CombineSenses(_words, Id("a1"), Id("b1"));
     private IChange[] UndoOfTheMeaning() =>
         [new UndoSenseMergeChange(Id("a1"), Id("A"), Id("b1"), [Id("pa")]), new GiveBackMergedChange(Id("b1"), Id("a1"), [Id("pa")], [Id("domain")])];
 

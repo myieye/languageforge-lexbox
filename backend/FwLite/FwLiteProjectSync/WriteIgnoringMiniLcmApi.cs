@@ -144,6 +144,16 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         return Task.CompletedTask;
     }
 
+    public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        return Task.FromResult(result);
+    }
+
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return Task.FromResult<Entry[]>([]);
+    }
+
     public Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
         return Task.CompletedTask;

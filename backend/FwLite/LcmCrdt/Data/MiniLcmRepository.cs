@@ -1,8 +1,10 @@
+using LcmCrdt.Changes;
 using System.Globalization;
 using System.Data;
 using Gridify;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.FullTextSearch;
+using LcmCrdt.Merging;
 using LcmCrdt.Utils;
 using LinqToDB;
 using LinqToDB.Async;
@@ -14,6 +16,8 @@ using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 
 namespace LcmCrdt.Data;
@@ -347,6 +351,77 @@ public class MiniLcmRepository(
             entry.Variants = [..variants[entry.Id]];
         }
     }
+
+    public async Task<EntryContents> GetContents(params Guid[] entryIds)
+    {
+        // Also the variants that are hidden, because they point at a sense of their own
+        var allVariants = dbContext.Variants;
+        return await dbContext.Database.InReadTransaction(async () =>
+        {
+            var senses = await AsyncExtensions.ToArrayAsync(dbContext.Senses.ToLinqToDB().Where(s => entryIds.Contains(s.EntryId)));
+            var senseIds = senses.Select(s => s.Id).ToArray();
+            Guid[] ids = [.. entryIds, .. senseIds];
+            return new EntryContents(
+                await AsyncExtensions.ToArrayAsync(Entries.Where(e => entryIds.Contains(e.Id))),
+                senses,
+                await AsyncExtensions.ToArrayAsync(dbContext.ExampleSentences.ToLinqToDB().Where(e => senseIds.Contains(e.SenseId))),
+                await AsyncExtensions.ToArrayAsync(dbContext.ComplexFormComponents.ToLinqToDB().Where(c =>
+                    entryIds.Contains(c.ComplexFormEntryId) || entryIds.Contains(c.ComponentEntryId) || senseIds.Contains(c.ComponentSenseId!.Value))),
+                await AsyncExtensions.ToArrayAsync(allVariants.Where(v =>
+                    entryIds.Contains(v.VariantEntryId) || entryIds.Contains(v.LinkedEntryId!.Value) || senseIds.Contains(v.MainSenseId!.Value))),
+                await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => ids.Contains(t.SubjectId))));
+        });
+    }
+
+    public async Task<Guid[]> GetThreadIds(IReadOnlyCollection<Guid> subjectIds) =>
+        await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => subjectIds.Contains(t.SubjectId)).Select(t => t.Id));
+
+    public async Task<Guid[]> GetComponentIdsOfSenses(IReadOnlyCollection<Guid> senseIds) =>
+        await AsyncExtensions.ToArrayAsync(ComplexFormComponents.Where(c => senseIds.Contains(c.ComponentSenseId!.Value)).Select(c => c.Id));
+
+    /// <summary>The entries or senses that were ever merged into this one</summary>
+    public async Task<Guid[]> GetMergedInto(Guid id) =>
+        (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == id)))
+        .Select(c => c.Change switch
+        {
+            TakeMergedChange<Entry> entry => entry.FromId,
+            TakeMergedChange<Sense> sense => sense.FromId,
+            _ => (Guid?)null
+        }).OfType<Guid>().Distinct().ToArray();
+
+    /// <summary>
+    /// The semantic domains, publications and complex form types that somebody gave to this entry or sense and nobody took away later.
+    /// What a merge brought isn't one of them. Of an add that hasn't arrived on this device yet, nothing is known.
+    /// </summary>
+    public async Task<HashSet<Guid>> GetGivenIds(Guid id)
+    {
+        var changes = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            from change in dbContext.Set<ChangeEntity<IChange>>()
+            join commit in dbContext.Set<SIL.Harmony.Commit>() on change.CommitId equals commit.Id
+            where change.EntityId == id
+            select new { change.Change, change.Index, commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id });
+        HashSet<Guid> given = [];
+        foreach (var change in changes.OrderBy(c => c.DateTime).ThenBy(c => c.Counter).ThenBy(c => c.Id).ThenBy(c => c.Index))
+        {
+            switch (change.Change)
+            {
+                case CreateSenseChange create: given.UnionWith(create.SemanticDomains?.Select(d => d.Id) ?? []); break;
+                case AddSemanticDomainChange add: given.Add(add.SemanticDomain.Id); break;
+                case AddPublicationChange add: given.Add(add.Publication.Id); break;
+                case AddComplexFormTypeChange add: given.Add(add.ComplexFormType.Id); break;
+                case RemoveSemanticDomainChange remove: given.Remove(remove.SemanticDomainId); break;
+                case RemovePublicationChange remove: given.Remove(remove.PublicationId); break;
+                case RemoveComplexFormTypeChange remove: given.Remove(remove.ComplexFormTypeId); break;
+                case ReplaceSemanticDomainChange replace: given.Remove(replace.OldSemanticDomainId); given.Add(replace.SemanticDomain.Id); break;
+                case ReplacePublicationChange replace: given.Remove(replace.OldPublicationId); given.Add(replace.NewPublication.Id); break;
+            }
+        }
+        return given;
+    }
+
+    public async Task<Guid[]> GetChangedIds(Guid commitId) =>
+        await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());
 
     public async Task<Guid?> GetSenseEntryId(Guid senseId)
     {
