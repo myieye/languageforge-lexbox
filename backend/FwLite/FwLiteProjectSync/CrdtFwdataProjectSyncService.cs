@@ -112,6 +112,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         if (!dryRun)
         {
+            var detailChanges = await WritingSystemSync.CopyDetails(await fwdata.GetWritingSystems(), crdtApi);
+            syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + detailChanges };
             fwdata.Save();
             return syncResult;
         }
