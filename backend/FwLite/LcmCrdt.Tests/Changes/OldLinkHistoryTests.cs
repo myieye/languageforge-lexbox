@@ -79,7 +79,8 @@ public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
 
         public List<IChange> History { get; }
         public Guid[] Entries { get; }
-        public (Guid, Guid)[] LiveLinks => [.. _links.Select(l => (l.ComplexForm, l.Sense ?? l.Entry)).Distinct()];
+        /// <summary>Not those to a sense of the complex form itself: FieldWorks refuses them, and the next sync deletes them</summary>
+        public (Guid, Guid)[] LiveLinks => [.. _links.Where(l => l.Sense is null || _senses[l.Sense.Value] != l.ComplexForm).Select(l => (l.ComplexForm, l.Sense ?? l.Entry)).Distinct()];
 
         public OldApp(Guid[] entries, Guid[] senses)
         {
