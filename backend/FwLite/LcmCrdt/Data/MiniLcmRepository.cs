@@ -326,6 +326,20 @@ public class MiniLcmRepository(
         return [..entries];
     }
 
+    public async Task<EntryOutline[]> GetEntryOutlines(int offset, int count)
+    {
+        return await dbContext.Database.InReadTransaction(async () =>
+        {
+            var page = Entries.OrderBy(e => e.Id).Skip(offset).Take(count);
+            var entries = await AsyncExtensions.ToArrayAsync(page.Select(e => new { e.Id, e.LexemeForm, e.CitationForm, e.MorphType }));
+            var pageIds = page.Select(e => e.Id);
+            var senses = (await AsyncExtensions.ToArrayAsync(dbContext.Senses.ToLinqToDB()
+                .Where(s => pageIds.Contains(s.EntryId))
+                .Select(s => new { s.EntryId, s.Gloss, s.PartOfSpeechId }))).ToLookup(s => s.EntryId, s => new SenseOutline(s.Gloss, s.PartOfSpeechId));
+            return entries.Select(e => new EntryOutline(e.Id, e.LexemeForm, e.CitationForm, e.MorphType, [.. senses[e.Id]])).ToArray();
+        });
+    }
+
     // Not LoadWith on the entry query: linq2db copies the whole filtered and sorted entry query into each LoadWith
     // child query, so every new filter/sort/search shape took 1-2 s to build. These queries have one shape each.
     private async Task LoadEntryChildren(IReadOnlyCollection<Entry> entries)

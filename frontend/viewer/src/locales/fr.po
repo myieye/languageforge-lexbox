@@ -66,6 +66,11 @@ msgstr ""
 msgid "\"{0}\" will be saved as \"{1}\". Is there an extra \"{2}\"?"
 msgstr ""
 
+#. List of possible duplicates (words that look alike): note under the three tabs. The two names are the tabs Later and Not duplicates
+#: src/lib/merge/DuplicatesView.svelte
+msgid "\"Later\" and \"Not duplicates\" are saved only on this device. Other people don't see them."
+msgstr ""
+
 #. Muted note after a component's name in the activity view: the sense the complex form pointed at no longer exists
 #. Shown in place of the sense's number and gloss; "sense" is "meaning" in the Lite view
 #: src/lib/activity/ActivityItemChangePreview.svelte
@@ -247,17 +252,17 @@ msgstr "{num, plural, one {# entrée restante} other {# entrées restantes}}"
 
 #. How many example sentences a word or meaning has
 #: src/lib/merge/MeaningSummary.svelte
-#: src/lib/merge/MergePicker.svelte
+#: src/lib/merge/merge-labels.ts
 msgid "{num, plural, one {# example} other {# examples}}"
 msgstr ""
 
 #. In the list of words to merge with: how many other words it is linked to
-#: src/lib/merge/MergePicker.svelte
+#: src/lib/merge/merge-labels.ts
 msgid "{num, plural, one {# linked word} other {# linked words}}"
 msgstr ""
 
 #. How many meanings a word has. Lite view; the classic view says "senses"
-#: src/lib/merge/MergePicker.svelte
+#: src/lib/merge/merge-labels.ts
 msgid "{num, plural, one {# meaning} other {# meanings}}"
 msgstr ""
 
@@ -279,7 +284,7 @@ msgstr "{num, plural, one {# nouveau commit FieldWorks Lite} other {# nouveaux c
 
 #. How many pictures a word or meaning has
 #: src/lib/merge/MeaningSummary.svelte
-#: src/lib/merge/MergePicker.svelte
+#: src/lib/merge/merge-labels.ts
 msgid "{num, plural, one {# picture} other {# pictures}}"
 msgstr ""
 
@@ -289,7 +294,7 @@ msgid "{num, plural, one {# publication} other {# publications}}"
 msgstr ""
 
 #. How many senses an entry has. Classic view; the Lite view says "meanings"
-#: src/lib/merge/MergePicker.svelte
+#: src/lib/merge/merge-labels.ts
 msgid "{num, plural, one {# sense} other {# senses}}"
 msgstr ""
 
@@ -317,6 +322,11 @@ msgstr "{num, plural, one {# mot restant} other {# mots restants}}"
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {Montrez # de plus} other {Montrez # de plus}}"
+
+#. List of possible duplicates (words that look alike): button at the end that shows the next sets; # is how many sets aren't shown yet
+#: src/lib/merge/DuplicatesView.svelte
+msgid "{num, plural, one {Show more (# left)} other {Show more (# left)}}"
+msgstr ""
 
 #. Merge page (two dictionary words become one). In the list "Also moved: ...": # = how many words this one is a variant of
 #: src/lib/merge/MergeResult.svelte
@@ -489,6 +499,11 @@ msgstr ""
 
 #: src/lib/plugins/studio/StudioSidePanel.svelte
 msgid "About"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): what differs between the words of a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Accents differ"
 msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
@@ -754,6 +769,8 @@ msgid "Advanced"
 msgstr ""
 
 #. Group header in morph type lists. Affixes are bound morphemes added to a stem (prefix, suffix, infix...).
+#. Also a heading in the list of possible duplicates, Classic view. Lite view equivalent there: "Prefixes and suffixes"
+#: src/lib/merge/DuplicatesView.svelte
 #: src/project/data/morph-type-groups.ts
 msgid "Affixes"
 msgstr ""
@@ -773,6 +790,16 @@ msgstr "Tous"
 #: src/lib/activity/ActivityFilter.svelte
 msgid "All activity types"
 msgstr "Tous les types d'activité"
+
+#. List of possible duplicates (words that look alike): button on a set of three or more: none of these entries is a duplicate of another
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "All are different entries"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): button on a set of three or more: none of these words is a duplicate of another
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "All are different words"
+msgstr ""
 
 #. Filter option in activity view author dropdown — show commits from every author.
 #: src/lib/activity/ActivityFilter.svelte
@@ -986,6 +1013,11 @@ msgstr ""
 msgid "Back"
 msgstr "Précédent"
 
+#. List of possible duplicates (words that look alike): shown where a set was, after Check again. The name is the first tab
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Back in \"To check\""
+msgstr ""
+
 #. aria-label (screen readers only) of the back arrow on phones; returns from the language list to the list of all tasks.
 #: src/project/tasks/TaskList.svelte
 msgid "Back to all tasks"
@@ -1129,6 +1161,16 @@ msgstr ""
 msgid "Cancel"
 msgstr "Annuler"
 
+#. List of possible duplicates (words that look alike): what differs between the words of a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Capital letters and accents differ"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): what differs between the words of a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Capital letters differ"
+msgstr ""
+
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Caption"
@@ -1189,6 +1231,11 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
 msgstr "Changer le même champ deux fois, par exemple, peut entraîner deux livraisons mais un seul changement qui doit être appliqué à FieldWorks Classic. Les commits peuvent également comporter de multiples changements."
+
+#. List of possible duplicates (words that look alike): button that takes a set out of Later or Not duplicates, back to the first tab
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Check again"
+msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
@@ -1332,6 +1379,16 @@ msgstr ""
 #. Note on the "Deleted later" tab. The item was deleted later; the second version is its data just before that deletion
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Compares the version right after this change with the last version before deletion."
+msgstr ""
+
+#. List of possible duplicates (words that look alike): shown with a progress bar while the list loads
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Comparing all entries..."
+msgstr ""
+
+#. List of possible duplicates (words that look alike): shown with a progress bar while the list loads
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Comparing all words..."
 msgstr ""
 
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -1778,6 +1835,11 @@ msgstr "Aperçu du dictionnaire"
 msgid "different app version"
 msgstr ""
 
+#. List of possible duplicates (words that look alike): {0} is one or more writing systems in which the words are spelled differently
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Different in {0}"
+msgstr ""
+
 #. Merge page (two dictionary words become one). Heading above the fields in which the two words have different values
 #: src/lib/merge/MergeResult.svelte
 msgid "Different in the two"
@@ -1788,8 +1850,23 @@ msgid "different project"
 msgstr ""
 
 #. In the list of words to merge with: heading. Case = upper or lower case
+#: src/lib/merge/DuplicatesView.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Differs only in case or accents"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Differs only in case or accents, with the same meaning"
+#. List of possible duplicates (words that look alike): heading above sets of words that differ in capital letters or accents, and have the same gloss
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Differs only in case or accents, with the same gloss"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Differs only in case or accents, with the same gloss"
+#. List of possible duplicates (words that look alike): heading above sets of words that differ in capital letters or accents, and have the same gloss
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Differs only in case or accents, with the same meaning"
 msgstr ""
 
 #. Merge page (two dictionary words become one). Name of the part that says which word goes into which, for screen readers
@@ -2095,6 +2172,13 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with senses"
 msgstr "Entrées avec sens"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Words that are spelled the same are often different words."
+#. List of possible duplicates: warning below the heading of words that have the same spelling, but no gloss in common
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Entries with the same headword are often different words."
+msgstr ""
 
 #. Small note under the list item "Read this project's dictionary": examples of what a plugin can read.
 #: src/lib/plugins/PluginsView.svelte
@@ -2600,6 +2684,11 @@ msgstr ""
 msgid "Go back to the previous version"
 msgstr ""
 
+#. List of possible duplicates (words that look alike): button on an empty tab. The name is the first tab
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Go to \"To check\""
+msgstr ""
+
 #. Button link to navigate to entry
 #. Clicking jumps to an entry (e.g. from change history or a related entry)
 #. {0} = entry/word name (e.g., "Go to banana")
@@ -2801,6 +2890,11 @@ msgstr "Importer"
 msgid "in {0}"
 msgstr "dans {0}"
 
+#. List of possible duplicates (words that look alike): warning above the sets that differ only in case or accents
+#: src/lib/merge/DuplicatesView.svelte
+msgid "In some languages, an accent or tone mark makes a different word."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "In this project"
@@ -2904,6 +2998,12 @@ msgstr "Synchronisation la plus récente : #"
 msgid "Last synced"
 msgstr ""
 
+#. List of possible duplicates (words that look alike): tab, and the button that puts a set aside to decide later
+#: src/lib/merge/DuplicateSetCard.svelte
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Later"
+msgstr ""
+
 #. Tab: shows changes made to this item after this change.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Later changes"
@@ -2964,6 +3064,11 @@ msgstr "Lumière"
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Linked as a variant of"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): the words of the set are already linked, for example as a variant or component
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Linked to each other"
 msgstr ""
 
 #. Merge page (two dictionary words become one). {0} = the word that goes, {1} = the word that stays
@@ -3153,6 +3258,11 @@ msgstr "Gestionnaire"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Une mise à jour manuelle est requise. Veuillez suivre les instructions fournies."
 
+#. List of possible duplicates (words that look alike): shown where a set was, with Undo
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Marked as not duplicates"
+msgstr ""
+
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
 msgid "Match diacritics exactly"
@@ -3236,6 +3346,11 @@ msgstr ""
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergeView.svelte
 msgid "Merge words"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): button on a set; opens the page for merging two words
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Merge..."
 msgstr ""
 
 #: src/lib/activity/ActivityChangeHeader.svelte
@@ -3534,6 +3649,11 @@ msgstr "Aucune entrée trouvée"
 msgid "No file to upload"
 msgstr "Aucun fichier à télécharger"
 
+#. List of possible duplicates (words that look alike): hint that the entries of a set may be different
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "No gloss in common"
+msgstr ""
+
 #: src/lib/merge/MeaningSummary.svelte
 msgid "No gloss or definition"
 msgstr ""
@@ -3572,6 +3692,11 @@ msgstr ""
 msgid "No longer uses the internet"
 msgstr ""
 
+#. List of possible duplicates (words that look alike): hint that the words of a set may be different
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "No meaning in common"
+msgstr ""
+
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "No media files found"
 msgstr "Aucun fichier média trouvé"
@@ -3598,6 +3723,11 @@ msgstr "Aucune image"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "No plugins yet"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): nothing in the whole dictionary looks alike
+#: src/lib/merge/DuplicatesView.svelte
+msgid "No possible duplicates found"
 msgstr ""
 
 #. Sync status label shown in the sync panel when no server is associated with this project.
@@ -3665,6 +3795,12 @@ msgstr "Aucun"
 msgid "Not allowed to use the internet"
 msgstr ""
 
+#. List of possible duplicates (words that look alike): tab, and the button that says that the two words of a set are different words
+#: src/lib/merge/DuplicateSetCard.svelte
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Not duplicates"
+msgstr ""
+
 #. Filter operator
 #. Search operator: exclude entries matching the search term (inverse of "Equals")
 #. Related operators: "Equals", "Contains", "Starts with"
@@ -3707,6 +3843,16 @@ msgstr "Non synchronisé"
 #: src/lib/views/entity-config.ts
 msgid "Note"
 msgstr "Note"
+
+#. List of possible duplicates (words that look alike): empty tab
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Nothing here"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): every set was decided or put aside
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Nothing left to check"
+msgstr ""
 
 #. Error tooltip/message on the copy button when there is no text content available to copy to the clipboard.
 #: src/lib/components/ui/button/copy-button.svelte
@@ -3870,6 +4016,16 @@ msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
+msgstr ""
+
+#. List of possible duplicates (words that look alike): about a set of three or more entries
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Only some have the same gloss"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): about a set of three or more words
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Only some have the same meaning"
 msgstr ""
 
 #. Before what was typed for a new word is added to an existing word. A list of field names and typed texts follows
@@ -4157,6 +4313,12 @@ msgstr ""
 msgid "Plugins are code. They run in a protected sandbox and can only change dictionary data with your approval, but you should still only use plugins from people you trust."
 msgstr ""
 
+#. List of possible duplicates (words that look alike): page title and menu item
+#: src/lib/merge/DuplicatesView.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "Possible duplicates"
+msgstr ""
+
 #. Field label in the activity change-preview diff for a morph type. "Postfix" is the character(s) appended after a morpheme to mark its grammatical role (e.g. "-" for a suffix).
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Postfix"
@@ -4165,6 +4327,13 @@ msgstr ""
 #. Field label in the activity change-preview diff for a morph type. "Prefix" is the character(s) prepended before a morpheme to mark its grammatical role (e.g. "-" for a prefix).
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Prefix"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Affixes"
+#. List of possible duplicates (words that look alike): heading of the last part of the list, with every kind of affix. Use plain words, not the linguistic term
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Prefixes and suffixes"
 msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
@@ -4301,6 +4470,11 @@ msgstr ""
 #: src/lib/views/entity-config.ts
 msgid "Publish Word in"
 msgstr "Publier le mot dans"
+
+#. List of possible duplicates (words that look alike): shown where a set was, with Undo
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Put aside for later"
+msgstr ""
 
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
@@ -4660,13 +4834,33 @@ msgstr ""
 msgid "Same as..."
 msgstr ""
 
+#. List of possible duplicates (words that look alike): hint that the entries of a set may be duplicates
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Same gloss"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Same meaning, but another part of speech"
+#. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Same gloss, but different grammatical info"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Same word"
 #. Badge on a possible-duplicate result: its headword is identical to the one being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/DuplicatesView.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Same headword"
 msgstr "Même mot-clé"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Spelled the same, with the same meaning"
+#. List of possible duplicates (words that look alike): heading above sets of words with the same spelling and the same gloss
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Same headword and the same gloss"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Same word"
@@ -4674,6 +4868,17 @@ msgstr "Même mot-clé"
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Same lexeme form"
 msgstr "La même forme de lexème"
+
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Same meaning"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Same gloss, but different grammatical info"
+#. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Same meaning, but another part of speech"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Same headword"
@@ -4781,6 +4986,20 @@ msgstr "Sélectionnez au moins un système d'écriture vernaculaire"
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Select file"
 msgstr "Sélectionner un fichier"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Select the two that are the same word."
+#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Select the two entries that are the same."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select the two entries that are the same."
+#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Select the two that are the same word."
+msgstr ""
 
 #: src/lib/components/field-editors/multi-select.svelte
 msgid "Selected"
@@ -4978,6 +5197,11 @@ msgstr "Afficher {0} plus..."
 msgid "Show all"
 msgstr ""
 
+#. List of possible duplicates (words that look alike): button in a large set; {0} is the number of words
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Show all {0}"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Show fewer examples"
 msgstr ""
@@ -5023,6 +5247,11 @@ msgstr "Glose similaire"
 msgid "Similar headword"
 msgstr "Mot-clé similaire"
 
+#. List of possible duplicates (words that look alike): heading above such sets
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Similar headword and the same gloss"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Similar gloss"
 #. Badge on a possible-duplicate result: one of its meanings matches the meaning being typed in the New Word dialog
@@ -5038,6 +5267,11 @@ msgstr "Signification similaire"
 #: src/lib/merge/MergePicker.svelte
 msgid "Similar word"
 msgstr "Mot similaire"
+
+#. List of possible duplicates (words that look alike): heading above such sets
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Similar word with the same meaning"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Similar entries already exist"
@@ -5110,6 +5344,18 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
 msgstr "Champ spécifique"
+
+#. List of possible duplicates (words that look alike): heading above sets of words with the same spelling. Not 'same word': they can be different words
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Spelled the same"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Same headword and the same gloss"
+#. List of possible duplicates (words that look alike): heading above sets of words with the same spelling and the same gloss
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Spelled the same, with the same meaning"
+msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
@@ -5339,6 +5585,11 @@ msgstr ""
 msgid "The link between {0} and {1}"
 msgstr ""
 
+#. List of possible duplicates (words that look alike): shown with a Try again button
+#: src/lib/merge/DuplicatesView.svelte
+msgid "The list couldn't be loaded."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr ""
@@ -5459,13 +5710,28 @@ msgstr ""
 msgid "These changes have not been uploaded yet. Ensure you're online and logged in to share your changes."
 msgstr "Ces modifications n'ont pas encore été téléchargées. Assurez-vous que vous êtes connecté et que vous êtes connecté pour partager vos modifications."
 
+#. List of possible duplicates (words that look alike): introduction
+#: src/lib/merge/DuplicatesView.svelte
+msgid "These entries look alike, but they can still be different words. Merge two only if they are the same word."
+msgstr ""
+
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
+msgstr ""
+
+#. List of possible duplicates (words that look alike): introduction
+#: src/lib/merge/DuplicatesView.svelte
+msgid "These words look alike, but they can still be different words. Merge two only if they are the same word."
 msgstr ""
 
 #. Merge page (two dictionary words become one). For example, word A is a part of word C, which is a part of word B
 #: src/lib/merge/MergeView.svelte
 msgid "They can't be merged, because one is linked to the other through another word. Remove one of those links first."
+msgstr ""
+
+#. List of possible duplicates (words that look alike): note below the heading "Prefixes and suffixes" / "Affixes". 'They' are the affixes
+#: src/lib/merge/DuplicatesView.svelte
+msgid "They often look alike without being duplicates."
 msgstr ""
 
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
@@ -5668,6 +5934,11 @@ msgstr ""
 msgid "To add a sense to this entry, fill in a gloss or definition first."
 msgstr ""
 
+#. List of possible duplicates (words that look alike): first tab: sets that nobody decided about yet. 'Check' means to look at them and decide
+#: src/lib/merge/DuplicatesView.svelte
+msgid "To check"
+msgstr ""
+
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
 msgid "Toggle filters"
@@ -5740,6 +6011,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/lib/merge/DuplicatesView.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5842,6 +6114,7 @@ msgstr "Impossible d'envoyer l'image"
 
 #. Button in the message "Merged {0} into {1}"
 #: src/lib/entry-editor/added-meanings.svelte.ts
+#: src/lib/merge/DuplicatesView.svelte
 #: src/lib/merge/merge-undo.svelte.ts
 msgid "Undo"
 msgstr ""
@@ -5850,6 +6123,11 @@ msgstr ""
 #: src/lib/merge/MergedEntryAlert.svelte
 #: src/lib/merge/UndoMergeButton.svelte
 msgid "Undo merge"
+msgstr ""
+
+#. List of possible duplicates (words that look alike): read out by screen readers after Undo
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Undone"
 msgstr ""
 
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
@@ -5934,6 +6212,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/link-loops.ts
+#: src/lib/merge/DuplicateSetCard.svelte
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/merge/merge-labels.ts
 #: src/project/browse/EntryMenu.svelte
@@ -6300,6 +6579,13 @@ msgstr ""
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Entries with the same headword are often different words."
+#. List of possible duplicates: warning below the heading of words that have the same spelling, but no gloss in common
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Words that are spelled the same are often different words."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte

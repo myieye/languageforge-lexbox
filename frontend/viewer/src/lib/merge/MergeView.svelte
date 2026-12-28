@@ -9,7 +9,7 @@
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useSaveHandler} from '$lib/services/save-event-service.svelte';
   import {useMiniLcmApi} from '$lib/services/service-provider';
-  import {entryBrowseParams, MergeParam} from '$lib/utils/search-params';
+  import {cameFromDuplicates, entryBrowseParams, MergeParam} from '$lib/utils/search-params';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {watch} from 'runed';
@@ -114,6 +114,13 @@
   const canMerge = $derived(!!merge && !missing && !problem && linkedThroughOthers === false && features.mergeEntries);
   const lost = $derived(plan ? plan.dropped.length + (plan.linksBetween ? 1 : 0) : 0);
 
+  /** Where Cancel and a finished merge lead */
+  function leave(id: string) {
+    // Back, and not to the list anew: otherwise every merge would add a step to the way out of the list
+    if (cameFromDuplicates()) window.history.back();
+    else goTo(id);
+  }
+
   function goTo(id: string) {
     navigate(`${$base.uri}/browse?${entryBrowseParams(id)}`, {replace: true});
   }
@@ -136,12 +143,13 @@
       const {result, combinedSenses} = mergeRequest(plan, target);
       await saveHandler.handleSave(() => api.mergeEntries(source, target, result, combinedSenses));
       done = true;
-      goTo(target.id);
+      const toDuplicates = cameFromDuplicates();
+      leave(target.id);
       const message = $t`Merged ${names.source} into ${names.target}`;
       if (await api.getEntry(source.id)) {
         AppNotification.display($t`${names.source} is still there, because something was added to it. You can merge again.`, 'warning');
       } else if (features.undoMergeEntries) {
-        mergeUndo.offer(message, source.id, () => goTo(source.id));
+        mergeUndo.offer(message, source.id, () => toDuplicates ? navigate(`${$base.uri}/duplicates`, {replace: true}) : goTo(source.id));
       } else {
         AppNotification.display(message, {type: 'success', timeout: 'long'});
       }
@@ -154,7 +162,7 @@
 
 <div class="flex h-full flex-col">
   <header class="flex items-center gap-2 border-b p-2 md:p-4">
-    <XButton onclick={() => goTo(entryId)} aria-label={$t`Cancel`} disabled={saving} />
+    <XButton onclick={() => leave(entryId)} aria-label={$t`Cancel`} disabled={saving} />
     <h1 bind:this={heading} tabindex="-1" class="min-w-0 grow text-xl font-semibold outline-none">{pt($t`Merge entries`, $t`Merge words`, view)}</h1>
   </header>
 
@@ -212,7 +220,7 @@
           {/if}
         {/if}
       </div>
-      <Button class="max-md:hidden" variant="secondary" onclick={() => goTo(entryId)} disabled={saving}>{$t`Cancel`}</Button>
+      <Button class="max-md:hidden" variant="secondary" onclick={() => leave(entryId)} disabled={saving}>{$t`Cancel`}</Button>
       <Button class="shrink-0 max-md:min-h-11" onclick={save} disabled={!canMerge} loading={saving}>
         {pt($t`Merge entries`, $t`Merge words`, view)}
       </Button>
