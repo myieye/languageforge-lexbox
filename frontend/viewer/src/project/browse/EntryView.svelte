@@ -17,7 +17,7 @@
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
   import {keepStart, mergeEdit, same, undoEdits, type Edit} from '$lib/entry-editor/merge-edit';
-  import {onConnectionRestored} from '$lib/services/backend-connection';
+  import {ConnectionLostError, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {keepFocus} from '$lib/utils/keep-focus';
@@ -197,14 +197,15 @@
   let lastLoadBeforeDeletion = 0;
   async function refresh() {
     const id = entryId;
+    if (id === bringingBack) return; // refreshes afterwards
     const thisLoad = ++lastLoad;
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
-    if (id !== entryId || thisLoad !== lastLoad) return;
+    if (id !== entryId || id === bringingBack || thisLoad !== lastLoad) return;
     if (!refreshed && entry?.id === id) deleted = true; // merged elsewhere, which can arrive as an edit
     const isOutdated = thisLoad <= lastLoadBeforeDeletion;
     if (isOutdated && unsent.length) return; // setEntry forgets them
-    if (refreshed && !undoingMerge && !isOutdated) sendUnsent(true); // someone else undid the merge
+    if (refreshed && !isOutdated) sendUnsent(true); // someone else undid the merge
     if (!refreshed || autosave.hasUnsaved(id)) return;
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
@@ -251,44 +252,49 @@
     });
   });
 
-  async function restore() {
+  /** The entry is back before all of its text is. Shown then, it could be typed in, and that text would be replaced. */
+  let bringingBack: string | undefined;
+  async function bringBack(bring: (id: string, onScreen: IEntry | undefined) => Promise<void>) {
     const id = entryId;
-    const before = shownSnapshot as IEntry | undefined;
-    const onScreen = entry && $state.snapshot(entry);
-    let restored: IEntry;
-    if (historyService.loaded) {
-      restored = await restoreEntry(id);
-      // text that was typed when the entry was deleted elsewhere, so it was never saved
-      if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
-    } else if (onScreen) {
-      restored = await restoreEntry(id, onScreen);
-    } else return;
-    dismissNotSaved(restored); // typed text was refused while the entry was deleted
-    if (id === entryId) setEntry(restored);
-  }
-
-  // Saves what was typed itself
-  let undoingMerge = false;
-  async function undoMerge() {
-    undoingMerge = true;
+    bringingBack = id;
     try {
-      await undoMergeAndSave();
+      await unlessConnectionLost(() => bring(id, entry && $state.snapshot(entry)));
+    } catch (error) {
+      if (error instanceof ConnectionLostError) return; // the app shows that, and refreshes afterwards
+      throw error;
     } finally {
-      undoingMerge = false;
+      bringingBack = undefined;
     }
+    if (id !== entryId) return;
+    unsent = []; // they were brought back too
+    await refresh();
   }
 
-  async function undoMergeAndSave() {
-    const id = entryId;
+  function restore() {
+    const before = shownSnapshot as IEntry | undefined;
+    return bringBack(async (id, onScreen) => {
+      let restored: IEntry;
+      if (historyService.loaded) {
+        restored = await restoreEntry(id);
+        // text that was typed when the entry was deleted elsewhere, so it was never saved
+        if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
+      } else if (onScreen) {
+        restored = await restoreEntry(id, onScreen);
+      } else return;
+      dismissNotSaved(restored); // typed text was refused while the entry was deleted
+    });
+  }
+
+  function undoMerge() {
     // What was typed goes with what it was typed on
     const before = entry && undoEdits(unsent, startOf(entry)!) as IEntry;
-    const onScreen = entry && $state.snapshot(entry);
-    await mergeUndo.undo(id);
-    let restored = await miniLcmApi.getEntry(id);
-    // also what was on its way when the entry was merged, and refused then
-    if (restored && before && onScreen && !same(before, onScreen)) restored = await miniLcmApi.updateEntry(before, onScreen);
-    if (restored) dismissNotSaved(restored);
-    if (id === entryId) setEntry(restored);
+    return bringBack(async (id, onScreen) => {
+      await mergeUndo.undo(id);
+      let restored = await miniLcmApi.getEntry(id);
+      // also what was on its way when the entry was merged, and refused then
+      if (restored && before && onScreen && !same(before, onScreen)) restored = await miniLcmApi.updateEntry(before, onScreen);
+      if (restored) dismissNotSaved(restored);
+    });
   }
 
   let entry = $derived(entryResource.current ?? undefined);
