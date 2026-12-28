@@ -59,6 +59,10 @@ test('the browser leaves the focus in the field that was chosen right after the 
 });
 
 test("a picker's drawer on a phone focuses its filter box", async ({page}) => {
+  await page.evaluate(() => {
+    const domains = Array.from({length: 100}, (_, i) => ({id: crypto.randomUUID(), name: {en: `Domain ${i}`}, code: `9.${i}`, abbreviation: {}, description: {}, predefined: true}));
+    window.__PLAYWRIGHT_UTILS__.demoApi.getSemanticDomains = () => Promise.resolve(domains);
+  });
   await page.setViewportSize({width: 400, height: 800});
   await page.getByRole('row').filter({hasNotText: 'Add to dictionary'}).first().click();
   await page.locator('[data-field-id="semanticDomains"]').getByRole('combobox').first().click();
