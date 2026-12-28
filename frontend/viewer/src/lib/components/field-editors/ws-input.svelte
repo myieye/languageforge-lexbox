@@ -3,6 +3,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
+  import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
   const fieldBodyProps = tryUseFieldBody();
   const labelledBy = fieldBodyProps?.labelId;
@@ -30,6 +31,7 @@
   title={`${ws.name} (${ws.wsId})`}
   placeholder={ws.abbreviation}
   {autofocus}
+  autocorrect={autocorrectFor(ws)}
   aria-labelledby={labelledBy}
   onchange={() => onchange?.(value)}
 />

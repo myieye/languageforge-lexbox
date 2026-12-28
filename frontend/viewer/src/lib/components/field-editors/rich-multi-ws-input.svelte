@@ -11,6 +11,7 @@
   import {audioLabel, joinAudio, textLabels} from '$lib/writing-system/join-audio';
   import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);
@@ -88,6 +89,7 @@
           aria-labelledby="{labelledBy ?? ''} {labelId}"
           {readonly}
           autofocus={autofocus && i === 0}
+          autocorrect={autocorrectFor(ws)}
           onchange={() => onRichTextChange(ws.wsId)}
           aria-label={ws.abbreviation}
         />

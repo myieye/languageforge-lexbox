@@ -213,6 +213,7 @@
                 <Input
                   bind:value={filters.fieldText}
                   placeholder={$t`Filter for...`}
+                  autocorrect="off"
                   class="flex-1"
                 />
               </div>
