@@ -29,6 +29,8 @@ public class CrdtMiniLcmApi(
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
+    /// <summary>What the sync with FieldWorks needs to know and write about merges</summary>
+    public CrdtMergeApi Merges => mergeApi;
     /// <inheritdoc cref="DataModel.FindSkippedChange"/>
     public Task<SkippedChange?> FindSkippedChange() => dataModel.FindSkippedChange();
 

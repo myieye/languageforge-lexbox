@@ -1,7 +1,10 @@
 using System.Runtime.CompilerServices;
 using MiniLcm.Models;
 using SIL.LCModel;
+using SIL.LCModel.Application;
 using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Api;
@@ -21,14 +24,18 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     /// <param name="result">All texts, the morph type and the parts of speech as they should be. The rest of it isn't used</param>
     public void Merge(ILexEntry source, ILexEntry target, IReadOnlyDictionary<ILexSense, ILexSense> combinedSenses, Entry result)
     {
+        KeepGrammaticalInfoWithinEntry(source);
+        KeepGrammaticalInfoWithinEntry(target);
         JoinRepeatedVariantsOf(source, target);
         JoinRepeatedVariantLinks(source, target);
         if (IsHeadwordOfSource(source, target, result)) SwapLexemeForms(source, target);
         // MergeObject deletes it when only the texts are the same, and links from texts with it
         if (source.LexemeFormOA is { } form && target.LexemeFormOA is { } other && form.ClassID != other.ClassID) target.AlternateFormsOS.Add(form);
-        MoveCustomTexts(source, target);
-        MoveCustomTextsOfForms(source, target);
+        MoveCustomFields(source, target);
+        MoveCustomFieldsOfForms(source, target);
+        MergeAllomorphIntoHeadword(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
+        RemoveLinksThatCloseALoop(source, target);
         target.MergeObject(source, true);
         // MergeObject deletes a ref without components, and its types with it
         foreach (var type in complexFormTypes.Except(target.ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS)))
@@ -43,11 +50,13 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         api.WriteTexts(target, result);
     }
 
-    private void CombineSenses(ILexSense sense, ILexSense into, Guid? partOfSpeechId)
+    /// <summary>must be called as part of an lcm action, with two senses of the same entry. The texts of the remaining one are written afterwards</summary>
+    public void CombineSenses(ILexSense sense, ILexSense into, Guid? partOfSpeechId)
     {
         JoinRepeatedVariantLinks(sense, into);
-        MoveCustomTexts(sense, into);
+        MoveCustomFields(sense, into);
         MoveOutOf(sense, into);
+        RemoveRefusedLinks(sense, into);
         // Inflection class and the like come with the part of speech
         if (partOfSpeechId is not null && sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() == partOfSpeechId
             && into.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() != partOfSpeechId)
@@ -57,6 +66,22 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         var linksFromTexts = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA == sense && b.MsaRA == grammaticalInfo).ToArray();
         into.MergeObject(sense, true);
         foreach (var link in linksFromTexts) link.MsaRA = into.MorphoSyntaxAnalysisRA;
+    }
+
+    /// <summary>
+    /// Projects can have senses with the grammatical info of another entry, because it stays there when some senses move. liblcm doesn't expect that:
+    /// it deletes such info when it is no longer used, but leaves it in the list of the other entry.
+    /// </summary>
+    public static void KeepGrammaticalInfoWithinEntry(ILexEntry entry)
+    {
+        var otherUsers = entry.MorphoSyntaxAnalysesOC.SelectMany(m => m.ReferringObjects.OfType<ILexSense>());
+        foreach (var sense in entry.AllSenses.Concat(otherUsers).Distinct().ToArray())
+        {
+            if (sense.MorphoSyntaxAnalysisRA is not { } info || info.Owner == sense.Entry) continue;
+            // Not used by a sense of its own entry
+            if (info.CanDelete) sense.Entry.MorphoSyntaxAnalysesOC.Add(info);
+            else sense.SandboxMSA = SandboxGenericMSA.Create(info);
+        }
     }
 
     /// <summary>A sense gets the subsenses of the one that is merged into it, so it can't be one of them</summary>
@@ -91,11 +116,56 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         source.LexemeFormOA = form;
     }
 
+    /// <summary>Such an allomorph comes from an earlier merge the other way round. MergeObject would keep the form twice.</summary>
+    private void MergeAllomorphIntoHeadword(ILexEntry source, ILexEntry target)
+    {
+        if (target.LexemeFormOA is not { } headword || TextOf(headword) is not { } text) return;
+        foreach (var same in source.AlternateFormsOS.Where(f => f.ClassID == headword.ClassID && f.MorphTypeRA == headword.MorphTypeRA && TextOf(f) == text).ToArray())
+        {
+            MoveCustomFields(same, headword);
+            headword.MergeObject(same, true);
+        }
+    }
+
+    /// <summary>
+    /// liblcm throws for a loop that a link to the source would close, and never returns when it later finds one that the source's own links closed.
+    /// </summary>
+    private static void RemoveLinksThatCloseALoop(ILexEntry source, ILexEntry target)
+    {
+        RemoveRefusedLinks(source, target);
+        foreach (var link in source.EntryRefsOS.ToArray())
+        {
+            foreach (var component in link.ComponentLexemesRS.Distinct().ToArray())
+            {
+                var entry = component as ILexEntry ?? ((ILexSense)component).Entry;
+                // liblcm drops links between the two itself
+                if (entry != target && FwDataMiniLcmApi.FieldWorksRefusesLink(target, component)) Remove(link, component);
+            }
+        }
+
+    }
+
+    /// <summary>Links that FieldWorks accepts to one object, but not to the other one</summary>
+    private static void RemoveRefusedLinks(ICmObject from, ICmObject into)
+    {
+        foreach (var link in from.ReferringObjects.OfType<ILexEntryRef>().ToArray())
+        {
+            if (FwDataMiniLcmApi.FieldWorksRefusesLink(link.OwningEntry, into)) Remove(link, from);
+        }
+    }
+
+    private static void Remove(ILexEntryRef link, ICmObject component)
+    {
+        FwDataMiniLcmApi.RemoveAll(link.ComponentLexemesRS, component);
+        FwDataMiniLcmApi.DeleteIfEmpty(link);
+    }
+
     /// <summary>
     /// Appends the paragraphs of each custom field with formatted text. MergeObject can't do it: it throws when the other object has no such text yet,
     /// and also when both have one, because it then deletes an object whose text it has just deleted.
+    /// It also leaves out dates and formatted single lines. Of two dates, the one that is there stays.
     /// </summary>
-    private void MoveCustomTexts(ICmObject from, ICmObject into)
+    private void MoveCustomFields(ICmObject from, ICmObject into)
     {
         var metaData = Cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
         var data = Cache.DomainDataByFlid;
@@ -109,6 +179,26 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
 
             IStText? GetText(ICmObject owner) =>
                 data.get_ObjectProp(owner.Hvo, field) is var hvo and not 0 ? Cache.ServiceLocator.GetObject(hvo) as IStText : null;
+        }
+        var managedData = Cache.ServiceLocator.GetInstance<ISilDataAccessManaged>();
+        foreach (var field in metaData.GetFields(from.ClassID, true, (int)CellarPropertyTypeFilter.All).Where(metaData.IsCustom))
+        {
+            switch ((CellarPropertyType)metaData.GetFieldType(field))
+            {
+                case CellarPropertyType.GenDate:
+                    if (managedData.get_GenDateProp(into.Hvo, field).IsEmpty) managedData.SetGenDate(into.Hvo, field, managedData.get_GenDateProp(from.Hvo, field));
+                    break;
+                case CellarPropertyType.MultiString:
+                    var (texts, others) = (data.get_MultiStringProp(from.Hvo, field), data.get_MultiStringProp(into.Hvo, field));
+                    for (var i = 0; i < texts.StringCount; i++)
+                    {
+                        var text = texts.GetStringFromIndex(i, out var ws);
+                        var other = others.get_String(ws);
+                        if (string.IsNullOrEmpty(text.Text) || text.Equals(other)) continue;
+                        data.SetMultiStringAlt(into.Hvo, field, ws, string.IsNullOrEmpty(other.Text) ? text : TsStringUtils.MergeString(text, other, true));
+                    }
+                    break;
+            }
         }
     }
 
@@ -124,23 +214,23 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     private static extern ref Dictionary<Tuple<ICmObject, int>, object> CustomProperties(LcmCache cache);
 
     /// <summary>MergeObject also merges the lexeme forms, or makes that of the source an allomorph, and then merges allomorphs that are the same</summary>
-    private void MoveCustomTextsOfForms(ILexEntry source, ILexEntry target)
+    private void MoveCustomFieldsOfForms(ILexEntry source, ILexEntry target)
     {
         IEnumerable<IMoForm> allomorphs = [.. target.AlternateFormsOS, .. source.AlternateFormsOS];
         if (source.LexemeFormOA is { } from && target.LexemeFormOA is { } into)
         {
             var (fromText, intoText) = (TextOf(from), TextOf(into));
             if (fromText != intoText && fromText is not null && intoText is not null) allomorphs = allomorphs.Append(from);
-            else if (from.ClassID == into.ClassID) MoveCustomTexts(from, into);
+            else if (from.ClassID == into.ClassID) MoveCustomFields(from, into);
         }
         // The first one in the list of the target stays
         foreach (var same in allomorphs.OrderBy(f => f.Owner == target ? 0 : f == source.LexemeFormOA ? 1 : 2).GroupBy(f => (f.ClassID, TextOf(f), f.MorphTypeRA)))
         {
-            foreach (var repeated in same.Skip(1).ToArray()) MoveCustomTexts(repeated, same.First());
+            foreach (var repeated in same.Skip(1).ToArray()) MoveCustomFields(repeated, same.First());
         }
-
-        static string? TextOf(IMoForm form) => form.Form.VernacularDefaultWritingSystem?.Text;
     }
+
+    private static string? TextOf(IMoForm form) => form.Form.VernacularDefaultWritingSystem?.Text;
 
     /// <summary>Entries or senses that both entries are a variant of</summary>
     private void JoinRepeatedVariantsOf(ILexEntry source, ILexEntry target)

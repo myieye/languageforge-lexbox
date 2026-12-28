@@ -14,6 +14,7 @@ using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
+using MiniLcm.Validators;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
@@ -350,6 +351,34 @@ public class MiniLcmRepository(
             entry.VariantOf = [..variantOf[entry.Id]];
             entry.Variants = [..variants[entry.Id]];
         }
+    }
+
+    public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
+        dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
+
+    /// <summary>Whether somebody ever merged an entry or sense into this one</summary>
+    public async Task<bool> HasMerged(Guid id)
+    {
+        // LIKE ignores case: what an older app stored before it knew the change is in camelCase
+        var intoId = $"%\"IntoId\":\"{id}\"%";
+        return await EntityFrameworkQueryableExtensions.AnyAsync(dbContext.Database.SqlQuery<int>(
+            $"""SELECT 1 AS "Value" FROM "ChangeEntities" WHERE "Change" LIKE '%"Merge:%' AND "Change" LIKE {intoId}"""));
+    }
+
+    /// <summary>The links of an entry that would close a loop through others when it is merged into another one. A link between the two just goes.</summary>
+    public async Task<IObjectWithId[]> GetLinksThatCloseALoop(Guid sourceId, Guid targetId)
+    {
+        var links = (await AsyncExtensions.ToArrayAsync(ComplexFormComponents.Where(c => c.ComponentSenseId == null))).Select(c => (Link: (IObjectWithId)c, Ends: c.ToLink()))
+            .Concat((await AsyncExtensions.ToArrayAsync(Variants.Where(v => v.MainSenseId == null))).Select(v => (Link: (IObjectWithId)v, Ends: v.ToLink()))).ToArray();
+        var linksFrom = links.ToLookup(l => l.Ends.FromEntryId, l => l.Ends);
+        List<IObjectWithId> closing = [];
+        foreach (var (link, ends) in links)
+        {
+            var moved = ends.FromEntryId == sourceId ? ends with { FromEntryId = targetId } : ends.ToEntryId == sourceId ? ends with { ToEntryId = targetId } : default;
+            if (moved != default && moved.FromEntryId != moved.ToEntryId
+                && await LinkGraph.WouldCreateLoop(moved, id => linksFrom[id].ToAsyncEnumerable(), throughSenses: false)) closing.Add(link);
+        }
+        return [.. closing];
     }
 
     /// <summary>What the commit itself changes, without what follows from that</summary>
