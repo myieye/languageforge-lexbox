@@ -434,12 +434,15 @@ public class SyncWorker(
     /// </summary>
     private async Task<SyncJobResult> ImportFwData(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi)
     {
+        var crdtDbContextFactory = services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>();
+        var commitsBefore = await SentToFieldWorks.CommitIds(crdtDbContextFactory);
         var result = await syncService.Import(crdtApi, fwdataApi);
         logger.LogInformation("Import result, CrdtChanges: {CrdtChanges}", result.CrdtChanges);
         var lexemeForms = new LexemeFormRecord(fwdataApi.GetLexemeFormIds(), fwdataApi.GetAllomorphIds(), []);
         await fwDataFactory.CloseSavedProjectAsync(fwdataApi.Project);
         // Before the Harmony sync, which could pull changes that aren't in FwData
         await projectSnapshotService.RegenerateProjectSnapshot(crdtApi, fwdataApi.Project, keepBackup: false, lexemeForms);
+        await RecordSentToFieldWorks(fwdataApi.Project, crdtDbContextFactory, commitsBefore);
         await services.GetRequiredService<CrdtSyncService>().SyncHarmonyProject();
         return new SyncJobResult(result);
     }
@@ -461,7 +464,12 @@ public class SyncWorker(
         {
             using var stampFieldWorks = StampFieldWorks(fork.Services);
             result = await syncService.Sync(fork.Api, fwdataApi, projectSnapshot,
-                beforeSave: async lexemeForms => pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi, lexemeForms));
+                beforeSave: async lexemeForms =>
+                {
+                    var forkDbContextFactory = fork.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>();
+                    await PendingMergeService.WriteSentToFieldWorks(fwDataProject, await SentToFieldWorks.OfFork(forkDbContextFactory));
+                    pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi, lexemeForms);
+                });
 
             logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}", result.CrdtChanges, result.FwdataChanges);
 
@@ -513,6 +521,19 @@ public class SyncWorker(
         pendingMerge = await pendingMergeService.MarkSent(fwDataProject, pendingMerge);
 
         return await PublishAndFinish(pendingMerge, fwDataProject) ?? new SyncJobResult(result);
+    }
+
+    private async Task RecordSentToFieldWorks(FwDataProject fwDataProject, IDbContextFactory<LcmCrdtDbContext> crdtDbContextFactory, HashSet<Guid> commitsBefore)
+    {
+        try
+        {
+            await (await SentToFieldWorks.AfterMerge(crdtDbContextFactory, commitsBefore)).Write(fwDataProject);
+        }
+        catch (Exception e)
+        {
+            // Only the sync status needs it. With the old record that shows too much, which the next merge corrects.
+            logger.LogWarning(e, "Failed to record what FieldWorks has now");
+        }
     }
 
     private SyncJobResult ServerNeedsUpdate(ServerNeedsUpdateException e)

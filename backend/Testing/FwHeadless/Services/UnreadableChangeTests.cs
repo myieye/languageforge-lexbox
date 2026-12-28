@@ -232,6 +232,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         movedTo.Senses.Single().ExampleSentences.Select(e => e.Id).Should().Equal(_entry.Senses[1].ExampleSentences.Single().Id);
     }
 
+    private string SentToFieldWorksFile => Directory.GetFiles(_folder, "*_sent_to_fieldworks.json", SearchOption.AllDirectories).Single();
     private string SnapshotFile => Directory.GetFiles(_folder, "*_snapshot.json", SearchOption.AllDirectories).Single();
 
     [Theory]
@@ -241,11 +242,13 @@ public class UnreadableChangeTests : IAsyncLifetime
     {
         NewerAppMovesASense(unreadable);
         var snapshot = await File.ReadAllTextAsync(SnapshotFile);
+        var sentToFieldWorks = await File.ReadAllTextAsync(SentToFieldWorksFile);
 
         await ShouldHaveStopped(await Sync());
         // now it's in the server's own copy, and there is nothing new
         await ShouldHaveStopped(await Sync());
         (await File.ReadAllTextAsync(SnapshotFile)).Should().Be(snapshot);
+        (await File.ReadAllTextAsync(SentToFieldWorksFile)).Should().Be(sentToFieldWorks);
         var commits = _lexbox.Count;
 
         // both sides go on working

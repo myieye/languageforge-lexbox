@@ -62,13 +62,8 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
             c.ProjectStorageRoot = _folder;
             c.MediaFileAuthority = "localhost";
         });
-        services.AddDbContext<LexBoxDbContext>(o => o.UseSqlite($"Data Source={Path.Join(_folder, "lexbox.sqlite")};Pooling=False"));
-        // without what only Postgres can do
-        services.AddSingleton(new ConfigureDbModel(b =>
-        {
-            b.Entity<User>().Ignore(u => u.FeatureFlags);
-            foreach (var property in b.Model.GetEntityTypes().SelectMany(t => t.GetProperties())) property.SetCollation(null);
-        }));
+        services.AddDbContext<LexBoxDbContext>(o => o.UseSqlite(SqliteLexBoxDb.ConnectionString(Path.Join(_folder, "lexbox.sqlite"))));
+        services.AddSingleton(SqliteLexBoxDb.Model);
         var lookup = new Mock<IProjectLookupService>();
         lookup.Setup(l => l.GetProjectCode(_projectId)).ReturnsAsync(ProjectCode);
         lookup.Setup(l => l.ProjectExists(_projectId)).ReturnsAsync(true);
@@ -100,6 +95,10 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
             await lexboxDb.SaveChangesAsync();
         }
         await CreateProjectThatNeedsARebuild();
+        // so that all commits here are newer than the last merge, and are counted
+        var snapshot = Path.Join(projectFolder, "fw_snapshot.json");
+        await File.WriteAllTextAsync(snapshot, "{}");
+        File.SetLastWriteTimeUtc(snapshot, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         await _app.StartAsync();
         var address = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         _client = new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(15) };
@@ -114,7 +113,14 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
             await scope.ServiceProvider.GetRequiredService<CrdtProjectsService>().CreateProject(new("crdt", "crdt", Id: _projectId, DbPath: newFile,
                 AfterCreate: async (provider, _) =>
                 {
+                    // FwHeadless' appsettings refuse a commit without one. Lexbox's appsettings can also end up in the test folder, those don't.
+                    using var author = provider.GetRequiredService<CommitMetadataInterceptor>().Intercept(m => m.AuthorName = "test");
                     var api = provider.GetRequiredService<MiniLcm.IMiniLcmApi>();
+                    // no snapshot can be taken without one
+                    await api.CreateWritingSystem(new WritingSystem
+                    {
+                        Id = Guid.NewGuid(), WsId = "en", Type = WritingSystemType.Vernacular, Name = "English", Abbreviation = "en", Font = "Arial"
+                    });
                     await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "one" } });
                     await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "two" } });
                 }));
@@ -189,7 +195,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
         var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
 
         _commits.Should().BePositive();
-        status.Should().Be(ProjectSyncStatus.ReadyToSync(-_commits, 3, _lastCommit, _lastHgCommit));
+        status.Should().Be(ProjectSyncStatus.ReadyToSync(_commits, 3, _lastCommit, _lastHgCommit));
         (await WasRebuilt()).Should().BeFalse();
     }
 
@@ -227,7 +233,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
 
         var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
 
-        status!.PendingCrdtChanges.Should().Be(-(_commits - 1));
+        status!.PendingCrdtChanges.Should().Be(_commits - 1);
     }
 
     /// <summary>So that a first sync that was stopped very early can be started again</summary>
@@ -260,7 +266,7 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
 
         var status = await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl);
 
-        status.Should().Be(ProjectSyncStatus.ReadyToSync(-1, 3, new DateTimeOffset(2026, 2, 3, 4, 5, 6, TimeSpan.Zero), _lastHgCommit));
+        status.Should().Be(ProjectSyncStatus.ReadyToSync(1, 3, new DateTimeOffset(2026, 2, 3, 4, 5, 6, TimeSpan.Zero), _lastHgCommit));
     }
 
     [Fact]
@@ -281,5 +287,20 @@ public class MergeRoutesOpenProjectTests : IAsyncLifetime
         // not "Project never synced"
         (await response.Content.ReadFromJsonAsync<string>()).Should().StartWith("Commit ").And.EndWith("not found");
         (await WasRebuilt()).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ANewSnapshotAtAnOldCommitMakesTheLaterCommitsPending()
+    {
+        await using var connection = new SqliteConnection($"Data Source={_crdtFile};Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Id FROM Commits ORDER BY DateTime DESC, Counter DESC, Id DESC LIMIT 1 OFFSET 1";
+        var commitBeforeTheLast = Guid.Parse((string)(await command.ExecuteScalarAsync())!);
+
+        var response = await _client.PostAsync($"/api/merge/regenerate-snapshot?projectId={_projectId}&commitId={commitBeforeTheLast}", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _client.GetFromJsonAsync<ProjectSyncStatus>(StatusUrl))!.PendingCrdtChanges.Should().Be(1);
     }
 }
