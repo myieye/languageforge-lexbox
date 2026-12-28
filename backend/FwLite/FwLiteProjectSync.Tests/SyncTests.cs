@@ -860,9 +860,10 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
     private async Task AddFirstComponentAndSync(IMiniLcmApi api, MorphTypeKind morphType, string[] expectedTypes, MorphTypeKind expectedMorphType)
     {
         await _syncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
-        var complexForm = await api.CreateEntry(new() { LexemeForm = { { "en", "bloodshed" } }, MorphType = morphType });
-        await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, await _fixture.RegenerateAndGetSnapshot());
         var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var complexForm = await api.CreateEntry(new() { LexemeForm = { { "en", "bloodshed" } }, MorphType = morphType });
+        await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
         var edited = complexForm.Copy();
         edited.Components = [ComplexFormComponent.FromEntries(edited, _testEntry)];
         await api.UpdateEntry(complexForm, edited);
