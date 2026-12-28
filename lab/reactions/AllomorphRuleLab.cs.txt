@@ -1,0 +1,79 @@
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
+using LcmCrdt;
+using MiniLcm;
+using SIL.LCModel.DomainServices;
+using FwLiteProjectSync.Tests.Fixtures;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+using Xunit.Abstractions;
+
+namespace FwLiteProjectSync.Tests;
+
+[Trait("Category", "Integration")]
+public class AllomorphRuleLab(SyncFixture fixture, ITestOutputHelper output) : MergeSyncTestsBase(fixture)
+{
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        await CreateEntry(FwData, "A", Sense("a1", "ea"), Sense("a2"));
+        await CreateEntry(FwData, "B", Sense("b1", "eb"), Sense("b2"));
+        await CreateEntry(FwData, "C", Sense("c1", "ec"));
+        await Import();
+    }
+
+    public static IEnumerable<object[]> Cases() => new[]
+    {
+        "real: merge", "real: merge, a2 on to C", "real: merge, a1+b1 combined, then edited", "real: merge, then a2 deleted", "real: merge, allomorph deleted, a2 on to C",
+        "real: merge, then B's meanings to C", "real: merge A into B, B into C", "real: homograph merge, a2 on to C",
+        "by hand: all moved, allomorph added, A deleted",
+        "old allomorph: a1 moved, A deleted with a2", "old allomorph: ea moved to b1, A deleted", "old allomorph: all moved, A deleted", "old allomorph: a1 to B, a2 to C, A deleted",
+        "old allomorph: A deleted, nothing moved", "no allomorph: a1 moved, A deleted with a2",
+    }.Select(c => new object[] { c });
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task Row(string name)
+    {
+        if (name.StartsWith("old")) AddAllomorph("B", "A");
+        if (name.Contains("homograph")) await Edit(FwData, "A", e => e.LexemeForm["en"] = "B");
+        await Sync();
+        // What Lite does meanwhile
+        await Comment("A", "tA");
+        await AddSense(Crdt, "A", Sense("a3", "ea3"));
+        await Edit(Crdt, "A", e => e.Note["en"] = new RichString("Lite's note", "en"));
+        switch (name)
+        {
+            case "real: merge": MergeInFieldWorks("A", "B"); break;
+            case "real: merge, a2 on to C" or "real: homograph merge, a2 on to C": MergeInFieldWorks("A", "B"); await Move("a2", "C"); break;
+            case "real: merge, a1+b1 combined, then edited": MergeInFieldWorks("A", "B", ("a1", "b1")); await Edit(FwData, "B", e => e.Senses[0].Gloss["en"] = "edited"); break;
+            case "real: merge, then a2 deleted": MergeInFieldWorks("A", "B"); await FwData.DeleteSense(Id("B"), Id("a2")); break;
+            case "real: merge, allomorph deleted, a2 on to C":
+                MergeInFieldWorks("A", "B"); await Move("a2", "C"); FwData.Do(() => LexEntry("B").AlternateFormsOS.Clear()); break;
+            case "real: merge, then B's meanings to C": MergeInFieldWorks("A", "B"); foreach (var s in new[] { "a1", "a2" }) await Move(s, "C"); break;
+            case "real: merge A into B, B into C": MergeInFieldWorks("A", "B"); MergeInFieldWorks("B", "C"); break;
+            case "by hand: all moved, allomorph added, A deleted": await Move("a1", "B"); await Move("a2", "B"); AddAllomorph("B", "A"); await FwData.DeleteEntry(Id("A")); break;
+            case "old allomorph: a1 moved, A deleted with a2" or "no allomorph: a1 moved, A deleted with a2": await Move("a1", "B"); await FwData.DeleteEntry(Id("A")); break;
+            case "old allomorph: ea moved to b1, A deleted":
+                await FwData.MoveExampleSentence(Id("B"), Id("b1"), Id("ea"), new BetweenPosition(null, null), MoveKind.Reparent); await FwData.DeleteEntry(Id("A")); break;
+            case "old allomorph: all moved, A deleted": await Move("a1", "B"); await Move("a2", "B"); await FwData.DeleteEntry(Id("A")); break;
+            case "old allomorph: a1 to B, a2 to C, A deleted": await Move("a1", "B"); await Move("a2", "C"); await FwData.DeleteEntry(Id("A")); break;
+            case "old allomorph: A deleted, nothing moved": await FwData.DeleteEntry(Id("A")); break;
+        }
+        string result;
+        try { result = await SyncTwice(); } catch (Exception e) { result = "THROWS " + e.Message[..Math.Min(150, e.Message.Length)]; }
+        var notes = string.Join(" ", (await Crdt.GetAllEntries().ToArrayAsync()).Where(e => e.Note.Count > 0).Select(e => $"{e.LexemeForm["en"]}:'{e.Note["en"].GetPlainText()}'"));
+        string? comment; try { comment = await SubjectOf("tA"); } catch { comment = "gone"; }
+        File.AppendAllText("/tmp/run/mf-allo.txt", $"{(Environment.GetEnvironmentVariable("NO_ALLO") is null ? "rule " : "plain")} | {name} | {result} | note {notes} | comment {comment}\n");
+        output.WriteLine(result);
+
+        Task Move(string sense, string to) => FwData.MoveSense(Id(to), Id(sense), new BetweenPosition(null, null), MoveKind.Reparent);
+    }
+
+    private void AddAllomorph(string entry, string form) => FwData.Do(() =>
+    {
+        var allomorph = Create<IMoStemAllomorphFactory>().Create();
+        LexEntry(entry).AlternateFormsOS.Add(allomorph);
+        allomorph.Form.SetVernacularDefaultWritingSystem(form);
+    });
+}

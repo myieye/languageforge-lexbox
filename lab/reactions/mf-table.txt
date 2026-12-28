@@ -1,0 +1,54 @@
+no other change
+   beside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+two combined, a text removed
+   beside  B[B|frB](b1'b1; a1; a2')  C[C|cfC,frC](c1'c1,frc1')  size 762 rows 4
+inside  B[B|frB](b1'b1; a1; a2')  C[C|cfC,frC](c1'c1,frc1')  size 773 rows 1
+B edited before (late), same field
+   beside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,ben fr')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,ben fr')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+B edited after, same field
+   beside  B[A|cfA,frB](a2'a2,fra2' b1'ben,ben fr')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[A|cfA,frB](a2'a2,fra2' b1'ben,ben fr')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+A edited before (late)
+   beside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+A deleted before
+   beside  B[A|cfA,frB](b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[B|cfB,frB](b1'b1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+a1 deleted before
+   beside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[A|cfA,frB](a2'a2,fra2' b1'b1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+b1 deleted before
+   beside  B[A|cfA,frB](a1'a1,fra1' a2'a2,fra2')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[A|cfA,frB](a1'a1,fra1' a2'a2,fra2')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+B deleted before
+   beside  A[A|cfA,frA](a1'a1,fra1' a2'a2,fra2')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  A[A|cfA,frA](a1'a1,fra1' a2'a2,fra2')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+A merged into C before
+   beside  B[A|cfA,frB](b1'b1; a1,frb1')  C[C|cfC,frC](a2'a2,fra2' c1'c1; a1,frc1')  size 692 rows 4
+inside  B[B|cfB,frB](b1'b1,frb1')  C[C|cfC,frC](a2'a2,fra2' c1'c1; a1,frc1')  size 703 rows 1
+B merged into C before
+   beside  A[A|cfA,frA](a1'a1,fra1' a2'a2,fra2')  C[C|cfC,frC](c1'c1; b1,frc1')  size 692 rows 4
+inside  A[A|cfA,frA](a1'a1,fra1' a2'a2,fra2')  C[C|cfC,frC](c1'c1; b1,frc1')  size 703 rows 1
+C merged into A before
+   beside  A[A|cfA,frA](a1'a1; c1,fra1' a2'a2,fra2')  B[A|cfA,frB](b1'b1; a1,frb1')  size 692 rows 4
+inside  A[A|cfA,frA](a1'a1; c1,fra1' a2'a2,fra2')  B[B|cfB,frB](b1'b1,frb1')  size 703 rows 1
+a link closes a loop
+   beside  A[A|cfA,frA](a1'a1,fra1' a2'a2,fra2')  B[A|cfA,frB](b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  A[A|cfA,frA](a1'a1,fra1' a2'a2,fra2')  B[B|cfB,frB](b1'b1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+same merge, other texts, Ben later
+   beside  B[A|cfA,frB](a2'a2,fra2' b1'ben's,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[A|cfA,frB](a2'a2,fra2' b1'ben's,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+same merge, not combined, Ben first
+   beside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  B[A|cfA,frB](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+opposite merge, Ben first
+   beside  A[A|cfA,frA](a1'a1; b1,fra1' a2'a2,fra2')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  A[A|cfA,frA](a1'a1; b1,fra1' a2'a2,fra2')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+opposite merge, Ben first, then undone
+   beside  A[A|cfA,frA](a1'a1,fra1' a2'a2,fra2')  B[A|cfA,frB](b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  A[A|cfA,frA](a1'a1,fra1' a2'a2,fra2')  B[B|cfB,frB](b1'b1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1
+opposite, only Ann combines, Ben first
+   beside  A[A|cfA,frA](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 692 rows 4
+inside  A[A|cfA,frA](a2'a2,fra2' b1'b1; a1,frb1')  C[C|cfC,frC](c1'c1,frc1')  size 703 rows 1

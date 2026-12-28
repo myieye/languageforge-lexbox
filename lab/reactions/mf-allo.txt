@@ -1,0 +1,31 @@
+rule  | real: merge, a2 on to C | B(b1:eb b2 a1:ea a3:ea3) C(c1:ec a2) | note B:'Lite's note' | comment B
+rule  | old allomorph: A deleted, nothing moved | B(b1:eb b2) C(c1:ec) | note  | comment A
+rule  | real: merge, then a2 deleted | B(b1:eb b2 a1:ea a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+rule  | old allomorph: ea moved to b1, A deleted | B(b1:eb:ea b2 a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+rule  | real: merge, then B's meanings to C | B(b1:eb b2) C(c1:ec a1:ea a2) | note  | comment A
+rule  | real: merge A into B, B into C | C(c1:ec a3:ea3 b1:eb b2 a1:ea a2) | note C:'Lite's note' | comment C
+rule  | old allomorph: a1 to B, a2 to C, A deleted | B(b1:eb b2 a1:ea a3:ea3) C(c1:ec a2) | note B:'Lite's note' | comment B
+rule  | by hand: all moved, allomorph added, A deleted | B(b1:eb b2 a1:ea a2 a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+rule  | real: merge | B(b1:eb b2 a1:ea a2 a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+rule  | no allomorph: a1 moved, A deleted with a2 | B(b1:eb b2 a1:ea) C(c1:ec) | note  | comment A
+rule  | old allomorph: all moved, A deleted | B(b1:eb b2 a1:ea a2 a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+rule  | real: merge, a1+b1 combined, then edited | B(b1:eb:ea b2 a2 a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+rule  | real: merge, allomorph deleted, a2 on to C | B(b1:eb b2 a1:ea) C(c1:ec a2) | note  | comment A
+rule  | old allomorph: a1 moved, A deleted with a2 | B(b1:eb b2 a1:ea a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+rule  | real: homograph merge, a2 on to C | B(b1:eb b2 a1:ea) C(c1:ec a2) | note  | comment A
+plain | real: merge, a2 on to C | B(b1:eb b2 a1:ea) C(c1:ec a2) | note  | comment A
+plain | old allomorph: A deleted, nothing moved | B(b1:eb b2) C(c1:ec) | note  | comment A
+plain | real: merge, then a2 deleted | B(b1:eb b2 a1:ea) C(c1:ec) | note  | comment A
+plain | old allomorph: ea moved to b1, A deleted | B(b1:eb:ea b2) C(c1:ec) | note  | comment A
+plain | real: merge, then B's meanings to C | B(b1:eb b2) C(c1:ec a1:ea a2) | note  | comment A
+plain | real: merge A into B, B into C | C(c1:ec a3:ea3 b1:eb b2 a1:ea a2) | note C:'Lite's note' | comment C
+plain | old allomorph: a1 to B, a2 to C, A deleted | B(b1:eb b2 a1:ea) C(c1:ec a2) | note  | comment A
+plain | by hand: all moved, allomorph added, A deleted | B(b1:eb b2 a1:ea a2 a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+plain | real: merge | B(b1:eb b2 a1:ea a2 a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+plain | no allomorph: a1 moved, A deleted with a2 | B(b1:eb b2 a1:ea) C(c1:ec) | note  | comment A
+plain | old allomorph: all moved, A deleted | B(b1:eb b2 a1:ea a2 a3:ea3) C(c1:ec) | note B:'Lite's note' | comment B
+plain | real: merge, a1+b1 combined, then edited | B(b1:eb:ea b2 a2) C(c1:ec) | note  | comment A
+plain | real: merge, allomorph deleted, a2 on to C | B(b1:eb b2 a1:ea) C(c1:ec a2) | note  | comment A
+plain | old allomorph: a1 moved, A deleted with a2 | B(b1:eb b2 a1:ea) C(c1:ec) | note  | comment A
+plain | real: homograph merge, a2 on to C | B(b1:eb b2 a1:ea) C(c1:ec a2) | note  | comment A
+done
