@@ -26,6 +26,12 @@ public record Scenario
     /// </summary>
     public IReadOnlyList<ObjectChange>? Expected { get; init; } = [];
 
+    /// <summary>
+    /// If <see cref="Expected"/> is null for an edit in FwLite: what may change in FLEx although FwLite can't see it.
+    /// Gets the files from before the edit, which have what was made first.
+    /// </summary>
+    public Func<RawProject, IReadOnlyList<ObjectChange>> ExpectedUnseen { get; init; } = _ => [];
+
     /// <summary>If the edit is made on both sides: all that sync may change in FwLite.</summary>
     public IReadOnlyList<ObjectChange> ExpectedInFwLite { get; init; } = [];
 

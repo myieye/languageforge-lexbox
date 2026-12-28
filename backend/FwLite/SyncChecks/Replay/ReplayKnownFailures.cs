@@ -108,8 +108,7 @@ public static class ReplayKnownFailures
 
         .. SameBug(KnownFailure.NoIssueFound,
             "A sense got a part of speech, and FLEx used its old, empty grammatical info object for a new sense. Sync puts the part of speech in that object, or deletes it if another one already has the same. The new sense gets no grammatical info. Every sense has the right part of speech.",
-            (Damaged, "MoStemMsa.(deleted)", [("46de7b5cf060", 1)]),
-            (Damaged, "MoStemMsa.PartOfSpeech", [("46de7b5cf060", 2), ("6ec6a25d6087", 1)])),
+            (Damaged, "MoStemMsa.PartOfSpeech", [("6ec6a25d6087", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "liblcm leaves out an empty list of pronunciations when it saves an entry. Nothing is lost. The wrong value is such an entry, in which FLEx added a pronunciation that FwLite doesn't support.",
