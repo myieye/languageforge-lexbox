@@ -7,16 +7,17 @@ namespace SyncChecks.FlexJudge;
 public class EveryWriteTests
 {
     private const string NotInFieldWorks = "FieldWorks projects don't have them";
-    private const string FieldWorksOwnsThem = "Only the sync calls it, and only on the FwLite side. Nobody can edit these in FwLite.";
+    private const string FieldWorksOwnsThem = "Only the sync and the import call it, and only on the FwLite side. Nobody can edit these in FwLite.";
+    private const string Import = "Only fills a new FwLite project with what FieldWorks already has";
 
     /// <summary>Writes without a comparison, each with the reason.</summary>
     private static readonly Dictionary<string, string> NotCompared = new()
     {
         [nameof(IMiniLcmApi.CreateMorphType)] = "FieldWorks has a fixed list of them, and refuses new ones",
         [nameof(IMiniLcmApi.UndoMergeEntries)] = "FLEx can only undo its last steps, which leaves no trace. FwLite's tests check that the entries are as they were.",
-        [nameof(IMiniLcmApi.BulkImportSemanticDomains)] = "Calls CreateSemanticDomain, when a project is created",
-        [nameof(IMiniLcmApi.BulkCreateEntries)] = "Calls CreateEntry, when a project is imported",
-        [nameof(IMiniLcmApi.DeleteFile)] = "FieldWorks projects refuse it",
+        [nameof(IMiniLcmApi.BulkImportSemanticDomains)] = Import,
+        [nameof(IMiniLcmApi.BulkCreateEntries)] = Import,
+        [nameof(IMiniLcmApi.DeleteFile)] = "Nothing in FwLite calls it, and FieldWorks projects refuse it. A caller would need a comparison.",
         [nameof(IMiniLcmApi.CreateReversalEntries)] = FieldWorksOwnsThem,
         [nameof(IMiniLcmApi.UpdateReversalEntries)] = FieldWorksOwnsThem,
         [nameof(IMiniLcmApi.DeleteReversalEntries)] = FieldWorksOwnsThem,
