@@ -293,6 +293,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 return;
             }
             await api.DeleteEntry(entry.Id);
+            // Its own edits go with it, before any sync saw them. The word can still come back, with what the other side did
+            if (_edits.TryGetValue(name, out var edits) && edits.RemoveAll(e => e.Who == who) > 0 && edits.Count == 0) _edits.Remove(name);
             Log($"{who} deletes {name}");
             return;
         }
