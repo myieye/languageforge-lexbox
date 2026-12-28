@@ -73,6 +73,34 @@ test.describe('New entry possible duplicates', () => {
     await expect(stripSummary(dialog)).toBeHidden();
   });
 
+  test('a lost connection is not taken for a new word, and the check runs again afterwards', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const connection = (state: 'lost' | 'restored') =>
+      page.evaluate((state) => window.dispatchEvent(new Event(`fwlite-connection-${state}`)), state);
+    // Blazor never settles a call made while the connection is lost
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const searchEntries = api.searchEntries.bind(api);
+      let lost = false;
+      window.addEventListener('fwlite-connection-lost', () => lost = true);
+      window.addEventListener('fwlite-connection-restored', () => lost = false);
+      api.searchEntries = (...args) => lost ? new Promise(() => {}) : searchEntries(...args);
+    });
+
+    const dialog = await openNewEntryDialog(page);
+    await lexemeInput(dialog).fill('zyzzyvazz');
+    await expect(dialog.getByText(newWordIndicator)).toBeVisible();
+
+    await connection('lost');
+    await lexemeInput(dialog).fill(existingLexeme);
+    await expect(dialog.getByText(/could not check for similar (entries|words)/i)).toBeVisible();
+    await expect(dialog.getByText(newWordIndicator)).toBeHidden();
+
+    await connection('restored');
+    await expect(stripSummary(dialog)).toBeVisible();
+  });
+
   test('Enter inside the duplicate strip expands the row without creating the entry', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
