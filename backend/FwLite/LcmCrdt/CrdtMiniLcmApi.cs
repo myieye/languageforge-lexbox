@@ -326,7 +326,7 @@ public class CrdtMiniLcmApi(
 
     public async Task SubmitCreateVariant(Variant variant)
     {
-        await variantApi.SubmitCreateVariant(variant);
+        await variantApi.SubmitCreateVariant(variant, this);
     }
 
     public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
