@@ -100,12 +100,12 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId) return;
+    if (id !== entryId || id === undoingMergeOf) return;
     void miniLcmApi.getEntry(id).then(async refreshed => {
-      if (id !== entryId) return; // entryId may have changed mid-fetch
+      if (id !== entryId || id === undoingMergeOf) return; // both may have changed mid-fetch
       if (!refreshed) return onGone(id);
       // Someone else undid the merge
-      const typed = undoingMerge ? undefined : takeUnsavedEdit();
+      const typed = takeUnsavedEdit();
       if (typed) refreshed = await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));
       if (id === entryId) setEntry(refreshed);
     });
@@ -136,20 +136,21 @@
     return {before: latestPersistedSnapshot as IEntry, after: $state.snapshot(entry)};
   }
 
-  let undoingMerge = false;
+  // The word is back before all of the text is. Shown then, it could be typed in, and that text would be replaced.
+  let undoingMergeOf: string | undefined;
   async function undoMerge() {
     const id = entryId;
     const typed = takeUnsavedEdit();
-    undoingMerge = true;
+    undoingMergeOf = id;
     try {
       await mergeUndo.undo(id);
+      if (typed) await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));
     } catch (e) {
       unsavedEdit = !!typed;
       throw e;
     } finally {
-      undoingMerge = false;
+      undoingMergeOf = undefined;
     }
-    if (typed) await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));
     const restored = await miniLcmApi.getEntry(id);
     if (id === entryId) setEntry(restored);
   }
