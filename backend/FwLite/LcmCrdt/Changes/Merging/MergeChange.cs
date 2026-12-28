@@ -15,12 +15,12 @@ namespace LcmCrdt.Changes.Merging;
 /// </summary>
 /// <remarks>
 /// Does nothing at all when the other one is gone. Also when that was merged itself, because the texts chosen for the result are for it.
-/// Nor when links through other entries would then make a loop. Nor when something was merged into it that the author didn't know,
-/// because the texts that somebody chose for it then have what the author's texts for the result lack.
+/// Nor when links through other entries would then make a loop. Nor when something was merged into it that the author didn't know, or into the
+/// other one and the author chose a text for that: somebody chose texts then that have what the author's texts for the result lack.
 /// In all these cases the two stay as they are and can be merged again.
 /// </remarks>
 /// <param name="combinedSenses">only for entries: senses of the two that become part of another sense of the two, when the entries are merged</param>
-/// <param name="included">what was merged into it, and into the senses it combines, as far as the author knew</param>
+/// <param name="included">what was merged into the two, and into the senses of <paramref name="combinedSenses"/>, as far as the author knew</param>
 /// <param name="edits">
 /// what gives the one that stays the texts chosen for the result. Applied when the two are merged, also when somebody else did that before.
 /// Those of a sense that others become part of depend on that instead
@@ -36,7 +36,7 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid[]? Included { get; } = included is { Length: > 0 } ? included : null;
     /// <inheritdoc cref="Merges.Readable"/>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(EditsJsonConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IChange[]? Edits { get; } = Merges.Readable(edits);
 
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
@@ -44,13 +44,14 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
         if (IntoId == EntityId) return;
         // Somebody else merged the two already, either way round, and may not have combined these senses
         if (await context.FollowMerges(EntityId) == await context.FollowMerges(IntoId)) await CombineSenses(context);
+        if (await context.GetSnapshot(IntoId) is not { Entity.DbObject: T into }) return;
+        var lacksTexts = into.HasOtherMergesThan(Included, EntityId) && Edits?.Any(e => e.EntityId == IntoId) is true;
         if (entity.DeletedAt is not null)
         {
-            if (entity.Merged?.IntoId == IntoId) ApplyEdits(context);
+            if (entity.Merged?.IntoId == IntoId && !lacksTexts) ApplyEdits(context);
             return;
         }
-        if (await context.GetSnapshot(IntoId) is not { EntityIsDeleted: false, Entity.DbObject: T }) return;
-        if (entity.MergedHere?.Except(Included ?? []).Any() is true) return;
+        if (into.DeletedAt is not null || lacksTexts || entity.HasOtherMergesThan(Included, EntityId)) return;
         if (await context.AreLinkedThroughOthers(EntityId, IntoId)) return;
 
         // First, so that they are part of others already when the rest moves
@@ -76,11 +77,12 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
     private async ValueTask CombineSenses(IChangeContext context)
     {
         Dictionary<Guid, int> coming = [];
+        Guid[] included = [.. Included ?? [], .. CombinedSenses?.Select(c => c.SenseId) ?? []];
         foreach (var (senseId, senseIntoId) in CombinedSenses ?? [])
         {
             var comingFirst = coming.GetValueOrDefault(senseIntoId);
             var edits = Edits?.Where(e => e.EntityId == senseIntoId).ToArray();
-            context.Emit(new MergeChange<Sense>(senseId, senseIntoId, included: Included, edits: edits) { _comingFirst = comingFirst });
+            context.Emit(new MergeChange<Sense>(senseId, senseIntoId, included: included, edits: edits) { _comingFirst = comingFirst });
             coming[senseIntoId] = comingFirst + await context.GetObjectsReferencing(senseId).OfType<ExampleSentence>().CountAsync();
         }
     }

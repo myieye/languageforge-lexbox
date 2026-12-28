@@ -16,6 +16,11 @@ internal static class Merges
         edits?.OfType<OpaqueChange>().FirstOrDefault() is { } unknown ? throw new NotSupportedException($"{unknown.TypeName} is from a newer app")
             : edits is { Length: > 0 } ? edits : null;
 
+    /// <summary>Whether something was merged into it that the author of a merge or undo didn't know. The texts that were chosen for it then have what the author's lack</summary>
+    /// <param name="mergedId">what the author merged or brings back</param>
+    public static bool HasOtherMergesThan(this IMergeable o, Guid[]? included, Guid mergedId) =>
+        o.MergedHere?.Except(included ?? []).Any(id => id != mergedId) is true;
+
     /// <summary>
     /// The object itself, or where it was merged. Always ends: a merge points from an object it deletes to one that exists,
     /// and an object that comes back points nowhere.

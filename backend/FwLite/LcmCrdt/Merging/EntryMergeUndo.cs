@@ -19,13 +19,18 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     public async Task<IChange[]> Plan()
     {
         List<IChange> edits = [];
-        foreach (var id in await GetEditedIds()) edits.AddRange(await PutBack(id));
+        List<Guid> included = [];
+        foreach (var id in await GetEditedIds())
+        {
+            edits.AddRange(await PutBack(id));
+            if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } mergedHere }) included.AddRange(mergedHere);
+        }
         // They may have got the types and comment of one that would have repeated them
         var variants = await before.WhereReferences(_merge.IntoId).Concat(before.WhereReferences(merged.Id))
             .Select(s => s.Entity.DbObject).OfType<Variant>().DistinctBy(v => v.Id).ToArrayAsync();
         foreach (var variant in variants) edits.AddRange(await PutBack(variant));
 
-        List<IChange> changes = [new UndoMergeChange<Entry>(merged.Id, _merge.IntoId, [.. edits])];
+        List<IChange> changes = [new UndoMergeChange<Entry>(merged.Id, _merge.IntoId, [.. edits], [.. included.Where(id => id != merged.Id)])];
         // Unless somebody else had merged it before
         foreach (var id in await GetCombinedSenses())
         {

@@ -49,7 +49,9 @@ public abstract class BaseSerializationTest
             new SimpleOverride<IChange[]>(context => context.Instance = new IChange[]
             {
                 new JsonPatchChange<Sense>(Guid.NewGuid(), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], "edit")),
-                new SetPartOfSpeechChange(Guid.NewGuid(), null)
+                new SetPartOfSpeechChange(Guid.NewGuid(), null),
+                // Has a property that is shorter than $type, see CanReadAChangeAsTheServerReturnsIt
+                new CreatePartOfSpeechChange(Guid.NewGuid(), new() { { "en", "edit" } })
             }),
             new SimpleOverride<CreateExampleSentenceChange>(context =>
             {

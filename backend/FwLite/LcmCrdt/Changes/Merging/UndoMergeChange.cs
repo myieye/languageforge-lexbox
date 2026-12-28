@@ -17,16 +17,22 @@ namespace LcmCrdt.Changes.Merging;
 /// never happened, and the other one, which the author never saw, stays.
 /// </remarks>
 /// <param name="intoId">what it was merged into when the author undid that. Null undoes any merge: only for emitted ones</param>
-/// <param name="edits">what takes the texts back that were chosen for the merge. Not applied when somebody else undid the merge before: that may have been edited since</param>
-public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? edits = null) : EditChange<T>(entityId), IPolyType
+/// <param name="edits">
+/// what takes the texts back that were chosen for the merge. Not applied when somebody else undid the merge before: that may have been edited since.
+/// Nor to something that got another merge since, because its text has that one's too
+/// </param>
+/// <param name="included">what else was merged into what the edits change, as far as the author knew</param>
+public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? edits = null, Guid[]? included = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
 {
     public static string TypeName => "UndoMerge:" + typeof(T).Name;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? IntoId { get; } = intoId;
-    /// <inheritdoc cref="Merges.Readable"/>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? Included { get; } = included is { Length: > 0 } ? included : null;
+    /// <inheritdoc cref="Merges.Readable"/>
+    [JsonConverter(typeof(EditsJsonConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IChange[]? Edits { get; } = Merges.Readable(edits);
 
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
@@ -49,6 +55,9 @@ public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? e
         {
             if (await context.GetSnapshot(moved.Id) is { } snapshot) context.Emit(ReturnFromMergeChange.For((IObjectWithId)snapshot.Entity.DbObject, moved, wentTo, EntityId));
         }
-        foreach (var edit in Edits ?? []) context.Emit(edit);
+        foreach (var edit in Edits ?? [])
+        {
+            if ((await context.GetSnapshot(edit.EntityId))?.Entity.DbObject is not IMergeable edited || !edited.HasOtherMergesThan(Included, EntityId)) context.Emit(edit);
+        }
     }
 }

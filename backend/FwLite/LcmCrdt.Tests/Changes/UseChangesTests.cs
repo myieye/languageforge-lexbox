@@ -72,7 +72,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
             // Add a duplicate change
             var duplicateChange = JsonSerializer.Deserialize(
                 JsonSerializer.Serialize(change, Options),
-                change.GetType()) as IChange;
+                change.GetType(), Options) as IChange;
             duplicateChange.Should().NotBeNull();
             duplicateChange.GetType().Should().Be(change.GetType());
             await fixture.DataModel.AddChange(Guid.NewGuid(), duplicateChange);
@@ -82,7 +82,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
                 // The previous duplicate change is presumably a no-op, so we'll make a duplicate entity with a different ID as well.
                 var duplicateCreateChange = JsonSerializer.Deserialize(
                     JsonSerializer.Serialize(change, Options),
-                    change.GetType()) as IChange;
+                    change.GetType(), Options) as IChange;
                 duplicateCreateChange.Should().NotBeNull();
                 duplicateCreateChange.EntityId = Guid.NewGuid();
                 duplicateCreateChange.GetType().Should().Be(change.GetType());

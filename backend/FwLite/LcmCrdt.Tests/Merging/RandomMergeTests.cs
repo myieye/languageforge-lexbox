@@ -15,7 +15,7 @@ namespace LcmCrdt.Tests.Merging;
 
 /// <summary>
 /// Random merges and edits on three devices that sync now and then, also in one direction only, with clocks that are ahead or behind.
-/// Nothing may be gone that nobody deleted, neither itself nor what it was in. And nothing may have a text of a word or meaning that isn't merged into it.
+/// Nothing may be gone that nobody deleted, neither itself nor what it was in. And what is merged into something must be in the text of that.
 /// </summary>
 public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : IClassFixture<MergeDevices>
 {
@@ -70,7 +70,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         List<string> problems = [];
         foreach (var history in all)
         {
-            if (!withUndo && await history.FindForeignTexts() is { Length: > 0 } foreign) problems.Add($"{string.Join(", ", foreign)} after {string.Join("; ", history.Log)}");
+            if (!withUndo && await history.FindMissingTexts() is { Length: > 0 } missing) problems.Add($"{string.Join(", ", missing)} after {string.Join("; ", history.Log)}");
             if (await history.FindLost() is { Length: > 0 } lost) problems.Add(string.Join(", ", lost) + " after " + string.Join("; ", history.Log));
         }
         output.WriteLine($"{problems.Count} of {histories} histories lost something");
@@ -86,6 +86,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
         private readonly HashSet<Guid> _merged = [];
         private readonly HashSet<Guid> _removedPictures = [];
         private readonly HashSet<Guid> _deleted = [];
+        private readonly HashSet<Guid> _deletedEntries = [];
         /// <summary>What was ever in, or linked to, or merged into something, on any device: it can go when that is deleted</summary>
         private readonly HashSet<(Guid Owner, Guid Id)> _owned = [];
         private readonly SemanticDomain[] _domains = [.. Enumerable.Range(1, 3).Select(i => new SemanticDomain { Id = Guid.NewGuid(), Code = $"{i}", Name = { { "en", $"{i}" } } })];
@@ -125,21 +126,23 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             ];
         }
 
-        /// <summary>Texts of something else that isn't merged into it. After an undo, those that somebody has edited since stay</summary>
-        public async Task<string[]> FindForeignTexts()
+        /// <summary>
+        /// Something that was merged, but isn't in the text of what it is in now. That can have a text too many: when its author knew a merge that
+        /// another one, which arrives later, turned into none. And after an undo, because later edits stay
+        /// </summary>
+        public async Task<string[]> FindMissingTexts()
         {
             var words = Mine(await devices.Ann.Words());
-            List<string> found = [];
-            foreach (var (id, text) in words.Entries.Select(e => (e.Id, e.LexemeForm["en"])).Concat(words.Senses.Select(s => (s.Id, s.Gloss["en"]))))
+            var texts = words.Entries.Select(e => (e.Id, e.LexemeForm["en"])).Concat(words.Senses.Select(s => (s.Id, s.Gloss["en"])))
+                .ToDictionary(t => t.Id, t => t.Item2.Split("; ").ToHashSet());
+            List<string> missing = [];
+            foreach (var (id, name) in Names.Where(n => n.Value[0] is >= 'A' and <= 'D' or 's'))
             {
-                foreach (var part in text.Split("; ").Distinct())
-                {
-                    var from = Names.Single(n => n.Value == part).Key;
-                    while (from != id && await devices.Ann.Latest(from) is IMergeable { DeletedAt: not null, Merged.IntoId: var into }) from = into;
-                    if (from != id) found.Add($"{Names[id]} has {part}");
-                }
+                var isIn = id;
+                while (await devices.Ann.Latest(isIn) is IMergeable { DeletedAt: not null, Merged.IntoId: var into }) isIn = into;
+                if (texts.TryGetValue(isIn, out var parts) && !parts.Contains(name)) missing.Add($"{Names[isIn]} lacks {name}");
             }
-            return [.. found];
+            return [.. missing];
         }
 
         /// <summary>Like a hybrid clock: what the device's own clock says, but after everything it has seen</summary>
@@ -251,7 +254,9 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 case 10 or 11 when senses.Length > 0 && merge != MergeWriter.MergeWithOldTypes:
                     var (combined, into) = (Pick(senses).Id, Pick(senses).Id);
                     if (combined == into) break;
-                    await Commit(device, new MergeChange<Sense>(combined, into));
+                    var (text, ownText) = (senses.Single(s => s.Id == combined).Gloss["en"], senses.Single(s => s.Id == into).Gloss["en"]);
+                    await Commit(device, new MergeChange<Sense>(combined, into, included: [.. new[] { combined, into }.SelectMany(words.MergedHere)],
+                        edits: [new JsonPatchChange<Sense>(into, new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], $"{ownText}; {text}"))]));
                     _owned.Add((into, combined));
                     Did($"combines {Names[combined]} into {Names[into]}");
                     break;
@@ -271,6 +276,7 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                     var delete = random.Next(2) == 0 || senses.Length == 0 ? await MergeWriter.Delete<Entry>(device, a) : await MergeWriter.Delete<Sense>(device, Pick(senses).Id);
                     await Commit(device, delete);
                     _deleted.Add(delete[0].EntityId);
+                    await RememberDeletedEntry(device, delete[0].EntityId);
                     Did($"deletes {Names[delete[0].EntityId]}");
                     break;
                 case 16 or 17 or 18 when senses.Length > 0:
@@ -299,6 +305,14 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
             .. words.Components.SelectMany(c => new[] { c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId ?? c.ComponentEntryId }.Select(id => (id, c.Id))),
             .. words.Variants.SelectMany(v => new[] { v.VariantEntryId, v.MainEntryId, v.MainSenseId ?? v.MainEntryId }.Select(id => (id, v.Id)))
         ]);
+
+        /// <summary>With what is merged into it, as far as the device knows</summary>
+        private async Task RememberDeletedEntry(MergeDevices.Device device, Guid id)
+        {
+            if (await device.Latest(id) is not Entry entry) return;
+            _deletedEntries.Add(id);
+            foreach (var mergedId in entry.MergedHere ?? []) await RememberDeletedEntry(device, mergedId);
+        }
 
         private HashSet<Guid> FindDeleted()
         {
@@ -336,6 +350,10 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
                 if (_domains.Any(d => d.Id == id)) continue;
                 if (_removedPictures.Contains(id) || words.Senses.Any(s => s.Pictures.Any(p => p.Id == id))) continue;
                 if (!await IsThere(id)) lost.Add(name);
+            }
+            foreach (var id in _entries.Where(id => !_deletedEntries.Contains(id)))
+            {
+                if (!IsLive(await Follow(id))) lost.Add($"{Names[id]}, which nobody deleted");
             }
             return [.. lost];
 

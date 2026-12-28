@@ -204,6 +204,30 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await ResultingTexts()).Should().Be("A'A'(a1'a1') B'B'(b1'Ben') C'C'() D'D'()");
     }
 
+    /// <summary>
+    /// Ann joins A to B, and Ben joins C. The later text would hide the other one, so what it belongs to isn't merged, and can be again:
+    /// the word when both chose a text for B, or only the meaning. Without a chosen text, nothing is hidden
+    /// </summary>
+    [Theory]
+    [InlineData("headword", "B'B; A'(a1'a1' b1'b1') C'C'(c1'c1') D'D'()")]
+    [InlineData("gloss", "B'B'(b1'b1; a1' c1'c1') D'D'()")]
+    [InlineData("none", "B'B'(a1'a1' b1'b1' c1'c1') D'D'()")]
+    public async Task TwoWordsMergedIntoTheSameOne_KeepTheTextsOfBoth(string chosen, string expected)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), MergeIntoB("A", "a1"));
+        await devices.Ben.Commit(devices.Now(), MergeIntoB("C", "c1"));
+        (await ResultingTexts()).Should().Be(expected);
+
+        IChange[] MergeIntoB(string word, string meaning) => chosen switch
+        {
+            "headword" => Merge(word, "B", [], Headword("B", "B; " + word)),
+            "gloss" => Merge(word, "B", [(meaning, "b1")], Gloss("b1", "b1; " + meaning)),
+            _ => Merge(word, "B")
+        };
+    }
+
     /// <summary>Both undo the merge, and Ann goes on working before Ben's undo arrives, which has nothing to do then</summary>
     [Fact]
     public async Task UndoTwice_KeepsWhatWasWrittenAfterTheFirst()
@@ -215,6 +239,20 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(devices.Now(), Headword("B", "Ann"), Gloss("b1", "Ann"));
         await devices.Ben.Commit(devices.Now(), bensUndo);
         (await ResultingTexts()).Should().Be("A'A'(a1'a1') B'Ann'(b1'Ann') C'C'() D'D'()");
+    }
+
+    /// <summary>Ben knows of Ann's merge and adds C to it. Ann doesn't know that when she undoes hers, and what Ben chose has the texts of C too</summary>
+    [Fact]
+    public async Task Undo_LeavesTheTextsOfALaterMerge_ThatItsAuthorDidntKnow()
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.Ann.SyncWith(devices.Server);
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [("a1", "b1")], Headword("B", "B; A"), Gloss("b1", "b1; a1")));
+        await devices.SyncAll();
+        _words = await devices.Ben.Words();
+        await devices.Ben.Commit(devices.Now(), Merge("C", "B", [("c1", "b1")], Headword("B", "B; A; C"), Gloss("b1", "b1; a1; c1")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await ResultingTexts()).Should().Be("A'A'(a1'a1') B'B; A; C'(b1'b1; a1; c1') D'D'()");
     }
 
     /// <summary>Two people combine a1 with different meanings. Its pictures go with it, not also to the second one.</summary>
@@ -1187,7 +1225,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         ];
         string[] partOfAMerge =
         [
-            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "Merge:Entry.Included", "Merge:Sense.Included", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId",
+            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "Merge:Entry.Included", "Merge:Sense.Included", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId", "UndoMerge:Entry.Included", "UndoMerge:Sense.Included",
         ];
         string[] namesSomethingElse =
         [
