@@ -4,7 +4,7 @@ import type {IEntry, ISense, MorphTypeKind} from '$lib/dotnet-types';
 import {entityConfig} from '$lib/views/entity-config';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {pt, tvt} from '$lib/views/view-text';
-import {gt} from 'svelte-i18n-lingui';
+import {gPlural, gt} from 'svelte-i18n-lingui';
 import {get} from 'svelte/store';
 import {isAudioWs} from '$lib/utils/media-filename';
 import type {Keep, MergeConflict} from './merge-plan';
@@ -25,6 +25,18 @@ export function useMergeLabels() {
   return {
     word(entry: IEntry): string {
       return writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || gt`Untitled`;
+    },
+    /** How much a word holds */
+    sizes({senses, components, complexForms, variantOf, variants}: IEntry): string {
+      const examples = senses.reduce((sum, sense) => sum + sense.exampleSentences.length, 0);
+      const pictures = senses.reduce((sum, sense) => sum + (sense.pictures?.length ?? 0), 0);
+      const links = components.length + complexForms.length + variantOf.length + variants.length;
+      return [
+        pt(gPlural(senses.length, {one: '# sense', other: '# senses'}), gPlural(senses.length, {one: '# meaning', other: '# meanings'}), viewService.currentView),
+        examples && gPlural(examples, {one: '# example', other: '# examples'}),
+        pictures && gPlural(pictures, {one: '# picture', other: '# pictures'}),
+        links && gPlural(links, {one: '# linked word', other: '# linked words'}),
+      ].filter(Boolean).join(' · ');
     },
     field(conflict: Pick<MergeConflict, 'field' | 'customFieldId'>): string {
       if (conflict.field === 'customField') return customFields.current.find(({id}) => id === conflict.customFieldId)?.label ?? gt`Custom field`;

@@ -12,6 +12,8 @@ export * from './generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 export * from './generated-types/MiniLcm/Models/IComplexFormComponent';
 export * from './generated-types/MiniLcm/Models/IComplexFormType';
 export * from './generated-types/MiniLcm/Models/IEntry';
+export * from './generated-types/MiniLcm/Models/IEntryOutline';
+export * from './generated-types/MiniLcm/Models/ISenseOutline';
 export * from './generated-types/MiniLcm/Models/IExampleSentence';
 export * from './generated-types/MiniLcm/Models/ITranslation';
 export * from './generated-types/MiniLcm/Models/IMorphType';

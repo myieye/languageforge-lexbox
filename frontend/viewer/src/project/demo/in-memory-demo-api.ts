@@ -6,6 +6,7 @@ import {
   type IComplexFormType,
   type ICreateEntryOptions,
   type IEntry,
+  type IEntryOutline,
   type IExampleSentence,
   type ICommentAuthor,
   type IFilterQueryOptions,
@@ -746,6 +747,12 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     await delay(300);
     const entries = [...new Set(ids)].map(id => this._entries.find(e => e.id === id)).filter(e => !!e);
     return JSON.parse(JSON.stringify(entries)) as IEntry[];
+  }
+
+  async getEntryOutlines(offset: number, count: number): Promise<IEntryOutline[]> {
+    await delay(100);
+    return copy(this._entries.toSorted((a, b) => a.id < b.id ? -1 : 1).slice(offset, offset + count)
+      .map(({id, lexemeForm, citationForm, morphType, senses}) => ({id, lexemeForm, citationForm, morphType, senses: senses.map(({gloss, partOfSpeechId}) => ({gloss, partOfSpeechId}))})));
   }
 
   async getEntry(guid: string): Promise<IEntry | undefined> {

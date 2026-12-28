@@ -14,7 +14,7 @@
   import {pt} from '$lib/views/view-text';
   import {useWritingSystemService} from '$project/data';
   import {resource} from 'runed';
-  import {plural, t} from 'svelte-i18n-lingui';
+  import {t} from 'svelte-i18n-lingui';
   import {getMergeQueries, rankMergeCandidates, type MergeCandidateKind} from './merge-candidates';
   import {useMergeLabels} from './merge-labels';
   import {planMerge} from './merge-plan';
@@ -72,18 +72,6 @@
     return undefined;
   }
 
-  function sizes(other: IEntry): string {
-    const examples = other.senses.reduce((sum, sense) => sum + sense.exampleSentences.length, 0);
-    const pictures = other.senses.reduce((sum, sense) => sum + (sense.pictures?.length ?? 0), 0);
-    const links = other.components.length + other.complexForms.length + other.variantOf.length + other.variants.length;
-    return [
-      pt($plural(other.senses.length, {one: '# sense', other: '# senses'}), $plural(other.senses.length, {one: '# meaning', other: '# meanings'}), view),
-      examples && $plural(examples, {one: '# example', other: '# examples'}),
-      pictures && $plural(pictures, {one: '# picture', other: '# pictures'}),
-      links && $plural(links, {one: '# linked word', other: '# linked words'}),
-    ].filter(Boolean).join(' · ');
-  }
-
   $effect(() => {
     if (!open) search = '';
   });
@@ -108,7 +96,7 @@
               <ListItem disabled={!!reason} data-testid="merge-candidate" onclick={() => { open = false; onpick(other); }}>
                 <DictionaryEntry entry={other} inline hideExamples respectView={false} class="wrap-anywhere" />
                 <span class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  {sizes(other)}
+                  {labels.sizes(other)}
                   {#if reason}<Badge variant="outline" class="border-destructive text-destructive">{reason}</Badge>{/if}
                 </span>
               </ListItem>

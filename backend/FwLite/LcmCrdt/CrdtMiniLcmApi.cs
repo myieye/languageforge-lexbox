@@ -424,6 +424,11 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.GetEntriesByIds(ids);
     }
 
+    public async Task<EntryOutline[]> GetEntryOutlines(int offset, int count)
+    {
+        return await entryApi.GetEntryOutlines(offset, count);
+    }
+
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         return await entryApi.GetEntryIndex(entryId, query, options);
