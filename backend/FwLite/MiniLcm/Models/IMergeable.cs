@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MiniLcm.Models;
 
 /// <summary>
@@ -22,7 +24,8 @@ public interface IMergeable : IObjectWithId
 /// <param name="IntoId">What is still added to the merged object later goes there</param>
 /// <param name="CommitId">of the merge. Undoing it also undoes what else the commit did</param>
 /// <param name="Moved">What pointed at the merged object, and points at the other one since. Undoing the merge brings it back</param>
-public record MergedInto(Guid IntoId, Guid CommitId, MovedByMerge[] Moved);
+/// <param name="IsDeletedToo">Somebody who still saw it has deleted it since</param>
+public record MergedInto(Guid IntoId, Guid CommitId, MovedByMerge[] Moved, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsDeletedToo = false);
 
 /// <param name="Order">where it was in the merged object, for what has an order there</param>
 /// <param name="IsTarget">of a link: the merged object was the component or main entry, not the complex form or variant</param>
