@@ -1,6 +1,6 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {flushSync, mount, unmount} from 'svelte';
-import {LeftOutPartKind, type IEntry, type IRestoredEntry} from '$lib/dotnet-types';
+import {LeftOutPartKind, type IEntry, type IRestoredEntry, type IWritingSystem} from '$lib/dotnet-types';
 import type {ProjectEventBus} from '$lib/services/event-bus';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
@@ -85,7 +85,7 @@ describe('restoring a deleted entry', () => {
       getEntry: vi.fn((_: string) => Promise.resolve<IEntry>(undefined!)),
       createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
     };
-    const known = {id: 'entry-id', components: [] as unknown[], complexForms: [] as unknown[]} as IEntry;
+    const known = {id: 'entry-id', components: [] as unknown[], complexForms: [] as unknown[], senses: [] as unknown[]} as IEntry;
     api.getEntry.mockResolvedValueOnce(known);
     app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
     const show = await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'apple');
@@ -210,7 +210,7 @@ describe('restoring a deleted entry', () => {
       {...link, componentEntryId: 'entry-id', complexFormEntryId: 'gone', complexFormHeadword: 'gone compound'},
       {...link, componentEntryId: 'entry-id', complexFormEntryId: 'other', complexFormHeadword: 'kept compound'},
     ];
-    const known = {id: 'entry-id', components, complexForms} as unknown as IEntry;
+    const known = {id: 'entry-id', components, complexForms, senses: []} as unknown as IEntry;
     const other = {id: 'other', senses: [{id: 'kept-sense'}]} as unknown as IEntry;
     const api = {
       getEntry: vi.fn((id: string) => Promise.resolve<IEntry>(id === 'other' ? other : undefined!)),
@@ -226,6 +226,35 @@ describe('restoring a deleted entry', () => {
       {...known, components: components.slice(0, 2), complexForms: [complexForms[1]]}, expect.anything()));
     await vi.waitFor(() => expect(toast.getActiveToasts().map(t => t.description))
       .toContainEqual(expect.stringMatching(/^Component: gone sense\nComponent: gone word\n.+: gone compound$/)));
+  });
+
+  it('leaves what was moved to another FieldWorks entry there, and says so', async () => {
+    const {toast} = await import('svelte-sonner');
+    const sense = (id: string) => ({
+      id, gloss: {en: id}, definition: {},
+      exampleSentences: [{id: `${id} moved`, sentence: {en: `${id} example`}, translations: []}, {id: `${id} stays`, sentence: {}, translations: []}],
+      pictures: [{id: `${id} moved`, caption: {en: `${id} picture`}}],
+    });
+    const known = {id: 'entry-id', components: [], complexForms: [], senses: [sense('moved'), sense('stays')]} as unknown as IEntry;
+    const [, stays] = known.senses;
+    const restored = {...known, senses: [{...stays, exampleSentences: [stays.exampleSentences[1]], pictures: []}]};
+    const en = {wsId: 'en', isAudio: false} as IWritingSystem;
+    const api = {
+      getWritingSystems: () => Promise.resolve({vernacular: [en], analysis: [en]}),
+      getEntry: vi.fn((_: string) => Promise.resolve<IEntry>(undefined!)),
+      createEntry: vi.fn(() => Promise.resolve(restored)),
+    };
+    api.getEntry.mockResolvedValueOnce(known);
+    app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+    (await (app as {notice: {prepare: (id: string, headword: string) => Promise<() => void>}}).notice.prepare('entry-id', 'quince'))();
+    const shown = toast.getActiveToasts().find(({title}) => typeof title === 'string' && title.includes('quince'))!;
+    (shown.action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+
+    await vi.waitFor(() => expect(toast.getActiveToasts()).toContainEqual(expect.objectContaining({
+      title: expect.stringMatching(/^Restored without these, because they are in another \w+ now:$/) as string,
+      description: expect.stringMatching(/^\w+: moved\nExample sentence: stays example\nPicture: stays picture$/) as string,
+    })));
+    expect(api.createEntry).toHaveBeenCalledExactlyOnceWith(known, expect.objectContaining({leaveOutExistingParts: true}));
   });
 
   it('says the entry was deleted without offering Restore to people who cannot edit', async () => {
