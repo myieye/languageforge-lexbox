@@ -20,6 +20,8 @@ public record Entry : IObjectWithId<Entry>, IMergeable
     public MergedInto? Merged { get; set; }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<Guid, Guid[]>? FromMerged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? MergedHere { get; set; }
 
     public virtual MultiString LexemeForm { get; set; } = new();
 
@@ -103,6 +105,7 @@ public record Entry : IObjectWithId<Entry>, IMergeable
             DeletedAt = DeletedAt,
             Merged = Merged,
             FromMerged = FromMerged is null ? null : new(FromMerged),
+            MergedHere = MergedHere,
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),

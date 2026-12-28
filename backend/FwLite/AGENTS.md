@@ -329,6 +329,7 @@ An entry or sense that was merged into another one is deleted, with `Merged` say
 - **A new kind of object that points at one** needs a line in `MergeChange.MoveContents`, `FollowMergesChange` and `ReturnFromMergeChange`. Without it, the merge deletes the object with the merged entry.
 - **What is stored inside an entry or sense** (pictures, domains, publications, complex form types) is passed on by `MergeReactions`, also when it changes later. `FromMerged` tells what the remaining one only has through merges. A change that adds such an item removes it from there, because from then on somebody gave it, and an undo leaves it.
 - **A new text that can be chosen in a merge** goes in `EntryDiffToUpdate`/`SenseDiffToUpdate` and in `EntryMergeUndo`, which puts back the texts. `EntryMerge` builds the changes of a merge, for one commit: `HarmonyChangeWriter.AddCommit`, because the undo looks for what the commit changed.
+- **A delete by an app from before merging** (`AuthoredModelVersion` below `MergeModelVersion`) of an entry or sense that something was merged into is answered by bringing that back: its author still saw both.
 - **`RemoveReference` sets `DeletedAt ??= time`.** What was deleted with its entry has the same time as that, and an undo brings only that back.
 - In FwData, `LexEntryMerge` is the only place that calls liblcm's `MergeObject`: it does what that needs before and after.
 

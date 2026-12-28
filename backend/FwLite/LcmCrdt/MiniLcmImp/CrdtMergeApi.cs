@@ -84,12 +84,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<T?> GetEvenIfMerged<T>(Guid id) where T : class, IMergeable =>
         await dataModel.GetLatest<T>(id) is { } latest && (latest.DeletedAt is null || latest.Merged is not null) ? latest : null;
 
-    /// <summary>Whether an entry or sense was ever merged into this one</summary>
-    public async Task<bool> HasMerged(Guid id)
-    {
-        await using var repo = await repoFactory.CreateRepoAsync();
-        return await repo.HasMerged(id);
-    }
+    /// <summary>Whether an entry or sense was merged into this one, and is still merged</summary>
+    public async Task<bool> HasMerged(Guid id) => await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere.Length: > 0 };
 
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {

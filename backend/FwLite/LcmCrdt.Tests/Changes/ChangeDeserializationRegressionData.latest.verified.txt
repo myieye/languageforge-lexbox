@@ -2560,5 +2560,23 @@
     "$type": "RemoveVariantTypeChange",
     "VariantTypeId": "e05fe15d-2efe-b26f-cd5f-362a8a1cd186",
     "EntityId": "e2b7d5b8-9e16-4c41-964b-9ade5b990951"
+  },
+  {
+    "$type": "Merge:Entry",
+    "IntoId": "cf8a67eb-62a7-891f-5ae7-c624f91e5c2e",
+    "EntityId": "703a4f78-5ad6-5d75-ebc2-a741dab7e021"
+  },
+  {
+    "$type": "Merge:Sense",
+    "IntoId": "e54fd88a-2c3e-074e-f6be-9bc818f3f021",
+    "EntityId": "551b381d-71cd-65f3-5058-e71e305bc948"
+  },
+  {
+    "$type": "UndoMerge:Entry",
+    "EntityId": "0d4d7394-e0d9-b9a0-68bb-c68ff636611c"
+  },
+  {
+    "$type": "UndoMerge:Sense",
+    "EntityId": "10e42e55-bb6b-f908-5dbf-7f14e08064c2"
   }
 ]

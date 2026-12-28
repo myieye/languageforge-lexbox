@@ -18,13 +18,16 @@ public class FollowMergesChange<T>(Guid entityId, double? order, DateTimeOffset?
         if (order is not null && entity is IOrderableNoId orderable) orderable.Order = order.Value;
         switch (entity)
         {
+            case Entry entry:
+                entry.DeletedAt = null;
+                break;
             case Sense sense:
                 sense.EntryId = await context.FollowMerges(sense.EntryId);
-                sense.DeletedAt = null;
+                if (!await context.IsObjectDeleted(sense.EntryId)) sense.DeletedAt = null;
                 break;
             case ExampleSentence example:
                 example.SenseId = await context.FollowMerges(example.SenseId);
-                example.DeletedAt = null;
+                if (!await context.IsObjectDeleted(example.SenseId)) example.DeletedAt = null;
                 break;
             case CommentThread thread:
                 thread.SubjectId = await context.FollowMerges(thread.SubjectId);
@@ -36,6 +39,7 @@ public class FollowMergesChange<T>(Guid entityId, double? order, DateTimeOffset?
                 await context.LinkWhatIsThere(variant);
                 break;
         }
+        if (deletedAt is not null && entity.DeletedAt is null) await context.BringBackContents(entity.Id, deletedAt.Value);
     }
 }
 
@@ -43,6 +47,7 @@ public static class FollowMergesChange
 {
     public static IChange For(object o, double? order = null, DateTimeOffset? deletedAt = null) => o switch
     {
+        Entry entry => new FollowMergesChange<Entry>(entry.Id, order, deletedAt),
         Sense sense => new FollowMergesChange<Sense>(sense.Id, order, deletedAt),
         ExampleSentence example => new FollowMergesChange<ExampleSentence>(example.Id, order, deletedAt),
         CommentThread thread => new FollowMergesChange<CommentThread>(thread.Id, order, deletedAt),
@@ -50,4 +55,13 @@ public static class FollowMergesChange
         Variant variant => new FollowMergesChange<Variant>(variant.Id, order, deletedAt),
         _ => throw new NotSupportedException($"{o.GetType().Name} can't follow a merge")
     };
+
+    /// <summary>Brings back what was deleted together with an entry or sense: that has the same time</summary>
+    public static async ValueTask BringBackContents(this IChangeContext context, Guid id, DateTimeOffset deletedAt)
+    {
+        await foreach (var content in context.GetObjectsReferencing(id, includeDeleted: true))
+        {
+            if (((IObjectWithId)content).DeletedAt == deletedAt) context.Emit(For(content, deletedAt: deletedAt));
+        }
+    }
 }

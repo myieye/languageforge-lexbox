@@ -38,10 +38,7 @@ public class ReturnFromMergeChange<T>(Guid entityId, MovedByMerge moved, Guid fr
                 break;
             case Sense when entity.DeletedAt is { } time:
                 entity.DeletedAt = null;
-                await foreach (var content in context.GetObjectsReferencing(entity.Id, includeDeleted: true))
-                {
-                    if (((IObjectWithId)content).DeletedAt == time) context.Emit(FollowMergesChange.For(content, deletedAt: time));
-                }
+                await context.BringBackContents(entity.Id, time);
                 break;
             default:
                 entity.DeletedAt = null;

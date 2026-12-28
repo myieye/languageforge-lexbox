@@ -14,6 +14,9 @@ public interface IMergeable : IObjectWithId
     /// have them were merged into it, by item id. Undoing the last of those merges takes the item away again.
     /// </summary>
     Dictionary<Guid, Guid[]>? FromMerged { get; set; }
+
+    /// <summary>What was merged into this object and is still merged</summary>
+    Guid[]? MergedHere { get; set; }
 }
 
 /// <param name="IntoId">What is still added to the merged object later goes there</param>

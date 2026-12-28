@@ -316,11 +316,30 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("B#t(a1#ta:ea+pa b1:eb+pb late) C() D() C>B D~a1");
     }
 
-    /// <summary>Known limit: whoever deletes the remaining word later doesn't know what it has by then</summary>
+    /// <summary>Known limit: whoever deletes the remaining word with an app that knows merges, but not this one yet, doesn't know what it has by then</summary>
     [Fact]
     public Task TheRemainingWordIsDeleted() => Both(() => Merge("A", "B", ("a1", "b1")), () => [new DeleteChange<Entry>(Id("B"))],
         "C() D()",
         Before.Replace(" B(b1:eb+pb)", ""));
+
+    /// <summary>Somebody whose app doesn't know merges sees both words, and deletes one of them as a duplicate</summary>
+    [Theory]
+    [InlineData("B", true, "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1")]
+    [InlineData("B", false, "B#t(a1#ta:ea+pa b1:eb+pb) C() D() C>B D~a1")]
+    [InlineData("b1", true, "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1")]
+    [InlineData("b1", false, "B#t(a1#ta:ea+pa) C() D() C>B D~a1")]
+    [InlineData("A", true, "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D~b1")]
+    public async Task AnOldAppDeletesOneOfTheTwo(string deleted, bool combined, string expected)
+    {
+        await devices.Ann.Commit(devices.Now(), combined ? Merge("A", "B", ("a1", "b1")) : Merge("A", "B"));
+        var delete = Utils.SyncedCommit.Create(devices.Now(), deleted == "b1" ? new DeleteChange<Sense>(Id(deleted)) : new DeleteChange<Entry>(Id(deleted)));
+        delete.ChangeEntities.Single().AuthoredModelVersion = LcmCrdtKernel.MergeModelVersion - 1;
+        await ((SIL.Harmony.ISyncable)devices.Ben.Fixture.DataModel).AddRangeFromSync([delete]);
+        (await Result()).Should().Be(expected);
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().StartWith("A#t(a1#ta:ea+pa) " + (deleted == "b1" && !combined ? "B() " : "B(b1:eb+pb) "));
+    }
 
     [Fact]
     public Task TheMergedWordIsDeleted() => Both(() => Merge("A", "B"), () => [new DeleteChange<Entry>(Id("A"))],

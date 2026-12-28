@@ -55,6 +55,9 @@ public static class LcmCrdtKernel
     /// </summary>
     public const int LinksModelVersion = 4;
 
+    /// <summary>Apps before this version don't know that anything was merged</summary>
+    public const int MergeModelVersion = LinksModelVersion;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -262,7 +265,7 @@ public static class LcmCrdtKernel
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
             {
-                builder.Ignore(e => e.Merged).Ignore(e => e.FromMerged); // only for replaying history, from the snapshots
+                builder.Ignore(e => e.Merged).Ignore(e => e.FromMerged).Ignore(e => e.MergedHere); // only for replaying history, from the snapshots
                 builder.HasMany(e => e.Components)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
@@ -296,7 +299,7 @@ public static class LcmCrdtKernel
             })
             .Add<Sense>(builder =>
             {
-                builder.Ignore(s => s.Merged).Ignore(s => s.FromMerged);
+                builder.Ignore(s => s.Merged).Ignore(s => s.FromMerged).Ignore(s => s.MergedHere);
                 builder.HasMany<ComplexFormComponent>()
                     .WithOne()
                     .HasForeignKey(c => c.ComponentSenseId)

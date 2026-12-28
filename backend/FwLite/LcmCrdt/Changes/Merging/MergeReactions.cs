@@ -15,7 +15,21 @@ public static class MergeReactions
     {
         reactions
             .On<Entry>("merged-entry-lists", order: 20, Changed)
-            .On<Sense>("merged-sense-lists", order: 20, Changed);
+            .On<Sense>("merged-sense-lists", order: 20, Changed)
+            .On<Entry>("keep-merged-entry", order: 30, Deleted)
+            .On<Sense>("keep-merged-sense", order: 30, Deleted);
+    }
+
+    /// <summary>
+    /// Who has an app from before merging sees both words, and may delete the one that has everything by now as a duplicate.
+    /// That one comes back, or both would be gone.
+    /// </summary>
+    private static ValueTask Deleted<T>(T? before, T after, IChangeContext context) where T : class, IMergeable
+    {
+        if (before is { DeletedAt: null } && after is { DeletedAt: not null, Merged: null, MergedHere.Length: > 0 }
+            && context.AuthoredModelVersion() < LcmCrdtKernel.MergeModelVersion)
+            context.Emit(FollowMergesChange.For(after, deletedAt: after.DeletedAt));
+        return ValueTask.CompletedTask;
     }
 
     private static ValueTask Changed<T>(T? before, T after, IChangeContext context) where T : class, IMergeable

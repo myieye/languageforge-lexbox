@@ -18,6 +18,8 @@ public class PassOnMergedChange<T>(Guid entityId, T? before, T? after) : EditCha
 {
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
+        if (before is null) entity.MergedHere = [.. (entity.MergedHere ?? []).Union([after!.Id])];
+        if (after is null) entity.MergedHere = entity.MergedHere?.Where(id => id != before!.Id).ToArray() is { Length: > 0 } left ? left : null;
         entity.FromMerged ??= [];
         switch (entity, before, after)
         {

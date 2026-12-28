@@ -356,15 +356,6 @@ public class MiniLcmRepository(
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
 
-    /// <summary>Whether somebody ever merged an entry or sense into this one</summary>
-    public async Task<bool> HasMerged(Guid id)
-    {
-        // LIKE ignores case: what an older app stored before it knew the change is in camelCase
-        var intoId = $"%\"IntoId\":\"{id}\"%";
-        return await EntityFrameworkQueryableExtensions.AnyAsync(dbContext.Database.SqlQuery<int>(
-            $"""SELECT 1 AS "Value" FROM "ChangeEntities" WHERE "Change" LIKE '%"Merge:%' AND "Change" LIKE {intoId}"""));
-    }
-
     /// <summary>The links of an entry that would close a loop through others when it is merged into another one. A link between the two just goes.</summary>
     public async Task<IObjectWithId[]> GetLinksThatCloseALoop(Guid sourceId, Guid targetId)
     {
