@@ -838,6 +838,50 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         _fixture.FwDataApi.GetComplexFormTypes().ToBlockingEnumerable().Should().ContainEquivalentOf(complexFormEntry);
     }
 
+    [Theory]
+    [InlineData(MorphTypeKind.Stem)]
+    [InlineData(MorphTypeKind.Root)]
+    [Trait("Category", "Integration")]
+    public async Task FirstComponentFromCrdtWithoutDefaults_StaysAsItIs(MorphTypeKind morphType)
+    {
+        await AddFirstComponentAndSync(_fixture.CrdtApi, morphType, [], morphType);
+    }
+
+    [Theory]
+    [InlineData(MorphTypeKind.Stem, MorphTypeKind.Stem)]
+    [InlineData(MorphTypeKind.Root, MorphTypeKind.Stem)]
+    [Trait("Category", "Integration")]
+    public async Task FirstComponentAddedByAPerson_SyncsUnspecifiedAndStem(MorphTypeKind morphType, MorphTypeKind expected)
+    {
+        var userApi = MiniLcm.Tests.TestMiniLcmWrappers.CreateUserFacingWrappers().Apply(_fixture.CrdtApi, null!);
+        await AddFirstComponentAndSync(userApi, morphType, ["Unspecified Complex Form"], expected);
+    }
+
+    private async Task AddFirstComponentAndSync(IMiniLcmApi api, MorphTypeKind morphType, string[] expectedTypes, MorphTypeKind expectedMorphType)
+    {
+        await _syncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var complexForm = await api.CreateEntry(new() { LexemeForm = { { "en", "bloodshed" } }, MorphType = morphType });
+        await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, await _fixture.RegenerateAndGetSnapshot());
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var edited = complexForm.Copy();
+        edited.Components = [ComplexFormComponent.FromEntries(edited, _testEntry)];
+        await api.UpdateEntry(complexForm, edited);
+
+        var sync = await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+        var secondSync = await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, await _fixture.RegenerateAndGetSnapshot());
+
+        sync.CrdtChanges.Should().Be(0);
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+        foreach (var project in new IMiniLcmApi[] { _fixture.CrdtApi, _fixture.FwDataApi })
+        {
+            var entry = (await project.GetEntry(complexForm.Id))!;
+            entry.Components.Should().ContainSingle();
+            entry.ComplexFormTypes.Select(t => t.Name["en"]).Should().Equal(expectedTypes);
+            entry.MorphType.Should().Be(expectedMorphType);
+        }
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task HomographNumbers_CorrectedByFwDataAfterTwoSyncs()

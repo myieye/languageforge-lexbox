@@ -1194,7 +1194,6 @@ public class FwDataMiniLcmApi(
                         CreateSense(lexEntry, sense);
                     }
 
-                    //form types should be created before components, otherwise the form type "unspecified" will be added
                     foreach (var complexFormType in entry.ComplexFormTypes)
                     {
                         AddComplexFormType(lexEntry, complexFormType.Id);
@@ -1320,6 +1319,9 @@ public class FwDataMiniLcmApi(
 
     internal void InsertComplexFormComponent(ILexEntry lexComplexForm, ICmObject lexComponent, BetweenPosition<ComplexFormComponent>? between = null)
     {
+        // If AddComponent creates the reference, it also adds the first complex form type and turns a root into a stem.
+        // For a person's edit that is up to MiniLcmApiComplexFormDefaultsWrapper, and the sync shouldn't do it.
+        if (!lexComplexForm.ComplexFormEntryRefs.Any()) AddComplexFormLexEntryRef(lexComplexForm);
         var previousComponentId = between?.Previous?.ComponentSenseId ?? between?.Previous?.ComponentEntryId;
         var nextComponentId = between?.Next?.ComponentSenseId ?? between?.Next?.ComponentEntryId;
         //there could be multiple valid refs, but we have no way of selecting which one to use so just use the first as that's what LCM does
@@ -1407,7 +1409,17 @@ public class FwDataMiniLcmApi(
         lexEntry.EntryRefsOS.Add(entryRef);
         entryRef.RefType = LexEntryRefTags.krtComplexForm;
         entryRef.HideMinorEntry = 0;
+        ChangeRootAllomorphsToStem(lexEntry);
         return entryRef;
+    }
+
+    /// <summary>
+    /// In FLEx a complex form has no root allomorphs. FW Lite doesn't show them, so they follow the lexeme form:
+    /// if that is still a root, nobody has turned this entry into a stem.
+    /// </summary>
+    private static void ChangeRootAllomorphsToStem(ILexEntry lexEntry)
+    {
+        if (!LcmHelpers.FromLcmMorphType(lexEntry.PrimaryMorphType).IsRoot()) lexEntry.ChangeRootToStem();
     }
 
     internal void RemoveComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)
@@ -1520,6 +1532,7 @@ public class FwDataMiniLcmApi(
             return;
         }
         form.MorphTypeRA = MorphTypeRepository.GetObject(LcmHelpers.ToLcmMorphTypeId(morphType)!.Value);
+        if (current.IsRoot() && lexEntry.ComplexFormEntryRefs.Any()) ChangeRootAllomorphsToStem(lexEntry);
     }
 
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)

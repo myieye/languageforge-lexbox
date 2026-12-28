@@ -1,3 +1,7 @@
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Objects;
+
 namespace LcmCrdt.Tests.MiniLcmTests;
 
 public class ComplexFormComponentTests : ComplexFormComponentTestsBase
@@ -54,5 +58,45 @@ public class ComplexFormComponentTests : ComplexFormComponentTestsBase
 
         created.MaybeId.Should().NotBeNull();
         created.Id.Should().NotBe(providedId);
+    }
+
+    [Fact]
+    public async Task SubmittedComponentThatIsDropped_LeavesTheEntryUnchanged()
+    {
+        var root = await Api.CreateEntry(new() { LexemeForm = { { "en", "root" } }, MorphType = MorphTypeKind.Root });
+        var parent = await Api.CreateEntry(new() { LexemeForm = { { "en", "parent" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(parent, root));
+        var defaults = new MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper(BaseApi);
+
+        // a loop, which the CRDT drops instead of throwing
+        await defaults.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(root, parent));
+
+        var entry = await Api.GetEntry(root.Id);
+        entry!.Components.Should().BeEmpty();
+        entry.ComplexFormTypes.Should().BeEmpty();
+        entry.MorphType.Should().Be(MorphTypeKind.Root);
+    }
+
+    [Fact]
+    public async Task TwoPeopleAddTheFirstComponentOffline_TheWordGetsOneType()
+    {
+        var typeId = MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId;
+        var type = await Api.CreateComplexFormType(new() { Id = typeId, Name = new() { { "en", "Unspecified Complex Form" } } });
+        var root = await Api.CreateEntry(new() { LexemeForm = { { "en", "root" } }, MorphType = MorphTypeKind.Root });
+        var mine = await Api.CreateEntry(new() { LexemeForm = { { "en", "mine" } } });
+        var theirs = await Api.CreateEntry(new() { LexemeForm = { { "en", "theirs" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(root, mine));
+
+        // what the other device recorded while it didn't know about mine
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [
+            new AddEntryComponentChange(ComplexFormComponent.FromEntries(root, theirs)),
+            new AddComplexFormTypeChange(root.Id, type),
+            .. new UpdateObjectInput<Entry>().Set(e => e.MorphType, MorphTypeKind.Stem).Patch.ToChanges(root.Id),
+        ]);
+
+        var entry = await Api.GetEntry(root.Id);
+        entry!.Components.Select(c => c.ComponentEntryId).Should().BeEquivalentTo([mine.Id, theirs.Id]);
+        entry.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(typeId);
+        entry.MorphType.Should().Be(MorphTypeKind.Stem);
     }
 }
