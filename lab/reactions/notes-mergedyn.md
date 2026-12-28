@@ -77,3 +77,10 @@ LinkHistoriesTests' model learned that links follow a merge.
 - #268's note on what must be released first: old apps are covered now, the server still goes first.
 - They must move from #177's old branch to claude/variants-dynamic-screens.
 - #149's custom field merge: ReturnFromMerge/PassOn need a rule for custom fields; CustomTextMerge stays authored (texts). Reversal links are left to the sync as before.
+
+## END STATE
+- claude/merge-dynamic d4e0f3c9f, PR 288 (draft, on #284 d8b477c52). CI run 52347174264 green (UI job on 2nd attempt: entries-list.test.ts:441, WebKit). Devin clean at d4e0f3c9f.
+- Harmony fork PR 18, 8027285, Devin clean. backend/harmony on the branch = PR 17 + PR 18 + PR 8 (not in either Harmony branch together).
+- Final comparison: md-cmp-result-d4e0f3c9f.txt: 270 histories, the same 5 lose something both ways, all end states equal. Lexbox-only: 1,080, none.
+- claude/lab-merge-on-reactions was not needed. Worktrees kept: mergedyn, mergedyn-old (has uncommitted lab lines, never commit), mergedyn-harmony. Deleted: md-bin-*, md-sbin-*.
+- Open: independent reader; the two Devin points in #256's code; port the screens (list above); RandomMergeRecoveryTests on a combined branch; custom fields; FieldWorks and the app itself not tried.
