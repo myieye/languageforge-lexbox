@@ -424,7 +424,18 @@ public class LcmMediaService(
     public async Task<bool> UploadPendingResources()
     {
         if (await httpClientProvider.ConnectionStatus() != ConnectionStatus.Online) return false;
-        await resourceService.UploadPendingResources(currentProjectService.ProjectData.ClientId, this, changeWriter.NewMetadata());
+        foreach (var pending in await resourceService.ListResourcesPendingUpload())
+        {
+            // as it is now: a nearby device may have replaced a damaged file during the uploads before this one
+            if (await ResourceForLocalSync(pending.Id) is not { Local: true, Remote: false } resource) continue;
+            if (!HasUsableFile(resource))
+            {
+                // once anything is uploaded for it, no other device uploads its good copy
+                logger.LogWarning("Didn't upload the file of resource {ResourceId}, because it's damaged or missing", resource.Id);
+                continue;
+            }
+            await resourceService.UploadPendingResource(resource, currentProjectService.ProjectData.ClientId, this, changeWriter.NewMetadata());
+        }
         return true;
     }
 
