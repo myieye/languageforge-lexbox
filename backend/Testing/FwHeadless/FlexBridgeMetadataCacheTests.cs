@@ -8,6 +8,7 @@ using SIL.Progress;
 
 namespace Testing.FwHeadless;
 
+[Collection(LiblcmCollection.Name)]
 public class FlexBridgeMetadataCacheTests : IDisposable
 {
     private readonly DirectoryInfo _workDir = Directory.CreateTempSubdirectory("flexbridge-metadata-cache-test-");
