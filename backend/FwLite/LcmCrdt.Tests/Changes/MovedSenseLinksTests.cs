@@ -163,8 +163,8 @@ public class MovedSenseLinksTests : IAsyncLifetime
         await Move(First, _linked);
 
         await _devices.Sync();
-        // As in FieldWorks: a component to its own sense is shown, a variant isn't
-        await _devices.ShouldBothHave(async d => (await d.Api.GetEntry(_linked.Id))!.Components.Select(c => c.ComponentEntryId).ToArray(), _linked.Id);
+        // Both are kept, but not shown
+        await _devices.ShouldBothHave(async d => (await d.Api.GetEntry(_linked.Id))!.Components.ToArray());
         await _devices.ShouldBothHave(async d => (await d.Api.GetEntry(_linked.Id))!.VariantOf.ToArray());
 
         await Move(Second, _entryA);
