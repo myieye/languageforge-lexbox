@@ -226,7 +226,14 @@ test('typing on after a refused save starts from what was there before it', asyn
 
 test('typing on after a refused save, and leaving the field before the entry is refreshed', async ({page}) => {
   const input = field(page, 'lexemeForm');
-  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry = () => new Promise(() => {}));
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntry = api.getEntry.bind(api);
+    api.getEntry = async (id) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return getEntry(id);
+    };
+  });
   await typeAfterRefusedSaves(page, input);
   await input.blur();
   const {before, after} = await onlySave(page);
