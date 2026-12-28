@@ -98,7 +98,7 @@ test('a set of three is merged pair by pair, and only the two that were checked'
   const three = set(page, 'zatali');
   await three.getByRole('button', {name: 'Merge...'}).click();
   // Nothing was checked
-  await expect(three.getByRole('alert')).toHaveText('Check the two that are the same word.');
+  await expect(three.getByRole('alert')).toHaveText('Select the two that are the same word.');
   await expect(three.getByRole('checkbox').first()).toBeFocused();
   await three.getByRole('checkbox').nth(0).click();
   await three.getByRole('checkbox').nth(1).click();

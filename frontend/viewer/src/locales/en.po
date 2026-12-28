@@ -1159,16 +1159,6 @@ msgstr "Check again"
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr "Check the markers in \"{0}\". Did you mean {1}?"
 
-#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more. 'Check' means to tick the box
-#: src/lib/merge/DuplicateSetCard.svelte
-msgid "Check the two entries that are the same."
-msgstr "Check the two entries that are the same."
-
-#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more. 'Check' means to tick the box
-#: src/lib/merge/DuplicateSetCard.svelte
-msgid "Check the two that are the same word."
-msgstr "Check the two that are the same word."
-
 #. Relevant view: Classic
 #. Lite view equivalent: "Checking for similar words…"
 #. Status line in the New Entry dialog while searching for possible duplicate entries
@@ -4804,6 +4794,20 @@ msgstr "Select at least one vernacular writing system"
 msgid "Select file"
 msgstr "Select file"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Select the two that are the same word."
+#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Select the two entries that are the same."
+msgstr "Select the two entries that are the same."
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select the two entries that are the same."
+#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Select the two that are the same word."
+msgstr "Select the two that are the same word."
+
 #: src/lib/components/field-editors/multi-select.svelte
 msgid "Selected"
 msgstr "Selected"
@@ -5714,7 +5718,7 @@ msgstr "To add a meaning to this word, fill in a gloss or definition first."
 msgid "To add a sense to this entry, fill in a gloss or definition first."
 msgstr "To add a sense to this entry, fill in a gloss or definition first."
 
-#. List of possible duplicates (words that look alike): first tab: sets that nobody decided about yet
+#. List of possible duplicates (words that look alike): first tab: sets that nobody decided about yet. 'Check' means to look at them and decide
 #: src/lib/merge/DuplicatesView.svelte
 msgid "To check"
 msgstr "To check"

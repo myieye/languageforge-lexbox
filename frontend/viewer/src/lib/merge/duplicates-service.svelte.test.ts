@@ -90,6 +90,21 @@ describe('the list of possible duplicates', () => {
     expect(sets()).toEqual(['1,2']);
   });
 
+  it.each([1, 400, 2500])('misses no word when %i others are deleted between two pages', async (deleted) => {
+    const id = (i: number) => `${i}`.padStart(4, '0');
+    const {service, api, sets, stored} = setup(Array.from({length: 6000}, (_, i) => word(id(i), i === 2000 || i === 5999 ? 'same' : `w${i}`)));
+    const read = api.getEntryOutlines.getMockImplementation()!;
+    api.getEntryOutlines.mockImplementationOnce(async (offset, count) => {
+      const page = await read(offset, count);
+      const gone = [...stored.keys()].filter(key => key !== '2000' && key !== '5999').slice(0, deleted);
+      gone.forEach(key => stored.delete(key));
+      service.entriesChanged(gone);
+      return page;
+    });
+    await service.open();
+    expect(sets()).toEqual(['2000,5999']);
+  });
+
   it('tries again after an error, with nothing forgotten', async () => {
     const {service, api, sets, stored} = setup([word('1', 'a'), word('2', 'b')]);
     api.getEntryOutlines.mockRejectedValueOnce(new Error('offline'));

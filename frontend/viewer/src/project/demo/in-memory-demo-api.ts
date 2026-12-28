@@ -598,7 +598,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   async getEntryOutlines(offset: number, count: number): Promise<IEntryOutline[]> {
     await delay(100);
-    return copy(this._entries.slice(offset, offset + count)
+    return copy(this._entries.toSorted((a, b) => a.id < b.id ? -1 : 1).slice(offset, offset + count)
       .map(({id, lexemeForm, citationForm, morphType, senses}) => ({id, lexemeForm, citationForm, morphType, senses: senses.map(({gloss, partOfSpeechId}) => ({gloss, partOfSpeechId}))})));
   }
 

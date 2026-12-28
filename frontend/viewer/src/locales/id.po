@@ -1164,16 +1164,6 @@ msgstr ""
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr ""
 
-#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more. 'Check' means to tick the box
-#: src/lib/merge/DuplicateSetCard.svelte
-msgid "Check the two entries that are the same."
-msgstr ""
-
-#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more. 'Check' means to tick the box
-#: src/lib/merge/DuplicateSetCard.svelte
-msgid "Check the two that are the same word."
-msgstr ""
-
 #. Relevant view: Classic
 #. Lite view equivalent: "Checking for similar words…"
 #. Status line in the New Entry dialog while searching for possible duplicate entries
@@ -4809,6 +4799,20 @@ msgstr "Pilih setidaknya satu sistem penulisan bahasa daerah"
 msgid "Select file"
 msgstr "Pilih file"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Select the two that are the same word."
+#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Select the two entries that are the same."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select the two entries that are the same."
+#. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Select the two that are the same word."
+msgstr ""
+
 #: src/lib/components/field-editors/multi-select.svelte
 msgid "Selected"
 msgstr "Terpilih"
@@ -5719,7 +5723,7 @@ msgstr ""
 msgid "To add a sense to this entry, fill in a gloss or definition first."
 msgstr ""
 
-#. List of possible duplicates (words that look alike): first tab: sets that nobody decided about yet
+#. List of possible duplicates (words that look alike): first tab: sets that nobody decided about yet. 'Check' means to look at them and decide
 #: src/lib/merge/DuplicatesView.svelte
 msgid "To check"
 msgstr ""

@@ -96,7 +96,7 @@
     <div class="space-y-2" bind:this={list}>
       {#if !isPair && status !== 'different'}
         <p id="{uid}-choose" class={mustChoose ? 'text-sm font-medium text-destructive' : 'text-sm'} role={mustChoose ? 'alert' : undefined}>
-          {pt($t`Check the two entries that are the same.`, $t`Check the two that are the same word.`, view)}
+          {pt($t`Select the two entries that are the same.`, $t`Select the two that are the same word.`, view)}
         </p>
       {/if}
       {#each shown as word (word.id)}

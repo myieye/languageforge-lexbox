@@ -61,6 +61,9 @@ describe('sets of words that look alike', () => {
     const prefix = {morphType: MorphTypeKind.Suffix};
     expect(summary(find(word('1', 'ma', ['6'], prefix), word('2', 'ma', ['6'], prefix), word('3', 'zunu', ['a']), word('4', 'zunu', ['a']))))
       .toEqual([['same-word', '3,4'], ['same-word', '1,2']]);
+    // Also when more speaks for the affixes
+    expect(summary(find(word('1', 'ma', ['past tense'], prefix), word('2', 'ma', ['past'], prefix), word('3', 'zunu', ['a']), word('4', 'zunu', ['b']))))
+      .toEqual([['same-word', '3,4'], ['same-word', '1,2']]);
   });
 
   it('is not sure about accents when only the identical words in the set share a gloss', () => {

@@ -147,14 +147,21 @@ export class DuplicatesService {
     this.#changedIds.clear();
     const outlines = new Map<string, IEntryOutline>();
     const total = await this.api().countEntries(undefined, undefined);
-    let page: IEntryOutline[];
-    let done = 0;
-    do {
+    let last = '';
+    for (let done = 0; ;) {
       this.progress = {done, total};
-      page = await this.api().getEntryOutlines(done, PAGE_SIZE);
+      // Each page begins with the last word of the one before
+      const page = await this.api().getEntryOutlines(done, PAGE_SIZE + 1);
+      // They are sorted by id. After a delete the rest moves up, so go back, or some would be skipped.
+      if (done && (!page.length || page[0].id > last)) {
+        done -= PAGE_SIZE;
+        continue;
+      }
       page.forEach(outline => outlines.set(outline.id, outline));
-      done += page.length;
-    } while (page.length === PAGE_SIZE);
+      if (page.length <= PAGE_SIZE) break;
+      last = page[PAGE_SIZE].id;
+      done += PAGE_SIZE;
+    }
     this.#outlines = outlines;
     this.#words.clear();
     this.#complete = true;

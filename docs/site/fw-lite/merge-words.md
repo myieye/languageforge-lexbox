@@ -35,7 +35,7 @@ those that look alike:
 They can still be different words, so nothing is merged for you. For each group:
 
 - **Merge...** opens the page for merging, and afterwards you come back to the list. In a group of three
-  or more, first check the two that are the same word.
+  or more, first select the two that are the same word.
 - **Not duplicates** says that these are different words. In a group of three or more, the button is
   called **All are different words**.
 - **Later** puts the group aside.

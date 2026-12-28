@@ -53,7 +53,7 @@ export function* findDuplicateSets(words: readonly ComparableWord[], keepLikely:
       result.push({
         key, kind, likely, ids,
         marks: marksOf(kind, members),
-        rank: [Number(!likely), kinds.indexOf(kind), Number(!related), Number(members[0].isAffix)],
+        rank: [Number(!likely), kinds.indexOf(kind), Number(members[0].isAffix), Number(!related)],
         name: members[0].forms[0]?.exact ?? '',
       });
       yield;
