@@ -128,6 +128,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         if (!dryRun)
         {
+            var detailChanges = await WritingSystemSync.CopyDetails(await fwdata.GetWritingSystems(), crdtApi);
+            syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + detailChanges };
             // a Harmony sync could have brought one in the meantime
             await ServerNeedsUpdateException.ThrowIfNeeded(crdt);
             if (beforeSave is not null) await beforeSave(swaps.GetRecord());

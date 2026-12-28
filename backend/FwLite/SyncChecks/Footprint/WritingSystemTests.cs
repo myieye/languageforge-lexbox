@@ -12,6 +12,9 @@ namespace SyncChecks.Footprint;
 
 public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(output)
 {
+    /// <summary>Sync leaves the font of a new writing system to FLEx on purpose</summary>
+    private const string FontFromFlex = "Charis SIL";
+
     /// <summary>Moving the last one needs three or more: with two, sync puts it where it already is.</summary>
     [Fact]
     public Task Order_EditedInFlex() => Check(SyncedProject.Untidy, files =>
@@ -40,6 +43,8 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
             new UpdateObjectInput<WritingSystem>().Set(ws => ws.Abbreviation, "edited")),
         Edited = new($"Vernacular {UntidyProject.InBothLists}", "WritingSystem.Abbreviation", "edited"),
         Expected = [new($"SharedSettings/LexiconSettings.plsx {UntidyProject.InBothLists}", "(shared settings).Abbreviation", "<Values><Abbreviation>edited</Abbreviation></Values>")],
+        ExpectedInFwLite = [new($"Analysis {UntidyProject.InBothLists}", "WritingSystem.Abbreviation", "edited")],
+        StoredChanges = new Dictionary<string, int> { ["jsonPatch:WritingSystem"] = 1 },
     });
 
     /// <summary>Is the only one of these in which the retry creates something that is already there.</summary>
@@ -107,6 +112,8 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
                 new(files.LangProject.Id, isVernacular ? "LangProject.VernWss" : "LangProject.AnalysisWss", string.Join(' ', all)),
                 new("SharedSettings/LexiconSettings.plsx pt", "(shared settings).Abbreviation", "<Values><Abbreviation>Ptg</Abbreviation></Values>"),
             ],
+            ExpectedInFwLite = [new($"{type} pt", "WritingSystem.Font", FontFromFlex)],
+            StoredChanges = new Dictionary<string, int> { ["jsonPatch:WritingSystem"] = 1 },
         };
     }, $"WritingSystem_CreatedInFwLite({type})");
 
@@ -122,6 +129,8 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
             new("new (writing system file)", "(writing system file).(created)", ""),
             new("new (shared settings)", "(shared settings).(created)", ""),
         ],
+        ExpectedInFwLite = [new("Vernacular qaa-x-new", "WritingSystem.Font", FontFromFlex)],
+        StoredChanges = new Dictionary<string, int> { ["jsonPatch:WritingSystem"] = 1 },
     });
 
     [Fact]

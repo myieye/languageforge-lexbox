@@ -15,9 +15,6 @@ public static class FootprintKnownFailures
     private const string DefaultWritingSystem =
         "The headwords in links between entries come from the default vernacular writing system, and FwLite's differ from FLEx's when that isn't the first one any more.";
 
-    private const string CreatedWritingSystem =
-        "Sync leaves the font of a new writing system to FLEx on purpose, and FwLite gets it only with the next sync.";
-
     private const string PublicationCopies = "FwLite keeps a copy of a publication in each entry that is in it, and the copies keep the old name.";
 
     public static IReadOnlyList<KnownFailure> All { get; } =
@@ -49,25 +46,13 @@ public static class FootprintKnownFailures
         .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlexWhileTextInItIsEditedInFwLite",
             [.. DeletedWritingSystemIsBack, new(Damaged, "MoStemAllomorph.Form")]),
         .. Bug(KnownFailure.NoIssueFound, DefaultWritingSystem, "WritingSystemTests.DefaultWritingSystem_MovedToTheEndInFlex", HeadwordsDiffer),
-        .. Bug("#2770", "A writing system that is in both lists is one object in FLEx and two in FwLite. The other one gets the change with the next sync.",
-            "WritingSystemTests.WritingSystemInBothLists_EditedInFwLite",
-            [new(SidesDiffer, "WritingSystems.Analysis.Abbreviation"), new(SecondSyncNotEmpty, "jsonPatch:WritingSystem")]),
-        .. Bug(KnownFailure.NoIssueFound, CreatedWritingSystem, "WritingSystemTests.WritingSystem_CreatedInFwLite(Vernacular)", CreatedWritingSystemDiffers("Vernacular")),
-        .. Bug(KnownFailure.NoIssueFound, CreatedWritingSystem, "WritingSystemTests.WritingSystem_CreatedInFwLite(Analysis)", CreatedWritingSystemDiffers("Analysis")),
         .. Bug(KnownFailure.NoIssueFound, "An edit in FwLite after sync read the entries and before it saved the synced state. The next sync takes it for undone in FLEx.",
             "InterruptedSyncTests.EditBetweenTheSyncAndSavingItsState",
             [new(NotApplied, "LexSense.Gloss"), new(Damaged, "FwLite Sense.Gloss")]),
-        .. Bug(KnownFailure.NoIssueFound, CreatedWritingSystem, "WritingSystemTests.PrivateWritingSystem_AddedInFwLite", CreatedWritingSystemDiffers("Vernacular")),
         .. Bug(KnownFailure.NoIssueFound, PublicationCopies, "ListTests.PublicationName_EditedInFwLite", [new(SidesDiffer, "Entries.PublishIn.Name", 53)]),
         .. Bug(KnownFailure.NoIssueFound, PublicationCopies, "ListTests.PublicationName_EditedInFlex", [new(SidesDiffer, "Entries.PublishIn.Name", 53)]),
         .. Bug(KnownFailure.NoIssueFound, "Sync refuses to move a translation to another example sentence, and stops without syncing anything.",
             "ExampleTests.Translation_MovedToAnotherExampleInFlex", [new(Crash, "Sync: MoveNotSupportedException in SyncContext")]),
-    ];
-
-    private static Finding[] CreatedWritingSystemDiffers(string list) =>
-    [
-        new(SidesDiffer, $"WritingSystems.{list}.Font"),
-        new(SecondSyncNotEmpty, "jsonPatch:WritingSystem"),
     ];
 
     private static Finding[] DeletedWritingSystemIsBack =>
