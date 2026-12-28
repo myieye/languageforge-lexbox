@@ -7,6 +7,7 @@ using System.Text;
 using FwLiteShared.LocalSync;
 using FwLiteShared.LocalSync.Hosting;
 using LcmCrdt.MediaServer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
 using SIL.Harmony.Resource;
@@ -475,15 +476,23 @@ public class MediaOverWifiTests : IAsyncLifetime
         (await BytesOn(_joiner, fromHost)).Should().Equal(Small);
     }
 
+    private static async Task RecordLocalPath(MiniLcmApiFixture device, Guid resourceId, string path)
+    {
+        await using var dbContext = await device.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        (await dbContext.Set<LocalResource>().Where(r => r.Id == resourceId)
+            .ExecuteUpdateAsync(update => update.SetProperty(r => r.LocalPath, path))).Should().Be(1);
+    }
+
     [Fact]
     public async Task ANewRecordingThatTookTheNameOfAMissingOne_IsNotOverwrittenByIt()
     {
         var missing = await Record(_host, Small);
         (await Sync()).Should().Be(0);
         File.Delete((await LocalPath(_joiner, missing.Id))!);
-        // #265 stops this from happening, but it happened before
         var newContent = Encoding.UTF8.GetBytes("another recording with the same name");
         var newOne = await Record(_joiner, newContent);
+        // a new file can't take the name any more, but it could in older versions
+        await RecordLocalPath(_joiner, missing.Id, newOne.LocalPath!);
         (await LocalPath(_joiner, missing.Id)).Should().Be(newOne.LocalPath);
 
         (await Sync()).Should().Be(0);
@@ -492,6 +501,25 @@ public class MediaOverWifiTests : IAsyncLifetime
         (await BytesOn(_joiner, newOne.Id)).Should().Equal(newContent);
         (await BytesOn(_host, missing.Id)).Should().Equal(Small);
         (await BytesOn(_host, newOne.Id)).Should().Equal(newContent);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFileThatArrives_NeverCountsAsAMissingOneWithTheSameName(bool missingOnHost)
+    {
+        var (device, other) = missingOnHost ? (_host, _joiner) : (_joiner, _host);
+        var missing = await Record(device, Small, "IMG_0001.jpg");
+        File.Delete(missing.LocalPath!);
+        var newContent = Small.Reverse().ToArray();
+        var newOne = await Record(other, newContent, "IMG_0001.jpg");
+
+        (await Sync()).Should().Be(0);
+        (await Sync()).Should().Be(0);
+
+        (await BytesOn(device, newOne.Id)).Should().Equal(newContent);
+        (await BytesOn(other, missing.Id)).Should().BeNull("nobody has it any more");
+        File.Exists(await LocalPath(device, missing.Id)).Should().BeFalse();
     }
 
     [Fact]
