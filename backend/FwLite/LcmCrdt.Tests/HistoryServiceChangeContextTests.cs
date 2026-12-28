@@ -70,7 +70,6 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         ((Sense)context.Snapshot!).Gloss["en"].Should().Be("go quickly");
     }
 
-    /// <summary>A link to a sense doesn't store the entry</summary>
     [Fact]
     public async Task LoadChangeContext_VariantOfASense_HasTheEntryOfTheSense()
     {
@@ -107,6 +106,24 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         history.Select(h => ((Variant?)h.Entity)?.MainEntryId).OfType<Guid>().Should().Equal(mainId, laterId);
         foreach (var item in history.Where(h => h.SnapshotId is not null))
             ((Variant)(await Service.GetSnapshot(item.SnapshotId!.Value))!.Entity.DbObject).MainEntryId.Should().Be(((Variant)item.Entity!).MainEntryId);
+    }
+
+    [Fact]
+    public async Task HistoryOfALinkWhoseSenseMoved_HasOnlyItsOwnChanges()
+    {
+        var complexFormId = await CreateEntry("blackbird");
+        var mainId = await CreateEntry("bird");
+        var laterId = await CreateEntry("animal");
+        var senseId = await CreateSense(mainId, "wings", 1);
+        var linkId = Guid.NewGuid();
+        var add = await DataModel.AddChange(ClientId, new AddEntryComponentChange(linkId, 1, complexFormId, mainId, senseId), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
+        var delete = await DataModel.AddChange(ClientId, new DeleteChange<ComplexFormComponent>(linkId), Meta());
+
+        var history = await Service.GetHistory(linkId).ToArrayAsync();
+
+        history.Select(h => h.CommitId).Should().Equal(add.Id, delete.Id);
+        ((ComplexFormComponent)(await Service.LoadChangeContext(delete.Id, 0)).PreviousSnapshot!).ComponentEntryId.Should().Be(laterId);
     }
 
     [Fact]

@@ -790,6 +790,48 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         (secondSync.CrdtChanges, secondSync.FwdataChanges).Should().Be((0, 0));
     }
 
+    /// <summary>The link only arrives after the merge has moved the sense and deleted the entry it was in</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Category", "Integration")]
+    public async Task ALinkMadeOfflineWhileFieldWorksMergesItsEntrySurvives(bool madeBeforeTheMerge)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var survivor = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } } });
+        var complexForm = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Fruit tree" } } });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await using var device = MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        await device.DataModel.SyncWith(dataModel);
+
+        var link = ComplexFormComponent.FromEntries(complexForm, _testEntry, _testEntry.Senses[0].Id);
+        if (madeBeforeTheMerge) await device.Api.CreateComplexFormComponent(link);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge", "Undo merge", fwdataApi.Cache.ActionHandlerAccessor, () =>
+            fwdataApi.EntriesRepository.GetObject(survivor.Id).MergeObject(fwdataApi.EntriesRepository.GetObject(_testEntry.Id), true));
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        if (!madeBeforeTheMerge) await device.Api.CreateComplexFormComponent(link);
+        await device.DataModel.SyncWith(dataModel);
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        await device.DataModel.SyncWith(dataModel);
+
+        foreach (var synced in new IMiniLcmApi[] { crdtApi, fwdataApi, device.Api })
+        {
+            (await synced.GetEntry(_testEntry.Id)).Should().BeNull();
+            (await synced.GetEntry(complexForm.Id))!.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Should()
+                .Equal([(survivor.Id, _testEntry.Senses[0].Id)]);
+        }
+        // FieldWorks gave the new complex form a type
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        var lastSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (lastSync.CrdtChanges, lastSync.FwdataChanges).Should().Be((0, 0));
+    }
+
     [Theory]
     [Trait("Category", "Integration")]
     [InlineData(true)]
