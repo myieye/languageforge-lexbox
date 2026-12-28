@@ -20,7 +20,8 @@ public class ComplexFormTests(ITestOutputHelper output) : FootprintTests(output)
         {
             InFwLite = api => api.CreateComplexFormComponent(Link(complexForm.Guid, component.Guid)),
             Edited = new(complexForm.Id, "Entry.Components", $"{complexForm.Id}={component.Id}"),
-            Expected = NewReference(complexForm.Id, component.Id),
+            // like FLEx's screen: the type "Unspecified Complex Form"
+            Expected = [.. NewReference(complexForm.Id, component.Id), new("new LexEntryRef", "LexEntryRef.ComplexEntryTypes", $"{LexEntryTypeTags.kguidLexTypeUnspecifiedComplexForm}")],
         };
     });
 

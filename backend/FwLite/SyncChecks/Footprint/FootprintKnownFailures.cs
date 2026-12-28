@@ -29,18 +29,8 @@ public static class FootprintKnownFailures
         .. Bug("#3246", "FLEx numbers homographs when a form changes. FwLite gets the numbers only with the next sync.",
             "EntryTests.LexemeForm_BecomesAHomographInFwLite",
             [new(SidesDiffer, "Entries.HomographNumber", 2), new(SecondSyncNotEmpty, "jsonPatch:Entry", 2)]),
-        .. Bug("#3246", "FLEx gives the first component of an entry the type 'unspecified complex form'. FwLite gets it only with the next sync.",
-            "ComplexFormTests.FirstComponent_AddedInFwLite",
-        [
-            new(Damaged, "LexEntryRef.ComplexEntryTypes"),
-            new(SidesDiffer, "Entries.ComplexFormTypes (extra)"),
-            new(SecondSyncNotEmpty, "AddComplexFormTypeChange"),
-        ]),
         .. Bug(KnownFailure.NoIssueFound, "Send/Receive failed after a sync that added homographs to FwLite whose numbers have gaps or occur twice. The next sync numbers them again in FLEx. The cause isn't known.",
             "NoEditTests.Homographs_AddedAfterTheImport", [new(ChangedByRetry, "FLEx LexEntry.HomographNumber", 3)]),
-        .. Bug(KnownFailure.NoIssueFound, "An entry has two complex form references. FwLite shows a new component last. FLEx adds it to the first reference, but sync to the second, because the last component is in that one.",
-            "HiddenNeighbourTests.ComponentAddedBesideTwoComplexFormReferences",
-            [new(Damaged, "LexEntryRef.ComponentLexemes"), new(NotApplied, "LexEntryRef.ComponentLexemes")]),
         .. Bug("#3224", "FLEx also stores the two parts of a circumfix as allomorphs.", "EntryTests.Entry_CreatedInFwLite(Circumfix)",
         [
             new(NotApplied, "LexEntry.AlternateForms"),
