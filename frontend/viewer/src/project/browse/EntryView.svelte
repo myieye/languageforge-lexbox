@@ -16,7 +16,7 @@
   import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
-  import {mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
+  import {keepStart, mergeEdit, same, undoEdits, type Edit} from '$lib/entry-editor/merge-edit';
   import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
@@ -82,27 +82,44 @@
   let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
   /** What the screen shows of an entry apart from the next edit: an edit is what differs from it. */
   const bases = new WeakMap<IEntry, ReadonlyDeep<IEntry>>();
-  // An effect, so that a refreshed entry has none until it is on screen
-  watch(() => entry, (entry) => {
-    if (entry && shownSnapshot && !bases.has(entry)) bases.set(entry, shownSnapshot);
+  // An effect, so that a refreshed entry has none until it is on screen, with what is being typed in it
+  watch(() => entry, (entry, previous) => {
+    if (!entry || !shownSnapshot || bases.has(entry)) return;
+    const before = previous?.id === entry.id ? startOf(previous) : undefined;
+    bases.set(entry, before ? keepStart<ReadonlyDeep<IEntry>>(before, $state.snapshot(entry), shownSnapshot) : shownSnapshot);
   });
+
+  /** What typing in an entry started from. A refused text was never there, so not that. */
+  function startOf(edited: IEntry): ReadonlyDeep<IEntry> | undefined {
+    const base = bases.get(edited);
+    return base && undoEdits(refused.get(edited) ?? [], base);
+  }
 
   const notifyNotSaved = useNotifyNotSaved();
   const autosave = useEntryAutosave();
   autosave.onSettled((id) => {
     if (id === entryId) void refresh();
   });
+  /** What the backend refused, and the user was told about, but an entry on screen still has. */
+  const refused = new WeakMap<IEntry, Edit<ReadonlyDeep<IEntry>>[]>();
+  autosave.onRefused((edit) => {
+    if (entry?.id === edit.after.id) refused.set(entry, [...refused.get(entry) ?? [], edit]);
+  });
 
   function save(edited: IEntry) {
-    const before = bases.get(edited);
-    if (!before) {
+    const base = bases.get(edited);
+    if (!base) {
       if (edited !== entry) throw new Error('Not sure what to compare against');
       // A field that a refresh removes saves its text in the entry from before it, but sometimes in the refreshed one too
       return;
     }
     const after = $state.snapshot(edited);
+    const before = keepStart<ReadonlyDeep<IEntry>>(startOf(edited)!, after, base);
     bases.set(edited, after);
-    if (deleted && merged.state !== 'deleted') unsent = [...unsent, {before, after}];
+    if (same(before, after)) {
+      // The typing was taken back, but the field kept a change from elsewhere away
+      if (edited === entry && !same(after, shownSnapshot)) void refresh();
+    } else if (deleted && merged.state !== 'deleted') unsent = [...unsent, {before, after}];
     else autosave.save(before, after);
   }
 
@@ -130,8 +147,10 @@
       } while (thisLoad !== lastLoad); // a refresh was started meanwhile, so this may be out of date
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      const entry = autosave.withUnsaved(id, loaded);
-      return snapshotEntry(entry && copy(entry));
+      const withUnsaved = autosave.withUnsaved(id, loaded);
+      const entry = snapshotEntry(withUnsaved && copy(withUnsaved));
+      if (thisLoad <= lastLoadBeforeDeletion) deleted = true;
+      return entry;
     },
   );
 
@@ -174,6 +193,8 @@
   }
 
   let lastLoad = 0;
+  /** What was loading when the entry was deleted elsewhere can still bring it as it was before. */
+  let lastLoadBeforeDeletion = 0;
   async function refresh() {
     const id = entryId;
     const thisLoad = ++lastLoad;
@@ -181,13 +202,18 @@
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisLoad !== lastLoad) return;
     if (!refreshed && entry?.id === id) deleted = true; // merged elsewhere, which can arrive as an edit
-    if (refreshed && !undoingMerge) sendUnsent(true); // someone else undid the merge
+    const isOutdated = thisLoad <= lastLoadBeforeDeletion;
+    if (isOutdated && unsent.length) return; // setEntry forgets them
+    if (refreshed && !undoingMerge && !isOutdated) sendUnsent(true); // someone else undid the merge
     if (!refreshed || autosave.hasUnsaved(id)) return;
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
     if (refreshAfterComposition) return;
     const [shown, edited] = [shownSnapshot, entry];
-    keepFocus(() => setEntry(refreshed));
+    keepFocus(() => {
+      setEntry(refreshed);
+      if (isOutdated) deleted = true;
+    });
     if (shown?.id !== id || edited?.id !== id) return; // was still switching to another entry
     // Only what isn't sent yet: autosave reports the rest. Only now, because a removed first translation joins its example on blur
     const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(bases.get(edited) ?? shown, edited, shownSnapshot);
@@ -196,7 +222,9 @@
   }
 
   eventBus.onEntryDeleted(id => {
-    if (id === entryId) deleted = true;
+    if (id !== entryId) return;
+    deleted = true;
+    lastLoadBeforeDeletion = lastLoad;
   });
 
   let deleted = $state(false);
@@ -252,7 +280,8 @@
 
   async function undoMergeAndSave() {
     const id = entryId;
-    const before = shownSnapshot as IEntry | undefined;
+    // What was typed goes with what it was typed on
+    const before = entry && undoEdits(unsent, startOf(entry)!) as IEntry;
     const onScreen = entry && $state.snapshot(entry);
     await mergeUndo.undo(id);
     let restored = await miniLcmApi.getEntry(id);

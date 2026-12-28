@@ -767,7 +767,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
-    this._entries.splice(this._entries.findIndex(e => e.id === after.id), 1, after);
+    const index = this._entries.findIndex(e => e.id === after.id);
+    if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
+    this._entries.splice(index, 1, after);
     this.#updateVariantsOfOtherEntries(after);
     this.#projectEventBus.notifyEntryUpdated(after);
     return Promise.resolve(after);

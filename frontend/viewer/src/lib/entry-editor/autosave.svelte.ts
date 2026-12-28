@@ -34,6 +34,8 @@ export class Autosave<T extends {id: string}> {
   readonly #unsaved = new Map<string, UnsavedEdit<T>[]>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #settledCallbacks = new Set<(id: string) => void>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #refusedCallbacks = new Set<(edit: Edit<T>) => void>();
   /** Some edits wait for the connection to come back. */
   interrupted = $state(false);
 
@@ -57,6 +59,12 @@ export class Autosave<T extends {id: string}> {
   onSettled(callback: (id: string) => void): void {
     this.#settledCallbacks.add(callback);
     onDestroy(() => this.#settledCallbacks.delete(callback));
+  }
+
+  /** Calls back when the backend refused an edit, before the object is settled. */
+  onRefused(callback: (edit: Edit<T>) => void): void {
+    this.#refusedCallbacks.add(callback);
+    onDestroy(() => this.#refusedCallbacks.delete(callback));
   }
 
   save(before: T, after: T): void {
@@ -120,6 +128,7 @@ export class Autosave<T extends {id: string}> {
         this.#keep(id, this.#unsaved.get(id) ?? []);
         return;
       }
+      this.#refusedCallbacks.forEach((callback) => callback({before, after}));
       logError(error); // not shown, as it would cover the message with the text
       this.options.onNotSaved(after, changedTexts(before, after), await this.#whatIsRemoved(edit));
     }

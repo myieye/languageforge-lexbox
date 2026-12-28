@@ -394,6 +394,38 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         }
     }
 
+    /// <summary>An editor compares a text with what it was when the typing started, and that can have changed since.</summary>
+    [Theory]
+    [InlineData("shown", "theirs", "typed")]
+    [InlineData("shown", null, "typed")]
+    [InlineData(null, "theirs", "typed")]
+    [InlineData("shown", "theirs", null)]
+    [InlineData("shown", null, null)]
+    public async Task UpdateEntry_ATextThatChangedMeanwhile(string? shown, string? now, string? typed)
+    {
+        Entry WithTexts(Entry entry, string? text)
+        {
+            var copy = entry.Copy();
+            copy.CitationForm.Remove("en");
+            copy.Note.Remove("en");
+            copy.Senses[0].Gloss.Remove("en");
+            if (text is null) return copy;
+            copy.CitationForm["en"] = text;
+            copy.Note["en"] = new RichString(text, "en");
+            copy.Senses[0].Gloss["en"] = text;
+            return copy;
+        }
+        var entry = await Api.GetEntry(Entry1Id);
+        ArgumentNullException.ThrowIfNull(entry);
+        await Api.UpdateEntry(entry, WithTexts(entry, now));
+
+        var updated = await Api.UpdateEntry(WithTexts(entry, shown), WithTexts(entry, typed));
+
+        updated.CitationForm["en"].Should().Be(typed ?? "");
+        updated.Senses[0].Gloss["en"].Should().Be(typed ?? "");
+        (updated.Note.TryGetValue("en", out var note) ? note.GetPlainText() : null).Should().Be(typed);
+    }
+
     /// <summary>
     /// Tests that a deleted entry can be recreated.
     /// This is necessary if Chorus recreates an entry due to a merge conflict.
