@@ -261,6 +261,44 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task OnlySensesNewInCrdtGetEmptyGrammaticalInfo()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        ILexSense LexSense(Guid id) => fwdataApi.Cache.ServiceLocator.GetInstance<ILexSenseRepository>().GetObject(id);
+        var oldSense = _testEntry.Senses[0];
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor,
+            () => LexSense(oldSense.Id).MorphoSyntaxAnalysisRA = null);
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await crdtApi.UpdateSense(_testEntry.Id, oldSense.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "changed"));
+        var added = await crdtApi.CreateSense(_testEntry.Id, new Sense { Gloss = { { "en", "added" } } });
+        var suffix = await crdtApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "ish" } },
+            MorphType = MorphTypeKind.Suffix,
+            Senses = [new Sense { Gloss = { { "en", "a bit" } } }, new Sense { Gloss = { { "en", "moved" } } }]
+        });
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        LexSense(oldSense.Id).MorphoSyntaxAnalysisRA.Should().BeNull();
+        LexSense(added.Id).MorphoSyntaxAnalysisRA.Should().BeAssignableTo<IMoStemMsa>().Which.PartOfSpeechRA.Should().BeNull();
+        LexSense(suffix.Senses[0].Id).MorphoSyntaxAnalysisRA.Should().BeAssignableTo<IMoUnclassifiedAffixMsa>().Which.PartOfSpeechRA.Should().BeNull();
+
+        projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+
+        await crdtApi.MoveSense(_testEntry.Id, suffix.Senses[1].Id, new BetweenPosition(added.Id, null), MoveKind.Reparent);
+        await crdtApi.DeleteEntry(suffix.Id);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        LexSense(suffix.Senses[1].Id).MorphoSyntaxAnalysisRA.Owner.Guid.Should().Be(_testEntry.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task MovingASenseAndAnExampleSentenceInEachProjectSyncsAcrossBoth()
     {
         var crdtApi = _fixture.CrdtApi;
