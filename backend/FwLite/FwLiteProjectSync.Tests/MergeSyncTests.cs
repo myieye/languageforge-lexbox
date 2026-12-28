@@ -1,6 +1,11 @@
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LcmCrdt.Changes.Merging;
+using Microsoft.EntityFrameworkCore;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using LcmCrdt.Changes;
 using LexCore.Sync;
 using LexCore.Utils;
@@ -642,6 +647,38 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
     #region From FieldWorks
 
+    /// <summary>
+    /// Somebody merges two words in FieldWorks and goes on working before the next sync. The word's form in the other one still tells
+    /// that it was merged, so what only Lite knows of it goes along instead of being deleted with it.
+    /// </summary>
+    [Theory]
+    [InlineData("moves one of its meanings on", "B(b1:eb:ea b2) C(c1:ec a2)")]
+    [InlineData("edits the combined meaning", "B(b1:eb:ea b2 a2) C(c1:ec)")]
+    [InlineData("deletes one of its meanings", "B(b1:eb:ea b2) C(c1:ec)")]
+    public async Task MergedInFieldWorks_AndThenChanged_IsStillAMerge(string then, string expected)
+    {
+        await Sync();
+        await Comment("A", "tA");
+        await AddSense(Crdt, "A", Sense("a3", "ea3"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        switch (then)
+        {
+            case "moves one of its meanings on":
+                await FwData.MoveSense(Id("C"), Id("a2"), new BetweenPosition(null, null), MoveKind.Reparent);
+                break;
+            case "edits the combined meaning":
+                await Edit(FwData, "B", e => e.Senses[0].Gloss["en"] = "edited");
+                break;
+            case "deletes one of its meanings":
+                await FwData.DeleteSense(Id("B"), Id("a2"));
+                break;
+        }
+
+        (await SyncTwice()).Should().Be(expected.Replace("b2", "b2 a3:ea3").Replace("b2 a3:ea3 a2", "b2 a2 a3:ea3"));
+        (await MergedInto("A")).Should().Be("B");
+        (await SubjectOf("tA")).Should().Be("B");
+    }
+
     [Fact]
     public async Task MergedInFieldWorks_IsMergedInLite()
     {
@@ -978,6 +1015,30 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     #endregion
 
     #region On both sides
+
+    /// <summary>
+    /// Somebody deletes B in FieldWorks, and a server from before merging writes that to the CRDT. Then a merge of A into B arrives that was
+    /// made earlier, offline. The author of the delete didn't know that B has everything of A by then.
+    /// </summary>
+    [Fact]
+    public async Task DeletedInFieldWorks_ThroughAnOldServer_AfterAMergeThatArrivesLater()
+    {
+        await Sync();
+        await Task.Delay(100);
+        await FwData.DeleteEntry(Id("B"));
+        await Sync();
+        await using var db = await Fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var delete = (await db.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == Id("B")).ToArrayAsync()).Single(c => c.Change is DeleteChange<Entry>);
+        var deleteTime = (await db.Set<Commit>().SingleAsync(c => c.Id == delete.CommitId)).HybridDateTime.DateTime;
+        await db.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == delete.CommitId)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.MergeModelVersion - 1));
+        var dataModel = Fixture.Services.GetRequiredService<DataModel>();
+        await ((ISyncable)dataModel).AddRangeFromSync([LcmCrdt.Tests.Utils.SyncedCommit.Create(deleteTime.AddMilliseconds(-20), new MergeChange<Entry>(Id("A"), Id("B")))]);
+        await dataModel.RegenerateSnapshots();
+        (await Show(Crdt)).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
+    }
 
     [Theory]
     [InlineData(false)]
@@ -1503,7 +1564,10 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await NoteOf(this, "N")).Should().Be("uno");
     }
 
-    /// <summary>Then that doesn't look like a merge. The meaning that comes back for Lite's merge must not have the example and picture that FieldWorks moved</summary>
+    /// <summary>
+    /// Then only the allomorph tells that FieldWorks merged the words, not the texts of the meanings. The meaning that comes back for Lite's merge
+    /// must not have the example and picture that FieldWorks moved. B stays, so its own meanings come first
+    /// </summary>
     [Fact]
     public async Task MergedTheOtherWayRound_AfterEditingTheTexts()
     {
@@ -1515,7 +1579,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         foreach (var name in new[] { "A", "B" }) await Edit(FwData, name, e => e.Senses[0].Definition["en"] = NoteText("new " + name));
         MergeInFieldWorks("B", "A", ("b1", "a1"));
 
-        (await SyncTwice()).Should().Be("B(b1:ea:eb+p a2 b2) C(c1:ec)");
+        (await SyncTwice()).Should().Be("B(b1:ea:eb+p b2 a2) C(c1:ec)");
         (await Entry(FwData, "B")).Senses[0].Definition["en"].GetPlainText().Should().ContainAll("new A", "new B");
     }
 

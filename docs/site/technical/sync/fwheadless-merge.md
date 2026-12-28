@@ -93,7 +93,9 @@ FieldWorks, comments and new senses in FieldWorks Lite.
 
 - From FieldWorks Lite, step 2 starts with FieldWorks's own merge. The values that were chosen in FieldWorks Lite are written after it.
 - FieldWorks keeps no record of a merge. An entry that is gone counts as merged when all of its senses that still exist are
-  in one other entry, and a sense when its examples and pictures are in one other sense.
+  in one other entry that has its whole headword as a form, and a sense when its examples and pictures are in one other sense.
+  When the headword is an allomorph of an entry with another headword, which only a merge does, the entry counts as merged into
+  that one also if somebody moved, edited or deleted some of its senses before the sync.
 - When both merged the same two in opposite directions, the entry that FieldWorks Lite kept stays.
 - When FieldWorks deleted an entry or sense that something was merged into in FieldWorks Lite, it is kept and created again in FieldWorks.
 - When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes

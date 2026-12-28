@@ -11,7 +11,10 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
     /// <summary>
     /// What somebody merged in FieldWorks, which keeps no record of it. Moving senses away and deleting the entry looks much the same,
     /// and then the other entry must not get the texts and links that the CRDT added to the deleted one. So this only takes it for a merge if everything
-    /// that a merge keeps is there: all senses, the headword as a form of the other entry, and the texts. An overlooked merge syncs as moves and a delete.
+    /// that a merge keeps is there: all senses, the headword as a form of the other entry, and the texts. Unless the headword is an allomorph there now,
+    /// beside another headword: only a merge does that, so it is one also when somebody moved, edited or deleted some of the rest before the sync.
+    /// An overlooked merge syncs as moves and a delete, which deletes what only the CRDT knows of the entry: comments, and what was added since the last sync.
+    /// Two senses only count as combined if the texts are there too: an example that was moved before its sense was deleted looks the same otherwise.
     /// </summary>
     /// <param name="formsOf">the headword and allomorphs of an entry in FieldWorks</param>
     public static MergedEntries Find(Entry[] before, Entry[] after, Func<Guid, MultiString[]> formsOf)
@@ -20,9 +23,10 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
         var entriesAfter = after.ToDictionary(e => e.Id);
         Dictionary<Guid, Guid> entries = [], senses = [];
         var goneSenses = before.SelectMany(e => e.Senses).Where(s => !sensesAfter.ContainsKey(s.Id)).ToArray();
+        Dictionary<Guid, Guid> senseOf = [];
         if (goneSenses.Length > 0)
         {
-            var senseOf = after.SelectMany(e => e.Senses)
+            senseOf = after.SelectMany(e => e.Senses)
                 .SelectMany(s => PartsOf(s).Select(id => (Id: id, SenseId: s.Id)))
                 .DistinctBy(p => p.Id)
                 .ToDictionary(p => p.Id, p => p.SenseId);
@@ -35,12 +39,22 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
         foreach (var entry in before.Where(e => !entriesAfter.ContainsKey(e.Id)))
         {
             var kept = entry.Senses.Select(s => senses.GetValueOrDefault(s.Id, s.Id)).Where(sensesAfter.ContainsKey);
-            if (TheOnly(kept.Select(id => sensesAfter[id].Entry.Id)) is not { } intoId) continue;
-            var into = entriesAfter[intoId];
-            var hasAllSenses = entry.Senses.All(s => sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));
-            if (hasAllSenses && HasFormOf(entry, intoId)
-                && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning))
-                entries[entry.Id] = intoId;
+            if (TheOnly(kept.Select(id => sensesAfter[id].Entry.Id)) is { } intoId)
+            {
+                var into = entriesAfter[intoId];
+                var hasAllSenses = entry.Senses.All(s => sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));
+                if (hasAllSenses && HasFormOf(entry, intoId)
+                    && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning))
+                {
+                    entries[entry.Id] = intoId;
+                    continue;
+                }
+            }
+            // Where its senses are, or what they became part of, or what was in them
+            var holders = entry.Senses.Select(s => senses.GetValueOrDefault(s.Id, s.Id))
+                .Concat(entry.Senses.Where(s => !sensesAfter.ContainsKey(s.Id)).SelectMany(PartsOf).Select(id => senseOf.GetValueOrDefault(id)))
+                .Where(sensesAfter.ContainsKey).Select(id => sensesAfter[id].Entry.Id);
+            if (TheOnly(holders.Where(id => HasAllomorphOf(entry, id))) is { } holderId) entries[entry.Id] = holderId;
         }
         return new(entries, senses);
 
@@ -52,6 +66,9 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
             && MergedTexts.HasAll(into.Gloss, sense.Gloss) && MergedTexts.HasAll(into.Definition, sense.Definition);
         // It becomes an allomorph, or fills up the headword when the two don't differ in the first writing system
         bool HasFormOf(Entry entry, Guid intoId) => formsOf(intoId).Any(form => MergedTexts.IsFormWith(form, entry.LexemeForm));
+        // Homographs have no such sign: the headword of the one that stays is the same already
+        bool HasAllomorphOf(Entry entry, Guid intoId) =>
+            !MergedTexts.IsFormWith(entriesAfter[intoId].LexemeForm, entry.LexemeForm) && HasFormOf(entry, intoId);
     }
 
     /// <summary>
