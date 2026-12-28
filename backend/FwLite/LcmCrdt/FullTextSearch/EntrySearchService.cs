@@ -234,6 +234,10 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         await UpdateEntrySearchTable(entries, [], [], dbContext);
     }
 
+    // Several rows per statement is no faster and damages text: linq2db stores one with a null character as "0",
+    // and with UseParameters it cuts text off at 255 characters.
+    private static readonly BulkCopyOptions CopyOptions = new() { BulkCopyType = BulkCopyType.RowByRow };
+
     public static async Task UpdateEntrySearchTable(IEnumerable<Entry> entries,
         IEnumerable<Guid> removed,
         IEnumerable<WritingSystem> newWritingSystems,
@@ -260,7 +264,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         if (outdated.Length == 0) return;
         await EntityFrameworkQueryableExtensions.ExecuteDeleteAsync(
             dbContext.Set<EntrySearchRecord>().Where(r => EF.Parameter(outdated).Contains(r.Id)));
-        await entrySearchRecordsTable.BulkCopyAsync(searchRecords);
+        await entrySearchRecordsTable.BulkCopyAsync(CopyOptions, searchRecords);
     }
 
     public Task RegenerateEntrySearchTable()
@@ -279,7 +283,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         await entrySearchRecordsTable
             // not tracked, or an entry this context already knows comes back with its old text
-            .BulkCopyAsync(dbContext.Entries
+            .BulkCopyAsync(CopyOptions, dbContext.Entries
                 .LoadWith(e => e.Senses)
                 .AsQueryable()
                 .Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup))

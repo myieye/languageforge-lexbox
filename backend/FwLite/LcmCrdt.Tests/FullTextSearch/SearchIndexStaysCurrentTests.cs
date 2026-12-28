@@ -170,6 +170,21 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
     }
 
     [Fact]
+    public async Task UnusualTextIsIndexedAsItIs()
+    {
+        string[] texts = ["it's", "\"quoted\"", "two\nlines", "back\\slash", "{0} @p0 :x $y ?", "\U0001F600", "null\0character", new string('x', 100_000)];
+        Entry[] entries = [.. texts.Select(t => new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = t } })];
+
+        await _first.DataModel.AddChanges(Guid.NewGuid(), entries.Select(e => new CreateEntryChange(e)));
+        (await LexemeForms()).Should().BeEquivalentTo(texts);
+
+        await EntrySearchService.RegenerateEntrySearchTable(_first.DbContext);
+        (await LexemeForms()).Should().BeEquivalentTo(texts);
+
+        Task<string[]> LexemeForms() => _first.DbContext.Set<EntrySearchRecord>().Select(r => r.LexemeForm).ToArrayAsync();
+    }
+
+    [Fact]
     public async Task AWritingSystemThatIsAddedLaterMakesItsTextSearchable()
     {
         // one word per field, so that each field has to be found by itself
