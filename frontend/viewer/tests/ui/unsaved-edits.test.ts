@@ -560,7 +560,8 @@ test.describe('A deletion elsewhere', () => {
       };
     });
     await page.getByRole('button', {name: 'Restore'}).click();
-    await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
+    await expect.poll(() => projectPage.api.getEntry(entryId)).toBeTruthy();
+    await page.waitForTimeout(600); // the demo takes 300 ms to load
     return async () => {
       await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
       await page.waitForTimeout(500);
@@ -569,8 +570,13 @@ test.describe('A deletion elsewhere', () => {
 
   test('a late answer to a restore does not bring back an older text, which would then be typed on', async ({page}) => {
     const answer = await restoreWithLateAnswer(page);
-    await projectPage.entryView.editGloss('typed', 0, 'Eng');
-    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed');
+    // Not all of its text may be back yet
+    await expect(await projectPage.entryView.getGlossInput(0, 'Eng')).toHaveAttribute('readonly');
+    const entry = await projectPage.api.getEntry(entryId) as IEntry;
+    await page.evaluate((entry) => {
+      const [sense, ...senses] = entry.senses;
+      return window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry(entry, {...entry, senses: [{...sense, gloss: {...sense.gloss, en: 'typed'}}, ...senses]});
+    }, entry);
     await answer();
 
     const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
