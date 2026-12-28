@@ -56,14 +56,17 @@ public static class MorphoSyntaxExtensions
     {
         var entry = sense.Entry;
         var services = entry.Cache.ServiceLocator;
-        sense.MorphoSyntaxAnalysisRA = values.MsaType switch
+        IMoMorphSynAnalysis created = values.MsaType switch
         {
             MsaType.kRoot or MsaType.kStem => services.GetInstance<IMoStemMsaFactory>().Create(entry, values),
             MsaType.kInfl => services.GetInstance<IMoInflAffMsaFactory>().Create(entry, values),
             MsaType.kDeriv => services.GetInstance<IMoDerivAffMsaFactory>().Create(entry, values),
             _ => services.GetInstance<IMoUnclassifiedAffixMsaFactory>().Create(entry, values),
         };
-        MergeIntoEqualMsa(sense);
+        var equalMsa = FindEqualMsa(created, entry);
+        // not once the sense uses it: liblcm would look through all text analyses of the project
+        if (equalMsa is not null) created.Delete();
+        sense.MorphoSyntaxAnalysisRA = equalMsa ?? created;
     }
 
     /// <summary>
@@ -253,9 +256,7 @@ public static class MorphoSyntaxExtensions
     {
         var msa = sense.MorphoSyntaxAnalysisRA;
         if (!CanBeMerged(msa)) return;
-        var equalMsa = sense.Entry.MorphoSyntaxAnalysesOC
-            .FirstOrDefault(other => other != msa && CanBeMerged(other) && HasEqualGrammaticalInfo(msa, other));
-        if (equalMsa is null) return;
+        if (FindEqualMsa(msa, sense.Entry) is not { } equalMsa) return;
 
         // The setter only moves the text analyses of this sense. The rest goes first, because liblcm deletes the MSA once no sense uses it.
         if (!msa.ReferringObjects.OfType<ILexSense>().Any(user => user != sense))
@@ -264,6 +265,9 @@ public static class MorphoSyntaxExtensions
         }
         sense.MorphoSyntaxAnalysisRA = equalMsa;
     }
+
+    private static IMoMorphSynAnalysis? FindEqualMsa(IMoMorphSynAnalysis msa, ILexEntry entry) => entry.MorphoSyntaxAnalysesOC
+        .FirstOrDefault(other => other != msa && CanBeMerged(other) && HasEqualGrammaticalInfo(msa, other));
 
     /// <summary>Ad hoc rules name specific MSAs, so merging one of those would change what the rule applies to</summary>
     private static bool CanBeMerged(IMoMorphSynAnalysis msa) =>
