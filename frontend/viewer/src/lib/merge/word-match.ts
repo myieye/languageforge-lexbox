@@ -109,8 +109,9 @@ function longWords(gloss: string): string[] {
 
 /** One contains the other with up to three letters more, or a single letter differs */
 export function isSimilarForm(a: string, b: string): boolean {
-  if (Math.min(a.length, b.length) < 2) return false;
-  return isSimilarWord(a, b) || isOneLetterApart([...a], [...b]);
+  const [own, others] = [[...a], [...b]];
+  if (Math.min(own.length, others.length) < 2) return false;
+  return isSimilarWord(a, b) || isOneLetterApart(own, others);
 }
 
 /** Below this, a single letter makes too much of the word */

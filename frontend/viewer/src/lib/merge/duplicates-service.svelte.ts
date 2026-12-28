@@ -77,8 +77,13 @@ export class DuplicatesService {
   });
 
   async decide(set: DuplicateSet, status: DuplicateStatus): Promise<void> {
-    await this.decisions.remove(this.decisions.items.filter(decision => isAbout(decision, set)));
-    if (status !== 'check') await this.decisions.add(toDecision(set, status));
+    const old = this.decisions.items.filter(decision => isAbout(decision, set));
+    // When a set falls apart, one decision is about all of its parts, and the others keep theirs
+    const others = this.sets?.filter(other => other.key !== set.key && old.some(decision => isAbout(decision, other))) ?? [];
+    const wanted = [[set, status] as const, ...others.map(other => [other, this.statusOf(other)] as const)]
+      .flatMap(([about, status]) => status === 'check' ? [] : [toDecision(about, status)]);
+    for (const decision of wanted) await this.decisions.add(decision);
+    await this.decisions.remove(old.filter(decision => !wanted.includes(decision)));
   }
 
   /** Call when the page opens. Reads only what is new since the last time. */

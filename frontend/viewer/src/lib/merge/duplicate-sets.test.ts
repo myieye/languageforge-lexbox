@@ -170,13 +170,16 @@ describe('similar forms', () => {
     ['talimo', 'tolima', false], ['talimo', 'taliminiu', false], ['tali', 'talimosu', false],
     // Too short for one letter to say much
     ['bal', 'bol', false], ['a', 'an', false], ['ba', 'bat', true],
+    // Letters that count as two in a string
+    ['𞤢', '𞤢𞤣', false], ['𞤢𞤣𞤢𞤣', '𞤢𞤣𞤢𞤣𞤢𞤣𞤢', true], ['𞤢𞤣𞤢𞤣', '𞤢𞤣𞤢𞤣𞤢𞤣𞤢𞤣', false],
   ])('%s and %s: %s', (a, b, similar) => {
     expect(isSimilarForm(a, b)).toBe(similar);
     expect(isSimilarForm(b, a)).toBe(similar);
   });
 
   it('always share a key', () => {
-    const forms = randomWords(400).map(({lexemeForm}) => lexemeForm.v).filter(form => form);
+    const latin = randomWords(400).map(({lexemeForm}) => lexemeForm.v).filter(form => form);
+    const forms = [...latin, ...latin.slice(0, 200).map(form => form.replaceAll('b', '𞤣').replaceAll('a', '𞤢'))];
     let pairs = 0;
     for (const a of forms) {
       for (const b of forms) {

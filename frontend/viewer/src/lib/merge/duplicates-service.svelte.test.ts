@@ -155,13 +155,31 @@ describe('the list of possible duplicates', () => {
     expect(broughtBack || has('7')).toBe(false);
   });
 
-  it('keeps one decision about a set, the last one', async () => {
+  function storedDecisions() {
     const values = new Map<string, string>();
-    const decisions = new StoredList('decisions', {
+    return new StoredList('decisions', {
       get: key => Promise.resolve(values.get(key)),
       set: (key, value) => Promise.resolve(void values.set(key, value)),
       remove: key => Promise.resolve(void values.delete(key)),
     });
+  }
+
+  it('keeps a decision for one half of a set that fell apart when the other half gets another one', async () => {
+    const river = (id: string, form: string) => ({...word(id, form), senses: [{gloss: {en: 'river'}}]}) as IEntryOutline;
+    const {service, sets, stored} = setup([river('1', 'talimo'), river('2', 'talimu'), river('3', 'talibu'), river('4', 'tasibu'), river('5', 'rasibu')], storedDecisions());
+    await service.open();
+    expect(sets()).toEqual(['1,2,3,4,5']);
+    await service.decide(service.sets![0], 'different');
+    stored.delete('3');
+    service.entriesChanged(['3']);
+    await expect.poll(sets).toEqual(['1,2', '4,5']);
+    const [one, other] = service.sets!;
+    await service.decide(one, 'check');
+    expect([one, other].map(set => service.statusOf(set))).toEqual(['check', 'different']);
+  });
+
+  it('keeps one decision about a set, the last one', async () => {
+    const decisions = storedDecisions();
     const {service} = setup([word('1', 'a'), word('2', 'a'), word('3', 'b'), word('4', 'b')], decisions);
     await service.open();
     const [set, other] = service.sets!;

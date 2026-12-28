@@ -142,7 +142,7 @@ export function similarityKeys(form: string): string[] {
   const letters = [...form];
   const keys: string[] = [];
   for (let front = 0; front <= 3; front++) {
-    for (let back = 0; front + back <= 3; back++) keys.push(form.slice(front, form.length - back));
+    for (let back = 0; front + back <= 3; back++) keys.push(letters.slice(front, letters.length - back).join(''));
   }
   if (letters.length >= MIN_LENGTH_FOR_ONE_LETTER) letters.forEach((_, i) => keys.push([...letters.slice(0, i), ...letters.slice(i + 1)].join('')));
   return keys.filter(key => key.length > 1);
