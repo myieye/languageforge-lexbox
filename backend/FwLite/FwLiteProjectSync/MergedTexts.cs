@@ -92,7 +92,9 @@ internal static class MergedTexts
         {
             if (IndexOfPart(rest, source) is >= 0 and var index) rest = string.Join(Separator, Parts(rest.Remove(index, source.Length)));
         }
-        return [.. Parts(rest).Where(part => !IsJoinedPart(text, part) && !(HasWords(text, part) && mergedThere.Any(source => IsJoinedPart(source, part))))];
+        string[] missing = [.. Parts(rest).Where(part => !IsJoinedPart(text, part) && !(HasWords(text, part) && mergedThere.Any(source => IsJoinedPart(source, part))))];
+        // As a whole where possible, with its own formatting and line breaks
+        return missing.SequenceEqual(Parts(current)) ? [current] : missing;
     }
 
     private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, MultiString edited, bool isMergedToo, bool hasJoinedText, bool onlyRecordings = false)
