@@ -26,6 +26,17 @@ public class HomographNumberTests : HomographNumberTestsBase
     }
 
     [Fact]
+    public async Task BulkCreateEntries_KeepsTheNumbersOfFieldWorks_AlsoWrongOnes()
+    {
+        int[] numbers = [0, 0, 5, 5];
+        Entry[] entries = [.. numbers.Select(n => new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "imported" } }, HomographNumber = n })];
+
+        await Api.BulkCreateEntries(entries.ToAsyncEnumerable());
+
+        foreach (var entry in entries) (await Api.GetEntry(entry.Id))!.HomographNumber.Should().Be(entry.HomographNumber);
+    }
+
+    [Fact]
     public async Task UpdateEntry_RespectsExplicitHomographNumber()
     {
         var before = await Api.CreateEntry(new() { LexemeForm = { { "en", "u" } }, HomographNumber = 1 });

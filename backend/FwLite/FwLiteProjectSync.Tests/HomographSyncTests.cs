@@ -110,6 +110,43 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(d.Id) }.Should().Equal(2, 1, 3);
     }
 
+    /// <summary>FieldWorks gets them in another order, and liblcm would number them in that one</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Integration")]
+    public async Task WordsRenamedInLite_KeepTheOrderOfTheRenames(bool reverse)
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+        List<Guid> others = [];
+        foreach (var form in new[] { "sprint", "walk", "jog" }) others.Add((await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", form } } })).Id);
+        await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
+        snapshot = await fixture.RegenerateAndGetSnapshot();
+        if (reverse) others.Reverse();
+        foreach (var id in others) await EditInCrdt(id, entry => entry.LexemeForm["en"] = "run");
+
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), [a.Id, b.Id, c.Id, .. others]);
+        new[] { await NumberInCrdt(others[0]), await NumberInCrdt(others[1]), await NumberInCrdt(others[2]) }.Should().Equal(4, 5, 6);
+    }
+
+    /// <summary>The number that it has in FieldWorks belongs to its headword there</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AWordRenamedInLite_DoesNotPushItselfBeforeOthers_WhenFieldWorksGaveItANumber()
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+        var d = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", "walk" } } });
+        var e = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", "walk" } } });
+        await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
+        snapshot = await fixture.RegenerateAndGetSnapshot();
+        SetNumbersInFwData((d.Id, 2), (e.Id, 1));
+        await EditInCrdt(e.Id, entry => entry.LexemeForm["en"] = "run");
+
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), a.Id, b.Id, c.Id, d.Id, e.Id);
+        new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id), await NumberInCrdt(d.Id), await NumberInCrdt(e.Id) }
+            .Should().Equal(1, 2, 3, 0, 4);
+    }
+
     /// <summary>
     /// A word deleted with an app from before leaves the others as they were, also after the upgrade. The next sync corrects this group,
     /// because FieldWorks doesn't accept such numbers
