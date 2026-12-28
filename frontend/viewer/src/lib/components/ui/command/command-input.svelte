@@ -1,6 +1,7 @@
 <script lang="ts">
   import {cn} from '$lib/utils.js';
   import {Command as CommandPrimitive} from 'bits-ui';
+  import {focusOnMount} from '$lib/utils/open-focus';
   import {Icon} from '../icon';
 
   let {
@@ -8,8 +9,10 @@
     class: className,
     value = $bindable(''),
     children,
+    autofocus,
     ...restProps
   }: CommandPrimitive.InputProps = $props();
+  focusOnMount(() => ref, () => autofocus);
 </script>
 
 <div class="flex items-center gap-2 border-b px-2" data-slot="command-input-wrapper">

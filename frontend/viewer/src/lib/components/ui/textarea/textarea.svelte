@@ -8,10 +8,11 @@
     value = $bindable(),
     class: className,
     'data-slot': dataSlot = 'textarea',
+    autofocus,
     ...restProps
   }: WithoutChildren<WithElementRef<HTMLTextareaAttributes>> = $props();
   onMount(() => {
-    if (restProps.autofocus) {
+    if (autofocus) {
       ref?.focus();
     }
   });

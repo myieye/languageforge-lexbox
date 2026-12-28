@@ -34,3 +34,26 @@ test('a dialog that opens focuses its first field, also when frames are slow', a
   await page.getByRole('button', {name: /^new( word)?$/i}).first().click();
   await expect(field(page, 'lexemeForm')).toBeFocused();
 });
+
+// Safari itself focuses a field with the autofocus attribute in the next frame, whatever has the focus by then
+test('the browser leaves the focus in the field that was chosen right after the dialog opened', async ({page}) => {
+  await page.evaluate(async () => {
+    const button = [...document.querySelectorAll('button')].find((b) => /^new( word)?$/i.test(b.textContent.trim()));
+    if (!button) throw new Error('no button for a new word');
+    const gloss = new Promise<HTMLElement>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const input = document.querySelector<HTMLElement>('[role="dialog"] [data-field-id="gloss"] input');
+        if (!input) return;
+        observer.disconnect();
+        resolve(input);
+      });
+      observer.observe(document.body, {childList: true, subtree: true});
+    });
+    button.click();
+    (await gloss).focus();
+    document.addEventListener('focusin', () => document.documentElement.toggleAttribute('data-focus-moved', true), {once: true});
+  });
+  await page.waitForTimeout(500);
+  await expect(field(page, 'gloss')).toBeFocused();
+  await expect(page.locator('html[data-focus-moved]')).toHaveCount(0);
+});
