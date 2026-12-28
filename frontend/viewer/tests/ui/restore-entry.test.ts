@@ -110,16 +110,8 @@ test('only what was saved by restoring the entry is no longer reported as not sa
   await expect(notSaved(page)).toContainText('lost-gloss');
 });
 
-test('nothing can be typed until the text that was typed before the deletion is back too', async ({page}) => {
-  const projectPage = new DemoProjectPage(page);
-  await projectPage.goto();
-  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
-  await projectPage.selectEntryByFilter(headword);
-  const lexeme = await projectPage.entryView.getLexemeInput();
-  const saved = await projectPage.api.getEntryLexeme(entryId);
-  await lexeme.fill('typed-unsaved');
-  await deleteWithHistory(page, entryId);
-  // The entry is back, and says so, long before the answer comes
+/** The entry is back, and says so, long before the answer comes */
+async function answerRestoreLate(page: Page) {
   await page.evaluate(() => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const createEntry = api.createEntry.bind(api);
@@ -129,6 +121,26 @@ test('nothing can be typed until the text that was typed before the deletion is 
       return entry;
     };
   });
+}
+
+/** Within the app: a reload would start a new demo project */
+async function openEntry(page: Page, id: string) {
+  await page.evaluate((id) => {
+    history.pushState({}, '', `/testing/project-view/browse?entryId=${id}&entryOpen=true`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, id);
+}
+
+test('nothing can be typed until the text that was typed before the deletion is back too', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+  await projectPage.selectEntryByFilter(headword);
+  const lexeme = await projectPage.entryView.getLexemeInput();
+  const saved = await projectPage.api.getEntryLexeme(entryId);
+  await lexeme.fill('typed-unsaved');
+  await deleteWithHistory(page, entryId);
+  await answerRestoreLate(page);
   await page.getByRole('button', {name: 'Restore'}).click();
   await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe(saved);
   await page.waitForTimeout(600); // the demo takes 300 ms to load
@@ -139,6 +151,31 @@ test('nothing can be typed until the text that was typed before the deletion is 
   await expect(lexeme).not.toHaveAttribute('readonly');
   await expect(lexeme).toHaveValue('typed-unsaved');
   expect(await projectPage.api.getEntryLexeme(entryId)).toBe('typed-unsaved');
+});
+
+test('nothing can be typed until then either after leaving the entry and coming back', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+  const {id: otherId} = await projectPage.api.createEntryWithForms({seh: 'qother'});
+  await projectPage.selectEntryByFilter(headword);
+  const lexeme = await projectPage.entryView.getLexemeInput();
+  await lexeme.fill('typed-unsaved');
+  await deleteWithHistory(page, entryId);
+  await answerRestoreLate(page);
+  await page.getByRole('button', {name: 'Restore'}).click();
+  await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBeTruthy();
+
+  await openEntry(page, otherId);
+  await expect(lexeme).toHaveValue('qother');
+  await expect(lexeme).not.toHaveAttribute('readonly');
+  await openEntry(page, entryId);
+  await expect(lexeme).not.toHaveValue('qother');
+  await expect(lexeme).toHaveAttribute('readonly');
+
+  await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+  await expect(lexeme).not.toHaveAttribute('readonly');
+  await expect(lexeme).toHaveValue('typed-unsaved');
 });
 
 test('an entry that was deleted before it is opened can be restored', async ({page}) => {

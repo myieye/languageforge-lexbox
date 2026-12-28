@@ -3,6 +3,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
+  import {SvelteSet} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -197,11 +198,11 @@
   let lastLoadBeforeDeletion = 0;
   async function refresh() {
     const id = entryId;
-    if (id === bringingBack) return; // refreshes afterwards
+    if (bringingBack.has(id)) return; // refreshes afterwards
     const thisLoad = ++lastLoad;
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
-    if (id !== entryId || id === bringingBack || thisLoad !== lastLoad) return;
+    if (id !== entryId || bringingBack.has(id) || thisLoad !== lastLoad) return;
     if (!refreshed && entry?.id === id) deleted = true; // merged elsewhere, which can arrive as an edit
     const isOutdated = thisLoad <= lastLoadBeforeDeletion;
     if (isOutdated && unsent.length) return; // setEntry forgets them
@@ -252,18 +253,18 @@
     });
   });
 
-  /** The entry is back before all of its text is. Shown then, it could be typed in, and that text would be replaced. */
-  let bringingBack: string | undefined;
+  /** The entry is back before all of its text is. Typed in then, that text would be replaced. */
+  const bringingBack = new SvelteSet<string>();
   async function bringBack(bring: (id: string, onScreen: IEntry | undefined) => Promise<void>) {
     const id = entryId;
-    bringingBack = id;
+    bringingBack.add(id);
     try {
       await unlessConnectionLost(() => bring(id, entry && $state.snapshot(entry)));
     } catch (error) {
       if (error instanceof ConnectionLostError) return; // the app shows that, and refreshes afterwards
       throw error;
     } finally {
-      bringingBack = undefined;
+      bringingBack.delete(id);
     }
     if (id !== entryId) return;
     unsent = []; // they were brought back too
@@ -476,7 +477,7 @@
                 bind:this={editor}
                 bind:ref={editorRef}
                 bind:entry
-                readonly={!features.write || deleted}
+                readonly={!features.write || deleted || bringingBack.has(entry.id)}
                 {senseIdToShow}
                 onsenseshown={onSenseShown}
                 onchange={(changed) => save(changed.entry)}
