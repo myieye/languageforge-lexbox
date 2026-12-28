@@ -1,4 +1,5 @@
 <script lang="ts" generics="T">
+  import type {Snippet} from 'svelte';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import { Icon } from '$lib/components/ui/icon';
   import {t} from 'svelte-i18n-lingui';
@@ -13,12 +14,14 @@
   const viewService = useViewService();
   const multiWindowService = useMultiWindowService();
 
-  interface Props extends Omit<ItemListProps<T>, 'getDisplayName'> {
+  interface Props extends Omit<ItemListProps<T>, 'getDisplayName' | 'menuItems'> {
     getEntryId: (item: T) => string;
     getHeadword: (item: T) => string | undefined;
+    /** More menu items, after the ones that open the entry */
+    extraMenuItems?: Snippet<[T]>;
   }
 
-  let { items = $bindable(), getEntryId, getHeadword, ...rest }: Props = $props();
+  let { items = $bindable(), getEntryId, getHeadword, extraMenuItems, ...rest }: Props = $props();
 </script>
 
 <ItemList
@@ -41,5 +44,6 @@
         {$t`Open in new Window`}
       </DropdownMenu.Item>
     {/if}
+    {@render extraMenuItems?.(entry)}
   {/snippet}
 </ItemList>
