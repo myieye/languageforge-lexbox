@@ -7,7 +7,7 @@ type WifiSyncMethods = Pick<ISyncServiceJsInvokable,
   'getHostingOptions' | 'getHosting' | 'startHosting' | 'stopHosting' | 'approveJoiner' | 'declineJoiner' | 'setAutoApprove'
   | 'findNearbyHosts' | 'joinHost' | 'getJoinSession' | 'syncWithHostNow' | 'leaveHost'>;
 
-const notJoined: IJoinSessionView = {state: JoinSessionState.NotJoined};
+const notJoined: IJoinSessionView = {state: JoinSessionState.NotJoined, mediaFailed: 0};
 
 /** Wi-Fi sync for fakes that don't exercise it: not hosting, not joined, nobody nearby. */
 export const idleWifiSync: WifiSyncMethods = {

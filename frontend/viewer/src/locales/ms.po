@@ -217,6 +217,10 @@ msgstr "{num, plural, other {# komit FieldWorks Classic baharu}}"
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, other {# komit FieldWorks Lite baharu}}"
 
+#: src/project/sync/wifi-sync-messages.ts
+msgid "{num, plural, one {# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.} other {# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.}}"
+msgstr ""
+
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# komen belum dibaca} other {# komen belum dibaca}}"
@@ -3856,6 +3860,10 @@ msgstr ""
 msgid "Rebuilding snapshots. This may take a long time. Do not close the app."
 msgstr ""
 
+#: src/project/sync/wifi-sync-messages.ts
+msgid "Receiving pictures and audio: {0} of {1}"
+msgstr ""
+
 #. Heading above the tiles of recently opened tasks in the Tasks list.
 #: src/project/tasks/TaskList.svelte
 msgid "Recent"
@@ -4297,6 +4305,10 @@ msgstr "Domain semantik"
 #: src/lib/about/FeedbackDialog.svelte
 msgid "Send us a message"
 msgstr "Hantar kami mesej"
+
+#: src/project/sync/wifi-sync-messages.ts
+msgid "Sending pictures and audio: {0} of {1}"
+msgstr ""
 
 #. Standalone noun (one meaning of a word), interpolated into a reorder activity-log line followed by the sense's gloss, e.g. "Apfel · Reordered sense apple".
 #: src/lib/activity/ChangeSummary.svelte

@@ -1,7 +1,8 @@
 import {HostingProblem} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/HostingProblem';
 import {JoinRejection} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/JoinRejection';
 import {LocalSyncProblem} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/LocalSyncProblem';
-import {gt} from 'svelte-i18n-lingui';
+import type {IMediaCopyProgress} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/IMediaCopyProgress';
+import {gPlural, gt} from 'svelte-i18n-lingui';
 
 export function joinRejectionMessage(rejection: JoinRejection | undefined): string {
   switch (rejection) {
@@ -31,6 +32,21 @@ export function localSyncProblemMessage(problem: LocalSyncProblem): string {
     case LocalSyncProblem.Failed:
       return gt`Couldn't sync with the other device. Your changes are safe.`;
   }
+}
+
+/** Counts the file being copied now, so a single one is "1 of 1". */
+export function mediaCopyMessage({sending, done, total}: IMediaCopyProgress): string {
+  const current = done + 1;
+  return sending
+    ? gt`Sending pictures and audio: ${current} of ${total}`
+    : gt`Receiving pictures and audio: ${current} of ${total}`;
+}
+
+export function mediaFailedMessage(count: number): string {
+  return gPlural(count, {
+    one: "# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.",
+    other: "# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.",
+  });
 }
 
 export function hostingProblemMessage(problem: HostingProblem): string {

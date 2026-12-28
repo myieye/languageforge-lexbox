@@ -5,6 +5,8 @@ import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/Fw
 import {DotnetService, SyncJobStatusEnum} from '$lib/dotnet-types';
 import type {IProjectSyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/IProjectSyncStatus';
 import {ProjectSyncStatusEnum} from '$lib/dotnet-types/generated-types/LexCore/Sync/ProjectSyncStatusEnum';
+import type {IJoinSessionView} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/IJoinSessionView';
+import {JoinSessionState} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/JoinSessionState';
 import {FolderSyncStatus} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/FolderSyncStatus';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
@@ -86,7 +88,7 @@ describe('SyncDialog', () => {
     expect([...document.querySelectorAll('button')].some(b => b.textContent?.includes('Sync your changes'))).toBe(false);
   }, 60_000); // first import transforms the dialog's dependencies
 
-  type SyncMethod = 'Other FieldWorks Lite users' | 'FieldWorks Classic (in Lexbox)' | 'USB Drive / Folder';
+  type SyncMethod = 'Other FieldWorks Lite users' | 'FieldWorks Classic (in Lexbox)' | 'USB Drive / Folder' | 'Nearby devices';
 
   function methodButtons(): string[] {
     return [...document.querySelectorAll('button')].map(b => b.textContent?.trim() ?? '').filter(text => /^(Other FieldWorks Lite users|FieldWorks Classic|USB Drive)/.test(text));
@@ -289,6 +291,29 @@ describe('SyncDialog', () => {
     // The method list shows the new folder too
     back();
     await vi.waitFor(() => expect(methodButtons()).toContainEqual(expect.stringContaining(String.raw`Sync with E:`)));
+  }, 60_000);
+
+  it('shows the pictures and audio on their way from a nearby device, and what failed', async () => {
+    const {fallbackPlatformFeaturesService, refreshPlatformFeatures} = await import('$lib/services/platform-features-service');
+    window.lexbox.ServiceProvider.setService(DotnetService.PlatformFeaturesService, {
+      ...fallbackPlatformFeaturesService,
+      supportsWifiSync: () => Promise.resolve(true),
+    });
+    refreshPlatformFeatures();
+    (await import('$lib/feature-flags/feature-flags.svelte')).featureFlags.channel = 'nearby-sync';
+    const joined = {state: JoinSessionState.Joined, hostAddress: '192.168.137.1:5139', projectName: 'Demo', lastSync: new Date().toISOString(), mediaFailed: 0};
+    let join: IJoinSessionView = {...joined, mediaFailed: 2, media: {sending: false, done: 2, total: 12}};
+    await openDialog({...fakeSyncService(), getJoinSession: () => Promise.resolve(join)});
+    await chooseMethod('Nearby devices');
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Receiving pictures and audio: 3 of 12'));
+    expect(document.body.textContent).not.toContain("couldn't be copied");
+
+    join = {...joined, media: {sending: true, done: 0, total: 1}};
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Sending pictures and audio: 1 of 1'), 5000);
+    join = {...joined, mediaFailed: 2};
+    await vi.waitFor(() => expect(document.body.textContent).toContain("2 pictures or audio files couldn't be copied"), 5000);
+    join = joined;
+    await vi.waitFor(() => expect(document.body.textContent).not.toMatch(/pictures|audio/), 5000);
   }, 60_000);
 
   it('hides folder sync outside the beta channel', async () => {
