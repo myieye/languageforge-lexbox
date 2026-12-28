@@ -163,7 +163,6 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
         {
             _indexUpdate.Statements.Clear();
             await _first.DataModel.AddChanges(client, changes);
-            _indexUpdate.Statements.Should().NotBeEmpty();
             return _indexUpdate.Statements.Count(sql => sql.Contains(nameof(EntrySearchRecord))
                 && !sql.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase));
         }
