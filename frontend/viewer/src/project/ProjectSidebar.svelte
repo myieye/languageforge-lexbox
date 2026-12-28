@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type View = 'dashboard' | 'browse' | 'tasks' | 'activity' | 'plugins' | 'media-manager';
+  export type View = 'dashboard' | 'browse' | 'tasks' | 'duplicates' | 'activity' | 'plugins' | 'media-manager';
 </script>
 
 <script lang="ts">
@@ -101,6 +101,9 @@
           {@render ViewButton('browse', 'i-mdi-book-alphabet', $t`Browse`, formatNumber(stats.current?.totalEntryCount))}
           {#if !projectContext.featuresLoaded || features.write}
             {@render ViewButton('tasks', 'i-mdi-checkbox-marked', $t`Tasks`)}
+          {/if}
+          {#if features.mergeEntries}
+            {@render ViewButton('duplicates', 'i-mdi-call-merge', $t`Possible duplicates`)}
           {/if}
 
           {#if features.history}
