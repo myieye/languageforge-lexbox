@@ -610,4 +610,48 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         entry!.ComplexFormTypes.Should().BeEmpty();
         entry.MorphType.Should().Be(MorphTypeKind.Root);
     }
+
+    [Fact]
+    public async Task RestoringADeletedComplexForm_GivesItBackAsItWas()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var complexForm = await CreateOldComplexForm();
+
+        await Api.DeleteEntry(complexForm.Id);
+        // what the viewer's restore does
+        await Api.CreateEntry(complexForm, CreateEntryOptions.AsIs);
+
+        await ShouldStillBeAnOldComplexForm(complexForm.Id);
+    }
+
+    [Fact]
+    public async Task RestoringTheOnlyComponent_LeavesTheComplexFormAsItWas()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var complexForm = await CreateOldComplexForm();
+        var component = (await Api.GetEntry(_componentEntryId))!;
+
+        await Api.DeleteEntry(component.Id);
+        await Api.CreateEntry(component, CreateEntryOptions.AsIs);
+
+        await ShouldStillBeAnOldComplexForm(complexForm.Id);
+    }
+
+    /// <summary>a root with a component and without a type, as older apps and FieldWorks projects have them</summary>
+    private async Task<Entry> CreateOldComplexForm()
+    {
+        var complexForm = await BaseApi.CreateEntry(new() { LexemeForm = { { "en", "old" } }, MorphType = MorphTypeKind.Root });
+        await BaseApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _componentEntry));
+        await ShouldStillBeAnOldComplexForm(complexForm.Id);
+        return (await Api.GetEntry(complexForm.Id))!;
+    }
+
+    private async Task ShouldStillBeAnOldComplexForm(Guid id)
+    {
+        var entry = await Api.GetEntry(id);
+        using var _ = new AssertionScope();
+        entry!.Components.Should().ContainSingle();
+        entry.ComplexFormTypes.Should().BeEmpty();
+        entry.MorphType.Should().Be(MorphTypeKind.Root);
+    }
 }

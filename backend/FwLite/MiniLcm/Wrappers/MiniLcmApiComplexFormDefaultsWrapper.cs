@@ -25,7 +25,8 @@ public partial class MiniLcmApiComplexFormDefaultsWrapper(IMiniLcmApi api) : IMi
 
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
-        if (options?.IncludeComplexFormsAndComponents == false) return await _api.CreateEntry(entry, options);
+        // Without AutoAddMainPublication the entry is wanted as it is given: restoring one must give back exactly what was deleted
+        if (options is { AutoAddMainPublication: false } or { IncludeComplexFormsAndComponents: false }) return await _api.CreateEntry(entry, options);
         if (entry.Components.Count > 0)
         {
             entry = entry.Copy();
