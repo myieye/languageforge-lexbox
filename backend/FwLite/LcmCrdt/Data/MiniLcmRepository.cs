@@ -78,7 +78,8 @@ public class MiniLcmRepository(
 
 
     public IQueryable<Entry> Entries => dbContext.Entries.ToLinqToDB();
-    public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents;
+    /// <summary>Without links to a sense of the complex form itself, which appear when the sense moves there: FieldWorks shows none either</summary>
+    public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents.Where(c => c.ComponentEntryId != c.ComplexFormEntryId);
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
@@ -125,7 +126,8 @@ public class MiniLcmRepository(
 
     public async Task<ComplexFormComponent?> FindComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        var components = ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId);
+        // Also a hidden one, or the sync can't delete it
+        var components = dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId);
         // A sense is enough to find the link: the caller can still have it under the entry the sense was in before
         return complexFormComponent.ComponentSenseId is { } senseId
             ? await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == senseId)
@@ -310,9 +312,9 @@ public class MiniLcmRepository(
             .LoadWith(s => s.ExampleSentences)
             .LoadWith(s => s.PartOfSpeech)
             .Where(s => ids.Contains(s.EntryId)))).ToLookup(s => s.EntryId);
-        var components = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
+        var components = (await AsyncExtensions.ToListAsync(ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComplexFormEntryId)))).ToLookup(c => c.ComplexFormEntryId);
-        var complexForms = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
+        var complexForms = (await AsyncExtensions.ToListAsync(ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComponentEntryId)))).ToLookup(c => c.ComponentEntryId);
         foreach (var entry in entries)
         {

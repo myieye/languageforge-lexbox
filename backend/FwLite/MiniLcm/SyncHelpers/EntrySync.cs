@@ -40,7 +40,7 @@ public static class EntrySync
         var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
         // A link follows its sense to another entry, in both apis. So it is still the same link, and nothing has to be synced
         var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
-        beforeEntries = [.. beforeEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutRepeatedLinks(e), senseOwners))];
+        beforeEntries = [.. beforeEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutLinksToOwnSenses(WithoutRepeatedLinks(e)), senseOwners))];
         afterEntries = [.. afterEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutRepeatedLinks(e), senseOwners))];
 
         // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
@@ -48,6 +48,12 @@ public static class EntrySync
         return changes + await DiffCollection.Diff(remainingEntries, afterEntries,
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
+
+        // Neither side shows a link from an entry to its own sense, but both keep it: a sense that moved there wasn't unlinked
+        Entry WithoutLinksToOwnSenses(Entry entry) =>
+            entry.Components.Any(IsOwnSense) ? entry with { Components = [.. entry.Components.Where(c => !IsOwnSense(c))] } : entry;
+
+        bool IsOwnSense(ComplexFormComponent c) => c.ComponentSenseId is { } senseId && senseOwners.GetValueOrDefault(senseId) == c.ComplexFormEntryId;
 
         Entry WithoutRepeatedLinks(Entry entry) =>
             entry.ComplexForms.Any(c => entryIds.Contains(c.ComplexFormEntryId))
