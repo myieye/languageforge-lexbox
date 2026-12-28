@@ -43,6 +43,9 @@ public class LocalSyncJoiner(
     /// <summary>Its sockets go over the local network (<see cref="ILocalNetworkAccess.Bind"/>), whatever the app's default network is.</summary>
     public const string HttpClientName = "local-sync";
 
+    /// <summary>The same, without a log line for each request.</summary>
+    public const string MediaHttpClientName = "local-sync-media";
+
     private static readonly JsonSerializerOptions ProtocolJson = new(JsonSerializerDefaults.Web);
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromMilliseconds(500);
 
@@ -171,7 +174,7 @@ public class LocalSyncJoiner(
     {
         // a host is a device nearby, but its address can be typed by hand; files must never go over the internet or mobile data
         if (!(await Dns.GetHostAddressesAsync(host.Host, cancellationToken)).All(LocalAddresses.IsLocal)) return 0;
-        using var client = CreateClient(host, approved.Token);
+        using var client = CreateClient(host, approved.Token, MediaHttpClientName);
         client.MaxResponseContentBufferSize = 16 * 1024 * 1024;
         var store = new HttpMediaStore(client, currentProjectService.ProjectData.Id, mediaService.ProjectResourceCachePath,
             MediaRequestTimeout, SpaceToKeepFree, cancellationToken);
@@ -255,9 +258,9 @@ public class LocalSyncJoiner(
         return source;
     }
 
-    private HttpClient CreateClient(Uri host, string? token)
+    private HttpClient CreateClient(Uri host, string? token, string name = HttpClientName)
     {
-        var client = httpClientFactory.CreateClient(HttpClientName);
+        var client = httpClientFactory.CreateClient(name);
         client.BaseAddress = host;
         if (token is not null) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;

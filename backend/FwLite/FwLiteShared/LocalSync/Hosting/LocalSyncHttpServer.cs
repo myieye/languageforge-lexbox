@@ -156,15 +156,22 @@ internal sealed class LocalSyncHttpServer : IDisposable
         {
             await ForHostedProject(ctx, handle);
         }
-        // only this file is refused: the joiner goes on with the next one
-        catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
-        {
-            _logger.LogInformation(e, "Refused a media file of a local sync joiner");
-            await SendStatus(ctx, HttpStatusCode.BadRequest);
-        }
         catch (NotEnoughSpaceException)
         {
             await SendStatus(ctx, HttpStatusCode.InsufficientStorage);
+        }
+        // Only this file is refused: the joiner goes on with the next one. Or the joiner is gone in the middle of a
+        // piece, which is normal over Wi-Fi: then it can't be told either.
+        catch (Exception e) when (e is InvalidDataException or IOException)
+        {
+            _logger.LogInformation(e, "Couldn't exchange a media file with a local sync joiner");
+            try
+            {
+                await SendStatus(ctx, e is InvalidDataException ? HttpStatusCode.BadRequest : HttpStatusCode.InternalServerError);
+            }
+            catch (Exception)
+            {
+            }
         }
     });
 

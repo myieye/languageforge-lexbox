@@ -79,7 +79,7 @@ public static class FwLiteSharedKernel
         services.TryAddKeyedSingleton<IKeepAwakePlatform, NoOpKeepAwakePlatform>(LocalSyncHosting.KeepAwakeKey);
         services.AddScoped<LocalSyncJoiner>();
         // a socket handler of our own also skips Android's handler, which refuses plain http to the host in release builds
-        services.AddHttpClient(LocalSyncJoiner.HttpClientName).ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
+        Func<IServiceProvider, HttpMessageHandler> localNetworkHandler = sp => new SocketsHttpHandler
         {
             ConnectCallback = async (context, cancellationToken) =>
             {
@@ -96,7 +96,10 @@ public static class FwLiteSharedKernel
                     throw;
                 }
             },
-        });
+        };
+        services.AddHttpClient(LocalSyncJoiner.HttpClientName).ConfigurePrimaryHttpMessageHandler(localNetworkHandler);
+        // a file is a request for every piece of it, which would fill the log
+        services.AddHttpClient(LocalSyncJoiner.MediaHttpClientName).ConfigurePrimaryHttpMessageHandler(localNetworkHandler).RemoveAllLoggers();
         services.AddScoped<LocalSyncJoinSession>();
         // MAUI adds Android's; desktops already route local addresses
         services.TryAddSingleton<ILocalNetworkAccess, NoLocalNetworkAccess>();

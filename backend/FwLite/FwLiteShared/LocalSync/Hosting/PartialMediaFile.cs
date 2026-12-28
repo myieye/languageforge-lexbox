@@ -95,7 +95,15 @@ internal sealed class PartialMediaFile
         if (!Directory.Exists(folder)) return;
         foreach (var file in Directory.EnumerateFiles(folder, Prefix + "*"))
         {
-            if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > KeepFor) File.Delete(file);
+            if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) <= KeepFor) continue;
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // it only takes up space
+            }
         }
     }
 
