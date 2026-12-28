@@ -15,7 +15,7 @@
   import type {IEntry} from '$lib/dotnet-types';
   import {useEntryAutosave, useNotifyNotSaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {copy} from '$lib/entry-editor/entry-persistence.svelte';
-  import {keepStart, mergeEdit, same} from '$lib/entry-editor/merge-edit';
+  import {keepStart, mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
@@ -82,6 +82,11 @@
   autosave.onSettled((id) => {
     if (id === entryId) void refresh();
   });
+  /** What the backend refused, and the user was told about, but the screen still shows. */
+  let refused: Edit<ReadonlyDeep<IEntry>>[] = [];
+  autosave.onRefused((edit) => {
+    if (edit.after.id === entryId) refused.push(edit);
+  });
 
   function save(edited: IEntry) {
     const before = bases.get(edited);
@@ -111,8 +116,10 @@
       } while (thisLoad !== lastLoad); // a refresh was started meanwhile, so this may be out of date
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      const entry = autosave.withUnsaved(id, loaded);
-      return snapshotEntry(entry && copy(entry));
+      const withUnsaved = autosave.withUnsaved(id, loaded);
+      const entry = snapshotEntry(withUnsaved && copy(withUnsaved));
+      if (thisLoad <= lastLoadBeforeDeletion) deleted = true;
+      return entry;
     },
   );
 
@@ -129,6 +136,7 @@
     // IMMEDIATELY take a snapshot to ensure it doesn't get mutated by the editor before EntryPersistence gets it.
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
     shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
+    refused = [];
     deleted = !!entry?.deletedAt;
     return entry;
   }
@@ -156,20 +164,25 @@
   }
 
   let lastLoad = 0;
+  /** What was loading when the entry was deleted elsewhere can still bring it as it was before. */
+  let lastLoadBeforeDeletion = 0;
   async function refresh() {
     const id = entryId;
     const thisLoad = ++lastLoad;
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
+    if (thisLoad <= lastLoadBeforeDeletion) return;
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
     if (refreshAfterComposition) return;
-    const [shown, edited] = [shownSnapshot, entry];
+    const [shown, edited, refusedEdits] = [shownSnapshot, entry, refused];
     keepFocus(() => setEntry(refreshed));
     if (shown?.id !== id || edited?.id !== id) return; // was still switching to another entry
     // Only now, because a removed first translation joins its example on blur
-    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(shown, edited, shownSnapshot);
+    // With what was refused, so that text typed in e.g. a sense that couldn't be added counts as typed in a removed one
+    const known = refusedEdits.reduce((result, {before, after}) => mergeEdit(before, after, result).merged, shown);
+    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(known, edited, shownSnapshot);
     const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
     if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
   }
@@ -177,6 +190,7 @@
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
       deleted = true;
+      lastLoadBeforeDeletion = lastLoad;
     }
   });
 
