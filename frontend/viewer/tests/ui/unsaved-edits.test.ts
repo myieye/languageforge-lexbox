@@ -74,6 +74,25 @@ test.describe('Edits that could not be saved', () => {
     await expect(notSavedMessage(page)).toHaveCount(1);
   });
 
+  test('text typed in a new sense that the backend refuses is shown to copy', async ({page}) => {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      api.updateEntry = async () => {
+        await new Promise<void>((resolve) => window.addEventListener('test-save', () => resolve(), {once: true}));
+        throw new Error('Simulated refusal');
+      };
+    });
+    const senses = await projectPage.entryView.getSenseCount();
+    await projectPage.entryView.addSense('added');
+    const gloss = await projectPage.entryView.getGlossInput(senses, 'Eng');
+    await gloss.fill('typed later');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-save')));
+
+    await expect(page.locator('[data-field-id="gloss"]')).toHaveCount(senses);
+    await expect(notSavedMessage(page).filter({hasText: 'typed later'})).toHaveCount(1);
+    await expect(notSavedMessage(page).filter({hasText: 'added'})).toHaveCount(1);
+  });
+
   test('a save that takes long does not hold up opening another entry', async ({page}) => {
     await page.evaluate(() => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
@@ -460,5 +479,115 @@ test.describe('Edits that could not be saved', () => {
     await page.goto('/testing/project-view/dashboard');
     await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
     await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed-offline');
+  });
+});
+
+test.describe('A deletion elsewhere', () => {
+  let projectPage: DemoProjectPage;
+  let entryId: string;
+  let headword: string;
+
+  test.beforeEach(async ({page}) => {
+    projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    ({entryId, headword} = await projectPage.api.getEntryWithEnglishGloss());
+  });
+
+  /** Holds back what the page loads from now on, with the entry as it is when it asks. */
+  async function holdLoads(page: Page) {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = async (id) => {
+        const loaded = getEntry(id);
+        document.documentElement.dataset.held = id;
+        await new Promise<void>((resolve) => window.addEventListener('test-load', () => resolve(), {once: true}));
+        return loaded;
+      };
+    });
+  }
+
+  async function deleteWhileLoading(page: Page) {
+    await expect(page.locator(`html[data-held="${entryId}"]`)).toBeAttached();
+    await projectPage.api.deleteEntry(entryId);
+    await page.evaluate(() => window.dispatchEvent(new Event('test-load')));
+    await page.waitForTimeout(600); // the demo takes 300 ms to load
+    await expect(page.getByRole('button', {name: 'Restore'})).toBeVisible();
+    await expect(await projectPage.entryView.getLexemeInput()).toHaveAttribute('readonly');
+  }
+
+  test('is still shown when an earlier refresh answers after it', async ({page}) => {
+    await projectPage.selectEntryByFilter(headword);
+    const entry = await projectPage.api.getEntry(entryId) as IEntry;
+    await holdLoads(page);
+    await page.evaluate((entry) => window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry(entry, {...entry, lexemeForm: {seh: 'newer'}}), entry);
+    await deleteWhileLoading(page);
+    await expect(await projectPage.entryView.getLexemeInput()).toHaveValue('newer'); // so that Restore brings it back
+  });
+
+  test('is shown when it comes while the entry is being opened', async ({page}) => {
+    await projectPage.entriesList.filterByText(headword);
+    await holdLoads(page);
+    await projectPage.entriesList.selectEntryByIndex(0);
+    await deleteWhileLoading(page);
+  });
+  test('keeps the text that was being typed on screen, with Restore', async ({page}) => {
+    await projectPage.selectEntryByFilter(headword);
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('typed');
+    await projectPage.api.deleteEntry(entryId);
+    await lexeme.blur();
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('typed');
+    await page.waitForTimeout(600);
+    await expect(lexeme).toHaveValue('typed');
+    await page.getByRole('button', {name: 'Restore'}).click();
+    await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('typed');
+  });
+
+  /** Restores the entry as the backend does, but its answer waits until the returned function is called. */
+  async function restoreWithLateAnswer(page: Page) {
+    await projectPage.selectEntryByFilter(headword);
+    await projectPage.api.deleteEntry(entryId);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createEntry = api.createEntry.bind(api);
+      api.createEntry = async (...args) => {
+        const answer = JSON.parse(JSON.stringify(await createEntry(...args))) as IEntry;
+        await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
+        return answer;
+      };
+    });
+    await page.getByRole('button', {name: 'Restore'}).click();
+    await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
+    return async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+      await page.waitForTimeout(500);
+    };
+  }
+
+  test('a late answer to a restore does not bring back an older text, which would then be typed on', async ({page}) => {
+    const answer = await restoreWithLateAnswer(page);
+    await projectPage.entryView.editGloss('typed', 0, 'Eng');
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed');
+    await answer();
+
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await gloss.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' more');
+    await gloss.blur();
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('typed more');
+    await expect(gloss).toHaveValue('typed more');
+  });
+
+  test('a late answer to a restore does not cover another entry that was opened meanwhile', async ({page}) => {
+    await projectPage.api.createEntryWithForms({seh: 'qother'});
+    const answer = await restoreWithLateAnswer(page);
+    await projectPage.selectEntryByFilter('qother');
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await expect(lexeme).toHaveValue('qother');
+    await answer();
+    await expect(lexeme).toHaveValue('qother');
   });
 });

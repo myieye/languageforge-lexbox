@@ -602,7 +602,7 @@ public class MiniLcmJsInvokable(
     {
         return saveQueue.Run(project, async () =>
         {
-            var result = await Task.Run(save);
+            var result = await Task.Run(save).ConfigureAwait(false);
             OnDataChanged();
             return result;
         });
@@ -617,7 +617,7 @@ public class MiniLcmJsInvokable(
         });
     }
 
-    public Task WaitForRunningSaves() => saveQueue.WaitForRunningSaves(project);
+    public Task WaitForSentSaves() => saveQueue.WaitForSentSaves(project);
 
     public void Dispose()
     {

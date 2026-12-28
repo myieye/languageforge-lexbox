@@ -16,6 +16,7 @@ describe('Autosave', () => {
   let autosave: Autosave<Word>;
   let stop: () => void;
   const onNotSaved = vi.fn();
+  const onSave = vi.fn();
 
   function start() {
     stop = $effect.root(() => {
@@ -24,6 +25,7 @@ describe('Autosave', () => {
         load: () => Promise.resolve({...saved}),
         // like the backend, only what differs
         save: (before, after) => {
+          onSave();
           const changed = Object.entries(after).filter(([key, value]) => before[key as keyof Word] !== value);
           saved = {...saved, ...Object.fromEntries(changed)};
           return Promise.resolve();
@@ -38,6 +40,7 @@ describe('Autosave', () => {
     saved = {...original};
     sessionStorage.clear();
     onNotSaved.mockReset();
+    onSave.mockReset();
     start();
   });
   afterEach(() => {
@@ -54,6 +57,12 @@ describe('Autosave', () => {
     await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
     expect(saved).toEqual({id: 'word', lexeme: 'offline too', gloss: 'offline'});
     expect(onNotSaved).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when nothing changed', () => {
+    autosave.save(original, {...original});
+    expect(onSave).not.toHaveBeenCalled();
+    expect(autosave.hasUnsaved('word')).toBe(false);
   });
 
   it('reports an edit that a newer text replaced, also when another edit follows', async () => {
