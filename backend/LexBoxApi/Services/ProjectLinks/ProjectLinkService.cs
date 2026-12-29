@@ -238,8 +238,12 @@ public class ProjectLinkService(
     /// </summary>
     public async Task RemoveMember(Guid projectId, Guid userId)
     {
-        await using var transaction = await LockProject(dbContext, projectId);
-        if (transaction is null) return;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        // Deleting an account takes the person before their membership, and changing a role or deleting a project takes the
+        // membership before the project. In another order they and this could wait for each other.
+        await dbContext.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR KEY SHARE""");
+        await dbContext.Database.ExecuteSqlAsync($"""SELECT 1 FROM "ProjectUsers" WHERE "ProjectId" = {projectId} AND "UserId" = {userId} FOR UPDATE""");
+        if (Enabled && !await LockProjectRow(dbContext, projectId)) return;
         var removed = await dbContext.ProjectUsers.Where(pu => pu.ProjectId == projectId && pu.UserId == userId)
             .ExecuteDeleteAsync();
         if (removed > 0)
@@ -255,11 +259,13 @@ public class ProjectLinkService(
 
     /// <summary>
     /// Call this before a manager adds people and commit after saving them, so that nobody joins through a link in between.
+    /// Without links there is nobody to wait for.
     /// </summary>
     /// <param name="dbContext">The context that saves them. In a mutation that isn't the one of this service, and any other would wait for the lock.</param>
     /// <param name="projectId">The project they are added to.</param>
-    public static async Task<IDbContextTransaction> BeginAddingMembers(LexBoxDbContext dbContext, Guid projectId)
+    public async Task<IDbContextTransaction> BeginAddingMembers(LexBoxDbContext dbContext, Guid projectId)
     {
+        if (!Enabled) return await dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         return await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
     }
 
@@ -409,18 +415,26 @@ public class ProjectLinkService(
 
     /// <summary>
     /// Starts a transaction that holds the project's row, or returns null when there is no such project.
-    /// NO KEY, because saving a word's change only needs the project to exist, and must not wait for this.
     /// </summary>
     private static async Task<IDbContextTransaction?> LockProject(LexBoxDbContext dbContext, Guid projectId)
     {
         // read committed, so that every query after the lock sees what others committed while we waited
         var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        if (await LockProjectRow(dbContext, projectId)) return transaction;
+        await transaction.DisposeAsync();
+        return null;
+    }
+
+    /// <summary>
+    /// Holds the project's row until the transaction ends. False when there is no such project.
+    /// NO KEY, because saving a word's change only needs the project to exist, and must not wait for this.
+    /// </summary>
+    private static async Task<bool> LockProjectRow(LexBoxDbContext dbContext, Guid projectId)
+    {
         var locked = await dbContext.Database.SqlQuery<Guid>($"""
             SELECT "Id" FROM "Projects" WHERE "Id" = {projectId} AND "DeletedDate" IS NULL FOR NO KEY UPDATE
             """).ToListAsync();
-        if (locked.Count > 0) return transaction;
-        await transaction.DisposeAsync();
-        return null;
+        return locked.Count > 0;
     }
 
     private void AssertEnabled()

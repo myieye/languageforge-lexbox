@@ -317,7 +317,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     }
 
     private Task<IQueryable<Project>> AddAsManager(LexBoxDbContext db, Guid user, ProjectRole role) => new ProjectMutations().AddProjectMember(
-        Mock.Of<IPermissionService>(), null!, new AddProjectMemberInput(_projectId, null, user, role, false), db, Mock.Of<IEmailService>());
+        Mock.Of<IPermissionService>(), null!, new AddProjectMemberInput(_projectId, null, user, role, false), db, Mock.Of<IEmailService>(), ServiceWith(db));
 
     [Fact]
     public async Task SomeoneAManagerAddsAgainCountsAsAnOrdinaryMember()

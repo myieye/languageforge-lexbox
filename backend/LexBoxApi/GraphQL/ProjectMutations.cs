@@ -75,7 +75,8 @@ public class ProjectMutations
         LoggedInContext loggedInContext,
         AddProjectMemberInput input,
         LexBoxDbContext dbContext,
-        IEmailService emailService)
+        IEmailService emailService,
+        ProjectLinkService projectLinkService)
     {
         await permissionService.AssertCanManageProject(input.ProjectId);
         var project = await dbContext.Projects.FindAsync(input.ProjectId);
@@ -114,7 +115,7 @@ public class ProjectMutations
                 }
             }
         }
-        await using var transaction = await ProjectLinkService.BeginAddingMembers(dbContext, input.ProjectId);
+        await using var transaction = await projectLinkService.BeginAddingMembers(dbContext, input.ProjectId);
         if (await dbContext.ProjectUsers.AnyAsync(pu => pu.ProjectId == input.ProjectId && pu.UserId == user.Id))
         {
             throw new AlreadyExistsException("User is already a member of this project");
@@ -145,7 +146,8 @@ public class ProjectMutations
         LoggedInContext loggedInContext,
         BulkAddProjectMembersInput input,
         LexBoxDbContext dbContext,
-        ILexboxAnalyticsService analytics)
+        ILexboxAnalyticsService analytics,
+        ProjectLinkService projectLinkService)
     {
         await permissionService.AssertCanCreateGuestUserInProject(input.ProjectId);
         var projectExists = await dbContext.Projects.AnyAsync(p => p.Id == input.ProjectId);
@@ -154,7 +156,7 @@ public class ProjectMutations
         List<UserProjectRole> CreatedMembers = [];
         List<UserProjectRole> ExistingMembers = [];
         List<Guid> createdUserIds = [];
-        await using var transaction = await ProjectLinkService.BeginAddingMembers(dbContext, input.ProjectId);
+        await using var transaction = await projectLinkService.BeginAddingMembers(dbContext, input.ProjectId);
         var existingUsers = await dbContext.Users.Include(u => u.Projects).Where(u => input.Usernames.Contains(u.Username) || input.Usernames.Contains(u.Email)).ToArrayAsync();
         var byUsername = existingUsers.Where(u => u.Username is not null).ToDictionary(u => u.Username!);
         var byEmail = existingUsers.Where(u => u.Email is not null).ToDictionary(u => u.Email!);
