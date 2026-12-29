@@ -426,6 +426,16 @@ public class VersionRestoreTests : IAsyncLifetime
         var older = (Entry)(await Service.GetVersionRestore((await Commits(entry.Id))[1], entry.Id))!.Restored;
         older.LexemeForm["en"].Should().Be("first", "that change is still in place, apart from the spelling");
 
+        // a version with the older spelling of a text that is the same now, chosen because its note is different
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(),
+        [
+            new JsonPatchChange<Entry>(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "\u00e9").Set(e => e.Note["en"], new RichString("wanted", "en")).Patch),
+        ]);
+        var wanted = (await Commits(entry.Id))[^1];
+        await Edit(entry.Id, e => (e.LexemeForm["en"], e.Note) = ("e\u0301", Rich("new")));
+        var restored = (Entry)(await Service.GetVersionRestore(wanted, entry.Id))!.Restored;
+        (restored.LexemeForm["en"], restored.Note["en"].GetPlainText()).Should().Be(("e\u0301", "wanted"));
+
         // the version with the other spelling
         await Edit(entry.Id, e => e.Note = new());
         var version = (await Commits(entry.Id))[^2];
