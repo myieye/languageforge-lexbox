@@ -225,6 +225,8 @@ public class EntryRestoreTests : IAsyncLifetime
         string[] notContent =
         [
             nameof(IObjectWithId.DeletedAt), nameof(IMergeable.Merged), nameof(IMergeable.FromMerged), nameof(IMergeable.MergedHere),
+            // copied from FieldWorks again by the next sync
+            nameof(Sense.ParentSenseId),
         ];
         foreach (var obj in new object[] { entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0], entry.Senses[0].Pictures[0], entry.VariantOf.Single(v => v.MainSenseId is not null) })
         {

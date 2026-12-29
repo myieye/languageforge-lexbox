@@ -95,21 +95,21 @@ describe('parentCrumb', () => {
   const nyumbaCrumb = {text: 'nyumba', homographNumber: 1};
 
   it('shows only the entry for a sense, never the sense itself', () => {
-    expect(parentCrumb('sense', {entry: nyumba, sense: {label: 'house', number: 2}})).toEqual([nyumbaCrumb]);
+    expect(parentCrumb('sense', {entry: nyumba, sense: {label: 'house', number: '2'}})).toEqual([nyumbaCrumb]);
     // Sense create, delete and reorder name the entry as subject
     expect(parentCrumb('sense', {entry: nyumba})).toEqual([nyumbaCrumb]);
   });
 
   it('names an example\'s entry and numbered sense', () => {
     expect(parentCrumb('example', {entry: nyumba, sense: {label: 'house'}})).toEqual([nyumbaCrumb, {text: 'house'}]);
-    expect(parentCrumb('example', {entry: nyumba, sense: {label: 'house', number: 2}})).toEqual([nyumbaCrumb, {text: '2 · house'}]);
-    expect(parentCrumb('example', {entry: nyumba, sense: {number: 2}})).toEqual([nyumbaCrumb, {text: '2'}]);
+    expect(parentCrumb('example', {entry: nyumba, sense: {label: 'house', number: '2'}})).toEqual([nyumbaCrumb, {text: '2 · house'}]);
+    expect(parentCrumb('example', {entry: nyumba, sense: {number: '2'}})).toEqual([nyumbaCrumb, {text: '2'}]);
     expect(parentCrumb('example', {entry: nyumba, sense: {}})).toEqual([nyumbaCrumb]);
   });
 
   it('names the entry, and sense if any, that a comment is on', () => {
     expect(parentCrumb('comment', {entry: nyumba})).toEqual([nyumbaCrumb]);
-    expect(parentCrumb('comment', {entry: nyumba, sense: {label: 'house', number: 2}})).toEqual([nyumbaCrumb, {text: '2 · house'}]);
+    expect(parentCrumb('comment', {entry: nyumba, sense: {label: 'house', number: '2'}})).toEqual([nyumbaCrumb, {text: '2 · house'}]);
   });
 
   it('keeps the sense when the entry has no headword', () => {

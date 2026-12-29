@@ -1,3 +1,4 @@
+using LcmCrdt.Changes;
 using LcmCrdt.MiniLcmImp;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Media;
@@ -565,6 +566,11 @@ public partial class CrdtMiniLcmApi(
         await senseApi.SubmitMoveSense(entryId, senseId, position, kind);
     }
 
+    /// <inheritdoc cref="CrdtSenseApi.CopySenseParents"/>
+    public async Task<IReadOnlyList<SetSenseParentChange>> CopySenseParents(IReadOnlyDictionary<Guid, Guid> parents)
+    {
+        return await senseApi.CopySenseParents(parents);
+    }
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {

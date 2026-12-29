@@ -58,6 +58,8 @@ public static class EntryFakerHelper
         foreach (var sense in entry.Senses)
         {
             sense.EntryId = entry.Id;
+            // read-only: it comes from FieldWorks' tree
+            sense.ParentSenseId = null;
             if (sense.PartOfSpeech is not null)
             {
                 sense.PartOfSpeechId = sense.PartOfSpeech.Id;

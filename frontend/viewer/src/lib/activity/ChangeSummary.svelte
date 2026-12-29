@@ -229,6 +229,8 @@
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}
   {$t`Moved from another entry`}
+{:else if fact.kind === 'senseParent'}
+  {#if fact.isSubsense}{$t`Placed under another sense in FieldWorks Classic`}{:else}{$t`No longer under another sense in FieldWorks Classic`}{/if}
 {:else if fact.kind === 'moveExample'}
   {$t`Moved from another sense`}
 {:else if fact.kind === 'componentLink'}

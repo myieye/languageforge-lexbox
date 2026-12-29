@@ -157,7 +157,7 @@ internal static class ActivityChangeInfoTestExtensions
     public static string? EntryHeadword(this ActivityChangeInfo info) => info.Entry?.Headword;
     public static int? EntryHomographNumber(this ActivityChangeInfo info) => info.Entry?.HomographNumber;
     public static string? SenseLabel(this ActivityChangeInfo info) => info.Sense?.Label;
-    public static int? SenseNumber(this ActivityChangeInfo info) => info.Sense?.Number;
+    public static string? SenseNumber(this ActivityChangeInfo info) => info.Sense?.Number;
     public static string? TargetText(this ActivityChangeInfo info) => info.Target?.Text;
     public static int? TargetHomographNumber(this ActivityChangeInfo info) => info.Target?.HomographNumber;
 }

@@ -161,6 +161,19 @@ their own heading. A filter such as part of speech then goes by the meaning, so 
 other meanings of the same word. So does a search, but when it finds the word itself, you see all its
 meanings.
 
+### Meanings numbered 1.1 and 1.2
+
+In FieldWorks Classic a sense can have subsenses. FieldWorks Lite shows them under their
+meaning, with the same numbers: **Meaning 1.1** and **Meaning 1.2** belong to **Meaning 1**.
+You can edit them like any other meaning, but only FieldWorks Classic can put a meaning under
+another one or take it out.
+
+- The numbers come from the last [Sync](/fw-lite/how-sync-works) with FieldWorks Classic. If
+  nobody has pressed **Sync** since your team got this version, you see 1, 2, 3 instead.
+- If you move or delete a meaning that has others under it, those can show as separate meanings
+  at first. After the next Sync, the numbers match FieldWorks Classic again.
+- Deleting a meaning keeps the ones under it.
+
 ## Comment on a word
 
 Open a word and choose **Comments** to ask a question about it or answer someone else's. See

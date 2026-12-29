@@ -146,4 +146,19 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between, movedId);
     }
+
+    /// <summary>Stores FieldWorks' tree. Only for the sync with FieldWorks, which owns it.</summary>
+    /// <param name="parents">the parent of every subsense in FieldWorks</param>
+    /// <returns>the changes that were needed</returns>
+    internal async Task<IReadOnlyList<SetSenseParentChange>> CopySenseParents(IReadOnlyDictionary<Guid, Guid> parents)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var senses = await AsyncExtensions.ToListAsync(repo.Senses.Select(s => new { s.Id, s.ParentSenseId }));
+        SetSenseParentChange[] changes = [.. senses
+            .Select(s => (s.Id, Stored: s.ParentSenseId, Actual: parents.TryGetValue(s.Id, out var parentId) ? parentId : (Guid?)null))
+            .Where(s => s.Stored != s.Actual)
+            .Select(s => new SetSenseParentChange(s.Id, s.Actual))];
+        if (changes.Length > 0) await harmonyChangeWriter.AddChanges(changes);
+        return changes;
+    }
 }

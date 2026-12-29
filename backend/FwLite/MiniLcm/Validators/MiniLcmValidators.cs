@@ -21,6 +21,7 @@ public record MiniLcmValidators(
     IValidator<SemanticDomain> SemanticDomainValidator,
     IValidator<Publication> PublicationValidator,
     IValidator<Plugin> PluginValidator,
+    IValidator<UpdateObjectInput<Sense>> SenseUpdateValidator,
     IValidator<UpdateObjectInput<MorphType>> MorphTypeUpdateValidator,
     IValidator<UpdateObjectInput<WritingSystem>> WritingSystemUpdateValidator,
     IValidator<UpdateObjectInput<Publication>> PublicationUpdateValidator,
@@ -98,6 +99,11 @@ public record MiniLcmValidators(
         await PluginValidator.ValidateAndThrowAsync(value);
     }
 
+    public async Task ValidateAndThrow(UpdateObjectInput<Sense> update)
+    {
+        await SenseUpdateValidator.ValidateAndThrowAsync(update);
+    }
+
     public async Task ValidateAndThrow(UpdateObjectInput<MorphType> update)
     {
         await MorphTypeUpdateValidator.ValidateAndThrowAsync(update);
@@ -144,6 +150,7 @@ public static class MiniLcmValidatorsExtensions
         services.AddTransient<IValidator<SemanticDomain>, SemanticDomainValidator>();
         services.AddTransient<IValidator<Publication>, PublicationValidator>();
         services.AddTransient<IValidator<Plugin>, PluginValidator>();
+        services.AddTransient<IValidator<UpdateObjectInput<Sense>>, SenseUpdateValidator>();
         services.AddTransient<IValidator<UpdateObjectInput<MorphType>>, MorphTypeUpdateValidator>();
         services.AddTransient<IValidator<UpdateObjectInput<WritingSystem>>, WritingSystemUpdateValidator>();
         services.AddTransient<IValidator<UpdateObjectInput<Publication>>, PublicationUpdateValidator>();

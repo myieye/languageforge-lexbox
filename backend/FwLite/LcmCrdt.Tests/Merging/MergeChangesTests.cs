@@ -1552,11 +1552,13 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             "CreateUserCommentChange.CommentThreadId", "CreateUserCommentChange.PreviousCommentId",
             "SetCustomFieldText:Entry.FieldId", "SetCustomFieldText:Sense.FieldId", "SetCustomFieldText:ExampleSentence.FieldId",
             "CreateReversalEntryChange.ParentId", "CreateReversalEntryChange.PartOfSpeechId", "SetParentChange:ReversalEntry.ParentId",
+            "CreateCustomFieldDefinitionChange.ListId", "EditCustomFieldDefinitionChange.ListId",
         ];
         // See EveryKindThatNamesAnEntryOrSense_CanBeRepointed
         string[] comeFromFieldWorks =
         [
             "CreateReversalEntryChange.SenseIds", "AddReversalSenseChange.SenseId", "AddReversalSenseChange.AfterSenseId", "RemoveReversalSenseChange.SenseId",
+            "SetSenseParentChange.ParentSenseId",
         ];
 
         string[] stayWithTheirWord = ["SetReviewMarkChange.EntryId", "SetReviewMarkChange.Seen"];

@@ -110,6 +110,11 @@ FieldWorks has one definition for a writing system that is both vernacular and a
 the name, abbreviation and font that FieldWorks has now. If someone changed only one of them in Lite, the other follows in the
 same merge. If they were changed differently, the analysis one wins. A new writing system gets FieldWorks' default font.
 
+**The tree of senses belongs to FieldWorks.** FieldWorks Lite edits a flat list of senses and only keeps a copy of
+each subsense's parent, to number them 1, 1.1, 1.2. The parent is left out of both diffs. After them, the merge
+reads the tree from FwData, compares it with the parents stored in Harmony, not with the snapshot, and stores what
+is different. So a project from before this existed gets its parents at its next merge, and FwData never changes because of them.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. A link to a sense follows the sense to another entry by itself, in FieldWorks and in FieldWorks Lite, so a moved sense needs no change to its links. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless

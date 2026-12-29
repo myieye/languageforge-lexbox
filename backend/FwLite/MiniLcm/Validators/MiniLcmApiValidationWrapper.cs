@@ -611,12 +611,14 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Sense> UpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
         ThrowIfPatchesCustomFields(update);
+        await validators.ValidateAndThrow(update);
         return await _api.UpdateSense(entryId, senseId, update);
     }
 
     public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
         ThrowIfPatchesCustomFields(update);
+        await validators.ValidateAndThrow(update);
         await _api.SubmitUpdateSense(entryId, senseId, update);
     }
 

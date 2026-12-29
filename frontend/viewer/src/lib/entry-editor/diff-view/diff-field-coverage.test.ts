@@ -39,7 +39,7 @@ const NOT_VISIBLE: Record<'entry' | 'sense' | 'example', string[]> = {
   // customFields is checked below: its fields come from the project
   entry: ['id', 'deletedAt', 'senses', 'customFields', ...NOT_DIFFED.entry ?? []],
   // partOfSpeechId is the source of truth
-  sense: ['id', 'deletedAt', 'entryId', 'partOfSpeech', 'exampleSentences', 'customFields'],
+  sense: ['id', 'deletedAt', 'entryId', 'parentSenseId', 'partOfSpeech', 'exampleSentences', 'customFields'],
   example: ['id', 'deletedAt', 'senseId', 'customFields'],
 };
 

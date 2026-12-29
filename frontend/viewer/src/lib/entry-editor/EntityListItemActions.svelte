@@ -11,6 +11,7 @@
     id?: string;
     subject: string;
     getDisplayName: (item: T) => string | undefined;
+    getNumbers?: (items: T[]) => string[];
     readonly: boolean;
     onmove?: (newIndex: number) => void;
     ondelete?: () => void;
@@ -22,6 +23,7 @@
     id,
     subject,
     getDisplayName,
+    getNumbers,
     readonly,
     onmove,
     ondelete,
@@ -42,6 +44,7 @@
       {items}
       {getDisplayName}
       label={$t`Move ${subject}`}
+      {getNumbers}
       onchange={(_newItems, _fromIndex, newIndex) => onmove?.(newIndex)}
     />
   {/if}

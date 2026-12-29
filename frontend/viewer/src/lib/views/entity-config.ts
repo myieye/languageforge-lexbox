@@ -30,7 +30,7 @@ type NotEditorFields = {
   // homographNumber is shown with the headword
   // customFields: its fields come from the project, see custom-fields.ts
   entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber' | 'customFields';
-  sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences' | 'customFields';
+  sense: 'id' | 'deletedAt' | 'entryId' | 'parentSenseId' | 'partOfSpeech' | 'exampleSentences' | 'customFields';
   example: 'id' | 'deletedAt' | 'senseId' | 'customFields';
 };
 

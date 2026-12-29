@@ -38,14 +38,18 @@ public class MoveSubsenseTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     [InlineData("p(a(b),c),x", "p", "x", null, "x,p(a(b),c)")]
     [InlineData("x,p(a,b)", "p", null, "x", "p(a,b),x")]
     [InlineData("p(a),x(b,c)", "p", "b", "c", "x(b,p(a),c)")]
-    [InlineData("x(p(a),y),z", "p", "y", "z", "x(y),p(a),z")]
+    [InlineData("x(p(a),y),z", "p", "y", "z", "x(y,p(a)),z")]
     // to where it already is
     [InlineData("x,p(a,b),y", "p", "x", "a", "x,p(a,b),y")]
     [InlineData("p(a,b),y", "p", null, "a", "p(a,b),y")]
     // a subsense out of its parent
     [InlineData("p(a(b),c),x", "a", "x", null, "p(c),x,a(b)")]
-    [InlineData("p(a(b),c),x", "a", "c", "x", "p(c),a(b),x")]
     [InlineData("p(a,b),x", "b", null, "p", "b,p(a),x")]
+    // a subsense to the end of its parent
+    [InlineData("p(a(b),c),x", "a", "c", "x", "p(c,a(b)),x")]
+    [InlineData("p(a,b)", "a", "b", null, "p(b,a)")]
+    [InlineData("p(a,b(c)),x", "a", "c", "x", "p(b(c),a),x")]
+    [InlineData("x(p(a,b)),y", "a", "b", "y", "x(p(b,a)),y")]
     // without a position: to the end
     [InlineData("x,y", "x", null, null, "y,x")]
     [InlineData("x,y", "y", null, null, "x,y")]

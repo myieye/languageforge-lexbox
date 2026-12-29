@@ -7,6 +7,7 @@
   import type {Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {senseNumbers} from '$lib/entry-editor/sense-numbers';
   import {mainEntries} from '$lib/entry-editor/variant-links';
   import {showsField} from '$lib/views/view-data';
   import type {FieldId} from '$lib/views/entity-config';
@@ -53,6 +54,8 @@
       .join('; '),
   );
 
+  // A meaning keeps its number when the view hides another one
+  const numbers = $derived(senseNumbers(entry.senses));
   function shows(fieldId: FieldId, inView = respectView): boolean {
     return !inView || showsField(viewService.currentView, fieldId);
   }
@@ -61,11 +64,10 @@
   );
 
   const numbered = $derived(entry.senses.length > 1);
-  // A meaning keeps its number when the view hides another one
   const senses = $derived(
     showSenses
       ? entry.senses
-          .map((sense, i) => ({...getRenderedContent(sense), number: i + 1}))
+          .map((sense, i) => ({...getRenderedContent(sense), number: numbers[i], position: i + 1}))
           // Leave out what the view hides, but not a meaning that is empty in every view
           .filter((rendered, i) => !isBlank(rendered) || isBlank(getRenderedContent(entry.senses[i], false)))
       : [],
@@ -120,10 +122,10 @@
   const partsOfSpeech = usePartsOfSpeech();
 </script>
 
-{#snippet senseNumber(number: number)}
+{#snippet senseNumber({number, position}: {number: string; position: number})}
   {#if showLinks}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-    <a href={`${location.href.replace(location.hash, '')}#sense${number}`} class="font-bold group/sense underline">
+    <a href={`${location.href.replace(location.hash, '')}#sense${position}`} class="font-bold group/sense underline">
       <Icon
         icon="i-mdi-link"
         class={cn(
@@ -162,7 +164,7 @@
     {/if}
     <span class={cn(highlightSenseId === sense.id && 'rounded bg-secondary')}>
       {#if numbered}
-        {@render senseNumber(sense.number)}
+        {@render senseNumber(sense)}
       {/if}
       {#if sense.partOfSpeech}
         <i data-no-search-highlight>{sense.partOfSpeech}</i>

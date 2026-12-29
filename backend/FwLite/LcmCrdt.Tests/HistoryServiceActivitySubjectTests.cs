@@ -345,7 +345,23 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
 
         activities.Should().Contain(a => a.Changes.Any(c => c.Entity.Change is JsonPatchChange<Sense>)
             && a.Changes[0].Info.SenseLabel() == "to flow fast"
-            && a.Changes[0].Info.SenseNumber() == 2);
+            && a.Changes[0].Info.SenseNumber() == "2");
+    }
+
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_Subsense_IsNumberedBelowItsParent()
+    {
+        var entryId = await CreateEntry("run");
+        var parentId = await CreateSense(entryId, "move", 1);
+        var subsenseId = await CreateSense(entryId, "flee", 2);
+        await DataModel.AddChange(ClientId, new SetSenseParentChange(subsenseId, parentId), Meta());
+
+        var activities = await Service.ProjectActivity(0, 100, new ActivityQuery());
+
+        activities.Should().Contain(a => a.Changes[0].Entity.Change is SetSenseParentChange
+            && a.Changes[0].Info.EntryHeadword() == "run"
+            && a.Changes[0].Info.Sense!.Label == "flee"
+            && a.Changes[0].Info.SenseNumber() == "1.1");
     }
 
     [Fact]
@@ -400,7 +416,7 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
 
         activities.Should().Contain(a => a.Changes.Any(c => c.Entity.Change is CreateExampleSentenceChange)
             && a.Changes[0].Info.SenseLabel() == "to flow"
-            && a.Changes[0].Info.SenseNumber() == 2);
+            && a.Changes[0].Info.SenseNumber() == "2");
     }
 
     [Fact]

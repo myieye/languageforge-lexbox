@@ -47,6 +47,7 @@
   import {isCustomFieldId, type WithCustomFields} from '$lib/views/custom-fields';
   import type {FieldId} from '$lib/views/entity-config';
   import type {TypedViewField} from '$lib/views/view-data';
+  import {senseDepth, senseNumbers} from '../sense-numbers';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -239,6 +240,13 @@
     sense.exampleSentences = sense.exampleSentences.map(e => e.id === example.id ? example : e);
   }
 
+  const numbers = $derived(senseNumbers(entry.senses));
+  // Only where there's room: on a phone the number alone says it. Deeper levels aren't indented any further.
+  const SENSE_INDENTS = ['', '@lg/editor:ml-6', '@lg/editor:ml-12'];
+  function senseIndent(number: string) {
+    return SENSE_INDENTS[Math.min(senseDepth(number), SENSE_INDENTS.length - 1)];
+  }
+
   let editorElem: HTMLDivElement | null = $state(null);
   let highlighted = $state<{ entity: IExampleSentence | ISense }>();
   let highlightTimeout: ReturnType<typeof setTimeout>;
@@ -303,17 +311,18 @@
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
-        {@const senseNumber = i + 1}
+        {@const senseNumber = numbers[i]}
         {@const senseSubject = pt($t`Sense ${senseNumber}`, $t`Meaning ${senseNumber}`, viewService.currentView)}
-        <Editor.SubGrid class={cn(sense.id === highlighted?.entity.id && 'highlight')}>
+        <Editor.SubGrid class={cn(senseIndent(numbers[i]), sense.id === highlighted?.entity.id && 'highlight')}>
           <div id="sense{i + 1}"></div> <!-- shouldn't be in the sticky header -->
 
-          <ObjectHeader type="sense" index={i + 1} class={cn(modalMode || 'sticky',
+          <ObjectHeader type="sense" index={numbers[i]} class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
             <EntityListItemActions {i}
                 subject={senseSubject}
                 items={entry.senses}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
+                getNumbers={senseNumbers}
                 {readonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
                 ondelete={() => deleteSense(sense)} id={sense.id} />

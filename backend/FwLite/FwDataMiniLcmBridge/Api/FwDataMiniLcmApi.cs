@@ -1201,6 +1201,14 @@ public partial class FwDataMiniLcmApi(
         return order;
     }
 
+    /// <summary>The parent of every subsense in the project.</summary>
+    public Dictionary<Guid, Guid> GetSenseParents()
+    {
+        return SenseRepository.AllInstances()
+            .Where(s => s.Owner is ILexSense)
+            .ToDictionary(s => s.Guid, s => s.Owner.Guid);
+    }
+
     private Sense FromLexSense(ILexSense sense)
     {
         var pos = sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeech();
@@ -1208,6 +1216,7 @@ public partial class FwDataMiniLcmApi(
         {
             Id = sense.Guid,
             EntryId = sense.Entry.Guid,
+            ParentSenseId = (sense.Owner as ILexSense)?.Guid,
             Gloss = FromLcmMultiString(sense.Gloss),
             Definition = FromLcmMultiString(sense.Definition),
             PartOfSpeech = pos is null ? null : FromLcmPartOfSpeech(pos),
@@ -2602,8 +2611,10 @@ public partial class FwDataMiniLcmApi(
             else
             {
                 var owner = previousSense.Owner;
-                // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense
-                while (owner is ILexSense parent && parent.Guid != separatedParent && previousSense == parent.SensesOS.LastOrDefault())
+                var currentOwner = lexSense.IsValidObject ? lexSense.Owner : null;
+                // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense,
+                // but not out of its own parent: there it only became the last subsense
+                while (owner is ILexSense parent && parent.Guid != separatedParent && parent != currentOwner && previousSense == parent.SensesOS.LastOrDefault())
                 {
                     owner = parent.Owner;
                     previousSense = parent;

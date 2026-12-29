@@ -374,6 +374,7 @@ type Entry = {
 };
 type Sense = {
   id: string,
+  parentSenseId?: string,        // read-only: set for a subsense, which comes after its parent in senses. Comes from FieldWorks; the parent can be gone
   gloss: MultiString,            // short meaning (analysis language)
   definition: RichMultiString,   // longer meaning
   partOfSpeech?: {id: string, name: MultiString},

@@ -121,6 +121,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
             : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata, swaps, dryRun);
 
+        // last, when both sides have all senses: FieldWorks owns the tree, FW Lite only keeps a copy
+        var senseParentChanges = await crdt.CopySenseParents(fwdata.GetSenseParents());
+        if (projectSnapshot is not null) syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + senseParentChanges.Count };
+
         if (!dryRun)
         {
             // a Harmony sync could have brought one in the meantime
@@ -130,6 +134,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             return syncResult;
         }
 
+        ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(senseParentChanges.Select(change =>
+            new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopySenseParents), $"Set parent of sense {change.EntityId} to {change.ParentSenseId?.ToString() ?? "none"}")));
         LogRecordedRun(crdtApi, "crdt");
         LogRecordedRun(fwdataApi, "fwdata");
         return new DryRunSyncResult(syncResult.CrdtChanges, syncResult.FwdataChanges,

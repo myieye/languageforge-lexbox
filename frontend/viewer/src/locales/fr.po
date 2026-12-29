@@ -1543,6 +1543,16 @@ msgstr ""
 msgid "Change undone"
 msgstr ""
 
+#. Type of change in the activity list, FieldWorks Lite view: a meaning was placed under another one in FieldWorks, or taken out
+#: src/lib/activity/change-labels.ts
+msgid "Change which meaning it is under"
+msgstr ""
+
+#. Type of change in the activity list, FieldWorks Classic view: a sense was placed under another one in FieldWorks, or taken out
+#: src/lib/activity/change-labels.ts
+msgid "Change which sense it is under"
+msgstr ""
+
 #. Activity-log line. {0} = field label (e.g. "Part of speech") or singular list-item noun (e.g. "complex form type"). Used when the new value is unknown or not displayed.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -4799,6 +4809,10 @@ msgstr ""
 msgid "No longer runs from an entry's menu"
 msgstr ""
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "No longer under another sense in FieldWorks Classic"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "No longer uses the internet"
 msgstr ""
@@ -5541,6 +5555,10 @@ msgstr "Images"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Pinned"
 msgstr "Épinglé"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Placed under another sense in FieldWorks Classic"
+msgstr ""
 
 #. Field label for operating system/platform
 #: src/lib/updates/UpdateDialog.svelte

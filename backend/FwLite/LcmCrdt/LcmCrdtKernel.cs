@@ -59,6 +59,7 @@ public static class LcmCrdtKernel
     public const int CustomFieldsModelVersion = 5;
     public const int ReversalEntriesModelVersion = 6;
     public const int ReviewedMarkModelVersion = 7;
+    public const int SubsensesModelVersion = 8;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -606,7 +607,9 @@ public static class LcmCrdtKernel
                 .Change<AddReversalSenseChange>()
                 .Change<RemoveReversalSenseChange>())
             .Add(ReviewedMarkModelVersion, "Reviewed mark", v => v
-                .Change<SetReviewMarkChange>());
+                .Change<SetReviewMarkChange>())
+            .Add(SubsensesModelVersion, "Subsenses", v => v
+                .Change<SetSenseParentChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

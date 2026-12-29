@@ -232,7 +232,7 @@ public class ReviewMarkTests
     [Fact]
     public async Task AChangeThatTheMarkersAppWasTooOldToRead()
     {
-        const int nextVersion = LcmCrdtKernel.ReviewedMarkModelVersion + 1;
+        const int nextVersion = LcmCrdtKernel.SubsensesModelVersion + 1;
         var (devices, entry) = await TwoDevices.CreateWithEntry(services => services.Configure<HarmonyConfig>(
             config => config.ModelVersionBuilder.Add(nextVersion, "A new field in senses", v => v.Change<JsonPatchChange<Sense>>())));
         await using var _ = devices;

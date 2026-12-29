@@ -36,6 +36,7 @@
   import {linkLabelParts} from './sense-ref';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useAddedMeanings} from './added-meanings.svelte';
+  import {senseNumbers} from './sense-numbers';
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -297,11 +298,12 @@
                   </Badge>
                 {/if}
               </ListItem>
+              {@const numbers = senseNumbers(selectedEntry.senses)}
               {#each selectedEntry.senses as sense, i (sense.id)}
                 {@const disabledSense = disableSense?.(sense, selectedEntry)}
                 <SenseRow
                   {sense}
-                  number={selectedEntry.senses.length > 1 ? i + 1 : undefined}
+                  number={selectedEntry.senses.length > 1 ? numbers[i] : undefined}
                   selected={selectedSense?.id === sense.id}
                   disabled={!!disabledSense}
                   onclick={() => select(selectedEntry, sense)}>

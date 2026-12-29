@@ -65,6 +65,16 @@ public class WhatTouchesAWordTests : IAsyncLifetime
     public Task ADeletedExample() => Check(ReviewState.ChangedSince, () => Api.DeleteExampleSentence(_entry.Id, _entry.Senses[0].Id, ExampleId));
 
     [Fact]
+    public async Task ASubsense()
+    {
+        var subsense = await Api.CreateSense(_entry.Id, new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "subsense" } });
+        await _fixture.Mark(_entry.Id);
+        await Check(ReviewState.ChangedSince, () => _fixture.Add(new SetSenseParentChange(subsense.Id, _entry.Senses[0].Id)));
+        await Check(ReviewState.ChangedSince, () => Api.UpdateSense(_entry.Id, subsense.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "later")));
+        await Check(ReviewState.ChangedSince, () => Api.DeleteSense(_entry.Id, _entry.Senses[0].Id));
+    }
+
+    [Fact]
     public Task ADeletedSense() => Check(ReviewState.ChangedSince, () => Api.DeleteSense(_entry.Id, _entry.Senses[0].Id));
 
     [Fact]
@@ -317,7 +327,7 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         string[] changesAWordOrAPartOfItInPlace =
         [
             "jsonPatch:Entry", "jsonPatch:Sense", "jsonPatch:ExampleSentence", "delete:Entry", "delete:Sense", "delete:ExampleSentence", "delete:ComplexFormComponent",
-            "SetOrderChange:Sense", "SetOrderChange:ExampleSentence", "SetOrderChange:ComplexFormComponent",
+            nameof(SetSenseParentChange), "SetOrderChange:Sense", "SetOrderChange:ExampleSentence", "SetOrderChange:ComplexFormComponent",
             nameof(CreateEntryChange), nameof(AddEntryComponentChange),
             nameof(SetPartOfSpeechChange), nameof(AddSemanticDomainChange), nameof(RemoveSemanticDomainChange), nameof(ReplaceSemanticDomainChange),
             nameof(AddTranslationChange), nameof(RemoveTranslationChange), nameof(UpdateTranslationChange), nameof(SetFirstTranslationIdChange),

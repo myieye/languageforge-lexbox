@@ -37,6 +37,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   'jsonPatch:Sense': vt(msg`Edit sense`, msg`Edit meaning`),
   'delete:Sense': vt(msg`Delete sense`, msg`Delete meaning`),
   'SetOrderChange:Sense': vt(msg`Reorder senses`, msg`Reorder meanings`),
+  SetSenseParentChange: vt(msg`Change which sense it is under`, msg`Change which meaning it is under`),
   MoveSenseToEntryChange: vt(msg`Move sense to another entry`, msg`Move meaning to another word`),
   SetPartOfSpeechChange: msg`Change part of speech`,
   AddSemanticDomainChange: msg`Add semantic domain`,
