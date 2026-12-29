@@ -1,5 +1,6 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Harmony;
+using LcmCrdt.Tests.LocalSync;
 using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony.Changes;
 
@@ -29,7 +30,7 @@ public sealed class TwoDevices(MiniLcmApiFixture first, MiniLcmApiFixture second
     public async Task Sync(bool firstDeviceSyncsFirst = true)
     {
         var (from, to) = firstDeviceSyncsFirst ? (First, Second) : (Second, First);
-        await from.DataModel.SyncWith(to.DataModel);
+        await from.SyncWith(to);
     }
 
     /// <summary>Checks both devices, and again after each has replayed its whole history</summary>
@@ -58,6 +59,10 @@ public static class ReviewTestExtensions
             LexemeForm = { ["en"] = word },
             Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "gloss" } }]
         });
+
+    /// <summary>The commits go over JSON, as they do on their way through the server</summary>
+    public static Task<SyncResults> SyncWith(this MiniLcmApiFixture device, MiniLcmApiFixture other) =>
+        device.DataModel.SyncWith(new OverJson(other.DataModel, LocalSyncTestHelpers.JsonOptions(other)));
 
     /// <summary>Also checks that the list of words to review agrees</summary>
     public static async Task<EntryReview> Review(this MiniLcmApiFixture device, Guid entryId)

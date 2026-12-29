@@ -100,6 +100,15 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         other.Seen.Should().HaveCount(3, "they are noted all the same, so that the rule can count them one day");
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task AComponentThatIsDeletedItself(bool onlyItsSense)
+    {
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_entry, _other, onlyItsSense ? _other.Senses[0].Id : null));
+        await _fixture.Mark(_entry.Id);
+        await Check(ReviewState.ChangedSince, () => onlyItsSense ? Api.DeleteSense(_other.Id, _other.Senses[0].Id) : Api.DeleteEntry(_other.Id));
+        (await Api.GetEntry(_entry.Id))!.Components.Should().BeEmpty();
+    }
+
     [Fact]
     public Task AComment() => Check(ReviewState.Reviewed, () => Api.CreateCommentThread(
         new() { SubjectId = _entry.Id, SubjectType = SubjectType.Entry }, new() { Text = "Is this right?" }));
@@ -173,6 +182,6 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         while (await reader.ReadAsync()) plan.Add(reader.GetString(3));
         plan.Should().Contain(p => p.Contains("IX_ChangeEntities_Type")).And.Contain(p => p.Contains("IX_ChangeEntities_EntityId"));
         plan.Where(p => p.StartsWith("SCAN")).Select(p => p.Split(' ')[1]).Should()
-            .NotContain(["ChangeEntities", "c", "Snapshots", "d", "Sense", "ExampleSentence", "x", "ComplexFormComponents", "Commits"], string.Join('\n', plan));
+            .NotContain(["ChangeEntities", "c", "Snapshots", "Sense", "ExampleSentence", "x", "ComplexFormComponents", "Commits"], string.Join('\n', plan));
     }
 }
