@@ -109,7 +109,7 @@ public static class MorphoSyntaxExtensions
         }
     }
 
-    /// <summary>For before a delete in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
+    /// <summary>For before a delete or merge in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
     public static void KeepMsasWithinTheirEntries(this ILexEntry entry)
     {
         var used = entry.AllSenses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>();
