@@ -16,11 +16,12 @@
   import EntryMenu from './EntryMenu.svelte';
   import FabContainer from '$lib/components/fab/fab-container.svelte';
   import {VList, type VListHandle} from 'virtua/svelte';
-  import type {SortConfig} from './sort/options';
+  import {GLOSS_SORT, type SortConfig} from './sort/options';
+  import {parseRowId, rowIdOf} from './row-id';
   import {AppNotification} from '$lib/notifications/notifications';
   import {Icon} from '$lib/components/ui/icon';
   import {useProjectContext} from '$project/project-context.svelte';
-  import {EntryLoaderService, type EntryQuery, type EntryResults} from '$lib/services/entry-loader-service.svelte';
+  import {countRows, EntryLoaderService, type EntryQuery, type EntryResults} from '$lib/services/entry-loader-service.svelte';
   import {onDestroy, tick, untrack} from 'svelte';
   import type {Attachment} from 'svelte/attachments';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -44,6 +45,7 @@
   let {
     search = '',
     selectedEntryId = undefined,
+    selectedSenseId = undefined,
     publication = undefined,
     partOfSpeech = undefined,
     semanticDomain = undefined,
@@ -63,11 +65,14 @@
   }: {
     search?: string;
     selectedEntryId?: string;
+    /** The sense whose row is selected, in gloss order. */
+    selectedSenseId?: string;
     publication?: IPublication;
     partOfSpeech?: IPartOfSpeech;
     semanticDomain?: ISemanticDomain;
     sort?: SortConfig;
-    onSelectEntry: (entry?: IEntry) => void;
+    /** In gloss order, with the sense that the row stands for. */
+    onSelectEntry: (entry?: IEntry, senseId?: string) => void;
     gridifyFilter?: string;
     /** What is left of `gridifyFilter` after `onClearFilters`. */
     clearedGridifyFilter?: string;
@@ -92,6 +97,8 @@
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
   const features = useFeatures();
+
+  const selectedRowId = $derived(selectedEntryId && sort?.field === GLOSS_SORT ? rowIdOf(selectedEntryId, selectedSenseId) : selectedEntryId);
 
   let vList = $state<VListHandle>();
   const BUFFER_PX = 450;
@@ -120,7 +127,15 @@
   const results = $derived(entryLoader?.results);
   const shownSearch = $derived(results?.query.search ?? '');
   const shownMatchDiacritics = $derived(results?.query.matchDiacritics ?? matchDiacritics);
-  const shownSortWs = $derived(results ? results.query.sort?.writingSystem : sort?.writingSystem);
+  const shownSort = $derived(results ? results.query.sort : sort);
+  const shownSortWs = $derived(shownSort?.writingSystem);
+  const glossOrder = $derived(shownSort?.field === GLOSS_SORT);
+  const glossLanguage = $derived.by(() => {
+    const ws = glossOrder ? writingSystemService.analysis.find(({wsId}) => wsId === shownSortWs) : undefined;
+    return ws?.name || shownSortWs || '';
+  });
+  /** What the rows need to show, by the order they are in. */
+  const rowProps = $derived(glossOrder ? {glossWs: shownSortWs, sortWs: shownSort?.headwordWs} : {sortWs: shownSortWs, previewDictionary});
   const canCreateFromSearch = $derived(shownSearch.trim() && !disableNewEntry && features.write);
 
   // "Add to dictionary" is offered only for a word the dictionary doesn't have yet, so the row never sits
@@ -173,10 +188,7 @@
   watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
     if (!shown || !wanted || !api || !shown.query.gridifyFilter) return;
     const isCurrent = () => shown === results && gridifyFilter === filterAfterButton;
-    const countWith = (gridifyFilter?: string) => api.countEntries(shown.query.search || undefined, {
-      filter: gridifyFilter ? {gridifyFilter} : undefined,
-      matchDiacritics: shown.query.matchDiacritics,
-    });
+    const countWith = async (gridifyFilter?: string) => (await countRows(api, {...shown.query, gridifyFilter})).count;
     void countWith(gridifyFilter).then(async total => {
       const count = Math.max(0, total - shown.count);
       // Clearing the filters is also the way to what only the view hides, so that is asked too
@@ -187,9 +199,10 @@
       if (isCurrent()) hidden = undefined;
     });
   });
-  // Another sort order hides just as many, so the line stays put.
+  // Another sort order of the entries hides just as many, so the line stays put.
   const knownHidden = $derived(hidden && results && hidden.query.search === results.query.search
     && hidden.query.gridifyFilter === results.query.gridifyFilter
+    && (hidden.query.sort?.field === GLOSS_SORT) === glossOrder
     && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden : undefined);
   const hiddenCount = $derived(knownHidden?.count ?? 0);
 
@@ -253,12 +266,7 @@
       return;
     }
     moreCounting = true;
-    void api.countEntries(query.search, {
-      filter: query.gridifyFilter ? {gridifyFilter: query.gridifyFilter} : undefined,
-      matchDiacritics: query.matchDiacritics,
-      searchFields: MORE_SEARCH_FIELDS,
-      countLimit: MORE_COUNT_CAP + 1,
-    }).then(count => {
+    void countRows(api, query, MORE_COUNT_CAP + 1).then(({count}) => {
       if (run === moreCountRun) moreAvailable = count;
     }).catch((error: unknown) => {
       console.error('Failed to count results in definitions and examples', error);
@@ -340,11 +348,23 @@
     if (extraRow) return `extra-${extraRow}`;
     if (results && index >= moreStart) {
       const moreIndex = index - moreStart;
-      const moreId = moreResults?.entries.get(moreIndex)?.id;
+      const moreId = moreResults?.rowIds.get(moreIndex);
       return moreId && moreResults?.indexById.get(moreId) === moreIndex ? `more-${moreId}` : `more-row-${moreIndex}`;
     }
-    const id = results?.entries.get(index)?.id;
+    const id = results?.rowIds.get(index);
     return id && results?.indexById.get(id) === index ? id : `row-${index}`;
+  }
+
+  function isSelected(entry: IEntry, list: EntryResults | undefined, index: number): boolean {
+    if (entry.id !== selectedEntryId) return false;
+    // An entry has several rows in gloss order. Selected without a sense, it is at the row its lookup found.
+    return !glossOrder || (!!selectedRowId && list?.indexById.get(selectedRowId) === index);
+  }
+  function selectRow(entry: IEntry, list: EntryResults | undefined, index: number) {
+    onSelectEntry(entry, senseIdOf(list, index));
+  }
+  function senseIdOf(list: EntryResults | undefined, index: number): string | undefined {
+    return parseRowId(list?.rowIds.get(index) ?? '').senseId;
   }
 
   // Read out when a search or filter lands; the rows themselves are virtualized and silent. An empty list announces itself.
@@ -437,7 +457,7 @@
   const follower = new SelectedEntryFollower({
     list: () => vList,
     loader: () => rowSource,
-    selectedEntryId: () => selectedEntryId,
+    selectedEntryId: () => selectedRowId,
     searchKey: () => search.trim() ? `${search}|${matchDiacritics}` : '',
   });
   // The section loads after the word results and moves with them, so its rows are looked up again then.
@@ -540,7 +560,7 @@
   });
 
   function currentFilters() {
-    return {publication, partOfSpeech, semanticDomain, sortWs: sort?.writingSystem};
+    return {publication, partOfSpeech, semanticDomain, sortWs: sort?.field === GLOSS_SORT ? sort.headwordWs : sort?.writingSystem};
   }
   // The create row belongs to `results`, so it uses the filters they were loaded with: the live ones at the moment they land.
   let shownFilters = $state.raw(currentFilters());
@@ -564,17 +584,17 @@
   const placeCount = $derived((results?.count ?? 0) + (moreRowsShown ? moreResults?.count ?? 0 : 0));
   /** Undefined until it is looked up, -1 when the entry is in neither part of the list. */
   const selectedPlace = $derived.by(() => {
-    if (!selectedEntryId || !results) return undefined;
-    const wordIndex = results.indexById.get(selectedEntryId);
+    if (!selectedRowId || !results) return undefined;
+    const wordIndex = results.indexById.get(selectedRowId);
     if ((wordIndex ?? -1) >= 0 || !moreRowsShown) return wordIndex;
     // A loaded row of the section is never looked up among the word results.
-    const moreIndex = moreResults?.indexById.get(selectedEntryId) ?? -1;
+    const moreIndex = moreResults?.indexById.get(selectedRowId) ?? -1;
     return moreIndex >= 0 ? results.count + moreIndex : wordIndex;
   });
   // An edit can take the entry out of a filtered list, for example once its missing gloss is filled in.
   // Stepping then goes on from where it was: the entry now in its place is the next one.
   let lastPlace = $state.raw<{id: string, queryKey: string, place: number}>();
-  watch(() => [selectedEntryId, results?.queryKey, selectedPlace] as const, ([id, queryKey, place]) => {
+  watch(() => [selectedRowId, results?.queryKey, selectedPlace] as const, ([id, queryKey, place]) => {
     if (id && queryKey && place !== undefined && place >= 0) lastPlace = {id, queryKey, place};
   });
   function placeBeside(place: number | undefined, direction: 1 | -1): number | undefined {
@@ -582,7 +602,7 @@
     if (place !== undefined && place >= 0) {
       beside = place + direction;
     } else {
-      if (!lastPlace || lastPlace.id !== selectedEntryId || lastPlace.queryKey !== results?.queryKey) return undefined;
+      if (!lastPlace || lastPlace.id !== selectedRowId || lastPlace.queryKey !== results?.queryKey) return undefined;
       beside = direction === 1 && place === -1 ? lastPlace.place : lastPlace.place + direction;
     }
     return beside >= 0 && beside < placeCount ? beside : undefined;
@@ -601,24 +621,23 @@
   let destroyed = false;
   onDestroy(() => destroyed = true);
   async function stepOnce(direction: 1 | -1): Promise<void> {
-    const startId = selectedEntryId;
+    const startId = selectedRowId;
     // The user went somewhere else during a lookup. On a phone the list is on screen only once the word was closed.
-    const abandoned = () => destroyed || selectedEntryId !== startId || (IsMobile.value && !!tableElem?.checkVisibility());
+    const abandoned = () => destroyed || selectedRowId !== startId || (IsMobile.value && !!tableElem?.checkVisibility());
     // A refresh during a lookup makes its answer meaningless, so ask again on the new results.
     for (let attempt = 0; attempt < 10; attempt++) {
       const from = results;
-      if (!entryLoader || !from || !selectedEntryId) return;
-      const row = await rowIndexOf(entryLoader, selectedEntryId);
+      if (!entryLoader || !from || !selectedRowId) return;
+      const row = await rowIndexOf(entryLoader, selectedRowId);
       if (abandoned()) return;
       if (from !== results) continue;
       const place = placeBeside(row < from.count ? row : row - moreStart + from.count, direction);
       if (place === undefined) return;
-      const entry = await (place < from.count
-        ? entryLoader.getOrLoadEntryByIndex(place)
-        : moreLoader?.getOrLoadEntryByIndex(place - from.count));
+      const [loader, index] = place < from.count ? [entryLoader, place] : [moreLoader, place - from.count];
+      const entry = await loader?.getOrLoadEntryByIndex(index);
       if (abandoned()) return;
       if (from !== results) continue;
-      if (entry) onSelectEntry(entry);
+      if (entry) selectRow(entry, loader?.results, index);
       return;
     }
   }
@@ -749,7 +768,9 @@
 <!-- With no results, the empty state says what is hidden, right where the user looks. -->
 {#if saysWhatIsHidden && results?.count && (shownSearch.trim() || filtersActive || hiddenCount)}
   <p class="mb-2 mx-0.5 px-1 flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground" data-testid="results-line">
-    <span>{pt($plural(results.count, {one: '# entry', other: '# entries'}), $plural(results.count, {one: '# word', other: '# words'}), viewService.currentView)}</span>
+    <span>{glossOrder
+      ? pt($plural(results.count, {one: '# sense', other: '# senses'}), $plural(results.count, {one: '# meaning', other: '# meanings'}), viewService.currentView)
+      : pt($plural(results.count, {one: '# entry', other: '# entries'}), $plural(results.count, {one: '# word', other: '# words'}), viewService.currentView)}</span>
     {#if hiddenCount && onClearFilters && onShowAll}
       <span aria-hidden="true">·</span>
       <HiddenByFilter {hiddenCount} {filtersActive} {onClearFilters} {onShowAll} />
@@ -809,6 +830,12 @@
         {#snippet children(index: number)}
           {@const entry = results?.entries.get(index)}
           {@const extraRow = extraRowAt(index)}
+          {#if results?.noGlossFrom === index}
+            <!-- In the row, so that rows and their indexes stay the same as the backend's. -->
+            <h3 class="px-1 pt-3 pb-2 text-sm font-medium text-muted-foreground" data-testid="no-gloss-heading">
+              {$t`Without a gloss (${glossLanguage})`}
+            </h3>
+          {/if}
           {#if extraRow === 'empty'}
             {@render emptyState('ps-5 pe-4 pt-3 pb-2')}
           {:else if extraRow === 'create'}
@@ -822,10 +849,10 @@
               <div class={cn('pb-2', morePending && 'late-dim')} data-more-row>
                 <EntryMenu entry={moreEntry} contextMenu>
                   <EntryRow entry={moreEntry}
-                            selected={selectedEntryId === moreEntry.id}
-                            onclick={() => onSelectEntry(moreEntry)}
-                            sortWs={shownSortWs}
-                            {previewDictionary}
+                            selected={isSelected(moreEntry, moreResults, index - moreStart)}
+                            onclick={() => selectRow(moreEntry, moreResults, index - moreStart)}
+                            senseId={senseIdOf(moreResults, index - moreStart)}
+                            {...rowProps}
                             searchMatch={{query: shownSearch, matchDiacritics: shownMatchDiacritics}}
                             {@attach highlightSearchMatches(shownSearch, {matchDiacritics: shownMatchDiacritics})}/>
                 </EntryMenu>
@@ -840,10 +867,10 @@
               <EntryRow {entry}
                         data-row={index}
                         class="mb-2"
-                        selected={selectedEntryId === entry.id}
-                        onclick={() => onSelectEntry(entry)}
-                        sortWs={shownSortWs}
-                        {previewDictionary}
+                        selected={isSelected(entry, results, index)}
+                        onclick={() => selectRow(entry, results, index)}
+                        senseId={senseIdOf(results, index)}
+                        {...rowProps}
                         searchMatch={{query: shownSearch, matchDiacritics: shownMatchDiacritics}}
                         {@attach highlightSearchMatches(shownSearch, {matchDiacritics: shownMatchDiacritics})}/>
             </EntryMenu>

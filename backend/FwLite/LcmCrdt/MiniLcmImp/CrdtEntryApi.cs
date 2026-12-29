@@ -77,6 +77,30 @@ public class CrdtEntryApi(
         return await repo.GetEntryIndex(entryId, query, options);
     }
 
+    public async IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        foreach (var row in await repo.GetGlossRows(query, options ?? GlossRowOptions.Default)) yield return row;
+    }
+
+    public async Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.CountGlossRows(query, options ?? GlossRowOptions.Default);
+    }
+
+    public async Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetGlossRowIndex(entryId, senseId, query, options ?? GlossRowOptions.Default);
+    }
+
+    public async Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetGlossLetters(query, options ?? GlossRowOptions.Default);
+    }
+
     public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();

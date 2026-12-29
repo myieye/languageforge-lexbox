@@ -439,6 +439,26 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.GetEntryIndex(entryId, query, options);
     }
 
+    public IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        return entryApi.GetGlossRows(query, options);
+    }
+
+    public async Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        return await entryApi.CountGlossRows(query, options);
+    }
+
+    public async Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        return await entryApi.GetGlossRowIndex(entryId, senseId, query, options);
+    }
+
+    public async Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null)
+    {
+        return await entryApi.GetGlossLetters(query, options);
+    }
+
     public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
     {
         return await entryApi.GetEntryLetters(query, options);

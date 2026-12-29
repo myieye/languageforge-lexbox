@@ -152,6 +152,30 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<GlossRow[]> GetGlossRows(string? query, GlossRowOptions? options)
+    {
+        return Task.Run(async () => await _wrappedApi.GetGlossRows(query, options).ToArrayAsync());
+    }
+
+    [JSInvokable]
+    public Task<GlossRowCount> CountGlossRows(string? query, GlossRowOptions? options)
+    {
+        return Task.Run(() => _wrappedApi.CountGlossRows(query, options));
+    }
+
+    [JSInvokable]
+    public Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        return Task.Run(() => _wrappedApi.GetGlossRowIndex(entryId, senseId, query, options));
+    }
+
+    [JSInvokable]
+    public Task<EntryLetter[]> GetGlossLetters(string? query, GlossRowOptions? options)
+    {
+        return Task.Run(() => _wrappedApi.GetGlossLetters(query, options));
+    }
+
+    [JSInvokable]
     public Task<EntryLetter[]> GetEntryLetters(string? query, IndexQueryOptions? options)
     {
         return Task.Run(() => _wrappedApi.GetEntryLetters(query, options));

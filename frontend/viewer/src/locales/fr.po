@@ -322,6 +322,7 @@ msgstr ""
 
 #. How many meanings a word has. Lite view; the classic view says "senses"
 #: src/lib/merge/merge-labels.ts
+#: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# meaning} other {# meanings}}"
 msgstr ""
 
@@ -367,6 +368,7 @@ msgstr ""
 
 #. How many senses an entry has. Classic view; the Lite view says "meanings"
 #: src/lib/merge/merge-labels.ts
+#: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# sense} other {# senses}}"
 msgstr ""
 
@@ -3327,9 +3329,15 @@ msgstr "Obtenir de l'aide"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryRow.svelte
+#: src/project/browse/sort/SortMenu.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Gloss"
 msgstr "Glose"
+
+#: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Gloss A-Z"
+msgstr ""
 
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Gloss or Definition is required"
@@ -4541,6 +4549,10 @@ msgstr "Aucune entrée trouvée"
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "No file to upload"
 msgstr "Aucun fichier à télécharger"
+
+#: src/project/browse/EntryRow.svelte
+msgid "No gloss"
+msgstr ""
 
 #. List of possible duplicates (words that look alike): hint that the entries of a set may be different
 #: src/lib/merge/DuplicateSetCard.svelte
@@ -7680,6 +7692,7 @@ msgstr ""
 #: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
+#: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
 #: src/project/browse/EntryView.svelte
 msgid "Untitled"
@@ -8004,6 +8017,10 @@ msgstr ""
 #. Option in the entry-list "Comments" filter: entries with comment threads not yet marked resolved.
 #: src/project/browse/filter/CommentSelect.svelte
 msgid "With unresolved comments"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "Without a gloss ({0})"
 msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown

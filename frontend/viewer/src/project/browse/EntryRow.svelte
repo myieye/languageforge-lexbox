@@ -25,6 +25,10 @@
     previewDictionary?: boolean;
     /** Writing system being sorted by; the shown headword prefers it. Undefined = default vernacular. */
     sortWs?: string;
+    /** Given in gloss order: the row leads with the gloss of `senseId` in this writing system. */
+    glossWs?: string;
+    /** The sense that the row stands for, in gloss order. Undefined when the entry has none. */
+    senseId?: string;
     /**
      * The search that found this entry. When the row shows no match itself (it matched in the gloss of a later
      * sense, another writing system, an example, ...), it adds one line with the text that matched.
@@ -38,6 +42,8 @@
     badge,
     previewDictionary = false,
     sortWs,
+    glossWs,
+    senseId,
     searchMatch,
     ...rest
   }: Props = $props();
@@ -47,6 +53,17 @@
   const viewService = useViewService();
   const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossIn(entry?.senses?.[0], viewService.currentView));
   const partOfSpeech = $derived(showsField(viewService.currentView, 'partOfSpeechId') ? entry?.senses?.[0]?.partOfSpeech : undefined);
+
+  const rowSense = $derived(glossWs === undefined ? undefined : entry?.senses.find(sense => sense.id === senseId));
+  /** Without a gloss in the sort's language, what else tells the sense apart: a gloss in another one, or the definition. */
+  const rowGloss = $derived.by(() => {
+    if (!rowSense || !glossWs) return undefined;
+    const others = writingSystemService.analysisNoAudio.filter(ws => ws.wsId !== glossWs);
+    const other = others.find(ws => rowSense.gloss[ws.wsId]);
+    if (rowSense.gloss[glossWs]) return {text: rowSense.gloss[glossWs]};
+    if (other) return {text: rowSense.gloss[other.wsId], ws: other};
+    return {text: writingSystemService.firstDef(rowSense)};
+  });
 
   const matchFieldLabels: Record<MatchField, string> = $derived({
     lexemeForm: pt($tvt(entityConfig.entry.lexemeForm.label), viewService.currentView),
@@ -76,7 +93,9 @@
   }
   const matchLine = $derived.by(() => {
     if (!entry || !searchMatch || showsMatch !== false) return undefined;
-    const line = findEntryMatchLine(entry, {
+    // a row in gloss order stands for one sense, so another sense's match isn't its own
+    const searched = glossWs === undefined ? entry : {...entry, senses: rowSense ? [rowSense] : []};
+    const line = findEntryMatchLine(searched, {
       ...searchMatch,
       vernacular: writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
       analysis: writingSystemService.analysisNoAudio.map(ws => ws.wsId),
@@ -117,7 +136,25 @@
   {:else}
     <!-- display: contents keeps the layout as it was. The match line stays outside, or it would count as shown. -->
     <div class="contents" {@attach watchShownMatch}>
-      {#if previewDictionary}
+      {#if glossWs !== undefined}
+        <h2 class="font-medium text-2xl min-w-0 wrap-break-word">
+          {#if rowGloss?.ws}
+            <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={rowGloss.ws.name}>{rowGloss.ws.abbreviation || rowGloss.ws.wsId}</span>
+          {/if}
+          {#if rowGloss?.text}<bdi>{rowGloss.text}</bdi>{:else}<span class="text-muted-foreground font-normal" data-no-search-highlight>{$t`No gloss`}</span>{/if}
+        </h2>
+        {@const headword = writingSystemService.viewBestHeadword(entry, viewService.currentView, sortWs)}
+        <div class="flex justify-between items-end gap-2">
+          <div class="min-w-0 text-base wrap-break-word">
+            {#if headword}<bdi>{headword}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+          </div>
+          {#if rowSense?.partOfSpeech}
+            <Badge data-no-search-highlight>
+              {partOfSpeechService.getLabel(rowSense.partOfSpeech)}
+            </Badge>
+          {/if}
+        </div>
+      {:else if previewDictionary}
         <DictionaryEntry {entry}/>
       {:else}
         <!-- Show the WS abbreviation if the headword we display does not match what the user is expecting -->
