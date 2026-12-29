@@ -1,0 +1,20 @@
+# batch18a notes
+- 01:50 started. CI of reused-ids (ab5d479f4) green; both-lists at 7ba4bb170: all green except webkit 4/4, cut off at 30 min.
+- worktree /home/user/wt/batch18a, branch claude/everything from 3f596ea25
+- webkit 4/4 of run 52419401518 never started a test: apt (playwright install-deps webkit) crawled for 29 min on a slow Ubuntu mirror. Splitting shards wouldn't help; it's the install.
+- merged: 133, 277, lab-try-reused-ids, lab-try-both-lists (local). #168's 3 newest test commits (685a54646) not in, not asked
+- merged 276, 282 (local). next: 251 into 254
+- 251 merged into 254 locally (/home/user/wt/batch18a-audio, 82605d111, not pushed until its Playwright passed). 191 merged into everything. LcmCrdt (178) + FwLiteShared (51) targeted tests green before 191.
+- Left: 7 (267 tests, Harmony PR16, mutation-tests-2, ALinkToASense test, patch), 254 -> 149, po, tests, push once
+- 02:2x: 267 tests+patch (9458a98b7 on claude/keep-unreadable-changes, NOT pushed yet; its Testing build unchecked), Harmony PR16, mutation-tests-2 merged. ALinkToASense test was already in. Testing.csproj built OK before the patch.
+- Careful: playwright filter args match the full path; use ui/<file>.test.ts
+- 254 (82605d111) pushed + dispatched run 52430277146; 267 pushed 9458a98b7. 254 merged locally into everything. Now: full build + targeted tests, then push once
+- 02:38: LcmCrdt 1244, FwLiteProjectSync 1334, viewer unit 1533, UI audio/letters etc ok. RED: UnreadableChangeTests.ALinkToASense... in Testing (70 others ok)
+- 254 green: run 52430277146. Running: Testing unit suite (b18-t4), SyncChecks FlexJudge/Upgrade/part of Footprint (b18-t5). Then push
+- 03:1x PUSHED b619cbe74. Runs FwLite 52438175340, everything 52438175920, UI ..348, Harmony ..353, API ..342. Then descriptions
+- 03:30 kind run: only MediaFileTests.UploadReplacementFile_TooLarge_ThrowsError red (response ended prematurely; known random, seen at e945393b3 and 9c1c60528; untouched code). Plan: rerun failed job of 52438175920 once. Then b18-rows.py "<ci text>", b18-ci.txt + b18-desc.py -> patch #149
+- 04:0x attempt 2 red at the same test. CAUSE (k8s logs): FwHeadless (Kestrel 30 MB default) answers a 120 MB PUT with 413 before reading the body, lexbox passes it on, and ingress-nginx fails with "pread() client-body ... Bad file descriptor while sending request to upstream", 3 upstream tries, cuts the 413's body. Only >30 MB. No code of that path changed since 3f596ea25. Started attempt 3. If red again: fix on own branch (let FwHeadless read the body first).
+- attempt 3 green, ALL GREEN b619cbe74. No more pushes to everything (batch18b owns it). New task: branch claude/too-large-upload-answer from origin/develop + draft PR; then b18-149 description, rows, report
+- PR #300 claude/too-large-upload-answer 58672502d open. Left: its CI, #149 description, rows, report
+- #149 description and rows done. Left: CI of #300, report. Tell batch18b description of 149 changed
+- DONE, reporting

@@ -1,0 +1,179 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.Harmony;
+
+namespace FwLiteProjectSync.Tests;
+
+[Collection(Sena3Collection.Name)]
+public class ReferencesLab(Sena3Fixture sena)
+{
+    static readonly string? Out = Environment.GetEnvironmentVariable("RL_OUT");
+    static void Log(string s) => File.AppendAllText(Out!, s + "\n");
+    static async Task Time(string what, Func<Task> action)
+    {
+        GC.Collect(); var sw = Stopwatch.StartNew(); await action();
+        Log($"{what}: {sw.Elapsed.TotalSeconds:F2} s");
+    }
+
+    static async Task<(long snapshots, long refBytes, long mb, long changes, string tables)> State(IServiceProvider s)
+    {
+        await using var db = await s.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var conn = (SqliteConnection)db.Database.GetDbConnection();
+        await conn.OpenAsync();
+        long L(string sql) { using var c = conn.CreateCommand(); c.CommandText = sql; return Convert.ToInt64(c.ExecuteScalar() is DBNull or null ? 0 : c.ExecuteScalar()); }
+        var tables = new StringBuilder();
+        foreach (var t in new[] { "Entry", "Sense", "ExampleSentence", "Publication", "ComplexFormType", "ComplexFormComponents", "PartOfSpeech", "SemanticDomain", "WritingSystem", "MorphType" })
+        {
+            using var c = conn.CreateCommand(); c.CommandText = $"SELECT * FROM {t} ORDER BY Id";
+            var cols = new List<string>(); var h = new SHA1Managed2(); var n = 0;
+            using var r = c.ExecuteReader();
+            while (r.Read()) { n++; for (var i = 0; i < r.FieldCount; i++) if (r.GetName(i) != "SnapshotId") h.Add(r[i]?.ToString() ?? ""); }
+            tables.Append($"{t}={n}:{h.Done()[..6]} ");
+        }
+        var stale = L("select count(*) from Entry e, json_each(e.PublishIn) p where not exists (select 1 from Publication x where lower(x.Id)=lower(json_extract(p.value,'$.Id')))");
+        var staleT = L("select count(*) from Entry e, json_each(e.ComplexFormTypes) p where not exists (select 1 from ComplexFormType x where lower(x.Id)=lower(json_extract(p.value,'$.Id')))");
+        tables.Append($"stalePub={stale} staleType={staleT}");
+        return (L("select count(*) from Snapshots"), L("select sum(length(\"References\")) from Snapshots"), L("select page_count*page_size/1024 from pragma_page_count(), pragma_page_size()"), L("select count(*) from ChangeEntities"), tables.ToString());
+    }
+    static async Task LogState(string what, IServiceProvider s)
+    {
+        var x = await State(s);
+        Log($"   [{what}] snapshots {x.snapshots}, refs {x.refBytes / 1024} KB, db {x.mb} KB, changes {x.changes} | {x.tables}");
+    }
+
+    class SHA1Managed2 { readonly IncrementalHash h = IncrementalHash.CreateHash(HashAlgorithmName.SHA1); public void Add(string s) { h.AppendData(Encoding.UTF8.GetBytes(s)); h.AppendData([0]); } public string Done() => Convert.ToHexString(h.GetHashAndReset()); }
+
+    [Fact]
+    public async Task Live()
+    {
+        if (Out is null) return;
+        Entry.LabRefs = false;
+        using var project = await sena.SetupProjects();
+        var live = new CrdtProject("sena-3-live", Path.Join(Path.GetDirectoryName(project.CrdtProject.DbPath), "sena-3-live.sqlite"));
+        var here = Path.GetFullPath(Environment.GetEnvironmentVariable("RL_SRC")!);
+        File.Copy(Path.Combine(here, "sena-3-live.verified.sqlite"), live.DbPath, true);
+        File.Copy(Path.Combine(here, "sena-3-live_snapshot.verified.txt"), ProjectSnapshotService.SnapshotPath(project.FwDataProject), true);
+        await using var scope = project.Services.CreateAsyncScope();
+        var api = await scope.ServiceProvider.OpenCrdtProject(live);
+        var dm = scope.ServiceProvider.GetRequiredService<DataModel>();
+        Log("== sena-3 live");
+        await LogState("stored", scope.ServiceProvider);
+        await Time("rebuild without", () => dm.RegenerateSnapshots());
+        await LogState("without", scope.ServiceProvider);
+        Entry.LabRefs = true;
+        await Time("rebuild with", () => dm.RegenerateSnapshots());
+        await LogState("with", scope.ServiceProvider);
+        await SyncTwice(project, scope.ServiceProvider, api);
+        Entry.LabRefs = false;
+    }
+
+    static async Task SyncTwice(TestProject project, IServiceProvider services, IMiniLcmApi crdt, int times = 2)
+    {
+        var sync = services.GetRequiredService<CrdtFwdataProjectSyncService>();
+        var snap = services.GetRequiredService<ProjectSnapshotService>();
+        for (var i = 1; i <= times; i++)
+        {
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                var r = await sync.Sync(crdt, project.FwDataApi, (await snap.GetProjectSnapshot(project.FwDataProject))!);
+                await snap.RegenerateProjectSnapshot(crdt, project.FwDataProject, keepBackup: false);
+                Log($"sync {i}: crdt {r.CrdtChanges}, fwdata {r.FwdataChanges} in {sw.Elapsed.TotalSeconds:F1} s");
+            }
+            catch (Exception e) { Log($"sync {i} FAILED: {e.GetType().Name} {e.Message.Split('\n')[0]}"); }
+            await LogState($"after sync {i}", services);
+        }
+    }
+
+    [Theory]
+    [InlineData("lite", false, false)]
+    [InlineData("lite", false, true)]
+    [InlineData("lite", true, true)]
+    [InlineData("fw", false, false)]
+    [InlineData("fw", false, true)]
+    [InlineData("fw", true, true)]
+    [InlineData("lite-new-links", false, false)]
+    [InlineData("lite-new-links", false, true)]
+    public async Task Deleted(string where, bool refsBefore, bool refsAfter)
+    {
+        if (Out is null) return;
+        Log($"== sena-3, deleted in {where}, references {refsBefore} -> {refsAfter}");
+        Entry.LabRefs = refsBefore;
+        using var project = await sena.SetupProjects();
+        var fw = project.FwDataApi; var crdt = project.CrdtApi; var services = project.Services;
+        var pub = new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "lab" } };
+        var type = new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = "lab" } };
+        await fw.CreatePublication(pub); // FieldWorks puts every entry in it
+        await fw.CreateComplexFormType(type);
+        var ids = await fw.GetAllEntries().Select(e => e.Id).ToArrayAsync();
+        if (where == "lite-new-links") foreach (var id in ids) await fw.RemovePublication(id, pub.Id);
+        else foreach (var id in ids.Take(300)) await fw.AddComplexFormType(id, type.Id);
+        await services.GetRequiredService<CrdtFwdataProjectSyncService>().Import(crdt, fw);
+        await services.GetRequiredService<ProjectSnapshotService>().RegenerateProjectSnapshot(crdt, project.FwDataProject, keepBackup: false);
+        await LogState("imported", services);
+        IMiniLcmApi side = where == "fw" ? fw : crdt;
+        if (where == "lite-new-links") foreach (var id in ids.Take(50)) await crdt.AddPublication(id, pub.Id);
+        await Time("delete publication", () => side.DeletePublication(pub.Id));
+        await Time("delete type", () => side.DeleteComplexFormType(type.Id));
+        await LogState("deleted", services);
+        if (refsBefore != refsAfter)
+        {
+            Entry.LabRefs = refsAfter;
+            await Time("rebuild", () => services.GetRequiredService<DataModel>().RegenerateSnapshots());
+            await LogState("rebuilt", services);
+        }
+        await SyncTwice(project, services, crdt, 3);
+        Entry.LabRefs = false;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Large(bool refs)
+    {
+        if (Out is null) return;
+        Entry.LabRefs = refs;
+        Log($"== 20,000 entries, references {refs}");
+        var fixture = SyncFixture.Create("large-" + refs, "ReferencesLabLarge");
+        await fixture.InitializeAsync();
+        var crdt = fixture.CrdtApi; var fw = fixture.FwDataApi; var services = fixture.Services;
+        await fixture.SyncService.Import(crdt, fw);
+        await fixture.RegenerateAndGetSnapshot();
+        var main = await crdt.GetPublications().ToArrayAsync();
+        var pub = await crdt.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "lab" } });
+        await Time("create 20,000", () => crdt.BulkCreateEntries(Enumerable.Range(0, 20000).Select(i => new Entry
+        {
+            Id = Guid.NewGuid(), LexemeForm = { ["en"] = $"w{i}" }, PublishIn = [.. main, pub],
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = $"g{i}" }, ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("x", "en") } }] }]
+        }).ToAsyncEnumerable()));
+        await LogState("created", services);
+        async Task Sync()
+        {
+            var sw = Stopwatch.StartNew();
+            var snap = services.GetRequiredService<ProjectSnapshotService>();
+            var r = await fixture.SyncService.Sync(crdt, fw, (await snap.GetProjectSnapshot(fw.Project))!);
+            await snap.RegenerateProjectSnapshot(crdt, fw.Project, keepBackup: false);
+            Log($"sync: crdt {r.CrdtChanges}, fwdata {r.FwdataChanges} in {sw.Elapsed.TotalSeconds:F1} s");
+            await LogState("after sync", services);
+        }
+        // a part of speech on every sense: a reference that is reported already
+        var pos = await crdt.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "lab" } });
+        await services.GetRequiredService<DataModel>().AddChanges(Guid.NewGuid(), (await crdt.GetAllEntries().ToArrayAsync()).Select(e => new LcmCrdt.Changes.SetPartOfSpeechChange(e.Senses[0].Id, pos.Id)));
+        await Time("delete part of speech", () => crdt.DeletePartOfSpeech(pos.Id));
+        await Time("delete publication", () => crdt.DeletePublication(pub.Id));
+        await LogState("deleted", services);
+        await Time("rebuild", () => services.GetRequiredService<DataModel>().RegenerateSnapshots());
+        await LogState("rebuilt", services);
+        await fixture.DisposeAsync();
+        Entry.LabRefs = false;
+    }
+}

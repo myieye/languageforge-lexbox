@@ -1,0 +1,49 @@
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+
+namespace LcmCrdt.Tests;
+
+[Collection("lab")]
+public class TwoAppsLab
+{
+    [Fact]
+    public async Task Run()
+    {
+        var id = Guid.NewGuid();
+        await using var old = MiniLcmApiFixture.Create(projectId: id);
+        await using var @new = MiniLcmApiFixture.Create(seedWs: false, projectId: id);
+        await old.InitializeAsync(); await @new.InitializeAsync();
+        async Task As(bool refs, Func<Task> a) { Entry.LabRefs = refs; await a(); Entry.LabRefs = false; }
+        async Task Sync() { await As(true, () => @new.DataModel.SyncWith(old.DataModel)); await As(false, () => old.DataModel.SyncWith(@new.DataModel)); }
+        // SyncWith writes on both sides in one process, so rebuild each side with its own rules afterwards
+        async Task Rebuild() { await As(false, () => old.DataModel.RegenerateSnapshots()); await As(true, () => @new.DataModel.RegenerateSnapshots()); }
+        async Task<string> Pubs(MiniLcmApiFixture f, Guid e) => string.Join(",", (await f.DataModel.GetLatest<Entry>(e))!.PublishIn.Select(p => p.Name["en"]).Order());
+        var log = new List<string>();
+        var p = await old.Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { ["en"] = "P" } });
+        var k = await old.Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { ["en"] = "K" } });
+        var e = (await old.Api.CreateEntry(new() { LexemeForm = { ["en"] = "e" }, PublishIn = [p, k] })).Id;
+        var late = (await old.Api.CreateEntry(new() { LexemeForm = { ["en"] = "late" } })).Id;
+        await Sync(); await Rebuild();
+        // the new app deletes, the old one adds it to another word before it hears of that
+        await As(true, () => @new.Api.DeletePublication(p.Id));
+        await As(false, () => old.Api.AddPublication(late, p.Id));
+        log.Add($"apart: old {await Pubs(old, e)}|{await Pubs(old, late)} new {await Pubs(@new, e)}|{await Pubs(@new, late)}");
+        await Sync(); await Rebuild();
+        log.Add($"synced: old {await Pubs(old, e)}|{await Pubs(old, late)} new {await Pubs(@new, e)}|{await Pubs(@new, late)}");
+        // the old one still shows it: takes it off, edits the word
+        await As(false, async () => { await old.Api.RemovePublication(e, p.Id); await old.Api.UpdateEntry(e, new MiniLcm.UpdateObjectInput<Entry>().Set(x => x.CitationForm["en"], "c")); });
+        await Sync(); await Rebuild();
+        log.Add($"old removed it: old {await Pubs(old, e)}|{await Pubs(old, late)} new {await Pubs(@new, e)}|{await Pubs(@new, late)} citation {(await @new.DataModel.GetLatest<Entry>(e))!.CitationForm["en"]}");
+        await As(true, () => old.DataModel.RegenerateSnapshots());
+        log.Add($"old updated: {await Pubs(old, e)}|{await Pubs(old, late)}");
+        // create again under the same id
+        await As(true, () => @new.Api.CreatePublication(p));
+        await Sync(); await Rebuild();
+        log.Add($"created again: old {await Pubs(old, e)}|{await Pubs(old, late)} new {await Pubs(@new, e)}|{await Pubs(@new, late)}");
+        // the add is dated before the delete but arrives after it
+        await File.WriteAllLinesAsync("/tmp/run/refs-two.txt", log);
+    }
+}
