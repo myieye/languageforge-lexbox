@@ -358,10 +358,10 @@ public class MiniLcmRepository(
     }
 
     /// <summary>All changes of the entries themselves, without their senses, in the order in which they apply</summary>
-    /// <param name="editsOfMerges">those that merges and their undos brought along, see <see cref="CrdtMergeApi.GetAppliedEdits"/></param>
-    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds, IEnumerable<ChangeEntity<IChange>> editsOfMerges)
+    /// <param name="mergesInto">of others into them, see <see cref="CrdtMergeApi.GetAppliedMergesInto"/></param>
+    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds, IEnumerable<ChangeEntity<IChange>> mergesInto)
     {
-        var changes = editsOfMerges.ToList();
+        var changes = mergesInto.ToList();
         foreach (var chunk in entryIds.Chunk(500))
         {
             changes.AddRange(await EntityFrameworkQueryableExtensions.ToArrayAsync(
@@ -487,17 +487,19 @@ public class MiniLcmRepository(
         [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId)))
             .SelectMany(c => EditsOf(c.Change))];
 
-    /// <summary>The edits of these entries that merges of entries and their undos brought along, applied or not</summary>
-    public async Task<ChangeEntity<IChange>[]> GetEditsOfMerges(IReadOnlySet<Guid> entryIds)
+    /// <summary>The merges of others into these entries, and their undos, applied or not. As if they were changes of these entries</summary>
+    public async Task<ChangeEntity<IChange>[]> GetMergesInto(IReadOnlySet<Guid> entryIds)
     {
         string[] types = [MergeChange<Entry>.TypeName, UndoMergeChange<Entry>.TypeName];
         var merges = await AsyncExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().ToLinqToDB()
             .Where(c => types.Contains(Sql.Expr<string>("json_extract({0}, '$.\"$type\"')", c.Change))));
-        return [.. merges.SelectMany(c => EditsOf(c.Change).Where(e => entryIds.Contains(e.EntityId))
-            .Select(e => new ChangeEntity<IChange> { CommitId = c.CommitId, Index = c.Index, EntityId = e.EntityId, Change = e }))];
+        return [.. from c in merges
+            let intoId = c.Change switch { MergeChange<Entry> merge => merge.IntoId, UndoMergeChange<Entry> undo => undo.IntoId, _ => null }
+            where intoId is { } id && entryIds.Contains(id)
+            select new ChangeEntity<IChange> { CommitId = c.CommitId, Index = c.Index, EntityId = intoId.Value, Change = c.Change }];
     }
 
-    private static IChange[] EditsOf(IChange change) => change switch
+    public static IChange[] EditsOf(IChange change) => change switch
     {
         MergeChange<Entry> merge => merge.Edits,
         MergeChange<Sense> merge => merge.Edits,
