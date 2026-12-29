@@ -207,8 +207,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         crdtChanges += await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
         crdtChanges += await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi);
+        var crdtWritingSystems = await crdtApi.GetWritingSystems();
         var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
-            WithoutRemovedOldCodes(await crdtApi.GetWritingSystems(), currentFwDataWritingSystems, projectSnapshot.WritingSystems), fwdataApi);
+            WithoutRemovedOldCodes(crdtWritingSystems, currentFwDataWritingSystems, projectSnapshot.WritingSystems), fwdataApi);
+        // A dry run doesn't write to FieldWorks, so this would take the edits back
+        if (fwdataApi is not RecordingMiniLcmApi)
+            crdtChanges += await WritingSystemSync.CopyDetails(crdtWritingSystems, await fwdataApi.GetWritingSystems(), crdtApi);
 
         var currentFwDataPublications = await fwdataApi.GetPublications().ToArrayAsync();
         crdtChanges += await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPublications, crdtApi);

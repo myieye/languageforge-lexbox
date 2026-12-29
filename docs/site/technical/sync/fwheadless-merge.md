@@ -106,6 +106,10 @@ form, which is an allomorph now, and FieldWorks Lite shows the new lexeme form a
 stays, and the correction is only in the word's history. FieldWorks Lite notes in the commit what was on the screen. If that fits more than one form,
 the correction is only in the history too. For an edit from a version that doesn't note it, only its time counts.
 
+FieldWorks has one definition for a writing system that is both vernacular and analysis; Harmony has two. After step 2, both get
+the name, abbreviation and font that FieldWorks has now. If someone changed only one of them in Lite, the other follows in the
+same merge. If they were changed differently, the analysis one wins. A new writing system gets FieldWorks' default font.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. Before the diff, component links whose sense was moved on another device are put on the sense's current entry, so that deleting the old entry doesn't take them along. A variant link to a sense stores only the sense, so it needs no such step. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless

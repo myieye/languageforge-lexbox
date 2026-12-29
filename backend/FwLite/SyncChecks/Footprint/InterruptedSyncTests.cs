@@ -1,4 +1,7 @@
+using MiniLcm;
+using MiniLcm.Models;
 using SyncChecks.Checks;
+using SyncChecks.GeneratedProjects;
 using SyncChecks.Projects;
 using SyncChecks.RawFwData;
 using Xunit.Abstractions;
@@ -43,6 +46,32 @@ public class InterruptedSyncTests(ITestOutputHelper output) : FootprintTests(out
 
         AssertOnlyKnownFailures(Finding.Sum([.. first.Findings, .. second.Findings, .. await FindLostEdit(fwLite, before, second.FlexAfter)]),
             nameof(SendReceiveRolledBack));
+    }
+
+    /// <summary>FwLite has FLEx's details by then, but FLEx is back at the old ones</summary>
+    [Theory]
+    [InlineData(WritingSystemType.Vernacular)]
+    [InlineData(WritingSystemType.Analysis)]
+    public async Task SendReceiveRolledBack_AfterAWritingSystemInBothListsChanged(WritingSystemType edited)
+    {
+        await using var workspace = new Workspace();
+        await using var backup = new Workspace();
+        var (fwLite, flex) = await SyncedProject.Untidy.CopyTo(workspace);
+        await fwLite.UserApi.UpdateWritingSystem(UntidyProject.InBothLists, edited, new UpdateObjectInput<WritingSystem>().Set(ws => ws.Abbreviation, "edited"));
+
+        var rolledBack = backup.AddCopy(flex);
+        var first = await SyncStep.Run(fwLite, flex);
+        first.ChangedFlex.Should().BeTrue();
+        var second = await SyncStep.Run(fwLite, rolledBack);
+        var third = await SyncStep.Run(fwLite, rolledBack);
+
+        Finding.Sum([.. first.Findings, .. second.Findings, .. third.Findings]).Should().BeEmpty();
+        second.ChangedFlex.Should().BeTrue();
+        third.StoredChanges.Should().BeEmpty();
+        third.ChangedFlex.Should().BeFalse();
+        var writingSystems = (await fwLite.Read()).WritingSystems;
+        writingSystems.Vernacular.Concat(writingSystems.Analysis).Where(ws => ws.WsId == UntidyProject.InBothLists).Select(ws => ws.Abbreviation)
+            .Should().Equal("edited", "edited");
     }
 
     private static Task EditGloss(FwLiteProject fwLite, RawProject files) =>
