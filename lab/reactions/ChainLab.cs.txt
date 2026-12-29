@@ -1,0 +1,81 @@
+using LcmCrdt.Changes.Merging;
+using SIL.Harmony.Changes;
+using Xunit.Abstractions;
+namespace LcmCrdt.Tests.Merging;
+public class ChainLab(MergeDevices devices, ITestOutputHelper output) : IClassFixture<MergeDevices>
+{
+    /// <summary>A into B into C. Ben knows none, one or both, and deletes one or two of the words (or their meanings) at any time. Ann may undo a merge, not knowing the deletes</summary>
+    [Theory]
+    [InlineData(false, false, 0)] [InlineData(false, false, 1)] [InlineData(false, false, 2)]
+    [InlineData(false, true, 0)] [InlineData(false, true, 1)] [InlineData(false, true, 2)]
+    [InlineData(true, false, 0)] [InlineData(true, false, 1)] [InlineData(true, false, 2)]
+    public async Task Chains(bool meanings, bool combine, int known)
+    {
+        var (count, bad) = (0, new List<string>());
+        foreach (var early in known < 2 ? new[] { false, true } : new[] { false })
+        foreach (var undo in new[] { "", "A", "B" })
+        foreach (var undoFirst in undo == "" ? new[] { false } : new[] { false, true })
+        foreach (var deletes in new[] { "A", "B", "C", "AB", "BA", "AC", "CA", "BC", "CB", "ABC", "CBA", "BCA" })
+        {
+            var names = new Dictionary<char, (Guid Entry, Guid Sense)>();
+            foreach (var n in "ABC") names[n] = (Guid.NewGuid(), Guid.NewGuid());
+            await devices.Server.Commit(devices.Now(), [.. names.SelectMany(n => new IChange[] {
+                new LcmCrdt.Changes.CreateEntryChange(new Entry { Id = n.Value.Entry, LexemeForm = { { "en", n.Key.ToString() } } }),
+                new LcmCrdt.Changes.CreateSenseChange(new Sense { Id = n.Value.Sense, Gloss = { { "en", n.Key.ToString() } } }, n.Value.Entry) })]);
+            await devices.SyncAll();
+            var t = Enumerable.Range(0, 12).Select(_ => devices.Now()).ToArray();
+            Guid Of(char n) => meanings ? names[n].Sense : names[n].Entry;
+            async Task<IChange[]> Merge(char a, char b)
+            {
+                var words = await devices.Ann.Words();
+                return meanings ? [new MergeChange<Sense>(Of(a), Of(b), included: [.. words.MergedHere(Of(a)), .. words.MergedHere(Of(b))])]
+                    : MergeWriter.Merge(words, Of(a), Of(b), combine ? new Dictionary<Guid, Guid> { [names[a].Sense] = names[b].Sense } : null);
+            }
+            await devices.Ann.Commit(t[1], await Merge('A', 'B'));
+            if (known == 1) await devices.SyncAll();
+            await devices.Ann.Commit(t[5], await Merge('B', 'C'));
+            if (known == 2) await devices.SyncAll();
+            if (undo != "" && undoFirst) await Undo(t[6]);
+            // What Ben deletes, with what he knows is in there
+            HashSet<char> gone = [];
+            Dictionary<char, char> into = known switch { 0 => new(), 1 => new() { ['A'] = 'B' }, _ => new() { ['A'] = 'B', ['B'] = 'C' } };
+            var i = early && known < 2 ? 2 : 7;
+            foreach (var d in deletes)
+            {
+                if (into.ContainsKey(d)) continue; // he doesn't see it
+                await devices.Ben.Commit(t[i++], meanings ? await MergeWriter.Delete<Sense>(devices.Ben, Of(d)) : await MergeWriter.Delete<Entry>(devices.Ben, Of(d)));
+                gone.Add(d);
+                foreach (var (a, _) in into) { var x = a; while (into.TryGetValue(x, out var y)) x = y; if (x == d) gone.Add(a); }
+            }
+            if (undo != "" && !undoFirst) await Undo(t[11]);
+            await devices.SyncAll();
+            Func<MergeDevices.Device, Task<string>> read = async dev => { var w = await dev.Words(); return string.Join(" ", names.Select(n => $"{n.Key}{(w.Entries.Any(e => e.Id == n.Value.Entry) ? 1 : 0)}{(w.Senses.Any(s => s.Id == n.Value.Sense) ? 1 : 0)}")); };
+            var show = count % 40 == 39 ? await devices.ShouldAgree(read) : await read(devices.Ann);
+            if (await read(devices.Ben) != show) bad.Add("differs");
+            var all = await devices.Ann.Words();
+            foreach (var n in "ABC")
+            {
+                if (gone.Contains(n)) continue;
+                foreach (var id in new[] { names[n].Entry, names[n].Sense })
+                {
+                    if (meanings && id == names[n].Entry) { if (all.Entries.All(e => e.Id != id)) Bad($"entry {n}"); continue; }
+                    var at = id;
+                    while (await devices.Ann.Latest(at) is IMergeable { DeletedAt: not null, Merged.IntoId: var next }) at = next;
+                    if (all.Entries.All(e => e.Id != at) && all.Senses.All(s => s.Id != at)) Bad($"{(id == names[n].Entry ? "" : "meaning of ")}{n}");
+                }
+            }
+            count++;
+            void Bad(string what) => bad.Add($"{what} is gone: meanings {meanings} combine {combine} known {known} early {early} undo {undo} {(undoFirst ? "before" : "after")} deletes {deletes}: {show}");
+            async Task Undo(DateTimeOffset time)
+            {
+                if (meanings)
+                {
+                    if (await devices.Ann.Latest(Of(undo[0])) is Sense { Merged: { } m }) await devices.Ann.Commit(time, new UndoMergeChange<Sense>(Of(undo[0]), m.IntoId));
+                }
+                else if (await devices.Ann.Latest(Of(undo[0])) is Entry { Merged: not null }) await devices.Ann.Commit(time, await MergeWriter.Undo(devices.Ann, Of(undo[0])));
+            }
+        }
+        output.WriteLine($"{bad.Count} problems in {count}");
+        File.AppendAllLines(Environment.GetEnvironmentVariable("CHAIN_OUT") ?? "/tmp/run/lr-chain.txt", [$"== meanings {meanings} combine {combine} known {known}: {bad.Count} problems in {count}", .. bad]);
+    }
+}

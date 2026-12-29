@@ -1,0 +1,10 @@
+using Xunit.Abstractions;
+namespace LcmCrdt.Tests.Merging;
+public partial class RandomMergeTests
+{
+    public static TheoryData<int> LabSeeds() => new(Enumerable.Range(int.Parse(Environment.GetEnvironmentVariable("LAB_FROM") ?? "1000"), int.Parse(Environment.GetEnvironmentVariable("LAB_N") ?? "1")));
+    [Theory, MemberData(nameof(LabSeeds))]
+    public async Task Lab_Deletes(int seed) => (await Run(seed, Histories, MergeWriter.Merge, withUndo: true, withDeletes: true)).Should().BeEmpty();
+    [Theory, MemberData(nameof(LabSeeds))]
+    public async Task Lab_Texts(int seed) => (await Run(seed, Histories, MergeWriter.Merge)).Should().BeEmpty();
+}
