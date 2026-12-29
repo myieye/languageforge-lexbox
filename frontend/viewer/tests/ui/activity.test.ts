@@ -1,5 +1,4 @@
 import {expect, test, type Page} from '@playwright/test';
-import type {ActivitySort} from '$lib/dotnet-types';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import {DemoProjectPage} from './demo-project.page';
