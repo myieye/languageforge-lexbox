@@ -2793,6 +2793,10 @@ msgstr "Manager"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Manual update is required. Please follow the instructions provided."
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Marked as reviewed"
+msgstr "Marked as reviewed"
+
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
 msgid "Match diacritics exactly"
@@ -4005,6 +4009,10 @@ msgstr "Removed from {0}"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Removed picture"
 msgstr "Removed picture"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Removed the reviewed mark"
+msgstr "Removed the reviewed mark"
 
 #. Button to reopen in FieldWorks
 #: src/lib/components/OpenInFieldWorksButton.svelte
