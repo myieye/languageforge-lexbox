@@ -63,6 +63,37 @@ public class ReviewMarkTests
         (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
     }
 
+    /// <summary>
+    /// Another person's edit and mark arrive while the word is on the screen. What that mark had seen must not count as seen here,
+    /// or the word ends as reviewed although nobody saw both edits
+    /// </summary>
+    [Theory]
+    [InlineData(true, ReviewState.ChangedSince)]
+    [InlineData(false, ReviewState.Reviewed)]
+    public async Task AnEditAndItsMarkThatArriveBetweenLoadingAndMarking(bool withAnEditTheOtherNeverSaw, ReviewState expected)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var (other, reviewer) = (devices.First, devices.Second);
+        if (withAnEditTheOtherNeverSaw) await reviewer.Add(entry.Gloss("only the reviewer has this"));
+        var loaded = (await reviewer.Api.GetEntryWithReview(entry.Id))!;
+        await other.Add(new JsonPatchChange<Entry>(entry.Id, new() { Operations = { new("replace", "/CitationForm/en", null, "not on the reviewer's screen") } }));
+        var editOfOther = (await other.Review(entry.Id)).Seen.Except(loaded.Review.Seen).Should().ContainSingle().Subject;
+        await other.Mark(entry.Id);
+        await devices.Sync();
+
+        await reviewer.Api.MarkReviewed([new(entry.Id, loaded.Review.Seen)]);
+        await devices.Sync();
+
+        await devices.BothShouldSay(entry.Id, expected);
+        var mark = await reviewer.DbContext.ReviewMarks.SingleAsync();
+        mark.AuthorName.Should().Be(withAnEditTheOtherNeverSaw ? "Second" : "First", "a mark that covers everything stays");
+        if (withAnEditTheOtherNeverSaw) mark.Seen.Should().NotContain(editOfOther);
+        await reviewer.Mark(entry.Id);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+    }
+
     [Theory, InlineData(true), InlineData(false)]
     public async Task ALateOfflineEdit_MakesItStale_AndMarkingAgainClearsThat(bool order)
     {

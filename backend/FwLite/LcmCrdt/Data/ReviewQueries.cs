@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using LcmCrdt.Changes;
 using Microsoft.Data.Sqlite;
@@ -117,13 +118,13 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
     public async Task<EntryReview[]> GetReviews(LcmCrdtDbContext dbContext, IReadOnlyCollection<Guid> entryIds)
     {
         var marks = (await dbContext.ReviewMarks.Where(m => m.Seen != null && entryIds.Contains(m.EntryId)).ToArrayAsync()).ToLookup(m => m.EntryId);
-        var rows = await dbContext.Database.SqlQueryRaw<SeenRow>(
+        var rows = await Query(dbContext,
             $"""
             {Rule(AskedWords)}
             SELECT EntryId, CommitId, 0 AS Unseen FROM Touch
             UNION SELECT EntryId, MarkId, 1 FROM Unseen
             UNION SELECT s.EntryId, s.CommitId, 0 FROM SeenBefore s JOIN Commits c ON c.Id = s.CommitId
-            """, IdsParameter(entryIds)).ToArrayAsync();
+            """, entryIds, row => (EntryId: row.GetGuid(0), CommitId: row.GetGuid(1), Unseen: row.GetBoolean(2)));
         var byEntry = rows.ToLookup(r => r.EntryId);
         return [.. entryIds.Select(id =>
         {
@@ -138,7 +139,7 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
     /// <summary>The changes that the reviewer hadn't seen, by commit</summary>
     public async Task<ILookup<Guid, int>> GetUnseenChanges(LcmCrdtDbContext dbContext, Guid entryId)
     {
-        var rows = await dbContext.Database.SqlQueryRaw<UnseenRow>(UnseenChangesOfOneWord, IdsParameter([entryId])).ToArrayAsync();
+        var rows = await Query(dbContext, UnseenChangesOfOneWord, [entryId], row => (CommitId: row.GetGuid(0), Index: row.GetInt32(1)));
         return rows.ToLookup(r => r.CommitId, r => r.Index);
     }
 
@@ -159,8 +160,16 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
         return ids;
     }
 
-    private static SqliteParameter IdsParameter(IReadOnlyCollection<Guid> entryIds) => new("$entryIds", JsonSerializer.Serialize(entryIds));
-
-    private record SeenRow(Guid EntryId, Guid CommitId, bool Unseen);
-    private record UnseenRow(Guid CommitId, int Index);
+    //not EF's SqlQuery, which adds the type of the rows to the model that the whole process shares
+    private static async Task<List<T>> Query<T>(LcmCrdtDbContext dbContext, string sql, IReadOnlyCollection<Guid> entryIds, Func<DbDataReader, T> read)
+    {
+        await dbContext.Database.OpenConnectionAsync();
+        await using var command = dbContext.Database.GetDbConnection().CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.Add(new SqliteParameter("$entryIds", JsonSerializer.Serialize(entryIds)));
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = new List<T>();
+        while (await reader.ReadAsync()) rows.Add(read(reader));
+        return rows;
+    }
 }
