@@ -111,9 +111,9 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
     }
 
     [Fact]
-    public async Task CreateVariant_AddsNoUnspecifiedType()
+    public async Task CreateVariant_InTheSync_AddsNoUnspecifiedType()
     {
-        await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry));
+        await BaseApi.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry));
 
         VariantLexEntry.VariantEntryRefs.Single().VariantEntryTypesRS.Should().BeEmpty();
     }
@@ -343,7 +343,7 @@ public class VariantTestsSharedRef(ProjectLoaderFixture fixture) : MiniLcmTestBa
         var (main, senseBefore) = await GetLinks();
         var after = main.Copy();
         if (edit == "add") after.Types.Add(new() { Id = Spelling });
-        if (edit == "remove") after.Types.Clear();
+        if (edit == "remove") after.Types = [new() { Id = MiniLcm.Wrappers.MiniLcmApiVariantDefaultsWrapper.UnspecifiedVariantTypeId }];
         if (edit == "flag") after.HideMinorEntry = false;
         if (edit == "comment") after.Comment["en"] = new RichString("own comment", "en");
 
