@@ -342,6 +342,21 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TranslationWithARepairedId_ThatWasReplacedSince_ComesBackBesideTheNewOne()
+    {
+        var entry = await CreateFullEntry("old");
+        var example = new ExampleSentence { Id = Guid.NewGuid(), Sentence = Rich("old") };
+        example.Translations = [new Translation { Id = example.DefaultFirstTranslationId, Text = Rich("old") }];
+        await Edit(entry.Id, e => e.Senses[0].ExampleSentences = [example]);
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetFirstTranslationIdChange(example.Id, Guid.NewGuid()));
+        await Edit(entry.Id, e => e.Senses[0].ExampleSentences[0].Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich("new") }]);
+
+        await Restore((await Commits(example.Id))[0], example.Id);
+
+        (await Get(entry.Id)).Senses[0].ExampleSentences[0].Translations.Select(t => t.Text["en"].GetPlainText()).Should().BeEquivalentTo("new", "old");
+    }
+
+    [Fact]
     public async Task ThingsDeletedMeanwhile_AreLeftOutAndNamed()
     {
         var entry = await CreateFullEntry("old");

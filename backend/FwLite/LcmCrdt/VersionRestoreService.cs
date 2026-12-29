@@ -11,6 +11,8 @@ using MiniLcm.Normalization;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using SIL.Harmony.Db;
 
 namespace LcmCrdt;
 
@@ -34,6 +36,7 @@ public record VersionRestores(VersionRestore? Undo, VersionRestore? Restore);
 /// </summary>
 public class VersionRestoreService(
     DataModel dataModel,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
     MiniLcmRepositoryFactory repoFactory,
     IMiniLcmApi api,
     HarmonyChangeWriter changeWriter)
@@ -76,7 +79,24 @@ public class VersionRestoreService(
         if (after.DeletedAt is not null) return null;
         // null when the change created the object
         var before = await dataModel.GetBeforeCommit<IObjectWithId>(commitId, objectId);
-        return new Versions(snapshot.Id, (IObjectWithId)snapshot.Entity.DbObject, before is { DeletedAt: null } ? before : null, after);
+        var versions = new Versions(snapshot.Id, (IObjectWithId)snapshot.Entity.DbObject, before is { DeletedAt: null } ? before : null, after);
+        return versions is { Current: ExampleSentence c, After: ExampleSentence a } ? await WithTranslationIds(versions, c, versions.Before as ExampleSentence, a) : versions;
+    }
+
+    /// <summary>An example had one translation without an id of its own. The sync has given it one since. Here it has that one in all versions.</summary>
+    private async Task<Versions> WithTranslationIds(Versions versions, ExampleSentence current, ExampleSentence? before, ExampleSentence after)
+    {
+        await using ICrdtDbContext dbContext = await dbContextFactory.CreateDbContextAsync();
+        var changes = await dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == current.Id).ToArrayAsync();
+        var id = changes.Select(c => c.Change).OfType<SetFirstTranslationIdChange>().LastOrDefault()?.TranslationId ?? current.DefaultFirstTranslationId;
+        return versions with { Current = WithId(current), Before = before is null ? null : WithId(before), After = WithId(after) };
+
+        ExampleSentence WithId(ExampleSentence example)
+        {
+            example = example.Copy();
+            foreach (var t in example.Translations.Where(t => Translation.IsMissingTranslationId(t.Id) || t.Id == example.DefaultFirstTranslationId)) t.Id = id;
+            return example;
+        }
     }
 
     private async Task<(VersionRestore Restore, List<IChange> Changes)?> Plan(Versions versions, bool undo)
@@ -143,8 +163,8 @@ public class VersionRestoreService(
         version.Sentence = TakeBack(current.Sentence, before.Sentence, after.Sentence);
         if (!IsSame(before.Reference, after.Reference)) version.Reference = before.Reference;
         version.Translations = [.. TakeBack(before.Translations,
-            old => FindTranslation(after, old),
-            old => FindTranslation(current, old),
+            old => after.Translations.FirstOrDefault(t => t.Id == old.Id),
+            old => current.Translations.FirstOrDefault(t => t.Id == old.Id),
             (now, old, then) => new Translation { Id = now.Id, Text = TakeBack(now.Text, old.Text, then.Text) })];
         return version;
     }
@@ -273,7 +293,7 @@ public class VersionRestoreService(
         var translationChanges = new List<IChange>();
         foreach (var old in version.Translations)
         {
-            var translation = FindTranslation(restored, old);
+            var translation = restored.Translations.FirstOrDefault(t => t.Id == old.Id);
             if (translation is not null)
             {
                 var before = translation.Copy();
@@ -282,7 +302,7 @@ public class VersionRestoreService(
             }
             else if (OldTexts(new(), old.Text) is { Count: > 0 } text)
             {
-                translation = new Translation { Id = Translation.IsMissingTranslationId(old.Id) ? current.DefaultFirstTranslationId : old.Id, Text = text };
+                translation = new Translation { Id = old.Id, Text = text };
                 restored.Translations.Add(translation);
                 translationChanges.Add(new AddTranslationChange(current.Id, translation.Copy()));
             }
@@ -291,11 +311,6 @@ public class VersionRestoreService(
         var patch = ExampleSentenceSync.DiffToUpdate(current, restored)?.Patch;
         return (restored, [..patch is null ? [] : new[] { new JsonPatchExampleSentenceChange(current.Id, patch) }, ..translationChanges]);
     }
-
-    private static Translation? FindTranslation(ExampleSentence example, Translation old) =>
-        example.Translations.FirstOrDefault(t => t.Id == old.Id)
-        // An example had one translation without an id of its own. The sync has given it one since: SetFirstTranslationIdChange
-        ?? (Translation.IsMissingTranslationId(old.Id) || old.Id == example.DefaultFirstTranslationId ? example.Translations.FirstOrDefault() : null);
 
     private static string Text(MultiString texts, WritingSystemId ws) =>
         StringNormalizer.Normalize(texts.Values.TryGetValue(ws, out var text) ? text : null) ?? "";
