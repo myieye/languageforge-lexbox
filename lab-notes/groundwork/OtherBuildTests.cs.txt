@@ -183,8 +183,10 @@ public class OtherBuildTests(ITestOutputHelper output)
             File.WriteAllText(Path.Combine(Folder, $"{name}.tables"), await Tables(file));
             if (Environment.GetEnvironmentVariable("EDIT") == "1")
             {
-                await Edit(api, r, 100000 + Seed, 60);
+                await Edit(api, r, 100000 + Seed, int.Parse(Environment.GetEnvironmentVariable("EDITS") ?? "60"));
                 output.WriteLine($"SEARCH edited: {await WrongSearchRecords(app)}");
+                // two processes at once: the other one's edits would come between these two
+                if (Environment.GetEnvironmentVariable("COMPARE") == "0") return;
                 var before = await State(app);
                 await app.GetRequiredService<DataModel>().RegenerateSnapshots();
                 var after = await State(app);

@@ -37,7 +37,7 @@ namespace Testing.FwHeadless.Services;
 /// <summary>
 /// One process of FwHeadless on a project folder that another build may have used before. cross.py calls it with the builds in turn.
 /// The real SyncWorker and FieldWorks files. Lexbox and Send/Receive are fakes that keep their state in the folder.
-/// env: DIR, PHASES (space separated), SEED, KILL (where:nth)
+/// env: DIR, PHASES (space separated), SEED, APPVERSION, KILL (where:nth)
 /// </summary>
 public class CrossBuildTests(ITestOutputHelper output)
 {
@@ -71,7 +71,8 @@ public class CrossBuildTests(ITestOutputHelper output)
     private void SaveLedger() => File.WriteAllText(Path.Join(Dir, "ledger.json"), JsonSerializer.Serialize(_l));
 
     private bool _next, _arrive, _failSend, _failLexbox;
-    private int Current { get { var c = new HarmonyConfig(); LcmCrdtKernel.ConfigureCrdt(c); return c.CurrentModelVersion; } }
+    // APPVERSION: the model version of the apps, if it isn't this build's
+    private int Current { get { if (int.TryParse(Environment.GetEnvironmentVariable("APPVERSION"), out var app)) return app; var c = new HarmonyConfig(); LcmCrdtKernel.ConfigureCrdt(c); return c.CurrentModelVersion; } }
 
     public class SendReceiveFake : DispatchProxy
     {

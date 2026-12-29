@@ -1,0 +1,47 @@
+# Groundwork release: rollout page
+
+State of December 29, 2026. Nothing here is merged. `claude/lab-groundwork-together` holds everything in one piece, for testing and as the pattern for the merge conflicts. Details and scripts: [groundwork/README.md](groundwork/README.md).
+
+**What it is for:** it prepares every project, once, for new kinds of changes. It also closes several ways to lose data in the sync with FieldWorks. It has no new kind of change itself.
+
+## What is in it, and the order to merge
+First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 14 (d5ff1be), 15 (a2748b9), 4 (7c5c3b0), 16 (f2320eb). Then:
+
+| | Pull request, commit | What it does | Conflicts |
+| --- | --- | --- | --- |
+| 1 | #257 f6147e286, with #130 and #244 | Rebuilds each project once. An app killed while updating a project can open it again | |
+| 2 | #299 1d17de19b | A test only | |
+| 3 | #123 ed1f779e9 | Example sentences survive when FieldWorks merges words. Migration | `SyncTests.cs` |
+| 4 | #269 fd68cbde0 | A link to an unreadable meaning no longer stops an app. Migration | |
+| 5 | #152 50586fc77, #159 0bac63384, #180 18c84a530 (with #161) | A failed Send/Receive no longer undoes newer edits | |
+| 6 | #267 9458a98b7 | Lexbox doesn't merge what it can't read | 4 files |
+| 7 | #271 6e4c8b4da, #275 acb6b320f | The Sync dialog answers at once and says what FieldWorks lacks | 4 files |
+| 8 | #119 5f29ba847 | A publication or complex form type that was added and deleted between two syncs no longer blocks them | `SyncTests.cs` |
+| 9 | #282 263023afc | Faster imports, large saves and deletions | |
+
+**Release all of it at once.** #267 needs #123 and #180, and #269 and #275 need #267.
+
+## What to deploy first
+1. **Lexbox with FwHeadless.** 2. **The apps,** a few days later if nothing is wrong. For this release the other order works too, tested both ways. From the next release on, the server must always come first.
+
+## What users will notice
+- **The first opening of a project takes longer, once.** With 21,000 words 34 seconds instead of 3, and up to 460 MB of memory, on a computer with 4 cores. Small projects take a moment. Closing the app in between does no harm.
+- During that time a second window can't open the project. After 30 seconds it shows an error, and trying again works.
+- The first sync with FieldWorks takes longer too: 57 instead of 37 seconds at that size.
+- Projects that were stuck because of #119 sync again by themselves. Some words that the search had missed are found again.
+- FieldWorks users see `FieldWorks Lite sync` with a short code in the project's history.
+
+## What to watch in the first days
+- **App errors in analytics:** "Failed to reconcile model versions" means that a rebuild failed. The project still opens with its old data, and the next start tries again. It should hardly ever happen. If one version piles up, stop the rollout.
+- **FwHeadless's log:** "wasn't merged … which this server can't read" means that somebody uses a newer app than the server. "Failed to migrate database" means that a project can't be opened there.
+- **FwHeadless's memory and disk:** at most 1.6 of its 2.4 GB in the test. The first sync briefly needs about 450 MB of disk at that size.
+- **Failed syncs per day,** compared with the week before.
+- **Before the rollout:** count change types in production that this version doesn't know, for example from test builds. Such a project would stop syncing with FieldWorks.
+
+## How to go back
+- **Not to the version of December 1, the last one with a release tag.** Tested: it can't open a project any more once this version has opened it ("no such column: c.Hash"), neither as an app nor as FwHeadless. The cause is a migration that develop has had since December 18, not this release. Nothing is damaged, and the new version still opens the project. So **for people who come from December 1, repair forwards**, and keep a backup of FwHeadless's project folders from before the rollout.
+- **To a build of develop from December 18 or later: works.** It rebuilds each project once more. For FwHeadless, first look for `pending_merge/state.json` in the project folders and let those projects sync. An app needs 48 seconds and 1.4 GB of memory for 21,000 words, which a phone may not manage.
+- **After a later release with new kinds of changes, never go back to before this one.** FwHeadless would delete in FieldWorks what it can't read.
+
+## Not tested
+Phones, Windows and Mac; the deployed service with the real Lexbox; the December 1 app as a whole (its database code was tested); FieldWorks itself opening the result.

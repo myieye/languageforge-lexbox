@@ -7,6 +7,30 @@ Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb
 
 **Result: the set works as one piece. No fault was found that comes from the combination, and no product code had to change.**
 
+## December 29: with #119, #282, #299 and #267 at 9458a98b7
+The page for the rollout is [../groundwork.md](../groundwork.md). Debug builds, a shared machine with 4 cores. No product code had to change.
+
+| Check | Result |
+| --- | --- |
+| Search table after the rebuild (`builds.sh` with STALE=1: outdated, missing and doubled records planted before) | 7 databases of develop and 2 of the December 1 release, compared with a freshly built table after every opening and every 60 edits: no wrong record |
+| The same with 21,034 words and 7,011 outdated records (`LargeProjectTests` with APP=1) | none left after the first opening, nor after a new writing system, an edit, a deleted part of speech and a sync |
+| App, first opening of that project | 34 to 37 s, at most 463 MB; later 2.6 s. **The numbers for the app further down are without the search table,** because that test ran like FwHeadless, which has none |
+| Delete a part of speech with 3,703 uses | 2.9 s, develop 28 s |
+| Receive the 200 waiting changes | 3.9 s, develop 25 s |
+| Import 20,000 words from a FieldWorks file into an app | 143 s, develop 199 s. The four times in #282 are for creating the words alone |
+| FwHeadless, 2,400 MB allowed | first sync 57 s and 1,619 MB, later 34 s; develop 37 s and 1,537 MB |
+| `kill -9` during the first opening | 20 kills in a small project, two of which left the migration lock, and 7 in a row in the large one with the real FwLiteWeb: always opened afterwards, with the right rows |
+| Two processes at once (`two-processes.sh`) | 6 of 6 equal a replay of the history. With the large project the second app gets an error after 31 s, and then opens it |
+| An item added and deleted between two syncs (`DeletedListItemTests`, real sync worker with kills at 8 points) | 10 of 10 pass, without #119 all 10 fail |
+| The same on a project where develop fails every time (`order.sh`) | 5 of 5: the first sync here works, and FieldWorks and FW Lite are the same afterwards |
+| Random kills and failures with such items (`cross.py`, mode items) | 0 of 7 wrong |
+| Apps updated first, and server updated first (`order.sh`) | 2 of 2 each |
+| FwHeadless back to develop and forward (`cross.py`, mode rollback) | 0 of 12 wrong. **Until now this test wrote a path in lower case, which develop can't replay, and didn't notice that develop's syncs failed.** Both are corrected, so these 12 count and the older 106 only show that nothing was lost |
+| Back to the December 1 release (`builds.sh` with OLD at that tag) | it can't open the project: `no such column: c.Hash`. The next opening here works, 2 of 2 |
+| Projects of six old releases (simulator branch) | as before: the data is right in all 42, 35 have the known additional log entries |
+
+New conflicts: `SyncTests.cs` (#119, both `using` lines), and `FlexBridgeMetadataCacheTests.cs` (#267 with #180: it can be in one test collection only, so `ContainsCommitTests` moved to #267's collection too).
+
 ## Conflicts
 | Where | Solution |
 | --- | --- |

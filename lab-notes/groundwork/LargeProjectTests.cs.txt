@@ -31,7 +31,7 @@ namespace Testing.FwHeadless.Services;
 
 /// <summary>
 /// Time, memory and disk of a large project: see large.sh. Each call is a process of its own, so that its peak memory can be read.
-/// env: DIR, PHASES, PORT (of lexbox.py), WORDS, EDITS, PROJECTS (ids, for "both" the first merges while the second syncs Harmony, DELAY seconds later)
+/// env: DIR, PHASES, APP=1 (an app instead of FwHeadless), PORT (of lexbox.py), WORDS, EDITS, PROJECTS (ids, for "both" the first merges while the second syncs Harmony, DELAY seconds later)
 /// </summary>
 public class LargeProjectTests(ITestOutputHelper output)
 {
@@ -50,6 +50,13 @@ public class LargeProjectTests(ITestOutputHelper output)
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationManager());
         services.AddFwHeadless();
+        // APP=1: like an app, which also keeps the search table; FwHeadless doesn't
+        if (Env("APP", "") == "1")
+        {
+            services.AddScoped<LcmCrdt.FullTextSearch.UpdateEntrySearchTableInterceptor>();
+            services.AddScoped<SIL.Harmony.Db.IProjectedEntityInterceptor>(sp => sp.GetRequiredService<LcmCrdt.FullTextSearch.UpdateEntrySearchTableInterceptor>());
+            services.AddScoped<LcmCrdt.FullTextSearch.EntrySearchServiceFactory>();
+        }
         services.Configure<FwHeadlessConfig>(c => { c.LexboxUrl = Lexbox.ToString(); c.LexboxUsername = "admin"; c.LexboxPassword = "pass"; c.ProjectStorageRoot = folder; c.MediaFileAuthority = "localhost"; });
         services.Configure<LcmCrdtConfig>(c => { c.ProjectPath = folder; c.EnableProjectDataFileCache = false; c.ThrowOnModelVersionReconcileFailure = true; });
         services.AddSingleton<IHttpClientFactory>(new Http());
@@ -287,6 +294,13 @@ public class LargeProjectTests(ITestOutputHelper output)
                 }
                 case "counts": await Counts(first); continue;
                 case "search": result = await InCrdt(first, WrongSearchRecords); break;
+                case "stale": // a third of the search records as if an older app had missed an edit
+                    result = await InCrdt(first, async (services, _) =>
+                    {
+                        await using var db = await services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+                        return $"{await db.Database.ExecuteSqlRawAsync("UPDATE EntrySearchRecord SET Gloss = 'outdated' WHERE rowid % 3 = 0")} records";
+                    });
+                    break;
                 case "delpos": // the part of speech that most senses have
                     result = await InCrdt(first, async (_, api) =>
                     {
