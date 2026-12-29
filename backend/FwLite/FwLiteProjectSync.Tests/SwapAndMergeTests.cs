@@ -117,6 +117,23 @@ public class SwapAndMergeTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("sang");
     }
 
+    /// <summary>A merge can also take a text out. Then there is nothing left to compare with</summary>
+    [Fact]
+    public async Task AMergeThatClearedALanguage_IsUndone()
+    {
+        await _device.Type(_entryId, "chanter", "fr");
+        var target = await _device.Open(_entryId);
+        var result = target.Copy(); result.LexemeForm.Values.Remove("fr");
+        await _device.Api.MergeEntries(await _device.Open(_otherId), target, result);
+        await Settle();
+        (await _project.InLite(_entryId))!.LexemeForm["fr"].Should().Be("");
+        await _device.Api.UndoMergeEntries(_otherId);
+        await Settle();
+
+        _project.Text(_sang, "fr").Should().Be("chanter");
+        (await _project.InLite(_entryId))!.LexemeForm["fr"].Should().Be("chanter");
+    }
+
     /// <summary>Two devices merge the same two words. Only the merge of the first one happens, so nothing chosen in the other one may reach FieldWorks</summary>
     [Fact]
     public async Task AMergeThatDidNothing_ChangesNoForm()
@@ -124,9 +141,7 @@ public class SwapAndMergeTests : IAsyncLifetime
         _typed = true;
         var third = Guid.NewGuid();
         await _device.Api.CreateEntry(new Entry { Id = third, LexemeForm = { ["en"] = "swim" } });
-        await _device.Sync();
-        await _offline.Sync();
-        // The first merges the third word into the source of the other merge, so that it does nothing: its author didn't know that
+        // The offline device doesn't know this merge, so its own one does nothing
         await _device.Api.MergeEntries(await _device.Open(third), await _device.Open(_otherId), await _device.Open(_otherId));
         var target = await _offline.Open(_entryId);
         var result = target.Copy(); result.LexemeForm["en"] = "swum";
@@ -161,24 +176,25 @@ public class SwapAndMergeTests : IAsyncLifetime
     /// <summary>The merge is older than the swap here, and is undone by a device that has seen both</summary>
     [Theory]
     [InlineData("swum")]
-    [InlineData("sang")]
+    [InlineData("swam")]
     public async Task AMergeFromBeforeTheSwap_IsUndoneAfterIt(string chosen)
     {
-        _project.Swap(_entryId, _sing);
-        await Settle();
-        var target = await _device.Open(_entryId);
+        var swam = _project.AddAllomorph(_otherId, "swam");
+        await _project.SyncWithFieldWorks();
+        var target = await _device.Open(_otherId);
         var result = target.Copy(); result.LexemeForm["en"] = chosen;
-        await _device.Api.MergeEntries(await _device.Open(_otherId), target, result);
-        await _device.Sync();
-        _project.Swap(_entryId, _sang);
+        await _device.Api.MergeEntries(await _device.Open(_entryId), target, result);
+        await Settle();
+        _project.Text(_swim).Should().Be(chosen);
+        _project.Swap(_otherId, swam);
         await Settle();
         await _device.Sync();
-        await _device.Api.UndoMergeEntries(_otherId);
+        await _device.Api.UndoMergeEntries(_entryId);
         await Settle();
 
-        _project.Text(_sang).Should().Be("sang");
-        (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sang");
-        if (chosen == "sang") _project.Text(_sing).Should().Be("sing");
+        _project.Text(_swim).Should().Be("swim");
+        _project.Text(swam).Should().Be("swam");
+        (await _project.InLite(_otherId))!.LexemeForm["en"].Should().Be("swam");
     }
 
     [Theory]
