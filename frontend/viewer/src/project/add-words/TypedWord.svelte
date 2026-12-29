@@ -76,7 +76,7 @@
     if (words.current && !words.current.word) return {typed, existing: [], added: save(typed)};
     // The same word may just have been typed
     await finishing;
-    await Promise.all(words.words.filter(({word}) => word === typed).map(({running}) => running));
+    for (const {word, running} of words.words) if (word === typed) await running;
     let existing: IEntry[] = [];
     try {
       const queries = getDuplicateCheckQueries({lexemeForm: {[wordWs.wsId]: typed}, citationForm: {}}, undefined, writingSystems);
