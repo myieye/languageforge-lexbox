@@ -10,7 +10,7 @@ import {DemoProjectPage} from './demo-project.page';
 const ids = {
   region: '3b0c6c1e-7a1b-5f0e-9c55-2f6f1d0a9b01',
   praiseName: 'e4a9b0d2-1f4e-5b7a-8d66-0e9b7c5a4f02',
-  researchNote: '9e1f2a3b-4c5d-5e6f-8a7b-6c5d4e3f2a03',
+  remark: '9e1f2a3b-4c5d-5e6f-8a7b-6c5d4e3f2a03',
   plural: 'c7b8c9d0-2e3f-5a4b-9c8d-7e6f5a4b3c04',
   speaker: '1f2e3d4c-5b6a-5978-8c7d-6e5f4a3b2c05',
 };
@@ -53,8 +53,8 @@ function plain(texts: Record<string, {spans: {text: string}[]}> | undefined): Re
 async function savedRegion(page: Page) {
   return plain((await getAmbuk(page)).customFields?.texts[ids.region]);
 }
-async function savedResearchNote(page: Page) {
-  return plain((await getAmbuk(page)).senses[0].customFields?.texts[ids.researchNote]);
+async function savedRemark(page: Page) {
+  return plain((await getAmbuk(page)).senses[0].customFields?.texts[ids.remark]);
 }
 
 /** As a sync would bring it */
@@ -108,13 +108,13 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
       await page.keyboard.press('Tab');
       await expect.poll(() => savedRegion(page)).toEqual({en: 'In the hills', pt: 'Ao longo do rio'});
 
-      const note = field(page, ids.researchNote).getByRole('textbox');
+      const note = field(page, ids.remark).getByRole('textbox');
       await clear(note);
       await expect.poll(async () => (await getAmbuk(page)).senses[0].customFields).toEqual({texts: {}});
       await expect(note).toBeVisible();
       await note.fill('new');
       await note.blur();
-      await expect.poll(() => savedResearchNote(page)).toEqual({seh: 'new'});
+      await expect.poll(() => savedRemark(page)).toEqual({seh: 'new'});
 
       await clear(note);
       await expect.poll(async () => (await getAmbuk(page)).senses[0].customFields).toEqual({texts: {}});
@@ -129,9 +129,9 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
 
 test('a single text shows in its own language, also when the view hides that one', async ({page}) => {
   await openAmbuk(page);
-  await addView(page, 'Other languages', {senseFields: [custom(ids.researchNote)], analysis: [{wsId: 'pt'}], vernacular: [{wsId: 'ny'}]});
+  await addView(page, 'Other languages', {senseFields: [custom(ids.remark)], analysis: [{wsId: 'pt'}], vernacular: [{wsId: 'ny'}]});
   await selectView(page, 'Other languages');
-  const note = field(page, ids.researchNote);
+  const note = field(page, ids.remark);
   await expect(note.getByRole('textbox')).toHaveCount(1);
   await expect(note).toContainText('ambuka');
   await expect(note.getByText('Sen', {exact: true})).toBeVisible();
@@ -145,8 +145,8 @@ test('a text in a language the project does not list can be read but not changed
     const after = structuredClone(before);
     after.senses[0].customFields!.texts[note] = {qaa: {spans: [{text: 'unlisted', ws: 'qaa'}]}};
     await demoApi.updateEntry(before, after);
-  }, {ambukId, note: ids.researchNote});
-  const note = field(page, ids.researchNote);
+  }, {ambukId, note: ids.remark});
+  const note = field(page, ids.remark);
   await expect(note).toContainText('unlisted');
   await expect(note.getByRole('textbox')).toHaveCount(1);
   await expect(note.getByRole('textbox')).toHaveAttribute('contenteditable', 'false');
@@ -155,7 +155,7 @@ test('a text in a language the project does not list can be read but not changed
 test('someone who can only read sees the texts', async ({page}) => {
   await openAmbuk(page);
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setWrite(false));
-  for (const id of [ids.region, ids.researchNote, ids.speaker]) {
+  for (const id of [ids.region, ids.remark, ids.speaker]) {
     await expect(field(page, id).getByRole('textbox').first()).toHaveAttribute('contenteditable', 'false');
   }
 });
@@ -180,7 +180,7 @@ test('a change in another language arrives while typing, and both stay', async (
 
 test('a single text that arrives in another language while typing does not take the typed text away', async ({page}) => {
   await openAmbuk(page);
-  await field(page, ids.researchNote).getByRole('textbox').click();
+  await field(page, ids.remark).getByRole('textbox').click();
   await page.keyboard.press('End');
   await page.keyboard.type(' mine');
   await page.evaluate(async ({ambukId, note}) => {
@@ -189,12 +189,12 @@ test('a single text that arrives in another language while typing does not take 
     const after = structuredClone(before);
     after.senses[0].customFields!.texts[note] = {en: {spans: [{text: 'theirs', ws: 'en'}]}};
     await demoApi.updateEntry(before, after);
-  }, {ambukId, note: ids.researchNote});
-  await expect.poll(async () => (await getAmbuk(page)).senses[0].customFields?.texts[ids.researchNote]).toHaveProperty('en');
+  }, {ambukId, note: ids.remark});
+  await expect.poll(async () => (await getAmbuk(page)).senses[0].customFields?.texts[ids.remark]).toHaveProperty('en');
   await page.waitForTimeout(500); // the editor gets the new entry
   await page.keyboard.press('Tab');
-  await expect.poll(() => savedResearchNote(page)).toEqual({seh: 'ambuka mine'});
-  await expect(field(page, ids.researchNote)).toContainText('ambuka mine');
+  await expect.poll(() => savedRemark(page)).toEqual({seh: 'ambuka mine'});
+  await expect(field(page, ids.remark)).toContainText('ambuka mine');
 });
 
 test('a field renamed in FieldWorks while typing keeps text and focus', async ({page}) => {

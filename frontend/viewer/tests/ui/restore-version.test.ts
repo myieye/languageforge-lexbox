@@ -162,7 +162,7 @@ test('a late answer brings no buttons for another change', async ({page}) => {
   await expect(page.getByRole('button', {name: 'Undo this change'})).toBeHidden();
 });
 
-for (const customFields of [undefined, {texts: {field: {en: {spans: [{text: 'Ana', ws: 'en'}]}}}}]) {
+for (const customFields of [undefined, {texts: {'3b0c6c1e-7a1b-5f0e-9c55-2f6f1d0a9b01': {en: {spans: [{text: 'Ana', ws: 'en'}]}}}}]) {
   test(`${customFields ? 'says that custom fields stay' : 'does not mention custom fields for a word without them'}`, async ({page}) => {
     await openWordWithHistory(page, {customFields});
     await openHistory(page);

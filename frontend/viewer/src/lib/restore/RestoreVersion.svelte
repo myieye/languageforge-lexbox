@@ -50,7 +50,7 @@
     }
   }
 
-  // The history lists changes to them, but no screen shows their texts, so they are left out
+  // Going back to an older version doesn't cover them yet
   const hasCustomTexts = $derived(Object.keys((plan.current as IEntry | ISense | IExampleSentence).customFields?.texts ?? {}).length > 0);
 
   let title = $state<HTMLElement | null>(null);

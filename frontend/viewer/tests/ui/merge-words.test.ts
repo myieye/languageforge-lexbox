@@ -29,6 +29,8 @@ function words(): IEntry[] {
 async function start(page: Page, entries = words()): Promise<void> {
   await new DemoProjectPage(page).goto();
   await page.evaluate(async (entries) => {
+    // The demo project's date field would add that not everything is shown
+    window.__PLAYWRIGHT_UTILS__.setCustomFields([]);
     for (const entry of entries) await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(entry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
   }, entries);
 }
