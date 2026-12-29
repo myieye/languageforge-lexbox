@@ -2986,7 +2986,7 @@ msgstr "morph types"
 msgid "Move"
 msgstr "Move"
 
-#. Screen reader name of the button that moves a field up or down in a custom view. {0} is the name of the field
+#. Screen reader name of the button that moves something up or down in a list. {0} is its name
 #: src/lib/views/custom/CustomViewCustomFields.svelte
 msgid "Move {0}"
 msgstr "Move {0}"

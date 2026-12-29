@@ -72,8 +72,8 @@
     return {...senseBefore, customFields: {texts: Object.fromEntries(richTexts)}};
   }
   // A single text that moved to another writing system, and a field that was deleted in FieldWorks since
-  const textsBefore = withTexts({[demoCustomFieldIds.researchNote]: ['seh', 'nyumba'], gone: ['en', 'old']});
-  const textsAfter = withTexts({[demoCustomFieldIds.researchNote]: ['en', 'house'], gone: ['en', 'new']});
+  const textsBefore = withTexts({[demoCustomFieldIds.remark]: ['seh', 'nyumba'], gone: ['en', 'old']});
+  const textsAfter = withTexts({[demoCustomFieldIds.remark]: ['en', 'house'], gone: ['en', 'new']});
 </script>
 
 <Story name="Entities and objects">
@@ -146,7 +146,7 @@
 
 <Story name="Custom fields" play={async ({canvasElement}) => {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByText('Research note')).toBeVisible();
+  await expect(await canvas.findByText('Remark')).toBeVisible();
   await expect(await canvas.findByText('Deleted custom field')).toBeVisible();
   await expect(canvas.queryByText('Plural')).toBeNull();
   await expect(canvas.queryByText('No visible changes')).toBeNull();
