@@ -38,7 +38,7 @@ async function receiveMarks(ids: string[]): Promise<void> {
 
 async function receiveChange(id: string, note: string): Promise<void> {
   await page.evaluate(([entryId, text]) =>
-    window.__PLAYWRIGHT_UTILS__.demoApi.receiveChange(entryId, (entry: IEntry) => entry.literalMeaning = {en: {spans: [{text, ws: 'en'}]}}, 'Ben'), [id, note]);
+    window.__PLAYWRIGHT_UTILS__.demoApi.receiveChange(entryId, (entry: IEntry) => entry.note = {en: {spans: [{text, ws: 'en'}]}}, 'Ben'), [id, note]);
 }
 
 function storedState(id: string): Promise<string> {
@@ -84,6 +84,27 @@ test.describe('A project that doesn\'t review', () => {
     await expect(pill()).toHaveText('1 to review');
   });
 
+  test('says why the first mark wasn\'t set when the word had just changed', async () => {
+    const [id] = await createWords('qrev', 1);
+    await projectPage.entriesList.searchInput.fill('qrev');
+    await openWord('qrev1');
+    await page.locator('header').getByRole('button').last().click();
+    const item = page.getByRole('menuitem', {name: 'Mark reviewed'});
+    await expect(item).toBeVisible();
+    // in the page, to be faster than the moment that is given for looking
+    await page.evaluate(async entryId => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      demoApi.receiveChange(entryId, entry => entry.note = {en: {spans: [{text: 'just now', ws: 'en'}]}}, 'Ben');
+      while (!document.body.textContent.includes('just now')) await new Promise(requestAnimationFrame);
+      document.querySelectorAll<HTMLElement>('[role=menuitem]').forEach(element => {
+        if (element.textContent.includes('Mark reviewed')) element.click();
+      });
+    }, id);
+    await expect(page.getByTestId('changed-while-open')).toBeVisible();
+    await expect(state()).toHaveText('Not reviewed yet');
+    expect(await storedState(id)).toBe('NotReviewed');
+  });
+
   test('gets the controls when somebody else\'s first mark arrives', async () => {
     const [id] = await createWords('qrev', 1);
     await projectPage.entriesList.searchInput.fill('qrev');
@@ -113,7 +134,7 @@ test.describe('A project that doesn\'t review', () => {
     await expect(pill()).toHaveCount(0);
     await expect(signs()).toHaveCount(0);
     await receiveChange(id, 'still loads');
-    await expect(page.getByText('still loads').first()).toBeVisible();
+    await expect(page.getByText('still loads').filter({visible: true}).first()).toBeVisible();
   });
 });
 
@@ -129,7 +150,7 @@ test.describe('The open word', () => {
     await expect(what).toHaveAttribute('aria-expanded', 'false');
     await what.click();
     await expect(page.getByTestId('changes-since')).toContainText('Ben');
-    await expect(page.getByTestId('changes-since')).toContainText('Lexeme form');
+    await expect(page.getByTestId('changes-since')).toContainText('Note');
 
     await markButton().click();
     await expect(state()).toContainText(/Reviewed by .?Demo User/);
@@ -142,7 +163,7 @@ test.describe('The open word', () => {
     await openWord('qrev1');
     await receiveChange(id, 'came with a sync');
     await expect(page.getByTestId('changed-while-open')).toBeVisible();
-    await expect(page.getByText('came with a sync').first()).toBeVisible();
+    await expect(page.getByText('came with a sync').filter({visible: true}).first()).toBeVisible();
     await expect(markButton()).toHaveAttribute('aria-disabled', 'true');
     await markButton().dispatchEvent('click');
     expect(await storedState(id)).toBe('NotReviewed');
@@ -203,6 +224,22 @@ test.describe('The open word', () => {
     await markButton().click();
     await expect(state()).toContainText('Reviewed by');
     expect(await storedState(id)).toBe('Reviewed');
+  });
+
+  test('a name written from right to left keeps its place before the date', async () => {
+    const [id] = await openReviewedProject(1);
+    await page.evaluate(entryId => window.__PLAYWRIGHT_UTILS__.demoApi.receiveMarks([entryId], 'אבג', new Date('2026-05-04T12:00:00')), id);
+    await openWord('qrev1');
+    const left = (text: string) => state().evaluate((element, part) => {
+      const node = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {acceptNode: ({data}: Text) => data.includes(part) ? 1 : 2}).nextNode()!;
+      const range = document.createRange();
+      const start = node.textContent!.indexOf(part);
+      range.setStart(node, start);
+      range.setEnd(node, start + part.length);
+      return range.getBoundingClientRect().left;
+    }, text);
+    const places = [await left('Reviewed by'), await left('אבג'), await left('May'), await left('2026')];
+    expect(places).toEqual(places.toSorted((a, b) => a - b));
   });
 
   test('those who can\'t edit see the marks but set none', async () => {
@@ -300,6 +337,18 @@ test.describe('Going through the words to review', () => {
     await page.getByRole('button', {name: 'Remove filter: To review'}).click();
     await expect(page.getByTestId('results-line')).toHaveText('3 words');
     await expect(pill()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('the filter is still on after a reload, also before anybody\'s mark is known', async () => {
+    await openReviewedProject(1);
+    await pill().click();
+    await expect(page.getByTestId('active-filters')).toContainText('To review');
+    // the demo's words and marks are gone after a reload
+    await page.reload();
+    await expect(page.getByTestId('active-filters')).toContainText('To review');
+    await expect(pill()).toHaveAttribute('aria-pressed', 'true');
+    await pill().click();
+    await expect(pill()).toHaveCount(0);
   });
 
   test('a reviewed word that the filter hides isn\'t offered as a new one', async () => {

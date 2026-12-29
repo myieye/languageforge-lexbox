@@ -16,7 +16,7 @@ interface DemoMark {
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- as it is stored
-const EDIT = {$type: 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/LexemeForm/seh', value: ''}]};
+const EDIT = {$type: 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/Note/en', value: {Spans: [{Text: 'demo', Ws: 'en'}]}}]};
 
 /** Marks as the backend has them: what makes a word need another look is every change that its reviewer didn't have. */
 export class DemoReviews {
@@ -36,7 +36,8 @@ export class DemoReviews {
   /** The demo keeps no other history. Its features don't offer it, so nothing else is asked for. */
   readonly history = {
     changesSinceReview: (entryId: string) => Promise.resolve(this.changesSince(entryId)),
-  } as IHistoryServiceJsInvokable;
+    listActivityAuthors: () => Promise.resolve([]),
+  } as Partial<IHistoryServiceJsInvokable> as IHistoryServiceJsInvokable;
 
   mark(entryId: string, seen: string[], author = 'Demo User', date = new Date()): boolean {
     if (this.get(entryId).state === ReviewState.Reviewed) return false;

@@ -242,7 +242,7 @@ test.describe('Words hidden by a filter', () => {
       const {demoApi} = window.__PLAYWRIGHT_UTILS__;
       const [[semanticDomain], [partOfSpeech], [publication]] = await Promise.all([
         demoApi.getSemanticDomains(), demoApi.getPartsOfSpeech(), demoApi.getPublications()]);
-      const filters = {includeSubDomains: true, field: 'senses.gloss', fieldOp: 'equals', fieldText: 'a', missing: 'examples', comments: 'unread',
+      const filters = {includeSubDomains: true, field: 'senses.gloss', fieldOp: 'equals', fieldText: 'a', missing: 'examples', comments: 'unread', needsReview: true,
         morphTypes: {base: 'FwLite', filter: ['Suffix']}};
       sessionStorage.setItem('browse-state:crdt:stand-in', JSON.stringify({query: {search: '', moreFields: false, filters},
         itemIds: {semanticDomain: semanticDomain.id, partOfSpeech: partOfSpeech.id, publication: publication.id}, selectedId: ''}));
@@ -250,7 +250,7 @@ test.describe('Words hidden by a filter', () => {
     });
     await openLikeTheApp({empty: true});
     await expect(page.getByTestId('active-filters').getByRole('button'))
-      .toHaveText(['suffix', ...names, 'Missing: Example sentences', 'With unread comments', 'Gloss: Equals “a”']);
+      .toHaveText(['suffix', ...names, 'Missing: Example sentences', 'With unread comments', 'To review', 'Gloss: Equals “a”']);
   });
 
   test('another sort order leaves the line in place', async () => {

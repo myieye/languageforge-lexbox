@@ -12,6 +12,7 @@
   import {useHistoryService} from '$lib/services/history-service';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
+  import {isolated} from './isolated';
   import type {OpenWordReview} from './open-word-review.svelte';
 
   const {openWord, ready, canReview, lastMarked, left, onMark, onUndo}: {
@@ -31,8 +32,7 @@
   const viewService = useViewService();
 
   const review = $derived(openWord.review);
-  // Isolated, so that a name in a right-to-left script keeps its place in the sentence
-  const author = $derived(review?.authorName ? `\u2068${review.authorName}\u2069` : undefined);
+  const author = $derived(review?.authorName && isolated(review.authorName));
   const date = $derived(formatDate(review?.reviewedAt, {dateStyle: 'medium', timeStyle: undefined}));
   const stateText = $derived.by(() => {
     if (review?.state === ReviewState.Reviewed) return author ? $t`Reviewed by ${author}, ${date}` : $t`Reviewed, ${date}`;
@@ -70,9 +70,10 @@
   <!-- Read out: only what an action or somebody else's change did, not the state of every word that is opened -->
   <div role="status">
     {#if wentOn}
+      {@const headword = isolated(wentOn.headword)}
       <p class="mb-1 flex items-center gap-2 text-muted-foreground" data-testid="review-done">
         <Icon icon="i-mdi-check" class="size-4 shrink-0" />
-        <span class="min-w-0 truncate">{$t`${`\u2068${wentOn.headword}\u2069`} is reviewed`}</span>
+        <span class="min-w-0 truncate">{$t`${headword} is reviewed`}</span>
         <Button variant="link" size="xs" class="px-1 max-md:h-9" aria-disabled={undoing} onclick={() => undo(wentOn.id)}>{$t`Undo`}</Button>
       </p>
     {/if}

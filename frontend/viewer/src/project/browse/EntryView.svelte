@@ -156,7 +156,7 @@
   let deleted = $state(false);
 
   const reviewsInUse = useReviewsInUse();
-  const canReview = $derived(!!features.reviews && features.write && !deleted);
+  const canReview = $derived(!!features.reviews && !!features.write && !deleted);
   let reviewBar = $state<ReviewBar>();
   // After a reload the word can be on the screen before the project says that it has reviews
   watch(() => features.reviews && !!entry && !openWord.review, missing => {
@@ -167,8 +167,8 @@
   async function markReviewed() {
     const marked = {id: entryId, headword: bestHeadword || $t`Untitled`};
     if (entry?.id !== marked.id) return;
+    reviewsInUse.marked(); // before, so the bar can also say why a word wasn't marked
     if (!await openWord.mark(() => editor?.commit(), loaded => showLoaded(marked.id, loaded))) return;
-    reviewsInUse.marked();
     lastMarked = marked;
     if (entryId !== marked.id) return;
     await reload(marked.id);
