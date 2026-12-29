@@ -39,9 +39,9 @@ internal static class MergeOutcomes
 
     private static async Task<bool> IsStillGone<T>(DataModel dataModel, ChangeEntity<IChange> change) where T : class, IMergeable
     {
-        if (await dataModel.GetLatest<T>(change.EntityId) is not { DeletedAt: not null }) return false;
-        await using var model = await dataModel.OpenAtCommit(change.CommitId);
-        return await model.Get<T>(change.EntityId) is { DeletedAt: not null };
+        // Not what it is now: a later undo can have brought it back. An app that never had it can't tell
+        if (await dataModel.GetLatest<T>(change.EntityId) is null) return false;
+        return (await dataModel.GetAtCommit<T>(change.CommitId, change.EntityId)).DeletedAt is not null;
     }
 
     /// <summary>

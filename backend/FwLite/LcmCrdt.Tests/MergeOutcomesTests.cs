@@ -114,6 +114,19 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
         (await InActivity(undo)).Info.HadNoEffect.Should().BeTrue();
     }
 
+    /// <summary>What it is like now says nothing about an earlier undo</summary>
+    [Fact]
+    public async Task AnUndoThatDidNothing_StillSaysSoAfterALaterOneThatDid()
+    {
+        var (sourceId, targetId, otherId) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"));
+        await DataModel.AddChange(ClientId, new MergeChange<Entry>(sourceId, otherId), Meta());
+        var nothing = await DataModel.AddChange(ClientId, new UndoMergeChange<Entry>(sourceId, targetId), Meta());
+        var undo = await DataModel.AddChange(ClientId, new UndoMergeChange<Entry>(sourceId, otherId), Meta());
+
+        (await InActivity(nothing)).Info.HadNoEffect.Should().BeTrue();
+        (await InActivity(undo)).Info.HadNoEffect.Should().BeNull();
+    }
+
     [Fact]
     public async Task ADelete_ByOneWhoDidNotKnowAMerge_ShowsWhatItBroughtBack()
     {
