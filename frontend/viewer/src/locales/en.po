@@ -212,6 +212,10 @@ msgstr "{num, plural, one {# new FieldWorks Classic commit} other {# new FieldWo
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 
+#: src/project/reversal/ReversalList.svelte
+msgid "{num, plural, one {# result} other {# results}}"
+msgstr "{num, plural, one {# result} other {# results}}"
+
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# unread comment} other {# unread comments}}"
@@ -221,6 +225,14 @@ msgstr "{num, plural, one {# unread comment} other {# unread comments}}"
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# word to go} other {# words to go}}"
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "{num, plural, one {Show # more below this} other {Show # more below this}}"
+msgstr "{num, plural, one {Show # more below this} other {Show # more below this}}"
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "{num, plural, one {Show # more subentry} other {Show # more subentries}}"
+msgstr "{num, plural, one {Show # more subentry} other {Show # more subentries}}"
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -371,6 +383,7 @@ msgstr "A similar word already exists"
 #. Relevant view: Lite
 #. Classic view equivalent: "an entry"
 #: src/project/browse/BrowseView.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "a word"
 msgstr "a word"
 
@@ -641,6 +654,7 @@ msgstr "Always allow for this plugin"
 #. Lite view equivalent: "a word"
 #. Placeholder/suggestion in search field
 #: src/project/browse/BrowseView.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "an entry"
 msgstr "an entry"
 
@@ -1025,6 +1039,10 @@ msgstr "Classic FieldWorks Projects"
 msgid "clear"
 msgstr "clear"
 
+#: src/project/reversal/ReversalView.svelte
+msgid "Clear"
+msgstr "Clear"
+
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "Clear filter"
@@ -1236,6 +1254,7 @@ msgstr "Couldn't get the FieldWorks Classic status from Lexbox."
 
 #. Notice above the entries list when a search failed; the list still shows the results of the search before it
 #: src/project/browse/EntriesList.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
 msgstr "Couldn't load results for this search. Showing the previous results."
 
@@ -1523,6 +1542,7 @@ msgstr "Details"
 
 #. Shown under "No words found" when the "Match diacritics exactly" search setting is on. Diacritics are accent and tone marks on letters, e.g. á, à, ã.
 #: src/project/browse/EntriesListEmptyState.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Diacritics must match exactly."
 msgstr "Diacritics must match exactly."
 
@@ -2028,6 +2048,16 @@ msgstr "Failed to load media files"
 msgid "Failed to load metadata"
 msgstr "Failed to load metadata"
 
+#: src/project/reversal/ReversalList.svelte
+#: src/project/reversal/ReversalList.svelte
+msgid "Failed to load reversal entries"
+msgstr "Failed to load reversal entries"
+
+#: src/project/reversal/ReversalList.svelte
+#: src/project/reversal/ReversalList.svelte
+msgid "Failed to load the meaning index"
+msgstr "Failed to load the meaning index"
+
 #. Error message with URL
 #: src/lib/services/url-opener.ts
 msgid "Failed to open URL: {0}"
@@ -2216,6 +2246,7 @@ msgstr "Filter..."
 
 #. Header in entry filter panel
 #: src/project/browse/SearchFilter.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "Filters"
 msgstr "Filters"
 
@@ -2487,6 +2518,7 @@ msgstr "If you add it"
 
 #. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
 #: src/project/browse/EntriesListEmptyState.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Ignore diacritics"
 msgstr "Ignore diacritics"
 
@@ -2567,6 +2599,10 @@ msgstr "Keep it"
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Keep previewing"
 msgstr "Keep previewing"
+
+#: src/project/reversal/ReversalView.svelte
+msgid "Language: {0}"
+msgstr "Language: {0}"
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
@@ -2701,6 +2737,7 @@ msgstr "loading..."
 
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Loading..."
 msgstr "Loading..."
 
@@ -2799,6 +2836,7 @@ msgstr "Manual update is required. Please follow the instructions provided."
 
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "Match diacritics exactly"
 msgstr "Match diacritics exactly"
 
@@ -2830,6 +2868,11 @@ msgstr "Meaning {0}"
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}: {1}"
 msgstr "Meaning {0}: {1}"
+
+#: src/project/ProjectSidebar.svelte
+#: src/project/reversal/ReversalView.svelte
+msgid "Meaning index"
+msgstr "Meaning index"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "senses"
@@ -3131,6 +3174,10 @@ msgstr "No entries found"
 msgid "No file to upload"
 msgstr "No file to upload"
 
+#: src/project/reversal/ReversalItem.svelte
+msgid "No form"
+msgstr "No form"
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "No history found"
@@ -3149,6 +3196,14 @@ msgstr "No items found"
 msgid "No later changes"
 msgstr "No later changes"
 
+#: src/project/reversal/ReversalItem.svelte
+msgid "No linked senses"
+msgstr "No linked senses"
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "No linked words"
+msgstr "No linked words"
+
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "No longer changes the dictionary"
 msgstr "No longer changes the dictionary"
@@ -3164,6 +3219,14 @@ msgstr "No longer runs from an entry's menu"
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "No longer uses the internet"
 msgstr "No longer uses the internet"
+
+#: src/project/reversal/ReversalList.svelte
+msgid "No meanings found"
+msgstr "No meanings found"
+
+#: src/project/reversal/ReversalList.svelte
+msgid "No meanings found in {0}"
+msgstr "No meanings found in {0}"
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "No media files found"
@@ -3193,6 +3256,14 @@ msgstr "No pictures"
 msgid "No plugins yet"
 msgstr "No plugins yet"
 
+#: src/project/reversal/ReversalList.svelte
+msgid "No reversal entries found"
+msgstr "No reversal entries found"
+
+#: src/project/reversal/ReversalList.svelte
+msgid "No reversal entries found in {0}"
+msgstr "No reversal entries found in {0}"
+
 #. Sync status label shown in the sync panel when no server is associated with this project.
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "No server"
@@ -3217,6 +3288,10 @@ msgstr "No similar entries found"
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "No similar words found"
 msgstr "No similar words found"
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "No text"
+msgstr "No text"
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
@@ -4107,6 +4182,11 @@ msgstr "reversal entries"
 msgid "reversal entry"
 msgstr "reversal entry"
 
+#: src/project/ProjectSidebar.svelte
+#: src/project/reversal/ReversalView.svelte
+msgid "Reversal index"
+msgstr "Reversal index"
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr "Review & history"
@@ -4230,6 +4310,14 @@ msgstr "Search Dictionaries"
 msgid "Search index rebuilt"
 msgstr "Search index rebuilt"
 
+#: src/project/reversal/ReversalView.svelte
+msgid "Search meanings"
+msgstr "Search meanings"
+
+#: src/project/reversal/ReversalView.svelte
+msgid "Search reversal entries"
+msgstr "Search reversal entries"
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "See all {0} examples"
 msgstr "See all {0} examples"
@@ -4246,6 +4334,7 @@ msgstr "Select {0}"
 
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "Select {0} to view details"
 msgstr "Select {0} to view details"
 
@@ -4433,6 +4522,10 @@ msgstr "Share this project on a new Wi-Fi network"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Show"
 msgstr "Show"
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "Show {0} more"
+msgstr "Show {0} more"
 
 #. Expand button with count
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -4987,6 +5080,14 @@ msgstr "This plugin no longer exists."
 msgid "This plugin runs from an entry's menu. Pick an entry to preview it with."
 msgstr "This plugin runs from an entry's menu. Pick an entry to preview it with."
 
+#: src/project/reversal/ReversalView.svelte
+msgid "This project has no meaning index"
+msgstr "This project has no meaning index"
+
+#: src/project/reversal/ReversalView.svelte
+msgid "This project has no reversal entries"
+msgstr "This project has no reversal entries"
+
 #. Help message
 #: src/lib/components/OpenInFieldWorksButton.svelte
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
@@ -5035,6 +5136,7 @@ msgstr "This word may already exist"
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "Toggle filters"
 msgstr "Toggle filters"
 
@@ -5107,6 +5209,8 @@ msgstr "Try {0}"
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/reversal/ReversalList.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Try again"
 msgstr "Try again"
 
@@ -5276,6 +5380,7 @@ msgstr "Unsaved changes"
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
+#: src/project/reversal/ReversalItem.svelte
 msgid "Untitled"
 msgstr "Untitled"
 
@@ -5479,6 +5584,7 @@ msgstr "What would you like to see here?"
 
 #. Help text under the "Match diacritics exactly" switch. You may replace the example letters with ones that fit your language.
 #: src/project/browse/SearchFilter.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "When off, a, á, à and ã count as the same letter."
 msgstr "When off, a, á, à and ã count as the same letter."
 

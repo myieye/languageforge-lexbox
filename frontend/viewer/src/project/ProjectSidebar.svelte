@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type View = 'dashboard' | 'browse' | 'tasks' | 'activity' | 'plugins' | 'media-manager';
+  export type View = 'dashboard' | 'browse' | 'reversal' | 'tasks' | 'activity' | 'plugins' | 'media-manager';
 </script>
 
 <script lang="ts">
@@ -20,6 +20,9 @@
   import SyncDialog from './SyncDialog.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectStats} from '$project/data';
+  import {useReversalIndexes} from '$project/reversal/reversal-indexes';
+  import {useViewService} from '$lib/views/view-service.svelte';
+  import {pt} from '$lib/views/view-text';
   import {formatNumber} from '$lib/components/ui/format';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
@@ -38,7 +41,13 @@
   const stats = useProjectStats();
   const projectEventBus = useProjectEventBus();
   let syncStatus = $state<SyncStatus>();
-  projectEventBus.onSync(e => syncStatus = e.status);
+  const viewService = useViewService();
+  const reversalIndexes = useReversalIndexes();
+  projectEventBus.onSync(e => {
+    syncStatus = e.status;
+    // the first reversal entries can come with any sync
+    if (e.status === SyncStatus.Success) void reversalIndexes.refetch();
+  });
 
   async function handleProjectSelect(selectedProject: IProjectModel) {
     if (!await confirmLeave()) return;
@@ -99,6 +108,9 @@
         <Sidebar.Menu>
           {@render ViewButton('dashboard', 'i-mdi-view-dashboard', $t`Dashboard`)}
           {@render ViewButton('browse', 'i-mdi-book-alphabet', $t`Browse`, formatNumber(stats.current?.totalEntryCount))}
+          {#if reversalIndexes.current.length}
+            {@render ViewButton('reversal', 'i-mdi-book-arrow-left-outline', pt($t`Reversal index`, $t`Meaning index`, viewService.currentView))}
+          {/if}
           {#if !projectContext.featuresLoaded || features.write}
             {@render ViewButton('tasks', 'i-mdi-checkbox-marked', $t`Tasks`)}
           {/if}

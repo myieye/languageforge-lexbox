@@ -8,6 +8,7 @@ import type {ICommentsChangedEvent} from '$lib/dotnet-types/generated-types/FwLi
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import {onDestroy} from 'svelte';
+import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 import {delay} from '$lib/utils/time';
 import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
 import type {IProjectRoleChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectRoleChangedEvent';
@@ -132,6 +133,11 @@ export class ProjectEventBus {
 
   public notifyEntryUpdated(entry: IEntry) {
     this.notifyProjectEvent({changedEntryIds: [entry.id], deletedEntryIds: [], type: FwEventType.EntriesChanged, isGlobal: false} satisfies IEntriesChangedEvent);
+  }
+
+  /** For the demo, which has no server to sync with */
+  public notifySynced() {
+    this.notifyProjectEvent({status: SyncStatus.Success, type: FwEventType.Sync, isGlobal: false} satisfies ISyncEvent);
   }
 
   private notifyProjectEvent<T extends IFwEvent>(event: T) {
