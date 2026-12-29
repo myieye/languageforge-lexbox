@@ -9,6 +9,7 @@ import type {
   IWritingSystem,
   IWritingSystems
 } from '$lib/dotnet-types';
+import {spokenForm} from '$lib/writing-system/join-audio';
 import {firstTruthy} from '$lib/utils';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import type {DetachedResourceReturn} from '$project/detached-resource';
@@ -113,6 +114,12 @@ export class WritingSystemService {
    * We currently only have fallback like this for vernacular, because headwords are the primary identifier in a lexicon,
    * so it can be highly disorienting if none is displayed
    * */
+  /** Where a recording of the first vernacular's words belongs. Undefined when the project has no audio for them. */
+  get recordingWs(): IWritingSystem | undefined {
+    const first = this.vernacularNoAudio[0];
+    return this.vernacular.find(ws => ws.isAudio && !!first && spokenForm(ws.wsId) === spokenForm(first.wsId));
+  }
+
   viewVernacularNoAudio(view: View): IWritingSystem[] {
     const writingSystems = this.viewVernacular(view).filter(ws => !ws.isAudio);
     return writingSystems.length ? writingSystems : this.vernacularNoAudio;
