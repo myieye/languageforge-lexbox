@@ -132,7 +132,8 @@ once at each gloss. Each row starts with the gloss, with the word under it, and 
 meaning. If your view has several analysis languages, choose the language of the glosses beside the
 sort menu. Meanings and words without a gloss in that language come at the end of the list, under
 their own heading. A filter such as part of speech then goes by the meaning, so it leaves out the
-other meanings of the same word.
+other meanings of the same word. So does a search, but when it finds the word itself, you see all its
+meanings.
 
 ## Your changes sync on their own
 

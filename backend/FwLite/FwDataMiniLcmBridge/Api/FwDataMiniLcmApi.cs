@@ -1069,7 +1069,7 @@ public class FwDataMiniLcmApi(
         if (ExtraFieldsSearchPredicate(query, filterOptions) is not null)
         {
             var definitionMatch = ExtraFieldsSearchPredicate(query, filterOptions! with { SearchFields = filterOptions.SearchFields & ExtraSearchFields.Definition });
-            extraFieldTier = entry => CoreSearchMatch(entry, query!, matchDiacritics) ? 0 : definitionMatch?.Invoke(entry) == true ? 1 : 2;
+            extraFieldTier = entry => CoreSearchMatch(entry, entry.AllSenses, query!, matchDiacritics) ? 0 : definitionMatch?.Invoke(entry, entry.AllSenses) == true ? 1 : 2;
         }
         return ApplySorting(order, entries, query, matchDiacritics, extraFieldTier);
     }
@@ -1133,33 +1133,39 @@ public class FwDataMiniLcmApi(
 
     private Func<ILexEntry, bool>? EntrySearchPredicate(string? query, FilterQueryOptions? options)
     {
+        return SearchPredicate(query, options) is { } matches ? entry => matches(entry, entry.AllSenses) : null;
+    }
+
+    /// <summary>Whether an entry matches by its own fields or by the given senses: all it has, or the one of a gloss row.</summary>
+    private Func<ILexEntry, IList<ILexSense>, bool>? SearchPredicate(string? query, FilterQueryOptions? options)
+    {
         if (string.IsNullOrEmpty(query)) return null;
         var matchDiacritics = options?.MatchDiacritics ?? false;
         var extraMatch = ExtraFieldsSearchPredicate(query, options);
         var extraOnly = options?.SearchFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches) ?? false;
-        if (extraMatch is null && extraOnly) return _ => false;
-        if (extraMatch is null) return entry => CoreSearchMatch(entry, query, matchDiacritics);
+        if (extraMatch is null && extraOnly) return (_, _) => false;
+        if (extraMatch is null) return (entry, senses) => CoreSearchMatch(entry, senses, query, matchDiacritics);
         if (options!.SearchFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches))
-            return entry => extraMatch(entry) && !CoreSearchMatch(entry, query, matchDiacritics);
-        return entry => CoreSearchMatch(entry, query, matchDiacritics) || extraMatch(entry);
+            return (entry, senses) => extraMatch(entry, senses) && !CoreSearchMatch(entry, senses, query, matchDiacritics);
+        return (entry, senses) => CoreSearchMatch(entry, senses, query, matchDiacritics) || extraMatch(entry, senses);
     }
 
-    private static bool CoreSearchMatch(ILexEntry entry, string query, bool matchDiacritics)
+    private static bool CoreSearchMatch(ILexEntry entry, IList<ILexSense> senses, string query, bool matchDiacritics)
     {
         return entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
                entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
-               entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
+               senses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
     }
 
     // null unless the options ask for extra fields and the query is long enough for them (same rule as LcmCrdt)
-    private static Func<ILexEntry, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
+    private static Func<ILexEntry, IList<ILexSense>, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
     {
         var extraFields = options?.SearchFields ?? ExtraSearchFields.None;
         if (extraFields == ExtraSearchFields.None || !SearchQuery.SupportsExtraFields(query)) return null;
         var matchDiacritics = options?.MatchDiacritics ?? false;
         var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
-        return entry => entry.AllSenses.Any(s =>
+        return (entry, senses) => senses.Any(s =>
             (definition && s.Definition.SearchValue(entry.Cache, query!, matchDiacritics)) ||
             (examples && s.ExamplesOS.Any(e =>
                 e.Example.SearchValue(entry.Cache, query!, matchDiacritics) ||
@@ -1248,8 +1254,9 @@ public class FwDataMiniLcmApi(
 
     private IEnumerable<LexSenseRow> FilteredSenseRows(string? query, GlossRowOptions options)
     {
-        var rows = GetLexEntries(EntrySearchPredicate(query, options), options with { Filter = null })
+        var rows = GetLexEntries(null, options with { Filter = null })
             .SelectMany(e => e.AllSenses.DefaultIfEmpty(), (entry, sense) => new LexSenseRow(entry, sense));
+        if (SearchPredicate(query, options) is { } searchMatch) rows = rows.Where(row => searchMatch(row.Entry, row.Senses));
         if (string.IsNullOrEmpty(options.Filter?.GridifyFilter)) return rows;
 
         var mapper = config.Value.SenseRowMapper;

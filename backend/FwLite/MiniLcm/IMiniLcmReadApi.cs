@@ -53,7 +53,7 @@ public interface IMiniLcmReadApi
     /// <summary>
     /// The entries by gloss: one row per sense, so an entry with three senses comes three times, each at its gloss's place.
     /// Senses without a gloss in the writing system, and entries without senses, come last, by headword.
-    /// A query picks entries, and all their senses are listed. A filter has to match the row's own sense.
+    /// A filter has to match the row's own sense. So does a query, unless the entry itself matches: then all its senses are listed.
     /// </summary>
     IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null);
     Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null);

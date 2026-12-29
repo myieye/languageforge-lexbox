@@ -1,3 +1,4 @@
+using MiniLcm.Culture;
 using MiniLcm.Filtering;
 
 namespace MiniLcm.Tests;
@@ -135,15 +136,33 @@ public abstract class GlossRowTestsBase : MiniLcmTestBase
     [Theory]
     [InlineData("water")] // FTS
     [InlineData("wa")] // non-FTS
-    public async Task ASearch_ListsAllMeaningsOfTheWordsItFinds(string query)
+    public async Task ASearch_ListsTheMeaningsThatMatch_OrAllOfAWordThatMatches(string query)
     {
         await CreatePartsOfSpeech();
         await Word("madzi", Meaning("water", Noun), Meaning("juice", Noun), Meaning("to water", Verb));
+        await Word("waterini", Meaning("home"), Meaning(null));
         await Word("moto", Meaning("fire", Noun));
 
-        (await Rows(query)).Should().Equal("juice/madzi", "to water/madzi", "water/madzi");
-        (await Rows(query, Filtered($"Senses.PartOfSpeechId={Noun}"))).Should().Equal("juice/madzi", "water/madzi");
-        (await Api.CountGlossRows(query)).Should().Be(new GlossRowCount(3, 3));
+        (await Rows(query)).Should().Equal("home/waterini", "to water/madzi", "water/madzi", "/waterini");
+        (await Rows(query, Filtered($"Senses.PartOfSpeechId={Noun}"))).Should().Equal("water/madzi");
+        (await Api.CountGlossRows(query)).Should().Be(new GlossRowCount(4, 3));
+    }
+
+    [Fact]
+    public async Task ASearchInDefinitionsAndExamples_ListsTheMeaningsThatMatch()
+    {
+        static RichMultiString Text(string text) => new() { ["en"] = new RichString(text, "en") };
+        var definition = Meaning("lake");
+        definition.Definition = Text("much water");
+        var example = Meaning("drink");
+        example.ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = Text("the water") }];
+        var translation = Meaning("boil");
+        translation.ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Translations = [new Translation { Id = Guid.NewGuid(), Text = Text("hot water") }] }];
+        await Word("madzi", Meaning("water"), definition, Meaning("juice"), example, translation);
+
+        (await Rows("water", new GlossRowOptions { SearchFields = ExtraSearchFields.All })).Should().Equal("boil/madzi", "drink/madzi", "lake/madzi", "water/madzi");
+        (await Rows("water", new GlossRowOptions { SearchFields = ExtraSearchFields.AllOnly })).Should().Equal("boil/madzi", "drink/madzi", "lake/madzi");
+        (await Rows("wa", new GlossRowOptions { SearchFields = ExtraSearchFields.AllOnly })).Should().BeEmpty();
     }
 
     [Fact]
@@ -204,8 +223,9 @@ public abstract class GlossRowTestsBase : MiniLcmTestBase
 
             var found = await (query is null ? Api.GetEntries(new QueryOptions(Count: -1)) : Api.SearchEntries(query, new QueryOptions(Count: -1))).ToArrayAsync();
             var expected = found.Where(e => filter?.StartsWith("Morph") is not true || e.MorphType == MorphTypeKind.Suffix)
-                .SelectMany(e => e.Senses.DefaultIfEmpty(), (e, s) => (e.Id, Sense: s))
+                .SelectMany(e => e.Senses.DefaultIfEmpty(), (e, s) => (e.Id, Headword: e.LexemeForm["en"], Sense: s))
                 .Where(r => filter?.StartsWith("Senses") is not true || r.Sense?.PartOfSpeechId == Noun)
+                .Where(r => query is null || r.Headword.Contains(query) || r.Sense?.Gloss["en"].ContainsDiacriticMatch(query, false) is true)
                 .Select(r => (r.Id, r.Sense?.Id));
             rows.Select(r => (r.Entry.Id, r.SenseId)).Should().BeEquivalentTo(expected, because);
 

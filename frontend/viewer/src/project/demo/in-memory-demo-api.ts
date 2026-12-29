@@ -539,14 +539,15 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   private sortedGlossRows(query?: string, options?: IGlossRowOptions): (IGlossRow & {gloss: string})[] {
     const ws = pickWs(options?.writingSystem ?? 'default', writingSystems.analysis[0].wsId);
+    const entries = this._Entries();
+    // each row filtered and searched as an entry with only its own sense
+    const rows = entries.flatMap(entry => entry.senses.length ? entry.senses.map(sense => ({...entry, senses: [sense]})) : [entry]);
     // sorted by headword first, which the stable sort keeps for the same gloss
     return this.getFilteredSortedEntries(query, options && {
       ...options,
       order: {field: SortField.Headword, writingSystem: options.headwordWritingSystem, ascending: true},
-    }).flatMap<IGlossRow & {gloss: string}>(entry => entry.senses.length
-      ? entry.senses.map(sense => ({entry, senseId: sense.id, gloss: sense.gloss[ws] ?? ''}))
-      : [{entry, gloss: ''}],
-    ).sort((a, b) => Number(!a.gloss) - Number(!b.gloss) || a.gloss.localeCompare(b.gloss, ws));
+    }, rows).map(({id, senses: [sense]}) => ({entry: entries.find(e => e.id === id)!, senseId: sense?.id, gloss: sense?.gloss[ws] ?? ''}))
+      .sort((a, b) => Number(!a.gloss) - Number(!b.gloss) || a.gloss.localeCompare(b.gloss, ws));
   }
 
   getWritingSystems(): Promise<IWritingSystems> {
@@ -594,8 +595,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       : entries.filter(entry => core(entry) || extra(entry));
   }
 
-  private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>): IEntry[] {
-    const entries = this.getFilteredEntries(query, options);
+  private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>, from?: IEntry[]): IEntry[] {
+    const entries = this.getFilteredEntries(query, options, from);
     const defaultWs = writingSystems.vernacular[0].wsId;
     const sortWs = pickWs(options?.order?.writingSystem ?? defaultWs, defaultWs);
     const ascending = options?.order?.ascending ?? true;
@@ -618,10 +619,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       });
   }
 
-  private getFilteredEntries(query?: string, options?: IFilterQueryOptions): IEntry[] {
+  private getFilteredEntries(query?: string, options?: IFilterQueryOptions, entries = this._Entries()): IEntry[] {
     // like the backend: a space before or after the search text is not part of it
     query = query?.trim();
-    let entries = this._Entries();
     if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics, options?.searchFields);
     if (!options) return entries;
 

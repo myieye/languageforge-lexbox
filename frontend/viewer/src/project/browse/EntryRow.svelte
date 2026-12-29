@@ -90,7 +90,9 @@
   }
   const matchLine = $derived.by(() => {
     if (!entry || !searchMatch || showsMatch !== false) return undefined;
-    const line = findEntryMatchLine(entry, {
+    // a row in gloss order stands for one sense, so another sense's match isn't its own
+    const searched = glossWs === undefined ? entry : {...entry, senses: rowSense ? [rowSense] : []};
+    const line = findEntryMatchLine(searched, {
       ...searchMatch,
       vernacular: writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
       analysis: writingSystemService.analysisNoAudio.map(ws => ws.wsId),

@@ -169,3 +169,133 @@ test('goes to a letter of the glosses', async () => {
   await expect(page.getByRole('button', {name: 'Go to letter, now at H'})).toBeVisible();
   await expect(page.locator('[role="row"]:focus h2')).toHaveText(/^\s*h/i);
 });
+
+/** The word and the meaning of the selected row. */
+function selectedIds(): [string, string] {
+  return new URL(page.url()).searchParams.get('entryId')!.split('.') as [string, string];
+}
+
+type Glosses = {id: string, gloss: Record<string, string>}[];
+/** Changes a word's meanings as a sync or another window would. */
+async function changeMeanings(entryId: string, senses: Glosses): Promise<void> {
+  await page.evaluate(async ({entryId, senses}) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const entry = (await api.getEntry(entryId))!;
+    const empty = {definition: {}, semanticDomains: [], exampleSentences: [], pictures: []};
+    await api.updateEntry(entry, {...entry, senses: senses.map(({id, gloss}) => ({
+      ...entry.senses.find(s => s.id === id) ?? {...empty, id, entryId}, gloss,
+    }))});
+  }, {entryId, senses});
+}
+
+test('typing stays in its meaning while meanings before it come and go and its row moves', async () => {
+  await sortByGloss();
+  await row('_b home', 'nyumbax').click();
+  const [entryId, senseId] = selectedIds();
+  const input = page.locator('#sense2').locator('..').locator('[data-field-id="gloss"] input').first();
+  await expect(input).toBeFocused();
+  await input.press('End');
+  await page.keyboard.type(' one');
+
+  await changeMeanings(entryId, [{id: crypto.randomUUID(), gloss: {en: '_0 new'}}, {id: senseId, gloss: {en: '_b home'}}]);
+  await expect(rows().filter({hasText: '_0 new'})).toBeVisible();
+  await page.keyboard.type(' two');
+  await page.keyboard.press('Tab');
+
+  await expect(selected()).toContainText('_b home one two');
+  await expect(rows().filter({hasText: '_0 new'})).toHaveCount(1);
+  expect(selectedIds()).toEqual([entryId, senseId]);
+  const saved = await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), entryId);
+  expect(saved!.senses.map(s => s.gloss.en)).toEqual(['_0 new', '_b home one two']);
+});
+
+test('a meaning moved to another word leaves the open word open, with no row selected', async () => {
+  const target = await createWord('targetx', [{en: '_z target'}]);
+  await sortByGloss();
+  await row('_b home', 'nyumbax').click();
+  const [entryId, senseId] = selectedIds();
+  const senses = await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id).then(e => e!.senses), entryId);
+
+  await changeMeanings(entryId, senses.filter(s => s.id !== senseId));
+  await changeMeanings(target, [{id: senseId, gloss: {en: '_b home'}}]);
+
+  await expect(row('_b home', 'targetx')).toBeVisible();
+  await expect(selected()).toHaveCount(0);
+  await expect(page.locator('[data-field-id="gloss"]')).toHaveCount(2);
+  await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toHaveValue('nyumbax');
+  await page.keyboard.press('Alt+PageDown');
+  await expect(selected()).toContainText('_b home');
+});
+
+test('a deleted word leaves no other row selected', async () => {
+  await sortByGloss();
+  await row('_b home', 'nyumbax').click();
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), selectedIds()[0]);
+
+  await expect(rows().filter({hasText: 'nyumbax'})).toHaveCount(0);
+  await expect(selected()).toHaveCount(0);
+});
+
+test('switching the language of the glosses keeps the meaning', async () => {
+  await createWord('twox', [{en: '_x', pt: '_q'}, {en: '_a one', pt: '_z dois'}]);
+  await sortByGloss();
+  await row('_a one', 'twox').click();
+  const ids = selectedIds();
+  await page.getByTestId('sort-ws-trigger').click();
+  await page.getByRole('menuitem', {name: 'Portuguese'}).click();
+
+  await expect(selected()).toContainText('_z dois');
+  await expect(selected()).toHaveCount(1);
+  expect(selectedIds()).toEqual(ids);
+});
+
+test('a link with only the word opens it at its first row, and Back returns from row to row', async () => {
+  await sortByGloss();
+  const entryId = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntries({
+    offset: 40, count: 1, order: {field: 'Headword' as never, writingSystem: 'default', ascending: true},
+  }))[0].id);
+  await page.goto(`/testing/project-view/browse?entryId=${entryId}&entryOpen=true`);
+  await expect(page.getByTestId('sort-menu-trigger')).toHaveText('Gloss');
+  await expect(selected()).toHaveCount(1);
+  await expect(page.getByTestId('place-in-list')).toHaveText(/^\d+ of /);
+  const first = await selected().textContent();
+
+  await page.keyboard.press('Alt+PageDown');
+  await expect(selected()).not.toHaveText(first!);
+  await page.goBack();
+  await expect(selected()).toHaveText(first!);
+});
+
+test('a search lists the meanings that match, or all of a word that matches', async () => {
+  await createWord('wordx', [{en: 'qqfirst'}, {en: 'other', pt: 'qqsegundo'}, {en: 'neither'}]);
+  await createWord('qqword', [{en: 'zz any'}]);
+  await sortByGloss();
+  await projectPage.entriesList.filterByText('qq');
+
+  await expect(rows()).toHaveCount(3);
+  await expect(rows().nth(0)).toContainText('other');
+  await expect(rows().nth(0).getByTestId('match-line')).toContainText('qqsegundo');
+  await expect(rows().nth(1)).toContainText('qqfirst');
+  await expect(rows().nth(2)).toContainText('qqword');
+});
+
+test('names the match in the meaning of the row', async () => {
+  const id = await createWord('wordx', [{en: 'qqqone'}, {en: 'two'}]);
+  await page.evaluate(async id => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const entry = (await api.getEntry(id))!;
+    const text = (value: string) => ({en: {spans: [{text: value, ws: 'en'}]}} as never);
+    await api.updateEntry(entry, {...entry, senses: [
+      {...entry.senses[0], gloss: {en: 'one'}, definition: text('zzz in the first')},
+      {...entry.senses[1], definition: text('zzz in the second')},
+    ]});
+  }, id);
+  await sortByGloss();
+  await projectPage.entriesList.filterByText('zzz');
+  await page.getByRole('button', {name: /in definitions and examples/i}).click();
+
+  const more = page.locator('[data-more-row]');
+  await expect(more).toHaveCount(2);
+  await expect(more.filter({hasText: 'one'}).getByTestId('match-line')).toContainText('in the first');
+  await expect(more.filter({hasText: 'two'}).getByTestId('match-line')).toContainText('in the second');
+});

@@ -404,7 +404,10 @@ public class MiniLcmRepository(
     {
         var rows = await FilteredSenseRows(query, options);
         if (options.CountLimit is { } limit) rows = rows.Take(limit);
-        return new GlossRowCount(await AsyncExtensions.CountAsync(rows), await AsyncExtensions.CountAsync(rows, r => r.Gloss != ""));
+        // one query, so a change in between can't make the two disagree
+        var counts = await AsyncExtensions.FirstOrDefaultAsync(rows.GroupBy(_ => 1)
+            .Select(g => new { All = g.Count(), WithGloss = g.Count(r => r.Gloss != "") }));
+        return new GlossRowCount(counts?.All ?? 0, counts?.WithGloss ?? 0);
     }
 
     public async Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId, string? query, GlossRowOptions options)
@@ -434,7 +437,9 @@ public class MiniLcmRepository(
     private async Task<IQueryable<SenseRow>> FilteredSenseRows(string? query, GlossRowOptions options)
     {
         var ws = (await GetGlossWritingSystem(options)).WsId;
-        var (entries, _) = await FilterEntries(Entries, query, options with { Filter = null });
+        // the rows leave out the core matches themselves, since only some meanings of a word may be one
+        var fields = options.SearchFields & ~ExtraSearchFields.ExcludeCoreMatches;
+        var (entries, _) = await FilterEntries(Entries, query, options with { Filter = null, SearchFields = fields });
         var rows =
             from entry in entries
             from sense in dbContext.Senses.ToLinqToDB().LeftJoin(s => s.EntryId == entry.Id)
@@ -445,11 +450,40 @@ public class MiniLcmRepository(
                 Senses = EntryQueryHelpers.QueryOnlyThisSense(sense),
                 Gloss = Json.Value(sense.Gloss, ms => ms[ws]) ?? "",
             };
+        if (!string.IsNullOrEmpty(query)) rows = SearchSenseRows(rows, query, options);
         if (string.IsNullOrEmpty(options.Filter?.GridifyFilter)) return rows;
 
         var mapper = config.Value.SenseRowMapper;
         EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, mapper);
         return rows.ApplyFiltering(options.Filter.GridifyFilter, mapper);
+    }
+
+    /// <summary>Keeps the rows where the word or the row's own sense matches. The entries are searched already.</summary>
+    private IQueryable<SenseRow> SearchSenseRows(IQueryable<SenseRow> rows, string query, GlossRowOptions options)
+    {
+        var morphTypes = dbContext.GetTable<MorphType>();
+        var matchDiacritics = options.MatchDiacritics;
+        var fields = SearchQuery.SupportsExtraFields(query) ? options.SearchFields : options.SearchFields & ExtraSearchFields.ExcludeCoreMatches;
+        var definition = fields.HasFlag(ExtraSearchFields.Definition);
+        var examples = fields.HasFlag(ExtraSearchFields.Examples);
+        var matches =
+            from row in rows
+            let morphType = morphTypes.FirstOrDefault(m => m.Kind == row.Entry.MorphType)
+            select new
+            {
+                row,
+                core = row.Entry.SearchHeadwords(morphType!.Prefix, morphType.Postfix, query, matchDiacritics)
+                    || row.Entry.LexemeForm.SearchValue(query, matchDiacritics)
+                    || row.Sense!.Gloss.SearchValue(query, matchDiacritics),
+                extra = (definition && Json.AnyTextContains(row.Sense!.Definition, query, matchDiacritics))
+                    || (examples && row.Sense!.ExampleSentences.Any(e =>
+                        Json.AnyTextContains(e.Sentence, query, matchDiacritics)
+                        || Json.AnyTranslationContains(Sql.Property<IList<Translation>>(e, nameof(ExampleSentence.Translations)), query, matchDiacritics))),
+            };
+        matches = fields.HasFlag(ExtraSearchFields.ExcludeCoreMatches) ? matches.Where(m => m.extra && !m.core)
+            : fields == ExtraSearchFields.None ? matches.Where(m => m.core)
+            : matches.Where(m => m.core || m.extra);
+        return matches.Select(m => m.row);
     }
 
     private async Task<IQueryable<SenseRow>> SortedGlossRows(string? query, GlossRowOptions options)

@@ -1,3 +1,4 @@
+using LcmCrdt.Data;
 using SIL.Harmony.Config;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -227,6 +228,22 @@ public static class Json
     //see EntryFilterMapProvider.TranslationSeparator; char(31) is the same character
     [Sql.Expression("coalesce((select group_concat(t, char(31)) from (select (select group_concat(tsp.value->>'Text', '') from json_each(tr.value->'Text'->{1}->'Spans') as tsp) as t from json_each({0}) as tr) where t <> ''), '')", ServerSideOnly = true)]
     public static string TranslationsPlainText(IEnumerable<Translation>? translations, string ws)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    private const string TextEntryContains = "not (t.key like '%-zxxx-%' and (t.key like '%-audio' or t.key like '%-audio-%')) and "
+        + CustomSqliteFunctionInterceptor.ContainsFunction + "((select group_concat(s.value->>'Text', '') from json_each(t.value->'Spans') as s), {1}, {2})";
+
+    //any writing system but audio, see SqlHelpers.IsAudioWs
+    [Sql.Expression("exists (select 1 from json_each({0}) as t where " + TextEntryContains + ")", ServerSideOnly = true, IsPredicate = true)]
+    internal static bool AnyTextContains(RichMultiString? text, string search, bool matchDiacritics)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    [Sql.Expression("exists (select 1 from json_each({0}) as tr, json_each(tr.value->'Text') as t where " + TextEntryContains + ")", ServerSideOnly = true, IsPredicate = true)]
+    internal static bool AnyTranslationContains(IEnumerable<Translation>? translations, string search, bool matchDiacritics)
     {
         throw new NotImplementedException("only supported server side");
     }
