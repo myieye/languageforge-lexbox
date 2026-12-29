@@ -17,7 +17,7 @@ public class MiniLcmApiVariantDefaultsWrapperFactory : IMiniLcmWrapperFactory
 /// </summary>
 public partial class MiniLcmApiVariantDefaultsWrapper(IMiniLcmApi api) : IMiniLcmApi
 {
-    public static readonly Guid UnspecifiedVariantTypeId = new("3942addb-99fd-43e9-ab7d-99025ceb0d4e");
+    public static readonly Guid UnspecifiedVariantTypeId = VariantTypeRef.UnspecifiedId;
 
     [BeaKona.AutoInterface(IncludeBaseInterfaces = true, MemberMatch = BeaKona.MemberMatchTypes.Any)]
     private readonly IMiniLcmApi _api = api;
