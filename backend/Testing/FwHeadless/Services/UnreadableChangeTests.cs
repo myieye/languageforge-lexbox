@@ -292,9 +292,9 @@ public class UnreadableChangeTests : IAsyncLifetime
         updated.Status.Should().Be(SyncJobStatusEnum.Success, updated.Error);
         (await InFieldWorks(_entry.Id))!.Senses.Should().HaveCount(3).And.Contain(s => s.Id == sense);
         (await InFieldWorks(complexForm))!.Components.Should().ContainSingle().Which.ComponentSenseId.Should().Be(sense);
-        // FieldWorks gives a new complex form a type
-        (await Sync(NextVersion)).SyncResult.Should().Be(new SyncResult(1, 0));
-        _lexbox.Changes("AddComplexFormType").Should().ContainSingle();
+        // the older app added the link without a type, and the sync gives it none either
+        (await InFieldWorks(complexForm))!.ComplexFormTypes.Should().BeEmpty();
+        _lexbox.Changes("AddComplexFormType").Should().BeEmpty();
         (await Sync(NextVersion)).SyncResult.Should().Be(new SyncResult(0, 0));
     }
 
