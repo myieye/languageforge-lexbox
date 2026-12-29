@@ -81,6 +81,7 @@
     onrecord = () => {},
     compact = false,
     wsLabel = undefined,
+    shared = false,
   }: {
     loader?: (
       audioId: string,
@@ -93,6 +94,8 @@
     /** Only buttons, for the end of a text input */
     compact?: boolean;
     wsLabel?: string;
+    /** One recording for several texts, which wsLabel names */
+    shared?: boolean;
   } = $props();
   watch(
     () => audioId,
@@ -320,6 +323,7 @@
   });
   const loadingLabel = $derived(name ? $t`Loading audio (${name})` : $t`Loading audio`);
 
+  const sharedId = $props.id();
   let mainButton = $state<HTMLElement | null>(null);
 
   let showPlayer = $state(false);
@@ -361,6 +365,25 @@
   </span>
 {/snippet}
 
+{#snippet menuItems()}
+  {#if !readonly}
+    <ResponsiveMenu.Item icon="i-mdi-microphone-plus" onSelect={() => onrecord(() => mainButton)}>
+      {$t`Replace audio`}
+    </ResponsiveMenu.Item>
+    <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onRemoveAudio}>
+      {$t`Remove audio`}
+    </ResponsiveMenu.Item>
+  {/if}
+  <ResponsiveMenu.Item icon="i-mdi-download" onSelect={onSaveAs}>
+    {$t`Save As`}
+  </ResponsiveMenu.Item>
+  {#if compact}
+    <ResponsiveMenu.Item icon={showPlayer ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'} onSelect={togglePlayer}>
+      {showPlayer ? $t`Hide player` : $t`Show player`}
+    </ResponsiveMenu.Item>
+  {/if}
+{/snippet}
+
 {#snippet options()}
   <ResponsiveMenu.Root>
     <ResponsiveMenu.Trigger>
@@ -375,21 +398,13 @@
       {/snippet}
     </ResponsiveMenu.Trigger>
     <ResponsiveMenu.Content>
-      {#if !readonly}
-        <ResponsiveMenu.Item icon="i-mdi-microphone-plus" onSelect={() => onrecord(() => mainButton)}>
-          {$t`Replace audio`}
-        </ResponsiveMenu.Item>
-        <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onRemoveAudio}>
-          {$t`Remove audio`}
-        </ResponsiveMenu.Item>
-      {/if}
-      <ResponsiveMenu.Item icon="i-mdi-download" onSelect={onSaveAs}>
-        {$t`Save As`}
-      </ResponsiveMenu.Item>
-      {#if compact}
-        <ResponsiveMenu.Item icon={showPlayer ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'} onSelect={togglePlayer}>
-          {showPlayer ? $t`Hide player` : $t`Show player`}
-        </ResponsiveMenu.Item>
+      {#if shared && wsLabel}
+        <div role="group" aria-labelledby={sharedId}>
+          <p id={sharedId} class="px-2 py-1.5 text-sm text-muted-foreground">{$t`One recording for: ${wsLabel}`}</p>
+          {@render menuItems()}
+        </div>
+      {:else}
+        {@render menuItems()}
       {/if}
     </ResponsiveMenu.Content>
   </ResponsiveMenu.Root>

@@ -54,7 +54,7 @@
     {
       "name": "a script of its own, which has its name behind the x",
       "writingSystems": ["seh", "seh-Qaaa-x-Kala", "seh-Zxxx-x-audio"],
-      "rows": ["seh", "seh-Qaaa-x-Kala", "seh-Zxxx-x-audio (seh,seh-Qaaa-x-Kala)"],
+      "rows": ["seh + seh-Zxxx-x-audio", "seh-Qaaa-x-Kala"],
       "missing": []
     },
     {
@@ -84,7 +84,7 @@
     {
       "name": "scripts with audio",
       "writingSystems": ["sr-Latn", "sr-Zxxx-x-audio", "en", "sr-Cyrl"],
-      "rows": ["sr-Latn", "en", "sr-Cyrl", "sr-Zxxx-x-audio (sr-Latn,sr-Cyrl)"],
+      "rows": ["sr-Latn + sr-Zxxx-x-audio", "en", "sr-Cyrl"],
       "missing": ["en-Zxxx-x-audio"]
     },
     {
@@ -96,7 +96,7 @@
     {
       "name": "audio of another region belongs to nothing here",
       "writingSystems": ["pt-BR", "pt-Zxxx-x-audio"],
-      "rows": ["pt-BR", "pt-Zxxx-x-audio ()"],
+      "rows": ["pt-BR", "pt-Zxxx-x-audio"],
       "missing": ["pt-Zxxx-BR-x-audio"]
     },
     {
@@ -132,7 +132,7 @@
     {
       "name": "IPA with a code that FieldWorks can't load, made elsewhere",
       "writingSystems": ["seh-fonipa", "seh-Zxxx-fonipa-x-audio", "seh-Zxxx-x-audio"],
-      "rows": ["seh-fonipa + seh-Zxxx-fonipa-x-audio", "seh-Zxxx-x-audio ()"],
+      "rows": ["seh-fonipa + seh-Zxxx-fonipa-x-audio", "seh-Zxxx-x-audio"],
       "missing": []
     },
     {
@@ -144,7 +144,7 @@
     {
       "name": "two recordings for one text",
       "writingSystems": ["seh-x-var", "seh-Zxxx-x-var-audio", "seh-Zxxx-x-audio-var"],
-      "rows": ["seh-x-var", "seh-Zxxx-x-var-audio ()", "seh-Zxxx-x-audio-var ()"],
+      "rows": ["seh-x-var", "seh-Zxxx-x-var-audio", "seh-Zxxx-x-audio-var"],
       "missing": []
     }
   ]

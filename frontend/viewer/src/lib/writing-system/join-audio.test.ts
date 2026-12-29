@@ -5,12 +5,11 @@ import {audioLabel, joinAudio, spokenForm, textLabels} from './join-audio';
 
 const ws = (wsId: string) => ({wsId, isAudio: wsId.toLowerCase().includes('-zxxx-') && wsId.includes('audio')});
 
-/** One line per row: "text", "text + audio" or "audio (its texts)" */
+/** One line per row: "text", "text + audio" or "audio" */
 function rows(...wsIds: string[]) {
-  return joinAudio(wsIds.map(ws)).map((row) => {
-    if (row.kind === 'text') return row.audio ? `${row.ws.wsId} + ${row.audio.ws.wsId}` : row.ws.wsId;
-    return `${row.ws.wsId} (${row.audio.writtenAs.map((text) => text.wsId).join()})`;
-  });
+  return joinAudio(wsIds.map(ws)).map(({ws, audio}) =>
+    audio && audio.ws !== ws ? `${ws.wsId} + ${audio.ws.wsId}` : ws.wsId,
+  );
 }
 
 // AudioWritingSystemsTests.cs reads the same file, so both rules stay the same
@@ -27,7 +26,7 @@ describe('shared cases', () => {
     expect(rows(...writingSystems)).toEqual(expected);
     // Every recording that the backend offers here belongs to a text
     const added = rows(...writingSystems, ...missing);
-    for (const audio of missing) expect(added).not.toContain(`${audio} ()`);
+    for (const audio of missing) expect(added).not.toContain(audio);
   });
 
   it.each(Object.entries(cases.audioIds))('%s gets the recording %s', (text, audio) => {
@@ -41,14 +40,13 @@ describe('joinAudio', () => {
     expect(rows('seh-Zxxx-x-audio', 'pt', 'seh-Latn')).toEqual(['pt', 'seh-Latn + seh-Zxxx-x-audio']);
   });
 
-  it('gives several scripts one audio row, after the last of them', () => {
-    expect(rows('sr-Latn', 'sr-Zxxx-x-audio', 'en', 'sr-Cyrl', 'de')).toEqual([
-      'sr-Latn',
-      'en',
-      'sr-Cyrl',
-      'sr-Zxxx-x-audio (sr-Latn,sr-Cyrl)',
-      'de',
-    ]);
+  it('joins audio for several scripts to the first of them that is shown', () => {
+    const all = ['sr-Zxxx-x-audio', 'en', 'sr-Latn', 'de', 'sr-Cyrl'];
+    expect(rows(...all)).toEqual(['en', 'sr-Latn + sr-Zxxx-x-audio', 'de', 'sr-Cyrl']);
+    expect(rows(...all.filter((code) => code !== 'sr-Latn'))).toEqual(['en', 'de', 'sr-Cyrl + sr-Zxxx-x-audio']);
+
+    const audio = joinAudio(all.map(ws)).find((row) => row.audio)!.audio!;
+    expect(audio.writtenAs.map(({wsId}) => wsId)).toEqual(['sr-Latn', 'sr-Cyrl']);
   });
 
   it('leaves regions, dialects and phonetic text alone', () => {
@@ -56,21 +54,21 @@ describe('joinAudio', () => {
       'seh-fonipa-x-etic',
       'seh + seh-Zxxx-x-audio',
     ]);
-    expect(rows('pt-BR', 'pt-Zxxx-x-audio')).toEqual(['pt-BR', 'pt-Zxxx-x-audio ()']);
+    expect(rows('pt-BR', 'pt-Zxxx-x-audio')).toEqual(['pt-BR', 'pt-Zxxx-x-audio']);
     expect(rows('pt-Zxxx-BR-x-audio', 'pt', 'pt-BR')).toEqual(['pt', 'pt-BR + pt-Zxxx-BR-x-audio']);
-    expect(rows('qaa-x-abc', 'qaa-Zxxx-x-xyz-audio')).toEqual(['qaa-x-abc', 'qaa-Zxxx-x-xyz-audio ()']);
+    expect(rows('qaa-x-abc', 'qaa-Zxxx-x-xyz-audio')).toEqual(['qaa-x-abc', 'qaa-Zxxx-x-xyz-audio']);
   });
 
   it('keeps the rows of two recordings that fit the same text', () => {
     const all = ['seh', 'seh-Zxxx-x-var-audio', 'seh-x-var', 'seh-Zxxx-x-audio-var'];
-    expect(rows(...all)).toEqual(['seh', 'seh-Zxxx-x-var-audio ()', 'seh-x-var', 'seh-Zxxx-x-audio-var ()']);
+    expect(rows(...all)).toEqual(['seh', 'seh-Zxxx-x-var-audio', 'seh-x-var', 'seh-Zxxx-x-audio-var']);
     // A view that hides one of them makes the other clear
     expect(rows(...all.slice(0, 3))).toEqual(['seh', 'seh-x-var + seh-Zxxx-x-var-audio']);
   });
 
   it('keeps the row of a recording whose text is hidden', () => {
-    expect(rows('seh-Zxxx-x-audio')).toEqual(['seh-Zxxx-x-audio ()']);
-    expect(rows('pt', 'seh-Zxxx-x-audio')).toEqual(['pt', 'seh-Zxxx-x-audio ()']);
+    expect(rows('seh-Zxxx-x-audio')).toEqual(['seh-Zxxx-x-audio']);
+    expect(rows('pt', 'seh-Zxxx-x-audio')).toEqual(['pt', 'seh-Zxxx-x-audio']);
     expect(rows('sr-Cyrl', 'sr-Zxxx-x-audio')).toEqual(['sr-Cyrl + sr-Zxxx-x-audio']);
   });
 
@@ -98,10 +96,10 @@ describe('audioLabel', () => {
   const latin = {...ws('sr-Latn'), abbreviation: 'Lat'};
   const cyrillic = {...ws('sr-Cyrl'), abbreviation: 'Cyr'};
 
-  it('is the text only if there is exactly one', () => {
+  it('names every text it belongs to', () => {
     expect(audioLabel({ws: recording, writtenAs: []})).toBe('Aud');
     expect(audioLabel({ws: recording, writtenAs: [latin]})).toBe('Lat');
-    expect(audioLabel({ws: recording, writtenAs: [latin, cyrillic]})).toBe('Aud');
+    expect(audioLabel({ws: recording, writtenAs: [latin, cyrillic]})).toBe('Lat, Cyr');
   });
 });
 
