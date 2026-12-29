@@ -3,6 +3,7 @@ import {isAudioWs} from '$lib/utils/media-filename';
 import {defaultEntry, randomId} from '$lib/utils';
 import type {WritingSystemService} from '$project/data';
 import {AFFIXES} from '$project/data/morph-type-groups';
+import {customFieldId, type CustomFieldId} from '$lib/views/custom-fields';
 import {asString} from '$project/data/writing-system-service.svelte';
 import type {ReadonlyDeep} from 'type-fest';
 import {normalizeForExactCompare} from './duplicate-check';
@@ -10,6 +11,7 @@ import {normalizeForExactCompare} from './duplicate-check';
 /** Something that was typed for a new word and doesn't come along when only its meaning is added to an existing one */
 export type LeftOut =
   | {field: 'lexemeForm' | 'citationForm' | 'literalMeaning' | 'note', wsId: string, text: string}
+  | {field: 'customField', fieldId: CustomFieldId, wsId: string, text: string}
   | {field: 'morphType'}
   | {field: 'publishIn', publicationIds: string[]};
 
@@ -32,6 +34,13 @@ export function leftOut(
         known.push(existing.lexemeForm[wsId], existing.citationForm[wsId], writingSystems.headword(existing, wsId));
       }
       if (!known.some(other => normalizeForExactCompare(other) === text)) result.push({field, wsId, text: asString(value)!.trim()});
+    }
+  }
+  for (const [id, texts] of Object.entries(typed.customFields?.texts ?? {})) {
+    for (const [wsId, value] of Object.entries(texts as Texts)) {
+      const text = normalizeForExactCompare(asString(value));
+      if (!text || normalizeForExactCompare(asString(existing.customFields?.texts[id]?.[wsId])) === text) continue;
+      result.push({field: 'customField', fieldId: customFieldId(id), wsId, text: asString(value)!.trim()});
     }
   }
   // Every new word is a stem at first, so that alone says little

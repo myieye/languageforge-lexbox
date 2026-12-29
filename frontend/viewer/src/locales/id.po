@@ -2052,6 +2052,7 @@ msgstr "Kustom"
 msgid "custom field"
 msgstr ""
 
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/merge/merge-labels.ts
 msgid "Custom field"
 msgstr ""

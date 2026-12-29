@@ -6,7 +6,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt, tvt} from '$lib/views/view-text';
   import {useMorphTypesService, morphTypeLabel} from '$project/data/morph-types.svelte';
-  import {usePublications, useWritingSystemService} from '$project/data';
+  import {useCustomFieldService, usePublications, useWritingSystemService} from '$project/data';
   import {t} from 'svelte-i18n-lingui';
   import {knownGloss, leftOut, type LeftOut} from './add-meaning';
 
@@ -15,6 +15,7 @@
 
   const writingSystemService = useWritingSystemService();
   const publications = usePublications();
+  const customFieldService = useCustomFieldService();
   const morphTypes = useMorphTypesService();
   const viewService = useViewService();
   const view = $derived(viewService.currentView);
@@ -24,7 +25,9 @@
   const lost = $derived(leftOut(entry, target, writingSystemService, publications.mainPublication?.id));
 
   function label(item: LeftOut): string {
-    const field = pt($tvt(entityConfig.entry[item.field].label), view);
+    const field = item.field === 'customField'
+      ? customFieldService.find(item.fieldId)?.label ?? $t`Custom field`
+      : pt($tvt(entityConfig.entry[item.field].label), view);
     if (!('wsId' in item) || writingSystemService.vernacular.length < 2) return field;
     // As beside the field it was typed in
     const ws = writingSystemService.allWritingSystems().find(({wsId}) => wsId === item.wsId);
