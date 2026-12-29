@@ -126,6 +126,25 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         ((ComplexFormComponent)(await Service.LoadChangeContext(delete.Id, 0)).PreviousSnapshot!).ComponentEntryId.Should().Be(laterId);
     }
 
+    /// <summary>Somebody moved the meaning into the word that links to it</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadChangeContext_ALinkInsideOneWord_NamesThatWordOnce(bool isVariant)
+    {
+        var entryId = await CreateEntry("blackbird");
+        var otherId = await CreateEntry("bird");
+        var senseId = await CreateSense(otherId, "wings", 1);
+        IChange link = isVariant ? new AddVariantChange(Guid.NewGuid(), entryId, otherId, senseId) : new AddEntryComponentChange(Guid.NewGuid(), 1, entryId, otherId, senseId);
+        var add = await DataModel.AddChange(ClientId, link, Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, entryId, 1), Meta());
+
+        var context = await Service.LoadChangeContext(add.Id, 0);
+
+        context.CurrentSnapshot!.DeletedAt.Should().BeNull();
+        context.AffectedEntries.Select(e => e.Id).Should().Equal(entryId);
+    }
+
     [Fact]
     public async Task LoadChangeContext_EditedSince_CurrentSnapshotHasTheLaterValue()
     {
