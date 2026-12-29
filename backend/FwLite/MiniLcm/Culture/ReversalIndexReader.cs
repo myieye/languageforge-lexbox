@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using MiniLcm.Models;
 
 namespace MiniLcm.Culture;
@@ -92,7 +93,8 @@ public static class ReversalIndexReader
             if (index < 0) break;
             start += index;
             if (start == 0) return length == text.Length ? 0 : 1;
-            if (!char.IsLetterOrDigit(text[start - 1]) && CharUnicodeInfo.GetUnicodeCategory(text[start - 1]) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark)) return 2;
+            Rune.DecodeLastFromUtf16(text.AsSpan(0, start), out var previous, out _);
+            if (!Rune.IsLetterOrDigit(previous) && Rune.GetUnicodeCategory(previous) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark)) return 2;
             rank = 3;
         }
         return rank;

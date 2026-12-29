@@ -4,6 +4,17 @@ namespace MiniLcm.Tests;
 
 public class ReversalIndexReaderTests
 {
+    /// <summary>Such scripts, here Adlam, take two chars for each letter</summary>
+    [Fact]
+    public void AMatchAfterALetterOutsideTheBasicPlaneIsNotTheStartOfAWord()
+    {
+        const string query = "\U0001E924\U0001E925";
+        var inside = new ReversalIndexReader.Node(Guid.NewGuid(), null, new() { { "ff", "\U0001E922" + query } });
+        var start = new ReversalIndexReader.Node(Guid.NewGuid(), null, new() { { "ff", "\U0001E943 " + query } });
+
+        ReversalIndexReader.Find([inside, start], "ff", StringComparer.Ordinal, query, false).Should().Equal(start.Id, inside.Id);
+    }
+
     /// <summary>The change types prevent loops, but a list that hangs or hides entries would be worse than an odd one</summary>
     [Theory]
     [InlineData(null)]
