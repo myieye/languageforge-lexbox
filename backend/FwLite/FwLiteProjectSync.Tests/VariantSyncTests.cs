@@ -439,6 +439,25 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>FLEx makes a link without a type "unspecified", and so does Lite when somebody adds one</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task TheSameLinkFromBothSides_IsNotUnspecifiedBesideARealType(bool unspecifiedInLite, bool unspecifiedInFieldWorks)
+    {
+        await Import();
+        await Crdt.CreateVariant(Link(null, unspecifiedInLite ? VariantTypeRef.UnspecifiedId : Free));
+        await FwData.CreateVariant(Link(null, unspecifiedInFieldWorks ? VariantTypeRef.UnspecifiedId : Free));
+
+        await Sync();
+
+        var expected = unspecifiedInLite && unspecifiedInFieldWorks ? VariantTypeRef.UnspecifiedId : Free;
+        (await TypesOf(Crdt, _variant)).Should().Equal(expected);
+        (await TypesOf(FwData, _variant)).Should().Equal(expected);
+        await ShouldBeInSync();
+    }
+
     [Theory]
     [InlineData(Side.FwData, "main")]
     [InlineData(Side.FwData, "variant")]

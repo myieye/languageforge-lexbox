@@ -159,7 +159,7 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
 
         static Variant Joined(Variant link, Variant other) => link with
         {
-            Types = [.. link.Types.UnionBy(other.Types, t => t.Id)],
+            Types = VariantTypeRef.Join(link.Types, other.Types),
             Comment = JoinedTexts.Join(link.Comment, other.Comment)
         };
 

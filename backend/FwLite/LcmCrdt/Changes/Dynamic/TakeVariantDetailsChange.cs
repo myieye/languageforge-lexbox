@@ -13,7 +13,7 @@ public class TakeVariantDetailsChange(Guid entityId, Variant dropped) : EditChan
 {
     public override ValueTask ApplyChange(Variant entity, IChangeContext context)
     {
-        entity.Types = [.. entity.Types, .. dropped.Types.ExceptBy(entity.Types.Select(t => t.Id), t => t.Id).Select(t => t.Copy())];
+        entity.Types = VariantTypeRef.Join(entity.Types, dropped.Types);
         entity.Comment = JoinedTexts.Join(entity.Comment, dropped.Comment);
         return ValueTask.CompletedTask;
     }

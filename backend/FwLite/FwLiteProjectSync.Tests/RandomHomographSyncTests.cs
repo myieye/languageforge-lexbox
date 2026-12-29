@@ -31,13 +31,19 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
         await fixture.SyncService.Import(fixture.CrdtApi, fixture.FwDataApi);
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    /// <summary>A word without a morph type leaves numbers behind that liblcm itself would correct</summary>
+    public async Task DisposeAsync()
+    {
+        foreach (var entry in await fixture.FwDataApi.GetAllEntries().ToArrayAsync()) await fixture.FwDataApi.DeleteEntry(entry.Id);
+        foreach (var entry in await fixture.CrdtApi.GetAllEntries().ToArrayAsync()) await fixture.CrdtApi.DeleteEntry(entry.Id);
+    }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    [InlineData(false, true)]
     [Trait("Category", "Integration")]
-    public async Task OneSyncIsEnough(bool withMerges)
+    public async Task OneSyncIsEnough(bool withMerges, bool someWithoutMorphType = false)
     {
         for (var seed = 1; seed <= Seeds; seed++)
         {
@@ -48,7 +54,7 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
                 var snapshot = await fixture.RegenerateAndGetSnapshot();
                 for (var edit = random.Next(6); edit > 0; edit--) log.Add("Lite " + await Edit(fixture.CrdtApi, random, withMerges));
                 if (random.Next(3) == 0) log.Add("Lite restores " + await Restore(random));
-                for (var edit = random.Next(6); edit > 0; edit--) log.Add("FieldWorks " + (random.Next(5) == 0 ? Reorder(random) : await Edit(fixture.FwDataApi, random, withMerges)));
+                for (var edit = random.Next(6); edit > 0; edit--) log.Add("FieldWorks " + (random.Next(5) == 0 ? Reorder(random) : someWithoutMorphType && random.Next(4) == 0 ? RemoveMorphType(random) : await Edit(fixture.FwDataApi, random, withMerges)));
                 var headwordsInLite = await HeadwordsInLite();
                 if (random.Next(3) == 0)
                 {
@@ -65,16 +71,22 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
 
                 var numbers = LexEntries.AllInstances().ToDictionary(e => e.Guid, e => e.HomographNumber);
                 (await fixture.CrdtApi.GetAllEntries().ToDictionaryAsync(e => e.Id, e => e.HomographNumber)).Should().BeEquivalentTo(numbers, "{0}", because);
-                AssertLibLcmCorrectsNothing(numbers, because);
-                // One that Lite renamed goes behind the others, also when the sync gives it its headword back
-                foreach (var group in order.Where(e => new[] { headwordsInLite, headwordsInLiteNow }.All(h => h.GetValueOrDefault(e.Guid, e.Group.Form) == e.Group.Form) && LexEntries.TryGetObject(e.Guid, out var entry) && Group(entry) == e.Group && e.Group.Form != "???").GroupBy(e => e.Group))
-                    group.Select(e => numbers[e.Guid]).Should().BeInAscendingOrder("{0}", because);
-
-                foreach (var group in addedInLite.Where(numbers.ContainsKey).Select(id => LexEntries.GetObject(id)).Where(e => Group(e).Form != "???").GroupBy(Group))
-                    group.Select(e => numbers[e.Guid]).Should().BeInAscendingOrder("{0}", because);
+                // With such words, liblcm finds something to correct in its own numbers, and that can change their order. The CRDT only has to follow
+                if (!someWithoutMorphType) AssertOrderIsKept();
 
                 snapshot = await fixture.RegenerateAndGetSnapshot();
                 (await fixture.SyncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot)).Should().Be(new SyncResult(0, 0), "{0}", because);
+
+                void AssertOrderIsKept()
+                {
+                    AssertLibLcmCorrectsNothing(numbers, because);
+                    // One that Lite renamed goes behind the others, also when the sync gives it its headword back
+                    foreach (var group in order.Where(e => new[] { headwordsInLite, headwordsInLiteNow }.All(h => h.GetValueOrDefault(e.Guid, e.Group.Form) == e.Group.Form) && LexEntries.TryGetObject(e.Guid, out var entry) && Group(entry) == e.Group && e.Group.Form != "???").GroupBy(e => e.Group))
+                        group.Select(e => numbers[e.Guid]).Should().BeInAscendingOrder("{0}", because);
+
+                    foreach (var group in addedInLite.Where(numbers.ContainsKey).Select(id => LexEntries.GetObject(id)).Where(e => Group(e).Form != "???").GroupBy(Group))
+                        group.Select(e => numbers[e.Guid]).Should().BeInAscendingOrder("{0}", because);
+                }
             }
         }
         output.WriteLine($"{LexEntries.Count} entries, {LexEntries.AllInstances().Count(e => e.HomographNumber > 0)} homographs");
@@ -87,7 +99,8 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
     {
         var entries = await fixture.CrdtApi.GetAllEntries().Select(e => e.Id).ToHashSetAsync();
         var dataModel = fixture.Services.GetRequiredService<DataModel>();
-        var deleted = await dataModel.GetLatestSnapshots().Where(s => s.EntityIsDeleted && s.Entity.DbObject is Entry { Merged: null } && !entries.Contains(s.EntityId))
+        // FieldWorks gets a word without a morph type as a stem, and only the next sync tells the CRDT
+        var deleted = await dataModel.GetLatestSnapshots().Where(s => s.EntityIsDeleted && s.Entity.DbObject is Entry { Merged: null, MorphType: not MorphTypeKind.Unknown } && !entries.Contains(s.EntityId))
             .Select(s => s.EntityId).Order().ToArrayAsync();
         if (deleted.Length == 0) return "nothing";
         var id = deleted[random.Next(deleted.Length)];
@@ -139,6 +152,16 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
         });
         return $"reorders {string.Join(' ', group.Select(Name))}";
         static string Name(ILexEntry entry) => entry.Guid.ToString()[..4];
+    }
+
+    /// <summary>Collect Words makes such words. liblcm sometimes counts one in every group and sometimes as a stem</summary>
+    private string RemoveMorphType(Random random)
+    {
+        var entries = LexEntries.AllInstances().Where(e => e.LexemeFormOA is IMoStemAllomorph { MorphTypeRA: not null }).OrderBy(e => e.Guid).ToArray();
+        if (entries.Length == 0) return "removes no morph type";
+        var entry = entries[random.Next(entries.Length)];
+        NonUndoableUnitOfWorkHelper.Do(fixture.FwDataApi.Cache.ActionHandlerAccessor, () => entry.LexemeFormOA.MorphTypeRA = null);
+        return $"removes the morph type of {entry.Guid.ToString()[..4]}";
     }
 
     private static async Task<string> Edit(IMiniLcmApi api, Random random, bool withMerges)
