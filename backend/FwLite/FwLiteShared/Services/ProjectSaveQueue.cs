@@ -12,6 +12,9 @@ namespace FwLiteShared.Services;
 /// </summary>
 public class ProjectSaveQueue(ILogger<ProjectSaveQueue> logger, TimeProvider? timeProvider = null) : IHostedService
 {
+    /// <summary>A save that hangs can't keep the app running longer than this after quitting.</summary>
+    public const int QuitTimeoutMinutes = 5;
+
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private readonly Lock _lock = new();
     private readonly Dictionary<(ProjectDataFormat, string), Task> _lastSaves = [];
@@ -48,8 +51,7 @@ public class ProjectSaveQueue(ILogger<ProjectSaveQueue> logger, TimeProvider? ti
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>
-    /// Has a time limit, so that a save that hangs can't keep the app running forever. It ignores the token,
-    /// because the web host cancels that after 30 seconds and the MAUI apps never do.
+    /// Ignores the token, because the web host cancels that after 30 seconds and the MAUI apps never do.
     /// </summary>
     public async Task StopAsync(CancellationToken cancellationToken)
     {
@@ -58,16 +60,25 @@ public class ProjectSaveQueue(ILogger<ProjectSaveQueue> logger, TimeProvider? ti
         var unfinished = lastSaves.Count(save => !save.IsCompleted);
         if (unfinished == 0) return;
         logger.LogInformation("Waiting for the saves of {Projects} project(s) before quitting", unfinished);
-        await Task.WhenAny(Task.WhenAll(lastSaves), Task.Delay(TimeSpan.FromMinutes(5), _time)).ConfigureAwait(false);
+        await Task.WhenAny(Task.WhenAll(lastSaves), Task.Delay(TimeSpan.FromMinutes(QuitTimeoutMinutes), _time)).ConfigureAwait(false);
         unfinished = lastSaves.Count(save => !save.IsCompleted);
         if (unfinished > 0) logger.LogError("Quitting although saves of {Projects} project(s) are unfinished; their changes are lost", unfinished);
     }
 
     // Never back on the caller's thread: after the window closes nothing runs there, and the next saves would never start
-    private static async Task<T> RunAfter<T>(Task previous, Func<Task<T>> save)
+    private async Task<T> RunAfter<T>(Task previous, Func<Task<T>> save)
     {
         await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        return await save().ConfigureAwait(false);
+        try
+        {
+            return await save().ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            // The page says so too, but it may be closed already
+            logger.LogWarning(e, "A change was not saved");
+            throw;
+        }
     }
 
     private Task LastSave(IProjectIdentifier project) => _lastSaves.GetValueOrDefault(Key(project), Task.CompletedTask);

@@ -51,6 +51,36 @@ public class SingleInstanceTests
     }
 
     [Fact]
+    public async Task ALaunchWaitsForAnAppThatIsStillClosing()
+    {
+        var closingApp = new NamedPipeServerStream(SingleInstance.PipeName(_dataDir), PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var exited = new CancellationTokenSource();
+        var answering = Task.Run(async () =>
+        {
+            while (true)
+            {
+                await closingApp.WaitForConnectionAsync(exited.Token);
+                await closingApp.WriteAsync(new byte[] { 0 }, exited.Token);
+                //a launch closes its end once it has read the answer
+                while (await closingApp.ReadAsync(new byte[100], exited.Token) > 0) { }
+                closingApp.Disconnect();
+            }
+        });
+        var launch = Task.Factory.StartNew(() => SingleInstance.HandOffToRunningApp([], _dataDir),
+            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        //longer than an app that doesn't answer gets
+        await Task.WhenAny(launch, answering, Task.Delay(TimeSpan.FromSeconds(20)));
+        answering.IsCompleted.Should().BeFalse();
+        launch.IsCompleted.Should().BeFalse();
+
+        await exited.CancelAsync();
+        await closingApp.DisposeAsync();
+        (await launch.WaitAsync(TimeSpan.FromSeconds(30))).Should().BeFalse();
+    }
+
+    [Fact]
     public void PipeName_IsTheSameForEverySpellingOfAFolder()
     {
         SingleInstance.PipeName(@"C:\Data\FwLite").Should().Be(SingleInstance.PipeName(@"c:\data\other\..\fwlite\"));
