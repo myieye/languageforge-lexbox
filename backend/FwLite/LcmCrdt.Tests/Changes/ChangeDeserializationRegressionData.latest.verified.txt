@@ -2802,5 +2802,13 @@
     "$type": "RemoveReversalSenseChange",
     "SenseId": "aa0f0283-4dd0-a23c-e51d-0e9f208f3891",
     "EntityId": "3e746fc7-99ac-2c52-c67c-b874f3c3213b"
+  },
+  {
+    "$type": "SetReviewMarkChange",
+    "EntryId": "85b3d64a-53cf-c8a1-ee92-49145b7f4e49",
+    "Seen": [
+      "ef0b1a10-248b-703a-6d92-0b050c33966f"
+    ],
+    "EntityId": "d42755dc-a42a-2949-f66b-51c807bdbd10"
   }
 ]

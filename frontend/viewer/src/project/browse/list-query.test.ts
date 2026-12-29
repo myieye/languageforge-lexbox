@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {ViewBase, type IPartOfSpeech, type IPublication, type ISemanticDomain} from '$lib/dotnet-types';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
-import {hasUserFilters, morphTypesOf, noFilters, toGridifyFilter, type ListFilters} from './list-query';
+import {clearedFilters, hasUserFilters, morphTypesOf, noFilters, toGridifyFilter, type ListFilters} from './list-query';
 
 const context = {
   base: ViewBase.FieldWorks,
@@ -39,6 +39,13 @@ describe('toGridifyFilter', () => {
   ])('%j', (filters, expected) => {
     expect(toGridifyFilter({...noFilters(), ...filters}, context)).toBe(expected);
     expect(hasUserFilters({...noFilters(), ...filters}, context)).toBe(true);
+  });
+
+  it('leaves out what the list asks for beside it, but counts it as a filter to clear', () => {
+    const filters: ListFilters = {...noFilters(), needsReview: true};
+    expect(toGridifyFilter(filters, context)).toBeUndefined();
+    expect(hasUserFilters(filters, context)).toBe(true);
+    expect(hasUserFilters(clearedFilters(filters), context)).toBe(false);
   });
 
   it('joins several filters and is the same after a save and a load', () => {

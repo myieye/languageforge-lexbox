@@ -79,6 +79,7 @@ internal static class ActivityChangeInfoResolver
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
                     break;
+                case SetReviewMarkChange r: entryIds.Add(r.EntryId); break;
             }
         }
 
@@ -232,6 +233,8 @@ internal static class ActivityChangeInfoResolver
                 case nameof(UserComment) when userComments.TryGetValue(id, out var comment)
                                             && commentThreads.TryGetValue(comment.CommentThreadId, out var commentThread):
                     return CommentSubject(commentThread);
+                case nameof(ReviewMark) when change.Change is SetReviewMarkChange mark:
+                    return new ActivityChangeInfo(EntryName(mark.EntryId));
                 default:
                     return new ActivityChangeInfo(null);
             }

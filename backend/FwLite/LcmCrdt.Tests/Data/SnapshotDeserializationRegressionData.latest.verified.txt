@@ -1742,5 +1742,21 @@
       "WsSelector": -860838932,
       "ValuesAreSynced": false
     }
+  },
+  {
+    "$type": "MiniLcmCrdtAdapter",
+    "Obj": {
+      "$type": "ReviewMark",
+      "Id": "0ba67e7b-ef41-6bd6-0bdb-a6e89b666147",
+      "DeletedAt": null,
+      "EntryId": "38a4b403-6e55-6b29-d0b9-c463e9d9a89b",
+      "Seen": [
+        "0c0dad32-fdf2-3063-417a-c015d2d10f10"
+      ],
+      "CommitId": "904c6f24-2343-63f9-6dc8-e06a3e3bdc71",
+      "ReviewedAt": "2026-12-29T05:18:39.2033073+01:00",
+      "AuthorId": "initiatives",
+      "AuthorName": "Corner"
+    }
   }
 ]

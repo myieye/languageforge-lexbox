@@ -434,6 +434,33 @@
       Relational:TableName: ReversalEntry
       Relational:ViewName: 
       Relational:ViewSchema: 
+  EntityType: ReviewMark
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      AuthorId (string)
+      AuthorName (string)
+      CommitId (Guid) Required
+      DeletedAt (DateTimeOffset?)
+      EntryId (Guid) Required Index
+      ReviewedAt (DateTimeOffset) Required
+      Seen (Guid[])
+        Annotations: 
+          Relational:ColumnType: jsonb
+      SnapshotId (no field, Guid?) Shadow FK Index
+    Keys: 
+      Id PK
+    Foreign keys: 
+      ReviewMark {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      EntryId
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: ReviewMark
+      Relational:ViewName: 
+      Relational:ViewSchema: 
   EntityType: SemanticDomain
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
@@ -670,11 +697,13 @@
       Change (IChange)
         Annotations: 
           Relational:ColumnType: jsonb
-      EntityId (Guid) Required
+      EntityId (Guid) Required Index
     Keys: 
       CommitId, Index PK
     Foreign keys: 
       ChangeEntity<IChange> {'CommitId'} -> Commit {'Id'} Required Cascade ToDependent: ChangeEntities
+    Indexes: 
+      EntityId
     Annotations: 
       Relational:FunctionName: 
       Relational:Schema: 
@@ -717,6 +746,9 @@
       ObjectSnapshot {'CommitId'} -> Commit {'Id'} Required Cascade ToDependent: Snapshots ToPrincipal: Commit
     Indexes: 
       EntityId
+      TypeName
+        Annotations: 
+          Relational:Filter: EntityIsDeleted
       CommitId, EntityId Unique
       TypeName, EntityId, References
     Annotations: 

@@ -46,6 +46,12 @@ export class HistoryService {
     return data.toReversed();
   }
 
+  /** What makes a reviewed word need another look, newest first */
+  async changesSinceReview(entryId: string): Promise<IProjectActivity[]> {
+    this.ensureLoaded();
+    return await this.historyApi.changesSinceReview(entryId);
+  }
+
   async listActivityAuthors(): Promise<IActivityAuthor[]> {
     this.ensureLoaded();
     return await this.historyApi.listActivityAuthors();

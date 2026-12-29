@@ -5,8 +5,9 @@
   import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
   import {isVariant, mainHeadwords} from '$lib/entry-editor/variant-links';
   import Badge from '$lib/components/ui/badge/badge.svelte';
-  import type {IEntry} from '$lib/dotnet-types';
+  import type {IEntry, ReviewState} from '$lib/dotnet-types';
   import {showsField} from '$lib/views/view-data';
+  import ReviewSign from '$project/review/ReviewSign.svelte';
   import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
@@ -34,6 +35,7 @@
      * sense, another writing system, an example, ...), it adds one line with the text that matched.
      */
     searchMatch?: TextMatchOptions & {query: string};
+    review?: ReviewState;
   };
 
   let {
@@ -45,6 +47,7 @@
     glossWs,
     senseId,
     searchMatch,
+    review,
     ...rest
   }: Props = $props();
 
@@ -179,6 +182,7 @@
             <VariantBadge {entry} />
             {@render badge?.()}
           </span>
+          <ReviewSign state={review} />
         </h2>
         {#if entry.senses.length || isVariant(entry)}
           <div class="flex justify-between items-end gap-2">

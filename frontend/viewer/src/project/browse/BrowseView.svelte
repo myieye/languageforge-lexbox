@@ -33,6 +33,9 @@
   import {untrack} from 'svelte';
   import {useWritingSystemService, type WritingSystemSelection} from '$project/data';
   import {useBrowseState} from './browse-state.svelte';
+  import {useProjectEventBus} from '$lib/services/event-bus';
+  import ToReviewBadge from '$project/review/ToReviewBadge.svelte';
+  import {useReviewsInUse} from '$project/review/reviews-in-use.svelte';
   import {clearedFilters, hasUserFilters, toGridifyFilter} from './list-query';
 
   const projectContext = useProjectContext();
@@ -40,6 +43,7 @@
   const writingSystemService = useWritingSystemService();
   const dialogsService = useDialogsService();
   const features = useFeatures();
+  const eventBus = useProjectEventBus();
   const projectStorage = useProjectStorage();
   const entryListViewMode = projectStorage.entryListViewMode;
   const matchDiacriticsStorage = projectStorage.searchMatchDiacritics;
@@ -158,6 +162,22 @@
     place: () => entriesList?.place(),
   };
 
+  const reviewsInUse = useReviewsInUse();
+  const needsReview = $derived(!!features.reviews && !!query.filters.needsReview);
+  watch(() => features.reviews && projectContext.maybeApi, api => {
+    if (api) void reviewsInUse.check(api);
+  });
+  // A mark can come with a sync
+  eventBus.onEntriesChanged(() => {
+    if (features.reviews && projectContext.maybeApi) void reviewsInUse.check(projectContext.maybeApi);
+  });
+  let listCount = $state<number | null>(null);
+  const reviewing = {
+    next: () => void entriesList?.stepToNextToReview(),
+    open: (entryId: string) => browseState.selectedId = entryId,
+    get left() { return listCount; },
+  };
+
   async function onClose() {
     // Selected id is preserved by MasterDetailView so we can scroll back to it.
     await entriesList?.showSelected();
@@ -184,7 +204,7 @@
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3" bind:this={listHeader}>
           <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
-          <div class="my-2 flex items-center gap-2">
+          <div class="my-2 flex flex-wrap items-center gap-2">
             <SortMenu bind:choice={query.sort} autoField={autoSortField} />
             {#if glossOrder}
               <SortWritingSystemMenu writingSystems={glossWritingSystems} bind:value={() => effectiveGlossWs, (v) => query.glossWs = v} />
@@ -193,6 +213,10 @@
             {/if}
             {#if features.comments}
               <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
+            {/if}
+            {#if features.reviews && (reviewsInUse.current || needsReview)}
+              <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
+                search={query.search} {gridifyFilter} {matchDiacritics} />
             {/if}
             <div class="ms-auto">
               <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
@@ -212,6 +236,8 @@
                        selectedSenseId={selected.senseId}
                        {sort}
                        {gridifyFilter}
+                       {needsReview}
+                       bind:entryCount={() => null, (count) => listCount = count}
                        bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
                        bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
                        publication={query.filters.publication}
@@ -237,6 +263,7 @@
             onClose={close}
             {showClose}
             step={entriesList && step}
+            reviewing={needsReview ? reviewing : undefined}
             bind:showComments={() => commentsOpen.current, (v) => commentsOpen.current = v}
           />
         </div>

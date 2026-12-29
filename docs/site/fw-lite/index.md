@@ -42,6 +42,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   dictionary twice, and how to find such words.
 - [Use custom fields](/fw-lite/custom-fields): see and change the fields your team added in
   FieldWorks Classic.
+- [Review words](/fw-lite/review-words): mark the words you have checked, and see which ones
+  still need checking.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

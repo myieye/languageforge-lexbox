@@ -84,6 +84,7 @@ export type ChangeFact =
   // accompanies its first comment, whose fact carries the line.
   | {kind: 'comment'; action: 'add' | 'edit' | 'delete'; text?: string}
   | {kind: 'commentThread'; action: 'close' | 'reopen' | 'delete'}
+  | {kind: 'reviewMark'; action: 'set' | 'remove'}
   // A change type this version doesn't know
   | {kind: 'unknown'};
 
@@ -296,6 +297,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateUserCommentChange: (c) => [{kind: 'comment', action: 'add', text: displayValue(prop(c, 'text'))}],
   EditUserCommentChange: (c) => [{kind: 'comment', action: 'edit', text: displayValue(prop(c, 'text'))}],
   SetCommentThreadStatusChange: (c) => [{kind: 'commentThread', action: isClosingThread(c) ? 'close' : 'reopen'}],
+  SetReviewMarkChange: (c) => [{kind: 'reviewMark', action: prop(c, 'seen') ? 'set' : 'remove'}],
 
   CreatePartOfSpeechChange: (c) => [{kind: 'createObject', object: 'partOfSpeech', label: labelOf(prop(c, 'name'))}],
   CreateSemanticDomainChange: (c) => [{kind: 'createObject', object: 'semanticDomain', label: semanticDomainLabel(c)}],
@@ -523,6 +525,8 @@ export function factCategory(fact: ChangeFact): FactCategory {
       return fact.action === 'clear' ? 'removed' : 'changed';
     case 'commentThread':
       return fact.action === 'delete' ? 'removed' : 'changed';
+    case 'reviewMark':
+      return fact.action === 'remove' ? 'removed' : 'added';
     case 'variantType':
     case 'sensePicture':
       return fact.action === 'add' ? 'added' : fact.action === 'remove' ? 'removed' : fact.action === 'reorder' ? 'reordered' : 'changed';

@@ -47,5 +47,8 @@ export function useFeatures(): LexboxFeatures {
     get plugins() {
       return !!context.features.plugins && hasFlag('plugins');
     },
+    get reviews() {
+      return !!context.features.reviews;
+    },
   } satisfies Required<IMiniLcmFeatures>;
 }

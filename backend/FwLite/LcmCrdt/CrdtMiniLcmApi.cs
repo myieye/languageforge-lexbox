@@ -28,6 +28,7 @@ public partial class CrdtMiniLcmApi(
     CrdtPluginApi pluginApi,
     CrdtCustomFieldApi customFieldApi,
     CrdtReversalEntryApi reversalEntryApi,
+    CrdtReviewApi reviewApi,
     DataModel dataModel) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
@@ -916,6 +917,33 @@ public partial class CrdtMiniLcmApi(
     public async Task MarkCommentsUnread(Guid[] commentIds)
     {
         await commentApi.MarkCommentsUnread(commentIds);
+    }
+    #endregion
+
+    #region ReviewApi
+    public async Task<EntryWithReview?> GetEntryWithReview(Guid id)
+    {
+        return await reviewApi.GetEntryWithReview(id);
+    }
+
+    public async Task<EntryReview[]> GetEntryReviews(IReadOnlyCollection<Guid> entryIds)
+    {
+        return await reviewApi.GetEntryReviews(entryIds);
+    }
+
+    public async Task<bool> HasReviewMarks()
+    {
+        return await reviewApi.HasReviewMarks();
+    }
+
+    public async Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        return await reviewApi.MarkReviewed(entries);
+    }
+
+    public async Task RemoveReviewMark(Guid entryId)
+    {
+        await reviewApi.RemoveReviewMark(entryId);
     }
     #endregion
 

@@ -108,6 +108,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   'SetOrderChange:ReversalEntry': msg`Reorder reversal entries`,
   AddReversalSenseChange: vt(msg`Add sense to reversal entry`, msg`Add meaning to reversal entry`),
   RemoveReversalSenseChange: vt(msg`Remove sense from reversal entry`, msg`Remove meaning from reversal entry`),
+  SetReviewMarkChange: msg`Mark or unmark as reviewed`,
   CreateCustomViewChange: msg`Create custom view`,
   EditCustomViewChange: msg`Edit custom view`,
   'delete:CustomView': msg`Delete custom view`,

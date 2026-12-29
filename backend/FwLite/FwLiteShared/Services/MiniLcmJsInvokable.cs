@@ -25,7 +25,7 @@ public class MiniLcmJsInvokable(
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
 
-    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins, bool? MergeEntries, bool? UndoMergeEntries);
+    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins, bool? MergeEntries, bool? UndoMergeEntries, bool? Reviews);
     private bool SupportsSync => project.DataFormat == ProjectDataFormat.Harmony && api is CrdtMiniLcmApi;
     [JSInvokable]
     public MiniLcmFeatures SupportedFeatures()
@@ -33,7 +33,7 @@ public class MiniLcmJsInvokable(
         var isCrdtProject = project.DataFormat == ProjectDataFormat.Harmony;
         var isFwDataProject = project.DataFormat == ProjectDataFormat.FwData;
         return new(History: isCrdtProject, Write: CanWrite, OpenWithFlex: isFwDataProject, Feedback: true, Sync: SupportsSync, Audio: true, CustomViews: isCrdtProject, Comments: isCrdtProject, CommentWrite: CanComment, FieldWorksSync: CanSyncFieldWorks, Plugins: isCrdtProject,
-            MergeEntries: OffersMerging, UndoMergeEntries: isCrdtProject && OffersMerging);
+            MergeEntries: OffersMerging, UndoMergeEntries: isCrdtProject && OffersMerging, Reviews: isCrdtProject);
     }
 
     // Not CrdtProject.Data: that's a snapshot from when the project was opened, and a sync can update the role afterwards.
@@ -515,6 +515,39 @@ public class MiniLcmJsInvokable(
     public Task<Guid[]> MarkAllCommentsRead()
     {
         return _wrappedApi.MarkAllCommentsRead();
+    }
+
+    [JSInvokable]
+    public Task<EntryWithReview?> GetEntryWithReview(Guid id)
+    {
+        return Task.Run(() => _wrappedApi.GetEntryWithReview(id));
+    }
+
+    [JSInvokable]
+    public Task<EntryReview[]> GetEntryReviews(Guid[] entryIds)
+    {
+        return Task.Run(() => _wrappedApi.GetEntryReviews(entryIds));
+    }
+
+    [JSInvokable]
+    public Task<bool> HasReviewMarks()
+    {
+        return Task.Run(() => _wrappedApi.HasReviewMarks());
+    }
+
+    [JSInvokable]
+    public async Task<int> MarkReviewed(CheckedEntry[] entries)
+    {
+        var marked = await Task.Run(() => _wrappedApi.MarkReviewed(entries));
+        OnDataChanged();
+        return marked;
+    }
+
+    [JSInvokable]
+    public async Task RemoveReviewMark(Guid entryId)
+    {
+        await _wrappedApi.RemoveReviewMark(entryId);
+        OnDataChanged();
     }
 
     [JSInvokable]

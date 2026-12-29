@@ -58,6 +58,7 @@ public static class LcmCrdtKernel
     public const int HomographsModelVersion = LinksModelVersion;
     public const int CustomFieldsModelVersion = 5;
     public const int ReversalEntriesModelVersion = 6;
+    public const int ReviewedMarkModelVersion = 7;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -123,6 +124,8 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtPluginApi>();
         services.AddScoped<CrdtCustomFieldApi>();
         services.AddScoped<CrdtReversalEntryApi>();
+        services.AddScoped<CrdtReviewApi>();
+        services.AddScoped<ReviewQueries>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -432,6 +435,16 @@ public static class LcmCrdtKernel
                 builder.HasIndex(c => c.CommentThreadId);
                 builder.HasIndex(c => c.CreatedAt);
             })
+            .Add<ReviewMark>(builder =>
+            {
+                builder.HasIndex(m => m.EntryId);
+                builder.Property(m => m.Seen)
+                    .IsRequired(false) // required on Android
+                    .HasColumnType("jsonb")
+                    .HasConversion(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Guid[]?, string?>(
+                        list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => json == null ? null : JsonSerializer.Deserialize<Guid[]>(json, (JsonSerializerOptions?)null)));
+            })
             .Add<MorphType>()
             .Add<ComplexFormComponent>(builder =>
             {
@@ -591,7 +604,9 @@ public static class LcmCrdtKernel
                 .Change<SetReversalEntryParentChange>()
                 .Change<Changes.SetOrderChange<ReversalEntry>>()
                 .Change<AddReversalSenseChange>()
-                .Change<RemoveReversalSenseChange>());
+                .Change<RemoveReversalSenseChange>())
+            .Add(ReviewedMarkModelVersion, "Reviewed mark", v => v
+                .Change<SetReviewMarkChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

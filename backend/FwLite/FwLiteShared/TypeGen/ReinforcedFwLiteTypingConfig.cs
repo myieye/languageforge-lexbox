@@ -99,6 +99,9 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(RichString),
                 typeof(RichTextObjectData),
                 typeof(Translation),
+                typeof(EntryReview),
+                typeof(EntryWithReview),
+                typeof(CheckedEntry),
 
                 typeof(Picture),
                 typeof(VariantTypeRef),
@@ -133,6 +136,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<ConnectionStatus>().UseString();
         builder.ExportAsEnum<ThreadStatus>().UseString();
         builder.ExportAsEnum<SubjectType>().UseString();
+        builder.ExportAsEnum<ReviewState>().UseString();
         builder.ExportAsInterface<MiniLcmJsInvokable>()
             .FlattenHierarchy()
             .WithPublicProperties()
@@ -158,7 +162,7 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
-            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.SearchFields)
+            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.NeedsReview) or nameof(FilterQueryOptions.SearchFields)
                 or nameof(CreateEntryOptions.LeaveOutExistingParts) or nameof(CreateEntryOptions.AllowExistingIds))
                 propExportBuilder.ForceNullable();
             if (propExportBuilder.Member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })

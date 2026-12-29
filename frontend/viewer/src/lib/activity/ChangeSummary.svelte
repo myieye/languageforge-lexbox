@@ -272,6 +272,8 @@
   {#if fact.action === 'close'}{$t`Resolved conversation`}{:else if fact.action === 'reopen'}{$t`Reopened conversation`}{:else}{$t`Deleted conversation`}{/if}
 {:else if fact.kind === 'edit'}
   {$t`Edited ${entityNoun(fact.entity)}`}
+{:else if fact.kind === 'reviewMark'}
+  {#if fact.action === 'set'}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}
 {:else}
   {pt($tvt(UNKNOWN_CHANGE), viewService.currentView)}
 {/if}

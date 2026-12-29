@@ -490,5 +490,6 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         yield return new ChangeWithDependencies(closeCommentThreadChange, [createCommentThreadChange]);
 
         foreach (var change in GetMergeChanges()) yield return change;
+        yield return new ChangeWithDependencies(new SetReviewMarkChange(ReviewMark.IdFor(entry.Id), entry.Id, [Guid.NewGuid()]), [createEntryChange]);
     }
 }

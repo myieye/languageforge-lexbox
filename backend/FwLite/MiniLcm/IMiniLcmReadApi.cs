@@ -136,6 +136,20 @@ public partial interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
+    /// <summary>The entry, whether it is reviewed, and what to hand back when somebody marks it as they see it now.</summary>
+    Task<EntryWithReview?> GetEntryWithReview(Guid id)
+    {
+        throw new NotSupportedException("Reviews are only supported by CRDT projects");
+    }
+    Task<EntryReview[]> GetEntryReviews(IReadOnlyCollection<Guid> entryIds)
+    {
+        throw new NotSupportedException("Reviews are only supported by CRDT projects");
+    }
+    /// <summary>Whether this project uses reviewing: somebody marked a word, and the mark wasn't taken away. It can be out of date.</summary>
+    Task<bool> HasReviewMarks()
+    {
+        throw new NotSupportedException("Reviews are only supported by CRDT projects");
+    }
 }
 
 /// <param name="Letter">
@@ -174,24 +188,29 @@ public record IndexQueryOptions(
     SortOptions? Order = null,
     ExemplarOptions? Exemplar = null,
     EntryFilter? Filter = null,
-    bool MatchDiacritics = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics)
+    bool MatchDiacritics = false,
+    bool NeedsReview = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics, NeedsReview)
 {
     public static new IndexQueryOptions Default { get; } = new();
     public SortOptions Order { get; init; } = Order ?? SortOptions.Default;
 
     public override IndexQueryOptions Normalized(NormalizationForm form)
     {
-        return new(Order, Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics) { SearchFields = SearchFields, CountLimit = CountLimit };
+        return new(Order, Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics, NeedsReview) { SearchFields = SearchFields, CountLimit = CountLimit };
     }
 }
 
 /// <param name="MatchDiacritics">
 /// When false, diacritics are ignored ("a" finds "á" and "á" finds "a").
 /// </param>
+/// <param name="NeedsReview">
+/// Only words that nobody reviewed, or that changed since. Only supported by CRDT projects.
+/// </param>
 public record FilterQueryOptions(
     ExemplarOptions? Exemplar = null,
     EntryFilter? Filter = null,
-    bool MatchDiacritics = false)
+    bool MatchDiacritics = false,
+    bool NeedsReview = false)
 {
     public static FilterQueryOptions Default { get; } = new();
     /// <summary>
@@ -201,10 +220,10 @@ public record FilterQueryOptions(
     public ExtraSearchFields SearchFields { get; init; } = ExtraSearchFields.None;
     /// <summary>CountEntries stops counting at this number (a capped count, e.g. to show "100+")</summary>
     public int? CountLimit { get; init => field = value is < 0 ? throw new ArgumentOutOfRangeException(nameof(CountLimit), value, "must not be negative") : value; }
-    public bool HasFilter => Filter is { GridifyFilter.Length: > 0 } || Exemplar is { Value.Length: > 0 };
+    public bool HasFilter => Filter is { GridifyFilter.Length: > 0 } || Exemplar is { Value.Length: > 0 } || NeedsReview;
     public virtual FilterQueryOptions Normalized(NormalizationForm form)
     {
-        return new(Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics) { SearchFields = SearchFields, CountLimit = CountLimit };
+        return new(Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics, NeedsReview) { SearchFields = SearchFields, CountLimit = CountLimit };
     }
 }
 
@@ -214,7 +233,8 @@ public record QueryOptions(
     int Count = QueryOptions.DefaultCount,
     int Offset = 0,
     EntryFilter? Filter = null,
-    bool MatchDiacritics = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics)
+    bool MatchDiacritics = false,
+    bool NeedsReview = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics, NeedsReview)
 {
     public static new QueryOptions Default { get; } = new();
     public const int QueryAll = -1;
@@ -223,7 +243,7 @@ public record QueryOptions(
 
     public override QueryOptions Normalized(NormalizationForm form)
     {
-        return new(Order, Exemplar?.Normalized(form), Count, Offset, Filter?.Normalized(form), MatchDiacritics) { SearchFields = SearchFields, CountLimit = CountLimit };
+        return new(Order, Exemplar?.Normalized(form), Count, Offset, Filter?.Normalized(form), MatchDiacritics, NeedsReview) { SearchFields = SearchFields, CountLimit = CountLimit };
     }
 
     public IEnumerable<T> ApplyPaging<T>(IEnumerable<T> enumerable)

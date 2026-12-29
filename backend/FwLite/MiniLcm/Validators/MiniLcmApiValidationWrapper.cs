@@ -906,6 +906,20 @@ public partial class MiniLcmApiValidationWrapper(
 
     #endregion
 
+    #region Review
+
+    public Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        return _api.MarkReviewed(entries);
+    }
+
+    public Task RemoveReviewMark(Guid entryId)
+    {
+        return _api.RemoveReviewMark(entryId);
+    }
+
+    #endregion
+
     #region File Operations
 
     public async Task<UploadFileResponse> SaveFile(Stream stream, LcmFileMetadata metadata)
