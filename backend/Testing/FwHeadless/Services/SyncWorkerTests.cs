@@ -10,6 +10,7 @@ using static Testing.FwHeadless.Services.SyncStep;
 
 namespace Testing.FwHeadless.Services;
 
+[Collection(LiblcmCollection.Name)]
 public class SyncWorkerTests
 {
     [Fact]

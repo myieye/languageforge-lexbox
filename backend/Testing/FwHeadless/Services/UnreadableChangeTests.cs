@@ -37,6 +37,7 @@ namespace Testing.FwHeadless.Services;
 /// of its model, so the sense is gone there. A merge would then delete it in FieldWorks.
 /// The real sync, with FieldWorks files on disk. Only Mercurial, Lexbox and its media files are replaced.
 /// </summary>
+[Collection(LiblcmCollection.Name)]
 public class UnreadableChangeTests : IAsyncLifetime
 {
     private const string UnknownType = nameof(CreateFutureEntryChange);
