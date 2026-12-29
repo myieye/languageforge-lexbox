@@ -323,9 +323,14 @@ public class MoveSubsenseSyncTests : IAsyncLifetime
     }
 
     // a sense inside itself makes LCM loop forever without ever awaiting, so xunit's own timeout wouldn't fire
-    private Task<SyncResult> Sync(ProjectSnapshot snapshot)
+    private async Task<SyncResult> Sync(ProjectSnapshot snapshot)
     {
-        return Task.Run(() => _fixture.SyncService.Sync(CrdtApi, FwDataApi, snapshot)).WaitAsync(TimeSpan.FromMinutes(2));
+        var result = await Task.Run(() => _fixture.SyncService.Sync(CrdtApi, FwDataApi, snapshot)).WaitAsync(TimeSpan.FromMinutes(2));
+        (await GetParents(CrdtApi)).Should().Equal(await GetParents(FwDataApi), "FW Lite has a copy of FieldWorks' tree after every sync");
+        return result;
+
+        static async Task<IEnumerable<(Guid, Guid?)>> GetParents(IMiniLcmApi api) =>
+            (await api.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Senses).Select(s => (s.Id, s.ParentSenseId)).Order();
     }
 
     private async Task MoveRandomSense(Random random, Guid entryId, List<Guid> senses)

@@ -261,6 +261,11 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var setSenseOrderChange = new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 10);
         yield return new ChangeWithDependencies(setSenseOrderChange, [createSenseChange]);
 
+        var parentSense = new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "parent" } } };
+        var createParentSenseChange = new CreateSenseChange(parentSense, entry.Id);
+        yield return new ChangeWithDependencies(createParentSenseChange, [createEntryChange]);
+        yield return new ChangeWithDependencies(new SetSenseParentChange(sense.Id, parentSense.Id), [createSenseChange, createParentSenseChange]);
+
         var setExampleSentenceOrderChange = new LcmCrdt.Changes.SetOrderChange<ExampleSentence>(exampleSentence.Id, 10);
         yield return new ChangeWithDependencies(setExampleSentenceOrderChange, [createExampleSentenceChange]);
 

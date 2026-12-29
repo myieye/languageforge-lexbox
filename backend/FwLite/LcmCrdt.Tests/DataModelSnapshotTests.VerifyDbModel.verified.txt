@@ -399,6 +399,7 @@
         Annotations: 
           Relational:ColumnType: jsonb
       Order (double) Required
+      ParentSenseId (Guid?)
       PartOfSpeechId (Guid?) FK Index
       Pictures (List<Picture>) Required ValueGenerated.OnAdd
         Annotations: 

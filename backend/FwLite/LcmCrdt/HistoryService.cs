@@ -57,8 +57,8 @@ public record ActivityChangeInfo(
 public record ActivityEntryName(Guid Id, string? Headword, int HomographNumber);
 
 /// <param name="Label">Gloss, else a definition snippet, else null.</param>
-/// <param name="Number">1-based current position, only when the entry currently has more than one sense. Null for a deleted sense.</param>
-public record ActivitySenseName(string? Label, int? Number);
+/// <param name="Number">Its current number, like 2 or 1.2, only when the entry currently has more than one sense. Null for a deleted sense.</param>
+public record ActivitySenseName(string? Label, string? Number);
 
 /// <param name="HomographNumber">Greater than 0 only when the target names an entry (component links).</param>
 public record ActivityTarget(string Text, int HomographNumber = 0);

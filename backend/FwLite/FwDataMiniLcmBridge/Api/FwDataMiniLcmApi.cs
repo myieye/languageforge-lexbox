@@ -849,6 +849,14 @@ public class FwDataMiniLcmApi(
         return order;
     }
 
+    /// <summary>The parent of every subsense in the project.</summary>
+    public Dictionary<Guid, Guid> GetSenseParents()
+    {
+        return SenseRepository.AllInstances()
+            .Where(s => s.Owner is ILexSense)
+            .ToDictionary(s => s.Guid, s => s.Owner.Guid);
+    }
+
     private Sense FromLexSense(ILexSense sense)
     {
         var pos = sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeech();
@@ -856,6 +864,7 @@ public class FwDataMiniLcmApi(
         {
             Id = sense.Guid,
             EntryId = sense.Entry.Guid,
+            ParentSenseId = (sense.Owner as ILexSense)?.Guid,
             Gloss = FromLcmMultiString(sense.Gloss),
             Definition = FromLcmMultiString(sense.Definition),
             PartOfSpeech = pos is null ? null : FromLcmPartOfSpeech(pos),

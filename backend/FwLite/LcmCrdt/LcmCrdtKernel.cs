@@ -47,6 +47,9 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    // the next free number, until it is known which release this goes into
+    internal const int SubsensesModelVersion = 3;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -466,7 +469,9 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            .Add(SubsensesModelVersion, "Subsenses", v => v
+                .Change<SetSenseParentChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

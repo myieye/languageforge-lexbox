@@ -1,0 +1,218 @@
+using FwDataMiniLcmBridge.Api;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LexCore.Sync;
+using MiniLcm;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+
+namespace FwLiteProjectSync.Tests;
+
+/// <summary>
+/// FieldWorks owns the tree of senses and FW Lite has a copy of it. Trees are written like "p(a,b),x": p has the subsenses a and b.
+/// </summary>
+[Trait("Category", "Integration")]
+public class SenseParentSyncTests : IAsyncLifetime
+{
+    private readonly SyncFixture _fixture = new();
+    private readonly Dictionary<string, Guid> _ids = [];
+    private FwDataMiniLcmApi FwDataApi => _fixture.FwDataApi;
+    private CrdtMiniLcmApi CrdtApi => _fixture.CrdtApi;
+
+    public Task InitializeAsync() => _fixture.InitializeAsync();
+    public Task DisposeAsync() => _fixture.DisposeAsync();
+
+    [Fact]
+    public async Task Import_CopiesTheTree()
+    {
+        var entryId = await CreateEntry("p(a(b),c),x");
+
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+
+        (await CrdtTree(entryId)).Should().Be("p(a(b),c),x");
+        (await FwTree(entryId)).Should().Be("p(a(b),c),x");
+        (await Numbers(entryId)).Should().Equal("1 p", "1.1 a", "1.1.1 b", "1.2 c", "2 x");
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    public async Task ProjectWithoutParents_GetsThemFromASync()
+    {
+        var entryId = await CreateEntry("p(a(b),c),x");
+        var snapshot = await ImportWithoutParents();
+        (await CrdtTree(entryId)).Should().Be("p,a,b,c,x");
+
+        (await Sync(snapshot)).Should().Be(new SyncResult(CrdtChanges: 3, FwdataChanges: 0));
+
+        (await CrdtTree(entryId)).Should().Be("p(a(b),c),x");
+        (await FwTree(entryId)).Should().Be("p(a(b),c),x");
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    [Theory]
+    [InlineData("move to another entry", "p(b),q", "t,a")]
+    [InlineData("reorder", "p(b,a),q", "t")]
+    [InlineData("move out", "p(b),q,a", "t")]
+    [InlineData("delete a subsense", "p(b),q", "t")]
+    [InlineData("delete the parent", "a,b,q", "t")]
+    [InlineData("edit and add", "p(a,b),q,new", "t")]
+    public async Task ProjectWithoutParents_KeepsEditsThatWereNotSyncedYet(string edit, string expected, string expectedTarget)
+    {
+        var entryId = await CreateEntry("p(a,b),q");
+        var targetId = await CreateEntry("t");
+        var snapshot = await ImportWithoutParents();
+
+        await (edit switch
+        {
+            "move to another entry" => CrdtApi.MoveSense(targetId, _ids["a"], new BetweenPosition(_ids["t"], null), MoveKind.Reparent),
+            "reorder" => CrdtApi.MoveSense(entryId, _ids["a"], new BetweenPosition(_ids["b"], _ids["q"])),
+            "move out" => CrdtApi.MoveSense(entryId, _ids["a"], new BetweenPosition(_ids["q"], null)),
+            "delete a subsense" => CrdtApi.DeleteSense(entryId, _ids["a"]),
+            "delete the parent" => CrdtApi.DeleteSense(entryId, _ids["p"]),
+            "edit and add" => CrdtApi.CreateSense(entryId, new Sense { Gloss = { { "en", "new" } } }),
+            _ => throw new ArgumentOutOfRangeException(nameof(edit)),
+        });
+        await Sync(snapshot);
+
+        (await FwTree(entryId)).Should().Be(expected);
+        (await CrdtTree(entryId)).Should().Be(expected);
+        (await FwTree(targetId)).Should().Be(expectedTarget);
+        (await CrdtTree(targetId)).Should().Be(expectedTarget);
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    [Theory]
+    [InlineData("x", "p", "p(a,b,x)")]
+    [InlineData("a", null, "p(b),x,a")]
+    [InlineData("b", "a", "p(a(b)),x")]
+    [InlineData("p", "x", "x(p(a,b))")]
+    public async Task SenseMovedInTheTreeInFieldWorks_IsMovedInTheCopy(string moved, string? newParent, string expected)
+    {
+        var entryId = await CreateEntry("p(a,b),x");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        EditInFieldWorks(() => (newParent is null ? FwDataApi.EntriesRepository.GetObject(entryId).SensesOS : FwSense(newParent).SensesOS).Add(FwSense(moved)));
+        var result = await Sync(snapshot);
+
+        result.CrdtChanges.Should().BePositive("the server only sends what is counted");
+        result.FwdataChanges.Should().Be(0);
+        (await CrdtTree(entryId)).Should().Be(expected);
+        (await FwTree(entryId)).Should().Be(expected);
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    public async Task ParentAndSubsenseSwappedInFieldWorks_AreSwappedInTheCopy()
+    {
+        var entryId = await CreateEntry("p(a),x");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        EditInFieldWorks(() =>
+        {
+            FwDataApi.EntriesRepository.GetObject(entryId).SensesOS.Insert(0, FwSense("a"));
+            FwSense("a").SensesOS.Add(FwSense("p"));
+        });
+        await Sync(snapshot);
+
+        (await CrdtTree(entryId)).Should().Be("a(p),x");
+        (await FwTree(entryId)).Should().Be("a(p),x");
+    }
+
+    [Fact]
+    public async Task RestoredParent_HasItsSubsensesAgain()
+    {
+        var entryId = await CreateEntry("p(a,b),x");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var parent = (await CrdtApi.GetSense(entryId, _ids["p"]))!;
+
+        await CrdtApi.DeleteSense(entryId, parent.Id);
+        (await CrdtTree(entryId)).Should().Be("a,b,x");
+        await CrdtApi.CreateSense(entryId, parent, new BetweenPosition(null, _ids["a"]));
+
+        (await CrdtTree(entryId)).Should().Be("p(a,b),x");
+    }
+
+    [Fact]
+    public async Task DryRun_ReportsParentsWithoutStoringThem()
+    {
+        var entryId = await CreateEntry("p(a,b)");
+        var snapshot = await ImportWithoutParents();
+
+        var result = await _fixture.SyncService.SyncDryRun(CrdtApi, FwDataApi, snapshot);
+
+        result.CrdtChanges.Should().Be(2);
+        result.CrdtDryRunRecords.Should().HaveCount(2);
+        result.FwdataChanges.Should().Be(0);
+        (await CrdtTree(entryId)).Should().Be("p,a,b");
+    }
+
+    private async Task<ProjectSnapshot> ImportWithoutParents()
+    {
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        await CrdtApi.CopySenseParents(new Dictionary<Guid, Guid>());
+        return await _fixture.RegenerateAndGetSnapshot();
+    }
+
+    // a sense inside itself makes LCM loop forever without ever awaiting, so xunit's own timeout wouldn't fire
+    private Task<SyncResult> Sync(ProjectSnapshot snapshot)
+    {
+        return Task.Run(() => _fixture.SyncService.Sync(CrdtApi, FwDataApi, snapshot)).WaitAsync(TimeSpan.FromMinutes(1));
+    }
+
+    private ILexSense FwSense(string name) => FwDataApi.Cache.ServiceLocator.GetInstance<ILexSenseRepository>().GetObject(_ids[name]);
+
+    private void EditInFieldWorks(Action edit)
+    {
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Edit", "Undo edit", FwDataApi.Cache.ServiceLocator.ActionHandler, edit);
+    }
+
+    private async Task<Guid> CreateEntry(string tree)
+    {
+        var entry = await FwDataApi.CreateEntry(new Entry { LexemeForm = { { "en", $"entry {Guid.NewGuid()}" } } });
+        EditInFieldWorks(() =>
+        {
+            var lexEntry = FwDataApi.EntriesRepository.GetObject(entry.Id);
+            var owners = new Stack<ILcmOwningSequence<ILexSense>>([lexEntry.SensesOS]);
+            foreach (var c in tree)
+            {
+                switch (c)
+                {
+                    case '(': owners.Push(owners.Peek()[^1].SensesOS); break;
+                    case ')': owners.Pop(); break;
+                    case ',': break;
+                    default:
+                        var sense = FwDataApi.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(Guid.NewGuid());
+                        owners.Peek().Add(sense);
+                        sense.Gloss.set_String(FwDataApi.Cache.DefaultAnalWs, c.ToString());
+                        _ids.Add(c.ToString(), sense.Guid);
+                        break;
+                }
+            }
+        });
+        return entry.Id;
+    }
+
+    private async Task<string> CrdtTree(Guid entryId) => Describe((await CrdtApi.GetEntry(entryId))!.Senses);
+    private async Task<string> FwTree(Guid entryId) => Describe((await FwDataApi.GetEntry(entryId))!.Senses);
+
+    private async Task<IEnumerable<string>> Numbers(Guid entryId)
+    {
+        var senses = (await CrdtApi.GetEntry(entryId))!.Senses;
+        var numbers = SenseNumbers.Of(senses);
+        return senses.Select(s => $"{numbers[s.Id]} {s.Gloss["en"]}");
+    }
+
+    private static string Describe(List<Sense> senses)
+    {
+        var ids = senses.Select(s => s.Id).ToHashSet();
+        var children = senses.ToLookup(s => s.ParentSenseId is { } id && ids.Contains(id) ? id : (Guid?)null);
+        return DescribeChildren(null);
+
+        string DescribeChildren(Guid? parentId) => string.Join(",", children[parentId].Select(s =>
+            children.Contains(s.Id) ? $"{s.Gloss["en"]}({DescribeChildren(s.Id)})" : s.Gloss["en"]));
+    }
+}
