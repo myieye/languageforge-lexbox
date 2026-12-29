@@ -97,6 +97,35 @@ async function openWord(page: Page, vernacular: Ws[], word: {lexemeForm?: Record
 const field = (page: Page, fieldId: string) => page.locator(`[data-field-id="${fieldId}"]:visible`).first();
 const button = (within: Page | Locator, name: string) => within.getByRole('button', {name, exact: true});
 
+/** The buttons are at the end of this text */
+async function expectButtonsIn(within: Locator, label: string) {
+  const text = (await within.getByRole('textbox', {name: label}).boundingBox())!;
+  const buttons = (await within.locator('[data-audio-buttons]').boundingBox())!;
+  expect(buttons.y).toBeGreaterThanOrEqual(text.y);
+  expect(buttons.y + buttons.height).toBeLessThanOrEqual(text.y + text.height);
+  expect(buttons.x + buttons.width).toBeLessThanOrEqual(text.x + text.width);
+}
+
+/** Chooses a view with only the word, in these vernacular writing systems */
+async function openView(page: Page, shown?: Ws[]) {
+  const view = await page.evaluate(
+    ({base, vernacular}) => window.__PLAYWRIGHT_UTILS__.addCustomView({
+      id: crypto.randomUUID(), name: 'Changing', base, vernacular,
+      entryFields: [{fieldId: 'lexemeForm'}], senseFields: [], exampleFields: [], isDefault: false,
+    } as unknown as ICustomView),
+    {base: ViewBase.FwLite, vernacular: shown?.map(({wsId}) => ({wsId}))},
+  );
+  await page.getByRole('button', {name: 'View options'}).last().click();
+  await page.getByRole('radio', {name: /Changing/}).click();
+  await page.keyboard.press('Escape');
+  return view;
+}
+
+const showInView = (page: Page, view: ICustomView, shown: Ws[]) => page.evaluate(
+  (view) => window.__PLAYWRIGHT_UTILS__.updateCustomView(view),
+  {...view, vernacular: shown.map(({wsId}) => ({wsId}))} as ICustomView,
+);
+
 function savedEntry(page: Page, id: string) {
   return page.evaluate(async (id) => {
     const entry = (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!;
@@ -154,20 +183,43 @@ test.describe('recording', () => {
     expect(lexemeForm['seh-Zxxx-x-audio']).not.toBe(lexemeForm['seh-Zxxx-x-audio-two']);
   });
 
-  test('for several scripts says so', async ({page}) => {
-    const id = await openWord(page, [latin, recording, arabic], {lexemeForm: {'seh-Latn': 'tone'}});
+  test('for several scripts sits in the first one, and says what it belongs to', async ({page}) => {
+    const id = await openWord(page, [recording, latin, ipa, arabic], {lexemeForm: {'seh-Latn': 'tone'}});
     const word = field(page, 'lexemeForm');
-    await expect(word.locator('label')).toHaveText(['Lat', 'Ara', 'Rec']);
-    await expect(word.getByText('For Lat, Ara')).toBeVisible();
+    await expect(word.locator('label')).toHaveText(['Lat', 'Ipa', 'Ara']);
+    await expect(word.locator('[data-audio-buttons]')).toHaveCount(1);
+    await expectButtonsIn(word, 'Lat');
 
-    await button(word, 'Add audio').click();
+    await button(word, 'Add audio (Word: Lat, Ara)').click();
     await expect(page.getByRole('dialog').getByText('One recording for: Lat, Ara')).toBeVisible();
     await record(page);
     await save(page);
 
-    await expect(button(word, 'Play audio (Word: Rec)')).toBeFocused();
+    await expect(button(word, 'Play audio (Word: Lat, Ara)')).toBeFocused();
+    await expect(word.locator('[data-audio-buttons]')).toHaveCount(1);
     const {lexemeForm} = await savedEntry(page, id);
     expect(Object.keys(lexemeForm).sort()).toEqual(['seh-Latn', 'seh-Zxxx-x-audio']);
+
+    await page.keyboard.press('Tab');
+    await expect(button(word, 'Audio options (Word: Lat, Ara)')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu').getByRole('group', {name: 'One recording for: Lat, Ara'})).toBeVisible();
+  });
+
+  test('for several scripts is kept when the text with the button is hidden meanwhile', async ({page}) => {
+    const id = await openWord(page, [latin, recording, arabic]);
+    const word = field(page, 'lexemeForm');
+    const view = await openView(page, [latin, recording, arabic]);
+    await button(word, 'Add audio (Word: Lat, Ara)').click();
+    await record(page);
+
+    await showInView(page, view, [recording, arabic]);
+    await expect(page.locator('label', {hasText: /^Lat$/})).toHaveCount(0);
+    await save(page);
+
+    await expect(word.locator('label')).toHaveText(['Ara']);
+    await expect(button(word, 'Play audio (Word: Ara)')).toBeVisible();
+    expect(Object.keys((await savedEntry(page, id)).lexemeForm)).toEqual([recording.wsId]);
   });
 
   for (const [layout, vernacular, name] of [['in a field', [seh, recording], 'Sen'], ['in its own row', [written2, recording], 'Rec']] as const) {
@@ -211,24 +263,12 @@ test.describe('recording', () => {
 
   test('survives a view that moves or hides its control, and still goes where it was started', async ({page}) => {
     const id = await openWord(page, [seh, recording, written2, recording2]);
-    const view = await page.evaluate(
-      (base) => window.__PLAYWRIGHT_UTILS__.addCustomView({
-        id: crypto.randomUUID(), name: 'Changing', base,
-        entryFields: [{fieldId: 'lexemeForm'}], senseFields: [], exampleFields: [], isDefault: false,
-      } as unknown as ICustomView),
-      ViewBase.FwLite,
-    );
-    await page.getByRole('button', {name: 'View options'}).last().click();
-    await page.getByRole('radio', {name: /Changing/}).click();
-    await page.keyboard.press('Escape');
+    const view = await openView(page);
     await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
     await record(page);
 
     for (const shown of [[recording], [written2, recording2]]) {
-      await page.evaluate(
-        (view) => window.__PLAYWRIGHT_UTILS__.updateCustomView(view),
-        {...view, vernacular: shown.map(({wsId}) => ({wsId}))},
-      );
+      await showInView(page, view, shown);
       await page.waitForTimeout(300);
       await expect(button(page, 'Save audio')).toBeEnabled();
     }
@@ -341,6 +381,24 @@ test.describe('while someone adds audio', () => {
     expect([lexemeForm, sense.definition]).toEqual([{}, {}]);
   });
 
+  test('and discards it during the upload, the next one can be saved', async ({page}) => {
+    const id = await openWord(page, [seh, recording]);
+    await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
+    await chooseFile(page);
+    await holdUploads(page);
+    await button(page, 'Save audio').click();
+    const discard = button(page, 'Discard');
+    test.skip(await discard.isDisabled(), 'Saving cannot be discarded');
+    await discard.click();
+    await chooseFile(page);
+
+    await finishUpload(page);
+
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible(); // the upload is done
+    await expect(button(page, 'Save audio')).toBeEnabled();
+    expect((await savedEntry(page, id)).lexemeForm).toEqual({});
+  });
+
   test('and meanwhile the word changes elsewhere, both are kept', async ({page}) => {
     const id = await openWord(page, [seh, recording]);
     await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
@@ -379,16 +437,7 @@ test.describe('while someone adds audio', () => {
 test('a view that hides the text gives the recording its own row', async ({page}) => {
   await openWord(page, [seh, recording], {lexemeForm: {seh: 'tone', [recording.wsId]: oldRecording}});
   await expect(field(page, 'lexemeForm').locator('label')).toHaveText(['Sen']);
-  await page.evaluate(
-    ({base, wsId}) => window.__PLAYWRIGHT_UTILS__.addCustomView({
-      id: crypto.randomUUID(), name: 'Only audio', base, vernacular: [{wsId}],
-      entryFields: [{fieldId: 'lexemeForm'}], senseFields: [], exampleFields: [], isDefault: false,
-    } as unknown as ICustomView),
-    {base: ViewBase.FwLite, wsId: recording.wsId},
-  );
-  await page.getByRole('button', {name: 'View options'}).last().click();
-  await page.getByRole('radio', {name: /Only audio/}).click();
-  await page.keyboard.press('Escape');
+  await openView(page, [recording]);
 
   await expect(field(page, 'lexemeForm').locator('label')).toHaveText(['Rec']);
   await expect(button(field(page, 'lexemeForm'), 'Play audio (Word: Rec)')).toBeVisible();
@@ -418,6 +467,18 @@ test('read-only fields only offer recordings that exist', async ({page}) => {
   await expect(page.getByText('No audio')).toHaveCount(0);
   await button(page, 'Audio options (Word: Sen)').click();
   await expect(page.getByRole('menuitem')).toHaveText(['Save As', 'Show player']);
+});
+
+test('a read-only word in several scripts has one button, or none without a recording', async ({page}) => {
+  await openWord(page, [latin, recording, arabic], {lexemeForm: {'seh-Arab': 'نغمة', [recording.wsId]: oldRecording}});
+  await setWrite(page, false);
+  const word = field(page, 'lexemeForm');
+  await expect(word.getByRole('button')).toHaveCount(2);
+  await expectButtonsIn(word, 'Lat');
+  await button(word, 'Audio options (Word: Lat, Ara)').click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Save As', 'Show player']);
+  await page.keyboard.press('Escape');
+  await expect(field(page, 'sentence').getByRole('button')).toHaveCount(0);
 });
 
 test('a recording that is replaced while it loads is not played as the new one', async ({page}) => {

@@ -3279,12 +3279,6 @@ msgstr ""
 msgid "Font"
 msgstr ""
 
-#. Small text below a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "For Lat, Cyr"
-#: src/lib/components/field-editors/multi-ws-input.svelte
-#: src/lib/components/field-editors/rich-multi-ws-input.svelte
-msgid "For {0}"
-msgstr "{0}용"
-
 #. Contact information in feedback dialog
 #: src/lib/about/FeedbackDialog.svelte
 msgid "For any other inquiries, feel free to send us an email."
@@ -4946,8 +4940,9 @@ msgstr ""
 msgid "One of these words was merged into {0} in the meantime."
 msgstr ""
 
-#. In the recording dialog, when the recording belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
+#. In the recording dialog and the menu of a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
 #: src/lib/components/audio/FieldAudioDialog.svelte
+#: src/lib/components/field-editors/audio-input.svelte
 msgid "One recording for: {0}"
 msgstr "함께 쓰는 녹음 하나: {0}"
 

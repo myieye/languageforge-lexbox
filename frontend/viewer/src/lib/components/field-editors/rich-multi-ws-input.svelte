@@ -3,12 +3,11 @@
   import type {ReadonlyDeep} from 'type-fest';
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
-  import {t} from 'svelte-i18n-lingui';
   import {Label} from '../ui/label';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import {useFieldAudio} from '$lib/components/audio/field-audio.svelte';
-  import {audioLabel, joinAudio, textLabels} from '$lib/writing-system/join-audio';
+  import {audioLabel, joinAudio} from '$lib/writing-system/join-audio';
   import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
@@ -98,6 +97,7 @@
             bind:audioId={() => getAudioId(value[audio.ws.wsId]), (audioId) => setAudioId(audioId, audio.ws.wsId)}
             onrecord={(getFocusTarget) => addAudio(audio, getFocusTarget)}
             wsLabel={audioLabel(audio)}
+            shared={audio.writtenAs.length > 1}
             {readonly}
             compact
           />
@@ -109,10 +109,6 @@
           wsLabel={audioLabel(audio)}
           {readonly}
         />
-        {#if audio.writtenAs.length}
-          {@const writtenAs = textLabels(audio.writtenAs)}
-          <p class="text-sm text-muted-foreground @lg/editor:col-start-2">{$t`For ${writtenAs}`}</p>
-        {/if}
       {/if}
     </div>
   {/each}

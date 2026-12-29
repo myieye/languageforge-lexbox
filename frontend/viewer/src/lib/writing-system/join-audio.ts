@@ -10,7 +10,7 @@ export type AudioTarget<T extends WritingSystem> = {
 };
 
 export type FieldRow<T extends WritingSystem> =
-  | {kind: 'text'; ws: T; /** Belongs to this text only */ audio?: AudioTarget<T>}
+  | {kind: 'text'; ws: T; /** Shown inside this text */ audio?: AudioTarget<T>}
   | {kind: 'audio'; ws: T; audio: AudioTarget<T>};
 
 /**
@@ -41,7 +41,7 @@ function formWithoutIpa(wsId: string): string {
 }
 
 /**
- * The rows of a field, with each recording next to the text it belongs to.
+ * The rows of a field, with each recording inside the first text it belongs to: several scripts share one control.
  * Goes by the writing systems that are shown: a recording can't be joined to a text that a view hides.
  */
 export function joinAudio<T extends WritingSystem>(shown: readonly T[]): FieldRow<T>[] {
@@ -61,13 +61,7 @@ export function joinAudio<T extends WritingSystem>(shown: readonly T[]): FieldRo
       const own = targets.find((target) => target.ws === ws)!;
       return own.writtenAs.length ? [] : [{kind: 'audio', ws, audio: own}];
     }
-    const target = targets.find(({writtenAs}) => writtenAs.includes(ws));
-    if (target?.writtenAs.length === 1) return [{kind: 'text', ws, audio: target}];
-    if (target?.writtenAs.at(-1) !== ws) return [{kind: 'text', ws}];
-    return [
-      {kind: 'text', ws},
-      {kind: 'audio', ws: target.ws, audio: target},
-    ];
+    return [{kind: 'text', ws, audio: targets.find(({writtenAs}) => writtenAs[0] === ws)}];
   });
 }
 
@@ -79,7 +73,7 @@ export function textLabels(texts: readonly Labelled[]): string {
   return texts.map((ws) => (isUnique ? ws.abbreviation : `${ws.abbreviation} (${ws.wsId})`)).join(', ');
 }
 
-/** What to call it: a recording that is shown inside a text goes by the name of the text */
+/** What to call it: a recording goes by the names of all the texts it belongs to */
 export function audioLabel<T extends Labelled>({ws, writtenAs}: AudioTarget<T>) {
-  return (writtenAs.length === 1 ? writtenAs[0] : ws).abbreviation;
+  return writtenAs.length ? textLabels(writtenAs) : ws.abbreviation;
 }
