@@ -847,6 +847,21 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SubjectOf("ta2")).Should().Be("a3");
     }
 
+    /// <summary>Without an example or picture, only the texts tell that it wasn't deleted</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatLiteAddedToAMeaningThatHadOnlyTexts_IsKept(bool withTheEntry)
+    {
+        await Crdt.CreateExampleSentence(Id("A"), Id("a2"), new() { Id = New("late"), Sentence = { { "en", new RichString("x", "en") } } });
+        await Comment("a2", "ta2");
+        if (withTheEntry) MergeInFieldWorks("A", "B", ("a2", "b2"));
+        else FwData.Do(() => LexSense("a1").MergeObject(LexSense("a2"), true));
+
+        (await SyncTwice()).Should().Be(withTheEntry ? "B(b1:eb b2:late a1:ea) C(c1:ec)" : "A(a1:ea:late) B(b1:eb b2) C(c1:ec)");
+        (await SubjectOf("ta2")).Should().Be(withTheEntry ? "b2" : "a1");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
