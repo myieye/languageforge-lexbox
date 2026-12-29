@@ -84,29 +84,30 @@ export class LexboxAdmin {
   }
 
   async addMember(username: SeededUser, projectCode: string, role: ProjectRole): Promise<void> {
-    await this.mutate('addProjectMember', 'AddProjectMemberInput', {...member(username, projectCode), role, canInvite: false});
+    await this.mutate('addProjectMember', 'project { id } errors { __typename }', {...member(username, projectCode), role, canInvite: false});
   }
 
   async removeMember(username: SeededUser, projectCode: string): Promise<void> {
-    await this.mutate('removeProjectMember', 'RemoveProjectMemberInput', member(username, projectCode));
+    await this.mutate('removeProjectMember', 'project { id }', member(username, projectCode));
   }
 
   async changeRole(username: SeededUser, projectCode: string, role: ProjectRole): Promise<void> {
-    await this.mutate('changeProjectMemberRole', 'ChangeProjectMemberRoleInput', {...member(username, projectCode), role});
+    await this.mutate('changeProjectMemberRole', 'projectUsers { role } errors { __typename }', {...member(username, projectCode), role});
   }
 
   async setLocked(username: SeededUser, locked: boolean): Promise<void> {
-    await this.mutate('setUserLocked', 'SetUserLockedInput', {userId: SEEDED_USER_IDS[username], locked});
+    await this.mutate('setUserLocked', 'user { id } errors { __typename }', {userId: SEEDED_USER_IDS[username], locked});
   }
 
   async dispose(): Promise<void> {
     await this.request.dispose();
   }
 
-  private async mutate(name: string, inputType: string, input: object): Promise<void> {
-    const query = `mutation($input: ${inputType}!) { ${name}(input: $input) { errors { __typename } } }`;
+  private async mutate(name: string, result: string, input: object): Promise<void> {
+    const inputType = `${name[0].toUpperCase()}${name.slice(1)}Input`;
+    const query = `mutation($input: ${inputType}!) { ${name}(input: $input) { ${result} } }`;
     const response = await this.request.post(`${serverUrl(this.server)}/api/graphql`, {data: {query, variables: {input}}});
-    const body = await response.json() as {errors?: unknown, data?: Record<string, {errors: unknown[] | null}>};
+    const body = await response.json() as {errors?: unknown, data?: Record<string, {errors?: unknown[] | null}>};
     if (body.errors || body.data?.[name].errors) throw new Error(`${name} failed: ${JSON.stringify(body)}`);
   }
 }

@@ -1,5 +1,6 @@
 import {crc32, deflateSync} from 'node:zlib';
 import {randomBytes} from 'node:crypto';
+import {expect, type Page} from '@playwright/test';
 
 /** A PNG of random grey dots, so that no two are the same file */
 export function picture(size: number): Buffer {
@@ -39,4 +40,25 @@ export function recording(): Buffer {
   header.write('data', 36);
   header.writeUInt32LE(samples.length, 40);
   return Buffer.concat([header, samples]);
+}
+
+/** The pictures of the open word's first meaning */
+function pictures(page: Page) {
+  return page.locator('[data-field-id="pictures"]').first();
+}
+
+export async function addPicture(page: Page, content: Buffer): Promise<void> {
+  await pictures(page).locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: content});
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'Submit'}).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** Waits until all pictures really show, each recognized by its width */
+export async function expectPictures(page: Page, widths: number[]): Promise<void> {
+  await expect.poll(async () => {
+    const load = pictures(page).getByRole('button', {name: 'Load picture'}).first();
+    if (await load.isVisible()) await load.click();
+    return pictures(page).locator('img').evaluateAll(images => images.map(i => (i as HTMLImageElement).naturalWidth));
+  }).toEqual(widths);
 }

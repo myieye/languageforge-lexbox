@@ -4,18 +4,25 @@ import {syncWithFieldWorks} from './helpers/project-operations';
 import {lexboxServer, projectCode, testPassword, testUser} from './config';
 
 // Custom fields that sena-3 has
-const field = (device: Device, name: 'Plural' | 'Singular' | 'Dialect') => device.page.locator('[data-field-id^="custom-"]')
-  .filter({has: device.page.getByText(name, {exact: true})}).getByRole('textbox').first();
+type Field = 'Plural' | 'Singular' | 'Dialect' | 'Note';
+const field = (device: Device, name: Field) => (name === 'Note'
+  ? device.page.locator('[data-field-id="note"]')
+  : device.page.locator('[data-field-id^="custom-"]').filter({has: device.page.getByText(name, {exact: true})})
+).getByRole('textbox').first();
 
-async function type(device: Device, name: 'Plural' | 'Singular', text: string) {
+async function type(device: Device, name: Field, text: string) {
   const box = field(device, name);
+  if (!await box.isVisible()) {
+    await device.page.getByRole('button', {name: 'More fields'}).first().click();
+    await device.page.getByRole('menuitem', {name}).click();
+  }
   await box.click();
   await box.press('ControlOrMeta+a');
   await box.pressSequentially(text);
   await box.press('Tab');
 }
 
-test('Custom field texts: edited on two devices, restored from the history, and changed in FieldWorks', async ({manager, editor}) => {
+test('Custom fields and history: texts from two devices, a restored one and FieldWorks end up together', async ({manager, editor}) => {
   test.setTimeout(10 * 60_000);
   const {id} = await manager.createEntry({lexemeForm: {seh: `custom${Date.now()}`}, senses: [{gloss: {en: 'custom'}}]} as object);
   await expect.poll(() => editor.getEntry(id)).toBeDefined();
@@ -27,7 +34,12 @@ test('Custom field texts: edited on two devices, restored from the history, and 
   await type(editor, 'Plural', 'second plural');
   await expect(field(manager, 'Plural')).toHaveText('second plural');
 
-  // One restores an older version while the other, offline, writes in the field beside it
+  await type(manager, 'Note', 'first note');
+  await expect(field(editor, 'Note')).toHaveText('first note');
+  await type(editor, 'Note', 'second note');
+  await expect(field(manager, 'Note')).toHaveText('second note');
+
+  // One undoes a change in the history while the other, offline, writes in another field
   editor.network.cut();
   await type(editor, 'Singular', 'singular, typed offline');
   await manager.page.locator('header button').filter({has: manager.page.locator('.i-mdi-dots-vertical')}).click();
@@ -39,21 +51,23 @@ test('Custom field texts: edited on two devices, restored from the history, and 
   await manager.page.keyboard.press('Escape');
   editor.network.restore();
 
+  await expect.poll(async () => JSON.stringify(await manager.getEntry(id))).toContain('singular, typed offline');
+  await expectSameEntry(id, manager, editor);
   for (const device of [manager, editor]) {
-    await expect(field(device, 'Plural')).toHaveText('first plural');
+    await expect(field(device, 'Note')).toHaveText('first note');
+    await expect(field(device, 'Plural')).toHaveText('second plural');
     await expect(field(device, 'Singular')).toHaveText('singular, typed offline');
   }
 
   await syncWithFieldWorks(manager.page, manager.lexbox, projectCode);
   const fieldWorks = await FieldWorksRepo.cloneToTemp(lexboxServer, projectCode, testUser, testPassword);
   const inFieldWorks = await fieldWorks.getEntry(id);
-  expect(inFieldWorks).toContain('>first plural<');
-  expect(inFieldWorks).toContain('>singular, typed offline<');
+  for (const text of ['first note', 'second plural', 'singular, typed offline']) expect(inFieldWorks).toContain(`>${text}<`);
 
   // FieldWorks changes one text while FW Lite changes the other, and gets a field that nobody here knows yet
   await fieldWorks.addCustomField('Dialect');
   await fieldWorks.changeEntry(id, entry => entry
-    .replace('>first plural<', '>plural from FieldWorks<')
+    .replace('>second plural<', '>plural from FieldWorks<')
     .replace('<Custom', '<Custom\n\t\t\tname="Dialect">\n\t\t\t<Str>\n\t\t\t\t<Run\n\t\t\t\t\tws="en">northern</Run>\n\t\t\t</Str>\n\t\t</Custom>\n\t\t<Custom'));
   await type(editor, 'Singular', 'singular, edited again');
   await expect(field(manager, 'Singular')).toHaveText('singular, edited again');
