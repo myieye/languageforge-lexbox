@@ -52,7 +52,7 @@ public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? e
                 // Otherwise this one stays away with it, but what was merged into it before may have an entry to go back to
                 if (IntoId is not null) return;
                 if (!_isSecondTry) context.Emit(new UndoMergeChange<Sense>(EntityId) { _isSecondTry = true });
-                else foreach (var id in entity.MergedHere ?? []) context.Emit(new UndoMergeChange<Sense>(id));
+                else await context.UndoMergesInto(sense, []);
                 return;
             }
             // So that it also goes home when that entry comes back
