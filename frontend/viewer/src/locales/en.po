@@ -99,6 +99,10 @@ msgstr "(no headword)"
 msgid "(unknown)"
 msgstr "(unknown)"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(with what was merged into it)"
+msgstr "(with what was merged into it)"
+
 #. Generic placeholder for dynamic content
 #: src/home/HomeView.svelte
 #: src/lib/components/audio/audio-editor.svelte
@@ -183,14 +187,17 @@ msgstr "{0} is already on this device, so it was opened without syncing."
 msgid "{0} is required"
 msgstr "{0} is required"
 
-#. Warning after merging two words. {0} = the word that should have gone, e.g. "nyumba₂"
 #: src/lib/merge/MergeView.svelte
-msgid "{0} is still there, because something was added to it. You can merge again."
-msgstr "{0} is still there, because something was added to it. You can merge again."
+msgid "{0} is still there, because somebody else just changed one of the two words. You can merge them again."
+msgstr "{0} is still there, because somebody else just changed one of the two words. You can merge them again."
 
 #: src/home/RetryMessage.svelte
 msgid "{0} is taking a long time to answer."
 msgstr "{0} is taking a long time to answer."
+
+#: src/lib/merge/merge-undo.svelte.ts
+msgid "{0} is there again, because somebody else changed one of the two words or undid the merge."
+msgstr "{0} is there again, because somebody else changed one of the two words or undid the merge."
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
@@ -234,6 +241,11 @@ msgstr "{0} resolved"
 msgid "{0} Server"
 msgstr "{0} Server"
 
+#: src/lib/merge/MergeResult.svelte
+#: src/lib/merge/MergeResult.svelte
+msgid "{0} stays. {1} becomes part of it."
+msgstr "{0} stays. {1} becomes part of it."
+
 #. Message with a "Restore" button, after an entry or word was deleted from the list. {0} = its headword
 #: src/lib/restore/deleted-notice.ts
 msgid "{0} was deleted"
@@ -243,12 +255,6 @@ msgstr "{0} was deleted"
 #: src/lib/restore/deleted-notice.ts
 msgid "{0} was restored"
 msgstr "{0} was restored"
-
-#. Merge page (two dictionary words become one). {0} = the word that goes, {1} = the word that stays
-#: src/lib/merge/MergeResult.svelte
-#: src/lib/merge/MergeResult.svelte
-msgid "{0} will be merged into {1}."
-msgstr "{0} will be merged into {1}."
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
@@ -268,11 +274,6 @@ msgstr "{num, plural, one {# change on this device hasn't been sent yet.} other 
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "{num, plural, one {# change} other {# changes}}"
 msgstr "{num, plural, one {# change} other {# changes}}"
-
-#. Merge page (two dictionary words become one). Badge on a meaning that was put together from # meanings
-#: src/lib/merge/MergeResult.svelte
-msgid "{num, plural, one {# combined} other {# combined}}"
-msgstr "{num, plural, one {# combined} other {# combined}}"
 
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "{num, plural, one {# comment marked as read} other {# comments marked as read}}"
@@ -304,6 +305,10 @@ msgstr "{num, plural, one {# entry} other {# entries}}"
 #: src/lib/merge/merge-labels.ts
 msgid "{num, plural, one {# example} other {# examples}}"
 msgstr "{num, plural, one {# example} other {# examples}}"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {# joined} other {# joined}}"
+msgstr "{num, plural, one {# joined} other {# joined}}"
 
 #. In the list of words to merge with: how many other words it is linked to
 #: src/lib/merge/merge-labels.ts
@@ -360,10 +365,9 @@ msgstr "{num, plural, one {# result} other {# results}}"
 msgid "{num, plural, one {# sense} other {# senses}}"
 msgstr "{num, plural, one {# sense} other {# senses}}"
 
-#. Merge page (two dictionary words become one). Button beside "Merge words" that leads to the list "Won't be kept": values and links that get lost
 #: src/lib/merge/MergeView.svelte
-msgid "{num, plural, one {# thing won't be kept} other {# things won't be kept}}"
-msgstr "{num, plural, one {# thing won't be kept} other {# things won't be kept}}"
+msgid "{num, plural, one {# thing will be lost} other {# things will be lost}}"
+msgstr "{num, plural, one {# thing will be lost} other {# things will be lost}}"
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 #: src/project/browse/filter/UnreadCommentBar.svelte
@@ -962,6 +966,10 @@ msgstr "Advanced"
 msgid "Affixes"
 msgstr "Affixes"
 
+#: src/lib/merge/MergeResult.svelte
+msgid "After the merge"
+msgstr "After the merge"
+
 #. Radio option in custom view writing system picker.
 #. Includes all writing systems (no filtering).
 #: src/lib/components/field-editors/multi-select.svelte
@@ -1020,6 +1028,10 @@ msgstr "Already have a plugin file? It runs in the preview straight away, before
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "Already linked"
 msgstr "Already linked"
+
+#: src/lib/merge/MergePicker.svelte
+msgid "Already linked through another word"
+msgstr "Already linked through another word"
 
 #. Merge page (two dictionary words become one). {0} = a list such as "1 complex form, 2 publications"
 #: src/lib/merge/MergeResult.svelte
@@ -1301,14 +1313,6 @@ msgstr "blue"
 msgid "Breadcrumb"
 msgstr "Breadcrumb"
 
-#: src/lib/activity/change-labels.ts
-msgid "Bring back merged meaning"
-msgstr "Bring back merged meaning"
-
-#: src/lib/activity/change-labels.ts
-msgid "Bring back merged sense"
-msgstr "Bring back merged sense"
-
 #. Sidebar menu item
 #: src/project/ProjectSidebar.svelte
 #: src/project/tasks/TaskList.svelte
@@ -1364,11 +1368,6 @@ msgstr "Can't link {0}, because it would make a circle: a word can't be a varian
 #: src/lib/entry-editor/link-loops.ts
 msgid "Can't link {0}, because it would make a circle: an entry can't be a variant or component of itself, also not through other entries."
 msgstr "Can't link {0}, because it would make a circle: an entry can't be a variant or component of itself, also not through other entries."
-
-#. In the list of words to merge with: why this one can't be chosen. Stem and affix (prefix, suffix) are linguistic terms
-#: src/lib/merge/MergePicker.svelte
-msgid "Can't merge a stem and an affix"
-msgstr "Can't merge a stem and an affix"
 
 #: src/home/RetryMessage.svelte
 msgid "Can't reach {0}. Check your internet connection, or try again later."
@@ -1616,16 +1615,6 @@ msgstr "Collect words"
 #: src/lib/components/ThemePicker.svelte
 msgid "Color"
 msgstr "Color"
-
-#. Merge page (two dictionary words become one). Button: put two meanings together, because they are the same
-#: src/lib/merge/MergeResult.svelte
-msgid "Combine"
-msgstr "Combine"
-
-#. Merge page (two dictionary words become one). Read out by screen readers. {0} = the resulting meaning, e.g. "Meaning 1: house; home"
-#: src/lib/merge/MergeResult.svelte
-msgid "Combined into {0}"
-msgstr "Combined into {0}"
 
 #. Noun: one comment
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -2149,6 +2138,10 @@ msgstr "Delete entry"
 msgid "Delete Entry"
 msgstr "Delete Entry"
 
+#: src/lib/activity/change-labels.ts
+msgid "Delete entry with what was merged into it"
+msgstr "Delete entry with what was merged into it"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Delete example"
@@ -2158,6 +2151,10 @@ msgstr "Delete example"
 #: src/lib/activity/change-labels.ts
 msgid "Delete meaning"
 msgstr "Delete meaning"
+
+#: src/lib/activity/change-labels.ts
+msgid "Delete meaning with what was merged into it"
+msgstr "Delete meaning with what was merged into it"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2198,6 +2195,10 @@ msgid "Delete sense"
 msgstr "Delete sense"
 
 #: src/lib/activity/change-labels.ts
+msgid "Delete sense with what was merged into it"
+msgstr "Delete sense with what was merged into it"
+
+#: src/lib/activity/change-labels.ts
 msgid "Delete variant type"
 msgstr "Delete variant type"
 
@@ -2212,6 +2213,10 @@ msgstr "Delete word"
 #: src/project/browse/EntryMenu.svelte
 msgid "Delete Word"
 msgstr "Delete Word"
+
+#: src/lib/activity/change-labels.ts
+msgid "Delete word with what was merged into it"
+msgstr "Delete word with what was merged into it"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2326,26 +2331,6 @@ msgstr "Different in the two"
 #: src/project/sync/WifiSyncSection.svelte
 msgid "different project"
 msgstr "different project"
-
-#. In the list of words to merge with: heading. Case = upper or lower case
-#: src/lib/merge/DuplicatesView.svelte
-#: src/lib/merge/MergePicker.svelte
-msgid "Differs only in case or accents"
-msgstr "Differs only in case or accents"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Differs only in case or accents, with the same meaning"
-#. List of possible duplicates (words that look alike): heading above sets of words that differ in capital letters or accents, and have the same gloss
-#: src/lib/merge/DuplicatesView.svelte
-msgid "Differs only in case or accents, with the same gloss"
-msgstr "Differs only in case or accents, with the same gloss"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Differs only in case or accents, with the same gloss"
-#. List of possible duplicates (words that look alike): heading above sets of words that differ in capital letters or accents, and have the same gloss
-#: src/lib/merge/DuplicatesView.svelte
-msgid "Differs only in case or accents, with the same meaning"
-msgstr "Differs only in case or accents, with the same meaning"
 
 #. Merge page (two dictionary words become one). Name of the part that says which word goes into which, for screen readers
 #: src/lib/merge/MergeResult.svelte
@@ -3330,14 +3315,6 @@ msgstr "Get project from folder..."
 msgid "Get support"
 msgstr "Get support"
 
-#: src/lib/activity/change-labels.ts
-msgid "Give pictures and domains back to merged meaning"
-msgstr "Give pictures and domains back to merged meaning"
-
-#: src/lib/activity/change-labels.ts
-msgid "Give pictures and domains back to merged sense"
-msgstr "Give pictures and domains back to merged sense"
-
 #. Filter/field option for word glosses
 #. Brief translation/equivalent (one word or short phrase)
 #. Different from "Definition" (longer explanation)
@@ -3699,9 +3676,17 @@ msgstr "It was changed or linked to since you added it."
 msgid "Join"
 msgstr "Join"
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Join them"
+msgstr "Join them"
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Joined"
 msgstr "Joined"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Joined: {0}"
+msgstr "Joined: {0}"
 
 #. Relative timestamp used instead of a duration when the event is less than one unit old, e.g. "Last sync: just now". Lowercase because it is usually substituted into a longer phrase.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
@@ -3729,6 +3714,14 @@ msgstr "Keep it"
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Keep previewing"
 msgstr "Keep previewing"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Keep the other entry"
+msgstr "Keep the other entry"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Keep the other word"
+msgstr "Keep the other word"
 
 #: src/lib/merge/MergeResult.svelte
 msgid "Kept, but not shown here: {0}"
@@ -4139,6 +4132,11 @@ msgstr "Merge entries"
 msgid "Merge meanings"
 msgstr "Merge meanings"
 
+#. Both # are words of the dictionary. Undoing their merge did nothing, because somebody else changed one of them first
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merge not undone: # into #"
+msgstr "Merge not undone: # into #"
+
 #: src/lib/activity/change-labels.ts
 msgid "Merge senses"
 msgstr "Merge senses"
@@ -4172,6 +4170,10 @@ msgstr "Merged {0} into {1}"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Merged # into #"
 msgstr "Merged # into #"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merged into"
+msgstr "Merged into"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
@@ -4293,14 +4295,6 @@ msgstr "Move"
 msgid "Move {0}"
 msgstr "Move {0}"
 
-#: src/lib/activity/change-labels.ts
-msgid "Move component link in a merge"
-msgstr "Move component link in a merge"
-
-#: src/lib/activity/change-labels.ts
-msgid "Move conversation in a merge"
-msgstr "Move conversation in a merge"
-
 #. Tooltip on a small arrow button on the divider between two side-by-side panels: shrinks or hides the left panel
 #: src/lib/components/ui/resizable/resizable-handle.svelte
 msgid "Move divider left"
@@ -4316,10 +4310,6 @@ msgstr "Move divider right"
 msgid "Move entry to another publication"
 msgstr "Move entry to another publication"
 
-#: src/lib/activity/change-labels.ts
-msgid "Move example in a merge"
-msgstr "Move example in a merge"
-
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move example to another meaning"
@@ -4330,10 +4320,6 @@ msgstr "Move example to another meaning"
 msgid "Move example to another sense"
 msgstr "Move example to another sense"
 
-#: src/lib/activity/change-labels.ts
-msgid "Move meaning in a merge"
-msgstr "Move meaning in a merge"
-
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move meaning to another word"
@@ -4343,18 +4329,10 @@ msgstr "Move meaning to another word"
 msgid "Move reversal entry"
 msgstr "Move reversal entry"
 
-#: src/lib/activity/change-labels.ts
-msgid "Move sense in a merge"
-msgstr "Move sense in a merge"
-
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Move sense to another entry"
 msgstr "Move sense to another entry"
-
-#: src/lib/activity/change-labels.ts
-msgid "Move variant link in a merge"
-msgstr "Move variant link in a merge"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -4375,6 +4353,10 @@ msgstr "Moved from another entry"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Moved from another sense"
 msgstr "Moved from another sense"
+
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Moved to \"Later\""
+msgstr "Moved to \"Later\""
 
 #. Placeholder text in the name input of the custom view form.
 #: src/lib/views/custom/CustomViewForm.svelte
@@ -4741,6 +4723,15 @@ msgstr "Not logged in, unable to download"
 msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Not merged into"
+msgstr "Not merged into"
+
+#. Both # are words of the dictionary. Their merge did nothing, because somebody else changed one of them first
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Not merged: # into #"
+msgstr "Not merged: # into #"
+
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Not now"
 msgstr "Not now"
@@ -4919,6 +4910,10 @@ msgstr "One FieldWorks Classic commit may consist of changes to multiple entries
 msgid "One is a stem and the other an affix, so they can't be merged."
 msgstr "One is a stem and the other an affix, so they can't be merged."
 
+#: src/lib/merge/MergePicker.svelte
+msgid "One is a stem, the other an affix"
+msgstr "One is a stem, the other an affix"
+
 #: src/lib/merge/MergeView.svelte
 msgid "One of the entries no longer exists, so there is nothing to merge."
 msgstr "One of the entries no longer exists, so there is nothing to merge."
@@ -4928,12 +4923,12 @@ msgid "One of the words no longer exists, so there is nothing to merge."
 msgstr "One of the words no longer exists, so there is nothing to merge."
 
 #: src/lib/merge/MergeView.svelte
-msgid "One of these entries was merged into {0} in the meantime."
-msgstr "One of these entries was merged into {0} in the meantime."
+msgid "One of these entries is part of {0} now."
+msgstr "One of these entries is part of {0} now."
 
 #: src/lib/merge/MergeView.svelte
-msgid "One of these words was merged into {0} in the meantime."
-msgstr "One of these words was merged into {0} in the meantime."
+msgid "One of these words is part of {0} now."
+msgstr "One of these words is part of {0} now."
 
 #. In the recording dialog and the menu of a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
 #: src/lib/components/audio/FieldAudioDialog.svelte
@@ -4948,6 +4943,19 @@ msgstr "Online, a plugin can send this project's data to any website."
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Only allow it if the plugin needs to go online, for example to look up words or download pictures."
 msgstr "Only allow it if the plugin needs to go online, for example to look up words or download pictures."
+
+#: src/lib/merge/DuplicatesView.svelte
+#: src/lib/merge/MergePicker.svelte
+msgid "Only capital letters or accents differ"
+msgstr "Only capital letters or accents differ"
+
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Only capital letters or accents differ, with the same gloss"
+msgstr "Only capital letters or accents differ, with the same gloss"
+
+#: src/lib/merge/DuplicatesView.svelte
+msgid "Only capital letters or accents differ, with the same meaning"
+msgstr "Only capital letters or accents differ, with the same meaning"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Only change these when support asks you to."
@@ -5487,11 +5495,6 @@ msgstr "Publish in"
 #: src/lib/views/entity-config.ts
 msgid "Publish Word in"
 msgstr "Publish Word in"
-
-#. List of possible duplicates (words that look alike): shown where a set was, with Undo
-#: src/lib/merge/DuplicatesView.svelte
-msgid "Put aside for later"
-msgstr "Put aside for later"
 
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
@@ -6062,11 +6065,6 @@ msgstr "Runs in a sandbox, separate from the app"
 msgid "Same as {0} › {1}"
 msgstr "Same as {0} › {1}"
 
-#. Merge page (two dictionary words become one). Button on a meaning. Opens a list of the other meanings, to say that two of them are the same
-#: src/lib/merge/MergeResult.svelte
-msgid "Same as..."
-msgstr "Same as..."
-
 #. List of possible duplicates (words that look alike): hint that the entries of a set may be duplicates
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Same gloss"
@@ -6106,12 +6104,20 @@ msgstr "Same lexeme form"
 msgid "Same meaning"
 msgstr "Same meaning"
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Same meaning as..."
+msgstr "Same meaning as..."
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Same gloss, but different grammatical info"
 #. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Same meaning, but another part of speech"
 msgstr "Same meaning, but another part of speech"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Same sense as..."
+msgstr "Same sense as..."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Same headword"
@@ -6672,6 +6678,10 @@ msgstr "Starts with"
 msgid "Status"
 msgstr "Status"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Still merged into"
+msgstr "Still merged into"
+
 #. Title of a loading notification shown when opening a project takes a while.
 #: src/DotnetProjectView.svelte
 msgid "Still opening the project..."
@@ -6700,11 +6710,6 @@ msgstr "Submit"
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Support files"
 msgstr "Support files"
-
-#. Merge page (two dictionary words become one). Button: the other one of the two words stays
-#: src/lib/merge/MergeResult.svelte
-msgid "Swap"
-msgstr "Swap"
 
 #. Button or tab label
 #: src/project/sync/FwClassicSyncView.svelte
@@ -6826,22 +6831,6 @@ msgstr "System"
 msgid "Tailor to this project"
 msgstr "Tailor to this project"
 
-#: src/lib/activity/change-labels.ts
-msgid "Take pictures and domains of merged meaning"
-msgstr "Take pictures and domains of merged meaning"
-
-#: src/lib/activity/change-labels.ts
-msgid "Take pictures and domains of merged sense"
-msgstr "Take pictures and domains of merged sense"
-
-#: src/lib/activity/change-labels.ts
-msgid "Take publications and types of merged entry"
-msgstr "Take publications and types of merged entry"
-
-#: src/lib/activity/change-labels.ts
-msgid "Take publications and types of merged word"
-msgstr "Take publications and types of merged word"
-
 #. Error message
 #: src/project/tasks/TaskView.svelte
 msgid "Task not found: {0}"
@@ -6908,6 +6897,10 @@ msgstr "The entry may not have been added. Try again when the connection is back
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "The entry you select becomes a variant of {0}."
 msgstr "The entry you select becomes a variant of {0}."
+
+#: src/lib/merge/MergeResult.svelte
+msgid "The formatting of \"{0}\", such as bold or color"
+msgstr "The formatting of \"{0}\", such as bold or color"
 
 #. Merge page (two dictionary words become one). In the list "Won't be kept". {0} and {1} = the two words
 #: src/lib/merge/MergeResult.svelte
@@ -7065,6 +7058,10 @@ msgstr "These entries look alike, but they can still be different words. Merge t
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "These two were not merged. Somebody else merged, linked or deleted one of them first. If both are still there, you can merge them again."
+msgstr "These two were not merged. Somebody else merged, linked or deleted one of them first. If both are still there, you can merge them again."
+
 #. List of possible duplicates (words that look alike): introduction
 #: src/lib/merge/DuplicatesView.svelte
 msgid "These words look alike, but they can still be different words. Merge two only if they are the same word."
@@ -7143,8 +7140,12 @@ msgid "This entry was merged into {0}."
 msgstr "This entry was merged into {0}."
 
 #: src/lib/merge/MergedEntryAlert.svelte
-msgid "This entry was merged into another one, which was deleted since."
-msgstr "This entry was merged into another one, which was deleted since."
+msgid "This entry was merged into another entry. That one was deleted later."
+msgstr "This entry was merged into another entry. That one was deleted later."
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This entry was part of the deleted one. The person who deleted that one did not know about the merge, so this entry is back."
+msgstr "This entry was part of the deleted one. The person who deleted that one did not know about the merge, so this entry is back."
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "This example doesn't exist."
@@ -7183,6 +7184,10 @@ msgstr "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
 msgstr "This lets others see which changes you made."
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This merge was not undone. Somebody else merged or deleted one of the two first."
+msgstr "This merge was not undone. Somebody else merged or deleted one of the two first."
 
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "This name is already in the list."
@@ -7299,8 +7304,12 @@ msgid "This word was merged into {0}."
 msgstr "This word was merged into {0}."
 
 #: src/lib/merge/MergedEntryAlert.svelte
-msgid "This word was merged into another one, which was deleted since."
-msgstr "This word was merged into another one, which was deleted since."
+msgid "This word was merged into another word. That one was deleted later."
+msgstr "This word was merged into another word. That one was deleted later."
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This word was part of the deleted one. The person who deleted that one did not know about the merge, so this word is back."
+msgstr "This word was part of the deleted one. The person who deleted that one did not know about the merge, so this word is back."
 
 #. Hint above the button "Add as new meaning"
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
@@ -7515,6 +7524,15 @@ msgstr "Unable to open in FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Undid the merge into"
+msgstr "Undid the merge into"
+
+#. Both # are words of the dictionary: the first one was part of the second, and is a word of its own again
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Undid the merge of # into #"
+msgstr "Undid the merge of # into #"
+
 #. Button in the message "Merged {0} into {1}"
 #: src/lib/components/audio/OfferAudioButton.svelte
 #: src/lib/entry-editor/added-meanings.svelte.ts
@@ -7523,6 +7541,22 @@ msgstr "Unable to upload the picture"
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "Undo"
 msgstr "Undo"
+
+#: src/lib/activity/change-labels.ts
+msgid "Undo a merge of entries"
+msgstr "Undo a merge of entries"
+
+#: src/lib/activity/change-labels.ts
+msgid "Undo a merge of meanings"
+msgstr "Undo a merge of meanings"
+
+#: src/lib/activity/change-labels.ts
+msgid "Undo a merge of senses"
+msgstr "Undo a merge of senses"
+
+#: src/lib/activity/change-labels.ts
+msgid "Undo a merge of words"
+msgstr "Undo a merge of words"
 
 #. Button in a word's history, and on a word that was merged away: both words come back
 #: src/lib/merge/MergedEntryAlert.svelte
@@ -7661,10 +7695,6 @@ msgstr "Update {0}"
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Update available: {0}"
 msgstr "Update available: {0}"
-
-#: src/lib/activity/change-labels.ts
-msgid "Update component link"
-msgstr "Update component link"
 
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Update downloaded. Restart to apply."
@@ -7914,11 +7944,6 @@ msgstr "What will you record?"
 msgid "What would you like to see here?"
 msgstr "What would you like to see here?"
 
-#. Merge page (two dictionary words become one). Heading above the preview of the merged word
-#: src/lib/merge/MergeResult.svelte
-msgid "What you get"
-msgstr "What you get"
-
 #. Help text under the "Match diacritics exactly" switch. You may replace the example letters with ones that fit your language.
 #: src/project/browse/SearchFilter.svelte
 msgid "When off, a, á, à and ã count as the same letter."
@@ -7947,6 +7972,11 @@ msgstr "Wi-Fi is turned off on this computer. Turn it on, then try again."
 msgid "Wi-Fi QR code"
 msgstr "Wi-Fi QR code"
 
+#: src/lib/merge/MergeChoice.svelte
+#: src/lib/merge/MergeResult.svelte
+msgid "Will be lost"
+msgstr "Will be lost"
+
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "With audio, your team can record how words and example sentences sound. A project manager can turn it on for everyone."
 msgstr "With audio, your team can record how words and example sentences sound. A project manager can turn it on for everyone."
@@ -7970,12 +8000,6 @@ msgstr "With unread comments"
 #: src/project/browse/filter/CommentSelect.svelte
 msgid "With unresolved comments"
 msgstr "With unresolved comments"
-
-#. Merge page (two dictionary words become one). Heading of the list of values that get lost, and note under such a value
-#: src/lib/merge/MergeChoice.svelte
-#: src/lib/merge/MergeResult.svelte
-msgid "Won't be kept"
-msgstr "Won't be kept"
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown
 #: src/lib/activity/ChangeSummary.svelte
@@ -8058,11 +8082,6 @@ msgstr "Words that are spelled the same are often different words."
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"
 msgstr "Works on phones"
-
-#. In the list of words to merge with: why this one can't be chosen. For example, it is a part of a word that is a part of the first one
-#: src/lib/merge/MergePicker.svelte
-msgid "Would make a circle of links"
-msgstr "Would make a circle of links"
 
 #. Standalone singular noun used as {0} in "Reordered {0}" when naming one item, e.g. "Reordered writing system" plus a chip with its name. Paired with plural "writing systems".
 #: src/lib/activity/ChangeSummary.svelte

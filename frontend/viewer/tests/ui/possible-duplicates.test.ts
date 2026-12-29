@@ -49,7 +49,7 @@ test('lists those with the same meaning first, says why, and never chooses or me
   ]);
   await openList(page);
   await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba', 'zatali', 'zabemila / zabemilo', 'zanoga', 'zakoba / zakóba', '-zama', '-zabu']);
-  await expect(page.getByRole('heading', {level: 2})).toHaveText(['Spelled the same, with the same meaning', 'Similar word with the same meaning', 'Spelled the same', 'Differs only in case or accents', 'Prefixes and suffixes']);
+  await expect(page.getByRole('heading', {level: 2})).toHaveText(['Spelled the same, with the same meaning', 'Similar word with the same meaning', 'Spelled the same', 'Only capital letters or accents differ', 'Prefixes and suffixes']);
   await expect(page.getByTestId('duplicate-hints')).toHaveText(['Same meaning', 'Only some have the same meaning', 'Same meaning', 'Same meaning, but another part of speech', 'Accents differ · No meaning in common', 'Same meaning', 'No meaning in common']);
   await expect(page.getByText('Words that are spelled the same are often different words.')).toHaveCount(1);
   await expect(set(page, 'zakalumba').getByTestId('duplicate-word')).toHaveCount(2);
@@ -110,7 +110,7 @@ test('a set of three is merged pair by pair, and only the two that were checked'
   await expect(three.getByRole('checkbox').first()).toBeFocused();
   await three.getByRole('checkbox').nth(1).click();
   await three.getByRole('button', {name: 'Merge...'}).click();
-  await expect(page.getByText(/zatali[₁₃] will be merged into zatali[₁₃]\./)).toBeVisible();
+  await expect(page.getByText(/zatali[₁₃] stays\. zatali[₁₃] becomes part of it\./)).toBeVisible();
   await page.getByRole('button', {name: 'Merge words'}).click();
 
   // The rest is a set of two now

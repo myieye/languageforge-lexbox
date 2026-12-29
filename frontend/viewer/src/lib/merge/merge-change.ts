@@ -1,14 +1,15 @@
 import type {IChangeEntity} from '$lib/dotnet-types';
 
-/** Whether these changes merge this entry or sense into another one. In the snapshots it is just deleted. */
-export function isMergedBy(changes: IChangeEntity[], entityId: string): boolean {
-  return changes.some(change => change.entityId === entityId && ['Merge:Entry', 'Merge:Sense'].includes((change.change as {$type?: string}).$type ?? ''));
+function changeType(change: IChangeEntity | undefined): string | undefined {
+  return (change?.change as {$type?: string} | undefined)?.$type;
 }
 
-/** The word that goes, if this change merges two words. A merge has one change on each, and either one tells. */
+/** Whether this change merges its entry or sense into another one. In the snapshots it is just deleted. */
+export function isMerge(change: IChangeEntity | undefined): boolean {
+  return changeType(change)?.startsWith('Merge:') ?? false;
+}
+
+/** The word that goes, if this change merges two words. */
 export function mergedEntryIdOf(change: IChangeEntity): string | undefined {
-  const values = Object.fromEntries(Object.entries(change.change).map(([key, value]) => [key.toLowerCase(), value as unknown]));
-  if (values.$type === 'Merge:Entry') return change.entityId;
-  if (values.$type === 'TakeMerged:Entry' && typeof values.fromid === 'string') return values.fromid;
-  return undefined;
+  return changeType(change) === 'Merge:Entry' ? change.entityId : undefined;
 }

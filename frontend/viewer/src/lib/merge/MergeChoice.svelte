@@ -52,7 +52,7 @@
             <span class="min-w-0 grow">
               <span class={cn('block wrap-anywhere', isLost(keep) && 'line-through decoration-destructive')} lang={wsIdOf(conflict, keep)} data-ws={wsIdOf(conflict, keep)}>{text}</span>
               <span class="block text-xs text-muted-foreground wrap-anywhere">
-                {from}{#if isLost(keep)}&nbsp;· <span class="font-medium text-foreground">{$t`Won't be kept`}</span>{/if}
+                {from}{#if isLost(keep)}&nbsp;· <span class="font-medium text-foreground">{$t`Will be lost`}</span>{/if}
               </span>
             </span>
           </label>

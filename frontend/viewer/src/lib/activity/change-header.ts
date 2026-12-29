@@ -58,6 +58,11 @@ export function isReorder(change: IChangeEntity | undefined): boolean {
   return changeTypeKey(change)?.startsWith('SetOrderChange:') ?? false;
 }
 
+/** With `DeleteWithMerged:`, which also takes along what was merged into it. */
+export function isDelete(change: IChangeEntity | undefined): boolean {
+  return /^(delete|DeleteWithMerged):/.test(changeTypeKey(change) ?? '');
+}
+
 /** 'merged': gone, but into another one */
 export type ChangeBadge = 'added' | 'restored' | 'deleted' | 'merged' | 'removed' | 'moved';
 

@@ -16,7 +16,7 @@ only there in FieldWorks projects that you open directly on your computer, not i
 1. Open one of the two words, choose the ⋮ menu and then **Merge with...**
 2. Choose the other word. Words with the same spelling come first, then similar words and words
    with a similar meaning. You can also search for any other word.
-3. You now see the word as it will be, under **What you get**. Where the two words differ, choose
+3. You now see the word as it will be, under **After the merge**. Where the two words differ, choose
    what to keep.
 4. Choose **Merge words**.
 
@@ -50,13 +50,13 @@ another word joins it.
 
 ## Which of the two words stays?
 
-FieldWorks Lite suggests keeping the word that has more in it. Choose **Swap** to keep the other
-one. The word that stays gets the meanings, examples, pictures, comments and links of the other.
+FieldWorks Lite suggests keeping the word that has more in it. Choose **Keep the other word** if you
+want the other one. The word that stays gets the meanings, examples, pictures, comments and links of the other.
 
-## Two of the meanings are the same. Can I combine them?
+## Two of the meanings are the same. Can I join them?
 
-Yes. If two meanings look the same, there is a **Combine** button. For any other pair, choose
-**Same as...** on one of them and then the other. **Separate** takes them apart again.
+Yes. If two meanings look the same, there is a **Join them** button. For any other pair, choose
+**Same meaning as...** on one of them and then the other. **Separate** takes them apart again.
 
 ## What happens to things that are different?
 
@@ -65,8 +65,9 @@ Yes. If two meanings look the same, there is a **Combine** button. For any other
 - **Custom fields with text** are joined too. In a FieldWorks project that you open directly, they aren't
   shown on the page. For the other custom fields, such as dates and numbers, the page only names them: if both
   words have a value, that of the word that stays is kept.
-- **Won't be kept** at the end of the page lists everything that will be lost. A link between
-  the two words is always lost, because they become one.
+- **Will be lost** at the end of the page lists everything that isn't kept. A link between
+  the two words is always lost, because they become one. If both words have the same text with different
+  formatting, such as bold or color, only one formatting is kept, and the list says so.
 
 ## Why can't these two words be merged?
 
@@ -90,3 +91,13 @@ typed wasn't saved yet, the page says that too, so that you can copy it.
 
 In a FieldWorks project that you open directly on your computer, FieldWorks Lite only remembers this
 until the project is closed.
+
+## I merged two words, and now both are there again
+
+Somebody on your team changed the same words before your merge reached them, and they saw both words. Then
+both stay, so that nothing gets lost:
+
+- **They merged or deleted one of the two words themselves.** Your merge does nothing then. FieldWorks Lite
+  tells you if it is still open, and **Activity** says **Not merged**. Look at the words again and merge them once more if they are still the same word.
+- **They deleted the word that stayed.** The other word comes back, because they never saw it as a part of the
+  deleted one. **Activity** shows it under the deletion.

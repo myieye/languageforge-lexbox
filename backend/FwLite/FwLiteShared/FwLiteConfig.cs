@@ -48,8 +48,9 @@ public class FwLiteConfig
     public TimeSpan UpdateCheckInterval { get; set; } = TimeSpan.FromHours(8);
 
     /// <summary>
-    /// Whether the app offers to merge words in CRDT projects. Apps that don't know the changes of a merge show both words until they are updated,
-    /// and someone could delete the remaining one as a duplicate, with everything in it. To release it, make this true everywhere.
+    /// Whether the app offers to merge words in CRDT projects. To release it, make this true everywhere, as the last step:
+    /// Lexbox and FwHeadless must know the changes of a merge first, then a release of the app with this still off must have reached most devices.
+    /// Until an app is updated, it shows both words. Somebody who deletes the remaining one there undoes the merge, and what was added to it since is gone.
     /// FieldWorks projects opened directly always offer it. Can be configured with env FwLite__OfferMergingInCrdtProjects
     /// </summary>
     public bool OfferMergingInCrdtProjects { get; set; } =

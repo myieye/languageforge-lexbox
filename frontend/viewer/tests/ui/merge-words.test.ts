@@ -74,13 +74,13 @@ test('merges a duplicate, combines the same meaning, and undoes it', async ({pag
   // Homographs come first, and the refused one says why
   await expect(candidates(page).first()).toContainText('kalumba');
   await expect(candidates(page).filter({hasText: 'small'})).toBeDisabled();
-  await expect(candidates(page).filter({hasText: 'small'})).toContainText('stem and an affix');
+  await expect(candidates(page).filter({hasText: 'small'})).toContainText('One is a stem, the other an affix');
   await candidates(page).filter({hasText: 'beginner'}).click();
 
-  await expect(page.getByText('kalumba₂ will be merged into kalumba₁.')).toBeVisible();
+  await expect(page.getByText('kalumba₁ stays. kalumba₂ becomes part of it.')).toBeVisible();
   await expect(page.getByTestId('merge-preview')).toContainText('Check the tone.; Ask again.');
   await expect(summary(page)).toHaveText('Everything is kept');
-  await page.getByRole('button', {name: 'Combine'}).click();
+  await page.getByRole('button', {name: 'Join them'}).click();
   await expect(page.getByRole('heading', {name: 'Meaning 1: child; young one'})).toBeFocused();
   await expect(page.getByTestId('merge-preview')).toContainText('child; young one');
   await mergeButton(page).click();
@@ -96,6 +96,19 @@ test('merges a duplicate, combines the same meaning, and undoes it', async ({pag
   await expect(openWord(page)).toHaveAttribute('title', 'kalumba₂');
 });
 
+test('the message about a merge is replaced when the merge did not last', async ({page}) => {
+  await start(page);
+  await openMerge(page);
+  await mergeButton(page).click();
+  await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeVisible();
+
+  // As when somebody else's change arrives that turns the merge into nothing
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.undoMergeEntries(id), GOES);
+  await expect(page.getByText('kalumba₂ is there again')).toBeVisible();
+  await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeHidden();
+  await expect(page.getByRole('button', {name: 'Undo', exact: true})).toBeHidden();
+});
+
 test('lists what is lost, and swaps the two', async ({page}) => {
   const [stays, goes] = words();
   await start(page, [{...stays, literalMeaning: {}, components: [link(STAYS, GOES)]}, {...goes, lexemeForm: {seh: 'karumba'}, complexForms: [link(STAYS, GOES)]}]);
@@ -104,10 +117,10 @@ test('lists what is lost, and swaps the two', async ({page}) => {
   await page.getByRole('dialog').getByRole('textbox').fill('karumba');
   await candidates(page).filter({hasText: 'karumba'}).click();
 
-  await expect(summary(page)).toHaveText("2 things won't be kept");
-  await page.getByRole('button', {name: "2 things won't be kept"}).click();
+  await expect(summary(page)).toHaveText('2 things will be lost');
+  await page.getByRole('button', {name: '2 things will be lost'}).click();
   const lost = page.getByTestId('merge-lost');
-  await expect(page.getByRole('heading', {name: "Won't be kept"})).toBeFocused();
+  await expect(page.getByRole('heading', {name: 'Will be lost'})).toBeFocused();
   // Not the value that stays
   await expect(lost.locator('.line-through')).toHaveText(['karumba']);
   await expect(lost).toContainText('The link between');
@@ -116,12 +129,22 @@ test('lists what is lost, and swaps the two', async ({page}) => {
 
   // The same spelling stays chosen
   await page.locator('[data-merge-choice^="entry|lexemeForm"]').getByRole('radio', {name: 'karumba'}).click();
-  await page.getByRole('button', {name: 'Swap'}).click();
+  await page.getByRole('button', {name: 'Keep the other word'}).click();
   await expect(page.locator('[data-merge-choice^="entry|lexemeForm"]').getByRole('radio', {name: 'karumba'})).toBeChecked();
   await mergeButton(page).click();
   await expect.poll(async () => (await getEntry(page, GOES))?.lexemeForm.seh).toBe('karumba');
   expect(await getEntry(page, STAYS)).toBeFalsy();
   expect((await getEntry(page, GOES))!.senses).toHaveLength(3);
+});
+
+test('lists formatting that is lost although the text is kept', async ({page}) => {
+  const [stays, goes] = words();
+  const note = (format: object) => ({note: {en: {spans: [{ws: 'en', text: 'Check the tone.', ...format}]}}});
+  await start(page, [{...stays, ...note({bold: 'On'})}, {...goes, ...note({italic: 'On'})}] as IEntry[]);
+  await openMerge(page);
+
+  await expect(summary(page)).toHaveText('1 thing will be lost');
+  await expect(page.getByTestId('merge-lost')).toContainText('The formatting of "Check the tone."');
 });
 
 function link(complexFormEntryId: string, componentEntryId: string) {
@@ -146,7 +169,7 @@ test('works with the keyboard only', async ({page}) => {
   await tabTo(page, candidates(page).filter({hasText: 'beginner'}));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
-  await tabTo(page, page.getByRole('button', {name: 'Combine'}));
+  await tabTo(page, page.getByRole('button', {name: 'Join them'}));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', {name: 'Meaning 1: child; young one'})).toBeFocused();
   // Arrows choose: keep both, then only the first
@@ -212,7 +235,7 @@ test.describe('when something changes meanwhile', () => {
     await expect(page.getByTestId('merge-changed')).toBeHidden();
   });
 
-  test('says so when the word is still there, because somebody added something', async ({page}) => {
+  test('says so when the word is still there, because somebody changed something', async ({page}) => {
     await start(page);
     await openMerge(page);
     await page.evaluate(() => {
@@ -220,7 +243,7 @@ test.describe('when something changes meanwhile', () => {
       api.mergeEntries = (_source, target) => Promise.resolve(target);
     });
     await mergeButton(page).click();
-    await expect(page.getByText('kalumba₂ is still there, because something was added to it.')).toBeVisible();
+    await expect(page.getByText('kalumba₂ is still there, because somebody else just changed one of the two words.')).toBeVisible();
     await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeHidden();
   });
 
@@ -240,6 +263,43 @@ test.describe('when something changes meanwhile', () => {
 
     await mergeButton(page).click();
     await expect.poll(async () => (await getEntry(page, STAYS))?.note.en.spans.map(s => s.text).join('')).toBe('Tone is checked.; Ask again.');
+  });
+
+  test('a change from somewhere else is said next to the button, however far down the page is', async ({page}) => {
+    await page.setViewportSize({width: 360, height: 640});
+    await start(page);
+    await openMerge(page);
+    await page.getByRole('heading', {name: 'Meaning 3'}).scrollIntoViewIfNeeded();
+    await page.evaluate(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      await api.updateEntry(entry, {...entry, note: {en: {spans: [{ws: 'en', text: 'Tone is checked.'}]}}});
+    }, STAYS);
+    await expect(page.getByTestId('merge-changed')).toBeInViewport({ratio: 1});
+    await expect(mergeButton(page)).toBeInViewport({ratio: 1});
+  });
+
+  test('a slow merge does not take the user away from where they went meanwhile', async ({page}) => {
+    await start(page);
+    await openMerge(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const merge = api.mergeEntries.bind(api);
+      api.mergeEntries = async (...args) => {
+        await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
+        return merge(...args);
+      };
+    });
+    await mergeButton(page).click();
+    await page.goBack();
+    await openEntry(page, AFFIX);
+    const url = page.url();
+    await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+
+    await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeVisible();
+    expect(page.url()).toBe(url);
+    await page.getByRole('button', {name: 'Undo', exact: true}).click();
+    await expect.poll(async () => !!await getEntry(page, GOES)).toBe(true);
   });
 
   test('a word that is gone stops the merge', async ({page}) => {
@@ -309,6 +369,12 @@ test.describe('when something changes meanwhile', () => {
         await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
         return undone;
       };
+      const update = api.updateEntry.bind(api);
+      Object.assign(window, {saves: 0});
+      api.updateEntry = (before, after) => {
+        (window as unknown as {saves: number}).saves++;
+        return update(before, after);
+      };
     }, [STAYS, GOES]);
     const alert = page.getByTestId('merged-entry-alert');
     await expect(alert).toContainText("Your last edit wasn't saved.");
@@ -323,6 +389,36 @@ test.describe('when something changes meanwhile', () => {
     await expect(alert).toBeHidden();
     await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
     expect((await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+    expect(await page.evaluate(() => (window as unknown as {saves: number}).saves)).toBe(1);
+  });
+
+  test('typed text that "Undo merge" could not save is tried again, and the word is not called deleted', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"]').first();
+    await note.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+      const update = api.updateEntry.bind(api);
+      api.updateEntry = async () => {
+        api.updateEntry = update;
+        // Long after the page heard that the word is back
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        throw new Error('Test: saving failed');
+      };
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect(alert).toBeHidden({timeout: 10_000});
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+    await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
+    await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
   });
 
   test('after "Undo merge" nothing can be typed until then either after leaving the word and coming back', async ({page}) => {
@@ -466,7 +562,7 @@ test.describe('when something changes meanwhile', () => {
     await expect(alert).toContainText('This word was merged into kalumba₁.');
 
     await page.evaluate((stays) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(stays), STAYS);
-    await expect(alert).toContainText('which was deleted since');
+    await expect(alert).toContainText('That one was deleted later.');
     await expect(alert.getByRole('button', {name: 'Go to'})).toBeHidden();
   });
 

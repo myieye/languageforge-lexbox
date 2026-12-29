@@ -38,9 +38,10 @@ export type BulkNoun =
  */
 export type ChangeFact =
   | {kind: 'create'; entity: SummaryEntity; label?: string; audioOnly?: boolean}
-  | {kind: 'delete'; entity: SummaryEntity}
-  // Subject is the entry that stays, target the one that was merged into it
-  | {kind: 'mergeEntries'}
+  // `withMerged`: with what was merged into it before
+  | {kind: 'delete'; entity: SummaryEntity; withMerged?: boolean}
+  // Subject is the one that went (or came back, for `undo`), target the one it was merged into
+  | {kind: 'merge'; entity: SummaryEntity; undo?: boolean}
   // A change, or a whole commit, that brought a deleted entry back
   | {kind: 'restoreEntry'}
   // A patch whose fields aren't in any view
@@ -272,8 +273,6 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   ReplacePublicationChange: (c) => [{kind: 'replaceItem', entity: 'entry', fieldId: 'publishIn', label: labelOf(prop(prop(c, 'newPublication'), 'name'))}],
 
   MoveSenseToEntryChange: () => [{kind: 'moveSense'}],
-  'Merge:Entry': () => [{kind: 'mergeEntries'}],
-  'Merge:Sense': () => [],
   MoveExampleSentenceToSenseChange: () => [{kind: 'moveExample'}],
 
   AddEntryComponentChange: () => [{kind: 'componentLink', action: 'add'}],
@@ -378,7 +377,14 @@ export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
   if (type === 'set:remote-resource-metadata') return [{kind: 'mediaResource', action: 'update', resourceId: resourceIdOf(change), audio: true}];
   if (type.startsWith('jsonPatch:')) return jsonPatchFacts(type.slice('jsonPatch:'.length), change);
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
-  if (type.startsWith('DeleteWithMerged:')) return deleteFacts(type.slice('DeleteWithMerged:'.length));
+  if (type.startsWith('DeleteWithMerged:')) {
+    return deleteFacts(type.slice('DeleteWithMerged:'.length)).map(fact => fact.kind === 'delete' ? {...fact, withMerged: true} : fact);
+  }
+  if (type.startsWith('Merge:') || type.startsWith('UndoMerge:')) {
+    const [verb, suffix] = type.split(':');
+    const entity = mainEntity(suffix);
+    if (entity) return [{kind: 'merge', entity, ...(verb === 'UndoMerge' ? {undo: true} : {})}];
+  }
   if (type.startsWith('SetOrderChange:')) {
     const collection = ORDER_COLLECTION[type.slice('SetOrderChange:'.length)];
     if (type === 'SetOrderChange:ReversalEntry') return [{kind: 'editObject', object: 'reversalEntry'}];
@@ -446,7 +452,7 @@ export interface EntryGroup {
 }
 
 function isOwningEntryLifecycle(entry: ChangeFactWithInfo): boolean {
-  return entry.fact.kind === 'mergeEntries' || ((entry.fact.kind === 'create' || entry.fact.kind === 'delete') && entry.fact.entity === 'entry');
+  return (entry.fact.kind === 'create' || entry.fact.kind === 'delete' || entry.fact.kind === 'merge') && entry.fact.entity === 'entry';
 }
 
 /**
@@ -504,7 +510,7 @@ export function factCategory(fact: ChangeFact): FactCategory {
     case 'moveExample':
     case 'setDefaultTranslation':
     case 'setMainPublication':
-    case 'mergeEntries':
+    case 'merge':
       return 'changed';
     case 'reorder':
       return 'reordered';

@@ -265,7 +265,7 @@ public partial class MiniLcmApiNotifyWrapper(
         var merged = await _api.MergeEntries(source, target, result, combinedSenses, customTextsChosen);
         foreach (var entry in before.Append(merged)) NotifyLinkedEntriesChanged(entry);
         NotifyEntryChanged(target.Id);
-        // It stays when someone else added something to it in the meantime
+        // It stays when the merge did nothing, because someone else changed one of the two in the meantime
         if (await _api.GetEntry(source.Id) is null) NotifyEntryDeleted(source.Id);
         else NotifyEntryChanged(source.Id);
         NotifyEntriesChanged(await _api.GetEntriesChangedWith(source.Id));

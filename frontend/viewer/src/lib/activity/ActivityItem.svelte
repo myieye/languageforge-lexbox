@@ -39,7 +39,8 @@
   import {Icon} from '$lib/components/ui/icon';
   import {useViewService} from '$lib/views/view-service.svelte';
   import UndoMergeButton from '$lib/merge/UndoMergeButton.svelte';
-  import {isMergedBy} from '$lib/merge/merge-change';
+  import {isMerge} from '$lib/merge/merge-change';
+  import ChangeOutcome from './ChangeOutcome.svelte';
   import {sinceThen} from './since-then';
   import {changeLabel} from './change-labels';
   import {pt, tvt} from '$lib/views/view-text';
@@ -197,8 +198,10 @@
                     </Tabs.List>
                     <div class="pt-1 pb-4 px-2">
                       <Tabs.Content value="preview">
-                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} isMerged={isMergedBy(activity.changes.map(({entity}) => entity), change.entityId)}
-                                                   synced={!!activity.metadata.extraMetadata['SyncDate']} />
+                        <ChangeOutcome {context} {change} {hideEntryActions}>
+                          <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} isMerged={isMerge(change)}
+                                                     synced={!!activity.metadata.extraMetadata['SyncDate']} />
+                        </ChangeOutcome>
                       </Tabs.Content>
                       {#if sinceOpen}
                         <Tabs.Content value="since">

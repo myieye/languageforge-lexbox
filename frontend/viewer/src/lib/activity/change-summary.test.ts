@@ -157,6 +157,19 @@ describe('describeChange', () => {
       .toEqual([{kind: 'addItem', entity: 'entry', fieldId: 'complexFormTypes', label: 'Compound'}]);
   });
 
+  it('names merges, their undos, and deletes that take merged ones along', () => {
+    const facts = ['Merge:Entry', 'Merge:Sense', 'UndoMerge:Entry', 'UndoMerge:Sense', 'DeleteWithMerged:Entry', 'DeleteWithMerged:Sense']
+      .map(($type) => describeChange(changeEntity({$type, IntoId: 'target'})));
+    expect(facts).toEqual([
+      [{kind: 'merge', entity: 'entry'}],
+      [{kind: 'merge', entity: 'sense'}],
+      [{kind: 'merge', entity: 'entry', undo: true}],
+      [{kind: 'merge', entity: 'sense', undo: true}],
+      [{kind: 'delete', entity: 'entry', withMerged: true}],
+      [{kind: 'delete', entity: 'sense', withMerged: true}],
+    ]);
+  });
+
   it('describes what happened to a variant link', () => {
     const facts = ['AddVariantChange', 'delete:Variant', 'jsonPatch:Variant', 'AddVariantTypeChange', 'RemoveVariantTypeChange']
       .map(type => describeChange(changeEntity({'$type': type, EntityId: 'v'})));
@@ -476,19 +489,6 @@ describe('groupByOwningEntry', () => {
     expect(groups[0].lead).toBe(create);
     expect(groups[0].facts).toHaveLength(2);
     expect(groups[0].entry?.headword).toBe('nyumba');
-  });
-
-  it('leads with a merge, named by both words', () => {
-    const stays = {entry: entryName('e1', 'nyumba')};
-    const facts = describeActivity([
-      changeEntity({'$type': 'Merge:Entry', IntoId: 'e1'}), changeEntity({'$type': 'TakeMerged:Entry', FromId: 'e2'}),
-      changeEntity({'$type': 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/Note/en', value: 'one; two'}]}),
-    ], [{entry: entryName('e2', 'numba')}, {...stays, target: {text: 'numba', homographNumber: 0}}, stays]);
-    const [group, ...others] = groupByOwningEntry(facts);
-    expect(others).toEqual([]);
-    expect(group.lead?.fact).toEqual({kind: 'mergeEntries'});
-    expect(group.lead?.info?.target?.text).toBe('numba');
-    expect(group.facts.map(({fact}) => fact.kind)).toEqual(['setField']);
   });
 
   it('promotes a owning entry delete, but never a sense create', () => {

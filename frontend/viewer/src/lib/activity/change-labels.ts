@@ -28,6 +28,8 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   AddVariantTypeChange: msg`Add variant type`,
   RemoveVariantTypeChange: msg`Remove variant type`,
   'Merge:Entry': vt(msg`Merge entries`, msg`Merge words`),
+  'UndoMerge:Entry': vt(msg`Undo a merge of entries`, msg`Undo a merge of words`),
+  'DeleteWithMerged:Entry': vt(msg`Delete entry with what was merged into it`, msg`Delete word with what was merged into it`),
   // The parts of a merge
   'SetCustomFieldText:Entry': vt(msg`Edit custom field of entry`, msg`Edit custom field of word`),
 
@@ -45,6 +47,8 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   RemoveSensePictureChange: msg`Remove picture`,
   ReorderSensePictureChange: msg`Reorder pictures`,
   'Merge:Sense': vt(msg`Merge senses`, msg`Merge meanings`),
+  'UndoMerge:Sense': vt(msg`Undo a merge of senses`, msg`Undo a merge of meanings`),
+  'DeleteWithMerged:Sense': vt(msg`Delete sense with what was merged into it`, msg`Delete meaning with what was merged into it`),
   'SetCustomFieldText:Sense': vt(msg`Edit custom field of sense`, msg`Edit custom field of meaning`),
 
   CreateExampleSentenceChange: msg`Add example`,

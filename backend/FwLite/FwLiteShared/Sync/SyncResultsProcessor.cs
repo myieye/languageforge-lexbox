@@ -18,6 +18,7 @@ namespace FwLiteShared.Sync;
 /// </summary>
 public class SyncResultsProcessor(
     DataModel dataModel,
+    HistoryService historyService,
     CurrentProjectService currentProjectService,
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
@@ -106,15 +107,19 @@ public class SyncResultsProcessor(
                 .OfType<DeleteChange<Entry>>()
                 .Select(c => c.EntityId)
                 .ToHashSet();
-            // A merge deletes the entry too, but does nothing in some cases, and can be undone in the same sync
-            var mergedEntryIds = syncResults.MissingFromLocal
+            // A merge deletes the entry too, but does nothing in some cases, and can be undone in the same sync.
+            // One that arrives can also turn one that was made here into nothing, and so can a delete. Nothing that arrives names those two entries.
+            var merged = syncResults.MissingFromLocal
                 .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
                 .OfType<MergeChange<Entry>>()
-                .Select(c => c.EntityId)
-                .Distinct();
-            foreach (var entryId in mergedEntryIds)
+                .ToArray();
+            var affected = await historyService.GetEntriesMergedWith([.. merged.SelectMany(m => new[] { m.EntityId, m.IntoId }), .. deletedEntryIds]);
+            affected.UnionWith(merged.SelectMany(m => new[] { m.EntityId, m.IntoId }));
+            foreach (var entryId in affected.ToArray())
             {
-                if ((await dataModel.GetLatest<Entry>(entryId))?.DeletedAt is not null) deletedEntryIds.Add(entryId);
+                if ((await dataModel.GetLatest<Entry>(entryId))?.DeletedAt is null) continue;
+                affected.Remove(entryId);
+                if (merged.Any(m => m.EntityId == entryId)) deletedEntryIds.Add(entryId);
             }
 
             var changedEntryIds = new List<Guid>();
@@ -126,6 +131,7 @@ public class SyncResultsProcessor(
                                .ToAsyncEnumerable()
                                .Concat(syncResults.MissingFromLocal.ToAsyncEnumerable().SelectMany(BeforeMoves))
                                .SelectMany(dataModel.GetEntryIds)
+                               .Concat(affected.ToAsyncEnumerable())
                                .Distinct())
             {
                 if (!deletedEntryIds.Contains(entryId)) changedEntryIds.Add(entryId);

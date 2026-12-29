@@ -34,15 +34,14 @@ public partial interface IMiniLcmReadApi
     /// </summary>
     Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids);
     /// <summary>
-    /// A page of all entries, sorted by id, for comparing every word with every other.
-    /// </summary>
-    Task<EntryOutline[]> GetEntryOutlines(int offset, int count);
-
-    /// <summary>
     /// The entries that changed by themselves with the last change of this one, or with its deletion: homographs that got another number.
     /// Empty where the project doesn't know.
     /// </summary>
     Task<Guid[]> GetEntriesChangedWith(Guid entryId) => Task.FromResult<Guid[]>([]);
+    /// <summary>
+    /// A page of all entries, sorted by id, for comparing every word with every other.
+    /// </summary>
+    Task<EntryOutline[]> GetEntryOutlines(int offset, int count);
     // a sense is an entity in its own right as it can be moved between entries
     Task<Sense?> GetSense(Guid id);
     Task<Sense?> GetSense(Guid entryId, Guid id);

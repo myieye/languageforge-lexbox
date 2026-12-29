@@ -127,7 +127,8 @@
   /** Typed when the entry was gone. In a merged one it waits for "Undo merge"; for a deleted one, autosave says that it isn't saved. */
   let unsent = $state.raw<Edit<ReadonlyDeep<IEntry>>[]>([]);
   function sendUnsent(isBack = false) {
-    if (merged.state === 'merged' && !isBack) return;
+    // bringBack does it itself. Meanwhile the entry isn't merged any more, but not on screen again either
+    if (bringingBack.has(entryId) || (merged.state === 'merged' && !isBack)) return;
     const edits = unsent;
     unsent = [];
     edits.forEach(({before, after}) => autosave.save(before, after));
@@ -268,6 +269,9 @@
       });
     } catch (error) {
       if (error instanceof ConnectionLostError) return; // the app shows that, and refreshes afterwards
+      // The entry can be back without what was typed. Then that is saved like any other edit, which also says so if it fails again
+      bringingBack.delete(id);
+      if (id === entryId) void refresh();
       throw error;
     } finally {
       bringingBack.delete(id);

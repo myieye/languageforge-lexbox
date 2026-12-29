@@ -106,6 +106,7 @@ jobs:
         run: |
           pnpm install
       - name: Ensure all i18n strings have been extracted
+        if: matrix.shard == 1
         working-directory: frontend/viewer
         shell: bash
         run: |

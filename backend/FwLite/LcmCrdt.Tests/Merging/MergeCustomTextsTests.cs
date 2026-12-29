@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -267,7 +268,13 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         {
             var changes = devices.Ann.Fixture.DbContext.Set<ChangeEntity<IChange>>().AsNoTracking().ToArray();
             var last = devices.Ann.Fixture.DbContext.Set<Commit>().AsNoTracking().DefaultOrder().Last().Id;
-            return [.. changes.Where(c => c.CommitId == last).Select(c => c.Change).SelectMany(c => c switch
+            var edits = changes.Where(c => c.CommitId == last).SelectMany(c => c.Change switch
+            {
+                MergeChange<Entry> merge => merge.Edits,
+                UndoMergeChange<Entry> undo => undo.Edits,
+                _ => null
+            } ?? []);
+            return [.. edits.SelectMany(c => c switch
             {
                 SetCustomFieldTextChange<Entry> e => [new CustomFieldText(e.FieldId, e.Ws, e.Text)],
                 SetCustomFieldTextChange<Sense> s => [new CustomFieldText(s.FieldId, s.Ws, s.Text)],

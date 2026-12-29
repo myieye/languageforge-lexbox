@@ -51,7 +51,7 @@
 
   const groupLabels: Record<MergeCandidateKind, string> = $derived({
     'same-word': pt($t`Same headword`, $t`Same word`, view),
-    'spelling': $t`Differs only in case or accents`,
+    'spelling': $t`Only capital letters or accents differ`,
     'similar-word': pt($t`Similar headword`, $t`Similar word`, view),
     'same-meaning': pt($t`Similar gloss`, $t`Similar meaning`, view),
   });
@@ -67,8 +67,8 @@
 
   function refusal(other: IEntry): string | undefined {
     const {problem} = planMerge(entry, other);
-    if (problem === 'morphType') return $t`Can't merge a stem and an affix`;
-    if (problem === 'loop') return $t`Would make a circle of links`;
+    if (problem === 'morphType') return $t`One is a stem, the other an affix`;
+    if (problem === 'loop') return $t`Already linked through another word`;
     return undefined;
   }
 

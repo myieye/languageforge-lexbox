@@ -1,23 +1,20 @@
 import {describe, expect, it} from 'vitest';
 import type {IChangeEntity} from '$lib/dotnet-types';
-import {isMergedBy, mergedEntryIdOf} from './merge-change';
+import {isMerge, mergedEntryIdOf} from './merge-change';
 
-const change = (entityId: string, body: object) => ({index: 0, commitId: 'c', entityId, change: body}) as unknown as IChangeEntity;
+/* eslint-disable @typescript-eslint/naming-convention -- as the backend sends it */
+const change = ($type: string) => ({index: 0, commitId: 'c', entityId: 'source', change: {$type, IntoId: 'target'}}) as unknown as IChangeEntity;
+const types = ['Merge:Entry', 'Merge:Sense', 'UndoMerge:Entry', 'UndoMerge:Sense', 'DeleteWithMerged:Entry', 'delete:Entry'];
 
-describe('isMergedBy', () => {
-  it('tells a merged sense from one that only moves', () => {
-    const changes = [change('moved', {'$type': 'Repoint:Sense'}), change('merged', {'$type': 'Merge:Sense'}), change('into', {'$type': 'TakeMerged:Sense'})];
-    expect(['moved', 'merged', 'into'].filter(id => isMergedBy(changes, id))).toEqual(['merged']);
+describe('isMerge', () => {
+  it('tells a merge from its undo and from a delete', () => {
+    expect(types.filter(type => isMerge(change(type)))).toEqual(['Merge:Entry', 'Merge:Sense']);
+    expect(isMerge(undefined)).toBe(false);
   });
 });
 
 describe('mergedEntryIdOf', () => {
-  it('finds the word that goes from either change of a merge', () => {
-    /* eslint-disable @typescript-eslint/naming-convention -- as the backend sends it */
-    expect(mergedEntryIdOf(change('source', {'$type': 'Merge:Entry', IntoId: 'target'}))).toBe('source');
-    expect(mergedEntryIdOf(change('target', {'$type': 'TakeMerged:Entry', FromId: 'source'}))).toBe('source');
-    expect(mergedEntryIdOf(change('target', {'$type': 'TakeMerged:Sense', FromId: 'source'}))).toBeUndefined();
-    expect(mergedEntryIdOf(change('target', {'$type': 'Repoint:Sense', FromId: 'source', IntoId: 'target'}))).toBeUndefined();
-    /* eslint-enable @typescript-eslint/naming-convention */
+  it('finds the word that goes', () => {
+    expect(types.map(type => mergedEntryIdOf(change(type)))).toEqual(['source', undefined, undefined, undefined, undefined, undefined]);
   });
 });

@@ -14,7 +14,7 @@
   import {pt} from '$lib/views/view-text';
   import {useCustomFieldDefinitions} from '$project/data';
   import {watch} from 'runed';
-  import {tick} from 'svelte';
+  import {onDestroy, tick} from 'svelte';
   import {navigate, useLocation, useRouter} from 'svelte-routing';
   import {plural, t} from 'svelte-i18n-lingui';
   import {useMergeLabels} from './merge-labels';
@@ -47,6 +47,9 @@
   let changedElsewhere = $state(false);
   let saving = $state(false);
   let announcement = $state('');
+  /** Somebody who goes elsewhere while the merge is slow stays there */
+  let hasLeft = false;
+  onDestroy(() => hasLeft = true);
   let heading = $state<HTMLElement>();
 
   watch([() => entryId, () => otherId], () => {
@@ -114,7 +117,7 @@
     return undefined;
   });
   const canMerge = $derived(!!merge && !missing && !problem && linkedThroughOthers === false && features.mergeEntries);
-  const lost = $derived(plan ? plan.dropped.length + (plan.linksBetween ? 1 : 0) : 0);
+  const lost = $derived(plan ? plan.dropped.length + plan.lostFormatting.length + (plan.linksBetween ? 1 : 0) : 0);
 
   /** Where Cancel and a finished merge lead */
   function leave(id: string) {
@@ -146,12 +149,12 @@
       await saveHandler.handleSave(() => api.mergeEntries(source, target, result, combinedSenses));
       done = true;
       const toDuplicates = cameFromDuplicates();
-      leave(target.id);
+      if (!hasLeft) leave(target.id);
       const message = $t`Merged ${names.source} into ${names.target}`;
       if (await api.getEntry(source.id)) {
-        AppNotification.display($t`${names.source} is still there, because something was added to it. You can merge again.`, 'warning');
+        AppNotification.display($t`${names.source} is still there, because somebody else just changed one of the two words. You can merge them again.`, 'warning');
       } else if (features.undoMergeEntries) {
-        mergeUndo.offer(message, source.id, () => toDuplicates ? navigate(`${$base.uri}/duplicates`, {replace: true}) : goTo(source.id));
+        mergeUndo.offer(message, source.id, names.source, () => toDuplicates ? navigate(`${$base.uri}/duplicates`, {replace: true}) : goTo(source.id));
       } else {
         AppNotification.display(message, {type: 'success', timeout: 'long'});
       }
@@ -176,7 +179,7 @@
           <Alert.Description class="gap-2 text-foreground">
             {#if missing.into}
               {@const into = missing.into}
-              <p class="wrap-anywhere">{pt($t`One of these entries was merged into ${labels.word(into)} in the meantime.`, $t`One of these words was merged into ${labels.word(into)} in the meantime.`, view)}</p>
+              <p class="wrap-anywhere">{pt($t`One of these entries is part of ${labels.word(into)} now.`, $t`One of these words is part of ${labels.word(into)} now.`, view)}</p>
               <Button size="sm" onclick={() => goTo(into.id)}>{$t`Go to ${labels.word(into)}`}</Button>
             {:else}
               <p>{pt($t`One of the entries no longer exists, so there is nothing to merge.`, $t`One of the words no longer exists, so there is nothing to merge.`, view)}</p>
@@ -185,15 +188,8 @@
         </Alert.Root>
       </div>
     {:else if merge}
-      {#if problem || changedElsewhere}
-        <div class="mx-auto mb-4 max-w-3xl space-y-2">
-          {#if problem}
-            <Alert.Root variant="destructive" data-testid="merge-problem"><Icon icon="i-mdi-alert-circle" /><Alert.Description>{problem}</Alert.Description></Alert.Root>
-          {/if}
-          {#if changedElsewhere}
-            <Alert.Root data-testid="merge-changed"><Icon icon="i-mdi-information-outline" /><Alert.Description class="text-foreground">{$t`This was just changed somewhere else. Please check again before you merge.`}</Alert.Description></Alert.Root>
-          {/if}
-        </div>
+      {#if problem}
+        <Alert.Root variant="destructive" class="mx-auto mb-4 max-w-3xl" data-testid="merge-problem"><Icon icon="i-mdi-alert-circle" /><Alert.Description>{problem}</Alert.Description></Alert.Root>
       {/if}
       <MergeResult {merge} announce={(message) => announcement = message} />
     {:else}
@@ -205,6 +201,10 @@
 
   <p class="sr-only" aria-live="polite">{announcement}</p>
   <footer class="border-t bg-background p-3 md:px-4">
+    {#if merge && !missing && changedElsewhere}
+      <!-- Here and not above the words: the button is what the user looks at, and the page can be long -->
+      <Alert.Root class="mx-auto mb-3 max-w-3xl" data-testid="merge-changed"><Icon icon="i-mdi-information-outline" /><Alert.Description class="text-foreground">{$t`This was just changed somewhere else. Please check again before you merge.`}</Alert.Description></Alert.Root>
+    {/if}
     <div class="mx-auto flex max-w-3xl items-center gap-2">
       <div class="min-w-0 grow text-sm" data-testid="merge-summary">
         {#if merge && !missing}
@@ -212,7 +212,7 @@
             <p>{$t`Can't be merged`}</p>
           {:else if lost}
             <Button variant="link" class="h-auto min-h-11 px-0 text-start whitespace-normal underline" onclick={showLost}>
-              {$plural(lost, {one: "# thing won't be kept", other: "# things won't be kept"})}
+              {$plural(lost, {one: '# thing will be lost', other: '# things will be lost'})}
             </Button>
           {:else if plan?.notShown.single.length}
             <p>{$t`Everything shown here is kept`}</p>
