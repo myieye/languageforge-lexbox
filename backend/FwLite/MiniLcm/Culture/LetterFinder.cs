@@ -10,8 +10,8 @@ namespace MiniLcm.Culture;
 /// <remarks>
 /// A letter is the shortest beginning of a word whose section holds that word. The section of "a" is everything whose
 /// primary weights start with those of "a": "a", "Ábel" and "azure", but not "å" in Swedish.
-/// Two scripts would have too many of these. Ethiopic syllables go by their consonant, and Chinese characters by the
-/// groups of the sort order: the first letter of the sound, or the number of strokes.
+/// Three scripts would have too many of these. Ethiopic syllables go by their consonant, Tibetan stacks by their root
+/// letter, and Chinese characters by the groups of the sort order: the first letter of the sound, or the number of strokes.
 /// </remarks>
 public static class LetterFinder
 {
@@ -32,8 +32,9 @@ public static class LetterFinder
         var sections = new List<(string Letter, int Start)>();
         var chineseGroups = ChineseGroups.Of(comparer);
         var ethiopicConsonants = new EthiopicConsonants(comparer);
+        var tibetanRoots = new TibetanRoots(comparer);
         // What the last section stands for. A Chinese group is not a letter that a word can start with.
-        string? current = null, chineseGroup = null, ethiopicConsonant = null;
+        string? current = null, chineseGroup = null, currentConsonant = null;
         for (var i = 0; i < count; i++)
         {
             var word = headwords[ascending ? i : count - 1 - i];
@@ -45,7 +46,7 @@ public static class LetterFinder
             if (chineseGroups?.Find(word) is { } group)
             {
                 if (group == chineseGroup) continue;
-                (current, chineseGroup, ethiopicConsonant) = (null, group, null);
+                (current, chineseGroup, currentConsonant) = (null, group, null);
                 sections.Add((group, i));
                 continue;
             }
@@ -57,17 +58,17 @@ public static class LetterFinder
                 if (i == 0) sections.Add(("", 0));
                 continue;
             }
-            var consonant = ethiopicConsonants.Of(letter);
+            var consonant = ethiopicConsonants.Of(letter) ?? tibetanRoots.Of(letter) ?? TamilConsonantOf(letter);
             if (consonant is not null)
             {
-                if (consonant == ethiopicConsonant) continue;
+                if (consonant == currentConsonant) continue;
                 // A project can sort some forms of a consonant elsewhere. Those keep their own letter.
                 if (sections.All(s => s.Letter != consonant)) letter = consonant;
             }
             // "æon" sorts as "aeon", so if it comes first, its letter is A once a word like "azure" follows
             if (current is not null && IsInSection(current, letter, comparer)) sections[^1] = (letter, sections[^1].Start);
             else sections.Add((letter, i));
-            (current, chineseGroup, ethiopicConsonant) = (letter, null, consonant);
+            (current, chineseGroup, currentConsonant) = (letter, null, consonant);
         }
 
         if (ascending) return [..sections.Select(s => new EntryLetter(s.Letter, s.Start))];
@@ -144,6 +145,10 @@ public static class LetterFinder
         return comparer.Compare(word, letter) >= 0 || comparer.Compare(word + Highest, letter + Lowest) > 0;
     }
 
+    /// <summary>Tamil sorts a consonant without a vowel, as in ஸ்ரீ, as a letter of its own right before the consonant.</summary>
+    private static string? TamilConsonantOf(string letter) =>
+        letter is [>= 'க' and <= 'ஹ'] or [>= 'க' and <= 'ஹ', '்'] ? letter[..1] : null;
+
     /// <summary>
     /// The first of the forms a consonant has with each vowel. Unicode has most of them in rows of eight.
     /// Consonants that the project sorts as one, such as ሀ and ሐ in Amharic, are one letter.
@@ -173,6 +178,33 @@ public static class LetterFinder
             >= '\uAB01' and <= '\uAB16' => (char)((syllable & ~7) + 1),
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// The Tibetan sort order puts a stack or a prefixed letter, such as སྐ and དཀ, right after the letter it is built on (ཀ).
+    /// A sort order that goes by the first letter instead has no letters for these.
+    /// </summary>
+    private sealed class TibetanRoots(IComparer<string?> comparer)
+    {
+        private const string Alphabet = "ཀཁགངཅཆཇཉཏཐདནཔཕབམཙཚཛཝཞཟའཡརལཤསཧཨ";
+        private const int SubjoinedOffset = 'ྐ' - 'ཀ';
+        // Letters for foreign words, each a mirrored one of the alphabet and sorted among its stacks
+        private static readonly Dictionary<char, char> Mirrored = new() { ['ཊ'] = 'ཏ', ['ཋ'] = 'ཐ', ['ཌ'] = 'ད', ['ཎ'] = 'ན', ['ཥ'] = 'ཤ' };
+        private readonly Dictionary<string, string?> _known = [];
+
+        public string? Of(string letter)
+        {
+            if (letter[0] is < 'ཀ' or > 'ཬ') return null;
+            if (_known.TryGetValue(letter, out var known)) return known;
+            var root = Alphabet.Where(c => comparer.Compare($"{c}", letter) <= 0).MaxBy(c => $"{c}", comparer);
+            return _known[letter] = root != default && letter.Any(c => FullForm(c) == root) ? root.ToString() : null;
+        }
+
+        private static char FullForm(char c)
+        {
+            if (c is >= 'ྐ' and <= 'ྼ') c = (char)(c - SubjoinedOffset);
+            return Mirrored.GetValueOrDefault(c, c);
+        }
     }
 
     /// <summary>
