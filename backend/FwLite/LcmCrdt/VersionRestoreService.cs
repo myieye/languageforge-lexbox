@@ -187,8 +187,8 @@ public class VersionRestoreService(
             CitationForm = OldTexts(current.CitationForm, version.CitationForm),
             LiteralMeaning = OldTexts(current.LiteralMeaning, version.LiteralMeaning),
             Note = OldTexts(current.Note, version.Note),
-            ComplexFormTypes = await StillExisting(LeftOutPartKind.ComplexFormType, version.ComplexFormTypes, repo.ComplexFormTypes, missing),
-            PublishIn = await StillExisting(LeftOutPartKind.Publication, version.PublishIn, repo.Publications, missing),
+            ComplexFormTypes = await StillExisting(LeftOutPartKind.ComplexFormType, version.ComplexFormTypes, current.ComplexFormTypes, repo.ComplexFormTypes, missing),
+            PublishIn = await StillExisting(LeftOutPartKind.Publication, version.PublishIn, current.PublishIn, repo.Publications, missing),
         };
         return (restored,
         [
@@ -205,7 +205,7 @@ public class VersionRestoreService(
         var restored = current.Copy();
         restored.Gloss = OldTexts(current.Gloss, version.Gloss);
         restored.Definition = OldTexts(current.Definition, version.Definition);
-        restored.SemanticDomains = await StillExisting(LeftOutPartKind.SemanticDomain, version.SemanticDomains, repo.SemanticDomains, missing);
+        restored.SemanticDomains = await StillExisting(LeftOutPartKind.SemanticDomain, version.SemanticDomains, current.SemanticDomains, repo.SemanticDomains, missing);
         if (version.PartOfSpeechId is not { } partOfSpeechId)
         {
             (restored.PartOfSpeechId, restored.PartOfSpeech) = (null, null);
@@ -214,7 +214,7 @@ public class VersionRestoreService(
         {
             // when it is gone, the current one is better than none
             var old = version.PartOfSpeech ?? new PartOfSpeech { Id = partOfSpeechId };
-            if (await StillExisting(LeftOutPartKind.PartOfSpeech, [old], repo.PartsOfSpeech, missing) is [var partOfSpeech])
+            if (await StillExisting(LeftOutPartKind.PartOfSpeech, [old], [], repo.PartsOfSpeech, missing) is [var partOfSpeech])
                 (restored.PartOfSpeechId, restored.PartOfSpeech) = (partOfSpeech.Id, partOfSpeech);
         }
 
@@ -325,14 +325,18 @@ public class VersionRestoreService(
         return StringNormalizer.Normalize(version) is { IsEmpty: false } old ? old : null;
     }
 
-    private static async Task<List<T>> StillExisting<T>(LeftOutPartKind kind, IEnumerable<T> items, IQueryable<T> existing, List<(LeftOutPartKind, IObjectWithId)> missing)
+    /// <summary>One that is there now stays, even if it was deleted: an entry keeps its deleted publications.</summary>
+    private static async Task<List<T>> StillExisting<T>(LeftOutPartKind kind, IEnumerable<T> items, IEnumerable<T> current, IQueryable<T> existing, List<(LeftOutPartKind, IObjectWithId)> missing)
         where T : class, IObjectWithId
     {
-        var ids = items.Select(i => i.Id).ToArray();
-        if (ids.Length == 0) return [];
-        var found = await existing.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id);
-        missing.AddRange(items.Where(i => !found.ContainsKey(i.Id)).Select(i => (kind, (IObjectWithId)i)));
-        return [.. ids.Where(found.ContainsKey).Select(id => found[id])];
+        var known = current.DistinctBy(i => i.Id).ToDictionary(i => i.Id);
+        var ids = items.Select(i => i.Id).Where(id => !known.ContainsKey(id)).ToArray();
+        if (ids.Length > 0)
+        {
+            foreach (var found in await existing.Where(o => ids.Contains(o.Id)).ToArrayAsync()) known[found.Id] = found;
+        }
+        missing.AddRange(items.Where(i => !known.ContainsKey(i.Id)).Select(i => (kind, (IObjectWithId)i)));
+        return [.. items.Where(i => known.ContainsKey(i.Id)).Select(i => known[i.Id])];
     }
 
     private static IEnumerable<T> Added<T>(IEnumerable<T> before, IEnumerable<T> after) where T : IObjectWithId =>

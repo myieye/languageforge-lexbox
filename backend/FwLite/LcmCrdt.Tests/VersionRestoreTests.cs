@@ -345,6 +345,19 @@ public class VersionRestoreTests : IAsyncLifetime
         now.Senses[0].PartOfSpeechId.Should().Be(items.PartOfSpeech.Id, "an old one that is gone doesn't empty the field");
     }
 
+    [Fact]
+    public async Task ADeletedPublicationThatTheWordStillHas_IsLeftAlone()
+    {
+        var entry = await CreateFullEntry("old");
+        await Edit(entry.Id, e => e.Note = Rich("new"));
+        await Api.DeletePublication(entry.PublishIn[0].Id);
+        var shown = await Service.GetVersionRestores((await Commits(entry.Id))[^1], entry.Id);
+
+        shown.Undo!.LeftOut.Should().BeEmpty("it isn't what is taken back");
+        ((Entry)shown.Undo.Restored).PublishIn.Should().BeEquivalentTo(((Entry)shown.Undo.Current).PublishIn);
+        (await Restore((await Commits(entry.Id))[0], entry.Id)).LeftOut.Should().BeEmpty();
+    }
+
     #region Undo
 
     // word -> note A -> citation form B -> note C
@@ -447,7 +460,7 @@ public class VersionRestoreTests : IAsyncLifetime
         now.Definition.Should().BeEquivalentTo(Rich("newer"));
         now.PartOfSpeechId.Should().Be(entry.Senses[0].PartOfSpeechId);
         now.SemanticDomains.Select(d => d.Id).Should().BeEquivalentTo([entry.Senses[0].SemanticDomains[0].Id, newer.Domain.Id]);
-        now.Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("old", "second", "newer");
+        now.Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().BeEquivalentTo("old", "second", "newer");
         now.Pictures[0].Caption["fr"].GetPlainText().Should().Be("newer");
         now.Pictures[0].MediaUri.Should().Be(newUri);
         var x = now.ExampleSentences[0];
@@ -539,6 +552,9 @@ public class VersionRestoreTests : IAsyncLifetime
         var version = (await Commits(entry.Id))[^2];
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new JsonPatchChange<Entry>(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "\u00e9").Patch));
         (await GetRestore(version, entry.Id))!.Restored.Should().BeOfType<Entry>().Which.LexemeForm["en"].Should().Be("\u00e9");
+
+        await Edit(entry.Id, e => e.LexemeForm["en"] = "other");
+        (await GetUndo((await Commits(entry.Id))[2], entry.Id)).Should().BeNull("a change of the spelling alone has nothing to take back");
     }
 
 

@@ -45,7 +45,7 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
         foreach (var device in _devices) await _devices[0].DataModel.SyncWith(device.DataModel);
 
         var restores = 0;
-        for (var step = 0; step < 60; step++)
+        for (var step = 0; step < 100; step++)
         {
             var device = _devices[random.Next(_devices.Count)];
             var action = random.Next(100);
