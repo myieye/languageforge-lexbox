@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
+using SIL.LCModel.Core.Text;
+using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -81,6 +83,32 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
         await SyncTwice();
 
         (await Entry(FwData, "B")).CitationForm[AudioWs].Should().Be(own);
+    }
+
+    [Fact]
+    public async Task RecordingsWithoutAFileHere_ArentJoined()
+    {
+        var cache = FwData.Cache;
+        var audio = cache.WritingSystemFactory.GetWsFromStr(AudioWs);
+        SetRecordings("A", "other.wav");
+        SetRecordings("B", "own.wav");
+        var (a, b) = (await Entry(FwData, "A"), await Entry(FwData, "B"));
+
+        await FwData.MergeEntries(a, b, b.Copy(), new Dictionary<Guid, Guid> { [Id("a1")] = Id("b1") });
+
+        var entry = LexEntry("B");
+        new[]
+        {
+            entry.CitationForm.get_String(audio), entry.LexemeFormOA.Form.get_String(audio), LexSense("b1").Definition.get_String(audio)
+        }.Select(t => t.Text).Should().AllBe("own.wav");
+
+        void SetRecordings(string name, string fileName) => NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var (lexEntry, text) = (LexEntry(name), TsStringUtils.MakeString(fileName, audio));
+            lexEntry.CitationForm.set_String(audio, text);
+            lexEntry.LexemeFormOA.Form.set_String(audio, text);
+            lexEntry.SensesOS[0].Definition.set_String(audio, text);
+        });
     }
 
     private async Task Merge(bool inLite)

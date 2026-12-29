@@ -3,6 +3,7 @@ using MiniLcm.Models;
 using SIL.LCModel;
 using SIL.LCModel.Application;
 using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.Infrastructure;
 
@@ -30,6 +31,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (IsHeadwordOfSource(source, target, result)) SwapLexemeForms(source, target);
         // MergeObject deletes it when only the texts are the same, and links from texts with it
         if (source.LexemeFormOA is { } form && target.LexemeFormOA is { } other && form.ClassID != other.ClassID) target.AlternateFormsOS.Add(form);
+        RemoveSecondRecordings(source, target);
         MoveCustomFields(source, target);
         MoveCustomFieldsOfForms(source, target);
         MergeAllomorphIntoHeadword(source, target);
@@ -63,8 +65,35 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         // Texts name both a sense and its grammatical info, which MergeObject deletes when no other sense has it
         var grammaticalInfo = sense.MorphoSyntaxAnalysisRA;
         var linksFromTexts = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA == sense && b.MsaRA == grammaticalInfo).ToArray();
+        RemoveSecondRecordings(sense, into);
         into.MergeObject(sense, true);
         foreach (var link in linksFromTexts) link.MsaRA = into.MorphoSyntaxAnalysisRA;
+    }
+
+    /// <summary>
+    /// MergeObject joins the names of two recordings like texts, and then neither can be played.
+    /// Writing the chosen one afterwards isn't enough: one without a file on this computer can't be written.
+    /// </summary>
+    private void RemoveSecondRecordings(ICmObject from, ICmObject into)
+    {
+        var data = Cache.DomainDataByFlid;
+        var metaData = Cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
+        var audio = Cache.ServiceLocator.WritingSystems.AllWritingSystems.Select(ws => ws.Handle).Where(ws => api.GetWritingSystemId(ws).IsAudio).ToArray();
+        foreach (var field in metaData.GetFields(from.ClassID, true, (int)CellarPropertyTypeFilter.All).Where(f => !metaData.get_IsVirtual(f)))
+        {
+            switch ((CellarPropertyType)metaData.GetFieldType(field))
+            {
+                case CellarPropertyType.String when IsRecording(data.get_StringProp(from.Hvo, field)) && IsRecording(data.get_StringProp(into.Hvo, field)):
+                    data.SetString(from.Hvo, field, null);
+                    break;
+                case CellarPropertyType.MultiString or CellarPropertyType.MultiUnicode:
+                    foreach (var ws in audio.Where(ws => data.get_MultiStringAlt(from.Hvo, field, ws).Length > 0 && data.get_MultiStringAlt(into.Hvo, field, ws).Length > 0))
+                        data.SetMultiStringAlt(from.Hvo, field, ws, TsStringUtils.EmptyString(ws));
+                    break;
+            }
+        }
+
+        bool IsRecording(ITsString? text) => text is { Length: > 0 } && audio.Contains(text.get_WritingSystemAt(0));
     }
 
     /// <summary>A sense gets the subsenses of the one that is merged into it, so it can't be one of them</summary>
@@ -110,6 +139,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         {
             if (same.Form.AvailableWritingSystemIds.Any(ws => same.Form.get_String(ws).Text is { Length: > 0 } other && other != headword.Form.get_String(ws).Text)) continue;
             MoveCustomFields(same, headword);
+            RemoveSecondRecordings(same, headword);
             headword.MergeObject(same, true);
         }
     }
