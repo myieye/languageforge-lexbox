@@ -520,8 +520,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public Task LinksAddedFromAndToTheMergedWord() => Both(
         () => Merge("A", "B"),
         () => [Entry("E"), Component("A", "E"), new AddVariantChange(Id("A~E"), Id("A"), Id("E")), Entry("F"), new AddVariantChange(Id("F~A"), Id("F"), Id("A"))],
-        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() F() B>E C>B B~E D~a1 F~B",
-        "A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() F() A>E C>B A~E D~a1 F~A");
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() F() B>E C>B B~E D~a1 F~B");
 
     /// <summary>A link between the two has nothing left to link, whenever it comes</summary>
     [Fact]
@@ -1149,17 +1148,16 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Pictures.Should().ContainSingle().Which.Caption["en"].GetPlainText().Should().Be("later");
     }
 
-    /// <summary>D was a variant of a1, which became part of D's own meaning</summary>
+    /// <summary>D was a variant of a1, which became part of D's own meaning. The apps hide such a link, see TheSameWordIntoTwoOthers_AllGoesToTheFirst</summary>
     [Fact]
-    public async Task AMeaningThatWasCombinedIntoOneOfItsVariant_LosesTheLink()
+    public async Task AMeaningThatWasCombinedIntoOneOfItsVariant_KeepsTheLink()
     {
         await devices.Ann.Commit(devices.Now(), Sense("d1", "D"));
         _words = await devices.Ann.Words();
 
         await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("a1"), Id("d1")));
 
-        (await Result()).Should().Be("A#t() B(b1:eb+pb) C() D(d1#ta:ea+pa) C>A");
-        (await devices.Ann.Latest(Id("D~a1")))!.DeletedAt.Should().NotBeNull();
+        (await Result()).Should().Be("A#t() B(b1:eb+pb) C() D(d1#ta:ea+pa) C>A D~d1");
     }
 
     /// <summary>D is a variant of both a1 and a2, for different reasons. Of the two links only one is left</summary>

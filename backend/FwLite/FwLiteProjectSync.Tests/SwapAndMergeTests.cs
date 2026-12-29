@@ -64,6 +64,29 @@ public class SwapAndMergeTests : IAsyncLifetime
         _project.Text(_project.LexEntry(t).LexemeFormOA).Should().Be("headword");
     }
 
+    /// <summary>The merge of the other word holds the edit of this one, and so does the undo</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MergedInLite_ByADeviceThatDoesNotKnowTheSwap(bool undone)
+    {
+        _typed = true;
+        var target = await _offline.Open(_entryId);
+        var result = target.Copy(); result.LexemeForm["en"] = "swum";
+        await _offline.Api.MergeEntries(await _offline.Open(_otherId), target, result);
+        await Settle();
+        _project.Text(_sing).Should().Be("swum");
+        if (undone)
+        {
+            await _offline.Api.UndoMergeEntries(_otherId);
+            await Settle();
+            _project.Text(_sing).Should().Be("sing");
+        }
+        _project.Text(_sang).Should().Be("sang");
+        _project.LexEntry(_entryId).LexemeFormOA.Should().Be(_sang);
+        (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sang");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -149,7 +149,9 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         List<ChangeEntity<IChange>> applied = [];
         foreach (var edit in await repo.GetEditsOfMerges(entryIds.ToHashSet()))
         {
-            if (edit.Change is not JsonPatchChange<Entry> { PatchDocument: var patch } || await dataModel.GetAtCommit<Entry>(edit.CommitId, edit.EntityId) is not { } then) continue;
+            if (edit.Change is not JsonPatchChange<Entry> { PatchDocument: var patch }) continue;
+            await using var model = await dataModel.OpenAtCommit(edit.CommitId);
+            if (await model.Get<Entry>(edit.EntityId) is not { } then) continue;
             var edited = then.Copy();
             patch.ApplyTo(edited);
             if (EntrySync.EntryDiffToUpdate(then, edited) is null) applied.Add(edit);

@@ -45,7 +45,8 @@ public class HistoryServiceRandomTests : HistoryServiceActivityTestsBase
             HashSet<Guid> ever = [];
             foreach (var commit in ordered.Where(c => c.ChangeEntities.Any(ce => ce.EntityId == linkId || ce.Change is MoveSenseToEntryChange)))
             {
-                if (await DataModel.GetAtCommit<ComplexFormComponent>(commit.Id, linkId) is { } then) ever.UnionWith([then.ComplexFormEntryId, then.ComponentEntryId]);
+                await using var model = await DataModel.OpenAtCommit(commit.Id);
+                if (await model.Get<ComplexFormComponent>(linkId) is { } then) ever.UnionWith([then.ComplexFormEntryId, then.ComponentEntryId]);
             }
             var now = (await DataModel.GetLatest<ComplexFormComponent>(linkId))!;
             linkedEntries[linkId] = ([now.ComplexFormEntryId, now.ComponentEntryId], ever);

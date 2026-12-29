@@ -526,11 +526,31 @@ public class EntryRestoreTests : IAsyncLifetime
         var entry = await CreateEntry("bank");
         await Api.DeleteEntry(entry.Id);
         var newer = await CreateEntry("bank");
+        var changed = new List<Guid>();
 
-        var restored = await Service.RestoreEntry(entry.Id);
+        var restored = await Service.RestoreEntry(entry.Id, changed);
 
         restored.Entry.HomographNumber.Should().Be(2);
         (await Api.GetEntry(newer.Id))!.HomographNumber.Should().Be(1);
+        changed.Should().BeEquivalentTo([entry.Id, newer.Id]);
+    }
+
+    [Fact]
+    public async Task WhatWasRenamedMeanwhile_HasItsNewName()
+    {
+        var before = await CreateFullEntry();
+        await Api.DeleteEntry(before.Id);
+        var (publication, type, partOfSpeech, domain) = (before.PublishIn[0], before.ComplexFormTypes[0], before.Senses[0].PartOfSpeech!, before.Senses[0].SemanticDomains[0]);
+        await Api.UpdatePublication(publication.Id, new UpdateObjectInput<Publication>().Set(p => p.Name["en"], "new"));
+        await Api.UpdateComplexFormType(type.Id, new UpdateObjectInput<ComplexFormType>().Set(t => t.Name["en"], "new"));
+        await Api.UpdatePartOfSpeech(partOfSpeech.Id, new UpdateObjectInput<PartOfSpeech>().Set(p => p.Name["en"], "new"));
+        await Api.UpdateSemanticDomain(domain.Id, new UpdateObjectInput<SemanticDomain>().Set(d => d.Name["en"], "new"));
+
+        await Service.RestoreEntry(before.Id);
+
+        foreach (var name in new[] { publication.Name, type.Name, partOfSpeech.Name, domain.Name }) name["en"] = "new";
+        before.Senses[0].PartOfSpeech = partOfSpeech;
+        AssertSame(await Api.GetEntry(before.Id), before);
     }
 
     [Fact]
