@@ -608,7 +608,7 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
     {
         var noun = CreatePartOfSpeech("noun");
         var stratum = CreateStratum();
-        var oldEntry = await CreateEntry(MorphTypeKind.Stem, 1);
+        var oldEntry = await CreateEntry(MorphTypeKind.Stem, 0);
         var newEntry = await CreateEntry(MorphTypeKind.Stem, 3);
         var nounMsa = SetMsa<IMoStemMsa>(oldEntry, msa =>
         {
