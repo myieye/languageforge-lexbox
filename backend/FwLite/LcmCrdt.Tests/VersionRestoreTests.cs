@@ -760,9 +760,9 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("undo")]
-    [InlineData("restore")]
-    public async Task AfterAMerge_WhatItJoinedIsShownAsGoingAway_AndUndoingTheMergeBringsItBack(string way)
+    [InlineData("undo", "note of the source")]
+    [InlineData("restore", null)]
+    public async Task AfterAMerge_OnlyAnUndoKeepsWhatItJoined_AndUndoingTheMergeBringsItBack(string way, string? note)
     {
         var target = await CreateFullEntry("old");
         await Edit(target.Id, e => { e.Note = new(); e.Senses[0].Gloss = new() { ["en"] = "first" }; });
@@ -778,14 +778,16 @@ public class VersionRestoreTests : IAsyncLifetime
         var shown = way == "undo" ? await Undo(commits[^1], target.Id) : await Restore(commits[^2], target.Id);
 
         ((Entry)shown.Current).Note["en"].GetPlainText().Should().Be("note of the target; note of the source");
-        ((Entry)shown.Restored).Note.Should().BeEmpty();
+        Note((Entry)shown.Restored).Should().Be(note);
         var restored = await Get(target.Id);
-        restored.Note.Should().BeEmpty();
+        Note(restored).Should().Be(note);
         restored.Senses.Select(s => s.Id).Should().Equal(target.Senses[0].Id, source.Senses[0].Id);
 
         await Api.UndoMergeEntries(source.Id);
         (await Get(source.Id)).Should().BeEquivalentTo(source);
         (await Get(target.Id)).Senses.Should().ContainSingle();
+
+        static string? Note(Entry entry) => entry.Note.TryGetValue("en", out var text) ? text.GetPlainText() : null;
     }
 
     [Fact]
