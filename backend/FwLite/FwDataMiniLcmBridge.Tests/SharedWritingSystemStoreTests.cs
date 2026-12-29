@@ -1,8 +1,10 @@
+using System.Reflection;
 using FwDataMiniLcmBridge.LcmUtils;
 using SIL.LCModel.Core.WritingSystems;
 using SIL.LCModel.Utils;
 using SIL.Lexicon;
 using SIL.WritingSystems;
+using SIL.WritingSystems.Migration;
 
 namespace FwDataMiniLcmBridge.Tests;
 
@@ -173,6 +175,105 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
         var act = () => _shared.Set(renamed);
 
         act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void AnotherAppsLaterChangeIsReadAndSurvivesOurSave()
+    {
+        using var otherApp = new CoreGlobalWritingSystemRepository();
+        _shared.Set(new CoreWritingSystemDefinition(_tag) { Id = _tag });
+        SaveFont(otherApp, "First Font");
+        _shared.Get(_tag).DefaultFont.Name.Should().Be("First Font");
+
+        SaveFont(otherApp, "A Later Font");
+
+        _shared.Get(_tag).DefaultFont.Name.Should().Be("A Later Font");
+        _shared.Save();
+        otherApp.Get(_tag).DefaultFont.Name.Should().Be("A Later Font");
+    }
+
+    [Fact]
+    public void AnUnsavedReplacementSurvivesWhenAnotherAppSavesAWritingSystemThatWeOnlyAdded()
+    {
+        using var otherApp = new CoreGlobalWritingSystemRepository();
+        SaveFont(otherApp, "Old Font");
+        _shared.Replace(_tag, WithFont(_tag, "New Font"));
+        var added = $"{_tag}-added";
+        _shared.Set(new CoreWritingSystemDefinition(added) { Id = added });
+        otherApp.Set(new CoreWritingSystemDefinition(added) { Id = added });
+        otherApp.Save();
+
+        _shared.Contains(added).Should().BeTrue();
+        _shared.Save();
+
+        otherApp.Get(_tag).DefaultFont.Name.Should().Be("New Font");
+    }
+
+    [Fact]
+    public void AnotherAppCanWriteTheTagInAnotherCase()
+    {
+        _shared.Set(new CoreWritingSystemDefinition(_tag) { Id = _tag });
+        var file = _shared.GetFilePathFromLanguageTag(_tag.ToUpperInvariant());
+        using (var otherApp = new CoreGlobalWritingSystemRepository())
+        {
+            SaveFont(otherApp, "Font");
+            File.Move(_shared.GetFilePathFromLanguageTag(_tag), file);
+        }
+
+        try
+        {
+            _shared.Contains(_tag).Should().BeTrue();
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void AStoreInANewFolderLeavesTheFolderToTheMigration()
+    {
+        var basePath = Path.Combine(_folder, "base");
+        // the way libpalaso's own tests change the folder
+        var field = typeof(GlobalWritingSystemRepository<WritingSystemDefinition>)
+            .GetField("_defaultBasePath", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var before = GlobalWritingSystemRepository.DefaultBasePath;
+        field.SetValue(null, basePath);
+        try
+        {
+            using var store = SharedWritingSystemStore.Create();
+            store.PathToWritingSystems.Should().StartWith(basePath);
+            new GlobalWritingSystemRepositoryMigrator(basePath).NeedsMigration().Should().BeTrue();
+
+            store.Count.Should().Be(0);
+            store.Set(new CoreWritingSystemDefinition(_tag) { Id = _tag });
+            store.Save();
+            File.Exists(store.GetFilePathFromLanguageTag(_tag)).Should().BeTrue();
+
+            // an existing folder stays
+            using var later = SharedWritingSystemStore.Create();
+            Directory.Exists(later.PathToWritingSystems).Should().BeTrue();
+            later.Contains(_tag).Should().BeTrue();
+        }
+        finally
+        {
+            field.SetValue(null, before);
+        }
+    }
+
+    private void SaveFont(CoreGlobalWritingSystemRepository app, string font)
+    {
+        if (app.Contains(_tag)) app.Replace(_tag, WithFont(_tag, font));
+        else app.Set(WithFont(_tag, font));
+        app.Save();
+    }
+
+    private static CoreWritingSystemDefinition WithFont(string tag, string font)
+    {
+        var ws = new CoreWritingSystemDefinition(tag) { Id = tag, DefaultFont = new FontDefinition(font) };
+        ws.DateModified = DateTime.UtcNow;
+        ws.AcceptChanges();
+        return ws;
     }
 
     [Fact]
