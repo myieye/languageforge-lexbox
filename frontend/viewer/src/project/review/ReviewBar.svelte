@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** With the time of the mark, which another reviewer's mark replaces */
+  export type LastMarked = {id: string, headword: string, reviewedAt?: string};
+</script>
+
 <script lang="ts">
   import {slide} from 'svelte/transition';
   import {plural, t} from 'svelte-i18n-lingui';
@@ -20,9 +25,9 @@
     /** False while the next word is still loading */
     ready: boolean;
     canReview: boolean;
-    lastMarked?: {id: string, headword: string};
+    lastMarked?: LastMarked;
     /** How many words are left to review, when the list shows only those */
-    left?: number | null;
+    left?: number;
     onMark: () => Promise<void>;
     onUndo: (entryId: string) => Promise<void>;
   } = $props();
@@ -39,7 +44,7 @@
     if (review?.state === ReviewState.ChangedSince) return author ? $t`Changed since ${author} reviewed it, ${date}` : $t`Changed since it was reviewed, ${date}`;
     return $t`Not reviewed yet`;
   });
-  const justMarked = $derived(!!lastMarked && lastMarked.id === review?.entryId && review.state === ReviewState.Reviewed);
+  const justMarked = $derived(!!lastMarked && lastMarked.id === review?.entryId && review.state === ReviewState.Reviewed && lastMarked.reviewedAt === review.reviewedAt);
   const wentOn = $derived(lastMarked && lastMarked.id !== review?.entryId ? lastMarked : undefined);
 
   let showChanges = $state(false);

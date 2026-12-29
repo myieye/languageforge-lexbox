@@ -545,6 +545,11 @@
     return {number: selectedPlace + 1, count: placeCount};
   }
 
+  /** How many entries there are to step through. */
+  export function stepCount(): number {
+    return placeCount;
+  }
+
   let destroyed = false;
   onDestroy(() => destroyed = true);
   async function stepOnce(direction: 1 | -1): Promise<void> {
@@ -595,8 +600,8 @@
   export async function stepToNextToReview(): Promise<void> {
     if (canStep(1)) return step(1);
     const doneId = selectedEntryId;
-    await entryLoader?.retry();
-    const first = await entryLoader?.getOrLoadEntryByIndex(0);
+    await Promise.all([entryLoader?.retry(), moreRowsShown ? moreLoader?.retry() : undefined]);
+    const first = await entryLoader?.getOrLoadEntryByIndex(0) ?? (moreRowsShown ? await moreLoader?.getOrLoadEntryByIndex(0) : undefined);
     if (!destroyed && first && first.id !== doneId && selectedEntryId === doneId) onSelectEntry(first);
   }
 

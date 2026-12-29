@@ -145,11 +145,10 @@
   eventBus.onEntriesChanged(() => {
     if (features.reviews && projectContext.maybeApi) void reviewsInUse.check(projectContext.maybeApi);
   });
-  let listCount = $state<number | null>(null);
   const reviewing = {
     next: () => void entriesList?.stepToNextToReview(),
     open: (entryId: string) => browseState.selectedId = entryId,
-    get left() { return listCount; },
+    get left() { return entriesList?.stepCount(); },
   };
 
   async function onClose() {
@@ -201,7 +200,6 @@
                        {sort}
                        {gridifyFilter}
                        {needsReview}
-                       bind:entryCount={() => null, (count) => listCount = count}
                        bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
                        bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
                        publication={query.filters.publication}
