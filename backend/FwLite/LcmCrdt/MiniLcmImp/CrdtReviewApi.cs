@@ -33,6 +33,8 @@ public class CrdtReviewApi(
 
     public async Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
     {
+        //a change without the list takes the mark away
+        if (entries.Any(e => e.Seen is null)) throw new ArgumentException($"{nameof(CheckedEntry.Seen)} is missing", nameof(entries));
         var seen = entries.ToDictionary(e => e.EntryId, e => e.Seen);
         var toMark = (await GetEntryReviews(seen.Keys)).Where(r => r.State != ReviewState.Reviewed).Select(r => r.EntryId).ToArray();
         var changes = toMark.Select(id => new SetReviewMarkChange(ReviewMark.IdFor(id), id, seen[id])).ToArray();

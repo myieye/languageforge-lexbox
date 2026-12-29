@@ -143,3 +143,18 @@ test('a filter goes by the meaning, says how many it hides, and clearing it keep
   await expect(selected()).toContainText('_b home');
   await expect(page.getByTestId('place-in-list')).toHaveText('2 of 2');
 });
+
+test('marking a word as reviewed goes on to the next word, not to its next gloss', async ({page}) => {
+  await openInGlossOrder(page, [word(MAIN, 'nyumbax', [{en: '_a house'}, {en: '_b home'}]), word(OTHER, 'khomox', [{en: '_c lane'}])]);
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.receiveChange(id, () => undefined), OTHER);
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.receiveMarks([id]), MAIN);
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.receiveChange(id, () => undefined), MAIN);
+  await page.getByRole('button', {name: /to review$/}).click();
+  await page.getByRole('row').filter({hasText: '_a house'}).click();
+  await expect(page.locator('header h2')).toContainText('nyumbax');
+  const mark = page.getByTestId('review-bar').getByRole('button', {name: 'Mark reviewed'});
+  await expect(mark).toHaveAttribute('aria-disabled', 'false');
+  await mark.click();
+  await expect(page.locator('header h2')).toContainText('khomox');
+  await expect(page.getByRole('row').filter({hasText: '_b home'})).toHaveCount(0);
+});

@@ -8,12 +8,14 @@ const generatedModels = join(dirname(fileURLToPath(import.meta.url)), '../../dot
 
 // Diffed by their own components rather than objectDiffRows
 const OWN_DIFF = ['Entry', 'Sense', 'ExampleSentence', 'ComplexFormComponent', 'Variant'];
+// Only the ids of commits, which its summary leaves out
+const NOT_DIFFED = ['ReviewMark'];
 
 describe('every model the backend can snapshot has a diff', () => {
   const models = readdirSync(generatedModels)
     .filter((file) => /extends IObjectWithId\b/.test(readFileSync(join(generatedModels, file), 'utf8')))
     .map((file) => file.replace(/^I|\.ts$/g, ''));
-  const covered = [...Object.keys(objectDiffRows), ...Object.keys(commentDiffRows), ...OWN_DIFF];
+  const covered = [...Object.keys(objectDiffRows), ...Object.keys(commentDiffRows), ...OWN_DIFF, ...NOT_DIFFED];
 
   it('new models get a diff or an explicit opt-out', () => {
     expect(models.length).toBeGreaterThan(0);

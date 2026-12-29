@@ -13,9 +13,13 @@ let page: Page;
 test.beforeEach(async ({page: testPage}) => {
   page = testPage;
   projectPage = new DemoProjectPage(page);
+  await openProject();
+});
+
+async function openProject() {
   await projectPage.goto();
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHistoryService(window.__PLAYWRIGHT_UTILS__.demoApi.reviews.history));
-});
+}
 
 function bar() { return page.getByTestId('review-bar'); }
 function state() { return page.getByTestId('review-state'); }
@@ -390,7 +394,7 @@ test('the number to review is readable in a narrow list', async () => {
 
 test('fits on a phone and goes on there too', async () => {
   await page.setViewportSize(PHONE);
-  await projectPage.goto();
+  await openProject();
   const ids = await openReviewedProject(2);
   await receiveMarks([ids[0]]);
   await receiveChange(ids[0], 'x');

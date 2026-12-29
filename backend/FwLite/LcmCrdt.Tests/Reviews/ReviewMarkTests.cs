@@ -1,7 +1,10 @@
 using System.Data;
 using System.Text.Json;
+using FwLiteShared.Events;
+using FwLiteShared.Sync;
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
+using LcmCrdt.Tests.LocalSync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony;
@@ -177,6 +180,21 @@ public class ReviewMarkTests
         (await device.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
     }
 
+    /// <summary>The device that deleted the sense also has a snapshot of it in its old word. A replay doesn't make that one</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ASenseDeletedByOneAndMovedByTheOther_GivesOneAnswer(bool order)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        var other = await devices.Second.SeedEntry("other");
+        await devices.Second.Api.MoveSense(other.Id, entry.Senses[0].Id, new(other.Senses[0].Id, null), MoveKind.Reparent);
+        await devices.Second.Mark(entry.Id, other.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        await devices.BothShouldSay(other.Id, ReviewState.ChangedSince);
+    }
+
     /// <summary>An approval can write the text and the mark together, and nobody knows a commit's id before it is made</summary>
     [Fact]
     public async Task AMarkInTheSameCommitAsAnEdit()
@@ -247,6 +265,39 @@ public class ReviewMarkTests
         (await device.GetService<HistoryService>().ChangesSinceReview(entry.Id)).Single().Changes.Single().Entity.Change.Should().BeOfType<OpaqueChange>();
         await device.Mark(entry.Id);
         (await device.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
+    }
+
+    [Fact]
+    public async Task TheScreenIsTold_WhenAMarkComesOrGoesBySync()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry(LocalSyncTestHelpers.AddLocalSyncServices);
+        await using var _ = devices;
+        var told = new List<Guid>();
+        using var subscription = devices.First.GetService<ProjectEventBus>()
+            .OnEntriesChanged(devices.First.GetService<CurrentProjectService>().Project).Subscribe(e => told.AddRange(e.ChangedEntryIds));
+        async Task Sync() => await devices.First.GetService<SyncResultsProcessor>().SendNotifications(await devices.First.SyncWith(devices.Second));
+
+        await devices.Second.Mark(entry.Id);
+        await Sync();
+        told.Should().Equal(entry.Id);
+        await devices.Second.Api.RemoveReviewMark(entry.Id);
+        await Sync();
+        told.Should().Equal(entry.Id, entry.Id);
+        await Sync();
+        told.Should().HaveCount(2, "nothing came");
+    }
+
+    /// <summary>A null list is stored as taking the mark away</summary>
+    [Fact]
+    public async Task MarkingWithoutWhatWasSeen_IsRefused()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Mark(entry.Id);
+        await devices.First.Add(entry.Gloss("later"));
+        var mark = () => devices.First.Api.MarkReviewed([JsonSerializer.Deserialize<CheckedEntry>($$"""{"EntryId":"{{entry.Id}}"}""")!]);
+        await mark.Should().ThrowAsync<ArgumentException>();
+        (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
     }
 
     [Fact]

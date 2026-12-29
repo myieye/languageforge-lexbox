@@ -193,7 +193,7 @@
   watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
     if (!shown || !wanted || !api || (!shown.query.gridifyFilter && !shown.query.needsReview)) return;
     const isCurrent = () => shown === results && gridifyFilter === filterAfterButton;
-    const countWith = async (gridifyFilter?: string) => (await countRows(api, {...shown.query, gridifyFilter})).count;
+    const countWith = async (gridifyFilter?: string) => (await countRows(api, {...shown.query, gridifyFilter, needsReview: undefined})).count;
     void countWith(gridifyFilter).then(async total => {
       const count = Math.max(0, total - shown.count);
       // Clearing the filters is also the way to what only the view hides, so that is asked too
