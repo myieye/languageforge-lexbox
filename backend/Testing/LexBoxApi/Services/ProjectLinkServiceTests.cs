@@ -18,6 +18,8 @@ namespace Testing.LexBoxApi.Services;
 [Trait("Category", "RequiresDb")]
 public class ProjectLinkServiceTests : IAsyncLifetime
 {
+    // each one needs a connection, and Postgres allows 100 for all tests together
+    private const int PeopleAtOnce = 40;
     private static readonly ProjectLinkKeys Keys = new(Options.Create(JwtOptions.TestingOptions));
 
     private readonly ServiceProvider _services;
@@ -430,11 +432,11 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     public async Task ALinkFor25Admits25()
     {
         var link = await CreateLink(new() { MaxPeople = 25 });
-        var users = await AddUsers(60);
+        var users = await AddUsers(PeopleAtOnce);
 
         var answers = await Task.WhenAll(users.Select(u => Task.Run(() => Join(link, u))));
 
-        answers.CountBy(a => a).Should().BeEquivalentTo([KeyValuePair.Create(Joined, 25), KeyValuePair.Create(Full, 35)]);
+        answers.CountBy(a => a).Should().BeEquivalentTo([KeyValuePair.Create(Joined, 25), KeyValuePair.Create(Full, PeopleAtOnce - 25)]);
         (await _db.ProjectUsers.CountAsync(pu => pu.ProjectId == _projectId && pu.UserId != _manager)).Should().Be(25);
     }
 
@@ -442,7 +444,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     public async Task NobodyIsAMemberAfterAManagerRemovedThemWhileTheyPressedJoin()
     {
         var link = await CreateLink(new() { MaxPeople = 100 });
-        var users = await AddUsers(50);
+        var users = await AddUsers(PeopleAtOnce / 2);
         (await Task.WhenAll(users.Select(u => Join(link, u)))).Should().AllBeEquivalentTo(Joined);
 
         await Task.WhenAll(users.SelectMany(u => new[]
@@ -461,7 +463,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     public async Task NobodyJoinsAfterALinkWasTurnedOff()
     {
         var link = await CreateLink(new() { MaxPeople = 100 });
-        var users = await AddUsers(60);
+        var users = await AddUsers(PeopleAtOnce);
 
         var joining = users.Select(u => Task.Run(() => Join(link, u))).ToArray();
         await Task.WhenAny(joining);
