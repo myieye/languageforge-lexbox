@@ -262,7 +262,9 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (repeated != kept)
         {
             if (kept.ComponentLexemesRS.Any(o => o != keptMain)) kept = api.MoveToOwnRef(keptOwner, kept, keptMain);
-            foreach (var type in repeated.VariantEntryTypesRS.Except(kept.VariantEntryTypesRS).ToArray()) kept.VariantEntryTypesRS.Add(type);
+            var types = VariantTypeRef.Join([.. kept.VariantEntryTypesRS.Select(t => t.Guid)], [.. repeated.VariantEntryTypesRS.Select(t => t.Guid)]).ToHashSet();
+            foreach (var type in repeated.VariantEntryTypesRS.Except(kept.VariantEntryTypesRS).Where(t => types.Contains(t.Guid)).ToArray()) kept.VariantEntryTypesRS.Add(type);
+            foreach (var type in kept.VariantEntryTypesRS.Where(t => !types.Contains(t.Guid)).ToArray()) FwDataMiniLcmApi.RemoveAll(kept.VariantEntryTypesRS, type);
             kept.Summary.MergeAlternatives(repeated.Summary, true, "; ");
         }
         foreach (var entryRef in repeatedOwner.VariantEntryRefs.Where(r => r.ComponentLexemesRS.Contains(repeatedMain)).ToArray())

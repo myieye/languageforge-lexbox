@@ -176,6 +176,57 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         link.Comment["en"].GetPlainText().Should().Be($"from {into}; from {source}");
     }
 
+    /// <summary>"Unspecified" stands for no type, so it goes when the other link has a real one. Not when somebody chose both for one link</summary>
+    [Theory]
+    [InlineData("unspecified", "dialectal", "dialectal", false)]
+    [InlineData("dialectal", "unspecified", "dialectal", false)]
+    [InlineData("unspecified", "unspecified", "unspecified", false)]
+    [InlineData("unspecified", "", "unspecified", false)]
+    [InlineData("unspecified", "dialectal unspecified", "dialectal unspecified", false)]
+    [InlineData("spelling", "dialectal unspecified", "dialectal spelling unspecified", false)]
+    [InlineData("unspecified", "dialectal", "dialectal", true)]
+    [InlineData("dialectal", "unspecified", "dialectal", true)]
+    [InlineData("unspecified", "unspecified", "unspecified", true)]
+    [InlineData("unspecified", "", "unspecified", true)]
+    [InlineData("unspecified", "dialectal unspecified", "dialectal unspecified", true)]
+    [InlineData("spelling", "dialectal unspecified", "dialectal spelling unspecified", true)]
+    public async Task ARepeatedLink_IsNotUnspecifiedBesideARealType(string typesOfA, string typesOfB, string expected, bool inFieldWorks)
+    {
+        await CreateEntry(FwData, "V");
+        await VariantLink(FwData, "V", "A", null, null, TypeIds(typesOfA));
+        await VariantLink(FwData, "V", "B", null, null, TypeIds(typesOfB));
+        await VariantLink(FwData, "A", "C", null, null, TypeIds(typesOfA));
+        await VariantLink(FwData, "B", "C", null, null, TypeIds(typesOfB));
+        await Sync();
+
+        if (inFieldWorks) MergeInFieldWorks("A", "B");
+        else
+        {
+            await MergeInLite("A", "B");
+            await AssertTypes(Crdt);
+        }
+
+        await SyncTwice();
+        await AssertTypes(Crdt);
+        await AssertTypes(FwData);
+
+        async Task AssertTypes(IMiniLcmApi api)
+        {
+            foreach (var name in new[] { "V", "B" })
+                (await Entry(api, name)).VariantOf.Single().Types.Select(t => t.Id).Should().BeEquivalentTo(TypeIds(expected), name);
+        }
+
+        static Guid[] TypeIds(string types) =>
+        [
+            .. types.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(type => type switch
+            {
+                "dialectal" => Dialectal,
+                "spelling" => Spelling,
+                _ => VariantTypeRef.UnspecifiedId
+            })
+        ];
+    }
+
     [Fact]
     public async Task Pictures_GoAlong()
     {
