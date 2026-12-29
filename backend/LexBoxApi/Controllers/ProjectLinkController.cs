@@ -85,9 +85,10 @@ public class ProjectLinkController(
 }
 
 [AttributeUsage(AttributeTargets.Class)]
-public class ProjectLinksEnabledAttribute : ActionFilterAttribute
+public class ProjectLinksEnabledAttribute : ActionFilterAttribute, IResourceFilter
 {
-    public override void OnActionExecuting(ActionExecutingContext context)
+    // runs before the request's body is read, so that a wrong body is not found either
+    public void OnResourceExecuting(ResourceExecutingContext context)
     {
         var config = context.HttpContext.RequestServices.GetRequiredService<IOptions<ProjectLinksConfig>>();
         if (!config.Value.Enabled)
@@ -97,6 +98,10 @@ public class ProjectLinksEnabledAttribute : ActionFilterAttribute
         }
 
         context.HttpContext.Response.Headers.CacheControl = "no-store";
+    }
+
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
     }
 
     public override void OnActionExecuted(ActionExecutedContext context)

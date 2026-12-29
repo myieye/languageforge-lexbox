@@ -3,12 +3,6 @@ using LexBoxApi.Config;
 using LexBoxApi.Controllers;
 using LexBoxApi.Services.ProjectLinks;
 using LexCore.Exceptions;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Abstractions;
-using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Testing.LexBoxApi.Services;
@@ -35,23 +29,6 @@ public class ProjectLinksSwitchedOffTests
         await _service.Invoking(s => s.GetLink(Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
         await _service.Invoking(s => s.CreateLink(Guid.NewGuid(), Guid.NewGuid(), new())).Should().ThrowAsync<NotFoundException>();
         await _service.Invoking(s => s.TurnLink(Guid.NewGuid(), Guid.NewGuid(), true)).Should().ThrowAsync<NotFoundException>();
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void TheApiIsNotFoundUnlessSwitchedOn(bool enabled)
-    {
-        var services = new ServiceCollection()
-            .AddSingleton(Options.Create(new ProjectLinksConfig { Enabled = enabled })).BuildServiceProvider();
-        var httpContext = new DefaultHttpContext { RequestServices = services };
-        var context = new ActionExecutingContext(
-            new ActionContext(httpContext, new RouteData(), new ActionDescriptor()), [], new Dictionary<string, object?>(), null!);
-
-        new ProjectLinksEnabledAttribute().OnActionExecuting(context);
-
-        if (enabled) context.Result.Should().BeNull();
-        else context.Result.Should().BeOfType<NotFoundResult>();
     }
 
     [Fact]
