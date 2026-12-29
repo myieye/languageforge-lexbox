@@ -24157,5 +24157,39 @@
         "DeletedAt": null
       }
     }
+  },
+  {
+    "Input": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "CustomFieldDefinition",
+        "Id": "2d02a1f9-9e06-f258-4b35-1f713591d1de",
+        "DeletedAt": null,
+        "Class": "sticky",
+        "Type": "Avon",
+        "Name": "Home \u0026 Health",
+        "Label": "seamless",
+        "Help": "transmit",
+        "WsSelector": -1619435988,
+        "ValuesAreSynced": true
+      }
+    },
+    "Output": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "CustomFieldDefinition",
+        "Id": "2d02a1f9-9e06-f258-4b35-1f713591d1de",
+        "DeletedAt": null,
+        "Class": "sticky",
+        "Type": "Avon",
+        "Name": "Home \u0026 Health",
+        "Label": "seamless",
+        "Help": "transmit",
+        "WsSelector": -1619435988,
+        "DestinationClass": null,
+        "ListId": null,
+        "ValuesAreSynced": true
+      }
+    }
   }
 ]

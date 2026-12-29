@@ -371,6 +371,51 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await SecondSyncShouldDoNothing();
     }
 
+    private void AddListField(string name, int destination, Guid list) => Do(new FieldDescription(FwData.Cache)
+    {
+        Class = LexSenseTags.kClassId, Name = name, Userlabel = "Item", HelpString = "", Type = CellarPropertyType.ReferenceAtomic, DstCls = destination, ListRootId = list
+    }.UpdateCustomField);
+
+    private void DeleteField(string name)
+    {
+        var field = FieldInFieldWorks("LexSense", name);
+        field.MarkForDeletion = true;
+        Do(field.UpdateCustomField);
+    }
+
+    /// <summary>It has the same class, type and name, so nothing but the list says that it isn't the old one</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AListFieldRemadeInFieldWorks_GetsItsNewList(bool syncedInBetween)
+    {
+        var (list, otherList) = (FwData.Cache.LangProject.PartsOfSpeechOA.Guid, FwData.Cache.LangProject.SemanticDomainListOA.Guid);
+        AddListField("Item", PartOfSpeechTags.kClassId, list);
+        await Import();
+        var field = await Crdt.GetCustomFieldDefinitions().SingleAsync();
+        (field.DestinationClass, field.ListId).Should().Be(("PartOfSpeech", list));
+        _snapshot.CustomFieldDefinitions.Should().Equal(field);
+
+        DeleteField("Item");
+        if (syncedInBetween) (await Sync()).Should().Be((1, 0));
+        AddListField("Item", CmSemanticDomainTags.kClassId, otherList);
+        (await Sync()).Should().Be((1, 0));
+
+        (await Crdt.GetCustomFieldDefinitions().SingleAsync()).Should().Be(field with { DestinationClass = "CmSemanticDomain", ListId = otherList });
+        await SecondSyncShouldDoNothing();
+    }
+
+    [Fact]
+    public async Task AFieldRemadeWithItsNameSpelledInOtherCharacters_IsNotUpdatedForever()
+    {
+        var list = FwData.Cache.LangProject.PartsOfSpeechOA.Guid;
+        AddListField("Caf\u00e9", PartOfSpeechTags.kClassId, list);
+        await Import();
+        DeleteField("Caf\u00e9");
+        AddListField("Cafe\u0301", PartOfSpeechTags.kClassId, list);
+
+        await SecondSyncShouldDoNothing();
+        (await Crdt.GetCustomFieldDefinitions().CountAsync()).Should().Be(1);
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public async Task AFieldDeletedInFieldWorks_TakesItsTextsWithIt(bool alsoDeleteTheSense)
     {

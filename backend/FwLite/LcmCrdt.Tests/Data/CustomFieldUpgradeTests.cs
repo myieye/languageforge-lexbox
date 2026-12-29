@@ -27,12 +27,12 @@ public class CustomFieldUpgradeTests : IAsyncLifetime
         var sense = entry.Senses[0];
         var example = await _fixture.Api.CreateExampleSentence(entry.Id, sense.Id, new ExampleSentence());
         CreateCustomFieldDefinitionChange Create(string @class, string name) => new(
-            CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, name), @class, CustomFieldType.PlainMultiText, name, name, null, -3, true);
+            CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, name), @class, CustomFieldType.PlainMultiText, name, name, null, -3, null, null, true);
         var (onEntry, onSense, onExample, deleted) = (Create(CustomFieldClass.Entry, "a"), Create(CustomFieldClass.Sense, "a"),
             Create(CustomFieldClass.ExampleSentence, "a"), Create(CustomFieldClass.Sense, "deleted"));
         var text = new RichString("text", "en");
         await Apply(onEntry, onSense, onExample, deleted,
-            new EditCustomFieldDefinitionChange(onEntry.EntityId, "label", null, -3, true),
+            new EditCustomFieldDefinitionChange(onEntry.EntityId, "label", null, -3, null, null, true),
             new SetCustomFieldTextChange<Entry>(entry.Id, onEntry.EntityId, "en", text),
             new SetCustomFieldTextChange<Sense>(sense.Id, onSense.EntityId, "en", text),
             new SetCustomFieldTextChange<Sense>(sense.Id, deleted.EntityId, "en", text),

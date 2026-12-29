@@ -14,6 +14,8 @@ public class CreateCustomFieldDefinitionChange(
     string label,
     string? help,
     int wsSelector,
+    string? destinationClass,
+    Guid? listId,
     bool valuesAreSynced) : CreateChange<CustomFieldDefinition>(entityId), ISelfNamedType<CreateCustomFieldDefinitionChange>
 {
     public string Class { get; } = @class;
@@ -22,6 +24,8 @@ public class CreateCustomFieldDefinitionChange(
     public string Label { get; } = label;
     public string? Help { get; } = help;
     public int WsSelector { get; } = wsSelector;
+    public string? DestinationClass { get; } = destinationClass;
+    public Guid? ListId { get; } = listId;
     public bool ValuesAreSynced { get; } = valuesAreSynced;
 
     public override ValueTask<CustomFieldDefinition> NewEntity(Commit commit, IChangeContext context)
@@ -35,21 +39,31 @@ public class CreateCustomFieldDefinitionChange(
             Label = Label,
             Help = Help,
             WsSelector = WsSelector,
+            DestinationClass = DestinationClass,
+            ListId = ListId,
             ValuesAreSynced = ValuesAreSynced
         });
     }
 }
 
+/// <summary>
+/// Carries all that can change on a field that keeps its id. That includes the list and its class: FieldWorks can't edit those, but a field
+/// remade with others has the same id, and a create does nothing to a field that exists
+/// </summary>
 public class EditCustomFieldDefinitionChange(
     Guid entityId,
     string label,
     string? help,
     int wsSelector,
+    string? destinationClass,
+    Guid? listId,
     bool valuesAreSynced) : EditChange<CustomFieldDefinition>(entityId), ISelfNamedType<EditCustomFieldDefinitionChange>
 {
     public string Label { get; } = label;
     public string? Help { get; } = help;
     public int WsSelector { get; } = wsSelector;
+    public string? DestinationClass { get; } = destinationClass;
+    public Guid? ListId { get; } = listId;
     public bool ValuesAreSynced { get; } = valuesAreSynced;
 
     public override ValueTask ApplyChange(CustomFieldDefinition entity, IChangeContext context)
@@ -57,6 +71,8 @@ public class EditCustomFieldDefinitionChange(
         entity.Label = Label;
         entity.Help = Help;
         entity.WsSelector = WsSelector;
+        entity.DestinationClass = DestinationClass;
+        entity.ListId = ListId;
         entity.ValuesAreSynced = ValuesAreSynced;
         return ValueTask.CompletedTask;
     }

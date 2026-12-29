@@ -170,6 +170,74 @@ public class CustomFieldChangeTests
         await devices.ShouldBothHave(d => d.Api.GetCustomFieldDefinitions().ToArrayAsync().AsTask(), remade);
     }
 
+    private static readonly Guid FirstList = new("d7f713e8-e8cf-11d3-9764-00c04f186933");
+    private static readonly Guid OtherList = new("63403699-07c1-43f3-a47c-069d6e4316e5");
+
+    private static CustomFieldDefinition ListField() => Field("RA", name: "Item") with
+    {
+        Label = "Label", Help = "help", WsSelector = -4, DestinationClass = "CmPossibility", ListId = FirstList, ValuesAreSynced = false
+    };
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ANewDefinition_KeepsAllThatFieldWorksSaysAboutIt(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        CustomFieldDefinition[] fields =
+        [
+            ListField(),
+            Field("OA", name: "Paragraphs") with { WsSelector = -1, DestinationClass = "StText", ValuesAreSynced = false },
+            Field(CustomFieldType.SingleText) with { WsSelector = -2 }
+        ];
+        foreach (var field in fields) await devices.First.Api.CreateCustomFieldDefinition(field);
+        await devices.Sync(order);
+        await devices.ShouldBothHave(d => d.Api.GetCustomFieldDefinitions().ToArrayAsync().AsTask(), fields);
+    }
+
+    /// <summary>Its class, type and name are the same, so it has the same id</summary>
+    [Theory, InlineData(true, true), InlineData(false, true), InlineData(true, false), InlineData(false, false)]
+    public async Task AFieldRemadeWithAnotherList_HasThatList(bool order, bool syncedInBetween)
+    {
+        await using var devices = await TwoDevices.Create();
+        var field = ListField();
+        await devices.First.Api.CreateCustomFieldDefinition(field);
+        await devices.Sync();
+
+        var remade = field with { ListId = OtherList, DestinationClass = "CmPerson" };
+        if (syncedInBetween)
+        {
+            await devices.First.Api.DeleteCustomFieldDefinition(field.Id);
+            await devices.First.Api.CreateCustomFieldDefinition(remade);
+        }
+        else
+        {
+            // FW Lite never saw it deleted. A create does nothing then, so only the edit can bring the list
+            await devices.First.Api.CreateCustomFieldDefinition(remade);
+            await devices.Sync(order);
+            await devices.ShouldBothHave(d => d.Api.GetCustomFieldDefinitions().ToArrayAsync().AsTask(), field);
+            await devices.First.Api.UpdateCustomFieldDefinition(remade);
+        }
+        await devices.Sync(order);
+        await devices.ShouldBothHave(d => d.Api.GetCustomFieldDefinitions().ToArrayAsync().AsTask(), remade);
+    }
+
+    /// <summary>For example one keyboard types é as one character and another as two</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ANameSpelledWithOtherCharacters_IsTheSameField(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var (composed, decomposed) = (Field(name: "Caf\u00e9"), Field(name: "Cafe\u0301"));
+        composed.Id.Should().Be(new Guid("96a27601-5e03-5d03-9141-99042e355d5e"));
+        var entry = await Seed(devices.First);
+        await devices.Sync();
+        await devices.First.Api.CreateCustomFieldDefinition(composed);
+        await devices.Second.Api.CreateCustomFieldDefinition(decomposed);
+        await Set(devices.First, entry, composed, "en", "one");
+        await Set(devices.Second, entry, decomposed, "fr", "un");
+        await devices.Sync(order);
+        await BothHave(devices, entry, onSense: "en=one|fr=un");
+        await devices.ShouldBothHave(d => d.Api.GetCustomFieldDefinitions().ToArrayAsync().AsTask(), composed);
+    }
+
     [Theory, InlineData(true), InlineData(false)]
     public async Task TwoDevicesThatMakeTheSameField_Agree(bool order)
     {
@@ -438,12 +506,20 @@ public class CustomFieldChangeTests
         return new()
         {
             {
-                """{"$type":"CreateCustomFieldDefinitionChange","Class":"LexSense","Type":"MultiUnicode","Name":"Speaker","Label":"Who","Help":"help","WsSelector":-3,"ValuesAreSynced":true,"EntityId":"11111111-1111-1111-1111-111111111111"}""",
-                new CreateCustomFieldDefinitionChange(id, "LexSense", "MultiUnicode", "Speaker", "Who", "help", -3, true)
+                """{"$type":"CreateCustomFieldDefinitionChange","Class":"LexSense","Type":"MultiUnicode","Name":"Speaker","Label":"Who","Help":"help","WsSelector":-3,"DestinationClass":null,"ListId":null,"ValuesAreSynced":true,"EntityId":"11111111-1111-1111-1111-111111111111"}""",
+                new CreateCustomFieldDefinitionChange(id, "LexSense", "MultiUnicode", "Speaker", "Who", "help", -3, null, null, true)
             },
             {
-                """{"$type":"EditCustomFieldDefinitionChange","Label":"Who","Help":null,"WsSelector":-4,"ValuesAreSynced":false,"EntityId":"11111111-1111-1111-1111-111111111111"}""",
-                new EditCustomFieldDefinitionChange(id, "Who", null, -4, false)
+                """{"$type":"CreateCustomFieldDefinitionChange","Class":"LexSense","Type":"RA","Name":"Item","Label":"Item","Help":null,"WsSelector":0,"DestinationClass":"CmPossibility","ListId":"d7f713e8-e8cf-11d3-9764-00c04f186933","ValuesAreSynced":false,"EntityId":"11111111-1111-1111-1111-111111111111"}""",
+                new CreateCustomFieldDefinitionChange(id, "LexSense", "RA", "Item", "Item", null, 0, "CmPossibility", FirstList, false)
+            },
+            {
+                """{"$type":"EditCustomFieldDefinitionChange","Label":"Who","Help":null,"WsSelector":-4,"DestinationClass":null,"ListId":null,"ValuesAreSynced":false,"EntityId":"11111111-1111-1111-1111-111111111111"}""",
+                new EditCustomFieldDefinitionChange(id, "Who", null, -4, null, null, false)
+            },
+            {
+                """{"$type":"EditCustomFieldDefinitionChange","Label":"Item","Help":"help","WsSelector":0,"DestinationClass":"CmPossibility","ListId":"d7f713e8-e8cf-11d3-9764-00c04f186933","ValuesAreSynced":false,"EntityId":"11111111-1111-1111-1111-111111111111"}""",
+                new EditCustomFieldDefinitionChange(id, "Item", "help", 0, "CmPossibility", FirstList, false)
             },
             { """{"$type":"delete:CustomFieldDefinition","EntityId":"11111111-1111-1111-1111-111111111111"}""", new DeleteChange<CustomFieldDefinition>(id) },
             { "{\"$type\":\"SetCustomFieldText:Entry\"," + set, new SetCustomFieldTextChange<Entry>(id, field, "en", text) },
@@ -460,6 +536,18 @@ public class CustomFieldChangeTests
         var read = JsonSerializer.Deserialize<IChange>(json, Options)!;
         read.Should().BeOfType(change.GetType());
         JsonSerializer.Serialize(read, Options).Should().Be(json);
+    }
+
+    /// <summary>From test builds, before the class and list of the values were stored</summary>
+    [Fact]
+    public void DefinitionChangesWithoutTheClassAndListOfTheValues_AreRead()
+    {
+        JsonSerializer.Deserialize<IChange>("""{"$type":"CreateCustomFieldDefinitionChange","Class":"LexSense","Type":"RA","Name":"Item","Label":"Item","Help":"help","WsSelector":-3,"ValuesAreSynced":true,"EntityId":"11111111-1111-1111-1111-111111111111"}""", Options)
+            .Should().BeOfType<CreateCustomFieldDefinitionChange>().Which.Should().BeEquivalentTo(
+                new CreateCustomFieldDefinitionChange(new("11111111-1111-1111-1111-111111111111"), "LexSense", "RA", "Item", "Item", "help", -3, null, null, true));
+        JsonSerializer.Deserialize<IChange>("""{"$type":"EditCustomFieldDefinitionChange","Label":"Who","Help":null,"WsSelector":-4,"ValuesAreSynced":true,"EntityId":"11111111-1111-1111-1111-111111111111"}""", Options)
+            .Should().BeOfType<EditCustomFieldDefinitionChange>().Which.Should().BeEquivalentTo(
+                new EditCustomFieldDefinitionChange(new("11111111-1111-1111-1111-111111111111"), "Who", null, -4, null, null, true));
     }
 
     [Theory]
@@ -497,7 +585,7 @@ public class CustomFieldChangeTests
             {"$type":"CreateCustomFieldDefinitionChange","class":"LexEntry","type":"String","name":"Singular","label":"Singular","help":"help","wsSelector":-1,"valuesAreSynced":true,"entityId":"6d94dc7b-fff5-5779-855f-26054e67ed2b"}
             """, options);
         definition.Should().BeOfType<CreateCustomFieldDefinitionChange>().Which.Should().BeEquivalentTo(new CreateCustomFieldDefinitionChange(
-            new Guid("6d94dc7b-fff5-5779-855f-26054e67ed2b"), "LexEntry", "String", "Singular", "Singular", "help", -1, true));
+            new Guid("6d94dc7b-fff5-5779-855f-26054e67ed2b"), "LexEntry", "String", "Singular", "Singular", "help", -1, null, null, true));
 
         var text = JsonSerializer.Deserialize<IChange>("""
             {"$type":"SetCustomFieldText:Sense","fieldId":"ec8dfb88-d631-517b-b4dc-1f6cad4cf2f3","ws":"en","text":{"spans":[{"text":"a note","ws":"en"}]},"entityId":"41c948f2-73e7-4a07-b802-1b5434ddcf0b"}

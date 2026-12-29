@@ -129,21 +129,121 @@ public class CustomFieldTests : IAsyncLifetime
         AddField(MoStemAllomorphTags.kClassId, "Allomorph", CellarPropertyType.String, WritingSystemServices.kwsAnal);
         AddUnsupportedFields();
 
-        CustomFieldDefinition Field(string @class, string type, string name, int ws, bool synced) => new()
+        CustomFieldDefinition Field(string @class, string type, string name, int ws, bool synced, string? destination = null, Guid? list = null) => new()
         {
-            Id = CustomFieldDefinition.MakeId(@class, type, name), Class = @class, Type = type, Name = name, Label = "Label of " + name, WsSelector = ws, ValuesAreSynced = synced
+            Id = CustomFieldDefinition.MakeId(@class, type, name), Class = @class, Type = type, Name = name, Label = "Label of " + name, WsSelector = ws,
+            DestinationClass = destination, ListId = list, ValuesAreSynced = synced
         };
+        var list = PartsOfSpeechList;
         CustomFieldDefinition[] expected =
         [
             Field("LexEntry", "String", "Speaker", -2, true), Field("LexSense", "MultiUnicode", "Speaker", -5, true), Field("LexExampleSentence", "MultiString", "Speaker", -3, true),
-            Field("LexSense", "GenDate", "Date", 0, false), Field("LexSense", "Integer", "Number", 0, false), Field("LexSense", "OA", "Paragraphs", -1, false),
-            Field("LexSense", "RA", "Item", 0, false), Field("LexSense", "RC", "Items", 0, false)
+            Field("LexSense", "GenDate", "Date", 0, false), Field("LexSense", "Integer", "Number", 0, false), Field("LexSense", "OA", "Paragraphs", -1, false, "StText"),
+            Field("LexSense", "RA", "Item", 0, false, "CmPossibility", list), Field("LexSense", "RC", "Items", 0, false, "CmPossibility", list)
         ];
         (await Api.GetCustomFieldDefinitions().ToArrayAsync()).Should().BeEquivalentTo(expected);
         await SaveAndClose();
         XDocument.Load(_project.FilePath).Descendants("CustomField").Select(e => (e.Attribute("class")!.Value, e.Attribute("type")!.Value, e.Attribute("name")!.Value))
             .Should().Contain(expected.Select(f => (f.Class, f.Type, f.Name)), "that is how FieldWorks writes them");
         (await Api.GetCustomFieldDefinitions().ToArrayAsync()).Should().BeEquivalentTo(expected, "the numeric ids are given out again at each load, ours are the same");
+    }
+
+    [Fact]
+    public async Task AListFieldRemadeWithAnotherList_HasTheSameIdAndTheNewList()
+    {
+        AddField(LexSenseTags.kClassId, "Item", CellarPropertyType.ReferenceAtomic, 0, CmPossibilityTags.kClassId, PartsOfSpeechList);
+        var before = await Api.GetCustomFieldDefinitions().SingleAsync();
+        FieldDescription.ClearDataAbout();
+        var field = FieldDescription.FieldDescriptors(Api.Cache).Single(f => f.IsCustomField);
+        field.MarkForDeletion = true;
+        Do(Api.Cache, field.UpdateCustomField);
+        var otherList = Api.Cache.LangProject.SemanticDomainListOA.Guid;
+        AddField(LexSenseTags.kClassId, "Item", CellarPropertyType.ReferenceAtomic, 0, CmSemanticDomainTags.kClassId, otherList);
+
+        (await Api.GetCustomFieldDefinitions().SingleAsync()).Should().Be(before with { ListId = otherList, DestinationClass = "CmSemanticDomain" });
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AListFieldWithoutAKnownList_IsRead(bool listIsGone)
+    {
+        var list = listIsGone ? new Guid("33333333-3333-3333-3333-333333333333") : Guid.Empty;
+        // Class 0 is the base of all others, and FieldWorks writes nothing for it
+        AddField(LexSenseTags.kClassId, "Item", CellarPropertyType.ReferenceAtomic, 0, listIsGone ? CmPossibilityTags.kClassId : 0, list);
+
+        var field = await Api.GetCustomFieldDefinitions().SingleAsync();
+
+        (field.DestinationClass, field.ListId).Should().Be(listIsGone ? ("CmPossibility", list) : (null, null));
+    }
+
+    /// <summary>
+    /// The spelling is part of the ids, which are stored for good. If this fails, fix the code.
+    /// The ids are made with another implementation (Python's uuid5)
+    /// </summary>
+    [Theory]
+    [InlineData(CellarPropertyType.Boolean, "Boolean", "b420a0cf-9abe-561f-9f29-3a3119afe701")]
+    [InlineData(CellarPropertyType.Integer, "Integer", "6e37e73d-f579-5611-9f73-ecb6f64e6f38")]
+    [InlineData(CellarPropertyType.Numeric, "Numeric", "928b7918-5409-57b5-921c-e9f5b7033d55")]
+    [InlineData(CellarPropertyType.Float, "Float", "ed45bf57-331d-5886-9888-2873c0d97157")]
+    [InlineData(CellarPropertyType.Time, "Time", "83871e2e-3536-56b0-bc2f-63456c36779e")]
+    [InlineData(CellarPropertyType.Guid, "Guid", "d42bb41f-bba9-56f8-9ad1-5d5e0ca1b9fd")]
+    [InlineData(CellarPropertyType.Image, "Image", "68fed7f2-1b0e-5690-8167-7ff9c4b3fc24")]
+    [InlineData(CellarPropertyType.GenDate, "GenDate", "e06adf5d-29bf-5d81-b00f-93da3701879f")]
+    [InlineData(CellarPropertyType.Binary, "Binary", "76126f9f-b3f6-57a4-8a92-df9d3daea6e0")]
+    [InlineData(CellarPropertyType.String, "String", "8319838c-b155-5272-9a7c-38958fcf1067")]
+    [InlineData(CellarPropertyType.MultiString, "MultiString", "cc55d2f1-c9a6-5889-a53a-9a9ba6326afa")]
+    [InlineData(CellarPropertyType.Unicode, "Unicode", "bee8d711-509f-5336-94bb-5e0ff55783cd")]
+    [InlineData(CellarPropertyType.MultiUnicode, "MultiUnicode", "bce3ca36-fddd-5539-8cd4-5c70ecbbf8fc")]
+    [InlineData(CellarPropertyType.OwningAtomic, "OA", "5692a5c2-469b-54e4-9da4-64c697c91fd8")]
+    [InlineData(CellarPropertyType.ReferenceAtomic, "RA", "410e7e93-3047-55a6-9692-fa08599cc7e4")]
+    [InlineData(CellarPropertyType.OwningCollection, "OC", "b7668a44-6301-5f72-8600-fea50996d933")]
+    [InlineData(CellarPropertyType.ReferenceCollection, "RC", "573e0f59-b526-5266-bf7c-f792d1ae0e20")]
+    [InlineData(CellarPropertyType.OwningSequence, "OS", "c850152a-11fb-589f-af19-54e9602a1381")]
+    [InlineData(CellarPropertyType.ReferenceSequence, "RS", "c42c14e8-ab19-58e7-872b-2eea40d4cf69")]
+    public async Task ATypeIsSpelledAsInTheFile_AndItsIdNeverChanges(CellarPropertyType type, string spelling, string id)
+    {
+        AddField(LexSenseTags.kClassId, "Speaker", type, 0, type >= CellarPropertyType.MinObj ? CmPossibilityTags.kClassId : 0);
+
+        var field = await Api.GetCustomFieldDefinitions().SingleAsync();
+
+        (field.Type, field.Id).Should().Be((spelling, new Guid(id)));
+        // liblcm can't save an object that has one of these, so no project does
+        if (type is CellarPropertyType.Numeric or CellarPropertyType.Float) return;
+        (await SaveAndClose()).Single(e => e.StartsWith("<CustomField ")).Should().Contain($"type=\"{spelling}\"");
+    }
+
+    [Theory, InlineData("Caf\u00e9"), InlineData("Cafe\u0301")]
+    public async Task ANameHasOneId_HoweverItsAccentsAreStored(string name)
+    {
+        AddField(LexSenseTags.kClassId, name, CellarPropertyType.ReferenceAtomic, 0, CmPossibilityTags.kClassId, PartsOfSpeechList);
+
+        var field = await Api.GetCustomFieldDefinitions().SingleAsync();
+
+        field.Id.Should().Be(new Guid("d21b2894-9525-5b6b-b76b-c5baef9a4457"));
+        field.Name.Should().Be(name, "that is what FieldWorks calls it");
+    }
+
+    /// <summary>When this fails, FieldWorks knows something new about its fields: decide whether FW Lite has to store it, and add it to ADR 0003</summary>
+    [Fact]
+    public async Task AllThatFieldWorksKeepsAboutAField_IsStoredOrLeftOutOnPurpose()
+    {
+        var field = new FieldDescription(Api.Cache)
+        {
+            Class = LexSenseTags.kClassId, Name = "Item", Userlabel = "Label", HelpString = "Help", Type = CellarPropertyType.ReferenceAtomic,
+            WsSelector = WritingSystemServices.kwsAnals, DstCls = CmPossibilityTags.kClassId, ListRootId = PartsOfSpeechList,
+            Min = 1, Max = 2, Big = true, XmlUI = "<xml/>"
+        };
+        Do(Api.Cache, field.UpdateCustomField);
+
+        typeof(FieldDescription).GetProperties().Select(p => p.Name).Should().BeEquivalentTo(
+            // stored
+            "Class", "Type", "Name", "Userlabel", "HelpString", "WsSelector", "DstCls", "ListRootId",
+            // FieldWorks doesn't write these to its file
+            "Min", "Max", "Big", "XmlUI", "CustomId",
+            // given out again at each load, or the state of an edit
+            "Id", "Custom", "IsCustomField", "IsDirty", "IsInstalled", "MarkForDeletion", "DataOccurrenceCount");
+        var element = XElement.Parse((await SaveAndClose()).Single(e => e.StartsWith("<CustomField ")));
+        element.Attributes().Select(a => a.Name.LocalName).Should().BeEquivalentTo("class", "type", "name", "label", "helpString", "wsSelector", "destclass", "listRoot");
+        element.HasElements.Should().BeFalse();
     }
 
     [Fact]

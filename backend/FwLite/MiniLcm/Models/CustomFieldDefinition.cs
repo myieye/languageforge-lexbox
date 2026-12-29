@@ -28,6 +28,16 @@ public record CustomFieldDefinition : IObjectWithId<CustomFieldDefinition>
     /// <summary>FieldWorks's number for the choice of writing systems, for example -1 for the first analysis one</summary>
     public int WsSelector { get; set; }
     /// <summary>
+    /// FieldWorks's name of the class that the values are, for example CmPossibility for list items or StText for paragraphs.
+    /// Null for values that aren't objects
+    /// </summary>
+    public string? DestinationClass { get; set; }
+    /// <summary>
+    /// FieldWorks's id of the list that the values are from. The list isn't stored here, and may be gone in FieldWorks.
+    /// It can change: a field remade with another list is still the same field, see <see cref="MakeId"/>
+    /// </summary>
+    public Guid? ListId { get; set; }
+    /// <summary>
     /// False: the values are only in FieldWorks. True only once a sync has brought them here,
     /// so an empty value is really empty.
     /// </summary>
