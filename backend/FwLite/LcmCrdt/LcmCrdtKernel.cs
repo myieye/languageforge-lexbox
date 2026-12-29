@@ -591,7 +591,10 @@ public static class LcmCrdtKernel
                 .Change<SetReversalEntryParentChange>()
                 .Change<Changes.SetOrderChange<ReversalEntry>>()
                 .Change<AddReversalSenseChange>()
-                .Change<RemoveReversalSenseChange>());
+                .Change<RemoveReversalSenseChange>())
+            // LAB PROTOTYPE, never to be released under this number
+            .Add(ReversalEntriesModelVersion + 1, "Lab: entry reference on links", v => v
+                .Change<LabSetEntryReferenceChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

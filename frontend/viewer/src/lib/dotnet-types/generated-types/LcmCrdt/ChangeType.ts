@@ -35,6 +35,7 @@ export type ChangeType =
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'LabSetEntryReferenceChange'
   | 'Merge:Entry'
   | 'Merge:Sense'
   | 'MoveExampleSentenceToSenseChange'
@@ -133,6 +134,7 @@ export const knownChangeTypes = [
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'LabSetEntryReferenceChange',
   'Merge:Entry',
   'Merge:Sense',
   'MoveExampleSentenceToSenseChange',

@@ -123,4 +123,33 @@ public class EntryRefShapeTests(ProjectLoaderFixture fixture, ITestOutputHelper 
         output.WriteLine($"{string.Join(" | ", linksOne)}\n{string.Join(" | ", linksTwo)}");
         linksTwo.Should().BeEquivalentTo(linksOne);
     }
+
+    // Lab tests for lab-notes/stored-formats/03-attack.md: is a yes or no on each link enough for "show under" and "listed in"?
+
+    [Fact]
+    public async Task ShowUnder_HasAnOrderOfItsOwn_AndListedInNeedNotBeAComponent()
+    {
+        var (a, b, c) = (await NewEntry("a"), await NewEntry("b"), await NewEntry("elsewhere"));
+        var complexForm = await NewEntry("ab");
+
+        var entryRef = AddComplexRef(complexForm.Id, [a.Id, b.Id], primary: [b.Id, a.Id], showIn: [c.Id]);
+
+        entryRef.ComponentLexemesRS.Select(o => o.Guid).Should().Equal(a.Id, b.Id);
+        entryRef.PrimaryLexemesRS.Select(o => o.Guid).Should().Equal([b.Id, a.Id], "its own order, which a yes or no on each link can't hold");
+        entryRef.ShowComplexFormsInRS.Select(o => o.Guid).Should().Contain(c.Id, "liblcm accepts an entry that isn't a component");
+        (await Links(complexForm)).Should().Equal("component a", "component b");
+    }
+
+    [Fact]
+    public async Task OneComponentTwiceInAReference_IsOneLink()
+    {
+        var a = await NewEntry("a");
+        var complexForm = await NewEntry("aa");
+
+        var entryRef = AddComplexRef(complexForm.Id, [a.Id, a.Id], primary: [a.Id], showIn: []);
+
+        output.WriteLine($"FieldWorks has {entryRef.ComponentLexemesRS.Count} components");
+        entryRef.ComponentLexemesRS.Should().HaveCount(2);
+        (await Links(complexForm)).Should().Equal("component a");
+    }
 }

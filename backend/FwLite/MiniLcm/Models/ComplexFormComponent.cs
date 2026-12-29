@@ -67,6 +67,17 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     internal bool DroppedByMerge { get; set; }
 
+    /// <summary>
+    /// LAB PROTOTYPE (lab-notes/stored-formats/03-attack.md), not for release: the FieldWorks entry reference this link is in.
+    /// Null means "not said": the link is in the reference that every device works out for itself.
+    /// </summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal Guid? RefId { get; set; }
+
+    /// <summary>LAB PROTOTYPE: whether FieldWorks shows the complex form under this component. Null means "not said"</summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal bool? ShowUnder { get; set; }
+
     public Guid[] GetReferences()
     {
         Span<Guid> senseId = (ComponentSenseId.HasValue ? [ComponentSenseId.Value] : []);
@@ -98,6 +109,8 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
             DeletedAt = DeletedAt,
             FollowedSenseFrom = FollowedSenseFrom,
             DroppedByMerge = DroppedByMerge,
+            RefId = RefId,
+            ShowUnder = ShowUnder,
         };
     }
 

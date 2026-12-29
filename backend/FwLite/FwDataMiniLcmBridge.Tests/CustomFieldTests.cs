@@ -426,4 +426,41 @@ public class CustomFieldTests : IAsyncLifetime
         var update = new UpdateObjectInput<Sense>().Set(s => s.CustomFields, new CustomFieldValues());
         await FluentActions.Awaiting(() => Api.UpdateSense(_entryId, _senseId, update)).Should().ThrowAsync<Exception>();
     }
+
+    // Lab tests for lab-notes/stored-formats/03-attack.md: what a definition would have to say for the types that aren't texts
+
+    [Fact]
+    public async Task AListFieldRemadeWithAnotherList_IsTheSameFieldToFwLite()
+    {
+        AddField(LexSenseTags.kClassId, "Item", CellarPropertyType.ReferenceAtomic, 0, CmPossibilityTags.kClassId, PartsOfSpeechList);
+        var before = await Api.GetCustomFieldDefinitions().SingleAsync();
+        var metadata = (IFwMetaDataCacheManaged)Api.Cache.MetaDataCacheAccessor;
+        var listBefore = metadata.GetFieldListRoot(metadata.GetFieldId2(LexSenseTags.kClassId, "Item", false));
+        var field = Api.Cache.GetCustomField(LexSenseTags.kClassId, "Item");
+        field.MarkForDeletion = true;
+        Do(Api.Cache, field.UpdateCustomField);
+
+        AddField(LexSenseTags.kClassId, "Item", CellarPropertyType.ReferenceAtomic, 0, CmPossibilityTags.kClassId, Api.Cache.LangProject.SemanticDomainListOA.Guid);
+
+        var listAfter = metadata.GetFieldListRoot(metadata.GetFieldId2(LexSenseTags.kClassId, "Item", false));
+        listAfter.Should().NotBe(listBefore).And.Be(Api.Cache.LangProject.SemanticDomainListOA.Guid);
+        (await Api.GetCustomFieldDefinitions().SingleAsync()).Should().BeEquivalentTo(before, "same class, type and name: the same id and nothing that differs");
+    }
+
+    [Fact]
+    public void WhatFieldWorksStoresOfAField_AndTheDefinitionDoesNot()
+    {
+        AddField(LexSenseTags.kClassId, "Paragraphs", CellarPropertyType.OwningAtomic, WritingSystemServices.kwsAnal, StTextTags.kClassId);
+        AddField(LexSenseTags.kClassId, "Item", CellarPropertyType.ReferenceAtomic, 0, CmPossibilityTags.kClassId, PartsOfSpeechList);
+
+        var paragraphs = Api.Cache.GetCustomField(LexSenseTags.kClassId, "Paragraphs");
+        var item = Api.Cache.GetCustomField(LexSenseTags.kClassId, "Item");
+
+        (paragraphs.DstCls, item.DstCls, item.ListRootId).Should().Be((StTextTags.kClassId, CmPossibilityTags.kClassId, PartsOfSpeechList));
+        typeof(FieldDescription).GetProperties().Select(p => p.Name).Should().BeEquivalentTo(
+            "Id", "Type", "Class", "DstCls", "Name", "Custom", "CustomId", "Min", "Max", "Big", "Userlabel", "HelpString", "ListRootId", "WsSelector", "XmlUI",
+            "IsCustomField", "IsDirty", "IsInstalled", "MarkForDeletion", "DataOccurrenceCount");
+        typeof(CustomFieldDefinition).GetProperties().Select(p => p.Name).Should().BeEquivalentTo(
+            "Id", "DeletedAt", "Class", "Type", "Name", "Label", "Help", "WsSelector", "ValuesAreSynced", "IsText");
+    }
 }
