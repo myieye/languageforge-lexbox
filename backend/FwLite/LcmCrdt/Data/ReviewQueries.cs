@@ -42,30 +42,32 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
     private string Rule(string words) =>
         $"""
         WITH Word(Id) AS MATERIALIZED ({words}),
+        --Only the last snapshot of each: a replay doesn't write the ones before it again
+        Deleted(TypeName, EntityId, EntryId, SenseId, ComplexFormEntryId, ComponentEntryId, ComponentSenseId) AS MATERIALIZED (
+            SELECT d.TypeName, d.EntityId, {string.Join(", ", new[] { "EntryId", "SenseId", "ComplexFormEntryId", "ComponentEntryId", "ComponentSenseId" }
+                .Select(name => $"upper(json_extract(d.Entity, '$.Obj.{name}'))"))}
+            FROM Snapshots d JOIN Commits dc ON dc.Id = d.CommitId
+            WHERE d.EntityIsDeleted AND d.TypeName IN ('Sense', 'ExampleSentence', 'ComplexFormComponent')
+                AND NOT EXISTS (SELECT 1 FROM Snapshots l JOIN Commits lc ON lc.Id = l.CommitId
+                    WHERE l.EntityId = d.EntityId AND (lc.DateTime, lc.Counter, lc.Id) > (dc.DateTime, dc.Counter, dc.Id))
+        ),
         SenseOf(SenseId, EntryId) AS MATERIALIZED (
             SELECT s.Id, s.EntryId FROM Word w CROSS JOIN Sense s ON s.EntryId = w.Id
-            UNION SELECT d.EntityId, w.Id FROM Snapshots d JOIN Word w ON w.Id = upper(json_extract(d.Entity, '$.Obj.EntryId'))
-                WHERE d.EntityIsDeleted AND d.TypeName = 'Sense' AND d.EntityId NOT IN (SELECT Id FROM Sense)
-        ),
-        DeletedComponent(EntityId, ComplexFormEntryId, ComponentEntryId, ComponentSenseId) AS MATERIALIZED (
-            SELECT d.EntityId, upper(json_extract(d.Entity, '$.Obj.ComplexFormEntryId')), upper(json_extract(d.Entity, '$.Obj.ComponentEntryId')),
-                upper(json_extract(d.Entity, '$.Obj.ComponentSenseId'))
-            FROM Snapshots d WHERE d.EntityIsDeleted AND d.TypeName = 'ComplexFormComponent' AND d.EntityId NOT IN (SELECT Id FROM ComplexFormComponents)
+            UNION SELECT g.EntityId, w.Id FROM Deleted g JOIN Word w ON w.Id = g.EntryId WHERE g.TypeName = 'Sense'
         ),
         --ComplexFormComponents twice, because it has one index for links with a sense and one for those without
         Part(EntryId, EntityId) AS MATERIALIZED (
             SELECT Id, Id FROM Word
             UNION SELECT EntryId, SenseId FROM SenseOf
             UNION SELECT s.EntryId, x.Id FROM SenseOf s CROSS JOIN ExampleSentence x ON x.SenseId = s.SenseId
-            UNION SELECT s.EntryId, d.EntityId FROM Snapshots d JOIN SenseOf s ON s.SenseId = upper(json_extract(d.Entity, '$.Obj.SenseId'))
-                WHERE d.EntityIsDeleted AND d.TypeName = 'ExampleSentence' AND d.EntityId NOT IN (SELECT Id FROM ExampleSentence)
+            UNION SELECT s.EntryId, g.EntityId FROM Deleted g JOIN SenseOf s ON s.SenseId = g.SenseId WHERE g.TypeName = 'ExampleSentence'
             UNION SELECT w.Id, c.Id FROM Word w CROSS JOIN ComplexFormComponents c ON c.ComplexFormEntryId = w.Id AND c.ComponentSenseId IS NULL
             UNION SELECT w.Id, c.Id FROM Word w CROSS JOIN ComplexFormComponents c ON c.ComplexFormEntryId = w.Id AND c.ComponentSenseId IS NOT NULL
-            UNION SELECT w.Id, g.EntityId FROM DeletedComponent g JOIN Word w ON w.Id = g.ComplexFormEntryId
+            UNION SELECT w.Id, g.EntityId FROM Deleted g JOIN Word w ON w.Id = g.ComplexFormEntryId
         ),
         LinkFromOther(EntryId, EntityId) AS MATERIALIZED (
             SELECT w.Id, c.Id FROM Word w CROSS JOIN ComplexFormComponents c ON c.ComponentEntryId = w.Id
-            UNION SELECT w.Id, g.EntityId FROM DeletedComponent g JOIN Word w ON w.Id = g.ComponentEntryId
+            UNION SELECT w.Id, g.EntityId FROM Deleted g JOIN Word w ON w.Id = g.ComponentEntryId
         ),
         Moved(EntityId, CommitId, "Index", ParentId) AS MATERIALIZED (
             SELECT EntityId, CommitId, "Index", upper(coalesce({JsonId("EntryId")}, {JsonId("SenseId")}))
@@ -80,7 +82,7 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
             SELECT p.EntryId, c.CommitId, c."Index", NOT {OnlyHomographNumber} FROM Part p CROSS JOIN ChangeEntities c ON c.EntityId = p.EntityId
             UNION ALL SELECT l.EntryId, c.CommitId, c."Index", 0 FROM LinkFromOther l CROSS JOIN ChangeEntities c ON c.EntityId = l.EntityId
             --a component that is deleted leaves the complex form without a change to the link
-            UNION ALL SELECT w.Id, c.CommitId, c."Index", 1 FROM DeletedComponent g JOIN Word w ON w.Id = g.ComplexFormEntryId
+            UNION ALL SELECT w.Id, c.CommitId, c."Index", 1 FROM Deleted g JOIN Word w ON w.Id = g.ComplexFormEntryId
                 CROSS JOIN ChangeEntities c ON c.EntityId IN (g.ComponentEntryId, g.ComponentSenseId) AND +{ChangeType} IN ('delete:Entry', 'delete:Sense')
             UNION ALL SELECT w.Id, m.CommitId, m."Index", 1 FROM ParentOfMoved p JOIN Word w ON w.Id = p.ParentId JOIN Moved m ON m.EntityId = p.EntityId
             UNION ALL SELECT s.EntryId, m.CommitId, m."Index", 1 FROM ParentOfMoved p JOIN SenseOf s ON s.SenseId = p.ParentId JOIN Moved m ON m.EntityId = p.EntityId

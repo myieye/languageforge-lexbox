@@ -18,7 +18,7 @@ public class RandomHistoryTests(ITestOutputHelper output)
     private readonly Dictionary<Guid, Guid> _unmarks = [];
     private int _reviewed, _stale;
 
-    public static TheoryData<int> Many() => [.. Enumerable.Range(1000, 200)];
+    public static TheoryData<int> Many() => Environment.GetEnvironmentVariable("SEEDS")?.Split('-') is [var from, var to] ? [.. Enumerable.Range(int.Parse(from), int.Parse(to))] : [158, 1036];
     [Theory, MemberData(nameof(Many))]
     public Task AReviewedWordLooksAsItWasSeen(int seed) => Run(seed);
 

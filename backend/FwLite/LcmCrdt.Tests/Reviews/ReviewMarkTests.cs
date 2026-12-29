@@ -177,6 +177,21 @@ public class ReviewMarkTests
         (await device.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
     }
 
+    /// <summary>The device that deleted the sense also has a snapshot of it in its old word. A replay doesn't make that one</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ASenseDeletedByOneAndMovedByTheOther_GivesOneAnswer(bool order)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        var other = await devices.Second.SeedEntry("other");
+        await devices.Second.Api.MoveSense(other.Id, entry.Senses[0].Id, new(other.Senses[0].Id, null), MoveKind.Reparent);
+        await devices.Second.Mark(entry.Id, other.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        await devices.BothShouldSay(other.Id, ReviewState.ChangedSince);
+    }
+
     /// <summary>An approval can write the text and the mark together, and nobody knows a commit's id before it is made</summary>
     [Fact]
     public async Task AMarkInTheSameCommitAsAnEdit()
