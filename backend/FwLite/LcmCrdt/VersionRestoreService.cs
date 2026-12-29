@@ -18,14 +18,18 @@ namespace LcmCrdt;
 /// <param name="Current">the object as it is now, without its parts</param>
 /// <param name="Restored">the same after the restore</param>
 /// <param name="CurrentSnapshotId">goes back to <see cref="VersionRestoreService.RestoreVersion"/>, which then only writes what was shown</param>
-/// <param name="BeforeChange">the version is the one before the selected change, not the one after it</param>
+/// <param name="Undo">only takes back what the selected change did, instead of going back to the version after it</param>
 /// <param name="LeftOut">what the version had, but no longer exists or is elsewhere now</param>
-public record VersionRestore(IObjectWithId Current, IObjectWithId Restored, Guid CurrentSnapshotId, bool BeforeChange, LeftOutPart[] LeftOut);
+public record VersionRestore(IObjectWithId Current, IObjectWithId Restored, Guid CurrentSnapshotId, bool Undo, LeftOutPart[] LeftOut);
+
+/// <summary>The two ways back from one change in the history. Null when it would change nothing.</summary>
+public record VersionRestores(VersionRestore? Undo, VersionRestore? Restore);
 
 /// <summary>
-/// Goes back to an older version of an entry, a sense or an example sentence, by writing the old values of its own fields
-/// as an ordinary edit. Its place, its homograph number and other objects (senses, examples, links, comments) stay as they are.
-/// Pictures and translations that were removed since come back; ones added since stay.
+/// Goes back in the history of an entry, a sense or an example sentence, by writing the old values of its own fields as an
+/// ordinary edit. Its place, its homograph number and other objects (senses, examples, links, comments) stay as they are.
+/// Either everything goes back to the version after a change, or only what the change did is taken back and the rest stays.
+/// Pictures and translations that were removed come back, but none is ever deleted: a picture may come from another sense.
 /// Only uses existing change types, so older app versions understand it.
 /// </summary>
 public class VersionRestoreService(
@@ -34,45 +38,60 @@ public class VersionRestoreService(
     IMiniLcmApi api,
     HarmonyChangeWriter changeWriter)
 {
-    /// <returns>null when there is nothing to restore: that version is the same as now, or the object is deleted now or was then</returns>
-    public async Task<VersionRestore?> GetVersionRestore(Guid commitId, Guid objectId) => (await Plan(commitId, objectId))?.Restore;
-
-    /// <param name="currentSnapshotId">from <see cref="GetVersionRestore"/></param>
-    /// <returns>false when nothing was written, because the object has changed since <see cref="GetVersionRestore"/></returns>
-    public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, Guid currentSnapshotId)
+    /// <returns>nothing when the object is deleted now or was then</returns>
+    public async Task<VersionRestores> GetVersionRestores(Guid commitId, Guid objectId)
     {
-        if (await Plan(commitId, objectId) is not { } plan || plan.Restore.CurrentSnapshotId != currentSnapshotId) return false;
+        if (await Load(commitId, objectId) is not { } versions) return new(null, null);
+        return new((await Plan(versions, undo: true))?.Restore, (await Plan(versions, undo: false))?.Restore);
+    }
+
+    /// <param name="currentSnapshotId">from <see cref="GetVersionRestores"/></param>
+    /// <returns>false when nothing was written, because the object has changed since <see cref="GetVersionRestores"/></returns>
+    public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, bool undo, Guid currentSnapshotId)
+    {
+        if (await Load(commitId, objectId) is not { } versions || versions.SnapshotId != currentSnapshotId) return false;
+        if (await Plan(versions, undo) is not { } plan) return false;
         LexemeFormEdit? note = null;
-        if (plan.Restore.Current is Entry shown && plan.Changes.OfType<JsonPatchChange<Entry>>().Any(c => LexemeFormEdit.IsIn(c.PatchDocument)))
+        if (versions.Current is Entry shown && plan.Changes.OfType<JsonPatchChange<Entry>>().Any(c => LexemeFormEdit.IsIn(c.PatchDocument)))
         {
             await using var repo = await repoFactory.CreateRepoAsync();
             note = new LexemeFormEdit(await repo.GetNewestFieldWorksCommitId(), new() { [objectId] = new(shown.LexemeForm, shown.MorphType) });
         }
         await changeWriter.AddCommit(plan.Changes, metadata =>
         {
-            metadata[CommitHelpers.RestoredVersionProp] = commitId.ToString();
+            metadata[undo ? CommitHelpers.UndoneChangeProp : CommitHelpers.RestoredVersionProp] = commitId.ToString();
             note?.AddTo(metadata);
         });
         return true;
     }
 
-    private async Task<(VersionRestore Restore, List<IChange> Changes)?> Plan(Guid commitId, Guid objectId)
+    private record Versions(Guid SnapshotId, IObjectWithId Current, IObjectWithId? Before, IObjectWithId After);
+
+    private async Task<Versions?> Load(Guid commitId, Guid objectId)
     {
         if (await dataModel.GetLatest<object>(objectId) is not (Entry or Sense or ExampleSentence)) return null;
         var snapshot = await dataModel.GetLatestSnapshotByObjectId(objectId);
         if (snapshot.EntityIsDeleted) return null;
-        var current = (IObjectWithId)snapshot.Entity.DbObject;
         var after = await dataModel.GetAtCommit<IObjectWithId>(commitId, objectId);
-        var before = await dataModel.GetBeforeCommit<IObjectWithId>(commitId, objectId);
-
         if (after.DeletedAt is not null) return null;
-        if (before is { DeletedAt: null } && IsUndoneBetterThanRepeated(before, after, current)
-            && await PlanVersion(snapshot.Id, current, before, beforeChange: true) is { } plan) return plan;
-        return await PlanVersion(snapshot.Id, current, after, beforeChange: false);
+        // null when the change created the object
+        var before = await dataModel.GetBeforeCommit<IObjectWithId>(commitId, objectId);
+        return new Versions(snapshot.Id, (IObjectWithId)snapshot.Entity.DbObject, before is { DeletedAt: null } ? before : null, after);
     }
 
-    private async Task<(VersionRestore Restore, List<IChange> Changes)?> PlanVersion(Guid snapshotId, IObjectWithId current, IObjectWithId version, bool beforeChange)
+    private async Task<(VersionRestore Restore, List<IChange> Changes)?> Plan(Versions versions, bool undo)
     {
+        if (undo && versions.Before is null) return null;
+        var current = versions.Current;
+        var version = (current, versions.Before, versions.After) switch
+        {
+            _ when !undo => versions.After,
+            (Entry c, Entry b, Entry a) => WithoutChange(c, b, a),
+            (Sense c, Sense b, Sense a) => WithoutChange(c, b, a),
+            (ExampleSentence c, ExampleSentence b, ExampleSentence a) => WithoutChange(c, b, a),
+            _ => throw new NotSupportedException(current.GetType().Name),
+        };
+
         await using var repo = await repoFactory.CreateRepoAsync();
         var missing = new List<(LeftOutPartKind, IObjectWithId)>();
         var (restored, changes) = (current, version) switch
@@ -85,55 +104,90 @@ public class VersionRestoreService(
         if (changes.Count == 0) return null;
         var writingSystems = await api.GetWritingSystems();
         LeftOutPart[] leftOut = [.. missing.Select(m => new LeftOutPart(m.Item1, ActivityChangeInfoResolver.PlainName(m.Item2, writingSystems)))];
-        return (new VersionRestore(current, restored, snapshotId, beforeChange, leftOut), changes);
+        return (new VersionRestore(current, restored, versions.SnapshotId, undo, leftOut), changes);
     }
 
-    /// <summary>
-    /// People also choose the change that took their text away. The version after it is of no use to them: all that change did
-    /// is still there, or it only emptied something.
-    /// </summary>
-    private static bool IsUndoneBetterThanRepeated(IObjectWithId before, IObjectWithId after, IObjectWithId current)
+    private static Entry WithoutChange(Entry current, Entry before, Entry after) => current with
     {
-        var (valuesBefore, valuesAfter, valuesNow) = (Values(before), Values(after), Values(current));
-        var changed = valuesBefore.Keys.Union(valuesAfter.Keys).Where(k => valuesBefore.GetValueOrDefault(k) != valuesAfter.GetValueOrDefault(k)).ToArray();
-        return changed.Length > 0 && changed.All(k => !valuesAfter.TryGetValue(k, out var value) || value == valuesNow.GetValueOrDefault(k));
+        LexemeForm = TakeBack(current.LexemeForm, before.LexemeForm, after.LexemeForm),
+        CitationForm = TakeBack(current.CitationForm, before.CitationForm, after.CitationForm),
+        LiteralMeaning = TakeBack(current.LiteralMeaning, before.LiteralMeaning, after.LiteralMeaning),
+        Note = TakeBack(current.Note, before.Note, after.Note),
+        MorphType = before.MorphType == after.MorphType ? current.MorphType : before.MorphType,
+        ComplexFormTypes = TakeBack(current.ComplexFormTypes, before.ComplexFormTypes, after.ComplexFormTypes),
+        PublishIn = TakeBack(current.PublishIn, before.PublishIn, after.PublishIn),
+    };
+
+    private static Sense WithoutChange(Sense current, Sense before, Sense after)
+    {
+        var version = current.Copy();
+        version.Gloss = TakeBack(current.Gloss, before.Gloss, after.Gloss);
+        version.Definition = TakeBack(current.Definition, before.Definition, after.Definition);
+        version.SemanticDomains = TakeBack(current.SemanticDomains, before.SemanticDomains, after.SemanticDomains);
+        if (before.PartOfSpeechId != after.PartOfSpeechId) (version.PartOfSpeechId, version.PartOfSpeech) = (before.PartOfSpeechId, before.PartOfSpeech);
+        version.Pictures = [.. TakeBack(before.Pictures,
+            old => after.Pictures.Find(p => p.Id == old.Id),
+            old => current.Pictures.Find(p => p.Id == old.Id),
+            (now, old, then) => new Picture
+            {
+                Id = now.Id,
+                Caption = TakeBack(now.Caption, old.Caption, then.Caption),
+                MediaUri = old.MediaUri == then.MediaUri ? now.MediaUri : old.MediaUri,
+            })];
+        return version;
     }
 
-    /// <summary>The object's own values that aren't empty, by name.</summary>
-    private static Dictionary<string, string> Values(IObjectWithId obj)
+    private static ExampleSentence WithoutChange(ExampleSentence current, ExampleSentence before, ExampleSentence after)
     {
-        IEnumerable<(string Name, string? Value)> Texts(string name, MultiString texts) => texts.Values.Select(t => ($"{name}/{t.Key.Code}", (string?)t.Value));
-        IEnumerable<(string Name, string? Value)> RichTexts(string name, RichMultiString texts) => texts.Select(t => ($"{name}/{t.Key.Code}", (string?)t.Value.GetPlainText()));
-        IEnumerable<(string Name, string? Value)> Items(IEnumerable<IObjectWithId> items) => items.Select(i => (i.Id.ToString(), (string?)i.Id.ToString()));
-        IEnumerable<(string Name, string? Value)> values = obj switch
+        var version = current.Copy();
+        version.Sentence = TakeBack(current.Sentence, before.Sentence, after.Sentence);
+        if (!IsSame(before.Reference, after.Reference)) version.Reference = before.Reference;
+        version.Translations = [.. TakeBack(before.Translations,
+            old => FindTranslation(after, old),
+            old => FindTranslation(current, old),
+            (now, old, then) => new Translation { Id = now.Id, Text = TakeBack(now.Text, old.Text, then.Text) })];
+        return version;
+    }
+
+    /// <summary>The current texts, but the old ones where the change wrote or emptied one.</summary>
+    private static MultiString TakeBack(MultiString current, MultiString before, MultiString after)
+    {
+        var texts = current.Copy();
+        foreach (var ws in before.Values.Keys.Union(after.Values.Keys))
         {
-            Entry e =>
-            [
-                ..Texts(nameof(e.LexemeForm), e.LexemeForm),
-                ..Texts(nameof(e.CitationForm), e.CitationForm),
-                ..RichTexts(nameof(e.LiteralMeaning), e.LiteralMeaning),
-                ..RichTexts(nameof(e.Note), e.Note),
-                (nameof(e.MorphType), e.MorphType.ToString()),
-                ..Items(e.ComplexFormTypes),
-                ..Items(e.PublishIn),
-            ],
-            Sense s =>
-            [
-                ..Texts(nameof(s.Gloss), s.Gloss),
-                ..RichTexts(nameof(s.Definition), s.Definition),
-                (nameof(s.PartOfSpeechId), s.PartOfSpeechId?.ToString()),
-                ..Items(s.SemanticDomains),
-                ..s.Pictures.SelectMany(p => RichTexts($"{p.Id}/{nameof(p.Caption)}", p.Caption).Append(($"{p.Id}", p.MediaUri.ToString()))),
-            ],
-            ExampleSentence e =>
-            [
-                ..RichTexts(nameof(e.Sentence), e.Sentence),
-                (nameof(e.Reference), e.Reference?.GetPlainText()),
-                ..e.Translations.SelectMany((t, i) => RichTexts($"{nameof(e.Translations)}/{i}", t.Text)),
-            ],
-            _ => throw new NotSupportedException(obj.GetType().Name),
-        };
-        return values.Where(v => !string.IsNullOrEmpty(v.Value)).DistinctBy(v => v.Name).ToDictionary(v => v.Name, v => StringNormalizer.Normalize(v.Value!));
+            if (Text(before, ws) == Text(after, ws)) continue;
+            if (Text(before, ws) == "") texts.Values.Remove(ws);
+            else texts[ws] = before[ws];
+        }
+        return texts;
+    }
+
+    private static RichMultiString TakeBack(RichMultiString current, RichMultiString before, RichMultiString after)
+    {
+        var texts = current.Copy();
+        foreach (var ws in before.Keys.Union(after.Keys))
+        {
+            before.TryGetValue(ws, out var old);
+            after.TryGetValue(ws, out var then);
+            if (IsSame(old, then)) continue;
+            if (old is null) texts.Remove(ws);
+            else texts[ws] = old;
+        }
+        return texts;
+    }
+
+    private static List<T> TakeBack<T>(IEnumerable<T> current, IEnumerable<T> before, IEnumerable<T> after) where T : IObjectWithId =>
+        [.. current.ExceptBy(Added(before, after).Select(i => i.Id), i => i.Id), .. Added(current, Added(after, before))];
+
+    /// <summary>The parts from before the change. One that was removed by another change stays removed.</summary>
+    private static IEnumerable<T> TakeBack<T>(IEnumerable<T> before, Func<T, T?> findAfter, Func<T, T?> findCurrent, Func<T, T, T, T> takeBack) where T : class
+    {
+        foreach (var old in before)
+        {
+            var (then, now) = (findAfter(old), findCurrent(old));
+            if (then is null) yield return now ?? old;
+            else if (now is not null) yield return takeBack(now, old, then);
+        }
     }
 
     private static async Task<(IObjectWithId, List<IChange>)> RestoreEntry(Entry current, Entry version, MiniLcmRepository repo, List<(LeftOutPartKind, IObjectWithId)> missing)
@@ -145,8 +199,8 @@ public class VersionRestoreService(
             LiteralMeaning = OldTexts(current.LiteralMeaning, version.LiteralMeaning),
             Note = OldTexts(current.Note, version.Note),
             MorphType = version.MorphType,
-            ComplexFormTypes = await StillExisting(LeftOutPartKind.ComplexFormType, version.ComplexFormTypes, repo.ComplexFormTypes, missing),
-            PublishIn = await StillExisting(LeftOutPartKind.Publication, version.PublishIn, repo.Publications, missing),
+            ComplexFormTypes = await StillExisting(LeftOutPartKind.ComplexFormType, version.ComplexFormTypes, current.ComplexFormTypes, repo.ComplexFormTypes, missing),
+            PublishIn = await StillExisting(LeftOutPartKind.Publication, version.PublishIn, current.PublishIn, repo.Publications, missing),
         };
         return (restored,
         [
@@ -163,7 +217,7 @@ public class VersionRestoreService(
         var restored = current.Copy();
         restored.Gloss = OldTexts(current.Gloss, version.Gloss);
         restored.Definition = OldTexts(current.Definition, version.Definition);
-        restored.SemanticDomains = await StillExisting(LeftOutPartKind.SemanticDomain, version.SemanticDomains, repo.SemanticDomains, missing);
+        restored.SemanticDomains = await StillExisting(LeftOutPartKind.SemanticDomain, version.SemanticDomains, current.SemanticDomains, repo.SemanticDomains, missing);
         if (version.PartOfSpeechId is not { } partOfSpeechId)
         {
             (restored.PartOfSpeechId, restored.PartOfSpeech) = (null, null);
@@ -172,7 +226,7 @@ public class VersionRestoreService(
         {
             // when it is gone, the current one is better than none
             var old = version.PartOfSpeech ?? new PartOfSpeech { Id = partOfSpeechId };
-            if (await StillExisting(LeftOutPartKind.PartOfSpeech, [old], repo.PartsOfSpeech, missing) is [var partOfSpeech])
+            if (await StillExisting(LeftOutPartKind.PartOfSpeech, [old], [], repo.PartsOfSpeech, missing) is [var partOfSpeech])
                 (restored.PartOfSpeechId, restored.PartOfSpeech) = (partOfSpeech.Id, partOfSpeech);
         }
 
@@ -219,10 +273,7 @@ public class VersionRestoreService(
         var translationChanges = new List<IChange>();
         foreach (var old in version.Translations)
         {
-            var translation = restored.Translations.FirstOrDefault(t => t.Id == old.Id);
-            // An example had one translation without an id of its own. The sync has given it one since: SetFirstTranslationIdChange
-            if (translation is null && (Translation.IsMissingTranslationId(old.Id) || old.Id == current.DefaultFirstTranslationId))
-                translation = restored.Translations.FirstOrDefault();
+            var translation = FindTranslation(restored, old);
             if (translation is not null)
             {
                 var before = translation.Copy();
@@ -241,14 +292,25 @@ public class VersionRestoreService(
         return (restored, [..patch is null ? [] : new[] { new JsonPatchExampleSentenceChange(current.Id, patch) }, ..translationChanges]);
     }
 
+    private static Translation? FindTranslation(ExampleSentence example, Translation old) =>
+        example.Translations.FirstOrDefault(t => t.Id == old.Id)
+        // An example had one translation without an id of its own. The sync has given it one since: SetFirstTranslationIdChange
+        ?? (Translation.IsMissingTranslationId(old.Id) || old.Id == example.DefaultFirstTranslationId ? example.Translations.FirstOrDefault() : null);
+
+    private static string Text(MultiString texts, WritingSystemId ws) =>
+        StringNormalizer.Normalize(texts.Values.TryGetValue(ws, out var text) ? text : null) ?? "";
+
+    private static bool IsSame(RichString? a, RichString? b) =>
+        (StringNormalizer.Normalize(a)?.GetPlainText() ?? "") == (StringNormalizer.Normalize(b)?.GetPlainText() ?? "");
+
     /// <summary>A text that looks the same as now stays untouched, and an empty one is the same as none.</summary>
     private static MultiString OldTexts(MultiString current, MultiString version)
     {
         var texts = current.Copy();
         foreach (var ws in current.Values.Keys.Union(version.Values.Keys))
         {
-            var old = StringNormalizer.Normalize(version.Values.TryGetValue(ws, out var value) ? value : null) ?? "";
-            if (old == (StringNormalizer.Normalize(current.Values.TryGetValue(ws, out var now) ? now : null) ?? "")) continue;
+            var old = Text(version, ws);
+            if (old == Text(current, ws)) continue;
             if (old == "") texts.Values.Remove(ws);
             else texts[ws] = old;
         }
@@ -271,19 +333,22 @@ public class VersionRestoreService(
 
     private static RichString? OldText(RichString? current, RichString? version)
     {
-        var old = StringNormalizer.Normalize(version);
-        if ((old?.GetPlainText() ?? "") == (StringNormalizer.Normalize(current)?.GetPlainText() ?? "")) return current;
-        return old is { IsEmpty: false } ? old : null;
+        if (IsSame(current, version)) return current;
+        return StringNormalizer.Normalize(version) is { IsEmpty: false } old ? old : null;
     }
 
-    private static async Task<List<T>> StillExisting<T>(LeftOutPartKind kind, IEnumerable<T> items, IQueryable<T> existing, List<(LeftOutPartKind, IObjectWithId)> missing)
+    /// <summary>One that is there now stays, even if it was deleted: an entry keeps its deleted publications.</summary>
+    private static async Task<List<T>> StillExisting<T>(LeftOutPartKind kind, IEnumerable<T> items, IEnumerable<T> current, IQueryable<T> existing, List<(LeftOutPartKind, IObjectWithId)> missing)
         where T : class, IObjectWithId
     {
-        var ids = items.Select(i => i.Id).ToArray();
-        if (ids.Length == 0) return [];
-        var found = await existing.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id);
-        missing.AddRange(items.Where(i => !found.ContainsKey(i.Id)).Select(i => (kind, (IObjectWithId)i)));
-        return [.. ids.Where(found.ContainsKey).Select(id => found[id])];
+        var known = current.DistinctBy(i => i.Id).ToDictionary(i => i.Id);
+        var ids = items.Select(i => i.Id).Where(id => !known.ContainsKey(id)).ToArray();
+        if (ids.Length > 0)
+        {
+            foreach (var found in await existing.Where(o => ids.Contains(o.Id)).ToArrayAsync()) known[found.Id] = found;
+        }
+        missing.AddRange(items.Where(i => !known.ContainsKey(i.Id)).Select(i => (kind, (IObjectWithId)i)));
+        return [.. items.Where(i => known.ContainsKey(i.Id)).Select(i => known[i.Id])];
     }
 
     private static IEnumerable<T> Added<T>(IEnumerable<T> before, IEnumerable<T> after) where T : IObjectWithId =>

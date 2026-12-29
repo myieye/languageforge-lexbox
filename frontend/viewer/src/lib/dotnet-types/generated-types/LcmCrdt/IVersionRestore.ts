@@ -11,7 +11,7 @@ export interface IVersionRestore
 	current: IObjectWithId;
 	restored: IObjectWithId;
 	currentSnapshotId: string;
-	beforeChange: boolean;
+	undo: boolean;
 	leftOut: ILeftOutPart[];
 }
 /* eslint-enable */

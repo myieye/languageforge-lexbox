@@ -222,6 +222,7 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(RestoredEntry),
             typeof(LeftOutPart),
             typeof(VersionRestore),
+            typeof(VersionRestores),
             typeof(ChangeContext),
             typeof(ChangeEntity<IChange>),
             typeof(IChange),

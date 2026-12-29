@@ -9,11 +9,11 @@ const oldNote = 'a long note that got lost';
  * Opens a word that has two versions: it was created with a note, then the note was emptied.
  * The history does what the backend does, for the texts of a word.
  */
-async function openWordWithHistory(page: Page, {write = true} = {}): Promise<string> {
+async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false} = {}): Promise<string> {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
-  await page.evaluate(async ({id, note, write}) => {
+  await page.evaluate(async ({id, note, write, newestIsSlow}) => {
     const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
     const now = async () => structuredClone(await demoApi.getEntry(id)) as unknown as IEntry;
     const start = await now();
@@ -24,13 +24,18 @@ async function openWordWithHistory(page: Page, {write = true} = {}): Promise<str
     const texts = ({citationForm, note}: IEntry) => ({citationForm, note});
     const same = (a: IEntry, b: IEntry) => JSON.stringify(texts(a)) === JSON.stringify(texts(b));
 
-    const getVersionRestore: IHistoryServiceJsInvokable['getVersionRestore'] = async (commitId) => {
+    const getVersionRestores: IHistoryServiceJsInvokable['getVersionRestores'] = async (commitId) => {
       const current = await now();
       const index = Number(commitId);
-      const beforeChange = index > 0 && JSON.stringify(versions[index].note) === JSON.stringify(current.note);
-      const version = versions[beforeChange ? index - 1 : index];
-      if (same(version, current)) return undefined;
-      return {current, restored: {...current, ...texts(version)}, currentSnapshotId: JSON.stringify(texts(current)), beforeChange, leftOut: []};
+      const plan = (undo: boolean, fields: Partial<IEntry>) => {
+        const restored = {...current, ...fields};
+        return same(restored, current) ? undefined : {current, restored, currentSnapshotId: JSON.stringify(texts(current)), undo, leftOut: []};
+      };
+      if (newestIsSlow && index === 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        setTimeout(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered = true, 100);
+      }
+      return {undo: index > 0 ? plan(true, {note: versions[index - 1].note}) : undefined, restore: plan(false, texts(versions[index]))};
     };
     const {supportedFeatures} = demoApi;
     demoApi.supportedFeatures = async () => ({...await supportedFeatures.call(demoApi), history: true});
@@ -44,15 +49,16 @@ async function openWordWithHistory(page: Page, {write = true} = {}): Promise<str
         commitId, changeIndex: 0, changeName: 'Edit entry', entityType: 'Entry', affectedEntries: [versions[1]],
         previousSnapshot: versions[Number(commitId) - 1], snapshot: versions[Number(commitId)], currentSnapshot: versions[1],
       } as unknown as IChangeContext),
-      getVersionRestore,
-      restoreVersion: async (commitId: string, objectId: string, currentSnapshotId: string) => {
-        const plan = await getVersionRestore(commitId, objectId);
+      getVersionRestores,
+      restoreVersion: async (commitId: string, objectId: string, undo: boolean, currentSnapshotId: string) => {
+        const plans = await getVersionRestores(commitId, objectId);
+        const plan = undo ? plans.undo : plans.restore;
         if (plan?.currentSnapshotId !== currentSnapshotId) return false;
         await demoApi.updateEntry(plan.current as IEntry, plan.restored as IEntry);
         return true;
       },
     } as unknown as IHistoryServiceJsInvokable);
-  }, {id: entryId, note: oldNote, write});
+  }, {id: entryId, note: oldNote, write, newestIsSlow});
   await projectPage.selectEntryByFilter(headword);
   return entryId;
 }
@@ -63,21 +69,32 @@ async function openHistory(page: Page) {
   await expect(page.getByRole('heading', {name: 'History'})).toBeVisible();
 }
 
+const citationForm = (page: Page) => page.locator('[data-field-id="citationForm"] input').first();
+
+async function type(page: Page, text: string) {
+  await citationForm(page).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(text);
+}
+
 const savedNote = (page: Page, id: string) => page.evaluate(async (id) => JSON.stringify((await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.note), id);
 
-test('a text that was emptied comes back from the change that emptied it', async ({page}) => {
+test('undoing the change that emptied a text brings it back, and keeps what was typed since', async ({page}) => {
   const id = await openWordWithHistory(page);
+  await type(page, 'typed-since');
   await openHistory(page);
 
-  await page.getByRole('button', {name: 'Restore the version before this change'}).click();
+  await page.getByRole('button', {name: 'Undo this change'}).click();
   const review = page.getByRole('dialog');
-  await expect(review.getByRole('heading', {name: 'Restore the version before this change?'})).toBeFocused();
+  await expect(review.getByRole('heading', {name: 'Undo this change?'})).toBeFocused();
   await expect(review.getByText(oldNote)).toBeVisible();
   expect(await savedNote(page, id)).not.toContain(oldNote);
-  await review.getByRole('button', {name: 'Restore', exact: true}).click();
+  await review.getByRole('button', {name: 'Undo this change'}).click();
 
   await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('Change undone')).toBeVisible();
   expect(await savedNote(page, id)).toContain(oldNote);
+  await expect(citationForm(page)).toHaveValue(/typed-since/);
 });
 
 test('an older version can be chosen, and cancelled step by step', async ({page}) => {
@@ -97,10 +114,7 @@ test('an older version can be chosen, and cancelled step by step', async ({page}
 
 test('what was typed just before is part of what is shown', async ({page}) => {
   await openWordWithHistory(page);
-  const citation = page.locator('[data-field-id="citationForm"] input').first();
-  await citation.click();
-  await page.keyboard.press('End');
-  await page.keyboard.type('typed-now');
+  await type(page, 'typed-now');
   await openHistory(page);
   await page.getByRole('dialog').getByRole('row').last().click();
   await page.getByRole('button', {name: 'Restore this version'}).click();
@@ -111,7 +125,7 @@ test('what was typed just before is part of what is shown', async ({page}) => {
 test('what changes after it was shown is shown before it is overwritten', async ({page}) => {
   const id = await openWordWithHistory(page);
   await openHistory(page);
-  await page.getByRole('button', {name: 'Restore the version before this change'}).click();
+  await page.getByRole('button', {name: 'Undo this change'}).click();
   const review = page.getByRole('dialog');
   await expect(review.getByText(oldNote)).toBeVisible();
 
@@ -120,12 +134,12 @@ test('what changes after it was shown is shown before it is overwritten', async 
     const before = structuredClone(await demoApi.getEntry(id)) as unknown as IEntry;
     await demoApi.updateEntry(before, {...before, citationForm: {...before.citationForm, seh: 'somebody-elses'}});
   }, id);
-  await review.getByRole('button', {name: 'Restore', exact: true}).click();
+  await review.getByRole('button', {name: 'Undo this change'}).click();
 
   await expect(review.getByText(/was changed in the meantime/)).toBeVisible();
   await expect(review.getByText('somebody-elses').first()).toBeVisible();
   expect(await savedNote(page, id)).not.toContain(oldNote);
-  await review.getByRole('button', {name: 'Restore', exact: true}).click();
+  await review.getByRole('button', {name: 'Undo this change'}).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   expect(await savedNote(page, id)).toContain(oldNote);
 });
@@ -134,5 +148,16 @@ test('people who may not edit get no restore button', async ({page}) => {
   await openWordWithHistory(page, {write: false});
   await openHistory(page);
   await expect(page.getByText(oldNote)).toBeVisible();
-  await expect(page.getByRole('button', {name: /Restore/})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /Restore|Undo/})).toHaveCount(0);
+});
+
+test('a late answer brings no buttons for another change', async ({page}) => {
+  await openWordWithHistory(page, {newestIsSlow: true});
+  await openHistory(page);
+  await page.getByRole('dialog').getByRole('row').last().click();
+  await expect(page.getByRole('button', {name: 'Restore this version'})).toBeVisible();
+
+  await page.waitForFunction(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered);
+  await expect(page.getByRole('button', {name: 'Restore this version'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Undo this change'})).toBeHidden();
 });

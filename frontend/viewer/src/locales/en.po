@@ -1000,6 +1000,10 @@ msgstr "All authors"
 msgid "All changes on this device have been sent."
 msgstr "All changes on this device have been sent."
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "All fields go back to how they were then."
+msgstr "All fields go back to how they were then."
+
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -1462,6 +1466,13 @@ msgstr "Change part of speech"
 #: src/lib/activity/change-labels.ts
 msgid "Change semantic domain"
 msgstr "Change semantic domain"
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#. Message after "Undo this change", and mark on the new line in the history
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Change undone"
+msgstr "Change undone"
 
 #. Activity-log line. {0} = field label (e.g. "Part of speech") or singular list-item noun (e.g. "complex form type"). Used when the new value is unknown or not displayed.
 #: src/lib/activity/ChangeSummary.svelte
@@ -5012,6 +5023,11 @@ msgstr "Only the meaning is added. This is left out:"
 msgid "Only the sense is added. This is left out:"
 msgstr "Only the sense is added. This is left out:"
 
+#. Before what was typed for a new entry is added to an existing entry. A list of field names and typed texts follows
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Only this change goes back. Newer changes in other fields stay."
+msgstr "Only this change goes back. Newer changes in other fields stay."
+
 #. Button to open downloaded project
 #: src/home/Server.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -5996,14 +6012,7 @@ msgstr "Restore adds what FieldWorks Lite shows. Information that only exists in
 msgid "Restore entry"
 msgstr "Restore entry"
 
-#: src/lib/history/HistoryView.svelte
-msgid "Restore the version before this change"
-msgstr "Restore the version before this change"
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Restore the version before this change?"
-msgstr "Restore the version before this change?"
-
+#. Button in the history of a word. Everything goes back to how it was right after this change
 #: src/lib/history/HistoryView.svelte
 msgid "Restore this version"
 msgstr "Restore this version"
@@ -7618,6 +7627,16 @@ msgstr "Undo a merge of words"
 #: src/lib/merge/UndoMergeButton.svelte
 msgid "Undo merge"
 msgstr "Undo merge"
+
+#. Button in the history of a word. Takes back only what this one change did. Newer changes in other fields stay
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Undo this change"
+msgstr "Undo this change"
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Undo this change?"
+msgstr "Undo this change?"
 
 #. List of possible duplicates (words that look alike): read out by screen readers after Undo
 #: src/lib/merge/DuplicatesView.svelte

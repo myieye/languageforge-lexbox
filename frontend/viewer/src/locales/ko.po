@@ -1005,6 +1005,10 @@ msgstr "모든 저자"
 msgid "All changes on this device have been sent."
 msgstr ""
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "All fields go back to how they were then."
+msgstr ""
+
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -1466,6 +1470,13 @@ msgstr ""
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Change semantic domain"
+msgstr ""
+
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#. Message after "Undo this change", and mark on the new line in the history
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Change undone"
 msgstr ""
 
 #. Activity-log line. {0} = field label (e.g. "Part of speech") or singular list-item noun (e.g. "complex form type"). Used when the new value is unknown or not displayed.
@@ -5017,6 +5028,11 @@ msgstr ""
 msgid "Only the sense is added. This is left out:"
 msgstr ""
 
+#. Before what was typed for a new entry is added to an existing entry. A list of field names and typed texts follows
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Only this change goes back. Newer changes in other fields stay."
+msgstr ""
+
 #. Button to open downloaded project
 #: src/home/Server.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -6001,14 +6017,7 @@ msgstr ""
 msgid "Restore entry"
 msgstr ""
 
-#: src/lib/history/HistoryView.svelte
-msgid "Restore the version before this change"
-msgstr ""
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Restore the version before this change?"
-msgstr ""
-
+#. Button in the history of a word. Everything goes back to how it was right after this change
 #: src/lib/history/HistoryView.svelte
 msgid "Restore this version"
 msgstr ""
@@ -7622,6 +7631,16 @@ msgstr ""
 #: src/lib/merge/MergedEntryAlert.svelte
 #: src/lib/merge/UndoMergeButton.svelte
 msgid "Undo merge"
+msgstr ""
+
+#. Button in the history of a word. Takes back only what this one change did. Newer changes in other fields stay
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Undo this change"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Undo this change?"
 msgstr ""
 
 #. List of possible duplicates (words that look alike): read out by screen readers after Undo
