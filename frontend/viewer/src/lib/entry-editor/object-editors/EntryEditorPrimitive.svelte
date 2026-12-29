@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {MorphTypeKind, type IEntry} from '$lib/dotnet-types';
+  import {MorphTypeKind, ViewBase, type IEntry} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
   import {entityConfig, type EntryFieldId} from '../../views/entity-config';
@@ -9,6 +9,8 @@
   import {MultiSelect, MultiWsInput, RichMultiWsInput, Select, type WsInputNote} from '$lib/components/field-editors';
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
+  import AlternateForms from '../field-editors/AlternateForms.svelte';
+  import {useAlternateForms} from '../allomorphs.svelte';
   import type {EditorSubGridProps} from '$lib/components/editor/editor-sub-grid.svelte';
   import {mergeProps} from 'bits-ui';
   import {initSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
@@ -55,6 +57,10 @@
 
   const entryFields = $derived(viewService.currentView.entryFields);
   const fields = $derived(fieldRecord(entryFields));
+  // Not one of the view's fields: those come from Entry, and custom views would offer it where it can't show
+  const alternateForms = useAlternateForms(() => !modalMode && viewService.currentView.base === ViewBase.FieldWorks ? entry : undefined);
+  const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
+    field.fieldId === 'complexFormTypes' ? [field, {fieldId: 'allomorphs', show: !!alternateForms.current.length}] : field));
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
@@ -62,7 +68,7 @@
     .map(({mt}) => mt));
 </script>
 
-<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(entryFields) } })}>
+<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(gridFields) } })}>
   <Editor.Field.Root fieldId="lexemeForm" class={cn(fields.lexemeForm?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.entry.lexemeForm.label)} helpId={entityConfig.entry.lexemeForm.helpId} />
     <Editor.Field.Body subGrid>
@@ -140,6 +146,15 @@
           idSelector="id" />
       </Editor.Field.Body>
     </Editor.Field.Root>
+
+    {#if alternateForms.current.length}
+      <Editor.Field.Root style="grid-area: allomorphs" data-field-id="allomorphs">
+        <Editor.Field.Title name={$t`Allomorphs`} />
+        <Editor.Field.Body>
+          <AlternateForms allomorphs={alternateForms.current} {entry} />
+        </Editor.Field.Body>
+      </Editor.Field.Root>
+    {/if}
   {/if}
 
   <Editor.Field.Root fieldId="literalMeaning" class={cn(fields.literalMeaning?.show || 'hidden')}>

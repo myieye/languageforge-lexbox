@@ -41,5 +41,8 @@ export function useFeatures(): LexboxFeatures {
     get plugins() {
       return !!context.features.plugins && hasFlag('plugins');
     },
+    get allomorphs() {
+      return !!context.features.allomorphs;
+    },
   } satisfies Required<IMiniLcmFeatures>;
 }
