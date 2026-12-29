@@ -65,6 +65,8 @@ app.Use(async (context, next) =>
     await next();
 });
 
+app.UseMediaUploadLimit();
+
 // Load project ID from request
 app.Use((context, next) =>
 {
