@@ -19,7 +19,7 @@ public class FailedReplayTests : DataModelTestBase
 
     private FailedReplayTests(LogRecorder log) : base(configure: services => services
         .AddLogging(logging => logging.AddProvider(log))
-        .Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "Added a broken change", v => v.Change<BrokenChange>())))
+        .Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(4, "Added a broken change", v => v.Change<BrokenChange>())))
     {
         _log = log;
     }

@@ -16,7 +16,7 @@ public class FailedSyncDumpTests : IAsyncLifetime
     private const string Commits = $"CREATE TRIGGER Refuse BEFORE INSERT ON Commits BEGIN SELECT RAISE(ABORT, '{Refusal}'); END";
     private const string Words = $"CREATE TRIGGER Refuse BEFORE INSERT ON Word BEGIN SELECT RAISE(ABORT, '{Refusal}'); END";
     private readonly DataModelTestBase _client = new(configure: services => services
-        .Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(1, "Added a change that can't be written", v => v.Change<UnwritableChange>())));
+        .Configure<HarmonyConfig>(config => config.ModelVersionBuilder.Add(4, "Added a change that can't be written", v => v.Change<UnwritableChange>())));
     private readonly string _outputPath = Path.Combine(Path.GetTempPath(), $"harmony-failed-sync-{Guid.NewGuid():N}");
     private string DumpFile => Path.Combine(_outputPath, "last-failed-import.json");
 
