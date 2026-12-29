@@ -15,6 +15,7 @@
   import DiffNoVisibleChanges from './DiffNoVisibleChanges.svelte';
   import {exampleAnchor} from './anchor-text';
   import DiffCollapsed from './DiffCollapsed.svelte';
+  import DiffCustomFields from './DiffCustomFields.svelte';
   import {provideDiffFocus} from './diff-focus.svelte';
   import {changedFieldIds, changesOnly, showChangedFields, type DiffMode} from './changed-fields';
   import {exampleCompareAs} from './compare-as';
@@ -88,5 +89,7 @@
       </DiffShell>
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <DiffCustomFields fields={exampleFields} {before} {after} />
 </Editor.SubGrid>
 <DiffCollapsed focus={diffFocus} unchanged={focus.unchanged} />

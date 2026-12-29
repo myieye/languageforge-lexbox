@@ -1,3 +1,4 @@
+import {customFieldId, fieldValue, hasCustomText, isCustomFieldId, type WithCustomFields} from '$lib/views/custom-fields';
 import type {FieldId} from '$lib/views/entity-config';
 import type {TypedViewField} from '$lib/views/view-data';
 
@@ -14,7 +15,11 @@ export function showChangedFields<T extends FieldId, M extends object>(
   fields: TypedViewField<T>[], before: M | undefined, after: M | undefined, compareAs: CompareAs<T, M> = {},
 ): TypedViewField<T>[] {
   const changed = changedFieldIds(fields, before, after, compareAs);
-  return fields.map((field) => field.show || !changed.has(field.fieldId) ? field : {...field, show: true});
+  return withDeletedCustomFields(fields, before, after).map((field) => {
+    if (changed.has(field.fieldId)) return {...field, show: true};
+    if (!field.onlyWithText || !isCustomFieldId(field.fieldId)) return field;
+    return {...field, show: hasCustomText(after as WithCustomFields | undefined, field.fieldId)};
+  });
 }
 
 /** The fields whose diff would show a change, compared like {@link showChangedFields}, whether shown or not. */
@@ -22,9 +27,19 @@ export function changedFieldIds<T extends FieldId, M extends object>(
   fields: TypedViewField<T>[], before: M | undefined, after: M | undefined, compareAs: CompareAs<T, M> = {},
 ): Set<T> {
   const compared = comparer(compareAs);
-  return new Set(fields
+  return new Set(withDeletedCustomFields(fields, before, after)
     .filter((field) => valueChanged(compared(before, field.fieldId), compared(after, field.fieldId)))
     .map((field) => field.fieldId));
+}
+
+/** The history can have texts of custom fields that were deleted in FieldWorks since */
+function withDeletedCustomFields<T extends FieldId>(fields: TypedViewField<T>[], before: object | undefined, after: object | undefined): TypedViewField<T>[] {
+  const known = new Set<string>(fields.map((field) => field.fieldId));
+  const deleted = new Set([before, after]
+    .flatMap((object) => Object.keys((object as WithCustomFields | undefined)?.customFields?.texts ?? {}))
+    .map(customFieldId)
+    .filter((id) => !known.has(id)));
+  return [...fields, ...[...deleted].map((id) => ({fieldId: id as T, show: false}))];
 }
 
 /**
@@ -52,10 +67,10 @@ export function changedValues(
   return {shown: changed, unchanged: wsIds.filter((wsId) => !changed.includes(wsId) && after?.[wsId]).length};
 }
 
-function comparer<T extends FieldId, M>(compareAs: CompareAs<T, M>): (model: M | undefined, fieldId: string) => unknown {
+function comparer<T extends FieldId, M extends object>(compareAs: CompareAs<T, M>): (model: M | undefined, fieldId: string) => unknown {
   const projections = compareAs as Record<string, ((value: unknown) => unknown) | undefined>;
   return (model, fieldId) => {
-    const value = (model as Record<string, unknown> | undefined)?.[fieldId];
+    const value = fieldValue(model, fieldId);
     const project = projections[fieldId];
     return value === undefined || value === null || !project ? value : project(value);
   };

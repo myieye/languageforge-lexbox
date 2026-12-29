@@ -13,6 +13,9 @@
   import {mergeProps} from 'bits-ui';
   import {initSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
   import type {Snippet} from 'svelte';
+  import type {CustomFieldId} from '$lib/views/custom-fields';
+  import CustomFieldRows from './CustomFieldRows.svelte';
+  import {ShownFields} from './shown-fields.svelte';
   import {tvt} from '$lib/views/view-text';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import {morphTypeGroup, morphTypeGroupIndex} from '$project/data/morph-type-groups';
@@ -23,7 +26,7 @@
     readonly?: boolean;
     autofocus?: boolean;
     modalMode?: boolean;
-    onchange?: (entry: IEntry, field: EntryFieldId) => void;
+    onchange?: (entry: IEntry, field: EntryFieldId | CustomFieldId) => void;
     publishInDescription?: Snippet;
     /** Changing the morph type later can leave the lexeme form's markers inconsistent, so only a new entry may set it */
     newEntry?: boolean;
@@ -52,11 +55,12 @@
   const morphTypes = useMorphTypesService();
   initSubjectContext(() => entry);
 
-  function onFieldChanged(field: EntryFieldId) {
+  function onFieldChanged(field: EntryFieldId | CustomFieldId) {
     onchange?.(entry, field);
   }
 
-  const entryFields = $derived(viewService.currentView.entryFields);
+  const shownFields = new ShownFields(() => entry, () => viewService.currentView.entryFields);
+  const entryFields = $derived(shownFields.current);
   const fields = $derived(fieldRecord(entryFields));
   const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
   const morphTypeOptions = $derived(morphTypes.current
@@ -183,4 +187,6 @@
       {@render publishInDescription?.()}
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <CustomFieldRows object={entry} fields={entryFields} {readonly} onchange={onFieldChanged} />
 </Editor.SubGrid>

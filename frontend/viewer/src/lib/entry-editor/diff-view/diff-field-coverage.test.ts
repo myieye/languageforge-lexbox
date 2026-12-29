@@ -36,7 +36,7 @@ const SHOWN_OUTSIDE_VIEW: Partial<Record<EntityType, string[]>> = {
 
 // Model keys whose changes a primitive doesn't show: a change to only these reads "No visible changes".
 const NOT_VISIBLE: Record<'entry' | 'sense' | 'example', string[]> = {
-  // customFields isn't in the editor yet either
+  // customFields is checked below: its fields come from the project
   entry: ['id', 'deletedAt', 'senses', 'customFields', ...NOT_DIFFED.entry ?? []],
   // partOfSpeechId is the source of truth
   sense: ['id', 'deletedAt', 'entryId', 'partOfSpeech', 'exampleSentences', 'customFields'],
@@ -52,6 +52,10 @@ describe('diff primitives stay in sync with the editor fields', () => {
       expect(rendered).toEqual(expected);
     });
   }
+});
+
+it.each(cases)('$file shows custom fields', ({file}) => {
+  expect(readFileSync(join(here, file), 'utf8')).toContain('<DiffCustomFields ');
 });
 
 describe('every model key is either diffed or explicitly not visible', () => {

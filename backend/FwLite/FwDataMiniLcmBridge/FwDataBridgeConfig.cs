@@ -42,10 +42,10 @@ public class FwDataBridgeConfig
     public bool AutoMigrateLcmData { get; set; } = false;
 
     /// <summary>
-    /// For projects opened directly. Off until the app shows custom fields: then entries come with null <see cref="MiniLcm.Models.Entry.CustomFields"/>,
-    /// which means "not known". The sync and the import read them in any case.
+    /// Off: entries come with null <see cref="MiniLcm.Models.Entry.CustomFields"/>, which means "not known".
+    /// The sync and the import read them in any case.
     /// </summary>
-    public bool ReadCustomFieldValues { get; set; } = false;
+    public bool ReadCustomFieldValues { get; set; } = true;
 
     public GridifyMapper<ILexEntry> Mapper { get; set; } = EntryFilter.NewMapper(new LexEntryFilterMapProvider());
 }

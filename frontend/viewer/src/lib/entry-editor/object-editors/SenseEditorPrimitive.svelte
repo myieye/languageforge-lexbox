@@ -11,6 +11,9 @@
   import {mergeProps} from 'bits-ui';
   import type {Snippet} from 'svelte';
   import {entityConfig, type EntityFields} from '../../views/entity-config';
+  import type {CustomFieldId} from '$lib/views/custom-fields';
+  import CustomFieldRows from './CustomFieldRows.svelte';
+  import {ShownFields} from './shown-fields.svelte';
   import {tvt} from '$lib/views/view-text';
   import PicturesEditor from '../field-editors/PicturesEditor.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
@@ -21,7 +24,7 @@
     entry?: IEntry;
     readonly?: boolean;
     modalMode?: boolean;
-    onchange?: (sense: ISense, field: EntityFields<'sense'>) => void;
+    onchange?: (sense: ISense, field: EntityFields<'sense'> | CustomFieldId) => void;
     partOfSpeechDescription?: Snippet;
     semanticDomainsDescription?: Snippet;
   };
@@ -42,11 +45,12 @@
   const semanticDomains = useSemanticDomains();
   const viewService = useViewService();
   initSubjectContext(() => sense);
-  function onFieldChanged(field: EntityFields<'sense'>) {
+  function onFieldChanged(field: EntityFields<'sense'> | CustomFieldId) {
     onchange?.(sense, field);
   }
 
-  const senseFields = $derived(viewService.currentView.senseFields);
+  const shownFields = new ShownFields(() => sense, () => viewService.currentView.senseFields);
+  const senseFields = $derived(shownFields.current);
   const fields = $derived(fieldRecord(senseFields));
   // They're stored on the entry, so they need it; modals leave them out
   const showComplexForms = $derived(!!entry && !modalMode && showsSenseComplexForms(viewService.currentView));
@@ -133,4 +137,6 @@
       <PicturesEditor bind:pictures={() => sense.pictures ?? [], (v) => (sense.pictures = v)} entryId={sense.entryId} senseId={sense.id} {readonly} />
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <CustomFieldRows object={sense} fields={senseFields} {readonly} onchange={onFieldChanged} />
 </Editor.SubGrid>

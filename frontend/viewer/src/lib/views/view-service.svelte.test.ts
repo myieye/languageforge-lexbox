@@ -4,6 +4,8 @@ import {isCustomView, BUILT_IN_VIEWS, FW_LITE_VIEW, FW_CLASSIC_VIEW, type View, 
 import {ViewService} from './view-service.svelte';
 import {ViewBase, type ICustomView} from '$lib/dotnet-types';
 import type {CustomViewService} from '$project/data/custom-view-service.svelte';
+import type {CustomFieldService} from '$project/data/custom-field-service.svelte';
+import {toCustomFields, type CustomField} from './custom-fields';
 import type {FieldId} from './entity-config';
 import type {ProjectStorage} from '$lib/storage';
 
@@ -82,9 +84,9 @@ const mockProjectStorage = {
   }
 } as unknown as ProjectStorage;
 
-function createViewService(customViews: ICustomView[] = []): {service: ViewService, mockCustomViewService: MockCustomViewService} {
+function createViewService(customViews: ICustomView[] = [], customFields: CustomField[] = []): {service: ViewService, mockCustomViewService: MockCustomViewService} {
   const mockCustomViewService = new MockCustomViewService(customViews);
-  return {service: new ViewService(mockCustomViewService as unknown as CustomViewService, mockProjectStorage, {persist: false}), mockCustomViewService};
+  return {service: new ViewService(mockCustomViewService as unknown as CustomViewService, {current: customFields} as CustomFieldService, mockProjectStorage, {persist: false}), mockCustomViewService};
 }
 
 describe('ViewService', () => {

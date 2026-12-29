@@ -1,0 +1,34 @@
+import type {ICustomFieldDefinition} from '$lib/dotnet-types';
+import {type EventBus, useEventBus} from '$lib/services/event-bus';
+import {onlyInFieldWorks, toCustomFields, type CustomField} from '$lib/views/custom-fields';
+import type {EntityType} from '$lib/views/entity-config';
+import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
+import type {DetachedResourceReturn} from '$project/detached-resource';
+
+const symbol = Symbol.for('fw-lite-custom-field-service');
+
+export function useCustomFieldService(): CustomFieldService {
+  const projectContext = useProjectContext();
+  return projectContext.getOrAdd(symbol, () => new CustomFieldService(projectContext, useEventBus()));
+}
+
+/** The project's custom fields. Only a sync changes them, because FieldWorks owns them. */
+export class CustomFieldService {
+  #definitions: DetachedResourceReturn<ICustomFieldDefinition[]>;
+
+  constructor(projectContext: ProjectContext, eventBus: EventBus) {
+    this.#definitions = projectContext.apiResource([], (api) => api.getCustomFieldDefinitions());
+    $effect(() => eventBus.onProjectSync(projectContext.projectCode, () => void this.#definitions.refetch()));
+  }
+
+  /** The text fields, by label */
+  current: CustomField[] = $derived.by(() => toCustomFields(this.#definitions.current));
+
+  find(fieldId: string): CustomField | undefined {
+    return this.current.find((field) => field.fieldId === fieldId);
+  }
+
+  onlyInFieldWorks(entity: EntityType): string[] {
+    return onlyInFieldWorks(this.#definitions.current, entity);
+  }
+}

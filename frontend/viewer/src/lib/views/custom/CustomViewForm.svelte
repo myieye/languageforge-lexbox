@@ -7,7 +7,7 @@
   import {t} from 'svelte-i18n-lingui';
 
   import {FW_CLASSIC_VIEW, FW_LITE_VIEW} from '../view-data';
-  import {ViewBase, type ICustomView} from '$lib/dotnet-types';
+  import {ViewBase, type ICustomView, type IViewField} from '$lib/dotnet-types';
   import {validateForm} from './validation';
   import {randomId} from '$lib/utils';
 
@@ -15,6 +15,9 @@
   import CustomViewWritingSystems from './CustomViewWritingSystems.svelte';
   import {toApiViewFields, useViewService} from '../view-service.svelte';
   import {pt} from '../view-text';
+  import {isCustomFieldId} from '../custom-fields';
+  import type {EntityType} from '../entity-config';
+  import {useCustomFieldService} from '$project/data';
 
   interface Props {
     value?: ICustomView | null;
@@ -24,6 +27,7 @@
   }
 
   const viewService = useViewService();
+  const customFieldService = useCustomFieldService();
 
   let {value: editingValue, submitLabel, onSubmit, onCancel}: Props = $props();
 
@@ -32,13 +36,15 @@
 
   function defaultCustomView(base: ViewBase = ViewBase.FwLite): ICustomView {
     const root = base === ViewBase.FieldWorks ? FW_CLASSIC_VIEW : FW_LITE_VIEW;
+    // All of them, because it's easier to notice one too many than one that is missing
+    const customFields = (entity: EntityType) => customFieldService.current.filter(f => f.entity === entity).map(({fieldId}) => ({fieldId}));
     return {
       id: randomId(),
       name: '',
       base: root.base,
-      entryFields: toApiViewFields(root.entryFields),
-      senseFields: toApiViewFields(root.senseFields),
-      exampleFields: toApiViewFields(root.exampleFields),
+      entryFields: [...toApiViewFields(root.entryFields), ...customFields('entry')],
+      senseFields: [...toApiViewFields(root.senseFields), ...customFields('sense')],
+      exampleFields: [...toApiViewFields(root.exampleFields), ...customFields('example')],
     };
   }
 
@@ -50,12 +56,17 @@
     () => {
       if (!fieldSelectionDirty && value) {
         const baseView = defaultCustomView(value.base);
-        value.entryFields = baseView.entryFields;
-        value.senseFields = baseView.senseFields;
-        value.exampleFields = baseView.exampleFields;
+        value.entryFields = replaceBuiltIn(value.entryFields, baseView.entryFields);
+        value.senseFields = replaceBuiltIn(value.senseFields, baseView.senseFields);
+        value.exampleFields = replaceBuiltIn(value.exampleFields, baseView.exampleFields);
       }
     },
   );
+
+  // The base view says nothing about the custom fields
+  function replaceBuiltIn(fields: IViewField[], base: IViewField[]): IViewField[] {
+    return [...base.filter(f => !isCustomFieldId(f.fieldId)), ...fields.filter(f => isCustomFieldId(f.fieldId))];
+  }
 
   async function submit() {
     error = undefined;
