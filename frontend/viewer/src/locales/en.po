@@ -156,6 +156,11 @@ msgstr "{0} hidden by this view."
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr "{0} is already on this device, so it was opened without syncing."
 
+#. Short line above the next word, after the user marked the previous one as reviewed, with an Undo button beside it. {0} is the headword of the word that was marked
+#: src/project/review/ReviewBar.svelte
+msgid "{0} is reviewed"
+msgstr "{0} is reviewed"
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "{0} KB"
@@ -201,6 +206,7 @@ msgstr "{0} Server"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
+#: src/project/review/ReviewBar.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 
@@ -248,6 +254,11 @@ msgstr "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks
 #: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# result} other {# results}}"
 msgstr "{num, plural, one {# result} other {# results}}"
+
+#. Toggle button above the word list, short: how many words still need reviewing. Pressed, the list shows only those. The same words as the filter "To review"
+#: src/project/review/ToReviewBadge.svelte
+msgid "{num, plural, one {# to review} other {# to review}}"
+msgstr "{num, plural, one {# to review} other {# to review}}"
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
@@ -1007,6 +1018,22 @@ msgstr "Changed {0}"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Changed {0} to"
 msgstr "Changed {0} to"
+
+#. State of the open word: somebody marked it as reviewed, and it has other changes now, so it needs another look. {0} is the reviewer's name, {1} the date of the review
+#: src/project/review/ReviewBar.svelte
+msgid "Changed since {0} reviewed it, {1}"
+msgstr "Changed since {0} reviewed it, {1}"
+
+#. Tooltip and screen reader text of a small icon beside a word in the list: it was marked as reviewed and has changed, so it needs another look
+#: src/project/review/ReviewSign.svelte
+#: src/project/review/ReviewSign.svelte
+msgid "Changed since it was reviewed"
+msgstr "Changed since it was reviewed"
+
+#. State of the open word when the reviewer's name isn't known. {0} is the date of the review, not of the change
+#: src/project/review/ReviewBar.svelte
+msgid "Changed since it was reviewed, {0}"
+msgstr "Changed since it was reviewed, {0}"
 
 #. Explanation of sync behavior
 #: src/project/sync/FwClassicSyncView.svelte
@@ -1864,6 +1891,11 @@ msgstr "entries"
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Entries missing..."
 msgstr "Entries missing..."
+
+#. Explains the filter "To review", in views with FieldWorks terms (Entry). "Since" means since they were reviewed
+#: src/project/browse/SearchFilter.svelte
+msgid "Entries that nobody has reviewed, or that changed since."
+msgstr "Entries that nobody has reviewed, or that changed since."
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with a part of speech"
@@ -2877,7 +2909,15 @@ msgstr "Manager"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Manual update is required. Please follow the instructions provided."
 
+#. Button and menu item: says that the user has checked the open word and finds it good. The result is shown as "Reviewed by ..."
+#: src/project/browse/EntryMenu.svelte
+#: src/project/review/ReviewBar.svelte
+msgid "Mark reviewed"
+msgstr "Mark reviewed"
+
+#. Read out by screen readers after the user pressed "Mark reviewed"
 #: src/lib/activity/ChangeSummary.svelte
+#: src/project/review/ReviewBar.svelte
 msgid "Marked as reviewed"
 msgstr "Marked as reviewed"
 
@@ -3372,6 +3412,11 @@ msgstr "Not logged in, unable to download"
 msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
 
+#. State of the open word: nobody has marked it as reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "Not reviewed yet"
+msgstr "Not reviewed yet"
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
@@ -3384,6 +3429,11 @@ msgstr "Not synced"
 #: src/lib/views/entity-config.ts
 msgid "Note"
 msgstr "Note"
+
+#. Shown after the last word of the list was marked as reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "Nothing left to review."
+msgstr "Nothing left to review."
 
 #. Error tooltip/message on the copy button when there is no text content available to copy to the clipboard.
 #: src/lib/components/ui/button/copy-button.svelte
@@ -4103,6 +4153,11 @@ msgstr "Remove filter: {0}"
 msgid "Remove from project"
 msgstr "Remove from project"
 
+#. Menu item for a word that is marked as reviewed: takes the mark away, so the word needs reviewing again
+#: src/project/browse/EntryMenu.svelte
+msgid "Remove reviewed mark"
+msgstr "Remove reviewed mark"
+
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "removed"
@@ -4232,6 +4287,11 @@ msgstr "Restore"
 msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
 msgstr "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
 
+#. Noun. Name of the area on the open word that says whether it was reviewed, read out by screen readers
+#: src/project/review/ReviewBar.svelte
+msgid "Review"
+msgstr "Review"
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr "Review & history"
@@ -4240,6 +4300,22 @@ msgstr "Review & history"
 #: src/project/tasks/DoneView.svelte
 msgid "Review what you filled in"
 msgstr "Review what you filled in"
+
+#. Tooltip and screen reader text of a small check icon beside a word in the list: somebody checked it and it hasn't changed since
+#: src/project/review/ReviewSign.svelte
+#: src/project/review/ReviewSign.svelte
+msgid "Reviewed"
+msgstr "Reviewed"
+
+#. State of the open word. {0} is the reviewer's name, {1} the date
+#: src/project/review/ReviewBar.svelte
+msgid "Reviewed by {0}, {1}"
+msgstr "Reviewed by {0}, {1}"
+
+#. State of the open word when the reviewer's name isn't known. {0} is the date
+#: src/project/review/ReviewBar.svelte
+msgid "Reviewed, {0}"
+msgstr "Reviewed, {0}"
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -5049,6 +5125,11 @@ msgstr "This device is sharing {0}. Stop sharing it to share this project."
 msgid "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
 msgstr "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
 
+#. Shown on the open entry when a change by somebody else arrives, in views with FieldWorks terms. The user should look before marking the entry as reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "This entry changed while it was open. Look at it again."
+msgstr "This entry changed while it was open. Look at it again."
+
 #. Relevant view: Classic
 #. Lite view equivalent: "This word may already exist"
 #. Warning banner in the New Entry dialog when an entry with the exact same headword exists; expands to a list of possible duplicates
@@ -5166,12 +5247,23 @@ msgstr "This view shows only whole words and phrases."
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 
+#. Shown on the open word when a change by somebody else arrives, in views with simple terms. The user should look before marking the word as reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "This word changed while it was open. Look at it again."
+msgstr "This word changed while it was open. Look at it again."
+
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
 #. Warning banner in the New Word dialog when a word with the exact same spelling exists; expands to a list of possible duplicates
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "This word may already exist"
+
+#. Name of a filter for the word list: words that still need to be reviewed
+#: src/project/browse/ActiveFilters.svelte
+#: src/project/browse/SearchFilter.svelte
+msgid "To review"
+msgstr "To review"
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
@@ -5342,6 +5434,12 @@ msgstr "Unable to open in FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
 
+#. Button beside a mark the user has just set ("Reviewed by ..."): takes the mark away again
+#: src/project/review/ReviewBar.svelte
+#: src/project/review/ReviewBar.svelte
+msgid "Undo"
+msgstr "Undo"
+
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
@@ -5418,6 +5516,7 @@ msgstr "Unsaved changes"
 #: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
+#: src/project/browse/EntryView.svelte
 #: src/project/browse/EntryView.svelte
 msgid "Untitled"
 msgstr "Untitled"
@@ -5609,6 +5708,11 @@ msgstr "We collect usage data to understand how FieldWorks Lite is used and wher
 msgid "What can a plugin do?"
 msgstr "What can a plugin do?"
 
+#. Button that opens a short list of the changes a word has had since it was reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "What changed"
+msgstr "What changed"
+
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "What it asks for"
 msgstr "What it asks for"
@@ -5721,6 +5825,11 @@ msgstr "words"
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
 msgstr "Words and phrases"
+
+#. Explains the filter "To review", in views with simple terms (Word). "Since" means since they were reviewed
+#: src/project/browse/SearchFilter.svelte
+msgid "Words that nobody has reviewed, or that changed since."
+msgstr "Words that nobody has reviewed, or that changed since."
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"

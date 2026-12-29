@@ -34,10 +34,10 @@
     bind:pressed
     variant="outline"
     size="sm"
-    class="h-7 min-w-0 gap-1 rounded-full px-2 text-xs text-muted-foreground
+    class="h-7 gap-1 rounded-full px-2 text-xs text-muted-foreground
            data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
   >
     <Icon icon="i-mdi-check-circle-outline" class="size-3.5" />
-    <span class="truncate">{$plural(count.current ?? 0, {one: '# to review', other: '# to review'})}</span>
+    <span class="whitespace-nowrap">{$plural(count.current ?? 0, {one: '# to review', other: '# to review'})}</span>
   </Toggle>
 {/if}

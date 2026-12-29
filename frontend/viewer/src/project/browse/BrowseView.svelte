@@ -176,7 +176,7 @@
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3">
           <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
-          <div class="my-2 flex items-center gap-2">
+          <div class="my-2 flex flex-wrap items-center gap-2">
             <SortMenu bind:choice={query.sort} autoField={autoSortField} />
             <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
             {#if features.comments}

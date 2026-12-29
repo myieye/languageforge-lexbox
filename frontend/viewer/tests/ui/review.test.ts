@@ -372,6 +372,21 @@ test.describe('Going through the words to review', () => {
   });
 });
 
+test('the number to review is readable in a narrow list', async () => {
+  await page.setViewportSize({width: 800, height: 600});
+  await openReviewedProject(2);
+  const text = pill().getByText('2 to review');
+  // as wide as its text, so nothing is cut off
+  expect(await text.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return element.parentElement!.getBoundingClientRect().width - range.getBoundingClientRect().width;
+  })).toBeGreaterThan(20);
+  const [button, list] = [(await pill().boundingBox())!, (await projectPage.entriesList.table.boundingBox())!];
+  expect(button.x + button.width).toBeLessThanOrEqual(list.x + list.width);
+  await page.screenshot({path: '/tmp/rs-pw-shots/narrow.png'});
+});
+
 test('fits on a phone and goes on there too', async () => {
   await page.setViewportSize(PHONE);
   await projectPage.goto();

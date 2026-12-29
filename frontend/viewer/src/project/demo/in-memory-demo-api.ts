@@ -472,10 +472,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   /** Test-only: a change by somebody else that arrives with a sync */
-  receiveChange(entryId: string, change: (entry: IEntry) => void, author = 'Ana') {
+  receiveChange(entryId: string, change: (entry: IEntry) => void, author = 'Ana', date?: Date) {
     const entry = this._entries.find(e => e.id === entryId)!;
     change(entry);
-    this.reviews.addChange(entryId, author);
+    this.reviews.addChange(entryId, author, date);
     this.#projectEventBus.notifyEntryUpdated(entry);
   }
 

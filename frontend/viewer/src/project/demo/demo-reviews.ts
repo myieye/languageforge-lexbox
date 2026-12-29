@@ -16,7 +16,7 @@ interface DemoMark {
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- as it is stored
-const EDIT = {$type: 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/Note/en', value: {Spans: [{Text: 'demo', Ws: 'en'}]}}]};
+const EDIT = {$type: 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/Note/en', value: {Spans: [{Text: 'also of animals', Ws: 'en'}]}}]};
 
 /** Marks as the backend has them: what makes a word need another look is every change that its reviewer didn't have. */
 export class DemoReviews {
