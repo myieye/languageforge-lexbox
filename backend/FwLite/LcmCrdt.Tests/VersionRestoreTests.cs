@@ -310,7 +310,9 @@ public class VersionRestoreTests : IAsyncLifetime
     public async Task TranslationWithARepairedId_IsNotDoubled()
     {
         var entry = await CreateFullEntry("old");
-        var example = entry.Senses[0].ExampleSentences[0];
+        var example = new ExampleSentence { Id = Guid.NewGuid(), Sentence = Rich("old") };
+        example.Translations = [new Translation { Id = example.DefaultFirstTranslationId, Text = Rich("old") }];
+        await Edit(entry.Id, e => e.Senses[0].ExampleSentences = [example]);
         var newId = Guid.NewGuid();
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetFirstTranslationIdChange(example.Id, newId));
         await Edit(entry.Id, e => e.Senses[0].ExampleSentences[0].Translations[0].Text = Rich("new"));
@@ -320,6 +322,18 @@ public class VersionRestoreTests : IAsyncLifetime
         var translation = (await Get(entry.Id)).Senses[0].ExampleSentences[0].Translations.Should().ContainSingle().Subject;
         translation.Id.Should().Be(newId);
         translation.Text["en"].GetPlainText().Should().Be("old");
+    }
+
+    [Fact]
+    public async Task TranslationThatWasReplacedSince_ComesBackBesideTheNewOne()
+    {
+        var entry = await CreateFullEntry("old");
+        var example = entry.Senses[0].ExampleSentences[0];
+        await Edit(entry.Id, e => e.Senses[0].ExampleSentences[0].Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich("new") }]);
+
+        await Restore((await Commits(example.Id))[0], example.Id);
+
+        (await Get(entry.Id)).Senses[0].ExampleSentences[0].Translations.Select(t => t.Text["en"].GetPlainText()).Should().BeEquivalentTo("new", "old");
     }
 
     [Fact]

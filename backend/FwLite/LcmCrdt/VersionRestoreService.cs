@@ -217,11 +217,12 @@ public class VersionRestoreService(
         restored.Reference = OldText(current.Reference, version.Reference);
 
         var translationChanges = new List<IChange>();
-        // A sync can give a translation another id, so the ones without a counterpart belong together in their order
-        var others = new Queue<Translation>(restored.Translations.Where(t => version.Translations.All(old => old.Id != t.Id)));
         foreach (var old in version.Translations)
         {
-            var translation = restored.Translations.FirstOrDefault(t => t.Id == old.Id) ?? (others.TryDequeue(out var other) ? other : null);
+            var translation = restored.Translations.FirstOrDefault(t => t.Id == old.Id);
+            // An example had one translation without an id of its own. The sync has given it one since: SetFirstTranslationIdChange
+            if (translation is null && (Translation.IsMissingTranslationId(old.Id) || old.Id == current.DefaultFirstTranslationId))
+                translation = restored.Translations.FirstOrDefault();
             if (translation is not null)
             {
                 var before = translation.Copy();
