@@ -2957,6 +2957,10 @@ msgstr "모드"
 msgid "More"
 msgstr ""
 
+#: src/lib/entry-editor/object-editors/MoreFieldsMenu.svelte
+msgid "More fields"
+msgstr ""
+
 #. Accessible name of the arrow button that opens more actions for an entry in the activity change preview
 #: src/lib/activity/EntryActionsButton.svelte
 msgid "More options"
@@ -5061,6 +5065,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "This version"
+msgstr ""
+
+#: src/project/browse/ViewPicker.svelte
+msgid "This view doesn't show your project's custom fields. A manager can add them to the view."
 msgstr ""
 
 #. Relevant view: Lite

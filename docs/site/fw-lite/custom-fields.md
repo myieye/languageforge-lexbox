@@ -16,9 +16,9 @@ They come after the other fields of a word, a meaning or an example. Which ones 
 depends on the view. To change it, select <AppIcon name="layers" label="view options" />
 above the word list.
 
-- **FieldWorks Lite** shows a custom field only where it has text.
-- **FieldWorks Classic** shows all custom fields that hold text, empty ones too. Use it to
-  fill in a field that is still empty.
+- **FieldWorks Lite** shows a custom field only where it has text. To fill in an empty one,
+  select **More fields** below the word, meaning or example, and choose the field.
+- **FieldWorks Classic** shows all custom fields that hold text, empty ones too.
 - A **custom view** shows the ones that are ticked in it. Views from before custom fields
   were shown have none ticked.
 

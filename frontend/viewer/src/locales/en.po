@@ -2952,6 +2952,10 @@ msgstr "Mode"
 msgid "More"
 msgstr "More"
 
+#: src/lib/entry-editor/object-editors/MoreFieldsMenu.svelte
+msgid "More fields"
+msgstr "More fields"
+
 #. Accessible name of the arrow button that opens more actions for an entry in the activity change preview
 #: src/lib/activity/EntryActionsButton.svelte
 msgid "More options"
@@ -5057,6 +5061,10 @@ msgstr "This text is in a writing system that the project doesn't list. It can b
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "This version"
 msgstr "This version"
+
+#: src/project/browse/ViewPicker.svelte
+msgid "This view doesn't show your project's custom fields. A manager can add them to the view."
+msgstr "This view doesn't show your project's custom fields. A manager can add them to the view."
 
 #. Relevant view: Lite
 #. Hint under the morph type filter in the entry-list filter popover; a "Show all" button follows it.

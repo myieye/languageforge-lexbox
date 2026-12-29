@@ -88,5 +88,5 @@
     </Editor.Field.Root>
   {/if}
 
-  <CustomFieldRows object={example} fields={exampleFields} {readonly} onchange={onFieldChanged} />
+  <CustomFieldRows object={example} {shownFields} {readonly} onchange={onFieldChanged} />
 </Editor.SubGrid>
