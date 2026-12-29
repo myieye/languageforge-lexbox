@@ -121,6 +121,39 @@ public class SenseParentSyncTests : IAsyncLifetime
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 
+    [Theory]
+    [InlineData("delete the new parent")]
+    [InlineData("move the new parent to another entry")]
+    [InlineData("move the sense to another entry")]
+    [InlineData("move the sense to the top")]
+    [InlineData("delete the sense")]
+    public async Task TreeChangedInFieldWorksAndSensesInFwLite_GiveTheSameTree(string edit)
+    {
+        var entryId = await CreateEntry("p(a,b),x(y)");
+        var targetId = await CreateEntry("t");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        EditInFieldWorks(() => FwSense("p").SensesOS.Insert(1, FwSense("x")));
+        await (edit switch
+        {
+            "delete the new parent" => CrdtApi.DeleteSense(entryId, _ids["p"]),
+            "move the new parent to another entry" => CrdtApi.MoveSense(targetId, _ids["p"], new BetweenPosition(_ids["t"], null), MoveKind.Reparent),
+            "move the sense to another entry" => CrdtApi.MoveSense(targetId, _ids["x"], new BetweenPosition(_ids["t"], null), MoveKind.Reparent),
+            "move the sense to the top" => CrdtApi.MoveSense(entryId, _ids["x"], new BetweenPosition(null, _ids["p"])),
+            "delete the sense" => CrdtApi.DeleteSense(entryId, _ids["x"]),
+            _ => throw new ArgumentOutOfRangeException(nameof(edit)),
+        });
+        await Sync(snapshot);
+        // a parent that moved away gets its subsenses back in a second sync
+        await Sync(await _fixture.RegenerateAndGetSnapshot());
+
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+        foreach (var id in new[] { entryId, targetId }) (await CrdtTree(id)).Should().Be(await FwTree(id));
+        var senses = (await CrdtApi.GetEntry(entryId))!.Senses.Concat((await CrdtApi.GetEntry(targetId))!.Senses);
+        senses.Should().HaveCount(edit.StartsWith("delete", StringComparison.Ordinal) ? 5 : 6);
+    }
+
     [Fact]
     public async Task ParentAndSubsenseSwappedInFieldWorks_AreSwappedInTheCopy()
     {
