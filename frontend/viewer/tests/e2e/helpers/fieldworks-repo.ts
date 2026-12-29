@@ -72,8 +72,12 @@ export class FieldWorksRepo {
   /** Defines a text field for entries, in the first analysis writing system. Send it along with {@link changeEntry}. */
   async addCustomField(name: string): Promise<void> {
     const file = join(this.dir, 'FLExProject.CustomProperties');
-    const field = `\t<CustomField\n\t\tclass="LexEntry"\n\t\tkey="LexEntry${name}"\n\t\tname="${name}"\n\t\ttype="String"\n\t\twsSelector="-1" />\n`;
-    await writeFile(file, (await readFile(file, 'utf8')).replace('<AdditionalFields>\n', start => start + field));
+    const field = `<CustomField class="LexEntry" key="LexEntry${name}" name="${name}" type="String" wsSelector="-1" />`;
+    const content = await readFile(file, 'utf8');
+    const changed = content.replace('<AdditionalFields>', start => start + field);
+    // Send/Receive refuses a text of a field that isn't defined
+    if (changed === content) throw new Error('The project has no custom fields yet');
+    await writeFile(file, changed);
   }
 
   private async send(): Promise<void> {
