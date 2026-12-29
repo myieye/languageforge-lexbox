@@ -3,10 +3,12 @@ using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.MiniLcmImp;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Db;
+using SQLitePCL;
 using SystemTextJsonPatch;
 using Xunit.Abstractions;
 
@@ -17,12 +19,18 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
 {
     private static readonly WritingSystemId[] WsIds = ["en", "fr", "de", "en-Zxxx-x-audio"];
     private readonly FailingSave _failingSave = new();
+    private readonly IndexUpdateRecorder _indexUpdate = new();
     private MiniLcmApiFixture _first = null!;
     private MiniLcmApiFixture _second = null!;
 
     public async Task InitializeAsync()
     {
-        _first = MiniLcmApiFixture.Create(configureServices: s => s.AddSingleton<IProjectedEntityInterceptor>(_failingSave));
+        _first = MiniLcmApiFixture.Create(configureServices: s =>
+        {
+            s.Insert(0, ServiceDescriptor.Singleton<IProjectedEntityInterceptor>(_indexUpdate));
+            s.AddSingleton<IProjectedEntityInterceptor>(_indexUpdate.End);
+            s.AddSingleton<IProjectedEntityInterceptor>(_failingSave);
+        });
         await _first.InitializeAsync();
         _second = MiniLcmApiFixture.Create(seedWs: false);
         await _second.InitializeAsync();
@@ -134,6 +142,51 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
             .SqlQuery<long>($"SELECT rowid AS Value FROM EntrySearchRecord WHERE Id = {entry.Id}").SingleAsync();
     }
 
+    /// <summary>The id isn't indexed, so each lookup by id reads the whole table, however few words changed.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(60)]
+    public async Task ASaveReadsTheIndexOnceHoweverManyWordsItChanges(int words)
+    {
+        var client = Guid.NewGuid();
+        Entry[] entries = [.. Enumerable.Range(0, words).Select(i => new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = $"word{i}" } })];
+        Sense[] senses = [.. entries.Select(e => new Sense { Id = Guid.NewGuid(), EntryId = e.Id, Gloss = { ["en"] = "gloss" } })];
+
+        (await IndexReads([.. entries.Select(e => new CreateEntryChange(e)), .. senses.Select(s => new CreateSenseChange(s, s.EntryId))])).Should().Be(1);
+        (await IndexReads(senses.Select(s => Patch<Sense>(s.Id, p => p.Replace(x => x.Gloss, new MultiString { ["en"] = "edited" }))))).Should().Be(1);
+        (await _first.DbContext.Set<EntrySearchRecord>().CountAsync(r => r.Gloss == "edited")).Should().Be(words);
+        (await IndexReads(senses.Select(s => new SetPartOfSpeechChange(s.Id, null)))).Should().Be(0);
+        (await IndexReads(entries.Select(e => new DeleteChange<Entry>(e.Id)))).Should().Be(1);
+        (await _first.DbContext.Set<EntrySearchRecord>().CountAsync()).Should().Be(0);
+
+        async Task<int> IndexReads(IEnumerable<IChange> changes)
+        {
+            // Other tests clear all connection pools now and then. Always starting with a new connection gives the same count every time
+            SqliteConnection.ClearPool((SqliteConnection)_first.DbContext.Database.GetDbConnection());
+            _indexUpdate.Statements.Clear();
+            await _first.DataModel.AddChanges(client, changes);
+            return _indexUpdate.Statements.Count(sql => sql.Contains(nameof(EntrySearchRecord))
+                // A new connection reads the settings of the full-text table when it first opens that, not the index
+                && !sql.Contains($"{nameof(EntrySearchRecord)}_config")
+                && !sql.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
+    public async Task UnusualTextIsIndexedAsItIs()
+    {
+        string[] texts = ["it's", "\"quoted\"", "two\nlines", "back\\slash", "{0} @p0 :x $y ?", "\U0001F600", "null\0character", new string('x', 100_000)];
+        Entry[] entries = [.. texts.Select(t => new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = t } })];
+
+        await _first.DataModel.AddChanges(Guid.NewGuid(), entries.Select(e => new CreateEntryChange(e)));
+        (await LexemeForms()).Should().BeEquivalentTo(texts);
+
+        await EntrySearchService.RegenerateEntrySearchTable(_first.DbContext);
+        (await LexemeForms()).Should().BeEquivalentTo(texts);
+
+        Task<string[]> LexemeForms() => _first.DbContext.Set<EntrySearchRecord>().Select(r => r.LexemeForm).ToArrayAsync();
+    }
+
     [Fact]
     public async Task AWritingSystemThatIsAddedLaterMakesItsTextSearchable()
     {
@@ -150,6 +203,24 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
         (await Record(citation.Id)).CitationForm.Should().Be("mot");
         (await Record(gloss.Id)).Gloss.Should().Be("sens");
         (await Record(definition.Id)).Definition.Should().Be("sens");
+    }
+
+    [Fact]
+    public async Task AWritingSystemThatChangesItsTypeSwapsWhichTextIsSearchable()
+    {
+        var vernacular = NewWritingSystem("fr", WritingSystemType.Vernacular);
+        await _first.DataModel.AddChange(Guid.NewGuid(), vernacular);
+        var entry = await _first.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "mot" }, Senses = [new Sense { Gloss = { ["fr"] = "sens" } }] });
+        (await Record(entry.Id)).Should().Match<EntrySearchRecord>(r => r.LexemeForm == "mot" && r.Gloss == "");
+
+        // no edit changes the type, but deleting and restoring in one save can
+        var analysis = new CreateWritingSystemChange(new WritingSystem
+        {
+            Id = vernacular.EntityId, WsId = "fr", Name = "ws", Abbreviation = "ws", Font = "Arial", Type = WritingSystemType.Analysis
+        }, vernacular.EntityId, 9);
+        await _first.DataModel.AddChanges(Guid.NewGuid(), [new DeleteChange<WritingSystem>(vernacular.EntityId), analysis]);
+
+        (await Record(entry.Id)).Should().Match<EntrySearchRecord>(r => r.LexemeForm == "" && r.Gloss == "sens");
     }
 
     [Fact]
@@ -346,6 +417,31 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
             Font = "Arial",
             Type = random.Next(2) == 0 ? WritingSystemType.Vernacular : WritingSystemType.Analysis
         };
+    }
+
+    /// <summary>Records the SQL that runs between this interceptor and <see cref="End"/>, which is what updates the index.</summary>
+    private class IndexUpdateRecorder : IProjectedEntityInterceptor
+    {
+        public List<string> Statements { get; } = [];
+        public IProjectedEntityInterceptor End { get; } = new Stop();
+
+        public ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch)
+        {
+            // SQLite marks the statements that the full-text table runs itself with "--"
+            raw.sqlite3_trace(Handle(batch), (_, sql) => { if (!sql.StartsWith("--")) Statements.Add(sql.TrimStart()); }, null);
+            return ValueTask.CompletedTask;
+        }
+
+        private static sqlite3 Handle(ProjectedEntityBatch batch) => ((SqliteConnection)batch.DbContext.Database.GetDbConnection()).Handle!;
+
+        private class Stop : IProjectedEntityInterceptor
+        {
+            public ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch)
+            {
+                raw.sqlite3_trace(Handle(batch), (strdelegate_trace?)null, null);
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 
     /// <summary>Runs after the index was written, inside the save's transaction.</summary>

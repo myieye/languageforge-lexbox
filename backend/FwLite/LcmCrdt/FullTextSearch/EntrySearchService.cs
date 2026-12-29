@@ -384,6 +384,10 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
 
     private const int UpdateChunkSize = 1000;
 
+    // One row per statement, because several damage text: linq2db stores one with a null character as "0",
+    // and with UseParameters it cuts text off at 255 characters.
+    private static readonly BulkCopyOptions CopyOptions = new() { BulkCopyType = BulkCopyType.RowByRow };
+
     public static async Task UpdateEntrySearchTable(IEnumerable<Entry> entries,
         IEnumerable<Guid> removed,
         IEnumerable<WritingSystem> newWritingSystems,
@@ -407,7 +411,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         foreach (var chunk in searchRecords.Chunk(UpdateChunkSize))
         {
             await DeleteSearchRecords([.. chunk.Select(r => r.Id)]);
-            await entrySearchRecordsTable.BulkCopyAsync(chunk);
+            await entrySearchRecordsTable.BulkCopyAsync(CopyOptions, chunk);
         }
         foreach (var chunk in removed.Chunk(UpdateChunkSize))
         {
@@ -433,7 +437,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         await entrySearchRecordsTable
             // not tracked, or an entry this context already knows comes back with its old text
-            .BulkCopyAsync(dbContext.Entries
+            .BulkCopyAsync(CopyOptions, dbContext.Entries
                 .LoadWith(e => e.Senses).ThenLoad(s => s.ExampleSentences)
                 .AsQueryable()
                 .Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup))
