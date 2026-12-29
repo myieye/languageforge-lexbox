@@ -90,6 +90,7 @@ msgstr "(수정됨)"
 msgid "(empty)"
 msgstr ""
 
+#. Activity list, after e.g. "Merged nyumba₂ into nyumba₁": the two were not merged, because somebody else had changed them at the same time
 #: src/lib/activity/ChangeSummary.svelte
 msgid "(had no effect)"
 msgstr ""
@@ -104,6 +105,7 @@ msgstr ""
 msgid "(unknown)"
 msgstr "(알 수 없음)"
 
+#. Activity list, after e.g. "Deleted word nyumba₁": other words had been merged into it before, and went with it
 #: src/lib/activity/ChangeSummary.svelte
 msgid "(with what was merged into it)"
 msgstr ""
@@ -176,7 +178,7 @@ msgstr ""
 
 #. Warning after merging two words. {0} = the word that should have gone, e.g. "nyumba₂"
 #: src/lib/merge/MergeView.svelte
-msgid "{0} is still there, because something was added to it. You can merge again."
+msgid "{0} is still there, because one of the two was changed in the meantime. You can merge again."
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -3375,6 +3377,7 @@ msgstr ""
 msgid "Merged # into #"
 msgstr ""
 
+#. Activity list, about a meaning: "house Merged into [home]". It became part of another meaning
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Merged into"
 msgstr ""
@@ -5740,6 +5743,7 @@ msgstr ""
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr ""
 
+#. Activity detail. "These two" are two dictionary words, or two meanings of a word
 #: src/lib/activity/ChangeOutcome.svelte
 msgid "These two weren't merged, because somebody else had merged, linked or deleted one of them in the meantime. If both are still there, you can merge them again."
 msgstr ""
@@ -5797,6 +5801,7 @@ msgstr ""
 msgid "This entry already has a sense with the gloss \"{0}\"."
 msgstr ""
 
+#. Relevant view: Classic
 #: src/lib/activity/ChangeOutcome.svelte
 msgid "This entry had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this entry is back."
 msgstr ""
@@ -5855,6 +5860,7 @@ msgstr ""
 msgid "This lets others see which changes you made."
 msgstr ""
 
+#. Activity detail. The merge of two dictionary words, or of two meanings of a word
 #: src/lib/activity/ChangeOutcome.svelte
 msgid "This merge wasn't undone, because somebody else had merged or deleted one of the two in the meantime."
 msgstr ""
@@ -5941,6 +5947,7 @@ msgstr "이렇게 하면 렉스박스에서 프로젝트의 FieldWorks Lite 및 
 msgid "This word already has a meaning with the gloss \"{0}\"."
 msgstr ""
 
+#. Relevant view: Lite
 #: src/lib/activity/ChangeOutcome.svelte
 msgid "This word had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this word is back."
 msgstr ""
@@ -6149,6 +6156,7 @@ msgstr "FieldWorks에서 열 수 없음"
 msgid "Unable to upload the picture"
 msgstr "사진을 업로드할 수 없습니다."
 
+#. Activity list, about a meaning: "house Undid the merge into [home]". It is a meaning of its own again
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Undid the merge into"
 msgstr ""

@@ -85,6 +85,7 @@ msgstr "(edited)"
 msgid "(empty)"
 msgstr "(empty)"
 
+#. Activity list, after e.g. "Merged nyumba₂ into nyumba₁": the two were not merged, because somebody else had changed them at the same time
 #: src/lib/activity/ChangeSummary.svelte
 msgid "(had no effect)"
 msgstr "(had no effect)"
@@ -99,6 +100,7 @@ msgstr "(no headword)"
 msgid "(unknown)"
 msgstr "(unknown)"
 
+#. Activity list, after e.g. "Deleted word nyumba₁": other words had been merged into it before, and went with it
 #: src/lib/activity/ChangeSummary.svelte
 msgid "(with what was merged into it)"
 msgstr "(with what was merged into it)"
@@ -171,8 +173,8 @@ msgstr "{0} is required"
 
 #. Warning after merging two words. {0} = the word that should have gone, e.g. "nyumba₂"
 #: src/lib/merge/MergeView.svelte
-msgid "{0} is still there, because something was added to it. You can merge again."
-msgstr "{0} is still there, because something was added to it. You can merge again."
+msgid "{0} is still there, because one of the two was changed in the meantime. You can merge again."
+msgstr "{0} is still there, because one of the two was changed in the meantime. You can merge again."
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
@@ -3370,6 +3372,7 @@ msgstr "Merged {0} into {1}"
 msgid "Merged # into #"
 msgstr "Merged # into #"
 
+#. Activity list, about a meaning: "house Merged into [home]". It became part of another meaning
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Merged into"
 msgstr "Merged into"
@@ -5735,6 +5738,7 @@ msgstr "These entries look alike, but they can still be different words. Merge t
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 
+#. Activity detail. "These two" are two dictionary words, or two meanings of a word
 #: src/lib/activity/ChangeOutcome.svelte
 msgid "These two weren't merged, because somebody else had merged, linked or deleted one of them in the meantime. If both are still there, you can merge them again."
 msgstr "These two weren't merged, because somebody else had merged, linked or deleted one of them in the meantime. If both are still there, you can merge them again."
@@ -5792,6 +5796,7 @@ msgstr "This doesn't look like a complete plugin. It should be one HTML file tha
 msgid "This entry already has a sense with the gloss \"{0}\"."
 msgstr "This entry already has a sense with the gloss \"{0}\"."
 
+#. Relevant view: Classic
 #: src/lib/activity/ChangeOutcome.svelte
 msgid "This entry had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this entry is back."
 msgstr "This entry had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this entry is back."
@@ -5850,6 +5855,7 @@ msgstr "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to
 msgid "This lets others see which changes you made."
 msgstr "This lets others see which changes you made."
 
+#. Activity detail. The merge of two dictionary words, or of two meanings of a word
 #: src/lib/activity/ChangeOutcome.svelte
 msgid "This merge wasn't undone, because somebody else had merged or deleted one of the two in the meantime."
 msgstr "This merge wasn't undone, because somebody else had merged or deleted one of the two in the meantime."
@@ -5936,6 +5942,7 @@ msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies 
 msgid "This word already has a meaning with the gloss \"{0}\"."
 msgstr "This word already has a meaning with the gloss \"{0}\"."
 
+#. Relevant view: Lite
 #: src/lib/activity/ChangeOutcome.svelte
 msgid "This word had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this word is back."
 msgstr "This word had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this word is back."
@@ -6144,6 +6151,7 @@ msgstr "Unable to open in FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
 
+#. Activity list, about a meaning: "house Undid the merge into [home]". It is a meaning of its own again
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Undid the merge into"
 msgstr "Undid the merge into"

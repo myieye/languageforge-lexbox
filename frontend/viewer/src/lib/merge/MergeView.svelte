@@ -147,7 +147,7 @@
       leave(target.id);
       const message = $t`Merged ${names.source} into ${names.target}`;
       if (await api.getEntry(source.id)) {
-        AppNotification.display($t`${names.source} is still there, because something was added to it. You can merge again.`, 'warning');
+        AppNotification.display($t`${names.source} is still there, because one of the two was changed in the meantime. You can merge again.`, 'warning');
       } else if (features.undoMergeEntries) {
         mergeUndo.offer(message, source.id, () => toDuplicates ? navigate(`${$base.uri}/duplicates`, {replace: true}) : goTo(source.id));
       } else {

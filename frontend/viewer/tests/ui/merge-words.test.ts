@@ -212,7 +212,7 @@ test.describe('when something changes meanwhile', () => {
     await expect(page.getByTestId('merge-changed')).toBeHidden();
   });
 
-  test('says so when the word is still there, because somebody added something', async ({page}) => {
+  test('says so when the word is still there, because somebody changed something', async ({page}) => {
     await start(page);
     await openMerge(page);
     await page.evaluate(() => {
@@ -220,7 +220,7 @@ test.describe('when something changes meanwhile', () => {
       api.mergeEntries = (_source, target) => Promise.resolve(target);
     });
     await mergeButton(page).click();
-    await expect(page.getByText('kalumba₂ is still there, because something was added to it.')).toBeVisible();
+    await expect(page.getByText('kalumba₂ is still there, because one of the two was changed in the meantime.')).toBeVisible();
     await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeHidden();
   });
 
