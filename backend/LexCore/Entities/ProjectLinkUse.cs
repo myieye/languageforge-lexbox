@@ -20,4 +20,8 @@ public enum ProjectLinkUseStatus
     Opened = 1,
     Waiting = 2,
     Joined = 3,
+    /// <summary>
+    /// A manager didn't approve them. They can ask again with a new link.
+    /// </summary>
+    Declined = 4,
 }

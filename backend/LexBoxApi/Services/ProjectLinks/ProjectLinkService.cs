@@ -156,7 +156,57 @@ public class ProjectLinkService(
             return ProjectLinkAnswer.Waiting;
         }
 
-        await SaveUse(linkId, userId, ProjectLinkUseStatus.Joined);
+        return await AddMember(link, userId, transaction);
+    }
+
+    /// <summary>
+    /// The people who asked to join with the project's link, the first one first.
+    /// </summary>
+    public async Task<List<WaitingPerson>> GetWaitingPeople(Guid projectId, Guid managerId)
+    {
+        AssertEnabled();
+        await AssertCanManage(projectId, managerId);
+        return await dbContext.ProjectLinks.Where(l => l.ProjectId == projectId && l.ReplacedAt == null)
+            .Join(WaitingUses(projectId), l => l.Id, u => u.LinkId, (l, u) => u)
+            .Join(dbContext.Users, u => u.UserId, user => user.Id, (u, user) => new { AskedAt = u.UpdatedDate, User = user })
+            .OrderBy(w => w.AskedAt)
+            .Select(w => new WaitingPerson(w.User.Id, w.User.Name, w.User.EmailVerified && w.User.Email != null ? w.User.Email : w.User.Username, w.AskedAt))
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// Lets someone in who waits, if they could still join now. Otherwise answers why they can't.
+    /// </summary>
+    public async Task<ProjectLinkAnswer> Approve(Guid projectId, Guid managerId, Guid userId)
+    {
+        AssertEnabled();
+        await using var transaction = await LockProject(projectId) ?? throw NotFoundException.ForType<Project>();
+        await AssertCanManage(projectId, managerId);
+        var link = await FindCurrentLink(projectId) ?? throw NotFoundException.ForType<ProjectLink>();
+        var answer = await Check(link, userId);
+        // approval is the last thing that is checked, so nothing else stops them
+        return answer == ProjectLinkAnswer.Waiting ? await AddMember(link, userId, transaction) : answer;
+    }
+
+    public async Task Decline(Guid projectId, Guid managerId, Guid userId)
+    {
+        AssertEnabled();
+        await using var transaction = await LockProject(projectId) ?? throw NotFoundException.ForType<Project>();
+        await AssertCanManage(projectId, managerId);
+        var link = await FindCurrentLink(projectId) ?? throw NotFoundException.ForType<ProjectLink>();
+        var now = DateTimeOffset.UtcNow;
+        await WaitingUses(projectId).Where(u => u.LinkId == link.Id && u.UserId == userId)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, ProjectLinkUseStatus.Declined).SetProperty(x => x.UpdatedDate, now));
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>
+    /// Only after <see cref="Check"/>, in the same transaction.
+    /// </summary>
+    private async Task<ProjectLinkAnswer> AddMember(ProjectLink link, Guid userId, IDbContextTransaction transaction)
+    {
+        var projectId = link.ProjectId;
+        await SaveUse(link.Id, userId, ProjectLinkUseStatus.Joined);
         var added = await dbContext.Database.ExecuteSqlAsync($"""
             INSERT INTO "ProjectUsers" ("Id", "UserId", "ProjectId", "Role")
             VALUES ({Guid.NewGuid()}, {userId}, {projectId}, {(int)link.Role})
@@ -237,9 +287,11 @@ public class ProjectLinkService(
 
         if (link.RequiresApproval)
         {
-            if (await dbContext.ProjectLinkUses.AnyAsync(u => u.LinkId == link.Id && u.UserId == user.Id && u.Status == ProjectLinkUseStatus.Waiting))
-                return ProjectLinkAnswer.Waiting;
-            if (await others.CountAsync(u => u.Status == ProjectLinkUseStatus.Waiting) >= MaxWaitingPeople) return ProjectLinkAnswer.Full;
+            var status = await dbContext.ProjectLinkUses.Where(u => u.LinkId == link.Id && u.UserId == user.Id)
+                .Select(u => u.Status).SingleOrDefaultAsync();
+            if (status == ProjectLinkUseStatus.Waiting) return ProjectLinkAnswer.Waiting;
+            if (status == ProjectLinkUseStatus.Declined) return ProjectLinkAnswer.Declined;
+            if (await WaitingUses(link.ProjectId).CountAsync(u => u.LinkId == link.Id) >= MaxWaitingPeople) return ProjectLinkAnswer.Full;
         }
 
         return ProjectLinkAnswer.CanJoin;
@@ -269,10 +321,24 @@ public class ProjectLinkService(
         return await dbContext.ProjectLinks.AsNoTracking().SingleOrDefaultAsync(l => l.Id == linkId);
     }
 
+    private async Task<ProjectLink?> FindCurrentLink(Guid projectId)
+    {
+        return await dbContext.ProjectLinks.AsNoTracking()
+            .SingleOrDefaultAsync(l => l.ProjectId == projectId && l.ReplacedAt == null);
+    }
+
+    /// <summary>
+    /// Without people who became a member in another way while they waited.
+    /// </summary>
+    private IQueryable<ProjectLinkUse> WaitingUses(Guid projectId)
+    {
+        return dbContext.ProjectLinkUses.Where(u => u.Status == ProjectLinkUseStatus.Waiting
+            && !dbContext.ProjectUsers.Any(pu => pu.ProjectId == projectId && pu.UserId == u.UserId));
+    }
+
     private async Task<ManagedProjectLink?> FindManagedLink(Guid projectId)
     {
-        var link = await dbContext.ProjectLinks.AsNoTracking()
-            .SingleOrDefaultAsync(l => l.ProjectId == projectId && l.ReplacedAt == null);
+        var link = await FindCurrentLink(projectId);
         if (link is null) return null;
         var uses = dbContext.ProjectLinkUses.Where(u => u.LinkId == link.Id);
         return new ManagedProjectLink(link.Id,
@@ -281,7 +347,7 @@ public class ProjectLinkService(
             link.ExpiresAt,
             link.MaxPeople,
             Joined: await uses.CountAsync(u => u.Status == ProjectLinkUseStatus.Joined),
-            Waiting: await uses.CountAsync(u => u.Status == ProjectLinkUseStatus.Waiting),
+            Waiting: await WaitingUses(projectId).CountAsync(u => u.LinkId == link.Id),
             link.RequiresApproval,
             TurnedOff: link.TurnedOffAt is not null,
             MakerIsNoManager: !await CanManage(projectId, link.CreatedById));
