@@ -29,7 +29,12 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MoveCustomTexts(source, target);
         MoveCustomTextsOfForms(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
+        var senses = source.AllSenses.Concat(target.AllSenses).ToArray();
+        var linksWithoutSense = senses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>().Distinct()
+            .SelectMany(info => LinksWithoutSense(info).Select(link => (Link: link, User: senses.First(s => s.MorphoSyntaxAnalysisRA == info)))).ToArray();
         target.MergeObject(source, true);
+        // It joins grammatical info that is the same, also of the target alone, and only takes the senses along
+        foreach (var (link, user) in linksWithoutSense) link.MsaRA ??= user.MorphoSyntaxAnalysisRA;
         // MergeObject deletes a ref without components, and its types with it
         foreach (var type in complexFormTypes.Except(target.ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS)))
             api.AddComplexFormType(target, type.Guid);
@@ -58,6 +63,10 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         into.MergeObject(sense, true);
         foreach (var link in linksFromTexts) link.MsaRA = into.MorphoSyntaxAnalysisRA;
     }
+
+    /// <summary>Words in texts of which only the grammatical info is known, not the sense</summary>
+    private static IEnumerable<IWfiMorphBundle> LinksWithoutSense(IMoMorphSynAnalysis info) =>
+        info.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA is null);
 
     /// <summary>A sense gets the subsenses of the one that is merged into it, so it can't be one of them</summary>
     private static void MoveOutOf(ILexSense sense, ILexSense subsense)
