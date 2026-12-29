@@ -62,6 +62,17 @@ async function find(page: Page, matches: (entry: IEntry) => boolean): Promise<IE
   return entries.filter(matches);
 }
 
+async function countPlaying(page: Page) {
+  await page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      document.documentElement.dataset.played = String(Number(document.documentElement.dataset.played ?? 0) + 1);
+      return play.call(this);
+    };
+  });
+  return () => page.evaluate(() => Number(document.documentElement.dataset.played ?? 0));
+}
+
 async function say(ui: Awaited<ReturnType<typeof openPage>>, page: Page) {
   await ui.record.click();
   await expect(ui.stop).toBeVisible();
@@ -138,6 +149,7 @@ test.describe('on a phone', () => {
 
   test('a hidden page keeps what was said so far', async ({page}) => {
     const ui = await openPage(page);
+    const timesPlayed = await countPlaying(page);
     await ui.record.click();
     await expect(ui.stop).toBeVisible();
     await page.waitForTimeout(700);
@@ -146,6 +158,7 @@ test.describe('on a phone', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await expect(ui.card).toHaveAttribute('data-status', 'saved', {timeout: 30_000});
+    expect(await timesPlayed()).toBe(0); // not into the phone call
   });
 
   test('a removed word can be put back', async ({page}) => {
@@ -202,6 +215,7 @@ test.describe('on a computer', () => {
     const ui = await openPage(page, true);
     await page.getByTestId('photo-file').setInputFiles({name: 'goat.png', mimeType: 'image/png', buffer: redDot});
     await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    const timesPlayed = await countPlaying(page);
     await ui.record.click();
     await expect(ui.stop).toBeVisible();
     await expect(page.locator('[inert]', {has: ui.card})).toBeVisible();
@@ -210,6 +224,7 @@ test.describe('on a computer', () => {
     await expect(ui.stop).toBeHidden();
     await expect.poll(async () => (await find(page, ({lexemeForm, senses}) => !!lexemeForm['seh-Zxxx-x-audio'] && !!senses[0]?.pictures?.length)).length,
       {timeout: 30_000}).toBe(1);
+    expect(await timesPlayed()).toBe(0);
   });
 
   const typed = async (page: Page) => (await find(page, ({lexemeForm}) => !!lexemeForm.seh?.startsWith('zz')))

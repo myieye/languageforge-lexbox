@@ -10,6 +10,8 @@ let stored: Map<string, StoredWord>;
 let failNext: Record<string, 'before' | 'after' | undefined>;
 let files: string[];
 let conversionFails: boolean;
+let conversions: number;
+let mostConversions: number;
 
 function call<T>(name: string, action: () => T): Promise<T> {
   const fail = failNext[name];
@@ -71,8 +73,13 @@ function create(project: string) {
     languages: () => ({word: 'seh', gloss: 'en', recording: 'seh-Zxxx-x-audio'}),
     store,
     saveHandler: new SaveHandler(),
-    toFlac: file => conversionFails ? Promise.reject(new Error('no memory'))
-      : Promise.resolve(new File([file], file.name.replace('webm', 'flac'), {type: 'audio/flac'})),
+    toFlac: async (file) => {
+      mostConversions = Math.max(mostConversions, ++conversions);
+      await new Promise(resolve => setTimeout(resolve));
+      conversions--;
+      if (conversionFails) throw new Error('no memory');
+      return new File([file], file.name.replace('webm', 'flac'), {type: 'audio/flac'});
+    },
   });
 }
 
@@ -97,6 +104,7 @@ beforeEach(() => {
   failNext = {};
   files = [];
   conversionFails = false;
+  conversions = mostConversions = 0;
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   URL.createObjectURL = () => 'blob:test';
   URL.revokeObjectURL = () => {};
@@ -173,6 +181,28 @@ describe('nothing is lost', () => {
     expect(word.status).toBe('saved');
     only();
     expect(files).toHaveLength(1);
+  });
+
+  it('a lost answer for a photo makes no second photo', async () => {
+    const words = open();
+    const word = words.addText('nyumba');
+    words.setGloss(word, 'house');
+    await settled(words);
+    failNext.createPicture = 'after';
+    words.addPhoto(photo());
+    await settled(words);
+    expect(word.status).toBe('failed');
+    words.retry(word);
+    await settled(words);
+    expect(only().senses[0].pictures).toHaveLength(1);
+  });
+
+  it('recordings are converted one at a time', async () => {
+    const words = open();
+    for (let i = 0; i < 3; i++) record(words);
+    await settled(words);
+    expect(entries.size).toBe(3);
+    expect(mostConversions).toBe(1);
   });
 
   it.each(['saveFile', 'createEntry'])('the app closes after %s failed: the next start saves the recording', async (step) => {
