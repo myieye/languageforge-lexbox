@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using LcmCrdt.MediaServer;
 using LcmCrdt.RemoteSync;
@@ -61,38 +62,108 @@ public class MediaUploadTests : IAsyncLifetime
     [Fact]
     public async Task AFileThatANearbyDeviceRepairsDuringTheUpload_IsUploadedRepaired()
     {
-        await Save("the first story");
-        var damaged = await Save("the second story");
-        await File.WriteAllTextAsync(damaged.LocalPath!, "the second");
+        var contents = new Dictionary<Guid, string>();
+        foreach (var content in new[] { "the first story", "the second story" }) contents[(await Save(content)).Id] = content;
+        // the one that is listed first, so it's only repaired in time if damaged files wait for the others
+        var damaged = (await Pending())[0];
+        var path = (await _fixture.GetService<ResourceService<LcmFileMetadata>>().GetLocalResource(damaged))!.LocalPath;
+        await File.WriteAllTextAsync(path, "the");
         _server.BeforeFirstUpload = async () =>
-            (await MediaService.AddLocalCopy(damaged.Id, new MemoryStream("the second story"u8.ToArray()), "story.wav")).Should().BeTrue();
+            (await MediaService.AddLocalCopy(damaged, new MemoryStream(Encoding.UTF8.GetBytes(contents[damaged])), "story.wav")).Should().BeTrue();
 
         await MediaService.UploadPendingResources();
 
-        _server.Uploaded.Should().HaveCount(2);
-        _server.Uploaded[damaged.Id].Should().Be("the second story");
+        _server.Uploaded.Should().BeEquivalentTo(contents);
         (await Pending()).Should().BeEmpty();
     }
 
     [Fact]
-    public async Task AFileThatTheServerRefuses_DoesntStopTheOthers()
+    public async Task AFileThatTheServerRefuses_DoesNotStopTheOthers()
     {
-        var refused = await Save("the first story");
-        var others = new[] { await Save("the second story"), await Save("the third story"), await Save("the fourth story") };
-        _server.Refused = refused.Id;
+        for (var i = 0; i < 4; i++) await Save($"story {i}");
+        _server.Failures.Enqueue(new InvalidDataException("refused"));
 
         var upload = () => MediaService.UploadPendingResources();
 
         await upload.Should().ThrowAsync<InvalidDataException>();
-        _server.Uploaded.Keys.Should().BeEquivalentTo(others.Select(r => r.Id));
-        (await Pending()).Should().Equal(refused.Id);
+        _server.Uploaded.Should().HaveCount(3);
+        (await Pending()).Should().ContainSingle().Which.Should().Be(_server.Attempts[0]);
+        await upload.Should().NotThrowAsync();
+        (await Pending()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TwoFilesThatTheServerRefuses_AreBothReported()
+    {
+        for (var i = 0; i < 4; i++) await Save($"story {i}");
+        _server.Failures.Enqueue(new InvalidDataException("first"));
+        _server.Failures.Enqueue(new InvalidDataException("second"));
+
+        var upload = () => MediaService.UploadPendingResources();
+
+        (await upload.Should().ThrowAsync<AggregateException>()).Which.InnerExceptions.Select(e => e.Message).Should().Equal("first", "second");
+        (await Pending()).Should().BeEquivalentTo(_server.Attempts[..2]);
+    }
+
+    [Theory]
+    [InlineData(1, "unreachable")]
+    [InlineData(2, "timeout", "timeout")]
+    [InlineData(2, "gateway timeout", "timeout")]
+    [InlineData(4, "timeout")]
+    public async Task WhenTheServerIsGoneOrTooSlow_TheOtherFilesAreNotTried(int attempts, params string[] failures)
+    {
+        for (var i = 0; i < 4; i++) await Save($"story {i}");
+        foreach (var failure in failures) _server.Failures.Enqueue(await RefitFailure(failure));
+
+        var upload = () => MediaService.UploadPendingResources();
+
+        await upload.Should().ThrowAsync<Exception>();
+        _server.Attempts.Should().HaveCount(attempts);
+        (await Pending()).Should().HaveCount(4 - attempts + failures.Length);
+    }
+
+    [Fact]
+    public async Task FilesThatAlwaysTimeOut_DoNotKeepTheOthersFromEverBeingUploaded()
+    {
+        for (var i = 0; i < 4; i++) await Save($"story {i}");
+        _server.TooBig = (await Pending())[..2];
+
+        for (var i = 0; i < 100 && _server.Uploaded.Count < 2; i++)
+        {
+            try { await MediaService.UploadPendingResources(); } catch (Exception) { }
+        }
+
+        _server.Uploaded.Should().HaveCount(2);
+    }
+
+    /// <summary>What the real client throws, which can wrap the original error.</summary>
+    private static async Task<Exception> RefitFailure(string kind)
+    {
+        using var client = new HttpClient(new FailingHandler(kind switch
+        {
+            "timeout" => Task.FromException<HttpResponseMessage>(new TaskCanceledException("timeout", new TimeoutException())),
+            "unreachable" => Task.FromException<HttpResponseMessage>(new HttpRequestException(HttpRequestError.ConnectionError)),
+            "gateway timeout" => Task.FromResult(new HttpResponseMessage(HttpStatusCode.GatewayTimeout) { RequestMessage = new HttpRequestMessage() }),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        })) { BaseAddress = new Uri("http://localhost") };
+        var call = () => RestService.For<IMediaServerClient>(client).GetFileMetadata(Guid.NewGuid());
+        return (await call.Should().ThrowAsync<Exception>()).Which;
+    }
+
+    private class FailingHandler(Task<HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => answer;
     }
 
     private class FakeServer : IServerHttpClientProvider, IRefitHttpServiceFactory, IMediaServerClient
     {
         public ConnectionStatus Status { get; set; }
         public Func<Task>? BeforeFirstUpload { get; set; }
-        public Guid? Refused { get; set; }
+        /// <summary>One for each upload, until there are none left.</summary>
+        public Queue<Exception> Failures { get; } = [];
+        /// <summary>These always time out.</summary>
+        public Guid[] TooBig { get; set; } = [];
+        public List<Guid> Attempts { get; } = [];
         public Dictionary<Guid, string> Uploaded { get; } = [];
 
         public ValueTask<HttpClient> GetHttpClient() => ValueTask.FromResult(new HttpClient());
@@ -102,7 +173,9 @@ public class MediaUploadTests : IAsyncLifetime
         public async Task<MediaUploadFileResponse> UploadFile(MultipartItem file, Guid projectId, string fileId,
             string? author = null, string? filename = null)
         {
-            if (Guid.Parse(fileId) == Refused) throw new InvalidDataException("refused");
+            Attempts.Add(Guid.Parse(fileId));
+            if (Failures.TryDequeue(out var failure)) throw failure;
+            if (TooBig.Contains(Guid.Parse(fileId))) throw new TaskCanceledException();
             if (Uploaded.Count == 0 && BeforeFirstUpload is not null) await BeforeFirstUpload();
             Uploaded[Guid.Parse(fileId)] = await File.ReadAllTextAsync(((FileInfoPart)file).Value.FullName);
             return new MediaUploadFileResponse(Guid.Parse(fileId), null);

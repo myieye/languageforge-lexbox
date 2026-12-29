@@ -176,7 +176,7 @@ public class LcmMediaService(
     // transient failure a few times usually hits the now-warm backend and succeeds. A failed fetch
     // never reaches AddLocalResource, so retrying cannot reintroduce the duplicate-key insert.
     private const int MaxDownloadAttempts = 3;
-    private static readonly HashSet<HttpStatusCode> TransientDownloadStatusCodes =
+    private static readonly HashSet<HttpStatusCode> TransientStatusCodes =
     [
         HttpStatusCode.RequestTimeout,      // 408
         HttpStatusCode.BadGateway,          // 502
@@ -225,7 +225,7 @@ public class LcmMediaService(
 
             var statusCode = response.StatusCode;
             var reasonPhrase = response.ReasonPhrase;
-            if (attempt >= MaxDownloadAttempts || !TransientDownloadStatusCodes.Contains(statusCode))
+            if (attempt >= MaxDownloadAttempts || !TransientStatusCodes.Contains(statusCode))
             {
                 throw new Exception($"Failed to download file {fileId}: {statusCode} {reasonPhrase}");
             }
@@ -457,17 +457,21 @@ public class LcmMediaService(
             {
                 await resourceService.UploadPendingResource(resource, currentProjectService.ProjectData.ClientId, this, changeWriter.NewMetadata());
             }
-            // One that fails doesn't stop the others, as in Harmony's ResourceService.UploadPendingResources
+            // one that fails doesn't stop the others, unless they would fail too: each can take as long as the client waits
             catch (Exception e)
             {
                 errors.Add(e);
-                if (IsServerUnreachable(e) || errors.Count(error => error is OperationCanceledException) == 2) break;
+                if (IsServerUnreachable(e) || errors.Count(IsTimeout) == 2) break;
             }
         }
         if (errors.Count == 1) ExceptionDispatchInfo.Throw(errors[0]);
         if (errors.Count > 1) throw new AggregateException(errors);
         return status;
     }
+
+    // text sync waits for the uploads, and a gateway that times out can take a minute for each file
+    private static bool IsTimeout(Exception error) =>
+        error is OperationCanceledException || error is ApiException response && TransientStatusCodes.Contains(response.StatusCode);
 
     private static bool IsServerUnreachable(Exception? error) =>
         error is not null && (error is HttpRequestException

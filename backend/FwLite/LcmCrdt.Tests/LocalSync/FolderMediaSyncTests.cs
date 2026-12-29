@@ -82,6 +82,25 @@ public class FolderMediaSyncTests : IAsyncLifetime
         (await CachedBytes(_b, picture)).Should().Equal(PictureBytes);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("half")]
+    [InlineData("")]
+    public async Task ADeviceWhoseOwnFileIsGoneOrDamaged_TakesItAgainFromTheFolder(string? leftOver)
+    {
+        var picture = await TakePictureOnA();
+        await SyncWithFolder(_a, _folder.Path);
+        var path = (await _a.GetService<LcmMediaService>().AllResources()).Single(r => r.Id == picture).LocalPath!;
+        if (leftOver is null) File.Delete(path);
+        else await File.WriteAllTextAsync(path, leftOver);
+
+        var result = await SyncWithFolder(_a, _folder.Path);
+
+        (result.MediaReceived, result.MediaFailed).Should().Be((1, 0));
+        (await CachedBytes(_a, picture)).Should().Equal(PictureBytes);
+        (await SyncWithFolder(_a, _folder.Path)).MediaReceived.Should().Be(0);
+    }
+
     [Fact]
     public async Task APictureFromTheFolder_StaysPendingUploadAndCreatesNoCommit()
     {

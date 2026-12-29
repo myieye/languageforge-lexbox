@@ -7,6 +7,7 @@ using System.Text;
 using FwLiteShared.LocalSync;
 using FwLiteShared.LocalSync.Hosting;
 using LcmCrdt.MediaServer;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
@@ -623,6 +624,32 @@ public class MediaOverWifiTests : IAsyncLifetime
         {
             hold.Set();
         }
+    }
+
+    [Fact]
+    public async Task ClosingTheProjectWhileAFileIsStored_WaitsForIt()
+    {
+        var recording = (await Record(_host, Small)).Id;
+        await using var database = new SqliteConnection(_joiner.DbContext.Database.GetConnectionString());
+        await database.OpenAsync();
+        SqliteTransaction? busy = null;
+        _wifi.Answer = request =>
+        {
+            // the text is synced by now, so only recording the file has to wait
+            if (request.Contains("/piece?")) busy ??= database.BeginTransaction();
+            return null;
+        };
+        await JoinSession();
+        var stored = Path.Combine(_joiner.GetService<LcmMediaService>().ProjectResourceCachePath, "story.wav");
+        await Eventually(() => File.Exists(stored), "the file to be stored");
+
+        var closing = Session.DisposeAsync().AsTask();
+
+        // it tells the host that it leaves first, for at most 3 seconds
+        (await Task.WhenAny(closing, Task.Delay(TimeSpan.FromSeconds(4)))).Should().NotBe(closing, "the services that the copy uses are disposed next");
+        await busy!.DisposeAsync();
+        await closing.WaitAsync(TimeSpan.FromSeconds(8));
+        (await BytesOn(_joiner, recording)).Should().Equal(Small);
     }
 
     [Fact]
