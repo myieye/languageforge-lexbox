@@ -119,9 +119,10 @@ word. All the words stay in the list.
 
 The letters follow your language's own alphabet, so a letter such as *ng* gets its own place if
 your project sorts it as one. **#** stands for words that start with something else, such as a digit
-or a stress mark. Ethiopic words go by their consonant. Chinese words go by sound or by strokes,
-whichever the list is sorted by. Where a script still has very many characters, you see some of them,
-evenly spaced: select the one before the character you want, then scroll.
+or a stress mark. Ethiopic words go by their consonant, and Tibetan words by their root letter if the
+list is sorted that way. Chinese words go by sound or by strokes, whichever the list is sorted by.
+Where a script still has very many characters, you see some of them, evenly
+spaced: select the one before the character you want, then scroll.
 
 The button shows when the list has 30 words or more and is sorted by headword. A search sorts by
 best match unless you choose another order.
