@@ -477,6 +477,139 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         bundle.MorphRA!.Owner.Should().Be(Lex(Target));
     }
 
+    public enum FormInText { OfAVariant, Allomorph }
+
+    /// <summary>liblcm clears words with the form of another entry when a sense moves, which this isn't</summary>
+    [Theory]
+    [InlineData(FormInText.OfAVariant, false)]
+    [InlineData(FormInText.OfAVariant, true)]
+    [InlineData(FormInText.Allomorph, false)]
+    [InlineData(FormInText.Allomorph, true)]
+    public async Task WordsOfTextsWithAnotherForm_KeepIt(FormInText kind, bool combine)
+    {
+        var variant = await CreateEntry("went");
+        await Api.CreateVariant(new() { VariantEntryId = variant.Id, MainEntryId = Source.Id });
+        IMoForm form = null!;
+        IWfiMorphBundle bundle = null!;
+        FwDataApi.Do(() =>
+        {
+            if (kind == FormInText.OfAVariant) form = Lex(variant).LexemeFormOA;
+            else
+            {
+                Lex(Source).AlternateFormsOS.Add(form = Create<IMoStemAllomorphFactory>().Create());
+                form.Form.SetVernacularDefaultWritingSystem("allomorph");
+            }
+            bundle = CreateBundle(Lex(Source.Senses[1]).MorphoSyntaxAnalysisRA);
+            bundle.MorphRA = form;
+            bundle.SenseRA = Lex(Source.Senses[1]);
+        });
+
+        await Merge(null, combine ? [(Source.Senses[1], Target.Senses[0])] : []);
+
+        var sense = Lex(combine ? Target.Senses[0] : Source.Senses[1]);
+        bundle.MorphRA.Should().Be(form);
+        form.Owner.Should().Be(kind == FormInText.OfAVariant ? Lex(variant) : Lex(Target));
+        bundle.SenseRA.Should().Be(sense);
+        bundle.MsaRA.Should().NotBeNull().And.Be(sense.MorphoSyntaxAnalysisRA);
+        bundle.MsaRA!.Owner.Should().Be(Lex(Target));
+        Allomorphs(Lex(Target)).Should().BeEquivalentTo(kind == FormInText.OfAVariant ? ["source"] : ["source", "allomorph"]);
+    }
+
+    public enum StillNeededBy { ASense, ARule, Nothing }
+
+    /// <summary>Projects have senses with the grammatical info of another entry. What MiniLcm doesn't know of it has to come along too</summary>
+    [Theory]
+    [InlineData(StillNeededBy.ASense, false, false)]
+    [InlineData(StillNeededBy.ASense, false, true)]
+    [InlineData(StillNeededBy.ASense, true, false)]
+    [InlineData(StillNeededBy.ASense, true, true)]
+    [InlineData(StillNeededBy.ARule, false, false)]
+    [InlineData(StillNeededBy.ARule, false, true)]
+    [InlineData(StillNeededBy.ARule, true, false)]
+    [InlineData(StillNeededBy.ARule, true, true)]
+    [InlineData(StillNeededBy.Nothing, false, false)]
+    [InlineData(StillNeededBy.Nothing, false, true)]
+    [InlineData(StillNeededBy.Nothing, true, false)]
+    [InlineData(StillNeededBy.Nothing, true, true)]
+    public async Task GrammaticalInfoOfAnotherEntry_ComesAlongWithAllOfIt(StillNeededBy neededBy, bool isAffix, bool ofTheSource)
+    {
+        var other = await CreateEntry("other", Sense("o1"));
+        var users = (ofTheSource ? Source : Target).Senses;
+        IMoStratum stratum = null!;
+        ICmPossibility exception = null!;
+        IMoInflAffixSlot[] slots = [];
+        IMoMorphSynAnalysis info = null!;
+        IWfiMorphBundle wordWithoutSense = null!;
+        FwDataApi.Do(() =>
+        {
+            var morphology = Cache.LangProject.MorphologicalDataOA;
+            morphology.StrataOS.Add(stratum = Create<IMoStratumFactory>().Create());
+            morphology.ProdRestrictOA ??= Create<ICmPossibilityListFactory>().Create();
+            morphology.ProdRestrictOA.PossibilitiesOS.Add(exception = Create<ICmPossibilityFactory>().Create());
+            var partOfSpeech = Create<IPartOfSpeechFactory>().Create();
+            Cache.LangProject.PartsOfSpeechOA.PossibilitiesOS.Add(partOfSpeech);
+            slots = [Create<IMoInflAffixSlotFactory>().Create(), Create<IMoInflAffixSlotFactory>().Create()];
+            foreach (var slot in slots) partOfSpeech.AffixSlotsOC.Add(slot);
+            if (isAffix)
+            {
+                var affixInfo = Create<IMoInflAffMsaFactory>().Create();
+                Lex(other).MorphoSyntaxAnalysesOC.Add(info = affixInfo);
+                affixInfo.PartOfSpeechRA = partOfSpeech;
+                foreach (var slot in slots) affixInfo.SlotsRC.Add(slot);
+                affixInfo.FromProdRestrictRC.Add(exception);
+            }
+            else
+            {
+                var stemInfo = Create<IMoStemMsaFactory>().Create();
+                Lex(other).MorphoSyntaxAnalysesOC.Add(info = stemInfo);
+                stemInfo.PartOfSpeechRA = partOfSpeech;
+                stemInfo.StratumRA = stratum;
+                stemInfo.ProdRestrictRC.Add(exception);
+            }
+            foreach (var sense in users) Lex(sense).MorphoSyntaxAnalysisRA = info;
+            if (neededBy == StillNeededBy.ASense) Lex(other.Senses[0]).MorphoSyntaxAnalysisRA = info;
+            if (neededBy == StillNeededBy.ARule)
+            {
+                var rule = Create<IMoMorphAdhocProhibFactory>().Create();
+                morphology.AdhocCoProhibitionsOC.Add(rule);
+                rule.FirstMorphemeRA = info;
+            }
+            wordWithoutSense = CreateBundle(info);
+        });
+
+        await Merge();
+
+        var target = Lex(Target);
+        var result = Lex(users[0]).MorphoSyntaxAnalysisRA;
+        result.Owner.Should().Be(target);
+        Lex(users[1]).MorphoSyntaxAnalysisRA.Should().Be(result);
+        if (isAffix)
+        {
+            ((IMoInflAffMsa)result).SlotsRC.Should().BeEquivalentTo(slots);
+            ((IMoInflAffMsa)result).FromProdRestrictRC.Should().Equal(exception);
+        }
+        else
+        {
+            ((IMoStemMsa)result).StratumRA.Should().Be(stratum);
+            ((IMoStemMsa)result).ProdRestrictRC.Should().Equal(exception);
+        }
+        wordWithoutSense.MsaRA.Should().Be(neededBy == StillNeededBy.Nothing ? result : info);
+        Lex(other).MorphoSyntaxAnalysesOC.Contains(info).Should().Be(neededBy != StillNeededBy.Nothing);
+        Lex(other).MorphoSyntaxAnalysesOC.Should().OnlyContain(m => m.IsValidObject);
+        if (neededBy == StillNeededBy.ASense) Lex(other.Senses[0]).MorphoSyntaxAnalysisRA.Should().Be(info);
+    }
+
+    private IWfiMorphBundle CreateBundle(IMoMorphSynAnalysis grammaticalInfo)
+    {
+        var word = Create<IWfiWordformFactory>().Create();
+        var analysis = Create<IWfiAnalysisFactory>().Create();
+        word.AnalysesOC.Add(analysis);
+        var bundle = Create<IWfiMorphBundleFactory>().Create();
+        analysis.MorphBundlesOS.Add(bundle);
+        bundle.MsaRA = grammaticalInfo;
+        return bundle;
+    }
+
     [Fact]
     public async Task HomographNumbers_AreRightAfterTheHeadwordIsSwapped()
     {
