@@ -35,12 +35,18 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MergeAllomorphIntoHeadword(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
         RemoveLinksThatCloseALoop(source, target);
-        var senses = source.AllSenses.Concat(target.AllSenses).ToArray();
-        var linksWithoutSense = senses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>().Distinct()
-            .SelectMany(info => LinksWithoutSense(info).Select(link => (Link: link, User: senses.First(s => s.MorphoSyntaxAnalysisRA == info)))).ToArray();
+        var words = WordsWithGrammaticalInfo([.. source.MorphoSyntaxAnalysesOC, .. target.MorphoSyntaxAnalysesOC]);
+        // It would give these the info of their sense, delete their own, and then throw when it compares that
+        var withOtherInfo = words.Where(w => w.Sense is not null && w.Sense.MorphoSyntaxAnalysisRA != w.Word.MsaRA).ToArray();
+        foreach (var (word, _, _) in withOtherInfo) word.SenseRA = null;
         target.MergeObject(source, true);
+        foreach (var (word, sense, _) in withOtherInfo) word.SenseRA = sense;
         // It joins grammatical info that is the same, also of the target alone, and only takes the senses along
-        foreach (var (link, user) in linksWithoutSense) link.MsaRA ??= user.MorphoSyntaxAnalysisRA;
+        foreach (var (word, sense, same) in words)
+        {
+            // Not a word that it cleared altogether
+            if (word.SenseRA == sense) word.MsaRA ??= same.FirstOrDefault(info => info.IsValidObject);
+        }
         // MergeObject deletes a ref without components, and its types with it
         foreach (var type in complexFormTypes.Except(target.ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS)))
             api.AddComplexFormType(target, type.Guid);
@@ -61,6 +67,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MoveCustomFields(sense, into);
         MoveOutOf(sense, into);
         RemoveRefusedLinks(sense, into);
+        var wordsWithoutSense = new[] { sense, into }.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>().Distinct()
+            .SelectMany(info => info.ReferringObjects.OfType<IWfiMorphBundle>()).Where(word => word.SenseRA is null).ToArray();
         // Inflection class and the like come with the part of speech
         if (partOfSpeechId is not null && sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() == partOfSpeechId
             && into.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() != partOfSpeechId)
@@ -70,11 +78,19 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         var linksFromTexts = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA == sense && b.MsaRA == grammaticalInfo).ToArray();
         into.MergeObject(sense, true);
         foreach (var link in linksFromTexts) link.MsaRA = into.MorphoSyntaxAnalysisRA;
+        // Unless another sense still has their info
+        foreach (var word in wordsWithoutSense) word.MsaRA ??= into.MorphoSyntaxAnalysisRA;
     }
 
-    /// <summary>Words in texts of which only the grammatical info is known, not the sense</summary>
-    private static IEnumerable<IWfiMorphBundle> LinksWithoutSense(IMoMorphSynAnalysis info) =>
-        info.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA is null);
+    /// <summary>Words in texts that name one of these, with the ones that LibLCM takes for the same</summary>
+    private static (IWfiMorphBundle Word, ILexSense? Sense, IMoMorphSynAnalysis[] Same)[] WordsWithGrammaticalInfo(IMoMorphSynAnalysis[] infos)
+    {
+        return [.. infos.SelectMany(info => info.ReferringObjects.OfType<IWfiMorphBundle>()
+            .Select(word => (word, (ILexSense?)word.SenseRA, infos.Where(other => IsSame(info, other)).ToArray())))];
+
+        // LibLCM throws when it compares a derivation step
+        static bool IsSame(IMoMorphSynAnalysis info, IMoMorphSynAnalysis other) => info == other || (info is not IMoDerivStepMsa && info.EqualsMsa(other));
+    }
 
     /// <summary>A sense gets the subsenses of the one that is merged into it, so it can't be one of them</summary>
     private static void MoveOutOf(ILexSense sense, ILexSense subsense)

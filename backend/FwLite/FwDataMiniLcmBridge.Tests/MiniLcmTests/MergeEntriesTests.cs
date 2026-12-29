@@ -557,7 +557,7 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
     public async Task AllWordsKeepTheirGrammaticalInfo_WhenRepeatedInfoIsJoined(NamedInfo kind, bool isAffix)
     {
         const int entries = 2, pairs = 4, words = 3;
-        var bundles = new List<(IWfiMorphBundle Bundle, IPartOfSpeech PartOfSpeech, bool HasException)>();
+        var bundles = new List<(IWfiMorphBundle Bundle, ILexSense? Sense, IPartOfSpeech PartOfSpeech, bool HasException)>();
         ICmPossibility exception = null!;
         FwDataApi.Do(() =>
         {
@@ -586,7 +586,7 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
                     {
                         var bundle = CreateBundle(info);
                         if (kind == NamedInfo.OfAnotherSense) bundle.SenseRA = entry.SensesOS[0];
-                        bundles.Add((bundle, partOfSpeech, hasException));
+                        bundles.Add((bundle, bundle.SenseRA, partOfSpeech, hasException));
                     }
                 }
             }
@@ -599,6 +599,7 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
             b.Bundle.MsaRA.Should().NotBeNull();
             b.Bundle.MsaRA!.Owner.Should().Be(Lex(Target));
             b.Bundle.MsaRA.GetPartOfSpeech().Should().Be(b.PartOfSpeech);
+            b.Bundle.SenseRA.Should().Be(b.Sense);
             var exceptions = isAffix ? ((IMoInflAffMsa)b.Bundle.MsaRA).FromProdRestrictRC : ((IMoStemMsa)b.Bundle.MsaRA).ProdRestrictRC;
             exceptions.Should().Equal(b.HasException ? [exception] : []);
         });
@@ -660,15 +661,34 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         });
         await Reload();
         var chosen = Target.Senses.Single(s => s.Id == into.Id).Copy();
-        if (chooseThatOfTheOther) chosen.PartOfSpeechId = Verb.Id;
+        if (chooseThatOfTheOther) (chosen.PartOfSpeech, chosen.PartOfSpeechId) = (Verb, Verb.Id);
 
         if (withinOneEntry) await FwDataApi.CombineSenses(from.Id, into.Id, chosen);
-        else await Merge(result => result.Senses.Single(s => s.Id == into.Id).PartOfSpeechId = chosen.PartOfSpeechId, (from, into));
+        else await Merge(result => result.Senses[result.Senses.FindIndex(s => s.Id == into.Id)] = chosen, (from, into));
 
         var kept = Lex(into).MorphoSyntaxAnalysisRA;
         kept.GetPartOfSpeechId().Should().Be(chooseThatOfTheOther ? Verb.Id : Noun.Id);
         words.Should().AllSatisfy(w => w.MsaRA.Should().Be(kept));
         wordOfOther!.MsaRA.Should().Be(Lex(other).MorphoSyntaxAnalysisRA);
+    }
+
+    [Fact]
+    public async Task CombiningMeanings_LeavesGrammaticalInfoThatAnotherSenseHas()
+    {
+        var into = await Api.CreateSense(Target.Id, Sense("into", Noun));
+        var from = await Api.CreateSense(Target.Id, Sense("from", Verb));
+        var other = await Api.CreateSense(Target.Id, Sense("other", Verb));
+        IWfiMorphBundle word = null!;
+        FwDataApi.Do(() =>
+        {
+            Lex(from).MorphoSyntaxAnalysisRA = Lex(other).MorphoSyntaxAnalysisRA;
+            word = CreateBundle(Lex(other).MorphoSyntaxAnalysisRA);
+        });
+
+        await FwDataApi.CombineSenses(from.Id, into.Id, into);
+
+        word.MsaRA.Should().Be(Lex(other).MorphoSyntaxAnalysisRA);
+        word.MsaRA.GetPartOfSpeechId().Should().Be(Verb.Id);
     }
 
     [Fact]
