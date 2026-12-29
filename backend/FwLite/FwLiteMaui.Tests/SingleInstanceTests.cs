@@ -61,9 +61,11 @@ public class SingleInstanceTests
             while (true)
             {
                 await closingApp.WaitForConnectionAsync(exited.Token);
+                //the pipe has no buffer, so an answer has to wait until the launch has sent its arguments
+                await closingApp.ReadExactlyAsync(new byte["[]\n".Length], exited.Token);
                 await closingApp.WriteAsync(new byte[] { 0 }, exited.Token);
                 //a launch closes its end once it has read the answer
-                while (await closingApp.ReadAsync(new byte[100], exited.Token) > 0) { }
+                await closingApp.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false, exited.Token);
                 closingApp.Disconnect();
             }
         });
