@@ -27,7 +27,7 @@ public class VariantTests : VariantTestsBase
         var second = await Api.CreateVariant(first);
 
         second.Id.Should().NotBe(first.Id);
-        second.Types.Should().BeEmpty();
+        second.Types.Should().BeEquivalentTo(first.Types);
     }
 
     [Fact]
