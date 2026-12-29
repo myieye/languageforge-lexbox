@@ -1,6 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
 
-import type {IEntry, ISense} from '$lib/dotnet-types';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
