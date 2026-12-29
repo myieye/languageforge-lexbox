@@ -150,9 +150,9 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
                 msa = Cache.ServiceLocator.GetInstance<IMoStemMsaFactory>().Create();
                 oldEntry.MorphoSyntaxAnalysesOC.Add(msa);
             }
+            sense.MorphoSyntaxAnalysisRA = null;
             word.MsaRA = msa;
         });
-        sense.MorphoSyntaxAnalysisRA.Should().BeNull();
 
         await Api.MoveSense(targetId, sense.Guid, position, MoveKind.Reparent);
 
@@ -266,6 +266,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         var partOfSpeech = await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
         await Api.SetSensePartOfSpeech(sense.Guid, partOfSpeech.Id);
         var target = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(targetId);
+        Edit(() => target.SensesOS[0].MorphoSyntaxAnalysisRA = null);
         var word = AnalyseWordAs(target.SensesOS[0]);
         IMoStratum stratum = null!;
         Edit(() =>
@@ -368,7 +369,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         }
     }
 
-    /// <summary>One of the four kinds, with something besides the part of speech that FW Lite doesn't show</summary>
+    /// <summary>One of the five kinds, with something besides the part of speech that FW Lite doesn't show</summary>
     private IMoMorphSynAnalysis CreateGrammaticalInfo(ILexEntry entry, Guid partOfSpeechId, Random random)
     {
         var services = Cache.ServiceLocator;
@@ -376,11 +377,13 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         var strata = Cache.LangProject.MorphologicalDataOA.StrataOS;
         if (strata.Count == 0) strata.Add(services.GetInstance<IMoStratumFactory>().Create());
         if (partOfSpeech.AffixSlotsOC.Count == 0) partOfSpeech.AffixSlotsOC.Add(services.GetInstance<IMoInflAffixSlotFactory>().Create());
-        IMoMorphSynAnalysis msa = random.Next(4) switch
+        IMoMorphSynAnalysis msa = random.Next(5) switch
         {
             0 => services.GetInstance<IMoStemMsaFactory>().Create(),
             1 => services.GetInstance<IMoInflAffMsaFactory>().Create(),
             2 => services.GetInstance<IMoDerivAffMsaFactory>().Create(),
+            // liblcm can't compare these
+            3 => services.GetInstance<IMoDerivStepMsaFactory>().Create(),
             _ => services.GetInstance<IMoUnclassifiedAffixMsaFactory>().Create(),
         };
         entry.MorphoSyntaxAnalysesOC.Add(msa);
@@ -399,6 +402,9 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
                 derivational.FromPartOfSpeechRA = partOfSpeech;
                 if (more) derivational.ToPartOfSpeechRA = partOfSpeech;
                 break;
+            case IMoDerivStepMsa step:
+                if (more) step.PartOfSpeechRA = partOfSpeech;
+                break;
             case IMoUnclassifiedAffixMsa unclassified:
                 if (more) unclassified.PartOfSpeechRA = partOfSpeech;
                 break;
@@ -412,6 +418,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         IMoStemMsa stem => $"stem {stem.PartOfSpeechRA?.Guid} {stem.StratumRA?.Guid}",
         IMoInflAffMsa inflectional => $"inflectional {inflectional.PartOfSpeechRA?.Guid} {inflectional.SlotsRC.Count}",
         IMoDerivAffMsa derivational => $"derivational {derivational.FromPartOfSpeechRA?.Guid} {derivational.ToPartOfSpeechRA?.Guid}",
+        IMoDerivStepMsa step => $"step {step.PartOfSpeechRA?.Guid}",
         IMoUnclassifiedAffixMsa unclassified => $"unclassified {unclassified.PartOfSpeechRA?.Guid}",
         _ => throw new NotSupportedException(msa.ClassName),
     };

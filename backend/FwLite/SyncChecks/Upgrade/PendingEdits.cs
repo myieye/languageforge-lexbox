@@ -42,6 +42,7 @@ public static class PendingEdits
     public static IReadOnlyList<ObjectChange> InFlex(string release)
     {
         var form = ObjectChange.NewId("MoStemAllomorph");
+        var grammaticalInfo = ObjectChange.NewId("MoStemMsa");
         return
         [
             new(Entry, "LexEntry.Comment[en]", Note),
@@ -56,6 +57,9 @@ public static class PendingEdits
             new(NewSense, "LexSense.(created)", NewEntry),
             new(NewSense, "LexSense.Gloss[en]", Gloss),
             new(NewSense, "LexSense.Examples", NewExample),
+            new(grammaticalInfo, "MoStemMsa.(created)", NewEntry),
+            new(NewEntry, "LexEntry.MorphoSyntaxAnalyses", grammaticalInfo),
+            new(NewSense, "LexSense.MorphoSyntaxAnalysis", grammaticalInfo),
             new(NewExample, "LexExampleSentence.(created)", NewSense),
             new(NewExample, "LexExampleSentence.Example[seh]", Sentence),
         ];

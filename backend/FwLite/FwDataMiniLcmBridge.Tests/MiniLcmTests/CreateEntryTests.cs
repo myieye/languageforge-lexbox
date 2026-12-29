@@ -115,4 +115,20 @@ public class CreateEntryTests(ProjectLoaderFixture fixture) : CreateEntryTestsBa
         again.Should().BeEquivalentTo(before);
         before.Senses.Should().HaveCount(2);
     }
+
+    [Fact]
+    public async Task RestoringAnOldComplexForm_AddsNoType()
+    {
+        var component = await BaseApi.CreateEntry(new() { LexemeForm = { ["en"] = "component" } });
+        var word = await BaseApi.CreateEntry(new() { LexemeForm = { ["en"] = "word" }, MorphType = MorphTypeKind.Root });
+        await BaseApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(word, component));
+        var before = (await Api.GetEntry(word.Id))!;
+
+        await Api.DeleteEntry(word.Id);
+        await Api.CreateEntry(before, Restore);
+
+        (await Api.GetEntry(word.Id)).Should().BeEquivalentTo(before);
+        before.ComplexFormTypes.Should().BeEmpty();
+        before.MorphType.Should().Be(MorphTypeKind.Root);
+    }
 }

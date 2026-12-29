@@ -52,7 +52,7 @@ public static class MiniLcmRouteDocs
         "Every morph type in the project, e.g. root, stem or prefix, with the prefix and postfix tokens written around forms of that type.");
 
     public static readonly MiniLcmRouteDoc CreateEntry = new("Create an entry",
-        "Creates the entry as given, including its senses, example sentences, complex forms, components and variants, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header. 400 when it uses a writing system, part of speech, publication, complex form type or variant type the project doesn't have, or the same id twice.");
+        "Creates the entry as given, including its senses, example sentences, complex forms, components and variants, and adds it to the main publication. Ids may be supplied by the caller, but an entry, sense or example sentence id that's already in use, even by a deleted object, gets a 409. Returns the created entry with a `Location` header. 400 when it uses a writing system, part of speech, publication, complex form type or variant type the project doesn't have, or the same id twice.");
 
     public static readonly MiniLcmRouteDoc UpdateEntry = new("Update an entry",
         "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. A list that is left out of `after`, e.g. `variantOf`, counts as empty. Both ids must match the route id. Returns the entry as stored. 404 when there is no entry with this id, and 400 when `after` adds a writing system, part of speech, publication, complex form type or variant type the project doesn't have.");

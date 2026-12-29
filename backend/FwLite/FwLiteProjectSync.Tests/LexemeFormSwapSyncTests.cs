@@ -1,4 +1,5 @@
 using FwLiteProjectSync.Tests.Fixtures;
+using MiniLcm;
 using MiniLcm.Models;
 using SIL.LCModel;
 
@@ -674,7 +675,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         {
             var word = await _device.Open(_entryId);
             await _device.Api.DeleteEntry(_entryId);
-            await _device.Api.CreateEntry(word);
+            await _device.Api.CreateEntry(word, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         }
         await Sync();
 
@@ -708,7 +709,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await _device.Api.DeleteEntry(_entryId);
         await _device.Sync();
         await _project.SyncWithFieldWorks();
-        await _device.Api.CreateEntry(word);
+        await _device.Api.CreateEntry(word, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await Sync();
         await _device.Type(_entryId, "first");
         await Sync();
@@ -726,7 +727,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await _project.SyncWithFieldWorks();
         var word = await _device.Open(_entryId);
         await _device.Api.DeleteEntry(_entryId);
-        await _device.Api.CreateEntry(word);
+        await _device.Api.CreateEntry(word, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await Sync();
 
         _project.Text(_sing).Should().Be("sing");
@@ -752,7 +753,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         var word = await _device.Open(_entryId);
         word.LexemeForm.Values.Should().BeEquivalentTo(new Dictionary<WritingSystemId, string> { ["en"] = "sing-corrected" });
         await _device.Api.DeleteEntry(_entryId);
-        await _device.Api.CreateEntry(word);
+        await _device.Api.CreateEntry(word, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await Sync(_device, other);
 
         _project.Text(_sang).Should().Be("sang");
@@ -778,7 +779,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         var word = await _device.Open(_entryId);
         word.LexemeForm.Values.Should().BeEquivalentTo(new Dictionary<WritingSystemId, string> { ["en"] = "sing-corrected", ["fr"] = "chanter" });
         await _device.Api.DeleteEntry(_entryId);
-        await _device.Api.CreateEntry(word);
+        await _device.Api.CreateEntry(word, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await Sync();
 
         string[] texts = [_project.Text(_sing), _project.Text(_sing, "fr"), _project.Text(_sang), _project.Text(_sang, "fr"), _project.Text(sung), _project.Text(sung, "fr")];
@@ -796,7 +797,7 @@ public class LexemeFormSwapSyncTests : IAsyncLifetime
         await other.Sync();
         await _device.Undelete(_entryId);
         await _device.Type(_entryId, "sing-corrected");
-        await other.Api.CreateEntry(word);
+        await other.Api.CreateEntry(word, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await other.Sync();
         await _device.Sync();
         (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sing-corrected");

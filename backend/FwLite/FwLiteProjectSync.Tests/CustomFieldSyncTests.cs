@@ -456,7 +456,7 @@ public class CustomFieldSyncTests : IAsyncLifetime
             case "moved in FieldWorks": await FwData.SubmitMoveSense(other.Id, sense.Id, start, MoveKind.Reparent); break;
             case "deleted in FW Lite": await Crdt.DeleteSense(_entry.Id, sense.Id); break;
             case "deleted in FieldWorks": await FwData.DeleteSense(_entry.Id, sense.Id); break;
-            case "deleted and restored in FW Lite": await Crdt.CreateSense(_entry.Id, sense.Copy()); break;
+            case "deleted and restored in FW Lite": await Crdt.SubmitCreateSense(_entry.Id, sense.Copy()); break;
         }
 
         await Sync();

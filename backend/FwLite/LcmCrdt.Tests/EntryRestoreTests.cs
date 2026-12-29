@@ -880,4 +880,56 @@ public class EntryRestoreTests : IAsyncLifetime
     }
 
     #endregion
+
+    [Fact]
+    public async Task AnOldComplexFormComesBackAsARootWithoutAType()
+    {
+        await CreateUnspecifiedType();
+        var component = await CreateEntry("component");
+        var word = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" }, MorphType = MorphTypeKind.Root });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(word, component));
+        var before = (await Api.GetEntry(word.Id))!;
+        before.ComplexFormTypes.Should().BeEmpty();
+
+        await Api.DeleteEntry(word.Id);
+        AssertSame((await Service.RestoreEntry(word.Id)).Entry, before);
+
+        await Api.DeleteEntry(component.Id);
+        await Service.RestoreEntry(component.Id);
+        AssertSame(await Api.GetEntry(word.Id), before);
+    }
+
+    [Fact]
+    public async Task TwoOfflineDevices_FirstComponentsAndAType()
+    {
+        await CreateUnspecifiedType();
+        var compound = await Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { ["en"] = "compound" } });
+        var (a, b) = (await CreateEntry("a"), await CreateEntry("b"));
+        var word = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" }, MorphType = MorphTypeKind.Root });
+        var typed = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "typed" } });
+        var device = await AddSyncedDevice();
+        var here = MiniLcm.Tests.TestMiniLcmWrappers.CreateUserFacingWrappers().Apply(Api, null!);
+        var there = MiniLcm.Tests.TestMiniLcmWrappers.CreateUserFacingWrappers().Apply(device.Api, null!);
+
+        await here.CreateComplexFormComponent(ComplexFormComponent.FromEntries(word, a));
+        await there.CreateComplexFormComponent(ComplexFormComponent.FromEntries(word, b));
+        await here.CreateComplexFormComponent(ComplexFormComponent.FromEntries(typed, a));
+        await there.AddComplexFormType(typed.Id, compound.Id);
+        await SyncWith(device);
+
+        foreach (var api in new[] { here, there })
+        {
+            var both = (await api.GetEntry(word.Id))!;
+            both.Components.Select(c => c.ComponentEntryId).Should().BeEquivalentTo([a.Id, b.Id]);
+            both.ComplexFormTypes.Should().ContainSingle();
+            both.MorphType.Should().Be(MorphTypeKind.Stem);
+            (await api.GetEntry(typed.Id))!.ComplexFormTypes.Should().HaveCount(2);
+        }
+        AssertSame(await device.Api.GetEntry(word.Id), (await Api.GetEntry(word.Id))!);
+    }
+
+    private async Task CreateUnspecifiedType() => await Api.CreateComplexFormType(new()
+    {
+        Id = MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId, Name = new() { ["en"] = "Unspecified Complex Form" }
+    });
 }

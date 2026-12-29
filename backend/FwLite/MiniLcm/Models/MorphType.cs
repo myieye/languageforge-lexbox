@@ -52,13 +52,13 @@ public static class MorphTypeKindExtensions
     /// <summary>
     /// Whether an existing entry's morph type can change without FieldWorks losing data.
     /// Between stems and affixes FieldWorks replaces the form and its grammatical info,
-    /// a circumfix has extra parts, and Unknown can stand for a project's own morph type.
+    /// and a circumfix has extra parts. An entry without a morph type (Unknown) has a stem form, so it can become any stem.
     /// Mirrored in the viewer: morph-type-change.ts
     /// </summary>
     public static bool CanChangeTo(this MorphTypeKind from, MorphTypeKind to)
     {
         if (from == to) return true;
-        if (from is MorphTypeKind.Unknown or MorphTypeKind.Circumfix) return false;
+        if (from is MorphTypeKind.Circumfix) return false;
         if (to is MorphTypeKind.Unknown or MorphTypeKind.Circumfix) return false;
         return from.IsAffix() == to.IsAffix();
     }

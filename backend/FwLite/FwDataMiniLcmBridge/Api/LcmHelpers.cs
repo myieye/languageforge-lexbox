@@ -253,16 +253,36 @@ internal static class LcmHelpers
     {
         var lexEntry = cache.ServiceLocator.GetInstance<ILexEntryFactory>().Create(id,
             cache.ServiceLocator.GetInstance<ILangProjectRepository>().Singleton.LexDbOA);
-        SetLexemeForm(lexEntry, morphType, cache);
+        var form = SetLexemeForm(lexEntry, morphType, cache);
+        if (morphType is MorphTypeKind.Infix or MorphTypeKind.InfixingInterfix) AddDefaultPosition((IMoAffixAllomorph)form, cache);
         return lexEntry;
+    }
+
+    /// <summary>The same as liblcm's HandleInfix, which can't be called from outside. FLEx's parser skips an infix without a position.</summary>
+    private static void AddDefaultPosition(IMoAffixAllomorph infix, LcmCache cache)
+    {
+        const string afterFirstConsonant = "/#[C]_";
+        var environments = cache.LangProject.PhonologicalDataOA.EnvironmentsOS;
+        var environment = environments.FirstOrDefault(e =>
+            e.StringRepresentation?.Text is { } text && string.Concat(text.Where(c => !char.IsWhiteSpace(c))) == afterFirstConsonant);
+        if (environment is null)
+        {
+            environment = cache.ServiceLocator.GetInstance<IPhEnvironmentFactory>().Create();
+            environments.Add(environment);
+            environment.StringRepresentation = TsStringUtils.MakeString(afterFirstConsonant, cache.DefaultVernWs);
+            environment.Name.set_String(cache.DefaultAnalWs, "After stem-initial consonant");
+            environment.Description.set_String(cache.DefaultAnalWs, "Default infix position environment");
+        }
+        infix.PositionRS.Add(environment);
     }
 
     internal static IMoForm SetLexemeForm(ILexEntry lexEntry, MorphTypeKind morphType, LcmCache cache)
     {
         lexEntry.LexemeFormOA = cache.CreateLexemeForm(morphType);
         //must be done after the IMoForm is set on the LexemeForm property
-        var lcmMorphType = ToLcmMorphTypeId(morphType) ?? ToLcmMorphTypeId(MorphTypeKind.Stem);
-        lexEntry.LexemeFormOA.MorphTypeRA = cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(lcmMorphType!.Value);
+        // Unknown stays without a morph type, like an entry that FLEx's Collect Words creates from a meaning alone
+        if (ToLcmMorphTypeId(morphType) is { } lcmMorphType)
+            lexEntry.LexemeFormOA.MorphTypeRA = cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(lcmMorphType);
         return lexEntry.LexemeFormOA;
     }
 

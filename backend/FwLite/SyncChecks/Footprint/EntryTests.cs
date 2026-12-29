@@ -142,6 +142,7 @@ public class EntryTests(ITestOutputHelper output) : FootprintTests(output)
     {
         var (id, senseId) = (Guid.NewGuid(), Guid.NewGuid());
         var lexemeForm = morphType == MorphTypeKind.Stem ? "MoStemAllomorph" : "MoAffixAllomorph";
+        var grammaticalInfo = morphType == MorphTypeKind.Stem ? "MoStemMsa" : "MoUnclassifiedAffixMsa";
         var morphTypeId = morphType switch
         {
             MorphTypeKind.Stem => MoMorphTypeTags.kguidMorphStem,
@@ -170,6 +171,9 @@ public class EntryTests(ITestOutputHelper output) : FootprintTests(output)
                 new($"new {lexemeForm}", $"{lexemeForm}.MorphType", $"{morphTypeId}"),
                 new($"{senseId}", "LexSense.(created)", $"{id}"),
                 new($"{senseId}", "LexSense.Gloss[en]", "gloss"),
+                new($"new {grammaticalInfo}", $"{grammaticalInfo}.(created)", $"{id}"),
+                new($"{id}", "LexEntry.MorphoSyntaxAnalyses", $"new {grammaticalInfo}"),
+                new($"{senseId}", "LexSense.MorphoSyntaxAnalysis", $"new {grammaticalInfo}"),
                 .. morphType == MorphTypeKind.Circumfix ? CircumfixParts(id) : [],
             ],
         };

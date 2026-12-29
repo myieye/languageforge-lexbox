@@ -42,6 +42,8 @@ public class HiddenNeighbourTests(ITestOutputHelper output) : FootprintTests(out
                 new(entry.Id, "LexEntry.Senses", $"{string.Join(' ', entry.References("Senses"))} {id}"),
                 new($"{id}", "LexSense.(created)", entry.Id),
                 new($"{id}", $"LexSense.Gloss[{ws}]", "added"),
+                // As in FLEx, it shares the empty one that the entry already has
+                new($"{id}", "LexSense.MorphoSyntaxAnalysis", files.Owned(entry, "MorphoSyntaxAnalyses").Single(m => m.Class == "MoStemMsa" && !m.Has("PartOfSpeech")).Id),
             ],
             ControlInFlex = flex => flex.Set(flex.Create<ILexSense>(flex.Get<ILexEntry>(entry.Id), "Senses"), "Gloss", (ws, "added")),
         };
@@ -72,14 +74,18 @@ public class HiddenNeighbourTests(ITestOutputHelper output) : FootprintTests(out
     {
         var complexForm = files.Entry("complex form with two references (qaa-x-alpha)");
         var component = files.Entry("prefix (qaa-x-alpha)");
-        var first = files.Owned(complexForm, "EntryRefs")[0];
-        var last = files.Owned(complexForm, "EntryRefs")[1].References("ComponentLexemes");
+        // Both references have the stem, which FwLite shows once and first. So the last one in FwLite is the suffix, in the second reference.
+        var second = files.Owned(complexForm, "EntryRefs")[1];
+        var (suffix, stem) = (files.Entry("suffix (qaa-x-alpha)").Id, files.Entry("stem (qaa-x-alpha)").Id);
         return new()
         {
             InFwLite = api => api.CreateComplexFormComponent(new() { ComplexFormEntryId = complexForm.Guid, ComponentEntryId = component.Guid }),
             Edited = new(component.Id, "Entry.ComplexForms", $"{complexForm.Id}={component.Id}"),
-            Expected = [new(first.Id, "LexEntryRef.ComponentLexemes", $"{string.Join(' ', first.References("ComponentLexemes"))} {component.Id}")],
-            ControlInFlex = flex => flex.Get<ILexEntry>(complexForm.Id).AddComponent(flex.Get<ILexEntry>(component.Id)),
+            Expected =
+            [
+                new(second.Id, "LexEntryRef.ComponentLexemes", $"{suffix} {component.Id} {stem}"),
+                new(second.Id, "LexEntryRef.ShowComplexFormsIn", $"{string.Join(' ', second.References("ShowComplexFormsIn"))} {component.Id}"),
+            ],
         };
     });
 

@@ -81,7 +81,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         Log("Sync changed FLEx", flexChanges);
         Log("Sync changed FwLite", fwLiteChanges);
         log($"Sync stored: {string.Join(", ", sync.StoredChanges)}");
-        await JudgeFlex(scenario, chosenIds, [.. flexChanges.Where(c => scenario.Expected is not null
+        await JudgeFlex(scenario, chosenIds, filesBefore, [.. flexChanges.Where(c => scenario.Expected is not null
             || (!FollowsRemovedComponent(c, sync.FlexBefore, sync.FlexAfter) && !FollowsCreatedOrDeletedReference(c, sync.FlexBefore, sync.FlexAfter)))]);
         JudgeFwLite(scenario, fwLiteChanges, sync.StoredChanges);
         _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter));
@@ -111,18 +111,18 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
     // Whether FwLite keeps text composed or decomposed is for the checks after the sync to judge
     private static bool IsSame(ObjectChange x, ObjectChange y) => x with { Value = x.Value.Normalize() } == y with { Value = y.Value.Normalize() };
 
-    private async Task JudgeFlex(Scenario scenario, IReadOnlySet<string> chosenIds, IReadOnlyList<ObjectChange> changes)
+    private async Task JudgeFlex(Scenario scenario, IReadOnlySet<string> chosenIds, RawProject before, IReadOnlyList<ObjectChange> changes)
     {
         var problems = scenario is { InFwLite: not null, Expected: null }
-            ? [.. changes.Where(IsUnseenDamage).Select(c => (new Finding(FindingKind.Damaged, c.SubjectWithoutWritingSystem), (ObjectChange?)c))]
+            ? [.. changes.Where(IsUnseenDamage).Except(scenario.ExpectedUnseen(before)).Select(c => (new Finding(FindingKind.Damaged, c.SubjectWithoutWritingSystem), (ObjectChange?)c))]
             : Compare(scenario.InFwLite is null ? [] : scenario.Expected ?? [], changes);
         if (scenario.ControlInFlex is not null)
         {
             await using var controlWorkspace = new Workspace();
             var (_, control) = await project.CopyTo(controlWorkspace);
-            var before = control.ReadFiles();
+            var controlBefore = control.ReadFiles();
             await control.Edit(scenario.ControlInFlex);
-            var changedByLiblcm = RawChanges.Between(before, control.ReadFiles(), chosenIds);
+            var changedByLiblcm = RawChanges.Between(controlBefore, control.ReadFiles(), chosenIds);
             Log("liblcm alone changed", changedByLiblcm);
             problems = [.. problems.Where(p => p.Change is null || !changedByLiblcm.Contains(p.Change))];
         }

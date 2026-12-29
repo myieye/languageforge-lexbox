@@ -64,7 +64,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             // Entries are only merged into something that exists
             if (await crdt.GetEntry(entry.Id) is not { } existing)
             {
-                existing = await crdtApi.CreateEntry(WithoutContents(entry), CreateEntryOptions.WithoutComplexFormsAndComponents);
+                existing = await crdtApi.CreateEntry(WithoutContents(entry), CreateEntryOptions.ForSync);
                 changes++;
             }
             // A sync that stopped halfway can have created it, with some of its senses, and even have merged the others into it
@@ -82,7 +82,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 var intoId = await FollowMerges(entry.Id);
                 if (await crdt.GetEntry(intoId) is not null && await crdt.GetSense(sense.Id) is null)
                 {
-                    await crdtApi.CreateSense(intoId, WithoutContents(sense));
+                    await crdtApi.SubmitCreateSense(intoId, WithoutContents(sense));
                     changes++;
                 }
                 snapshot = [.. snapshot];
@@ -414,7 +414,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         async Task CreateMissingEntry(Guid id)
         {
             if (entries.ContainsKey(id)) return;
-            entries[id] = await fwdataApi.CreateEntry(WithoutContents(target[id]), CreateEntryOptions.WithoutComplexFormsAndComponents);
+            entries[id] = await fwdataApi.CreateEntry(WithoutContents(target[id]), CreateEntryOptions.ForSync);
             changes++;
         }
     }

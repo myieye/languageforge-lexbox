@@ -56,7 +56,7 @@ public abstract class VariantTestsBase : MiniLcmTestBase
         variant.MainSenseId.Should().BeNull();
         variant.VariantHeadword.Should().Be("variant form");
         variant.MainHeadword.Should().Be("main entry");
-        variant.Types.Should().BeEmpty();
+        variant.Types.Should().ContainSingle(t => t.Id == UnspecifiedVariantTypeId);
         variant.HideMinorEntry.Should().BeFalse();
         variant.Comment.Should().BeEmpty();
     }
@@ -371,7 +371,7 @@ public abstract class VariantTestsBase : MiniLcmTestBase
     {
         var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "new" } } };
         entry.VariantOf = [Variant.FromEntries(entry, _mainEntry)];
-        (await Api.CreateEntry(entry, CreateEntryOptions.WithoutComplexFormsAndComponents)).VariantOf.Should().BeEmpty();
+        (await Api.CreateEntry(entry, CreateEntryOptions.ForSync)).VariantOf.Should().BeEmpty();
     }
 
     [Fact]
@@ -516,11 +516,121 @@ public abstract class VariantTestsBase : MiniLcmTestBase
     [Fact]
     public async Task RemoveVariantType_Works()
     {
-        var type = await CreateVariantType();
-        var variant = await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [type.ToRef()] });
+        var (type, otherType) = (await CreateVariantType(), await CreateVariantType("other type"));
+        var variant = await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [type.ToRef(), otherType.ToRef()] });
         await Api.RemoveVariantType(variant, type.Id);
         var link = (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().ContainSingle().Subject;
-        link.Types.Should().BeEmpty();
+        link.Types.Should().ContainSingle(t => t.Id == otherType.Id);
+    }
+
+    private static readonly Guid UnspecifiedVariantTypeId = new("3942addb-99fd-43e9-ab7d-99025ceb0d4e");
+
+    private async Task<Guid[]> VariantTypeIds() =>
+        [.. (await Api.GetEntry(_variantEntryId))!.VariantOf.Should().ContainSingle().Subject.Types.Select(t => t.Id)];
+
+    /// <summary>The way the editor saves</summary>
+    private async Task EditInTheEditor(Func<Variant, Variant> edit, bool fromVariant = true)
+    {
+        var before = (await Api.GetEntry(fromVariant ? _variantEntryId : _mainEntryId))!;
+        var after = before.Copy();
+        after.VariantOf = [.. after.VariantOf.Select(edit)];
+        after.Variants = [.. after.Variants.Select(edit)];
+        await Api.UpdateEntry(before, after);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ANewLinkWithoutAType_IsUnspecified(bool fromVariant)
+    {
+        var before = fromVariant ? _variantEntry : _mainEntry;
+        var after = before.Copy();
+        (fromVariant ? after.VariantOf : after.Variants).Add(Variant.FromEntries(_variantEntry, _mainEntry));
+
+        await Api.UpdateEntry(before, after);
+
+        (await VariantTypeIds()).Should().Equal(UnspecifiedVariantTypeId);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task ANewEntryWithALinkWithoutAType_IsUnspecified(bool isVariant, bool byAPerson)
+    {
+        var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "new" } } };
+        if (isVariant) entry.VariantOf = [Variant.FromEntries(entry, _mainEntry)];
+        else entry.Variants = [Variant.FromEntries(_variantEntry, entry)];
+
+        // restoring an entry gives it back as it was
+        await Api.CreateEntry(entry, byAPerson ? CreateEntryOptions.WithMainPublication : CreateEntryOptions.AsIs);
+
+        var created = (await Api.GetEntry(entry.Id))!;
+        created.VariantOf.Concat(created.Variants).Should().ContainSingle().Which.Types.Select(t => t.Id)
+            .Should().Equal(byAPerson ? [UnspecifiedVariantTypeId] : Array.Empty<Guid>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemovingTheLastType_MakesAVariantUnspecified(bool fromVariant)
+    {
+        var type = await CreateVariantType();
+        await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry, _mainSenseId1) with { Types = [type.ToRef()] });
+
+        await EditInTheEditor(v => v with { Types = [] }, fromVariant);
+        (await VariantTypeIds()).Should().Equal(UnspecifiedVariantTypeId);
+
+        await EditInTheEditor(v => v with { Types = [] }, fromVariant);
+        (await VariantTypeIds()).Should().Equal(UnspecifiedVariantTypeId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReplacingAType_LeavesOnlyTheNewOne(bool inOneStep)
+    {
+        var (typeA, typeB) = (await CreateVariantType("a"), await CreateVariantType("b"));
+        await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [typeA.ToRef()] });
+
+        if (!inOneStep) await EditInTheEditor(v => v with { Types = [] });
+        await EditInTheEditor(v => v with { Types = [typeB.ToRef()] });
+
+        (await VariantTypeIds()).Should().Equal(typeB.Id);
+    }
+
+    [Fact]
+    public async Task TheFirstRealType_ReplacesUnspecified()
+    {
+        var type = await CreateVariantType();
+        await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry));
+
+        await EditInTheEditor(v => v with { Types = [.. v.Types, type.ToRef()] });
+        (await VariantTypeIds()).Should().Equal(type.Id);
+
+        await EditInTheEditor(v => v with { Types = [.. v.Types, new VariantTypeRef { Id = UnspecifiedVariantTypeId }] });
+        (await VariantTypeIds()).Should().BeEquivalentTo([type.Id, UnspecifiedVariantTypeId]);
+    }
+
+    [Fact]
+    public async Task AddingALinkThatSomebodyElseAdded_KeepsItsType()
+    {
+        var type = await CreateVariantType();
+        await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry) with { Types = [type.ToRef()] });
+
+        await Api.SubmitCreateVariant(Variant.FromEntries(_variantEntry, _mainEntry));
+
+        (await VariantTypeIds()).Should().Equal(type.Id);
+    }
+
+    [Fact]
+    public async Task AnOldVariantWithoutAType_StaysAsItIs()
+    {
+        await BaseApi.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry));
+
+        await EditInTheEditor(v => v with { Comment = new() { { "en", new RichString("a comment") } } });
+
+        (await VariantTypeIds()).Should().BeEmpty();
     }
 
     [Fact]

@@ -261,6 +261,72 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task OnlySensesNewInCrdtGetEmptyGrammaticalInfo()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        ILexSense LexSense(Guid id) => fwdataApi.Cache.ServiceLocator.GetInstance<ILexSenseRepository>().GetObject(id);
+        var oldSense = _testEntry.Senses[0];
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor,
+            () => LexSense(oldSense.Id).MorphoSyntaxAnalysisRA = null);
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await crdtApi.UpdateSense(_testEntry.Id, oldSense.Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "changed"));
+        var added = await crdtApi.CreateSense(_testEntry.Id, new Sense { Gloss = { { "en", "added" } } });
+        var suffix = await crdtApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "ish" } },
+            MorphType = MorphTypeKind.Suffix,
+            Senses = [new Sense { Gloss = { { "en", "a bit" } } }, new Sense { Gloss = { { "en", "moved" } } }]
+        });
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        LexSense(oldSense.Id).MorphoSyntaxAnalysisRA.Should().BeNull();
+        LexSense(added.Id).MorphoSyntaxAnalysisRA.Should().BeAssignableTo<IMoStemMsa>().Which.PartOfSpeechRA.Should().BeNull();
+        LexSense(suffix.Senses[0].Id).MorphoSyntaxAnalysisRA.Should().BeAssignableTo<IMoUnclassifiedAffixMsa>().Which.PartOfSpeechRA.Should().BeNull();
+
+        projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+
+        await crdtApi.MoveSense(_testEntry.Id, suffix.Senses[1].Id, new BetweenPosition(added.Id, null), MoveKind.Reparent);
+        await crdtApi.DeleteEntry(suffix.Id);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        LexSense(suffix.Senses[1].Id).MorphoSyntaxAnalysisRA.Owner.Guid.Should().Be(_testEntry.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task SenseWithPartOfSpeechSyncsNextToADerivationStep()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var noun = await fwdataApi.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "Noun" } } });
+        var lexEntry = fwdataApi.EntriesRepository.GetObject(_testEntry.Id);
+        // LIFT imports create these
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor, () =>
+        {
+            var step = fwdataApi.Cache.ServiceLocator.GetInstance<IMoDerivStepMsaFactory>().Create();
+            lexEntry.MorphoSyntaxAnalysesOC.Add(step);
+            lexEntry.SensesOS[0].MorphoSyntaxAnalysisRA = step;
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var added = await crdtApi.CreateSense(_testEntry.Id, new Sense { Gloss = { { "en", "added" } }, PartOfSpeechId = noun.Id });
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+
+        (await fwdataApi.GetSense(_testEntry.Id, added.Id))!.PartOfSpeechId.Should().Be(noun.Id);
+        lexEntry.SensesOS[0].MorphoSyntaxAnalysisRA.Should().BeAssignableTo<IMoDerivStepMsa>();
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task MovingASenseAndAnExampleSentenceInEachProjectSyncsAcrossBoth()
     {
         var crdtApi = _fixture.CrdtApi;
@@ -542,6 +608,32 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         secondSync.FwdataChanges.Should().Be(0);
     }
 
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ComponentInsertedInCrdt_ShowsTheComplexFormInFieldWorks()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var pine = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pine" } } });
+        var before = (await crdtApi.GetEntry(_complexEntryId))!;
+        var after = before.Copy();
+        after.Components.Insert(0, ComplexFormComponent.FromEntries(after, pine));
+        await crdtApi.UpdateEntry(before, after);
+
+        await _syncService.Sync(crdtApi, fwdataApi, snapshot);
+
+        var entryRef = fwdataApi.EntriesRepository.GetObject(_complexEntryId).ComplexFormEntryRefs.Should().ContainSingle().Subject;
+        entryRef.ComponentLexemesRS.Select(c => c.Guid).Should().Equal(pine.Id, _testEntry.Id);
+        entryRef.PrimaryLexemesRS.Select(c => c.Guid).Should().Equal(_testEntry.Id);
+        entryRef.ShowComplexFormsInRS.Select(c => c.Guid).Should().Equal(_testEntry.Id, pine.Id);
+
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+    }
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -1838,6 +1930,76 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         _fixture.FwDataApi.GetComplexFormTypes().ToBlockingEnumerable().Should().ContainEquivalentOf(complexFormEntry);
     }
 
+    [Theory]
+    [InlineData(MorphTypeKind.Stem)]
+    [InlineData(MorphTypeKind.Root)]
+    [Trait("Category", "Integration")]
+    public async Task FirstComponentFromCrdtWithoutDefaults_StaysAsItIs(MorphTypeKind morphType)
+    {
+        await AddFirstComponentAndSync(_fixture.CrdtApi, morphType, [], morphType);
+    }
+
+    [Theory]
+    [InlineData(MorphTypeKind.Stem, MorphTypeKind.Stem)]
+    [InlineData(MorphTypeKind.Root, MorphTypeKind.Stem)]
+    [Trait("Category", "Integration")]
+    public async Task FirstComponentAddedByAPerson_SyncsUnspecifiedAndStem(MorphTypeKind morphType, MorphTypeKind expected)
+    {
+        var userApi = MiniLcm.Tests.TestMiniLcmWrappers.CreateUserFacingWrappers().Apply(_fixture.CrdtApi, null!);
+        await AddFirstComponentAndSync(userApi, morphType, ["Unspecified Complex Form"], expected);
+    }
+
+    private async Task AddFirstComponentAndSync(IMiniLcmApi api, MorphTypeKind morphType, string[] expectedTypes, MorphTypeKind expectedMorphType)
+    {
+        await _syncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var complexForm = await api.CreateEntry(new() { LexemeForm = { { "en", "bloodshed" } }, MorphType = morphType });
+        await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var edited = complexForm.Copy();
+        edited.Components = [ComplexFormComponent.FromEntries(edited, _testEntry)];
+        await api.UpdateEntry(complexForm, edited);
+
+        var sync = await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+        var secondSync = await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, await _fixture.RegenerateAndGetSnapshot());
+
+        sync.CrdtChanges.Should().Be(0);
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+        foreach (var project in new IMiniLcmApi[] { _fixture.CrdtApi, _fixture.FwDataApi })
+        {
+            var entry = (await project.GetEntry(complexForm.Id))!;
+            entry.Components.Should().ContainSingle();
+            entry.ComplexFormTypes.Select(t => t.Name["en"]).Should().Equal(expectedTypes);
+            entry.MorphType.Should().Be(expectedMorphType);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task EntryWithoutAMorphType_StaysWithoutOne()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var entry = await crdtApi.CreateEntry(new()
+        {
+            LexemeForm = { { "en", "walk" } },
+            MorphType = MorphTypeKind.Unknown,
+            Senses = [new Sense { Gloss = { { "en", "go on foot" } } }],
+        });
+
+        await _syncService.Sync(crdtApi, fwdataApi, snapshot);
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+
+        fwdataApi.EntriesRepository.GetObject(entry.Id).LexemeFormOA.MorphTypeRA.Should().BeNull();
+        (await fwdataApi.GetEntry(entry.Id))!.MorphType.Should().Be(MorphTypeKind.Unknown);
+        (await crdtApi.GetEntry(entry.Id))!.MorphType.Should().Be(MorphTypeKind.Unknown);
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task HomographNumbers_CorrectedByFwDataAfterTwoSyncs()
@@ -2044,5 +2206,35 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         var otherApiSense = await otherApi.GetSense(_testEntry.Id, sense.Id);
         otherApiSense.Should().NotBeNull();
         otherApiSense.Pictures.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task InfixesNewInCrdtSharePosition()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var environments = fwdataApi.Cache.LangProject.PhonologicalDataOA.EnvironmentsOS;
+        IEnumerable<IPhEnvironment> PositionOf(Guid id) => ((IMoAffixAllomorph)fwdataApi.EntriesRepository.GetObject(id).LexemeFormOA).PositionRS;
+        var old = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "old" } }, MorphType = MorphTypeKind.Infix });
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor, environments.Clear);
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var changed = old.Copy();
+        changed.Note["en"] = new RichString("changed", "en");
+        await crdtApi.UpdateEntry(old, changed);
+        var um = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "um" } }, MorphType = MorphTypeKind.Infix });
+        var ini = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "in" } }, MorphType = MorphTypeKind.Infix });
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        PositionOf(um.Id).Should().Equal(environments.Should().ContainSingle().Subject);
+        PositionOf(ini.Id).Should().Equal(environments);
+        PositionOf(old.Id).Should().BeEmpty("only new words get one");
+
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+        environments.Should().ContainSingle();
     }
 }

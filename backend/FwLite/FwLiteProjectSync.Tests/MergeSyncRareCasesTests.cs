@@ -181,6 +181,17 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
 
     /// <summary>Only what is new counts, or such a meaning could never be deleted again</summary>
     [Fact]
+    public async Task CombinedWithANewMeaning_ThatLiteDeletedAfterASyncThatStopped()
+    {
+        await AddSense(FwData, "A", Sense("a3"));
+        FwData.Do(() => LexSense("a3").MergeObject(LexSense("a1"), true));
+        await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        await Crdt.DeleteSense(Id("A"), Id("a3"));
+
+        await SyncTwice();
+    }
+
+    [Fact]
     public async Task AMeaningWithAnOlderMerge_CanBeDeleted()
     {
         await MergeInLite("A", "B", ("a1", "b1"));

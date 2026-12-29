@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using LexCore.Sync;
@@ -271,5 +272,24 @@ public class EntryMorphTypeSyncTests(SyncFixture fixture) : IClassFixture<SyncFi
             (await _lite.GetEntry(id))!.HomographNumber.Should().Be(0);
             (await FwData.GetEntry(id))!.HomographNumber.Should().Be(0);
         }
+    }
+
+    [Fact]
+    public async Task WordWithoutAMorphTypeCanGetOneInLite()
+    {
+        var word = await CreateInFwData("word", MorphTypeKind.Stem);
+        await fixture.FwDataApi.Cache.DoUsingNewOrCurrentUOW("Clear morph type", "Restore morph type", () =>
+        {
+            fixture.FwDataApi.EntriesRepository.GetObject(word.Id).LexemeFormOA.MorphTypeRA = null;
+            return ValueTask.CompletedTask;
+        });
+        await Import();
+        await ExpectMorphType(word.Id, MorphTypeKind.Unknown, MorphTypeKind.Unknown);
+        await Change(_lite, word.Id, e => e.MorphType = MorphTypeKind.Phrase);
+
+        await Sync();
+
+        await ExpectMorphType(word.Id, MorphTypeKind.Phrase, MorphTypeKind.Phrase);
+        await ExpectNothingToSync();
     }
 }

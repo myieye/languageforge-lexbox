@@ -156,7 +156,7 @@ public class LexemeFormEditTests : IAsyncLifetime
         await Edit(e => e.Senses[0].Gloss["en"] = "other");
         await Edit(_ => { });
         await _api.DeleteEntry(_entry.Id);
-        await _api.CreateEntry(_entry);
+        await _api.CreateEntry(_entry, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
 
         (await Commits()).Should().OnlyContain(c => Read(c) == null);
     }

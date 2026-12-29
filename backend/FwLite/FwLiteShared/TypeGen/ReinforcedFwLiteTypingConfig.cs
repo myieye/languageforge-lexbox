@@ -156,7 +156,7 @@ public static class ReinforcedFwLiteTypingConfig
         {
             propExportBuilder.IgnoreComputedGetters();
             if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.SearchFields)
-                or nameof(CreateEntryOptions.LeaveOutExistingParts))
+                or nameof(CreateEntryOptions.LeaveOutExistingParts) or nameof(CreateEntryOptions.AllowExistingIds))
                 propExportBuilder.ForceNullable();
             if (propExportBuilder.Member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })
                 propExportBuilder.Ignore();
