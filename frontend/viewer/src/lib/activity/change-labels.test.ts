@@ -52,5 +52,6 @@ describe('changeLabel', () => {
       expect(pt(changeLabel(change({$type}), context('Entry', deleted, deleted)), FW_LITE_VIEW)).not.toBe('Restore word');
       expect(pt(changeLabel(change({$type}), context('Entry', undefined, {})), FW_LITE_VIEW)).not.toBe('Restore word');
     }
+    expect(pt(changeLabel(change({$type: 'UndoMerge:Entry'}), context('Entry', deleted, {})), FW_LITE_VIEW)).toBe('Undo a merge of words');
   });
 });

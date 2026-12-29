@@ -129,8 +129,8 @@ const RESTORE_ENTRY = vt(msg`Restore entry`, msg`Restore word`);
 /** The name of one change, which can say more than its type: what it did to a conversation, or that it brought an entry back. */
 export function changeLabel({change}: IChangeEntity, {entityType, previousSnapshot, snapshot}: IChangeContext): ViewText {
   const undeleted = !!previousSnapshot?.deletedAt && !!snapshot && !snapshot.deletedAt;
-  if (undeleted && entityType === 'Entry') return RESTORE_ENTRY;
   const type = changeType(change);
+  if (undeleted && entityType === 'Entry' && type !== 'UndoMerge:Entry') return RESTORE_ENTRY;
   if (type === 'SetCommentThreadStatusChange') return isClosingThread(change) ? msg`Resolve conversation` : msg`Reopen conversation`;
   return changeTypeLabel(type);
 }
