@@ -244,6 +244,7 @@
             <EntityListItemActions {i}
                 items={entry.senses}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
+                getNumbers={senseNumbers}
                 {readonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
                 ondelete={() => deleteSense(sense)} id={sense.id} />

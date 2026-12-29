@@ -9,6 +9,7 @@
     i: number;
     id?: string;
     getDisplayName: (item: T) => string | undefined;
+    getNumbers?: (items: T[]) => string[];
     readonly: boolean;
     onmove?: (newIndex: number) => void;
     ondelete?: () => void;
@@ -19,6 +20,7 @@
     i,
     id,
     getDisplayName,
+    getNumbers,
     readonly,
     onmove,
     ondelete,
@@ -38,6 +40,7 @@
       {item}
       {items}
       {getDisplayName}
+      {getNumbers}
       onchange={(_newItems, _fromIndex, newIndex) => onmove?.(newIndex)}
     />
   {/if}

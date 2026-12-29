@@ -59,6 +59,18 @@ test.describe('Subsenses', () => {
     expect(new Set(await lefts(page)).size).toBe(1);
   });
 
+  test('have the same numbers in the list for reordering', async ({page}) => {
+    await open(page);
+
+    await headings(page).nth(2).locator('..').getByRole('button').first().click();
+    const items = page.getByRole('menuitem');
+    await expect(items).toHaveText(['1: move', '1.1: run', '1.1.1: flee', '1.2: walk', '2: stay'], {useInnerText: true});
+
+    // shown where it would go, with the numbers it would get
+    await items.nth(3).hover();
+    await expect(items).toHaveText(['1: move', '1.1: run', '1.2: walk', '2: flee', '3: stay'], {useInnerText: true});
+  });
+
   test('stay when their meaning is deleted', async ({page}) => {
     await open(page);
 
