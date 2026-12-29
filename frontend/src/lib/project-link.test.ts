@@ -1,0 +1,58 @@
+import {ProjectRole} from '$lib/gql/generated/graphql';
+import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
+import {createProjectLink, getProjectLink, joinProject, lastOpenedLink, openLink, turnProjectLink} from './project-link';
+
+const key = 'the-key-of-a-link';
+const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+
+function answerWith(body: unknown, status = 200): void {
+  fetchMock.mockImplementation(() => Promise.resolve(Response.json(body, {status})));
+}
+
+beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  fetchMock.mockReset();
+});
+
+describe('project links', () => {
+  test('the key is only sent in a request body', async () => {
+    answerWith({answer: 'CAN_JOIN'});
+
+    await openLink(key);
+    await joinProject(key, 'link-id');
+
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+      ['/api/project-link/open', 'POST', JSON.stringify({key})],
+      ['/api/project-link/join', 'POST', JSON.stringify({key})],
+    ]);
+  });
+
+  test('joins without the key after opening the link in another browser', async () => {
+    answerWith([{answer: 'CAN_JOIN', linkId: 'newest'}, {answer: 'CAN_JOIN', linkId: 'older'}]);
+    expect((await lastOpenedLink()).linkId).toBe('newest');
+
+    answerWith({answer: 'JOINED'});
+    expect(await joinProject(undefined, 'newest')).toBe('JOINED');
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/project-link/opened/newest/join');
+  });
+
+  test('a server without project links looks like a dead link', async () => {
+    answerWith({}, 404);
+    expect(await openLink(key)).toEqual({answer: 'LINK_NOT_FOUND'});
+    expect(await lastOpenedLink()).toEqual({answer: 'LINK_NOT_FOUND'});
+    expect(await joinProject(key, 'link-id')).toBe('LINK_NOT_FOUND');
+    expect(await getProjectLink('project')).toBeUndefined();
+  });
+
+  test('asks to log in when the login ended before joining', async () => {
+    answerWith({}, 401);
+    expect(await joinProject(key, 'link-id')).toBe('LOGIN_REQUIRED');
+  });
+
+  test('a manager sees when a change fails', async () => {
+    answerWith({}, 401);
+    await expect(turnProjectLink('project', false)).rejects.toThrow();
+    await expect(createProjectLink('project', {role: ProjectRole.Observer, days: 7, maxPeople: 25, requiresApproval: false})).rejects.toThrow();
+  });
+});
