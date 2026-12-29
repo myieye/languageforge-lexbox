@@ -53,7 +53,7 @@ export interface Task {
 }
 
 /** The order a task's entries are listed and worked through in. */
-export const TASK_SORT: SortConfig = {field: SortField.Headword, dir: 'asc'};
+export const TASK_SORT = {field: SortField.Headword, dir: 'asc'} as const satisfies SortConfig;
 
 export function taskLabel(task: Task): ViewText {
   if (task.fieldLabel) return task.fieldLabel;

@@ -147,8 +147,17 @@ or a stress mark. Ethiopic words go by their consonant. Chinese words go by soun
 whichever the list is sorted by. Where a script still has very many characters, you see some of them,
 evenly spaced: select the one before the character you want, then scroll.
 
-The button shows when the list has 30 words or more and is sorted by headword. A search sorts by
+The button shows when the list has 30 words or more and is sorted by headword or gloss. A search sorts by
 best match unless you choose another order.
+
+To see the words by their meaning, for example to find two words for the same thing, choose
+**Gloss A-Z** in the sort menu above the list. A word with three meanings is then listed three times,
+once at each gloss. Each row starts with the gloss, with the word under it, and opens the word at that
+meaning. If your view has several analysis languages, choose the language of the glosses beside the
+sort menu. Meanings and words without a gloss in that language come at the end of the list, under
+their own heading. A filter such as part of speech then goes by the meaning, so it leaves out the
+other meanings of the same word. So does a search, but when it finds the word itself, you see all its
+meanings.
 
 ## Comment on a word
 
