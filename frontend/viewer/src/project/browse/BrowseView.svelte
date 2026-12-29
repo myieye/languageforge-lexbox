@@ -17,7 +17,8 @@
   import {SortField} from '$lib/dotnet-types';
   import SortMenu from './sort/SortMenu.svelte';
   import SortWritingSystemMenu from './sort/SortWritingSystemMenu.svelte';
-  import type {SortConfig} from './sort/options';
+  import {GLOSS_SORT, type SortConfig} from './sort/options';
+  import {parseRowId, rowIdOf} from './row-id';
   import {useProjectContext} from '$project/project-context.svelte';
   import type {EntryListViewMode} from './EntryListViewOptions.svelte';
   import EntryListViewOptions from './EntryListViewOptions.svelte';
@@ -87,7 +88,13 @@
     return viewWritingSystems.find(ws => ws.wsId === query.sortWs)?.wsId ?? viewWritingSystems[0]?.wsId;
   });
   const autoSortField = $derived(query.search ? SortField.SearchRelevance : SortField.Headword);
-  const sort = $derived<SortConfig>({...query.sort ?? {field: autoSortField, dir: 'asc'}, writingSystem: effectiveSortWs});
+  const glossOrder = $derived(query.sort?.field === GLOSS_SORT);
+  const glossWritingSystems = $derived(writingSystemService.viewAnalysisNoAudio(viewService.currentView));
+  const effectiveGlossWs = $derived((glossWritingSystems.find(ws => ws.wsId === query.glossWs) ?? glossWritingSystems[0])?.wsId);
+  const sort = $derived<SortConfig>({
+    ...query.sort ?? {field: autoSortField, dir: 'asc'},
+    ...glossOrder ? {writingSystem: effectiveGlossWs, headwordWs: effectiveSortWs} : {writingSystem: effectiveSortWs},
+  });
   const entryMode: EntryListViewMode = $derived(entryListViewMode.current === 'preview' ? 'preview' : 'simple');
 
   watch(() => !query.search.trim(), (cleared) => {
@@ -136,7 +143,7 @@
     if (!api) return;
     void browseState.lookUpFilters(api);
     if (!restoredId) return;
-    void api.getEntry(restoredId).then(entry => {
+    void api.getEntry(parseRowId(restoredId).entryId).then(entry => {
       if (!entry && browseState.selectedId === restoredId) browseState.selectedId = '';
     });
   });
@@ -173,17 +180,22 @@
     onClose={onClose}
   >
     {#snippet master({selectedId: masterSelectedId, select})}
+      {@const selected = parseRowId(masterSelectedId)}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3" bind:this={listHeader}>
           <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
           <div class="my-2 flex items-center gap-2">
             <SortMenu bind:choice={query.sort} autoField={autoSortField} />
-            <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
+            {#if glossOrder}
+              <SortWritingSystemMenu writingSystems={glossWritingSystems} bind:value={() => effectiveGlossWs, (v) => query.glossWs = v} />
+            {:else}
+              <SortWritingSystemMenu writingSystems={writingSystemService.viewVernacularNoAudio(viewService.currentView)} bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
+            {/if}
             {#if features.comments}
               <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
             {/if}
             <div class="ms-auto">
-              <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
+              <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
           {#if features.comments}
@@ -196,7 +208,8 @@
         {#if browseState.filtersReady}
           <EntriesList bind:this={entriesList}
                        search={query.search}
-                       selectedEntryId={masterSelectedId}
+                       selectedEntryId={selected.entryId}
+                       selectedSenseId={selected.senseId}
                        {sort}
                        {gridifyFilter}
                        bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
@@ -209,16 +222,18 @@
                        onClearFilters={() => query.filters = clearedFilters(query.filters)}
                        onShowAll={showAll}
                        letterFinder
-                       onSelectEntry={(e) => select(e?.id ?? '')}
+                       onSelectEntry={(e, senseId) => select(e ? rowIdOf(e.id, senseId) : '')}
                        previewDictionary={entryMode === 'preview'}/>
         {/if}
       </div>
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}
+      {@const selected = parseRowId(detailSelectedId)}
       {#if projectContext.maybeApi}
         <div class="md:p-4 md:pl-4 h-full">
           <EntryView
-            entryId={detailSelectedId}
+            entryId={selected.entryId}
+            senseId={selected.senseId}
             onClose={close}
             {showClose}
             step={entriesList && step}

@@ -232,6 +232,14 @@
   let highlighted = $state<{ entity: IExampleSentence | ISense }>();
   let highlightTimeout: ReturnType<typeof setTimeout>;
 
+  /** Scrolls to a sense and returns its element, or undefined when the entry doesn't have it or the view shows no senses. */
+  export function showSense(senseId: string): HTMLElement | undefined {
+    const index = entry.senses.findIndex(sense => sense.id === senseId);
+    const element = editorElem?.querySelector(`#sense${index + 1}`)?.parentElement ?? undefined;
+    element?.scrollIntoView({block: 'start'});
+    return element;
+  }
+
   watch(() => highlighted, () => {
     if (highlighted) {
       clearTimeout(highlightTimeout);

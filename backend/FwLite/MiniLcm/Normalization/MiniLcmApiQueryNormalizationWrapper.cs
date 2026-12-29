@@ -45,6 +45,26 @@ public partial class MiniLcmApiQueryNormalizationWrapper(
         return _api.GetEntryIndex(entryId, NormalizeQuery(query), options?.Normalized(Form));
     }
 
+    public IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        return _api.GetGlossRows(NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    public Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        return _api.CountGlossRows(NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    public Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        return _api.GetGlossRowIndex(entryId, senseId, NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    public Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null)
+    {
+        return _api.GetGlossLetters(NormalizeQuery(query), options?.Normalized(Form));
+    }
+
     public Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
     {
         return _api.GetEntryLetters(NormalizeQuery(query), options?.Normalized(Form));

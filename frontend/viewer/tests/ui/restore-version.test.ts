@@ -9,16 +9,16 @@ const oldNote = 'a long note that got lost';
  * Opens a word that has two versions: it was created with a note, then the note was emptied.
  * The history does what the backend does, for the texts of a word.
  */
-async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false} = {}): Promise<string> {
+async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false, customFields = undefined as IEntry['customFields']} = {}): Promise<string> {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
-  await page.evaluate(async ({id, note, write, newestIsSlow}) => {
+  await page.evaluate(async ({id, note, write, newestIsSlow, customFields}) => {
     const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
     const now = async () => structuredClone(await demoApi.getEntry(id)) as unknown as IEntry;
     const start = await now();
     const rich = (text: string) => ({en: {spans: [{text, ws: 'en'}]}}) as unknown as IEntry['note'];
-    const versions: IEntry[] = [{...start, note: rich(note)}, {...start, note: {}}];
+    const versions: IEntry[] = [{...start, note: rich(note)}, {...start, note: {}, customFields}];
     await demoApi.updateEntry(start, versions[1]);
     // The rich text editor and the demo add empty values that mean nothing
     const texts = ({citationForm, note}: IEntry) => ({citationForm, note});
@@ -58,7 +58,7 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
         return true;
       },
     } as unknown as IHistoryServiceJsInvokable);
-  }, {id: entryId, note: oldNote, write, newestIsSlow});
+  }, {id: entryId, note: oldNote, write, newestIsSlow, customFields});
   await projectPage.selectEntryByFilter(headword);
   return entryId;
 }
@@ -161,3 +161,13 @@ test('a late answer brings no buttons for another change', async ({page}) => {
   await expect(page.getByRole('button', {name: 'Restore this version'})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Undo this change'})).toBeHidden();
 });
+
+for (const customFields of [undefined, {texts: {field: {en: {spans: [{text: 'Ana', ws: 'en'}]}}}}]) {
+  test(`${customFields ? 'says that custom fields stay' : 'does not mention custom fields for a word without them'}`, async ({page}) => {
+    await openWordWithHistory(page, {customFields});
+    await openHistory(page);
+    await page.getByRole('button', {name: 'Undo this change'}).click();
+    await expect(page.getByRole('dialog').getByText(oldNote)).toBeVisible();
+    await expect(page.getByText('Custom fields stay as they are.')).toHaveCount(customFields ? 1 : 0);
+  });
+}
