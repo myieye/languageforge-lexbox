@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using SIL.Harmony.Config;
 using SIL.Harmony.Db;
 using SIL.Harmony.Sample;
 
@@ -25,6 +26,9 @@ public class WriteQueryPlanTests
         {
             services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans));
             if (withProjectedEntityInterceptor) services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            //this is about Harmony's own queries: the sample's antonym-text reaction looks up what references a word
+            //whose text changed, which scans the snapshots like the delete below does
+            services.Configure<HarmonyConfig>(config => config.Reactions.Clear());
         });
         var wordIds = Enumerable.Range(0, entityCount).Select(_ => Guid.NewGuid()).ToArray();
         //the first write has no checkpoint to resume from, so it loads the whole (empty) history, which is a scan
@@ -62,12 +66,31 @@ public class WriteQueryPlanTests
         //scanning the snapshots for the id is the point; grouping every entity's history is what this guards against
         ScansOf(plans)
             .Should().BeSubsetOf([
-                "SCAN Snapshots",
+                "SCAN Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References",
                 "SCAN s",
                 "SCAN r VIRTUAL TABLE INDEX 1:",
                 "SCAN json_each VIRTUAL TABLE INDEX 1:",
                 "SCAN CONSTANT ROW",
             ]);
+    }
+
+    /// <summary>A reaction can look these up at every change, and the entities make the table big. A lookup by key is one by reference</summary>
+    [Fact]
+    public async Task FindingByTypeOrReference_DoesNotReadTheTable()
+    {
+        var plans = new QueryPlanRecorder();
+        await using var dataModelTest = new DataModelTestBase(configure: services =>
+            services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans)));
+        await dataModelTest.WriteNextChange(dataModelTest.SetWord(Guid.NewGuid(), "word"));
+        plans.Steps.Clear();
+        var view = new DbSnapshotView(dataModelTest.DbContext, upToInclusive: null);
+
+        (await view.WhereTypeName("Word", includeDeleted: false).CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+        plans.Steps.Select(step => step.Plan).Should().Contain("SEARCH Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References (TypeName=?)");
+        plans.Steps.Clear();
+
+        (await view.WhereReferences(Guid.NewGuid(), includeDeleted: false).CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        plans.Steps.Select(step => step.Plan).Should().Contain("SCAN Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References");
     }
 
     [Theory]
@@ -80,6 +103,8 @@ public class WriteQueryPlanTests
         {
             services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans));
             if (withProjectedEntityInterceptor) services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            //the replayed text changes would set off the sample's antonym-text reaction, whose referrer lookup scans the snapshots
+            services.Configure<HarmonyConfig>(config => config.Reactions.Clear());
         });
         var wordId = Guid.NewGuid();
         var first = await dataModelTest.WriteNextChange(dataModelTest.SetWord(wordId, "first"));
