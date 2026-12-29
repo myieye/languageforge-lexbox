@@ -229,5 +229,5 @@
     </Editor.Field.Body>
   </Editor.Field.Root>
 
-  <CustomFieldRows object={entry} fields={entryFields} {readonly} onchange={onFieldChanged} />
+  <CustomFieldRows object={entry} {shownFields} {readonly} onchange={onFieldChanged} />
 </Editor.SubGrid>

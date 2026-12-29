@@ -1,23 +1,25 @@
 <script lang="ts">
   import {customTexts, isCustomFieldId, setCustomTexts, type CustomFieldId, type WithCustomFields} from '$lib/views/custom-fields';
   import type {FieldId} from '$lib/views/entity-config';
-  import type {TypedViewField} from '$lib/views/view-data';
   import {useCustomFieldService} from '$project/data';
   import type {IRichMultiString} from '$lib/dotnet-types';
   import CustomFieldEditor from './CustomFieldEditor.svelte';
+  import MoreFieldsMenu from './MoreFieldsMenu.svelte';
+  import type {ShownFields} from './shown-fields.svelte';
 
   interface Props {
     object: WithCustomFields & {id: string};
     /** Those that aren't custom fields are left out */
-    fields: TypedViewField<FieldId>[];
+    shownFields: ShownFields<FieldId>;
     readonly?: boolean;
     onchange?: (fieldId: CustomFieldId) => void;
   }
 
-  const {object, fields, readonly = false, onchange}: Props = $props();
+  const {object, shownFields, readonly = false, onchange}: Props = $props();
 
   const customFieldService = useCustomFieldService();
-  const shown = $derived(fields.filter((field) => field.show).map((field) => field.fieldId).filter(isCustomFieldId));
+  const shown = $derived(shownFields.current.filter((field) => field.show).map((field) => field.fieldId).filter(isCustomFieldId));
+  const empty = $derived(shownFields.empty.map((fieldId) => customFieldService.find(fieldId)).filter((field) => !!field));
 
   function save(objectId: string, fieldId: CustomFieldId, texts: IRichMultiString) {
     // An editor that is removed because another object is shown still hands in what was typed
@@ -39,3 +41,6 @@
     />
   {/if}
 {/each}
+{#if empty.length && !readonly}
+  <MoreFieldsMenu fields={empty} onselect={(field) => shownFields.add(field.fieldId)} />
+{/if}

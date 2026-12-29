@@ -61,9 +61,9 @@
     if (customFieldService.exists(fieldId)) onchange?.(withText(field, texts, wsId, text));
   }
 
+  // After the inputs have handed in what was still being typed
   onDestroy(() => {
     if (customFieldService.exists(fieldId)) return;
-    for (const [wsId, text] of Object.entries(typing)) typed[wsId] = asString(text) ?? '';
     const lost = Object.values(typed).filter(Boolean).join('\n');
     if (!lost) return;
     // The backend refuses texts of a deleted field, and with them every other change to the word

@@ -74,6 +74,11 @@ export function onlyInFieldWorks(definitions: readonly ICustomFieldDefinition[],
     .toSorted((a, b) => a.localeCompare(b));
 }
 
+/** What else to say about a field in a list: what it's for, or its name in FieldWorks if another one has the same label */
+export function fieldHint(field: CustomField, fields: CustomField[]): string | undefined {
+  return fields.some((other) => other !== field && other.label === field.label) ? field.name : field.help;
+}
+
 function isText(definition: ICustomFieldDefinition): boolean {
   return TEXT_TYPES.includes(definition.type);
 }

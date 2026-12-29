@@ -7,7 +7,7 @@
   import {useCustomFieldService} from '$project/data';
   import {untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
-  import type {CustomField} from '../custom-fields';
+  import {fieldHint, type CustomField} from '../custom-fields';
   import {moveTicked, rowsInOrder, tickedInOrder} from './custom-field-order';
 
   interface Props {
@@ -51,8 +51,7 @@
 
   function hint(field: CustomField): string | undefined {
     if (!field.valuesAreSynced) return $t`Shows here after the next sync with FieldWorks`;
-    const sameLabel = fields.some((other) => other !== field && other.label === field.label);
-    return sameLabel ? field.name : field.help;
+    return fieldHint(field, fields);
   }
 </script>
 

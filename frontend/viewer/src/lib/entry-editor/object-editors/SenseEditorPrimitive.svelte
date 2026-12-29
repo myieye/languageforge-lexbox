@@ -137,5 +137,5 @@
     </Editor.Field.Body>
   </Editor.Field.Root>
 
-  <CustomFieldRows object={sense} fields={senseFields} {readonly} onchange={onFieldChanged} />
+  <CustomFieldRows object={sense} {shownFields} {readonly} onchange={onFieldChanged} />
 </Editor.SubGrid>

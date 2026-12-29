@@ -104,7 +104,9 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
 
     test('texts are saved, and a cleared field stays until one leaves the word', async ({page}) => {
       const projectPage = await openAmbuk(page);
-      await field(page, ids.region).getByRole('textbox').first().fill('In the hills');
+      const region = field(page, ids.region).getByRole('textbox').first();
+      await clear(region); // fill() alone can add to the text on a phone, where focus moves the cursor to the end
+      await region.fill('In the hills');
       await page.keyboard.press('Tab');
       await expect.poll(() => savedRegion(page)).toEqual({en: 'In the hills', pt: 'Ao longo do rio'});
 
@@ -123,6 +125,25 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
       await projectPage.selectEntryByFilter('ambuk');
       await expect(field(page, ids.region)).toBeVisible();
       await expect(note).toHaveCount(0);
+    });
+
+    test('Lite offers the empty fields, so that the first text can be typed', async ({page}) => {
+      await openAmbuk(page);
+      const more = page.getByRole('button', {name: 'More fields'});
+      await expect(more).toHaveCount(2); // the only field of the example has text
+      await more.first().click();
+      await page.getByRole(viewport.width < 768 ? 'button' : 'menuitem', {name: 'Praise name'}).click();
+      const textbox = field(page, ids.praiseName).getByRole('textbox');
+      await expect(textbox).toBeFocused();
+      await expect(more).toHaveCount(1);
+      await page.keyboard.type('praised');
+      await textbox.blur();
+      await expect.poll(async () => plain((await getAmbuk(page)).customFields?.texts[ids.praiseName])).toEqual({seh: 'praised'});
+      await expect(textbox).toHaveText('praised');
+
+      await selectView(page, 'FieldWorks Classic');
+      await expect(field(page, ids.plural)).toBeVisible();
+      await expect(more).toHaveCount(0);
     });
   });
 }
@@ -158,6 +179,7 @@ test('someone who can only read sees the texts', async ({page}) => {
   for (const id of [ids.region, ids.remark, ids.speaker]) {
     await expect(field(page, id).getByRole('textbox').first()).toHaveAttribute('contenteditable', 'false');
   }
+  await expect(page.getByRole('button', {name: 'More fields'})).toHaveCount(0);
 });
 
 test('a change in another language arrives while typing, and both stay', async ({page}) => {
@@ -195,6 +217,31 @@ test('a single text that arrives in another language while typing does not take 
   await page.keyboard.press('Tab');
   await expect.poll(() => savedRemark(page)).toEqual({seh: 'ambuka mine'});
   await expect(field(page, ids.remark)).toContainText('ambuka mine');
+});
+
+test('a change that arrives after typing in the same text shows', async ({page}) => {
+  await openAmbuk(page);
+  const textbox = field(page, ids.region).getByRole('textbox').first();
+  await textbox.fill('In the hills');
+  await textbox.blur();
+  await expect.poll(() => savedRegion(page)).toHaveProperty('en', 'In the hills');
+  await page.evaluate(async ({ambukId, region}) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const before = (await demoApi.getEntry(ambukId))!;
+    const after = structuredClone(before);
+    after.customFields!.texts[region].en = {spans: [{text: 'In the valley', ws: 'en'}]};
+    await demoApi.updateEntry(before, after);
+  }, {ambukId, region: ids.region});
+  await expect(textbox).toHaveText('In the valley');
+});
+
+test('text is saved when another word is opened while typing', async ({page}) => {
+  const projectPage = await openAmbuk(page);
+  await field(page, ids.region).getByRole('textbox').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' bank');
+  await projectPage.selectEntryByFilter('balik');
+  await expect.poll(() => savedRegion(page)).toEqual({en: 'Along the river bank', pt: 'Ao longo do rio'});
 });
 
 test('a field renamed in FieldWorks while typing keeps text and focus', async ({page}) => {
@@ -249,6 +296,19 @@ test('a custom view shows the ticked fields in its order, empty ones too', async
   const [region, praiseName] = await Promise.all([ids.region, ids.praiseName].map(id => field(page, id).boundingBox()));
   expect(praiseName!.y).toBeGreaterThan(region!.y);
   await expect(field(page, ids.speaker)).toHaveCount(0);
+});
+
+test('a custom view without custom fields says so where views are chosen', async ({page}) => {
+  await openAmbuk(page);
+  await addView(page, 'Old', {});
+  await selectView(page, 'Old');
+  await expect(field(page, ids.region)).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'More fields'})).toHaveCount(0);
+  await page.locator('button:has(.i-mdi-layers)').filter({visible: true}).first().click();
+  const note = page.getByText("This view doesn't show your project's custom fields.");
+  await expect(note).toBeVisible();
+  await page.getByRole('radio', {name: 'FieldWorks Lite'}).click();
+  await expect(note).toHaveCount(0);
 });
 
 test('a view with only a custom field of the meaning still shows the meanings', async ({page}) => {
@@ -311,6 +371,19 @@ test.describe('in the view form', () => {
 
     const saved = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getCustomViews()).find(v => v.name === 'Fields')!);
     expect(saved.entryFields).toEqual([{fieldId: 'lexemeForm'}, custom('deleted'), custom(ids.praiseName), custom(ids.region)]);
+  });
+
+  test('another base for the view leaves the custom fields as they are', async ({page}) => {
+    await openAmbuk(page);
+    await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
+    await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
+    await page.getByRole('button', {name: 'Manage custom views'}).click();
+    await page.getByRole('button', {name: /create|new/i}).filter({visible: true}).last().click();
+    const form = page.getByRole('dialog', {name: 'Create custom view'});
+    await form.getByRole('checkbox', {name: 'Region'}).click();
+    await form.getByRole('radio', {name: 'FieldWorks Classic'}).click();
+    await expect(form.getByRole('checkbox', {name: 'Praise name'})).toBeChecked();
+    await expect(form.getByRole('checkbox', {name: 'Region'})).not.toBeChecked();
   });
 
   test('a field without its texts yet keeps its tick', async ({page}) => {
