@@ -3437,7 +3437,7 @@ msgstr "Note"
 
 #. Shown after the last word of the list was marked as reviewed
 #: src/project/review/ReviewBar.svelte
-msgid "Nothing left to review."
+msgid "Nothing left to review in this list."
 msgstr ""
 
 #. Error tooltip/message on the copy button when there is no text content available to copy to the clipboard.

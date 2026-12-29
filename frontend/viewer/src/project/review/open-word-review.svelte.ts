@@ -43,7 +43,8 @@ export class OpenWordReview {
   #loads = 0;
   #shownLoad = 0;
 
-  constructor(private readonly api: () => ReviewApi, private readonly supported: () => boolean) {
+  /** @param inUse false: nobody has marked a word yet, so opening one doesn't ask for its review */
+  constructor(private readonly api: () => ReviewApi, private readonly supported: () => boolean, private readonly inUse: () => boolean) {
   }
 
   get review(): IEntryReview | undefined {
@@ -65,12 +66,12 @@ export class OpenWordReview {
   }
 
   get canMark(): boolean {
-    return this.#looked && !this.#marking && !!this.#review;
+    return this.#looked && !this.#marking && this.supported();
   }
 
-  async load(id: string): Promise<Loaded> {
+  async load(id: string, withReview = this.inUse()): Promise<Loaded> {
     const [savesIn, number] = [this.#savesEnded, ++this.#loads];
-    if (!this.supported()) return {entry: await this.api().getEntry(id) ?? undefined, savesIn, number};
+    if (!this.supported() || !withReview) return {entry: await this.api().getEntry(id) ?? undefined, savesIn, number};
     const loaded: IEntryWithReview | undefined = await this.api().getEntryWithReview(id) ?? undefined;
     return {entry: loaded?.entry, review: loaded?.review, savesIn, number};
   }
@@ -127,13 +128,13 @@ export class OpenWordReview {
     this.#marking = true;
     const pressed = this.#pressed = {id, known: new Set(this.#known)};
     try {
-      let seen = this.#review!.seen;
+      let seen = this.#review?.seen;
       const savesIn = this.#savesIn;
       await commit();
       await Promise.allSettled(this.#running);
-      if (savesIn < this.#savesStarted) {
-        if (this.#saveFailed) return false;
-        const loaded = await this.load(id);
+      if (!seen || savesIn < this.#savesStarted) {
+        if (savesIn < this.#savesStarted && this.#saveFailed) return false;
+        const loaded = await this.load(id, true);
         if (!loaded.entry || !loaded.review) return false;
         const wasSeen = pressed.known.has(contentOf(loaded.entry));
         if (this.#entryId === id) show(loaded);

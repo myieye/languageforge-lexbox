@@ -75,7 +75,8 @@
   let editor = $state<EntryEditor>();
 
   // Loads the word together with what is known about its review, so that a mark never says more than what was on the screen
-  const openWord = new OpenWordReview(() => miniLcmApi, () => !!features.reviews);
+  const reviewsInUse = useReviewsInUse();
+  const openWord = new OpenWordReview(() => miniLcmApi, () => !!features.reviews, () => reviewsInUse.current);
   onDestroy(() => openWord.destroy());
 
   const entryResource = resource(
@@ -155,11 +156,10 @@
 
   let deleted = $state(false);
 
-  const reviewsInUse = useReviewsInUse();
   const canReview = $derived(!!features.reviews && !!features.write && !deleted);
   let reviewBar = $state<ReviewBar>();
-  // After a reload the word can be on the screen before the project says that it has reviews
-  watch(() => features.reviews && !!entry && !openWord.review, missing => {
+  // The word can be on the screen before the project says that it has reviews, or before somebody's first mark
+  watch(() => features.reviews && reviewsInUse.current && !!entry && !openWord.review, missing => {
     if (missing) void reload(entryId);
   });
 
@@ -293,8 +293,8 @@
             </div>
           {/if}
           <ViewPicker bind:dictionaryPreview={() => dictionaryPreview, (v) => void dictionaryPreviewStorage.set(v)} />
-          <EntryMenu {entry} review={canReview && openWord.review && entry.id === entryId
-            ? {reviewed: openWord.review.state === ReviewState.Reviewed, mark: () => void markReviewed(), remove: () => void removeReviewMark(entryId)}
+          <EntryMenu {entry} review={canReview && entry.id === entryId
+            ? {reviewed: openWord.review?.state === ReviewState.Reviewed, mark: () => void markReviewed(), remove: () => void removeReviewMark(entryId)}
             : undefined} />
         </div>
       </div>

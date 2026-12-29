@@ -50,7 +50,7 @@ describe('OpenWordReview', () => {
   beforeEach(async () => {
     vi.useFakeTimers();
     project = new FakeProject();
-    open = new OpenWordReview(() => project, () => true);
+    open = new OpenWordReview(() => project, () => true, () => true);
     await reload();
     vi.advanceTimersByTime(LOOK_FIRST_MS);
   });
@@ -178,7 +178,7 @@ describe('OpenWordReview', () => {
   });
 
   it('asks a project without reviews only for the word', async () => {
-    const plain = new OpenWordReview(() => project, () => false);
+    const plain = new OpenWordReview(() => project, () => false, () => false);
     project.getEntryWithReview.mockClear();
     const loaded = await plain.load('a');
     expect(plain.show(loaded)).toBe(true);
@@ -186,5 +186,38 @@ describe('OpenWordReview', () => {
     expect(project.getEntryWithReview).not.toHaveBeenCalled();
     vi.advanceTimersByTime(LOOK_FIRST_MS);
     expect(plain.canMark).toBe(false);
+  });
+
+  describe('in a project without any marks', () => {
+    beforeEach(async () => {
+      open.destroy();
+      project.getEntryWithReview.mockClear();
+      open = new OpenWordReview(() => project, () => true, () => false);
+      await reload();
+      vi.advanceTimersByTime(LOOK_FIRST_MS);
+    });
+
+    it('opening a word asks for nothing but the word', () => {
+      expect(project.getEntryWithReview).not.toHaveBeenCalled();
+      expect(open.review).toBeUndefined();
+    });
+
+    it('the first mark still says what was on the screen', async () => {
+      await edit('mine');
+      expect(await mark()).toBe(true);
+      expect(project.marked.a).toEqual(['a1', 'mine']);
+    });
+
+    it('doesn\'t mark when the word has changed since it was opened', async () => {
+      project.changes.a.push('from the sync');
+      expect(await mark()).toBe(false);
+      expect(project.marked).toEqual({});
+      expect(open.changedWhileOpen).toBe(true);
+      expect(screen!.lexemeForm.en).toBe('a1 from the sync');
+
+      vi.advanceTimersByTime(LOOK_FIRST_MS);
+      expect(await mark()).toBe(true);
+      expect(project.marked.a).toEqual(['a1', 'from the sync']);
+    });
   });
 });

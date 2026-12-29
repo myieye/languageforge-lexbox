@@ -69,17 +69,9 @@
 <section class="mb-2 mx-2 md:ml-4 text-sm" aria-label={$t`Review`} data-testid="review-bar" bind:this={buttons}>
   <!-- Read out: only what an action or somebody else's change did, not the state of every word that is opened -->
   <div role="status">
-    {#if wentOn}
-      {@const headword = isolated(wentOn.headword)}
-      <p class="mb-1 flex items-center gap-2 text-muted-foreground" data-testid="review-done">
-        <Icon icon="i-mdi-check" class="size-4 shrink-0" />
-        <span class="min-w-0 truncate">{$t`${headword} is reviewed`}</span>
-        <Button variant="link" size="xs" class="px-1 max-md:h-9" aria-disabled={undoing} onclick={() => undo(wentOn.id)}>{$t`Undo`}</Button>
-      </p>
-    {/if}
     {#if justMarked}
       <span class="sr-only">{$t`Marked as reviewed`}</span>
-      {#if left === 0}<p class="mb-1">{$t`Nothing left to review.`}</p>{/if}
+      {#if left === 0}<p class="mb-1">{$t`Nothing left to review in this list.`}</p>{/if}
     {/if}
     {#if openWord.changedWhileOpen}
       <p class="mb-1 flex items-start gap-1.5 font-medium" data-testid="changed-while-open">
@@ -114,6 +106,17 @@
           {justMarked ? $t`Undo` : $t`Mark reviewed`}
         </Button>
       {/if}
+    {/if}
+  </div>
+  <!-- Under the button, which stays where it is: the next press there must not be Undo -->
+  <div role="status">
+    {#if wentOn}
+      {@const headword = isolated(wentOn.headword)}
+      <p class="mt-1 flex items-center gap-2 text-muted-foreground" data-testid="review-done">
+        <Icon icon="i-mdi-check" class="size-4 shrink-0" />
+        <span class="min-w-0 truncate">{$t`${headword} is reviewed`}</span>
+        <Button variant="link" size="xs" class="px-1 max-md:h-9" aria-disabled={undoing} onclick={() => undo(wentOn.id)}>{$t`Undo`}</Button>
+      </p>
     {/if}
   </div>
   {#if showChanges && review?.state === ReviewState.ChangedSince}
