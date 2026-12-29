@@ -56,7 +56,7 @@ test('Bad connection and an ended login: nothing typed is lost, and the app says
   await expectWord(manager, offline);
   await expect(syncButton(editor)).not.toContainText('Offline');
 
-  // Lexbox renews a login when the role has changed, and refuses that for a locked account
+  // A locked account has to log in again
   await lexbox.setLocked('editor', true);
   await lexbox.changeRole('editor', projectCode, 'MANAGER');
   await syncNow(editor);
@@ -97,7 +97,6 @@ for (const {name, takeAway, giveBack, canEdit} of [
     await editor.projectPage.addEntry(word, `gloss of ${word}`);
     await expect(editor.projectPage.entryView.lexemeFormField.getByRole('textbox').first()).toHaveValue(word);
     await addPicture(editor.page, photo);
-    // So that the next login has the new role. Otherwise Lexbox takes changes for up to an hour, until the old one runs out.
     await editor.quit();
     await takeAway();
 
@@ -115,7 +114,7 @@ for (const {name, takeAway, giveBack, canEdit} of [
     await expect(newWord(manager, word)).toHaveCount(0);
 
     await giveBack();
-    // Lexbox still judges by the old login the first time
+    // The first try can come too early
     await expect(() => syncNow(editor)).toPass({timeout: 60_000});
     await expect(syncDialog(editor)).toContainText('All changes on this device have been sent.');
     await editor.page.keyboard.press('Escape');
