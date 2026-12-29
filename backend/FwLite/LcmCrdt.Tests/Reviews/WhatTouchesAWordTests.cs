@@ -212,6 +212,22 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         await Check(ReviewState.Reviewed, () => _fixture.Add(_other.Gloss("later"), new MergeChange<Entry>(fourth.Id, _other.Id)));
     }
 
+    /// <summary>The link names a sense, so it follows that sense first and then the word that has it</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ALinkThatGoesOnToAThirdWord(bool variant)
+    {
+        var (third, fourth) = (await _fixture.SeedEntry("third"), await _fixture.SeedEntry("fourth"));
+        var sense = _other.Senses[0].Id;
+        if (variant) await Api.CreateVariant(Variant.FromEntries(_entry, _other, sense));
+        else await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_entry, _other, sense));
+        await _fixture.Add(new MergeChange<Sense>(sense, third.Senses[0].Id));
+        await _fixture.Mark(_entry.Id);
+
+        await Check(ReviewState.ChangedSince, () => _fixture.Add(new MergeChange<Entry>(third.Id, fourth.Id)));
+        var entry = (await Api.GetEntry(_entry.Id))!;
+        (variant ? entry.VariantOf.Single().MainEntryId : entry.Components.Single().ComponentEntryId).Should().Be(fourth.Id);
+    }
+
     [Theory, InlineData("entry"), InlineData("sense"), InlineData("example")]
     public async Task ACustomText(string on)
     {

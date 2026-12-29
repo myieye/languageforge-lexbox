@@ -118,7 +118,9 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
                 CROSS JOIN json_each(json_array({string.Join(", ", new[] { "ComponentEntryId", "ComponentSenseId", "MainEntryId", "MainSenseId" }.Select(name => $"coalesce({JsonId(name)})"))}))
                 WHERE value IS NOT NULL
             UNION SELECT e.EntryId, m.IntoId FROM LinkEnd e JOIN Merge m ON m.EntityId = e.EndId
-            UNION SELECT e.EntryId, m.ParentId FROM LinkEnd e JOIN Moved m ON m.EntityId = e.EndId
+            --a link to a sense also goes where that sense's word goes
+            UNION SELECT e.EntryId, upper(coalesce({JsonId("EntryId")})) FROM LinkEnd e CROSS JOIN ChangeEntities c ON c.EntityId = e.EndId
+                AND +{ChangeType} IN ('{nameof(CreateSenseChange)}', '{nameof(MoveSenseToEntryChange)}')
         ),
         Touch(EntryId, CommitId, "Index", Counts) AS MATERIALIZED (
             SELECT p.EntryId, c.CommitId, c."Index", NOT {OnlyHomographNumber} FROM Part p CROSS JOIN ChangeEntities c ON c.EntityId = p.EntityId
