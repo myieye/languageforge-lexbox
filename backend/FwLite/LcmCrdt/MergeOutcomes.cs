@@ -50,7 +50,7 @@ internal static class MergeOutcomes
     /// </summary>
     public static async Task<Guid[]> GetOthers(DataModel dataModel, ChangeEntity<IChange> change) => change.Change switch
     {
-        MergeChange<Entry> merge => [merge.IntoId, .. merge.CombinedSenses?.Select(c => c.IntoId).Distinct() ?? []],
+        MergeChange<Entry> merge => [.. new[] { merge.IntoId }.Concat(merge.CombinedSenses?.Select(c => c.IntoId) ?? []).Concat(merge.Edits?.Select(e => e.EntityId) ?? []).Distinct()],
         MergeChange<Sense> merge => [merge.IntoId],
         UndoMergeChange<Entry> { IntoId: { } intoId } => [intoId],
         UndoMergeChange<Sense> { IntoId: { } intoId } => [intoId],
@@ -76,9 +76,11 @@ internal static class MergeOutcomes
         if (await dataModel.GetBeforeCommit<Entry>(change.CommitId, change.EntityId) is not { DeletedAt: null, MergedHere: { } merged }) return [];
         await using var model = await dataModel.OpenAtCommit(change.CommitId);
         List<Guid> back = [];
-        foreach (var id in merged)
+        for (var next = new Queue<Guid>(merged); next.TryDequeue(out var id);)
         {
             if (await model.Get<Entry>(id) is { DeletedAt: null }) back.Add(id);
+            // Somebody deleted this one too, but what was merged into it before can be back
+            else foreach (var inner in (await dataModel.GetBeforeCommit<Entry>(change.CommitId, id))?.MergedHere ?? []) next.Enqueue(inner);
         }
         return [.. back];
     }

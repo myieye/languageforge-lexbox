@@ -145,6 +145,21 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
         (await Fixture.Api.GetEntry(unknownId)).Should().NotBeNull();
     }
 
+    /// <summary>The one that was merged into the first deleted one is back only with the second delete</summary>
+    [Fact]
+    public async Task TwoDeletesInAChain_ByOneWhoDidNotKnowTheMerges_ShowWhatTheyBroughtBack()
+    {
+        var (firstId, middleId, lastId) = (await CreateEntry("first"), await CreateEntry("middle"), await CreateEntry("last"));
+        await DataModel.AddChange(ClientId, new MergeChange<Entry>(firstId, middleId), Meta());
+        await DataModel.AddChange(ClientId, new MergeChange<Entry>(middleId, lastId, included: [firstId]), Meta());
+
+        await DataModel.AddChange(ClientId, new DeleteChange<Entry>(middleId), Meta());
+        var delete = await DataModel.AddChange(ClientId, new DeleteChange<Entry>(lastId), Meta());
+
+        (await Fixture.Api.GetEntry(firstId)).Should().NotBeNull();
+        (await Service.LoadChangeContext(delete.Id, 0)).Others.Should().ContainSingle().Which.Snapshot!.Id.Should().Be(firstId);
+    }
+
     [Fact]
     public async Task TheFilter_HasPlainNames()
     {
