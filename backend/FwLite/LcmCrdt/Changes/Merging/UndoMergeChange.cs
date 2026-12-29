@@ -55,9 +55,6 @@ public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? e
         {
             if (await context.GetSnapshot(moved.Id) is { } snapshot) context.Emit(ReturnFromMergeChange.For((IObjectWithId)snapshot.Entity.DbObject, moved, wentTo, EntityId));
         }
-        foreach (var edit in Edits ?? [])
-        {
-            if ((await context.GetSnapshot(edit.EntityId))?.Entity.DbObject is not IMergeable edited || !edited.HasOtherMergesThan(Included, EntityId)) context.Emit(edit);
-        }
+        await context.EmitEdits(Edits, Included, EntityId);
     }
 }

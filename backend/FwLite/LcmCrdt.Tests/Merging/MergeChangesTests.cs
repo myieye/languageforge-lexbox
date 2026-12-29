@@ -3,7 +3,10 @@ using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Merging;
+using LcmCrdt.Tests.Utils;
 using MiniLcm.Media;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SystemTextJsonPatch;
@@ -251,6 +254,54 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             "gloss" => Merge(word, "B", [(meaning, "b1")], Gloss("b1", "b1; " + meaning)),
             _ => Merge(word, "B")
         };
+    }
+
+    /// <summary>Ann merges A into B and corrects b1 at the same time, without combining it. Her text lacks what Ben joined to b1, so his stays</summary>
+    [Theory]
+    [InlineData(false, "b1; d1")]
+    [InlineData(true, "Ann")]
+    public async Task ATextOfAMeaningThatIsntCombined_DoesntHideThatOfAMergeItsAuthorDidntKnow(bool annKnows, string expected)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("d1", "D"));
+        await devices.SyncAll();
+        await devices.Ben.Commit(devices.Now(), new MergeChange<Sense>(Id("d1"), Id("b1"), edits: [Gloss("b1", "b1; d1")]));
+        if (annKnows) await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [], Headword("B", "Ann"), Gloss("b1", "Ann")));
+        (await ResultingTexts()).Should().Be($"B'Ann'(a1'a1' b1'{expected}') C'C'() D'D'()");
+    }
+
+    /// <summary>A later app may have a field that this one can't write. Half a merge would be worse than none: this app does all of it after its update</summary>
+    [Fact]
+    public async Task AMergeWithATextInAFieldOfALaterApp_IsLeftOutAsAWhole()
+    {
+        var patch = new JsonPatchDocument<Entry>();
+        patch.Operations.Add(new("add", "/FieldOfALaterApp/en", null, "text"));
+        var commit = SyncedCommit.Create(devices.Now(), Merge("A", "B", [("a1", "b1")], Headword("B", "Ann"), Gloss("b1", "Ann"), new JsonPatchChange<Entry>(Id("B"), patch)));
+        foreach (var change in commit.ChangeEntities) change.AuthoredModelVersion = devices.Ann.Fixture.HarmonyConfig.CurrentModelVersion + 1;
+        await ((ISyncable)devices.Ann.Fixture.DataModel).AddRangeFromSync([commit]);
+        (await Result()).Should().Be(Before);
+        (await ResultingTexts()).Should().Be("A'A'(a1'a1') B'B'(b1'b1') C'C'() D'D'()");
+    }
+
+    /// <summary>Somebody else changed the text that the merge takes out or replaces, or took it out</summary>
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData(null, "Ann", "Ann")]
+    [InlineData("Ben", null, null)]
+    [InlineData("Ben", "Ann", "Ann")]
+    public async Task ATextThatSomebodyElseChangedToo_GetsTheChosenOne(string? bens, string? anns, string? expected)
+    {
+        await devices.Server.Commit(devices.Now(), NoteOfB(null, "note"));
+        await devices.SyncAll();
+        await devices.Ben.Commit(devices.Now(), NoteOfB("note", bens));
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [], NoteOfB("note", anns)));
+        await devices.SyncAll();
+        (await devices.ShouldAgree(async device => (await device.Words()).Entries.Single(e => e.Id == Id("B")).Note is { Count: > 0 } note ? note["en"].GetPlainText() : "none"))
+            .Should().Be(expected ?? "none");
+
+        IChange NoteOfB(string? before, string? after) => EntryMerge.Edits(With(before), With(after)).Single();
+        Entry With(string? note) => new() { Id = Id("B"), Note = note is null ? [] : new() { { "en", new RichString(note, "en") } } };
     }
 
     /// <summary>Both undo the merge, and Ann goes on working before Ben's undo arrives, which has nothing to do then</summary>
@@ -557,6 +608,38 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         await devices.Ben.Commit(devices.Now(), await MergeWriter.Delete<Entry>(devices.Ben, Id("B")));
         (await Result()).Should().Be(Before.Replace(" B(b1:eb+pb)", ""));
+    }
+
+    /// <summary>Ben still sees all three words, and deletes B and C. He never deleted A, which is in B, and that in C</summary>
+    [Theory]
+    [InlineData("B", "C")]
+    [InlineData("C", "B")]
+    [InlineData("b1", "c1")]
+    [InlineData("c1", "b1")]
+    public async Task TwoOfAChainAreDeleted_BySomebodyWhoDoesntKnowThatTheyWereMerged(string first, string second)
+    {
+        var isWord = first is "B" or "C";
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("A", "B") : [new MergeChange<Sense>(Id("a1"), Id("b1"))]);
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("B", "C") : [new MergeChange<Sense>(Id("b1"), Id("c1"), included: [Id("a1")])]);
+        foreach (var name in new[] { first, second })
+            await devices.Ben.Commit(devices.Now(), isWord ? new DeleteChange<Entry>(Id(name)) : new DeleteChange<Sense>(Id(name)));
+        (await Result()).Should().Be(isWord ? "A#t(a1#ta:ea+pa) D() D~a1" : "A#t(a1#ta:ea+pa) B() C() D() C>A D~a1");
+    }
+
+    /// <summary>Ben deletes B, so A isn't in it any more. That a meaning of D is part of a1 has nothing to do with B</summary>
+    [Fact]
+    public async Task TheRemainingWordIsDeleted_AfterAMeaningWasCombinedInTheOther()
+    {
+        await devices.Server.Commit(devices.Now(), Sense("d1", "D"), Example("ed", "d1"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("d1"), Id("a1")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        (await Result()).Should().Be("A#t(a1#ta:ea:ed+pa) C() D() C>A D~a1");
     }
 
     /// <summary>Somebody whose app doesn't know merges never knows what was merged. The other word is there as they still saw it</summary>

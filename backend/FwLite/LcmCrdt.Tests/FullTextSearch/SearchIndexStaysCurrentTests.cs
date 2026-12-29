@@ -161,9 +161,13 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
 
         async Task<int> IndexReads(IEnumerable<IChange> changes)
         {
+            // Other tests clear all connection pools now and then. Always starting with a new connection gives the same count every time
+            SqliteConnection.ClearPool((SqliteConnection)_first.DbContext.Database.GetDbConnection());
             _indexUpdate.Statements.Clear();
             await _first.DataModel.AddChanges(client, changes);
             return _indexUpdate.Statements.Count(sql => sql.Contains(nameof(EntrySearchRecord))
+                // A new connection reads the settings of the full-text table when it first opens that, not the index
+                && !sql.Contains($"{nameof(EntrySearchRecord)}_config")
                 && !sql.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase));
         }
     }
