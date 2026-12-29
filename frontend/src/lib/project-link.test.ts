@@ -65,17 +65,17 @@ describe('project links', () => {
     expect(await getWaitingPeople('project')).toHaveLength(1);
 
     answerWith({answer: 'FULL'});
-    expect(await approvePerson('project', 'user')).toBe('FULL');
-    await declinePerson('project', 'user');
+    expect(await approvePerson('project', 'link-id', 'user')).toBe('FULL');
+    await declinePerson('project', 'link-id', 'user');
     expect(fetchMock.mock.calls.map(([url, init]) => [init.method, url])).toEqual([
       ['GET', '/api/project-link/project/project/waiting'],
-      ['POST', '/api/project-link/project/project/waiting/user/approve'],
-      ['POST', '/api/project-link/project/project/waiting/user/decline'],
+      ['POST', '/api/project-link/project/project/link-id/waiting/user/approve'],
+      ['POST', '/api/project-link/project/project/link-id/waiting/user/decline'],
     ]);
 
     answerWith({}, 401);
-    await expect(approvePerson('project', 'user')).rejects.toThrow();
-    await expect(declinePerson('project', 'user')).rejects.toThrow();
+    await expect(approvePerson('project', 'link-id', 'user')).rejects.toThrow();
+    await expect(declinePerson('project', 'link-id', 'user')).rejects.toThrow();
     await expect(getWaitingPeople('project')).rejects.toThrow();
   });
 

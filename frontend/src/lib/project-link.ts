@@ -105,14 +105,14 @@ export async function getWaitingPeople(projectId: string): Promise<WaitingPerson
 }
 
 /** Lets someone in who waits. Answers why not, if they can't join any more. */
-export async function approvePerson(projectId: string, userId: string): Promise<ProjectLinkAnswer> {
-  const response = await request('POST', `project/${projectId}/waiting/${userId}/approve`);
+export async function approvePerson(projectId: string, linkId: string, userId: string): Promise<ProjectLinkAnswer> {
+  const response = await request('POST', `project/${projectId}/${linkId}/waiting/${userId}/approve`);
   if (!response.ok) throw new Error(`Failed to approve: ${response.status}`);
   return (await response.json() as {answer: ProjectLinkAnswer}).answer;
 }
 
-export async function declinePerson(projectId: string, userId: string): Promise<void> {
-  const response = await request('POST', `project/${projectId}/waiting/${userId}/decline`);
+export async function declinePerson(projectId: string, linkId: string, userId: string): Promise<void> {
+  const response = await request('POST', `project/${projectId}/${linkId}/waiting/${userId}/decline`);
   if (!response.ok) throw new Error(`Failed to decline: ${response.status}`);
 }
 

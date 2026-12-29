@@ -89,17 +89,17 @@
     }
   }
 
-  function approve({userId, name}: WaitingPerson): Promise<void> {
+  function approve({id}: ManagedProjectLink, {userId, name}: WaitingPerson): Promise<void> {
     return answer(async () => {
-      const result = await approvePerson(project.id, userId);
+      const result = await approvePerson(project.id, id, userId);
       if (result === 'JOINED' || result === 'ALREADY_MEMBER') await _refreshProjectMembers(project.code, (page.data.user as LexAuthUser).isAdmin);
       else if (result === 'FULL') notAdded = $t('project_page.invite_link.not_added_full', {name});
       else notAdded = $t('project_page.invite_link.not_added', {name});
     });
   }
 
-  function decline({userId}: WaitingPerson): Promise<void> {
-    return answer(() => declinePerson(project.id, userId));
+  function decline({id}: ManagedProjectLink, {userId}: WaitingPerson): Promise<void> {
+    return answer(() => declinePerson(project.id, id, userId));
   }
 
   function turn({id, turnedOff}: ManagedProjectLink): Promise<void> {
@@ -144,10 +144,10 @@
                   <strong>{person.login ?? $t('project_page.invite_link.no_verified_address')}</strong>
                   <bdi>"{person.name}"</bdi>
                 </span>
-                <Button size="btn-sm" variant="btn-primary" disabled={busy || !works} onclick={() => approve(person)}>
+                <Button size="btn-sm" variant="btn-primary" disabled={busy || !works} onclick={() => link && approve(link, person)}>
                   {$t('project_page.invite_link.approve')}
                 </Button>
-                <Button size="btn-sm" disabled={busy} onclick={() => decline(person)}>
+                <Button size="btn-sm" disabled={busy} onclick={() => link && decline(link, person)}>
                   {$t('project_page.invite_link.decline')}
                 </Button>
               </li>
