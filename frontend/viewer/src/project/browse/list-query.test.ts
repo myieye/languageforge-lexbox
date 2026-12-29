@@ -1,0 +1,73 @@
+import {describe, expect, it} from 'vitest';
+import {ViewBase, type IPartOfSpeech, type IPublication, type ISemanticDomain} from '$lib/dotnet-types';
+import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import {hasUserFilters, morphTypesOf, noFilters, toGridifyFilter, type ListFilters} from './list-query';
+
+const context = {
+  base: ViewBase.FieldWorks,
+  matchDiacritics: false,
+  wsIds: (selection: string) => selection.startsWith('vernacular') ? ['seh', 'pt'] : ['en'],
+};
+const lite = {...context, base: ViewBase.FwLite};
+
+describe('toGridifyFilter', () => {
+  it('is undefined when nothing narrows the list', () => {
+    expect(toGridifyFilter(noFilters(), context)).toBeUndefined();
+    expect(hasUserFilters(noFilters(), context)).toBe(false);
+  });
+
+  it.each<[Partial<ListFilters>, string]>([
+    [{missing: 'semanticDomains'}, 'Senses.SemanticDomains=null'],
+    [{missing: 'partOfSpeech'}, 'Senses.PartOfSpeechId='],
+    [{missing: 'publication'}, 'PublishIn=null'],
+    [{missing: 'senses'}, 'Senses=null'],
+    [{missing: 'examples'}, 'Senses.ExampleSentences=null'],
+    [{missing: 'translations'}, 'Senses.ExampleSentences.Translations=null'],
+    [{missing: 'pictures'}, 'Senses.Pictures=null'],
+    [{comments: 'any'}, 'CommentThreads!=null'],
+    [{comments: 'unread'}, 'UnreadComments!=null'],
+    [{comments: 'unresolved'}, 'OpenCommentThreads!=null'],
+    [{semanticDomain: {code: '1.2'} as ISemanticDomain}, 'Senses.SemanticDomains.Code=1.2'],
+    [{semanticDomain: {code: '1.2'} as ISemanticDomain, includeSubDomains: true}, 'Senses.SemanticDomains.Code^1.2'],
+    [{partOfSpeech: {id: 'noun'} as IPartOfSpeech}, 'Senses.PartOfSpeechId=noun'],
+    [{publication: {id: 'main'} as IPublication}, 'PublishIn.Id=main'],
+    [{fieldText: 'ab'}, '(lexemeForm[seh]#di*ab|lexemeForm[pt]#di*ab)'],
+    [{fieldText: 'ab', fieldWs: ['pt'], fieldOp: 'equals'}, '(lexemeForm[pt]=ab)'],
+    [{fieldText: 'ab', field: 'senses.gloss'}, '(senses.gloss[en]#di*ab)'],
+    [{morphTypes: {base: ViewBase.FieldWorks, filter: [MorphTypeKind.Suffix, MorphTypeKind.Prefix]}}, '(MorphType=Suffix|MorphType=Prefix)'],
+  ])('%j', (filters, expected) => {
+    expect(toGridifyFilter({...noFilters(), ...filters}, context)).toBe(expected);
+    expect(hasUserFilters({...noFilters(), ...filters}, context)).toBe(true);
+  });
+
+  it('joins several filters and is the same after a save and a load', () => {
+    const filters: ListFilters = {...noFilters(), missing: 'examples', fieldText: 'a,b', publication: {id: 'main'} as IPublication};
+    const expected = 'Senses.ExampleSentences=null, (lexemeForm[seh]#di*a\\,b|lexemeForm[pt]#di*a\\,b), PublishIn.Id=main';
+    expect(toGridifyFilter(filters, context)).toBe(expected);
+    expect(toGridifyFilter(JSON.parse(JSON.stringify(filters)) as ListFilters, context)).toBe(expected);
+  });
+
+  it('ignores a text filter without a writing system', () => {
+    expect(toGridifyFilter({...noFilters(), fieldText: 'ab', fieldWs: []}, context)).toBeUndefined();
+  });
+});
+
+describe('morph types', () => {
+  it("the view's own choice filters, but is not the user's filter", () => {
+    expect(toGridifyFilter(noFilters(), lite)).toContain('MorphType=Stem');
+    expect(hasUserFilters(noFilters(), lite)).toBe(false);
+  });
+
+  it('showing all is not a filter', () => {
+    const filters: ListFilters = {...noFilters(), morphTypes: {base: ViewBase.FwLite, filter: 'all'}};
+    expect(toGridifyFilter(filters, lite)).toBeUndefined();
+    expect(hasUserFilters(filters, lite)).toBe(false);
+  });
+
+  it('a choice made in one kind of view does not follow into the other', () => {
+    const filters: ListFilters = {...noFilters(), morphTypes: {base: ViewBase.FieldWorks, filter: [MorphTypeKind.Suffix]}};
+    expect(morphTypesOf(filters, ViewBase.FieldWorks)).toEqual([MorphTypeKind.Suffix]);
+    expect(morphTypesOf(filters, ViewBase.FwLite)).toContain(MorphTypeKind.Stem);
+    expect(hasUserFilters(filters, lite)).toBe(false);
+  });
+});

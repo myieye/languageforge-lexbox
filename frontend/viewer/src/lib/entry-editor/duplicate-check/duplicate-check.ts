@@ -27,11 +27,14 @@ export interface DuplicateCheckMatch {
   field?: SameWordField;
 }
 
-export interface VernacularDuplicateCheckQuery {
-  /** Diacritic-stripped, case-folded, for the loose similar-word comparison. */
+export interface DuplicateCheckQuery {
+  /** Diacritic-stripped, case-folded, for the loose comparison. */
   bare: string;
-  /** With diacritics kept: the search text, and used to decide the exact same-word match. */
+  /** As typed, with diacritics kept: the search text, and used to decide the exact same-word match. */
   exact: string;
+}
+
+export interface VernacularDuplicateCheckQuery extends DuplicateCheckQuery {
   /** The writing system the text was typed in — used to rank that WS's headword matches first */
   wsId: string;
 }
@@ -40,7 +43,7 @@ export interface DuplicateCheckQueries {
   /** Texts the user typed into vernacular fields (lexeme form, citation form) */
   vernacular: VernacularDuplicateCheckQuery[];
   /** Texts the user typed into gloss fields */
-  analysis: string[];
+  analysis: DuplicateCheckQuery[];
 }
 
 const MAX_SIMILAR_LENGTH_DELTA = 3;
@@ -88,11 +91,11 @@ export function getDuplicateCheckQueries(
     }
   }
 
-  const analysis: string[] = [];
+  const analysis: DuplicateCheckQuery[] = [];
   for (const value of writingSystems.analysisNoAudio.map(ws => sense?.gloss?.[ws.wsId])) {
-    const normalized = normalizeForLooseCompare(value);
-    if (!normalized) continue;
-    analysis.push(normalized);
+    const bare = normalizeForLooseCompare(value);
+    if (!bare) continue;
+    analysis.push({bare, exact: normalizeForExactCompare(value)});
   }
   return {vernacular, analysis};
 }
@@ -144,7 +147,7 @@ export function classifyDuplicateCheckResults(
       .flatMap(sense => analysisWsIds.map(wsId => sense.gloss?.[wsId]))
       .filter((gloss): gloss is string => !!gloss)
       .map(gloss => normalizeForLooseCompare(gloss));
-    return analysisQueries.some(query => glosses.some(gloss => isSimilarWord(gloss, query)));
+    return analysisQueries.some(query => glosses.some(gloss => isSimilarWord(gloss, query.bare)));
   }
 
   function classify(entry: IEntry): {kind: DuplicateCheckMatchKind, field?: SameWordField} | undefined {

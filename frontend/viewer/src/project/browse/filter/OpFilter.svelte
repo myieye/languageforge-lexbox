@@ -1,17 +1,22 @@
-<script lang="ts">
+<script lang="ts" module>
+  import {msg} from 'svelte-i18n-lingui';
+  import type {IconClass} from '$lib/icon-class';
   import type {Op} from './field-filter';
+
+  export const ops: {label: string, value: Op, icon: IconClass}[] = [
+    {label: msg`Starts with`, value: 'starts-with', icon: 'i-mdi-contain-start'},
+    {label: msg`Contains`, value: 'contains', icon: 'i-mdi-contain'},
+    {label: msg`Ends with`, value: 'ends-with', icon: 'i-mdi-contain-end'},
+    {label: msg`Equals`, value: 'equals', icon: 'i-mdi-equal'},
+    {label: msg`Not equal`, value: 'not-equals', icon: 'i-mdi-not-equal-variant'},
+  ];
+</script>
+
+<script lang="ts">
   import * as Select from '$lib/components/ui/select';
   import {Icon} from '$lib/components/ui/icon';
   import {t} from 'svelte-i18n-lingui';
-  import type {IconClass} from '$lib/icon-class';
-  let {value = $bindable()}: {value: string} = $props();
-  const ops: {label: string, value: Op, icon: IconClass}[] = $derived([
-    {label: $t`Starts with`, value: 'starts-with', icon: 'i-mdi-contain-start'},
-    {label: $t`Contains`, value: 'contains', icon: 'i-mdi-contain'},
-    {label: $t`Ends with`, value: 'ends-with', icon: 'i-mdi-contain-end'},
-    {label: $t`Equals`, value: 'equals', icon: 'i-mdi-equal'},
-    {label: $t`Not equal`, value: 'not-equals', icon: 'i-mdi-not-equal-variant'},
-  ]);
+  let {value = $bindable()}: {value: Op} = $props();
 </script>
 
 <Select.Root type="single" bind:value>
@@ -24,7 +29,7 @@
       {#each ops as op (op.value)}
         <Select.Item value={op.value}>
           <Icon icon={op.icon} class="mr-2"/>
-          {op.label}
+          {$t(op.label)}
         </Select.Item>
       {/each}
     </Select.Group>

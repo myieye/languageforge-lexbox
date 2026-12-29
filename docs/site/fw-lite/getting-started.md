@@ -57,6 +57,8 @@ Then press **Refresh Projects** (the circular arrow next to your name). Still mi
 
 Tap the project in the list to open it. **Browse** shows your words. Pick one and change a
 field. To add a word, use **New Word** (on a phone the button just says **New**).
+You can also search for the word first: if it isn't in the dictionary yet, select
+**Add to dictionary** at the end of the results.
 Type an affix the way FieldWorks Classic does, such as `-ed` for a suffix or `re-` for a
 prefix: FieldWorks Lite sets its morph type and saves the word without the markers.
 
@@ -76,6 +78,41 @@ Fields that your team added itself are: see [Use custom fields](/fw-lite/custom-
 
 <Screenshot name="view-options" width={271} alt="The view options, with FieldWorks Lite and FieldWorks Classic under View" />
 :::
+
+## Search your words
+
+Type in the box above the word list. FieldWorks Lite looks in the word itself and in its
+glosses, and marks what matched. If the list doesn't show the text that matched, the word gets
+an extra line with it.
+
+When your search has 3 letters or more, it can also look in definitions, example sentences
+and their translations. If it finds any there, a button after the words says how many, for
+example **3 more results**, **In definitions and examples**. Select it to list them. On a project you opened from FieldWorks Classic on this
+computer, the button says **Search definitions and examples** and looks only when you select it.
+
+To get these results for every search, select the filter icon in the search box and check
+**Also search definitions and examples**.
+
+## Find words that seem to be missing
+
+The line above the word list says how many words it shows. When a filter leaves some out, it
+says so too, for example **12 words · 34 hidden by filters.** Select **Clear filters** to bring
+them back. Above that line, each filter that is on has a button with its name, for example
+**Missing: Pictures**. Select it to remove only that filter.
+
+The FieldWorks Lite view shows only whole words and phrases, so a suffix you just added isn't in
+its list. The line then says for example **1 hidden by this view.** Select **Show all** to see
+suffixes and prefixes as well.
+
+## Work through the list
+
+Your search, filters, sort order and selected word stay as they are when you go to another page
+and come back. They start fresh when you close the app.
+
+To go to the next word without returning to the list, use the up and down arrows at the top of
+the open word, or press <kbd>Alt</kbd>+<kbd>Page Up</kbd> and <kbd>Alt</kbd>+<kbd>Page Down</kbd>.
+With a filter such as **Missing: Pictures**, that takes you through everything that still needs
+one. Beside the arrows (below them on a phone) you see how far you are, for example **13 of 56**.
 
 ## Your changes sync on their own
 

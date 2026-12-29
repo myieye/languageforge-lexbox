@@ -37,6 +37,8 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writin
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
+import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -59,9 +61,10 @@ import {ProjectDataFormat} from '$lib/dotnet-types/generated-types/MiniLcm/Model
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
+import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
-import {foldText} from '$lib/utils/text-match';
+import {findTextMatches} from '$lib/utils/text-match';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
 import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
@@ -72,7 +75,7 @@ function pickWs(ws: string, defaultWs: string): string {
   return ws === 'default' ? defaultWs : ws;
 }
 
-// The clauses SearchFilter.svelte emits for "Entries missing...", with the backend's
+// The clauses list-query.ts emits for "Entries missing...", with the backend's
 // semantics: a nested collection clause matches when any sense/example lacks the thing.
 const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses=null': e => !e.senses.length,
@@ -80,6 +83,7 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses.PartOfSpeechId=': e => e.senses.some(s => !s.partOfSpeechId),
   'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.length),
   'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex => !ex.translations?.length)),
+  'Senses.Pictures=null': e => e.senses.some(s => !s.pictures?.length),
   'PublishIn=null': e => !e.publishIn?.length,
 };
 
@@ -512,7 +516,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   countEntries(query?: string, options?: IFilterQueryOptions): Promise<number> {
     const entries = this.getFilteredEntries(query, options);
-    return Promise.resolve(entries.length);
+    return Promise.resolve(Math.min(entries.length, options?.countLimit ?? Infinity));
   }
 
   async getEntryIndex(entryId: string, query?: string, options?: IIndexQueryOptions): Promise<number> {
@@ -536,27 +540,34 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entries.slice(options.offset, options.offset + options.count);
   }
 
-  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false): IEntry[] {
-    function fold(value: string) {
-      return foldText(value, {matchDiacritics});
-    }
-    const foldedQuery = fold(query);
-    // "cafe" must not match the start of "café": a match can't end just before a combining mark
+  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false, searchFields = ExtraSearchFields.None): IEntry[] {
+    // the matcher the entry list highlights with, so the demo lists what the highlighting can show
     function matches(value: string) {
-      const folded = fold(value);
-      for (let i = folded.indexOf(foldedQuery); i >= 0; i = folded.indexOf(foldedQuery, i + 1)) {
-        if (!/\p{Mn}/u.test(folded.charAt(i + foldedQuery.length))) return true;
-      }
-      return false;
+      return findTextMatches(value, query, {matchDiacritics}).length > 0;
     }
-    return entries.filter(entry =>
+    const core = (entry: IEntry) =>
       [
         ...this.#writingSystemService.vernacular.map(ws => this.#writingSystemService.headword(entry, ws.wsId)),
         ...Object.values(entry.lexemeForm ?? {}),
         ...entry.senses.flatMap(sense => [
           ...Object.values(sense.gloss ?? {}),
         ]),
+      ].some(value => value && matches(value));
+    if (!searchFields) return entries.filter(core);
+    // the rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted
+    const supportsExtra = [...query.normalize('NFC')].filter(c => !/\p{Mn}/u.test(c)).length >= SearchQuery.MinExtraFieldsQueryLength;
+    function rich(value: Record<string, IRichString> | undefined): string[] {
+      return Object.values(value ?? {}).map(v => v.spans.map(span => span.text).join(''));
+    }
+    function extra(entry: IEntry): boolean {
+      return supportsExtra && entry.senses.some(sense => [
+        ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
+        ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
       ].some(value => value && matches(value)));
+    }
+    return searchFields & ExtraSearchFields.ExcludeCoreMatches
+      ? entries.filter(entry => extra(entry) && !core(entry))
+      : entries.filter(entry => core(entry) || extra(entry));
   }
 
   private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>): IEntry[] {
@@ -584,8 +595,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   private getFilteredEntries(query?: string, options?: IFilterQueryOptions): IEntry[] {
+    // like the backend: a space before or after the search text is not part of it
+    query = query?.trim();
     let entries = this._Entries();
-    if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics);
+    if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics, options?.searchFields);
     if (!options) return entries;
 
     const defaultWs = writingSystems.vernacular[0].wsId;
@@ -614,10 +627,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return JSON.parse(JSON.stringify(entries)) as IEntry[];
   }
 
-  async getEntry(guid: string) {
+  async getEntry(guid: string): Promise<IEntry | undefined> {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) throw new Error(`Entry ${guid} not found`);
+    // like the backends: a deleted entry is no error
+    if (!entry) return undefined;
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 

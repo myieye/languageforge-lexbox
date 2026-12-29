@@ -131,12 +131,30 @@ msgstr "{0} types d'activité"
 msgid "{0} ago"
 msgstr "il y a {0}"
 
+#. Names an active filter above the entry list. {0} = a semantic domain, e.g. "7.2 Move". Words in domains below it are listed too
+#: src/project/browse/ActiveFilters.svelte
+msgid "{0} and subdomains"
+msgstr ""
+
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} authors"
 msgstr "{0} auteurs"
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} can't be added: this device already has a different project with the same code, {1}."
+msgstr ""
+
+#. Status text above the word list, next to a "Clear filters" link. {0} = number of entries/words the user's filters leave out
+#. Follows a count, e.g. "12 words · 34 hidden by filters."
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "{0} hidden by filters."
+msgstr ""
+
+#. Status text above the word list, next to a "Show all" link. {0} = number of entries/words that the chosen view (FieldWorks Lite) leaves out by itself, such as suffixes
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "{0} hidden by this view."
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -168,6 +186,10 @@ msgstr "{0} MB"
 #. Read out by screen readers after a field was moved in the form for custom views. {0} is the name of the field
 #: src/lib/views/custom/CustomViewCustomFields.svelte
 msgid "{0} moved to position {1} of {2}"
+
+#. Beside the previous and next buttons of an open entry: {0} = its place in the list, {1} = how many entries the list has, e.g. "13 of 56"
+#: src/project/browse/EntryView.svelte
+msgid "{0} of {1}"
 msgstr ""
 
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
@@ -210,8 +232,18 @@ msgstr "{num, plural, one {# changement} other {# changements}}"
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# entrée restante} other {# entrées restantes}}"
 
+#. How many entries the entry list shows, in the FieldWorks Classic view. The FieldWorks Lite view says "# words"
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# entry} other {# entries}}"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# more result} other {# more results}}"
+msgstr ""
+
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
 #. Morph type: linguistic category of an entry (e.g. stem, prefix, clitic).
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
 msgid "{num, plural, one {# morph type} other {# morph types}}"
 msgstr ""
@@ -226,6 +258,10 @@ msgstr "{num, plural, one {# nouveau commit FieldWorks Classic} other {# nouveau
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, one {# nouveau commit FieldWorks Lite} other {# nouveaux commits FieldWorks Lite}}"
 
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# result} other {# results}}"
+msgstr ""
+
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# commentaire non lu} other {# commentaires non lus}}"
@@ -235,6 +271,11 @@ msgstr "{num, plural, one {# commentaire non lu} other {# commentaires non lus}}
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# mot restant} other {# mots restants}}"
+
+#. How many words the word list shows, in the FieldWorks Lite view. The FieldWorks Classic view says "# entries"
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# word} other {# words}}"
+msgstr ""
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -647,6 +688,10 @@ msgstr ""
 msgid "Also on this network"
 msgstr ""
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Also search definitions and examples"
+msgstr ""
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Always allow for this plugin"
 msgstr ""
@@ -857,6 +902,8 @@ msgstr "Basé sur {0}"
 
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
 msgstr "Meilleure correspondance"
 
@@ -1043,6 +1090,11 @@ msgstr "effacer"
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "Clear filter"
+msgstr ""
+
+#: src/project/browse/EntriesListEmptyState.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "Clear filters"
 msgstr ""
 
 #. Activity-log line. {0} = field label (e.g. "Gloss", "Definition"). Means the field's value was erased.
@@ -1250,6 +1302,11 @@ msgstr ""
 msgid "Couldn't get the FieldWorks Classic status from Lexbox."
 msgstr "Impossible d'obtenir le statut FieldWorks Classic de Lexbox."
 
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
+msgid "Couldn't load more results"
+msgstr ""
+
 #. Notice above the entries list when a search failed; the list still shows the results of the search before it
 #: src/project/browse/EntriesList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
@@ -1450,6 +1507,7 @@ msgstr ""
 #. Appears under each Sense/Meaning in entry editor
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Definition"
 msgstr "Définition"
@@ -1959,6 +2017,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 msgid "Example"
 msgstr "Exemple"
 
@@ -1975,10 +2034,12 @@ msgstr ""
 msgid "Example sentence"
 msgstr "Phrase exemplaire"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Exemples de phrases"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr ""
@@ -2042,6 +2103,7 @@ msgid "Failed to load activity"
 msgstr "Impossible de charger l'activité"
 
 #. Error message when entries fail to load
+#: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
@@ -2251,9 +2313,14 @@ msgid "Filter..."
 msgstr "Filtrer..."
 
 #. Header in entry filter panel
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Filters"
 msgstr "Filtres"
+
+#: src/project/browse/EntriesListEmptyState.svelte
+msgid "Filters are on."
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
@@ -2337,6 +2404,7 @@ msgstr "Obtenir de l'aide"
 #. Appears under each sense/meaning; concise translation
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Gloss"
 msgstr "Glose"
@@ -2440,6 +2508,16 @@ msgstr ""
 msgid "Headword"
 msgstr "Entrée de dictionnaire"
 
+#. Sort option: by headword, from the first letter of the alphabet to the last. Use the first and last letter your readers expect
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Headword A-Z"
+msgstr ""
+
+#. Sort option: by headword, from the last letter of the alphabet to the first. Use the first and last letter your readers expect
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Headword Z-A"
+msgstr ""
+
 #: src/project/ProjectSidebar.svelte
 msgid "Help & More"
 msgstr "Aide & plus"
@@ -2532,6 +2610,11 @@ msgstr "Importer"
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "in {0}"
 msgstr "dans {0}"
+
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
+msgid "In definitions and examples"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -2944,6 +3027,7 @@ msgstr "Mot {0} manquant"
 #. Filter result label
 #. Shows "Missing: Definition" or "Missing: Example" in filtered results
 #. {0} = field name (Definition, Gloss, Example sentence, etc.)
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Missing: {0}"
 msgstr "Manquant : {0}"
@@ -3113,6 +3197,11 @@ msgstr "Plus récent en premier"
 msgid "Next"
 msgstr "Suivant"
 
+#. Icon button on an open entry: opens the entry after it in the entry list. FieldWorks Classic view; the Lite view says "Next word"
+#: src/project/browse/EntryView.svelte
+msgid "Next entry"
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
 msgstr "Prochain jalon : {0}. Encore {1}."
@@ -3121,6 +3210,11 @@ msgstr "Prochain jalon : {0}. Encore {1}."
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Next picture"
 msgstr "Image suivante"
+
+#. Icon button on an open word: opens the word after it in the word list. FieldWorks Lite view
+#: src/project/browse/EntryView.svelte
+msgid "Next word"
+msgstr ""
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
@@ -3210,6 +3304,10 @@ msgstr ""
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "No media files found"
 msgstr "Aucun fichier média trouvé"
+
+#: src/project/browse/EntriesList.svelte
+msgid "No more results"
+msgstr ""
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are no pending changes. Paired with "New data".
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3395,6 +3493,10 @@ msgstr ""
 msgid "Oldest first"
 msgstr "Le plus ancien en premier"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "On for this search, from \"more results\". Turns off when you clear the search."
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "On large projects this may take a long time. Do not close the app until it finishes."
 msgstr ""
@@ -3510,6 +3612,10 @@ msgstr ""
 msgid "Other FieldWorks Lite users"
 msgstr ""
 
+#: src/project/browse/EntriesList.svelte
+msgid "Over {0} more results"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Component"
 #. Column header
@@ -3544,6 +3650,7 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Partie du discours"
 
@@ -3637,6 +3744,7 @@ msgstr "Image introuvable"
 
 #. Sense-level field label in the entry editor for the FieldWorks Pictures field (attached images)
 #: src/lib/views/entity-config.ts
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Pictures"
 msgstr "Images"
 
@@ -3759,10 +3867,20 @@ msgstr ""
 msgid "Preview: the plugin would make {0}"
 msgstr ""
 
+#. Icon button on an open entry: opens the entry before it in the entry list. FieldWorks Classic view; the Lite view says "Previous word"
+#: src/project/browse/EntryView.svelte
+msgid "Previous entry"
+msgstr ""
+
 #. Accessible label for the arrow button that shows the previous picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Previous picture"
 msgstr "Image précédente"
+
+#. Icon button on an open word: opens the word before it in the word list. FieldWorks Lite view
+#: src/project/browse/EntryView.svelte
+msgid "Previous word"
+msgstr ""
 
 #: src/home/HomeView.svelte
 #: src/lib/about/PrivacyDialog.svelte
@@ -3822,6 +3940,7 @@ msgstr ""
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "Publication"
 
@@ -4021,6 +4140,11 @@ msgstr "Supprimer"
 msgid "Remove audio"
 msgstr "Supprimer l'audio"
 
+#. Screen reader name of a button that shows an active filter with an x. {0} = the filter, e.g. "Missing: Pictures"
+#: src/project/browse/ActiveFilters.svelte
+msgid "Remove filter: {0}"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
 msgstr ""
@@ -4146,6 +4270,10 @@ msgstr "Redémarrer"
 msgid "Restore"
 msgstr "Restaurer"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr ""
@@ -4260,6 +4388,10 @@ msgstr ""
 msgid "Search # or #"
 msgstr "Rechercher # ou #"
 
+#: src/project/browse/EntriesList.svelte
+msgid "Search definitions and examples"
+msgstr ""
+
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte
 msgid "Search Dictionaries"
@@ -4267,6 +4399,10 @@ msgstr "Rechercher dans les dictionnaires"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "Searching..."
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -4324,6 +4460,7 @@ msgstr ""
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "Domaine sémantique"
 
@@ -4381,6 +4518,11 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
+msgstr ""
+
+#. Option in the filter for incomplete entries: entries without a sense
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Senses"
 msgstr ""
 
 #. Field label for example text
@@ -4479,6 +4621,7 @@ msgid "Show {0} more..."
 msgstr "Afficher {0} plus..."
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
+#: src/project/browse/HiddenByFilter.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Show all"
 msgstr ""
@@ -5134,6 +5277,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/ExampleEditorPrimitive.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 msgid "Translation"
 msgstr "Traduction"
 
@@ -5161,6 +5305,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5329,6 +5474,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
@@ -5487,6 +5633,8 @@ msgstr ""
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
+#: src/project/browse/EntryListViewOptions.svelte
+#: src/project/browse/EntryListViewOptions.svelte
 msgid "View options"
 msgstr ""
 

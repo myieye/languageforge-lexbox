@@ -26,6 +26,10 @@ public class EntryFilterMapProvider : EntryFilterMapProvider<Entry>
         EntryFilter.NormalizeEmptyToEmptyList<Translation>;
     public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesTranslationsText =>
         (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Json.TranslationsPlainText(Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)), ws));
+    //Sql.Property reaches the raw jsonb column (like SemanticDomains) so the empty-list check compares the column (= '[]').
+    public override Expression<Func<Entry, object?>> EntrySensesPictures =>
+        e => e.Senses.Select(s => Sql.Property<List<Picture>>(s, nameof(Sense.Pictures)));
+    public override Func<string, object>? EntrySensesPicturesConverter => EntryFilter.NormalizeEmptyToEmptyList<Picture>;
     public override Expression<Func<Entry, object?>> EntrySensesPartOfSpeechId => e => e.Senses.Select(s => s.PartOfSpeechId);
     public override Expression<Func<Entry, object?>> EntrySenses => e => e.Senses;
 
