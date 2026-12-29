@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest';
-import {getReturnUrl, isApiUrl, parseReturnUrl, returnUrlQuery} from './returnUrl';
+import {getContinueUrl, getReturnUrl, isApiUrl, parseReturnUrl, returnUrlQuery} from './returnUrl';
 
 const origin = 'https://lexbox.test';
 
@@ -85,4 +85,12 @@ test.each([
   expect(returnUrl).toBe(expected);
   // the same address survives going back and forth between the login and register pages
   expect(getReturnUrl(new URL(`/login${returnUrlQuery(returnUrl)}`, origin))).toBe(expected);
+});
+
+test('getContinueUrl only offers pages that are worth returning to', () => {
+  expect(getContinueUrl('/project/x?a=1')).toBe('/project/x?a=1');
+  expect(getContinueUrl('/user-guide')).toBe('/user-guide');
+  for (const url of ['', '/', '/?a=1', '/home', '/user?emailResult=verifiedEmail', '/api/oauth/open-id-auth?client_id=x', '/%61pi/x']) {
+    expect(getContinueUrl(url)).toBeUndefined();
+  }
 });

@@ -13,11 +13,13 @@
 <script lang="ts">
   import {onNavigate} from '$app/navigation';
   import {resolve} from '$app/paths';
+  import {page} from '$app/state';
   import t from '$lib/i18n';
   import {slide} from 'svelte/transition';
   import type {LexAuthUser} from '$lib/user';
   import {EmailResult} from '.';
   import {Button} from '$lib/forms';
+  import {getContinueUrl, parseReturnUrl} from '$lib/util/returnUrl';
 
   interface Props {
     user: LexAuthUser;
@@ -25,13 +27,18 @@
 
   const { user }: Props = $props();
 
+  // the verification email passes on the page where the user registered or asked for the email
+  const continueUrl = $derived(getContinueUrl(parseReturnUrl(page.url.searchParams.get('returnTo'), page.url.origin)));
+
   let sendingVerificationEmail = $state(false);
   let sentVerificationEmail = $state(false);
 
   async function sendVerificationEmail(): Promise<void> {
     sendingVerificationEmail = true;
     try {
-      const result = await fetch('/api/user/sendVerificationEmail', { method: 'POST' });
+      const returnTo = getContinueUrl(page.url.pathname + page.url.search);
+      const query = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
+      const result = await fetch(`/api/user/sendVerificationEmail${query}`, { method: 'POST' });
       if (!result.ok) throw Error(`Failed to send verification email. ${result.status}: ${result.statusText}.`);
       sentVerificationEmail = true;
     } finally {
@@ -64,7 +71,12 @@
       <span>{$t('account_settings.verify_email.change_success')}</span>
     {/if}
     <span class="i-mdi-check-circle-outline"></span>
-    <a class="btn" href={resolve('/')}>{$t('account_settings.verify_email.go_to_projects')}</a>
+    {#if continueUrl}
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a class="btn btn-primary" href={continueUrl}>{$t('account_settings.verify_email.continue')}</a>
+    {:else}
+      <a class="btn" href={resolve('/')}>{$t('account_settings.verify_email.go_to_projects')}</a>
+    {/if}
   </div>
 {:else if !user?.emailVerified}
   {#if sentVerificationEmail}

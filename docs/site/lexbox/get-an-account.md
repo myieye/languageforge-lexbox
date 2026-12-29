@@ -18,7 +18,8 @@ return there after registering.
 
 Unless you registered with Google, Lexbox then sends you a verification email. Its link
 works for 3 days. Until your address is verified you can't join or request a project. Use
-**Resend verification email** on the banner if it never arrived.
+**Resend verification email** on the banner if it never arrived. If you registered on your
+way to a page, such as a project, the link in the email offers **Continue** to that page.
 
 If you used Language Depot in the past, your account still works: log in with your email
 address or your old Send/Receive login.

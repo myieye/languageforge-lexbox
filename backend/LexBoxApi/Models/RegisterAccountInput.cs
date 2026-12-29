@@ -8,4 +8,6 @@ public record RegisterAccountInput([Required(AllowEmptyStrings = false)] string 
     [Required(AllowEmptyStrings = false)] string PasswordHash,
     int? PasswordStrength,
     string TurnstileToken,
-    bool OptedOutOfAnalytics = false);
+    bool OptedOutOfAnalytics = false,
+    // the page to offer after the email address is verified
+    string? ReturnTo = null);

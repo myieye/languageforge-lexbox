@@ -71,7 +71,8 @@ public class EmailService(
     /// If the user is trying to change their address, this is the new email address.
     /// If null, the verification email will be sent to the current email address of the user.
     /// </param>
-    public async Task SendVerifyAddressEmail(User user, string? newEmail = null)
+    /// <param name="returnTo">A page of the website that the user can continue to after verifying. Anything else is ignored.</param>
+    public async Task SendVerifyAddressEmail(User user, string? newEmail = null, string? returnTo = null)
     {
         var (jwt, lifetime) = lexAuthService.GenerateEmailJwt(new LexAuthUser(user)
             {
@@ -82,11 +83,10 @@ public class EmailService(
         var email = StartUserEmail(user, newEmail) ?? throw new ArgumentNullException("emailAddress");
         var httpContext = httpContextAccessor.HttpContext;
         ArgumentNullException.ThrowIfNull(httpContext);
-        var queryParam = string.IsNullOrEmpty(newEmail) ? "verifiedEmail" : "changedEmail";
         var verifyLink = _linkGenerator.GetUriByAction(httpContext,
             "VerifyEmail",
             "Login",
-            new { jwt, returnTo = $"/user?emailResult={queryParam}", email = newEmail ?? user.Email, });
+            new { jwt, returnTo = VerifiedEmailPage.Url(changedEmail: !string.IsNullOrEmpty(newEmail), returnTo), email = newEmail ?? user.Email, });
         ArgumentException.ThrowIfNullOrEmpty(verifyLink);
         await RenderEmail(email, new VerifyAddressEmail(user.Name, verifyLink, !string.IsNullOrEmpty(newEmail), lifetime), user.LocalizationCode);
         await SendEmailWithRetriesAsync(email);

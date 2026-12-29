@@ -7,7 +7,7 @@
   import {page} from '$app/state';
   import {register} from '$lib/user';
   import RegisterWithGoogleButton from '$lib/components/RegisterWithGoogleButton.svelte';
-  import {getReturnUrl} from '$lib/util/returnUrl';
+  import {getContinueUrl, getReturnUrl} from '$lib/util/returnUrl';
 
   const returnUrl = $derived(getReturnUrl(page.url));
 
@@ -25,5 +25,5 @@
     <RegisterWithGoogleButton href={`/api/login/google?redirectTo=${encodeURIComponent(returnUrl)}`}/>
   </div>
   <div class="divider lowercase">{$t('common.or')}</div>
-  <CreateUser handleSubmit={register} onSubmitted={onSubmit} showAnalyticsOptOut />
+  <CreateUser handleSubmit={(...args) => register(...args, getContinueUrl(returnUrl))} onSubmitted={onSubmit} showAnalyticsOptOut />
 </TitlePage>

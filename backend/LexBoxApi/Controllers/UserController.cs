@@ -83,7 +83,7 @@ public class UserController : ControllerBase
         await HttpContext.SignInAsync(user.GetPrincipal("Registration"),
             new AuthenticationProperties { IsPersistent = true });
 
-        if (!userEntity.EmailVerified) await _emailService.SendVerifyAddressEmail(userEntity);
+        if (!userEntity.EmailVerified) await _emailService.SendVerifyAddressEmail(userEntity, returnTo: accountInput.ReturnTo);
         return Ok(user);
     }
 
@@ -227,12 +227,12 @@ public class UserController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesDefaultResponseType]
-    public async Task<ActionResult> SendVerificationEmail()
+    public async Task<ActionResult> SendVerificationEmail(string? returnTo = null)
     {
         var lexUser = _loggedInContext.User;
         var user = await _lexBoxDbContext.Users.FindAsync(lexUser.Id);
         if (user?.CanLogin() is not true) return NotFound();
-        await _emailService.SendVerifyAddressEmail(user);
+        await _emailService.SendVerifyAddressEmail(user, returnTo: returnTo);
         return Ok();
     }
 
