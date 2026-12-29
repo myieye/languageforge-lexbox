@@ -54,6 +54,10 @@ public class ProjectLinkServiceTests : IAsyncLifetime
 
     private Task<ManagedProjectLink> CreateLink(CreateProjectLinkInput? input = null, Guid? by = null)
         => Request(s => s.CreateLink(_projectId, by ?? _manager, input ?? new()));
+    private async Task<ManagedProjectLink> Turn(ProjectLinkService service, bool on, Guid? by = null, Guid? linkId = null) => await service.TurnLink(_projectId,
+        by ?? _manager,
+        linkId ?? await _db.ProjectLinks.Where(l => l.ProjectId == _projectId && l.ReplacedAt == null).Select(l => l.Id).SingleAsync(),
+        on);
     private Task<ProjectLinkAnswer> Join(ManagedProjectLink link, Guid user) => Request(s => s.Join(link.Key, user));
     private Task<ProjectLinkView> Open(ManagedProjectLink link, Guid? user) => Request(s => s.OpenLink(link.Key, user));
     private Task<bool> Remove(Guid user) => Request(async s =>
@@ -182,10 +186,10 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         var link = await CreateLink();
         var user = await AddUser();
 
-        (await Request(s => s.TurnLink(_projectId, _manager, false))).TurnedOff.Should().BeTrue();
+        (await Request(s => Turn(s, false, _manager))).TurnedOff.Should().BeTrue();
         (await Join(link, user)).Should().Be(TurnedOff);
         (await Open(link, user)).Should().Be(new ProjectLinkView(TurnedOff), "the project isn't named");
-        (await Request(s => s.TurnLink(_projectId, _manager, true))).TurnedOff.Should().BeFalse();
+        (await Request(s => Turn(s, true, _manager))).TurnedOff.Should().BeFalse();
 
         (await Join(link, user)).Should().Be(Joined);
     }
@@ -197,10 +201,21 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         var newLink = await CreateLink();
         var user = await AddUser();
 
-        await Request(s => s.TurnLink(_projectId, _manager, true));
+        await Request(s => Turn(s, true, _manager));
 
         (await Join(oldLink, user)).Should().Be(LinkNotFound);
         (await Join(newLink, user)).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task AManagerWhoStillSeesTheOldLinkDoesNotTurnTheNewOneOff()
+    {
+        var oldLink = await CreateLink();
+        var newLink = await CreateLink();
+
+        await FluentActions.Awaiting(() => Request(s => Turn(s, false, linkId: oldLink.Id))).Should().ThrowAsync<NotFoundException>();
+
+        (await Join(newLink, await AddUser())).Should().Be(Joined);
     }
 
     [Fact]
@@ -271,7 +286,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
 
         await FluentActions.Awaiting(() => Request(s => s.GetLink(_projectId, member))).Should().ThrowAsync<UnauthorizedAccessException>();
         await FluentActions.Awaiting(() => CreateLink(by: member)).Should().ThrowAsync<UnauthorizedAccessException>();
-        await FluentActions.Awaiting(() => Request(s => s.TurnLink(_projectId, member, false))).Should().ThrowAsync<UnauthorizedAccessException>();
+        await FluentActions.Awaiting(() => Request(s => Turn(s, false, member))).Should().ThrowAsync<UnauthorizedAccessException>();
         await FluentActions.Awaiting(() => GetWaiting(member)).Should().ThrowAsync<UnauthorizedAccessException>();
         await FluentActions.Awaiting(() => Approve(member, by: member)).Should().ThrowAsync<UnauthorizedAccessException>();
         await FluentActions.Awaiting(() => Decline(member, by: member)).Should().ThrowAsync<UnauthorizedAccessException>();
@@ -429,6 +444,20 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SomeoneWhoWasApprovedKeepsTheirPlaceWhenTheyLeave()
+    {
+        var link = await CreateLink(new() { RequiresApproval = true, MaxPeople = 1 });
+        var user = await AddUser();
+        await Join(link, user);
+        (await Approve(user)).Should().Be(Joined);
+        await _db.ProjectUsers.Where(pu => pu.UserId == user).ExecuteDeleteAsync();
+
+        (await Join(link, await AddUser())).Should().Be(Full);
+        (await Open(link, user)).RequiresApproval.Should().BeFalse();
+        (await Join(link, user)).Should().Be(Joined);
+    }
+
+    [Fact]
     public async Task SomeoneWhoIsDeclinedCanOnlyAskAgainWithANewLink()
     {
         var link = await CreateLink(new() { RequiresApproval = true });
@@ -455,9 +484,9 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         async Task Change(Guid id, Action<UpdateSettersBuilder<User>> set) => await _db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(set);
 
         (await Approve(await AddUser())).Should().Be(CanJoin, "they never asked");
-        await Request(s => s.TurnLink(_projectId, _manager, false));
+        await Request(s => Turn(s, false, _manager));
         (await Approve(users[0])).Should().Be(TurnedOff);
-        await Request(s => s.TurnLink(_projectId, _manager, true));
+        await Request(s => Turn(s, true, _manager));
 
         await Change(users[0], u => u.SetProperty(x => x.EmailVerified, false));
         (await Approve(users[0])).Should().Be(EmailNotVerified);
@@ -505,6 +534,9 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         (await Request(s => s.GetLink(_projectId, _manager)))!.Waiting.Should().Be(0);
         (await Approve(user)).Should().Be(AlreadyMember);
         (await RoleOf(user)).Should().Be(ProjectRole.Editor);
+
+        await _db.ProjectUsers.Where(pu => pu.UserId == user).ExecuteDeleteAsync(); // they leave
+        (await GetWaiting()).Should().BeEmpty();
     }
 
     [Fact]
@@ -617,7 +649,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         await db.ProjectLinks.SingleAsync(l => l.Id == link.Id);
         await db.ProjectUsers.SingleAsync(pu => pu.UserId == _manager);
 
-        await Request(s => s.TurnLink(_projectId, _manager, false));
+        await Request(s => Turn(s, false, _manager));
 
         (await ServiceWith(db).Join(link.Key, await AddUser())).Should().Be(TurnedOff);
     }
@@ -661,7 +693,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
 
         var joining = users.Select(u => Task.Run(() => Join(link, u))).ToArray();
         await Task.WhenAny(joining);
-        await Request(s => s.TurnLink(_projectId, _manager, false));
+        await Request(s => Turn(s, false, _manager));
         var joinedBefore = await _db.ProjectUsers.CountAsync(pu => pu.ProjectId == _projectId && pu.UserId != _manager);
         var answers = await Task.WhenAll(joining);
 

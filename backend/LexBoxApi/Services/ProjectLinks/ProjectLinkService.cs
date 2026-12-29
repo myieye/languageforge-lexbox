@@ -66,14 +66,16 @@ public class ProjectLinkService(
         return (await FindManagedLink(projectId))!;
     }
 
-    public async Task<ManagedProjectLink> TurnLink(Guid projectId, Guid managerId, bool on)
+    public async Task<ManagedProjectLink> TurnLink(Guid projectId, Guid managerId, Guid linkId, bool on)
     {
         AssertEnabled();
         await using var transaction = await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
         await AssertCanManage(projectId, managerId);
         var now = DateTimeOffset.UtcNow;
-        await dbContext.ProjectLinks.Where(l => l.ProjectId == projectId && l.ReplacedAt == null)
+        // another manager may have made a new link in the meantime, which this one knows nothing about
+        var turned = await dbContext.ProjectLinks.Where(l => l.Id == linkId && l.ProjectId == projectId && l.ReplacedAt == null)
             .ExecuteUpdateAsync(l => l.SetProperty(x => x.TurnedOffAt, on ? null : now).SetProperty(x => x.UpdatedDate, now));
+        if (turned == 0) throw NotFoundException.ForType<ProjectLink>();
         await transaction.CommitAsync();
         return await FindManagedLink(projectId) ?? throw NotFoundException.ForType<ProjectLink>();
     }
@@ -149,7 +151,7 @@ public class ProjectLinkService(
         var answer = await Check(link, userId);
         if (answer != ProjectLinkAnswer.CanJoin) return answer;
 
-        if (link.RequiresApproval)
+        if (await NeedsApproval(link, userId))
         {
             await SaveUse(linkId, userId, ProjectLinkUseStatus.Waiting);
             await transaction.CommitAsync();
@@ -157,6 +159,15 @@ public class ProjectLinkService(
         }
 
         return await AddMember(link, userId, transaction);
+    }
+
+    /// <summary>
+    /// Someone who was approved and left by themselves can come back.
+    /// </summary>
+    private async Task<bool> NeedsApproval(ProjectLink link, Guid? userId)
+    {
+        return link.RequiresApproval && !await dbContext.ProjectLinkUses.AnyAsync(u =>
+            u.LinkId == link.Id && u.UserId == userId && u.Status == ProjectLinkUseStatus.Joined);
     }
 
     /// <summary>
@@ -253,11 +264,15 @@ public class ProjectLinkService(
     }
 
     /// <summary>
-    /// Call this when a manager adds people, so that they count as ordinary members again.
+    /// Call this when a manager adds people, so that they count as ordinary members again and no longer wait.
     /// </summary>
     public static async Task ForgetRemoval(LexBoxDbContext dbContext, Guid projectId, params Guid[] userIds)
     {
         await dbContext.RemovedProjectMembers.Where(r => r.ProjectId == projectId && userIds.Contains(r.UserId))
+            .ExecuteDeleteAsync();
+        await dbContext.ProjectLinkUses
+            .Where(u => u.Status == ProjectLinkUseStatus.Waiting && userIds.Contains(u.UserId)
+                && dbContext.ProjectLinks.Any(l => l.Id == u.LinkId && l.ProjectId == projectId))
             .ExecuteDeleteAsync();
     }
 
@@ -315,7 +330,7 @@ public class ProjectLinkService(
         if (answer == ProjectLinkAnswer.LoginRequired && project.IsConfidential != false) return new(answer);
 
         var invitedBy = await dbContext.Users.Where(u => u.Id == link.CreatedById).Select(u => u.Name).SingleOrDefaultAsync();
-        return new(answer, link.Id, link.ProjectId, project.Name, project.Code, invitedBy, link.Role, link.RequiresApproval);
+        return new(answer, link.Id, link.ProjectId, project.Name, project.Code, invitedBy, link.Role, await NeedsApproval(link, userId));
     }
 
     private async Task<ProjectLink?> FindLink(Guid linkId)
