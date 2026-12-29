@@ -104,7 +104,9 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
 
     test('texts are saved, and a cleared field stays until one leaves the word', async ({page}) => {
       const projectPage = await openAmbuk(page);
-      await field(page, ids.region).getByRole('textbox').first().fill('In the hills');
+      const region = field(page, ids.region).getByRole('textbox').first();
+      await clear(region); // fill() alone can add to the text on a phone, where focus moves the cursor to the end
+      await region.fill('In the hills');
       await page.keyboard.press('Tab');
       await expect.poll(() => savedRegion(page)).toEqual({en: 'In the hills', pt: 'Ao longo do rio'});
 
