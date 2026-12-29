@@ -27,6 +27,13 @@ export interface MergeConflict {
   keep: Keep;
 }
 
+/** The text itself is kept, but the other word had it without this formatting, or with another */
+export interface LostFormatting extends Pick<MergeConflict, 'field' | 'senseId'> {
+  key: string;
+  wsId: string;
+  text: string;
+}
+
 export type MergeProblem = 'morphType' | 'loop';
 
 export interface MergeCounts {
@@ -49,6 +56,7 @@ export interface MergePlan {
   conflicts: MergeConflict[];
   /** Conflicts in which one of the values is lost */
   dropped: MergeConflict[];
+  lostFormatting: LostFormatting[];
   /** For each remaining meaning, the ids that are combined into it, itself first */
   groups: Map<string, string[]>;
   /** Links between the two words, which can't stay */
@@ -135,9 +143,25 @@ function hasFormatting(text: string | ReadonlyDeep<IRichString>): boolean {
   return typeof text !== 'string' && text.spans.some(span => span.ws !== text.spans[0].ws || Object.entries(span).some(([key, value]) => key !== 'text' && key !== 'ws' && value != null));
 }
 
+/** Each part that isn't plain, with its formatting in a form that can be compared */
+function formattedParts(text: string | ReadonlyDeep<IRichString> | undefined): {text: string, formatting: string}[] {
+  if (!text || typeof text === 'string') return [];
+  return richParts(text).filter(hasFormatting).map(part => {
+    const spans: [text: string, style: string][] = [];
+    for (const {text, ...style} of part.spans) {
+      const formatted = JSON.stringify(Object.entries(style).filter(([, value]) => value != null).sort(([a], [b]) => a < b ? -1 : 1));
+      const last = spans.at(-1);
+      if (last?.[1] === formatted) last[0] += text;
+      else spans.push([text, formatted]);
+    }
+    return {text: exact(plain(part)), formatting: JSON.stringify(spans).toLocaleLowerCase()};
+  });
+}
+
 /** Folds the source's values into a copy of the target and notes where a choice was needed. */
 class Merger {
   readonly conflicts: MergeConflict[] = [];
+  readonly lostFormatting: LostFormatting[] = [];
   constructor(private choices: MergeChoices) {}
 
   hasChoice(key: string): boolean {
@@ -153,6 +177,24 @@ class Merger {
   }
 
   text<T extends string | IRichString>(
+    into: Record<string, T>, from: ReadonlyDeep<Record<string, T>> | undefined,
+    where: Pick<MergeConflict, 'field' | 'senseId'> & {prefix: string; joinable: boolean},
+  ): void {
+    const before = {...into};
+    this.#mergeText(into, from, where);
+    const {prefix, field, senseId} = where;
+    for (const [wsId, value] of Object.entries(from ?? {}) as [string, T][]) {
+      const key = `${prefix}|${wsId}`;
+      const keep = this.conflicts.find(conflict => conflict.key === key)?.keep;
+      const kept = formattedParts(into[wsId]).map(part => part.formatting);
+      // A whole text that goes is a conflict already
+      const parts = [...keep === 'source' ? [] : formattedParts(before[wsId]), ...keep === 'target' ? [] : formattedParts(value)];
+      const lost = parts.filter(part => !kept.includes(part.formatting)).map(part => part.text);
+      if (lost.length) this.lostFormatting.push({key, field, senseId, wsId, text: [...new Set(lost)].join(JOINER)});
+    }
+  }
+
+  #mergeText<T extends string | IRichString>(
     into: Record<string, T>, from: ReadonlyDeep<Record<string, T>> | undefined,
     where: Pick<MergeConflict, 'field' | 'senseId'> & {prefix: string; joinable: boolean},
   ): void {
@@ -292,6 +334,7 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
     result,
     conflicts: merger.conflicts,
     dropped: merger.conflicts.filter(({keep, target: own, source: other}) => (keep === 'target' && other) || (keep === 'source' && own)),
+    lostFormatting: merger.lostFormatting,
     groups: remaining,
     linksBetween,
     added,

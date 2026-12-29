@@ -124,6 +124,16 @@ test('lists what is lost, and swaps the two', async ({page}) => {
   expect((await getEntry(page, GOES))!.senses).toHaveLength(3);
 });
 
+test('lists formatting that is lost although the text is kept', async ({page}) => {
+  const [stays, goes] = words();
+  const note = (format: object) => ({note: {en: {spans: [{ws: 'en', text: 'Check the tone.', ...format}]}}});
+  await start(page, [{...stays, ...note({bold: 'On'})}, {...goes, ...note({italic: 'On'})}] as IEntry[]);
+  await openMerge(page);
+
+  await expect(summary(page)).toHaveText("1 thing won't be kept");
+  await expect(page.getByTestId('merge-lost')).toContainText('The formatting of "Check the tone."');
+});
+
 function link(complexFormEntryId: string, componentEntryId: string) {
   return {id: 'link', complexFormEntryId, componentEntryId};
 }
@@ -242,6 +252,43 @@ test.describe('when something changes meanwhile', () => {
     await expect.poll(async () => (await getEntry(page, STAYS))?.note.en.spans.map(s => s.text).join('')).toBe('Tone is checked.; Ask again.');
   });
 
+  test('a change from somewhere else is said next to the button, however far down the page is', async ({page}) => {
+    await page.setViewportSize({width: 360, height: 640});
+    await start(page);
+    await openMerge(page);
+    await page.getByRole('heading', {name: 'Meaning 3'}).scrollIntoViewIfNeeded();
+    await page.evaluate(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entry = (await api.getEntry(id))!;
+      await api.updateEntry(entry, {...entry, note: {en: {spans: [{ws: 'en', text: 'Tone is checked.'}]}}});
+    }, STAYS);
+    await expect(page.getByTestId('merge-changed')).toBeInViewport({ratio: 1});
+    await expect(mergeButton(page)).toBeInViewport({ratio: 1});
+  });
+
+  test('a slow merge does not take the user away from where they went meanwhile', async ({page}) => {
+    await start(page);
+    await openMerge(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const merge = api.mergeEntries.bind(api);
+      api.mergeEntries = async (...args) => {
+        await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
+        return merge(...args);
+      };
+    });
+    await mergeButton(page).click();
+    await page.goBack();
+    await openEntry(page, AFFIX);
+    const url = page.url();
+    await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+
+    await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeVisible();
+    expect(page.url()).toBe(url);
+    await page.getByRole('button', {name: 'Undo', exact: true}).click();
+    await expect.poll(async () => !!await getEntry(page, GOES)).toBe(true);
+  });
+
   test('a word that is gone stops the merge', async ({page}) => {
     await start(page);
     await openMerge(page);
@@ -330,6 +377,35 @@ test.describe('when something changes meanwhile', () => {
     await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
     expect((await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
     expect(await page.evaluate(() => (window as unknown as {saves: number}).saves)).toBe(1);
+  });
+
+  test('typed text that "Undo merge" could not save is tried again, and the word is not called deleted', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"]').first();
+    await note.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+      const update = api.updateEntry.bind(api);
+      api.updateEntry = async () => {
+        api.updateEntry = update;
+        // Long after the page heard that the word is back
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        throw new Error('Test: saving failed');
+      };
+    }, [STAYS, GOES]);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect(alert).toBeHidden({timeout: 10_000});
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+    await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
+    await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
   });
 
   test('after "Undo merge" nothing can be typed until then either after leaving the word and coming back', async ({page}) => {

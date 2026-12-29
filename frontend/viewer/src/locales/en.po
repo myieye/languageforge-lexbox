@@ -5599,6 +5599,10 @@ msgstr "The entry you select becomes a variant of {0}."
 msgid "The entry's main form, for entries that have none yet"
 msgstr "The entry's main form, for entries that have none yet"
 
+#: src/lib/merge/MergeResult.svelte
+msgid "The formatting of \"{0}\", such as bold or color"
+msgstr "The formatting of \"{0}\", such as bold or color"
+
 #. Merge page (two dictionary words become one). In the list "Won't be kept". {0} and {1} = the two words
 #: src/lib/merge/MergeResult.svelte
 msgid "The link between {0} and {1}"

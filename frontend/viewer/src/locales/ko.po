@@ -5604,6 +5604,10 @@ msgstr ""
 msgid "The entry's main form, for entries that have none yet"
 msgstr ""
 
+#: src/lib/merge/MergeResult.svelte
+msgid "The formatting of \"{0}\", such as bold or color"
+msgstr ""
+
 #. Merge page (two dictionary words become one). In the list "Won't be kept". {0} and {1} = the two words
 #: src/lib/merge/MergeResult.svelte
 msgid "The link between {0} and {1}"

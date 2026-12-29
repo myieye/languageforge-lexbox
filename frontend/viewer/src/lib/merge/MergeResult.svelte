@@ -206,7 +206,7 @@
     </Collapsible.Root>
   {/if}
 
-  {#if plan.dropped.length || plan.linksBetween}
+  {#if plan.dropped.length || plan.lostFormatting.length || plan.linksBetween}
     <section aria-labelledby="merge-lost">
       <h2 id="merge-lost" tabindex="-1" class="mb-2 rounded text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{$t`Won't be kept`}</h2>
       <ul class="divide-y rounded-lg border text-sm" data-testid="merge-lost">
@@ -217,6 +217,12 @@
               <span class="line-through decoration-destructive" lang={conflict.wsId} data-ws={conflict.wsId}>{labels.lost(conflict)}</span>
             </span>
             <Button variant="ghost" size="sm" onclick={() => showChoice(conflict.key)} aria-label={$t`Change ${labels.field(conflict)}`}>{$t`Change`}</Button>
+          </li>
+        {/each}
+        {#each plan.lostFormatting as {key, field, wsId, text} (key)}
+          <li class="px-3 py-2 wrap-anywhere" data-testid="merge-lost-formatting">
+            <span class="text-muted-foreground">{[labels.field({field}), labels.writingSystem(wsId)].join(' · ')}</span>
+            {$t`The formatting of "${text}", such as bold or color`}
           </li>
         {/each}
         {#if plan.linksBetween}

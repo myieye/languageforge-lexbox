@@ -311,6 +311,38 @@ describe('formatting', () => {
     const both = note({ws: 'en', text: 'check; Check'});
     expect(planMerge(entry('a', short), entry('b', both)).result.note.en).toEqual(both.note.en);
   });
+
+  const lost = (a: object, b: object, choices = {}) =>
+    planMerge(entry('a', a), entry('b', b), {choices}).lostFormatting.map(({field, wsId, text}) => ({field, wsId, text}));
+  const italic = (text: string) => ({ws: 'en', text, italic: RichTextToggle.On});
+  const plain = (text: string) => ({ws: 'en', text});
+
+  it.each([
+    ['the same text is formatted in another way', note(bold('check')), note(italic('check')), ['check']],
+    ['only a part of the same text is', note(bold('check'), plain(' tone')), note(plain('check '), italic('tone')), ['check tone']],
+    ['the longer text has formatting too', note(bold('ask'), plain('; check')), note(italic('check')), ['check']],
+    ['the longer one is the other text', note(italic('check')), note(bold('ask'), plain('; check')), ['check']],
+    ['two texts are joined that share a part', note(plain('old; tone')), note(bold('old'), plain('; ask')), ['old']],
+    ['a part that differs in case is left out', note(bold('check')), note(plain('check; Check')), ['check']],
+  ])('is listed as lost when %s', (_, a, b, texts) => {
+    expect(lost(a, b)).toEqual(texts.map(text => ({field: 'note', wsId: 'en', text})));
+  });
+
+  it('is not listed when nothing of it is lost, or the whole text is', () => {
+    expect(lost(note(bold('check')), note(bold('check')))).toEqual([]);
+    expect(lost(note(bold('che'), bold('ck')), note(bold('check')))).toEqual([]);
+    expect(lost(note(plain('check')), note(bold('check')))).toEqual([]);
+    expect(lost(note(bold('check')), note({...plain('check'), fontFamily: undefined}))).toEqual([]);
+    expect(lost(note(plain('old')), note(bold('new')))).toEqual([]);
+    expect(lost(note(plain('old')), note(bold('new')), {'entry|note|en': 'target'})).toEqual([]);
+    expect(lost(note(bold('old')), note(plain('new')), {'entry|note|en': 'source'})).toEqual([]);
+  });
+
+  it('is listed for combined meanings too', () => {
+    const [a, b] = [bold('check'), italic('check')].map((span, i) => entry('ab'[i], {senses: [sense(`s${i}`, 'x', {definition: {en: {spans: [span]}}})]}));
+    expect(planMerge(a, b, {groups: [['s0', 's1']]}).lostFormatting).toMatchObject([{field: 'definition', senseId: 's0', text: 'check'}]);
+    expect(planMerge(a, b).lostFormatting).toEqual([]);
+  });
 });
 
 describe('what is sent', () => {
