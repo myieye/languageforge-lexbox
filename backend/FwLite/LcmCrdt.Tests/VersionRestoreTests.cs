@@ -719,6 +719,26 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheMergeItself_CanHaveItsTextsTakenBack_AndCanStillBeUndone()
+    {
+        var target = await CreateFullEntry("target");
+        var source = await CreateFullEntry("source");
+        var result = target.Copy();
+        result.Note = Rich("target; source");
+        await Api.MergeEntries(source, target, result);
+
+        await Undo((await Commits(target.Id))[^1], target.Id);
+
+        var kept = await Get(target.Id);
+        kept.Note["en"].GetPlainText().Should().Be("target");
+        kept.Senses.Should().HaveCount(2, "the meanings are not the word's own fields");
+
+        await Api.UndoMergeEntries(source.Id);
+        (await Get(source.Id)).Should().BeEquivalentTo(source);
+        (await Get(target.Id)).Should().BeEquivalentTo(target);
+    }
+
+    [Fact]
     public async Task AMergedWordOrMeaning_OffersNothing()
     {
         var (source, target) = (await CreateFullEntry("source"), await CreateFullEntry("target"));

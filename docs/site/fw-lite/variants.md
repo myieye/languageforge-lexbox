@@ -13,7 +13,8 @@ A variant has a **Variant** badge next to it in the list. When you open it, the 
 title says which word it is a variant of, such as "Variant of colour (Spelling Variant)". Select that
 word to open it. A variant often has no meanings of its own,
 because they are on the main word. So a word with the badge is not a mistake or a duplicate,
-even if it looks empty.
+even if it looks empty. If you sort the list by gloss, a variant without a gloss is at the end of the
+list, and its row says which word it is a variant of.
 
 The badge and the line show even if your view hides the variant fields.
 

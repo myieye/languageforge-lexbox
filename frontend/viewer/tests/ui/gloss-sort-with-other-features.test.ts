@@ -120,7 +120,7 @@ test('unread comments list every meaning of the word, which stay while they are 
   await expect(rows()).toHaveCount(2);
 });
 
-test('a filter goes by the meaning, and says how many meanings it hides', async ({page}) => {
+test('a filter goes by the meaning, says how many it hides, and clearing it keeps the row selected', async ({page}) => {
   const both = word(MAIN, 'nyumbax', [{en: '_a house'}, {en: '_b home'}]);
   both.senses[0].semanticDomains = [{id: 'd', code: '9.9', name: {en: 'Test'}, abbreviation: {}, predefined: false}] as unknown as ISense['semanticDomains'];
   await openInGlossOrder(page, [both]);
@@ -135,6 +135,7 @@ test('a filter goes by the meaning, and says how many meanings it hides', async 
   await projectPage.entriesList.filterByText('nyumbax');
   await expect(row('_b home', 'nyumbax')).toHaveCount(1);
   await expect(row('_a house', 'nyumbax')).toHaveCount(0);
+  await expect(page.getByText('1 hidden by filters.', {exact: true})).toBeVisible();
   await row('_b home', 'nyumbax').click();
   await expect(page.getByTestId('place-in-list')).toHaveText('1 of 1');
   await page.getByRole('button', {name: 'Clear filters'}).first().click();
