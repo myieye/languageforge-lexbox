@@ -525,6 +525,21 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Undo_KeepsTheNewerTextOfAPartThatIsBackAlready()
+    {
+        var entry = await CreateFullEntry("old");
+        var (sense, example) = (entry.Senses[0].Id, entry.Senses[0].ExampleSentences[0].Id);
+        await Edit(entry.Id, e => { e.Senses[0].Pictures.Clear(); e.Senses[0].ExampleSentences[0].Translations.Clear(); });
+        var (senseChange, exampleChange) = ((await Commits(sense))[^1], (await Commits(example))[^1]);
+        await Undo(senseChange, sense);
+        await Undo(exampleChange, example);
+        await Edit(entry.Id, e => (e.Senses[0].Pictures[0].Caption, e.Senses[0].ExampleSentences[0].Translations[0].Text) = (Rich("newer"), Rich("newer")));
+
+        (await GetUndo(senseChange, sense)).Should().BeNull();
+        (await GetUndo(exampleChange, example)).Should().BeNull();
+    }
+
+    [Fact]
     public async Task Undo_OfARestore()
     {
         var (id, commits) = await EntryWithFourVersions();
