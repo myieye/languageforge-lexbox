@@ -18,8 +18,8 @@ public class RandomHistoryTests(ITestOutputHelper output)
     private readonly Dictionary<Guid, Guid> _unmarks = [];
     private int _reviewed, _stale;
 
-    //158 and 1036 found faults
-    [Theory, InlineData(1), InlineData(3), InlineData(158), InlineData(1036)]
+    //158, 1036 and 5119 found faults
+    [Theory, InlineData(1), InlineData(3), InlineData(158), InlineData(1036), InlineData(5119)]
     public Task AReviewedWordLooksAsItWasSeen(int seed) => Run(seed);
 
     private async Task Run(int seed)
