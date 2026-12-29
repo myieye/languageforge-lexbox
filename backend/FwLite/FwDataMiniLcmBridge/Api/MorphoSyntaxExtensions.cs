@@ -25,8 +25,7 @@ public static class MorphoSyntaxExtensions
         if (msa.GetPartOfSpeech() == pos) return;
 
         var entry = sense.Entry;
-        foreach (var user in msa.ReferringObjects.OfType<ILexSense>().ToArray())
-            UseMsaOfOwnEntry(user);
+        KeepMsaWithinItsEntry(msa);
         msa = sense.MorphoSyntaxAnalysisRA;
 
         if (entry.AllSenses.Any(other => other != sense && other.MorphoSyntaxAnalysisRA == msa))
@@ -46,19 +45,24 @@ public static class MorphoSyntaxExtensions
     /// When a subsense moves to another entry, liblcm leaves its MSA in the old one.
     /// liblcm doesn't expect that: it deletes an MSA as soon as no sense of the owning entry uses it.
     /// </summary>
-    private static void UseMsaOfOwnEntry(ILexSense sense)
+    private static void KeepMsaWithinItsEntry(IMoMorphSynAnalysis msa)
     {
-        var msa = sense.MorphoSyntaxAnalysisRA;
-        if (msa.Owner == sense.Entry) return;
-        if (msa.CanDelete)
+        var usersElsewhere = msa.ReferringObjects.OfType<ILexSense>().Where(sense => sense.Entry != msa.Owner);
+        foreach (var users in usersElsewhere.GroupBy(sense => sense.Entry).ToArray())
         {
-            // Nothing in the old entry needs it. Setting a copy would make liblcm delete it
-            // through the wrong entry, which leaves a deleted object in the old one.
-            sense.Entry.MorphoSyntaxAnalysesOC.Add(msa);
-        }
-        else
-        {
-            sense.MorphoSyntaxAnalysisRA = CopyMsa(msa, sense.Entry);
+            // not CanDelete: whether liblcm counts senses of other entries there depends on its version
+            var isNeededByItsEntry = msa.ReferringObjects
+                .Any(user => user is ILexSense sense ? sense.Entry == msa.Owner : user is not IWfiMorphBundle);
+            if (isNeededByItsEntry)
+            {
+                var copy = CopyMsa(msa, users.Key);
+                foreach (var user in users) user.MorphoSyntaxAnalysisRA = copy;
+            }
+            else
+            {
+                // Setting a copy would make liblcm delete it, and the links from texts that name only the MSA with it
+                users.Key.MorphoSyntaxAnalysesOC.Add(msa);
+            }
         }
     }
 
