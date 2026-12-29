@@ -7,6 +7,7 @@ export type ProjectLinkAnswer =
   | 'JOINED'
   | 'ALREADY_MEMBER'
   | 'WAITING'
+  | 'DECLINED'
   | 'EMAIL_NOT_VERIFIED'
   | 'TURNED_OFF'
   | 'EXPIRED'
@@ -34,6 +35,14 @@ export type ManagedProjectLink = {
   requiresApproval: boolean;
   turnedOff: boolean;
   makerIsNoManager: boolean;
+};
+
+/** Someone who waits for a manager's approval. */
+export type WaitingPerson = {
+  userId: string;
+  name: string;
+  /** Their verified email address or their username. */
+  login?: string | null;
 };
 
 export type CreateProjectLinkInput = {
@@ -86,6 +95,24 @@ export async function createProjectLink(projectId: string, input: CreateProjectL
 
 export async function turnProjectLink(projectId: string, on: boolean): Promise<ManagedProjectLink> {
   return await managedLink(request('PUT', `project/${projectId}/on`, {on}));
+}
+
+export async function getWaitingPeople(projectId: string): Promise<WaitingPerson[]> {
+  const response = await request('GET', `project/${projectId}/waiting`);
+  if (!response.ok) throw new Error(`Failed to load who is waiting: ${response.status}`);
+  return await response.json() as WaitingPerson[];
+}
+
+/** Lets someone in who waits. Answers why not, if they can't join any more. */
+export async function approvePerson(projectId: string, userId: string): Promise<ProjectLinkAnswer> {
+  const response = await request('POST', `project/${projectId}/waiting/${userId}/approve`);
+  if (!response.ok) throw new Error(`Failed to approve: ${response.status}`);
+  return (await response.json() as {answer: ProjectLinkAnswer}).answer;
+}
+
+export async function declinePerson(projectId: string, userId: string): Promise<void> {
+  const response = await request('POST', `project/${projectId}/waiting/${userId}/decline`);
+  if (!response.ok) throw new Error(`Failed to decline: ${response.status}`);
 }
 
 async function managedLink(request: Promise<Response>): Promise<ManagedProjectLink> {

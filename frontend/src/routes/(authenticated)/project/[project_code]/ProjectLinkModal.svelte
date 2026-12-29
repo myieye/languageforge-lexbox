@@ -6,10 +6,20 @@
   import {Button, Checkbox, Select} from '$lib/forms';
   import {ProjectRole} from '$lib/gql/types';
   import t, {date} from '$lib/i18n';
-  import {createProjectLink, getProjectLink, turnProjectLink, type ManagedProjectLink} from '$lib/project-link';
+  import {
+    approvePerson,
+    createProjectLink,
+    declinePerson,
+    getProjectLink,
+    getWaitingPeople,
+    turnProjectLink,
+    type ManagedProjectLink,
+    type WaitingPerson,
+  } from '$lib/project-link';
+  import type {LexAuthUser} from '$lib/user';
   import {onMount} from 'svelte';
   import {renderSVG} from 'uqr';
-  import type {Project} from './+page';
+  import {_refreshProjectMembers, type Project} from './+page';
 
   interface Props {
     project: Project;
@@ -20,6 +30,8 @@
   let modal: Modal | undefined = $state();
   // undefined: this server has no project links
   let link = $state<ManagedProjectLink | null>();
+  let waiting = $state<WaitingPerson[]>([]);
+  let notAdded = $state('');
   let making = $state(false);
   let busy = $state(false);
 
@@ -35,9 +47,15 @@
     link = await getProjectLink(project.id);
   });
 
-  async function open(): Promise<void> {
+  async function load(): Promise<void> {
     link = await getProjectLink(project.id);
+    waiting = link?.waiting ? await getWaitingPeople(project.id) : [];
+  }
+
+  async function open(): Promise<void> {
+    await load();
     making = !link;
+    notAdded = '';
     requiresApproval = project.isConfidential !== false;
     await modal?.openModal(true, true);
   }
@@ -46,6 +64,7 @@
     busy = true;
     try {
       link = await action();
+      waiting = link.waiting ? waiting : [];
       making = false;
     } finally {
       busy = false;
@@ -56,6 +75,30 @@
     return change(() => createProjectLink(project.id, {role, days: Number(days), maxPeople: Number(maxPeople), requiresApproval}));
   }
 
+  async function answer(action: () => Promise<void>): Promise<void> {
+    busy = true;
+    notAdded = '';
+    try {
+      await action();
+    } finally {
+      await load();
+      busy = false;
+    }
+  }
+
+  function approve({userId, name}: WaitingPerson): Promise<void> {
+    return answer(async () => {
+      const result = await approvePerson(project.id, userId);
+      if (result === 'JOINED' || result === 'ALREADY_MEMBER') await _refreshProjectMembers(project.code, (page.data.user as LexAuthUser).isAdmin);
+      else if (result === 'FULL') notAdded = $t('project_page.invite_link.not_added_full', {name});
+      else notAdded = $t('project_page.invite_link.not_added', {name});
+    });
+  }
+
+  function decline({userId}: WaitingPerson): Promise<void> {
+    return answer(() => declinePerson(project.id, userId));
+  }
+
   function turn(on: boolean): Promise<void> {
     return change(() => turnProjectLink(project.id, on));
   }
@@ -63,7 +106,7 @@
 
 {#if link !== undefined}
   <BadgeButton variant="badge-success" icon="i-mdi-link-variant" onclick={open}>
-    {$t('project_page.invite_link.button')}
+    {$t('project_page.invite_link.button')}{link?.waiting ? ` (${link.waiting})` : ''}
   </BadgeButton>
 
   <Modal bind:this={modal} bottom>
@@ -88,9 +131,33 @@
         </p>
         {#if link.waiting}
           <p>{$t('project_page.invite_link.waiting', {count: link.waiting})}</p>
+          {#if !works}
+            <p>{$t('project_page.invite_link.cannot_approve')}</p>
+          {/if}
+          <ul class="space-y-2 max-h-64 overflow-y-auto">
+            {#each waiting as person (person.userId)}
+              <li class="flex flex-wrap items-center gap-2">
+                <span class="grow break-words min-w-0">
+                  <strong>{person.login ?? $t('project_page.invite_link.no_verified_address')}</strong>
+                  <bdi>"{person.name}"</bdi>
+                </span>
+                <Button size="btn-sm" variant="btn-primary" disabled={busy || !works} onclick={() => approve(person)}>
+                  {$t('project_page.invite_link.approve')}
+                </Button>
+                <Button size="btn-sm" disabled={busy} onclick={() => decline(person)}>
+                  {$t('project_page.invite_link.decline')}
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if notAdded}
+          <p class="text-error">{notAdded}</p>
         {/if}
         {#if works}
-          <p>{$t('project_page.invite_link.who_can_use_it')}</p>
+          <p>
+            {link.requiresApproval ? $t('project_page.invite_link.who_can_ask') : $t('project_page.invite_link.who_can_use_it')}
+          </p>
           <div class="join w-full">
             <input
               class="input input-bordered join-item w-full"
@@ -123,7 +190,12 @@
         </Select>
         <Checkbox label={$t('project_page.invite_link.approval')} bind:value={requiresApproval} />
         {#if link}
-          <p>{$t('project_page.invite_link.replaces')}</p>
+          <p>
+            {$t('project_page.invite_link.replaces')}
+            {#if link.waiting}
+              {$t('project_page.invite_link.replaces_waiting')}
+            {/if}
+          </p>
         {/if}
       {/if}
     </div>

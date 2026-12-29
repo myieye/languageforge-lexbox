@@ -123,6 +123,8 @@
     {:else if view.answer === 'WAITING'}
       {@render invitation()}
       <p>{$t('join_project.waiting')}</p>
+    {:else if view.answer === 'DECLINED'}
+      <p>{$t('join_project.declined')}</p>
     {:else if view.answer === 'REMOVED_BY_MANAGER'}
       <p>{$t('join_project.removed')}</p>
     {:else}

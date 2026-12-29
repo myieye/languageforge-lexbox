@@ -1,6 +1,16 @@
 import {ProjectRole} from '$lib/gql/generated/graphql';
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
-import {createProjectLink, getProjectLink, joinProject, lastOpenedLink, openLink, turnProjectLink} from './project-link';
+import {
+  approvePerson,
+  createProjectLink,
+  declinePerson,
+  getProjectLink,
+  getWaitingPeople,
+  joinProject,
+  lastOpenedLink,
+  openLink,
+  turnProjectLink,
+} from './project-link';
 
 const key = 'the-key-of-a-link';
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -48,6 +58,25 @@ describe('project links', () => {
   test('asks to log in when the login ended before joining', async () => {
     answerWith({}, 401);
     expect(await joinProject(key, 'link-id')).toBe('LOGIN_REQUIRED');
+  });
+
+  test('a manager approves and declines people who wait', async () => {
+    answerWith([{userId: 'user', name: 'Name', login: 'a@b.test'}]);
+    expect(await getWaitingPeople('project')).toHaveLength(1);
+
+    answerWith({answer: 'FULL'});
+    expect(await approvePerson('project', 'user')).toBe('FULL');
+    await declinePerson('project', 'user');
+    expect(fetchMock.mock.calls.map(([url, init]) => [init.method, url])).toEqual([
+      ['GET', '/api/project-link/project/project/waiting'],
+      ['POST', '/api/project-link/project/project/waiting/user/approve'],
+      ['POST', '/api/project-link/project/project/waiting/user/decline'],
+    ]);
+
+    answerWith({}, 401);
+    await expect(approvePerson('project', 'user')).rejects.toThrow();
+    await expect(declinePerson('project', 'user')).rejects.toThrow();
+    await expect(getWaitingPeople('project')).rejects.toThrow();
   });
 
   test('a manager sees when a change fails', async () => {
