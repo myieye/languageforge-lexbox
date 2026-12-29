@@ -55,6 +55,18 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MarkingAsReviewed_AndTakingItBack_ReportTheEntry()
+    {
+        var entry = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat" } } });
+        var seen = (await _api.GetEntryWithReview(entry.Id))!.Review.Seen;
+
+        foreach (Func<Task> write in new Func<Task>[] { () => _api.MarkReviewed([new(entry.Id, seen)]), () => _api.RemoveReviewMark(entry.Id) })
+        {
+            (await PublishedBy(write)).Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+        }
+    }
+
+    [Fact]
     public async Task CreateEntry_WithAComponent_ReportsBothEntries()
     {
         var component = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat" } } });

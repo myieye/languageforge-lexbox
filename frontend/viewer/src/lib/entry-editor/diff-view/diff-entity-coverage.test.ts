@@ -8,8 +8,8 @@ const generatedModels = join(dirname(fileURLToPath(import.meta.url)), '../../dot
 
 // Diffed by their own components rather than objectDiffRows
 const OWN_DIFF = ['Entry', 'Sense', 'ExampleSentence', 'ComplexFormComponent'];
-// Comments have their own UI
-const NOT_DIFFED = ['CommentThread', 'UserComment'];
+// Comments have their own UI, and a reviewed mark only has the ids of commits, which its summary leaves out
+const NOT_DIFFED = ['CommentThread', 'UserComment', 'ReviewMark'];
 
 describe('every model the backend can snapshot has a diff', () => {
   const models = readdirSync(generatedModels)

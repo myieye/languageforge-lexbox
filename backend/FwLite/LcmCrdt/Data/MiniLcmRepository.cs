@@ -377,7 +377,8 @@ public class MiniLcmRepository(
             QueryOptions.QueryAll,
             0,
             options?.Filter,
-            options?.MatchDiacritics ?? false
+            options?.MatchDiacritics ?? false,
+            options?.NeedsReview ?? false
         ) { SearchFields = options?.SearchFields ?? ExtraSearchFields.None };
 
         IQueryable<Entry> queryable;
