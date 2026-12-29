@@ -81,8 +81,9 @@ public static class ReplayKnownFailures
             (LostOnSave, "WritingSystems.Vernacular.Abbreviation", [("547cdc6ee4d9", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx uses its own names for registered languages, so the second sync takes back two names. It also brings the abbreviation from above to both lists.",
-            (SecondSyncNotEmpty, "Backward again, jsonPatch:WritingSystem", [("547cdc6ee4d9", 4)])),
+            "FLEx uses its own names for registered languages, so the sync takes back two names. The second one brings the abbreviation from above to both lists.",
+            (Echo, "Backward, jsonPatch:WritingSystem", [("547cdc6ee4d9", 2)]),
+            (SecondSyncNotEmpty, "Backward again, jsonPatch:WritingSystem", [("547cdc6ee4d9", 2)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a part of speech. FwLite doesn't sync its abbreviation, and sync fills it in from the name.",
