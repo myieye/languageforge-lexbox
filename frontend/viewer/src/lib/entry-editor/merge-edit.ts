@@ -53,16 +53,23 @@ function joinEdits<T>(edits: Edit<T>[]): Edit<T>[] {
   return joined;
 }
 
-function merge(before: unknown, after: unknown, current: unknown, conflicts: Conflict[]): unknown {
+function merge(before: unknown, after: unknown, current: unknown, conflicts: Conflict[], inCustomFields = false): unknown {
   if (same(before, after) || same(current, after)) return current;
   if (same(current, before)) return after;
   if (isList(before) && isList(after) && isList(current)) return mergeLists(before, after, current, conflicts);
-  if (isObject(before) && isObject(after) && isObject(current)) {
+  if (isObject(before) && isObject(after) && isObject(current) && !(inCustomFields && changedLanguage(before, after))) {
     const keys = new Set([...Object.keys(current), ...Object.keys(before), ...Object.keys(after)]);
-    return Object.fromEntries([...keys].map((key) => [key, merge(before[key], after[key], current[key], conflicts)]));
+    return Object.fromEntries([...keys].map((key) => [key, merge(before[key], after[key], current[key], conflicts, inCustomFields || key === 'customFields')]));
   }
   conflicts.push({texts: changedTexts(before, after), deleted: false});
   return current;
+}
+
+/** Some custom fields hold only one text, in any language. Another one beside it is refused, with everything else in the edit. */
+function changedLanguage(before: Record<string, unknown>, after: Record<string, unknown>): boolean {
+  const [old, edited] = [Object.keys(before), Object.keys(after)];
+  return old.length > 0 && edited.length > 0 && !old.some((key) => key in after)
+    && [...Object.values(before), ...Object.values(after)].every(isRichString);
 }
 
 function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: Conflict[]): Item[] {

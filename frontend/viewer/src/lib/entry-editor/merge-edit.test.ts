@@ -138,6 +138,14 @@ describe('mergeEdit', () => {
   });
 });
 
+it('mergeEdit does not put a custom text beside one from elsewhere when its language changed, as the backend would refuse the whole entry', () => {
+  const custom = (gloss: string, texts: object) => ({...entry(gloss), customFields: {texts: {field: texts}}});
+  const [before, after] = [custom('a', {seh: rich('old')}), custom('a typed', {en: rich('typed')})];
+  expect(mergeEdit<object>(before, after, custom('a', {seh: rich('elsewhere')})))
+    .toEqual({merged: custom('a typed', {seh: rich('elsewhere')}), conflicts: [{texts: ['typed'], deleted: false}]});
+  expect(mergeEdit<object>(before, after, before)).toEqual({merged: after, conflicts: []});
+});
+
 describe('mergeEdits', () => {
   it('does not report a text that a later edit replaced, or whose sense it deleted', () => {
     // The second edit was made after a change from elsewhere was shown, so it doesn't start where the first ended
