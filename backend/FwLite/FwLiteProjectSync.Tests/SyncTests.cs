@@ -4,6 +4,7 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Harmony;
+using LexCore.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -477,6 +478,155 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         fwdataEntry.Should().NotBeNull();
         fwdataEntry!.Senses.Single().PartOfSpeechId.Should().Be(childId);
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    // Syncs twice, because it's the second sync that would carry a cascaded delete in FwData back to CRDT.
+    private async Task ImportThenDeleteInCrdtAndSyncTwice(Func<IMiniLcmApi, Task> delete)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await delete(crdtApi);
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+
+        secondSync.Should().Be(new SyncResult(CrdtChanges: 0, FwdataChanges: 0));
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    private async Task<(Guid parentId, Guid childId, Guid entryId)> CreateNestedSemanticDomainsInFwData()
+    {
+        var fwdataApi = _fixture.FwDataApi;
+        Guid parentId = Guid.NewGuid(), childId = Guid.NewGuid();
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create nested semantic domain",
+            "Remove nested semantic domain",
+            fwdataApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var factory = fwdataApi.Cache.ServiceLocator.GetInstance<ICmSemanticDomainFactory>();
+                var parent = factory.Create(parentId, fwdataApi.Cache.LangProject.SemanticDomainListOA);
+                parent.Abbreviation.set_String(fwdataApi.Cache.DefaultAnalWs, "99");
+                var child = factory.Create(childId, parent);
+                child.Abbreviation.set_String(fwdataApi.Cache.DefaultAnalWs, "99.1");
+            });
+        var entry = await fwdataApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pear" } },
+            Senses = [new Sense() { Gloss = { { "en", "Pear" } }, SemanticDomains = [(await fwdataApi.GetSemanticDomain(childId))!] }]
+        });
+        return (parentId, childId, entry.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingParentSemanticDomainInCrdt_KeepsSubDomain()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var (parentId, childId, entryId) = await CreateNestedSemanticDomainsInFwData();
+
+        await ImportThenDeleteInCrdtAndSyncTwice(api => api.DeleteSemanticDomain(parentId));
+
+        (await crdtApi.GetSemanticDomain(parentId)).Should().BeNull();
+        (await crdtApi.GetSemanticDomain(childId)).Should().NotBeNull();
+        (await crdtApi.GetEntry(entryId))!.Senses.Single().SemanticDomains.Select(d => d.Id).Should().Equal(childId);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingNestedSemanticDomainsInCrdt_SyncsToFwData()
+    {
+        var fwdataApi = _fixture.FwDataApi;
+        var (parentId, childId, _) = await CreateNestedSemanticDomainsInFwData();
+
+        await ImportThenDeleteInCrdtAndSyncTwice(async api =>
+        {
+            await api.DeleteSemanticDomain(parentId);
+            await api.DeleteSemanticDomain(childId);
+        });
+
+        (await fwdataApi.GetSemanticDomain(parentId)).Should().BeNull();
+        (await fwdataApi.GetSemanticDomain(childId)).Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingParentSemanticDomainInFieldWorks_DeletesSubDomainInCrdt()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var (parentId, childId, _) = await CreateNestedSemanticDomainsInFwData();
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        // not through our API, which would keep the child
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete semantic domain",
+            "Restore semantic domain",
+            fwdataApi.Cache.ServiceLocator.ActionHandler,
+            () => fwdataApi.Cache.ServiceLocator.GetObject(parentId).Delete());
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        (await crdtApi.GetSemanticDomain(parentId)).Should().BeNull();
+        (await crdtApi.GetSemanticDomain(childId)).Should().BeNull();
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingParentComplexFormTypeInCrdt_KeepsSubType()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        Guid parentId = Guid.NewGuid(), childId = Guid.NewGuid();
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create nested complex form type",
+            "Remove nested complex form type",
+            fwdataApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var factory = fwdataApi.Cache.ServiceLocator.GetInstance<ILexEntryTypeFactory>();
+                var parent = factory.Create(parentId);
+                fwdataApi.Cache.LangProject.LexDbOA.ComplexEntryTypesOA.PossibilitiesOS.Add(parent);
+                parent.Name.set_String(fwdataApi.Cache.DefaultAnalWs, "parent");
+                var child = factory.Create(childId);
+                parent.SubPossibilitiesOS.Add(child);
+                child.Name.set_String(fwdataApi.Cache.DefaultAnalWs, "child");
+            });
+        await fwdataApi.AddComplexFormType(_complexEntryId, childId);
+
+        await ImportThenDeleteInCrdtAndSyncTwice(api => api.DeleteComplexFormType(parentId));
+
+        (await crdtApi.GetComplexFormType(parentId)).Should().BeNull();
+        (await crdtApi.GetComplexFormType(childId)).Should().NotBeNull();
+        (await crdtApi.GetEntry(_complexEntryId))!.ComplexFormTypes.Select(t => t.Id).Should().Contain(childId);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task DeletingParentSenseInCrdt_KeepsSubsense()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        Guid parentId = Guid.NewGuid(), childId = Guid.NewGuid(), afterId = Guid.NewGuid();
+        var entry = await fwdataApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pear" } },
+            Senses = [new Sense() { Id = parentId, Gloss = { { "en", "parent" } } }, new Sense() { Id = afterId, Gloss = { { "en", "after" } } }]
+        });
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create subsense",
+            "Remove subsense",
+            fwdataApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var child = fwdataApi.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(childId);
+                fwdataApi.EntriesRepository.GetObject(entry.Id).SensesOS[0].SensesOS.Add(child);
+                child.Gloss.set_String(fwdataApi.Cache.DefaultAnalWs, "child");
+            });
+
+        await ImportThenDeleteInCrdtAndSyncTwice(api => api.DeleteSense(entry.Id, parentId));
+
+        (await crdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(childId, afterId);
     }
 
     [Fact]
