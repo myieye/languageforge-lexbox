@@ -210,6 +210,18 @@ test.describe('The open word', () => {
     await expect(page.getByTestId('changed-while-open')).toHaveCount(0);
   });
 
+  test('typing is saved also when the button is pressed without leaving the field', async () => {
+    const [id] = await openReviewedProject(1);
+    await openWord('qrev1');
+    const field = page.locator('[data-field-id="citationForm"], [style*="citationForm"]').first().getByRole('textbox').first();
+    await field.click();
+    await field.fill('still typing');
+    await markButton().dispatchEvent('click');
+    await expect(state()).toContainText('Reviewed by');
+    expect(await storedState(id)).toBe('Reviewed');
+    expect(JSON.stringify(await projectPage.api.getEntry(id))).toContain('still typing');
+  });
+
   test('a mark that can\'t be stored leaves the word as it was', async () => {
     const [id] = await openReviewedProject(1);
     await openWord('qrev1');
@@ -360,6 +372,29 @@ test.describe('Going through the words to review', () => {
     await page.getByRole('button', {name: 'Remove filter: To review'}).click();
     await expect(page.getByTestId('results-line')).toHaveText('3 words');
     await expect(pill()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('also when the view itself hides nothing', async () => {
+    const [first] = await openReviewedProject(3);
+    await receiveMarks([first]);
+    await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
+    await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
+    await page.keyboard.press('Escape');
+    await pill().click();
+    await expect(page.getByTestId('results-line')).toContainText(/2 \w+\s*·\s*1 hidden by filters\./);
+  });
+
+  test('without the filter, marking stays on the word', async () => {
+    const [id] = await openReviewedProject(3);
+    await openWord('qrev1');
+    await markButton().click();
+    await expect(state()).toContainText('Reviewed by');
+    await expect(undoButton()).toHaveAttribute('aria-disabled', 'false');
+    await expect(openHeadword('qrev1')).toBeVisible();
+    await expect(page.getByTestId('review-done')).toHaveCount(0);
+    await undoButton().click();
+    await expect(state()).toHaveText('Not reviewed yet');
+    expect(await storedState(id)).toBe('NotReviewed');
   });
 
   test('the filter is still on after a reload, also before anybody\'s mark is known', async () => {
