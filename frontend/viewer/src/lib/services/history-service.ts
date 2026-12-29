@@ -7,6 +7,7 @@ import {
   type IDeletedEntry,
   type IProjectActivity,
   type IRestoredEntry,
+  type IVersionRestore,
 } from '$lib/dotnet-types';
 import type {
   IHistoryServiceJsInvokable
@@ -77,6 +78,18 @@ export class HistoryService {
   async restoreEntry(entryId: string): Promise<IRestoredEntry> {
     this.ensureLoaded();
     return this.historyApi.restoreEntry(entryId);
+  }
+
+  /** What going back to a version would change. Undefined when there is nothing to restore. */
+  async getVersionRestore(commitId: string, objectId: string): Promise<IVersionRestore | undefined> {
+    this.ensureLoaded();
+    return await this.historyApi.getVersionRestore(commitId, objectId) ?? undefined;
+  }
+
+  /** False when nothing was written, because the object has changed since `getVersionRestore`. */
+  async restoreVersion(commitId: string, objectId: string, {currentSnapshotId}: IVersionRestore): Promise<boolean> {
+    this.ensureLoaded();
+    return this.historyApi.restoreVersion(commitId, objectId, currentSnapshotId);
   }
 
   private ensureLoaded(): asserts this is {loaded: true, historyApi: IHistoryServiceJsInvokable} {

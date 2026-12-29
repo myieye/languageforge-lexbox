@@ -10,6 +10,7 @@ namespace FwLiteShared.Services;
 public class HistoryServiceJsInvokable(
     HistoryService historyService,
     EntryRestoreService restoreService,
+    VersionRestoreService versionRestoreService,
     IBackgroundSyncService backgroundSyncService,
     ProjectEventBus eventBus,
     IProjectIdentifier project)
@@ -81,5 +82,23 @@ public class HistoryServiceJsInvokable(
         ], []);
         backgroundSyncService.TriggerSync(project);
         return restored;
+    }
+
+    /// <returns>null when there is nothing to restore</returns>
+    [JSInvokable]
+    public Task<VersionRestore?> GetVersionRestore(Guid commitId, Guid objectId)
+    {
+        return Task.Run(() => versionRestoreService.GetVersionRestore(commitId, objectId));
+    }
+
+    /// <returns>false when nothing was written, because the object has changed since <see cref="GetVersionRestore"/></returns>
+    [JSInvokable]
+    public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, Guid currentSnapshotId)
+    {
+        var restored = await Task.Run(() => versionRestoreService.RestoreVersion(commitId, objectId, currentSnapshotId));
+        if (!restored) return false;
+        if (await Task.Run(() => historyService.GetOwningEntryId(objectId)) is { } entryId) eventBus.PublishEntriesChanged(project, [entryId], []);
+        backgroundSyncService.TriggerSync(project);
+        return true;
     }
 }
