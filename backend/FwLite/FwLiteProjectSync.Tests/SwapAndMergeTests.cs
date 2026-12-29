@@ -197,6 +197,54 @@ public class SwapAndMergeTests : IAsyncLifetime
         (await _project.InLite(_otherId))!.LexemeForm["en"].Should().Be("swam");
     }
 
+    /// <summary>Both choose a headword for the same merge, and both texts are applied. An undo looks at what the first of them left, so it leaves another text alone</summary>
+    [Theory]
+    [InlineData("swum", "sang")]
+    [InlineData("swam", "swam")]
+    public async Task TheSameMergeByTwoDevices_IsUndone(string secondChoice, string expected)
+    {
+        var second = await _project.AddDevice();
+        foreach (var (device, chosen) in new[] { (_device, "swum"), (second, secondChoice) })
+        {
+            var target = await device.Open(_entryId);
+            var result = target.Copy(); result.LexemeForm["en"] = chosen;
+            await device.Api.MergeEntries(await device.Open(_otherId), target, result);
+        }
+        await _device.Sync();
+        await second.Sync();
+        await Settle();
+        await _device.Sync();
+        await _device.Api.UndoMergeEntries(_otherId);
+        await Settle();
+
+        (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be(expected);
+        _project.Text(_sang).Should().Be(expected);
+        _project.Text(_sing).Should().Be("sing");
+    }
+
+    /// <summary>The second undo does nothing in Lite. Its text is that of the swapped form, and must not get into the former one</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMergeByADeviceThatDoesNotKnowTheSwap_IsUndoneByTwoDevices(bool syncedBefore)
+    {
+        _typed = true;
+        var target = await _offline.Open(_entryId);
+        var result = target.Copy(); result.LexemeForm["en"] = "swum";
+        await _offline.Api.MergeEntries(await _offline.Open(_otherId), target, result);
+        await _offline.Sync();
+        await _device.Sync();
+        await _device.Api.UndoMergeEntries(_otherId);
+        if (syncedBefore) await _device.Sync();
+        if (syncedBefore) await _project.SyncWithFieldWorks();
+        await _offline.Api.UndoMergeEntries(_otherId);
+        await Settle();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang");
+        (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sang");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
