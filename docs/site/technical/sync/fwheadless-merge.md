@@ -80,6 +80,11 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
+**The tree of senses belongs to FieldWorks.** FieldWorks Lite edits a flat list of senses and only keeps a copy of
+each subsense's parent, to number them 1, 1.1, 1.2. The parent is left out of both diffs. After them, the merge
+reads the tree from FwData, compares it with the parents stored in Harmony, not with the snapshot, and stores what
+is different. So a project from before this existed gets its parents at its next merge, and FwData never changes because of them.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types and
 morph types are synced before entries, because entries reference them. Complex forms are two-phase for the same
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
