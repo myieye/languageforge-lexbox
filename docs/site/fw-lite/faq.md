@@ -98,7 +98,8 @@ Restoring a word doesn't change its meanings, example sentences or links to othe
 translations that were added since stay, and removed ones come back. If something the old version had no
 longer exists, such as a deleted publication, FieldWorks Lite lists it.
 
-The restored version is a new change in the history. To undo it, restore the version before it.
+The restored version is a new change in the history. To undo it, restore the version before it. Pictures
+and translations that came back stay then too: delete them yourself if you don't want them.
 
 If you opened a **FieldWorks project directly** on this computer, there is no history.
 
