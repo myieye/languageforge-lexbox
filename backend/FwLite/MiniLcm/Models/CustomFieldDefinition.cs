@@ -49,6 +49,7 @@ public record CustomFieldDefinition : IObjectWithId<CustomFieldDefinition>
     /// <summary>
     /// The same on every device and in FieldWorks projects opened directly. A field deleted and remade with the same name
     /// and type has the same id, one of another type or class doesn't.
+    /// The name is normalized to NFC. UUIDNext does that too, but the ids may not depend on what a library happens to do
     /// </summary>
     public static Guid MakeId(string @class, string type, string name) =>
         Uuid.NewNameBased(IdNamespace, $"{@class}/{type}/{name.Normalize(NormalizationForm.FormC)}");

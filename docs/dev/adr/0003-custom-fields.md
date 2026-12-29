@@ -56,7 +56,7 @@ On this branch:
 - Edits at the same time, in one language and in two: `EditsOfOneFieldOnTwoDevices`, `ASingleText_NeverHasTwoLanguages`. Delete against edit: `ADeletedField_IgnoresEditsAndStartsEmptyWhenRemade`. Random histories in any order: `RandomEditsInAnyOrderOfArrival_EndLikeAFullReplay`.
 - An older app keeps changes that it doesn't know, and the upgrade applies them: `CustomFieldChangesStoredByAnOlderApp_AreAppliedAfterTheUpgrade`.
 - Another list on the same field: `AFieldRemadeWithAnotherList_HasThatList`, `AListFieldRemadeWithAnotherList_HasTheSameIdAndTheNewList`, `AListFieldRemadeInFieldWorks_GetsItsNewList`.
-- Pinned ids and JSON: `IdsNeverChange`, `IdsOfEveryTypeOfFieldWorksDialogNeverChange`, `ATypeIsSpelledAsInTheFile_AndItsIdNeverChanges`, `ANameHasOneId_HoweverItsAccentsAreStored`, `SerializedChangesNeverChange`, `DefinitionChangesWithoutTheClassAndListOfTheValues_AreRead`.
+- Pinned ids and JSON: `IdsNeverChange`, `IdsOfEveryTypeOfFieldWorksDialogNeverChange`, `ATypeIsSpelledAsInTheFile_AndItsIdNeverChanges`, `ANameHasOneId_HoweverItsAccentsAreStored`, `SerializedChangesNeverChange`, `DefinitionChangesWithoutTheClassAndListOfTheValues_AreRead`. The library that makes the ids normalizes names too, so taking out our own normalization changes nothing today. The pinned ids notice when that stops being true.
 - A whole public sample project: `Sena3SyncTests.FirstSyncOfCustomFields_BringsAllTextsAndLeavesFieldWorksAlone`.
 
 Only on the lab branches `claude/lab-stored-formats` and `claude/lab-stored-formats-attack`, which are never merged:
