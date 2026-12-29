@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using MiniLcm;
 using SyncChecks.Checks;
 using SyncChecks.Projects;
@@ -45,6 +46,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
     private async Task Run(FwLiteProject fwLite, FlexProject flex)
     {
         var scenario = createScenario(flex.ReadFiles());
+        if (scenario.InFwLiteProject is { } edit) scenario = scenario with { InFwLite = _ => edit(fwLite) };
         var chosenIds = scenario.ChosenIds.Select(id => id.ToString()).ToHashSet();
         if (scenario.FirstInFwLite is not null || scenario.FirstInFlex is not null)
         {
@@ -64,7 +66,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
             ? FwLiteChanges.Between(fwLiteBefore, editedFwLite, chosenIds)
             : RawChanges.Between(filesBefore, flex.ReadFiles(), chosenIds);
         Log("The edit changed", edits);
-        var isMissing = scenario.Edited is null ? edits.Count == 0 && scenario is not { InFwLite: null, InFlex: null } : !edits.Any(e => IsSame(e, scenario.Edited));
+        var isMissing = scenario.Edited is null ? edits.Count == 0 && scenario is not { InFwLite: null, InFlex: null } and not { About: [] } : !edits.Any(e => IsSame(e, scenario.Edited));
         if (isMissing)
         {
             _findings.Add(new(FindingKind.NothingToActOn, scenario.Edited?.SubjectWithoutWritingSystem ?? ""));
@@ -81,9 +83,16 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         Log("Sync changed FLEx", flexChanges);
         Log("Sync changed FwLite", fwLiteChanges);
         log($"Sync stored: {string.Join(", ", sync.StoredChanges)}");
-        await JudgeFlex(scenario, chosenIds, filesBefore, [.. flexChanges.Where(c => scenario.Expected is not null
+        if (scenario.About is not null)
+        {
+            JudgeWholeProject(scenario, scenario.About, sync, flexChanges, fwLiteChanges, await ChangesOfControl(scenario, chosenIds) ?? []);
+        }
+        else
+        {
+            await JudgeFlex(scenario, chosenIds, filesBefore, [.. flexChanges.Where(c => scenario.Expected is not null
             || (!FollowsRemovedComponent(c, sync.FlexBefore, sync.FlexAfter) && !FollowsCreatedOrDeletedReference(c, sync.FlexBefore, sync.FlexAfter)))]);
-        JudgeFwLite(scenario, fwLiteChanges, sync.StoredChanges);
+            JudgeFwLite(scenario, fwLiteChanges, sync.StoredChanges);
+        }
         _findings.AddRange(Ownership.FindNewBreaks(sync.FlexBefore, sync.FlexAfter));
         _findings.AddRange(SnapshotComparison.Compare(FindingKind.SidesDiffer, synced, sync.FlexRead));
         _findings.AddRange(EqualOrders(synced));
@@ -116,17 +125,61 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         var problems = scenario is { InFwLite: not null, Expected: null }
             ? [.. changes.Where(IsUnseenDamage).Except(scenario.ExpectedUnseen(before)).Select(c => (new Finding(FindingKind.Damaged, c.SubjectWithoutWritingSystem), (ObjectChange?)c))]
             : Compare(scenario.InFwLite is null ? [] : scenario.Expected ?? [], changes);
-        if (scenario.ControlInFlex is not null)
+        if (await ChangesOfControl(scenario, chosenIds) is { } changedByLiblcm)
         {
-            await using var controlWorkspace = new Workspace();
-            var (_, control) = await project.CopyTo(controlWorkspace);
-            var controlBefore = control.ReadFiles();
-            await control.Edit(scenario.ControlInFlex);
-            var changedByLiblcm = RawChanges.Between(controlBefore, control.ReadFiles(), chosenIds);
-            Log("liblcm alone changed", changedByLiblcm);
             problems = [.. problems.Where(p => p.Change is null || !changedByLiblcm.Contains(p.Change))];
         }
         _findings.AddRange(problems.Select(p => p.Finding));
+    }
+
+    private async Task<IReadOnlyList<ObjectChange>?> ChangesOfControl(Scenario scenario, IReadOnlySet<string> chosenIds)
+    {
+        if (scenario.ControlInFlex is null) return null;
+        await using var workspace = new Workspace();
+        var (_, control) = await project.CopyTo(workspace);
+        var before = control.ReadFiles();
+        await control.Edit(scenario.ControlInFlex);
+        var changes = RawChanges.Between(before, control.ReadFiles(), chosenIds);
+        Log("liblcm alone changed", changes);
+        return changes;
+    }
+
+    // What FwLite supports in the objects that the edit is about is compared between the two sides, and with what FwLite had before the sync
+    private void JudgeWholeProject(Scenario scenario, IReadOnlyList<string> about, SyncStepResult sync, IReadOnlyList<ObjectChange> flexChanges, IReadOnlyList<ObjectChange> fwLiteChanges, IReadOnlyList<ObjectChange> control)
+    {
+        foreach (var change in flexChanges.Except(control))
+        {
+            // A new object belongs to its owner, which lists it, and that is a change of the owner
+            if (change.Id.StartsWith(ObjectChange.NewId(""))) continue;
+            if (!IsAbout(change.Id)) Report($"{change.SubjectWithoutWritingSystem} of another word", change);
+            else if (IsUnseenDamage(change) && !scenario.UnseenIn.Contains(change.SubjectWithoutWritingSystem)) Report(change.SubjectWithoutWritingSystem, change);
+        }
+        // What FLEx would have changed too, but sync didn't
+        foreach (var change in control.Except(flexChanges)) Report($"{change.SubjectWithoutWritingSystem} (only in FLEx)", change);
+        foreach (var (id, before) in sync.FlexBefore.Objects)
+        {
+            if (sync.FlexAfter.Objects.TryGetValue(id, out var after) && DateOf(after) < DateOf(before)) _findings.Add(new(FindingKind.Damaged, $"{after.Class}.DateModified (earlier)"));
+        }
+        foreach (var change in fwLiteChanges.Where(c => scenario.InFlex is null || !IsInFwLiteObject(c)))
+            Report($"FwLite {change.SubjectWithoutWritingSystem}", change);
+
+        void Report(string subject, ObjectChange change)
+        {
+            _findings.Add(new(FindingKind.Damaged, subject));
+            log($"  not expected: {change.Subject} of {change.Id}");
+        }
+
+        bool IsAbout(string id)
+        {
+            for (string? current = id; current is not null; current = (sync.FlexBefore.Objects.GetValueOrDefault(current) ?? sync.FlexAfter.Objects.GetValueOrDefault(current))?.OwnerId)
+                if (about.Contains(current)) return true;
+            // It may have been in one of them only before or only after the sync
+            return sync.FlexAfter.Objects.GetValueOrDefault(id)?.OwnerId is { } owner && sync.FlexBefore.Objects.GetValueOrDefault(id)?.OwnerId != owner && IsAbout(owner);
+        }
+
+        bool IsInFwLiteObject(ObjectChange change) => change.Id.StartsWith(ObjectChange.NewId("")) || about.Any(id => change.Id.Contains(id)) || IsAbout(change.Id);
+
+        static DateTime? DateOf(RawObject obj) => DateTime.TryParse(obj.Value("DateModified"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date) ? date : null;
     }
 
     // liblcm hides a complex form under a component that is taken out of it, as in FLEx
@@ -202,6 +255,6 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
     private void Log(string title, IReadOnlyList<ObjectChange> changes)
     {
         log($"{title}: {(changes.Count == 0 ? "nothing" : "")}");
-        foreach (var change in changes.Take(40)) log($"  {change.Subject} of {change.Id}{(ShowText ? $": {change.Value}" : "")}");
+        foreach (var change in changes.Take(150)) log($"  {change.Subject} of {change.Id}{(ShowText ? $": {change.Value}" : "")}");
     }
 }

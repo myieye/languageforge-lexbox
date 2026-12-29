@@ -28,6 +28,9 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
     /// <summary>What the app edits a FieldWorks project through that isn't synced</summary>
     public IMiniLcmApi UserApiOf(FwDataMiniLcmApi flexApi) => services.GetRequiredService<MiniLcmApiUserFacingWrappers>().Apply(flexApi, flexApi.Project);
 
+    /// <summary>Brings back a deleted or merged entry, like the button in the app.</summary>
+    public Task RestoreEntry(Guid id) => services.GetRequiredService<EntryRestoreService>().RestoreEntry(id);
+
     public Task<ProjectSnapshot> Read() => api.TakeProjectSnapshot();
 
     /// <summary>Saves the current state to the file that the next sync with <paramref name="flex"/> compares FLEx with.</summary>

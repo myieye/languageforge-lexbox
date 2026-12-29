@@ -1,5 +1,6 @@
 using MiniLcm;
 using SyncChecks.GeneratedProjects;
+using SyncChecks.Projects;
 using SyncChecks.RawFwData;
 
 namespace SyncChecks.Footprint;
@@ -25,6 +26,18 @@ public record Scenario
     /// nothing it can't see may change in FLEx either.
     /// </summary>
     public IReadOnlyList<ObjectChange>? Expected { get; init; } = [];
+
+    /// <summary>
+    /// The words and list items that the edits are about, by id. If it is set, sync may change nothing anywhere else in FLEx, not even what FwLite supports.
+    /// For edits on both sides, it may change nothing else in FwLite either.
+    /// </summary>
+    public IReadOnlyList<string>? About { get; init; }
+
+    /// <summary>The edit in FwLite, if it needs more than the API that all projects share.</summary>
+    public Func<FwLiteProject, Task>? InFwLiteProject { get; init; }
+
+    /// <summary>What may change in the objects of <see cref="About"/> although FwLite can't see it, as <c>Class.Property</c>.</summary>
+    public IReadOnlyList<string> UnseenIn { get; init; } = [];
 
     /// <summary>
     /// If <see cref="Expected"/> is null for an edit in FwLite: what may change in FLEx although FwLite can't see it.
