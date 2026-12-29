@@ -514,6 +514,26 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         link.Comment["en"].GetPlainText().Split("; ").Should().BeEquivalentTo("edited", "from B");
     }
 
+    /// <summary>FieldWorks still has both links, and somebody gives the one that goes another type there</summary>
+    [Theory]
+    [InlineData("A", "B")]
+    [InlineData("B", "A")]
+    public async Task ARepeatedLink_WhoseTypeFieldWorksChangedMeanwhile(string source, string into)
+    {
+        var added = (await FwData.CreateVariantType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "added" } } })).Id;
+        await CreateEntry(FwData, "V");
+        await VariantLink(FwData, "V", "A", null, null, Dialectal);
+        await VariantLink(FwData, "V", "B", null, null, Spelling);
+        await Sync();
+        await MergeInLite(source, into);
+        var link = (await Entry(FwData, "V")).VariantOf.Single(v => v.MainEntryId == Id(source));
+        await FwData.UpdateVariant(link, link with { Types = [new() { Id = added }] });
+
+        await SyncTwice();
+
+        (await Entry(FwData, "V")).VariantOf.Single().Types.Select(t => t.Id).Should().BeEquivalentTo([added, into == "A" ? Dialectal : Spelling]);
+    }
+
     [Fact]
     public async Task ARepeatedLink_ThatLiteChangedAfterTheMerge()
     {

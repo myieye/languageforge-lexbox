@@ -80,6 +80,17 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
 
     private static (string A, string B) Pair(bool ofASense) => ofASense ? ("a1", "b1") : ("A", "B");
 
+    /// <summary>Reading them takes time, so FieldWorks projects are opened without</summary>
+    [Fact]
+    public async Task TheSyncReadsThem_WithoutBeingAsked()
+    {
+        await Set(FwData, "B", CellarPropertyType.String, "one");
+        FwData.ReadCustomFieldValues = false;
+        await Fixture.SyncService.Import(Crdt, FwData);
+
+        (await Text(Crdt, CellarPropertyType.String, false)).Should().Be("one");
+    }
+
     [Theory, MemberData(nameof(Cases))]
     public async Task TheTextsOfBoth_AreKept(bool inLite, CellarPropertyType type, bool ofASense)
     {

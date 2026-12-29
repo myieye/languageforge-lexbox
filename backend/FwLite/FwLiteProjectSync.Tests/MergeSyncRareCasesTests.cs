@@ -147,6 +147,55 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb:en b2) C(c1:ec)");
     }
 
+    /// <summary>Nothing but the merge itself tells that something would be lost with C: what was merged had no meanings or examples</summary>
+    [Theory]
+    [InlineData("a word", "A(a1:ea a2) B(b1:eb b2) C(c1:ec)")]
+    [InlineData("a meaning", "A(a1:ea) B(b1:eb b2) C(c1:ec)")]
+    public async Task FieldWorksDeletedAWord_IntoWhichSomethingEmptyWasMerged(string what, string expected)
+    {
+        if (what == "a word")
+        {
+            await CreateEntry(FwData, "N");
+            await Sync();
+            await MergeInLite("N", "C");
+        }
+        else await Crdt.Merges.SubmitCombineSenses(Id("a2"), Id("c1"));
+        await FwData.DeleteEntry(Id("C"));
+
+        (await SyncTwice()).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task FieldWorksDeletedAMeaning_IntoWhichAnEmptyOneWasCombined()
+    {
+        await Crdt.Merges.SubmitCombineSenses(Id("a2"), Id("b1"));
+        await FwData.DeleteSense(Id("B"), Id("b1"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea) B(b1:eb b2) C(c1:ec)");
+    }
+
+    /// <summary>Everything that Lite combined was in A already, so the one who deleted A saw all of it</summary>
+    [Fact]
+    public async Task FieldWorksDeletedAWord_InWhichMeaningsWereCombined()
+    {
+        await Crdt.Merges.SubmitCombineSenses(Id("a2"), Id("a1"));
+        await FwData.DeleteEntry(Id("A"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb b2) C(c1:ec)");
+    }
+
+    /// <summary>FwHeadless only sends something when the sync says that something changed on that side</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task AMergeIsCounted(bool inLite)
+    {
+        if (inLite) await MergeInLite("A", "B");
+        else MergeInFieldWorks("A", "B");
+
+        var result = await Sync();
+
+        (inLite ? result.FwdataChanges : result.CrdtChanges).Should().BePositive();
+    }
+
     /// <summary>Only a merge keeps them</summary>
     [Theory]
     [InlineData(true, "A(a1:ea a2) C(c1:ec)")]

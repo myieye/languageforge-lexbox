@@ -52,6 +52,16 @@ public class MergedEntriesTests
         merges.IsEmpty.Should().BeTrue();
     }
 
+    /// <summary>Its headword isn't in the other word, so nothing tells whether they were merged or only the meaning was moved</summary>
+    [Fact]
+    public void AWordWithoutAHeadword_DoesntCount()
+    {
+        var a = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "" }, Senses = [A1] };
+        var b = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "b" }, Senses = [B1] };
+
+        MergedEntries.Find([a, b], [b with { Senses = [B1, A1] }], _ => [b.LexemeForm], (_, _) => true).IsEmpty.Should().BeTrue();
+    }
+
     /// <summary>Both have its text, but a merge takes everything to one</summary>
     [Fact]
     public void ExamplesThatWentToTwoMeanings_ArentAMerge()

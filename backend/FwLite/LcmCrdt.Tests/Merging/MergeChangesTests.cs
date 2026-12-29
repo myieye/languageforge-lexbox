@@ -249,6 +249,13 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         "B#t(b1#ta:ea:eb+pa+pb) C() D() C>B D>B C~b1 D~b1",
         "A() B#t(a1+pa b1#ta:ea:eb+pb) C() D() C>B D>A C~a1 D~b1");
 
+    [Fact]
+    public Task LinksAddedFromAndToTheMergedWord() => Both(
+        () => Merge("A", "B"),
+        () => [Entry("E"), Component("A", "E"), new AddVariantChange(Id("A~E"), Id("A"), Id("E")), Entry("F"), new AddVariantChange(Id("F~A"), Id("F"), Id("A"))],
+        "B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() F() B>E C>B B~E D~a1 F~B",
+        "A() B#t(a1#ta:ea+pa b1:eb+pb) C() D() E() F() A>E C>B A~E D~a1 F~A");
+
     /// <summary>Whoever links them saw two different words. A link that comes later has nothing left to link.</summary>
     [Fact]
     public Task TheTwoAreLinked() => Both(() => Merge("A", "B"), () => [Component("A", "B")],
@@ -742,6 +749,38 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await devices.Ann.Latest(Id("a1"))).Should().BeOfType<Sense>().Which.Pictures.Should().ContainSingle().Which.Caption["en"].GetPlainText().Should().Be("later");
     }
 
+    /// <summary>D was a variant of a1, which became part of D's own meaning</summary>
+    [Fact]
+    public async Task AMeaningThatWasCombinedIntoOneOfItsVariant_LosesTheLink()
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("d1", "D"));
+        _words = await devices.Ann.Words();
+
+        await devices.Ann.Commit(devices.Now(), EntryMerge.CombineSenses(_words, Id("a1"), Id("d1")));
+
+        (await Result()).Should().Be("A#t() B(b1:eb+pb) C() D(d1#ta:ea+pa) C>A");
+        (await devices.Ann.Latest(Id("D~a1")))!.DeletedAt.Should().NotBeNull();
+    }
+
+    /// <summary>D is a variant of both a1 and a2, for different reasons. Of the two links only one is left</summary>
+    [Fact]
+    public async Task TwoMeaningsThatAreCombinedIntoAThirdOne_KeepTheTypesAndCommentsOfBothLinks()
+    {
+        var (dialectal, spelling) = (Guid.NewGuid(), Guid.NewGuid());
+        await devices.Ann.Commit(devices.Now(), Sense("a2", "A"), new AddVariantChange(Id("C~a1"), Id("C"), null, Id("a1"), [new() { Id = dialectal }], comment: Comment("one")),
+            new AddVariantChange(Id("C~a2"), Id("C"), null, Id("a2"), [new() { Id = spelling }], comment: Comment("two")));
+        _words = await devices.Ann.Words();
+
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1"), ("a2", "b1")));
+
+        (await Result()).Should().EndWith(" C~b1 D~b1");
+        var link = (await devices.Ann.Words()).Variants.Single(v => v.VariantEntryId == Id("C"));
+        link.Types.Select(t => t.Id).Should().BeEquivalentTo([dialectal, spelling]);
+        link.Comment["en"].GetPlainText().Split("; ").Should().BeEquivalentTo("one", "two");
+
+        static RichMultiString Comment(string text) => new() { { "en", new RichString(text, "en") } };
+    }
+
     [Fact]
     public async Task Undo_TakesALinkAlong_ThatWasAddedToAMovedMeaning()
     {
@@ -749,6 +788,57 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         await devices.Ann.Commit(devices.Now(), new AddEntryComponentChange(Id("D>a1"), 1, Id("D"), Id("B"), Id("a1")));
         await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
         (await Result()).Should().Be("A#t(a1#ta:ea+pa) B(b1:eb+pb) C() D() C>A D>a1 D~a1");
+    }
+
+    /// <summary>a1 only moved with the merge. A later one combined it, and took its comment along</summary>
+    [Fact]
+    public async Task Undo_TakesBackTheCommentOfAMeaning_ThatWasCombinedLater()
+    {
+        await devices.Ann.Commit(devices.Now(), Sense("c1", "C"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "C", ("a1", "c1")));
+        (await Result()).Should().Be("C#t(b1:eb+pb c1#ta:ea+pa) D() D~c1");
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) C(b1:eb+pb c1) D() C>A D~a1");
+    }
+
+    /// <summary>D is a variant of A and of C. When B went into C, with A in it by then, both links said the same</summary>
+    [Fact]
+    public async Task Undo_BringsBackALink_ThatALaterMergeDropped()
+    {
+        await devices.Ann.Commit(devices.Now(), new AddVariantChange(Id("D~A"), Id("D"), Id("A")), new AddVariantChange(Id("D~C"), Id("D"), Id("C")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "C"));
+        (await Result()).Should().Be("C#t(a1#ta:ea+pa b1:eb+pb) D() D~C D~a1");
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) C(b1:eb+pb) D() C>A D~A D~C D~a1");
+    }
+
+    /// <summary>C was in B once and had the same publication, but that merge was undone and C deleted</summary>
+    [Fact]
+    public async Task Undo_TakesThePublicationAway_ThatAWordHadWhoseMergeWasUndone()
+    {
+        var publication = new Publication { Id = Id("publication"), Name = { { "en", "publication" } } };
+        await devices.Ann.Commit(devices.Now(), new CreatePublicationChange(publication.Id, publication.Name),
+            new AddPublicationChange(Id("A"), publication), new AddPublicationChange(Id("C"), publication));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("C", "B"));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("C")));
+        await devices.Ann.Commit(devices.Now(), new DeleteChange<Entry>(Id("C")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+
+        (await Result()).Should().Be("A[publication]#t(a1#ta:ea+pa) B(b1:eb+pb) D() D~a1");
     }
 
     /// <summary>Ann undoes the merge before she gets the picture that brings a1 back</summary>

@@ -185,6 +185,78 @@ public class CrdtRepairTests(SyncFixture fixture) : IClassFixture<SyncFixture>, 
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnExampleThatIsGone_DoesntKeepOthersFromGettingTheirIds(bool isGoneInFwData)
+    {
+        var (gone, _, goneInSnapshot) = await CreateSyncedEntryMissingTranslationId(Guid.Empty);
+        var (fwEntry, _, snapshotEntry) = await CreateSyncedEntryMissingTranslationId(Guid.Empty);
+        await (isGoneInFwData ? FwDataApi : (IMiniLcmApi)CrdtApi).DeleteExampleSentence(gone.Id, gone.Senses[0].Id, gone.SingleExampleSentence().Id);
+
+        await CrdtRepairs.SyncMissingTranslationIds([goneInSnapshot, snapshotEntry], FwDataApi, CrdtApi);
+
+        var id = fwEntry.SingleTranslation().Id;
+        snapshotEntry.SingleTranslation().Id.Should().Be(id);
+        (await CrdtApi.GetEntry(fwEntry.Id))!.SingleTranslation().Id.Should().Be(id);
+    }
+
+    [Theory]
+    [MemberData(nameof(MissingTranslationIds))]
+    public async Task CrdtEditedTheTranslation_AndFwDataDeletedIt_IsDeleted(Guid missingId)
+    {
+        var (fwEntry, crdtEntry, _) = await CreateSyncedEntryMissingTranslationId(missingId);
+        await CrdtApi.UpdateTranslation(crdtEntry.Id, crdtEntry.Senses[0].Id, crdtEntry.SingleExampleSentence().Id, crdtEntry.SingleTranslation().Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("edited", "en")));
+        await FwDataApi.RemoveTranslation(fwEntry.Id, fwEntry.Senses[0].Id, fwEntry.SingleExampleSentence().Id, fwEntry.SingleTranslation().Id);
+
+        var secondSync = await SyncTwice();
+
+        await AssertTranslations(fwEntry.Id);
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    public async Task TwoEqualTranslationsWithoutAnId_GetOneEach()
+    {
+        var entry = TestEntry();
+        entry.SingleExampleSentence().Translations =
+        [
+            new() { Text = { { "en", new RichString("same", "en") } } },
+            new() { Text = { { "en", new RichString("same", "en") } } },
+        ];
+        entry = await FwDataApi.CreateEntry(entry);
+        await CreateCrdtEntryWithTranslationId(entry, Guid.Empty);
+        await _fixture.RegenerateAndGetSnapshot();
+
+        var secondSync = await SyncTwice();
+
+        await AssertTranslations(entry.Id, "same", "same");
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
+    /// <summary>FieldWorks got the translation from the CRDT, with the id that stands for the missing one. So it isn't missing</summary>
+    [Fact]
+    public async Task FwDataHasTheDefaultId_AndAnotherTranslation_KeepsEachOnce()
+    {
+        var entry = TestEntry();
+        entry.SingleTranslation().Id = Translation.MissingTranslationId;
+        entry = await CrdtApi.CreateEntry(entry);
+        await SyncService.Sync(CrdtApi, FwDataApi, await GetSnapshot());
+        var snapshot = await CrdtApi.TakeProjectSnapshot();
+        snapshot.Entries.Single().SingleTranslation().Id = Translation.MissingTranslationId;
+        await ProjectSnapshotService.SaveProjectSnapshot(FwDataApi.Project, snapshot);
+        var (senseId, exampleId) = (entry.Senses[0].Id, entry.SingleExampleSentence().Id);
+        await CrdtApi.UpdateTranslation(entry.Id, senseId, exampleId, entry.SingleTranslation().Id,
+            new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("edited", "en")));
+        await FwDataApi.AddTranslation(entry.Id, senseId, exampleId, new Translation { Text = { { "en", new RichString("added", "en") } } });
+
+        var secondSync = await SyncTwice();
+
+        await AssertTranslations(entry.Id, "edited", "added");
+        secondSync.Should().Be(new SyncResult(0, 0));
+    }
+
+    [Theory]
     [MemberData(nameof(MissingTranslationIds))]
     public async Task CrdtEntryMissingTranslationId_MultipleFwTranslations_FullSync(Guid missingId)
     {

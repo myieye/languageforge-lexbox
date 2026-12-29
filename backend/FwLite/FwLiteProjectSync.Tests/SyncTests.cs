@@ -155,10 +155,11 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
     {
         var crdtApi = _fixture.CrdtApi;
         var fwdataApi = _fixture.FwDataApi;
-        await _syncService.Import(crdtApi, fwdataApi);
+        var result = await _syncService.Import(crdtApi, fwdataApi);
         await _fixture.RegenerateAndGetSnapshot();
 
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+        result.Should().Be(new SyncResult(fwdataApi.EntryCount, 0));
     }
 
     [Fact]
