@@ -12,6 +12,7 @@ let failNext: Record<string, 'before' | 'after' | undefined>;
 let files: string[];
 let conversionFails: boolean;
 let conversions: number;
+let languagesKnown: boolean;
 let mostConversions: number;
 
 function call<T>(name: string, action: () => T): Promise<T> {
@@ -74,7 +75,8 @@ function create(project: string) {
   return new AddedWords({
     api: () => api,
     project,
-    languages: () => ({word: 'seh', gloss: 'en', recording: 'seh-Zxxx-x-audio'}),
+    languages: () => languagesKnown ? {word: 'seh', gloss: 'en', recording: 'seh-Zxxx-x-audio'} : {},
+    languagesReady: () => Promise.resolve(),
     store,
     saveHandler: new SaveHandler(),
     toFlac: async (file) => {
@@ -108,6 +110,7 @@ beforeEach(() => {
   failNext = {};
   files = [];
   conversionFails = false;
+  languagesKnown = true;
   conversions = mostConversions = 0;
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   URL.createObjectURL = () => 'blob:test';
@@ -245,6 +248,19 @@ describe('nothing is lost', () => {
     expect(stored.size).toBe(0);
   });
 
+  it('a word waits when the languages of the project cannot be loaded', async () => {
+    const words = open();
+    languagesKnown = false;
+    const word = words.addText('nyumba');
+    await settled(words);
+    expect(word.status).toBe('failed');
+    expect(stored.size).toBe(1);
+    languagesKnown = true;
+    words.retry(word);
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('nyumba');
+  });
+
   it('waiting words stay with their project', async () => {
     failNext.createEntry = 'before';
     const words = open();
@@ -313,6 +329,16 @@ it('an affix for a photo keeps its marker, as the type of a saved word cannot ch
   await settled(words);
   expect(word.status).toBe('saved');
   expect(only()).toMatchObject({lexemeForm: {seh: '-anga'}, morphType: MorphTypeKind.Stem});
+});
+
+it('a photo with a word can still get another kind of stem', async () => {
+  const words = open();
+  words.addPhoto(photo());
+  const word = words.addText('anga', MorphTypeKind.Stem, 'anga');
+  await settled(words);
+  words.setWord(word, 'anga', MorphTypeKind.BoundStem, '*anga');
+  await settled(words);
+  expect(only()).toMatchObject({lexemeForm: {seh: 'anga'}, morphType: MorphTypeKind.BoundStem});
 });
 
 describe('taking a word off', () => {

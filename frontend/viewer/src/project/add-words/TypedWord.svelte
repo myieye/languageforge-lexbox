@@ -2,8 +2,8 @@
   import {Button} from '$lib/components/ui/button';
   import {Input} from '$lib/components/ui/input';
   import {Label} from '$lib/components/ui/label';
-  import type {IEntry} from '$lib/dotnet-types';
-  import {classifyDuplicateCheckResults, getDuplicateCheckQueries, normalizeForLooseCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
+  import {SortField, type IEntry, type MorphTypeKind} from '$lib/dotnet-types';
+  import {classifyDuplicateCheckResults, getDuplicateCheckQueries, normalizeForExactCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
   import {logError} from '$lib/errors/global-errors';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useProjectContext} from '$project/project-context.svelte';
@@ -47,19 +47,27 @@
   interface Looked {typed: string; existing: IEntry[]; added?: AddedWord}
   let looked: Promise<Looked> | undefined;
   let lookedFor = '';
-  if (draft.current.added) {
-    lookedFor = draft.current.added.word ?? '';
-    looked = resume($state.snapshot(draft.current.added), lookedFor);
-  }
+  let answered = false;
+  resumeDraft();
 
-  async function resume(data: StoredWord, typed: string): Promise<Looked> {
-    const added = await words.resume(data).catch(logError);
-    return added ? {typed, existing: [], added} : look(typed);
+  function resumeDraft() {
+    if (!draft.current.added) return;
+    const typed = lookedFor = draft.current.added.marked ?? draft.current.added.word ?? '';
+    looked = words.resume($state.snapshot(draft.current.added)).catch(logError)
+      .then(added => ({typed, existing: [], added: added ?? undefined}));
+    const mine = looked;
+    void mine.then(({added}) => {
+      if (!added && looked === mine) forgetAdded();
+    });
   }
 
   function save(typed: string): AddedWord {
+    return words.addText(...parts(typed));
+  }
+
+  function parts(typed: string): [word: string, morphType?: MorphTypeKind, marked?: string] {
     const match = findMorphType(typed, morphTypes.current);
-    return match.valid ? words.addText(stripMarkers(typed, match), match.kind, typed) : words.addText(typed);
+    return match.valid ? [stripMarkers(typed, match), match.kind, typed] : [typed];
   }
 
   /** A new word is saved before its meaning is typed. One that exists already waits for the meaning. */
@@ -68,7 +76,9 @@
     let existing: IEntry[] = [];
     try {
       const queries = getDuplicateCheckQueries({lexemeForm: {[wordWs.wsId]: typed}, citationForm: {}}, undefined, writingSystems);
-      existing = classifyDuplicateCheckResults(await unlessConnectionLost(() => api.searchEntries(typed)), queries, writingSystems)
+      existing = classifyDuplicateCheckResults(await unlessConnectionLost(() => api.searchEntries(typed, {
+        offset: 0, count: 50, order: {field: SortField.SearchRelevance, writingSystem: wordWs.wsId, ascending: true},
+      })), queries, writingSystems)
         .filter(({kind}) => kind === 'same-word').map(({entry}) => entry);
     } catch (error) {
       logError(error); // better a word twice than not at all
@@ -85,8 +95,11 @@
       looked = before ? before.then(({added}) => correct(added, typed)) : look(typed);
       lookedFor = typed;
       const mine = looked;
+      answered = false;
       void mine.then(({added}) => {
-        if (looked === mine) draft.current.added = added && textsOf(added);
+        if (looked !== mine) return;
+        answered = true;
+        draft.current.added = added && textsOf(added);
       });
     }
     glossInput?.focus();
@@ -98,7 +111,10 @@
 
   /** An emptied field starts another word. Otherwise the next text would replace the one that is saved already. */
   function forgetWhenEmptied() {
-    if (draft.current.word) return;
+    if (!draft.current.word) forgetAdded();
+  }
+
+  function forgetAdded() {
     looked = undefined;
     lookedFor = '';
     draft.current.added = undefined;
@@ -107,14 +123,13 @@
   /** The word was changed before its meaning was entered */
   function correct(added: AddedWord | undefined, typed: string): Looked | Promise<Looked> {
     if (!added || !words.words.includes(added)) return look(typed);
-    const match = findMorphType(typed, morphTypes.current);
-    const kind = match.valid ? match.kind : undefined;
+    const [word, kind, marked] = parts(typed);
     const {data} = added;
     if (kind !== data.morphType && !data.recording && !data.photo) {
       words.remove(added); // a saved stem can't become an affix
       return look(typed);
     }
-    words.setWord(added, match.valid ? stripMarkers(typed, match) : typed, kind, typed);
+    words.setWord(added, word, kind, marked);
     return {typed, existing: [], added};
   }
 
@@ -123,21 +138,23 @@
     if (!draft.current.word.trim()) return wordInput?.focus();
     enterWord();
     const result = looked!;
+    const letGo = answered ? undefined : words.hold(gloss, ...parts(lookedFor));
     looked = undefined;
     lookedFor = '';
     draft.current = {word: '', gloss: ''};
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
-    void result.then((answer) => finish(answer, gloss));
+    void result.then((answer) => finish(answer, gloss)).finally(letGo);
   }
 
-  function finish({typed, existing, added}: Looked, gloss: string) {
-    if (added && !words.words.includes(added)) added = save(typed); // removed before its meaning was there
+  function finish({typed, existing, added}: Looked, gloss: string): void {
+    // Removed before its meaning was there
+    if (added ? !words.words.includes(added) : !existing.length) added = save(typed);
     if (added) {
       if (gloss) words.setGloss(added, gloss);
       return;
     }
     const same = existing.flatMap(({senses}) => senses)
-      .find(sense => writingSystems.analysisNoAudio.some(({wsId}) => normalizeForLooseCompare(sense.gloss[wsId]) === normalizeForLooseCompare(gloss)));
+      .find(sense => normalizeForExactCompare(sense.gloss[glossWs.wsId]).toLowerCase() === normalizeForExactCompare(gloss).toLowerCase());
     if (gloss && !same) {
       words.setGloss(save(typed), gloss);
       return;

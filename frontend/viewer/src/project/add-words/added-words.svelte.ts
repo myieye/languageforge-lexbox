@@ -23,6 +23,8 @@ interface Options {
   api: () => IMiniLcmJsInvokable;
   project: string;
   languages: () => WordLanguages;
+  /** Before that they are empty */
+  languagesReady: () => Promise<void>;
   store: WordStore;
   saveHandler: SaveHandler;
   toFlac?: (file: File) => Promise<File>;
@@ -74,7 +76,17 @@ function asFile({pieces, name, type}: StoredFile): File {
 async function convertToFlac(file: File): Promise<File> {
   const {signal} = new AbortController();
   const ffmpeg = await FFmpegApi.create();
-  return ffmpeg.readFile(await ffmpeg.convertToFlac(await ffmpeg.toFFmpegFile(file, signal), signal), signal);
+  const original = await ffmpeg.toFFmpegFile(file, signal);
+  try {
+    const converted = await ffmpeg.convertToFlac(original, signal);
+    try {
+      return await ffmpeg.readFile(converted, signal);
+    } finally {
+      await ffmpeg.deleteFile(converted, signal);
+    }
+  } finally {
+    await ffmpeg.deleteFile(original, signal);
+  }
 }
 
 const symbol = Symbol.for('fw-lite-added-words');
@@ -92,6 +104,10 @@ export function useAddedWords(): AddedWords {
       gloss: writingSystems.analysisNoAudio[0]?.wsId,
       recording: writingSystems.recordingWs?.wsId,
     }),
+    languagesReady: async () => {
+      while (!writingSystems.loaded) await delay(50);
+      if (!writingSystems.vernacular.length) await writingSystems.refetch();
+    },
     store: new IndexedDbWordStore(),
     saveHandler,
   }));
@@ -169,6 +185,7 @@ export class AddedWords {
     this.#abort.abort();
     await delay(CLOSING_MS); // a recording that was interrupted arrives a moment later
     while (this.words.some(({status}) => status === 'saving')) await delay(100);
+    for (const word of this.words) word.release();
     this.#release();
   }
 
@@ -202,6 +219,13 @@ export class AddedWords {
   setWord(target: AddedWord, word: string, morphType?: MorphTypeKind, marked?: string): void {
     Object.assign(target.data, {word, morphType, marked});
     this.#save(target);
+  }
+
+  /** Keeps a typed word on the device while nobody knows yet whether it is new. Call what it returns when that is known. */
+  hold(gloss: string, word: string, morphType?: MorphTypeKind, marked?: string): () => void {
+    const held = this.#new();
+    void this.#store({...held.data, gloss: gloss || undefined, word, morphType, marked});
+    return () => void this.#forget(held);
   }
 
   setGloss(target: AddedWord, gloss: string): void {
@@ -250,7 +274,7 @@ export class AddedWords {
     await this.#started;
     const known = this.words.find(({id}) => id === data.id);
     if (known || !(await unlessConnectionLost(() => this.#options.api().getEntry(data.id)))) return known;
-    const word = new AddedWord({...data, session: this.#session, saved: {word: data.word}});
+    const word = new AddedWord({...data, session: this.#session, saved: {word: data.marked ?? data.word}});
     this.words = [word, ...this.words];
     this.current = word;
     return word;
@@ -359,6 +383,7 @@ export class AddedWords {
     await this.#store({...data});
 
     // More can arrive while this is saved
+    await this.#options.languagesReady();
     const saving = {...data, recording: data.recording?.mediaUri ? data.recording : undefined, photo: data.photo?.mediaUri ? data.photo : undefined};
     const existing = await unlessConnectionLost(() => api.getEntry(data.id));
     if (!existing && data.saved) return false;
@@ -373,26 +398,29 @@ export class AddedWords {
     } else {
       await unlessConnectionLost(() => api.createEntry(this.#filled(saving, defaultEntry(), false), createEntryOptions.withMainPublication));
     }
-    data.saved = {word: saving.word, gloss: saving.gloss, recording: saving.recording?.mediaUri, photo: saving.photo?.mediaUri};
+    data.saved = {word: saving.marked ?? saving.word, gloss: saving.gloss, recording: saving.recording?.mediaUri, photo: saving.photo?.mediaUri};
     return true;
   }
 
   /** What was saved before may have been corrected elsewhere since */
   #isNew({saved, ...data}: StoredWord, part: keyof SavedParts): boolean {
-    const value = data[part];
+    const value = part === 'word' ? data.marked ?? data.word : data[part];
     const current = typeof value === 'object' ? value.mediaUri : value;
     return !!current && current !== saved?.[part];
   }
 
   #filled(data: StoredWord, entry: IEntry, isSaved: boolean): IEntry {
     const languages = this.#options.languages();
+    if ((data.word && !languages.word) || (data.gloss && !languages.gloss) || (data.recording && !languages.recording)) {
+      throw new Error('The project has no language for a part of this word');
+    }
     entry.id = data.id;
-    if (this.#isNew(data, 'word') && languages.word) {
+    if (this.#isNew(data, 'word')) {
       const keepsType = isSaved && !!data.morphType && !!morphTypeChangeProblem(entry, data.morphType);
-      entry.lexemeForm[languages.word] = keepsType && data.marked || data.word!;
+      entry.lexemeForm[languages.word!] = keepsType && data.marked || data.word!;
       if (data.morphType && !keepsType) entry.morphType = data.morphType;
     }
-    if (this.#isNew(data, 'recording') && languages.recording) entry.lexemeForm[languages.recording] = data.recording!.mediaUri!;
+    if (this.#isNew(data, 'recording')) entry.lexemeForm[languages.recording!] = data.recording!.mediaUri!;
     if (!this.#isNew(data, 'gloss') && !this.#isNew(data, 'photo') && (data.saved || !data.topic)) return entry;
     let sense = entry.senses.find(({id}) => id === data.senseId);
     if (!sense) {
@@ -400,7 +428,7 @@ export class AddedWords {
       if (this.#isNew(data, 'photo')) sense.pictures = [pictureOf(data)];
       entry.senses.push(sense);
     }
-    if (this.#isNew(data, 'gloss') && languages.gloss) sense.gloss[languages.gloss] = data.gloss!;
+    if (this.#isNew(data, 'gloss')) sense.gloss[languages.gloss!] = data.gloss!;
     return entry;
   }
 

@@ -208,7 +208,7 @@
     errors = [];
     try {
       await editor?.commit();
-      if (!sense || !(writingSystemService.firstGloss(sense) || writingSystemService.firstDef(sense))) {
+      if (!sense || !writingSystemService.hasGlossOrDef(sense)) {
         if (!sense) addSense();
         await tick();
         // the view can hide one of them

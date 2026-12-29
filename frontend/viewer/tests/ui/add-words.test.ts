@@ -193,6 +193,12 @@ test.describe('on a computer', () => {
 
   test('the same word with the same meaning is not added again', async ({page}) => {
     const ui = await openPage(page, true);
+    await page.evaluate(() => {
+      // Calls to .NET fail when an argument is missing
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const search = demoApi.searchEntries.bind(demoApi);
+      demoApi.searchEntries = (...args) => args.length < 2 ? Promise.reject(new Error('missing argument')) : search(...args);
+    });
     for (let i = 0; i < 2; i++) {
       await ui.word.fill('zzkali');
       await ui.word.press('Enter');
@@ -205,6 +211,17 @@ test.describe('on a computer', () => {
     expect(await find(page, ({lexemeForm}) => lexemeForm.seh === 'zzkali')).toHaveLength(1);
     await page.getByRole('button', {name: 'Add anyway'}).click();
     await expect.poll(async () => (await find(page, ({lexemeForm}) => lexemeForm.seh === 'zzkali')).length).toBe(2);
+  });
+
+  test('meanings that differ in an accent are two', async ({page}) => {
+    const ui = await openPage(page, true);
+    for (const gloss of ['péché', 'pêche']) {
+      await ui.word.fill('zzkali');
+      await ui.word.press('Enter');
+      await ui.gloss.fill(gloss);
+      await ui.gloss.press('Enter');
+      await expect.poll(async () => (await find(page, ({senses}) => senses[0]?.gloss.en === gloss)).length).toBe(1);
+    }
   });
 
   test('half-typed text is still there after a reload', async ({page}) => {
@@ -300,6 +317,10 @@ test.describe('on a computer', () => {
     expect(await typed(page)).toHaveLength(1);
     await page.getByRole('button', {name: 'Browse'}).click();
     await expect.poll(() => typed(page)).toEqual([]);
+    await page.getByRole('button', {name: 'Add words'}).click();
+    await expect(ui.word).toHaveValue('zzkali');
+    await page.waitForTimeout(3000);
+    expect(await typed(page)).toEqual([]);
   });
 
   test('a word removed before its meaning is typed is added again with it', async ({page}) => {
@@ -310,6 +331,22 @@ test.describe('on a computer', () => {
     await ui.gloss.fill('fierce');
     await ui.gloss.press('Enter');
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
+  });
+
+  test('the app closes while looking for the word: it is saved at the next start', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
+    for (const [word, gloss] of [['zzkali', 'fierce'], ['zzmwezi', 'moon']]) {
+      await ui.word.fill(word);
+      await ui.word.press('Enter');
+      await ui.gloss.fill(gloss);
+      await ui.gloss.press('Enter');
+      await expect(ui.word).toHaveValue('');
+    }
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce'], ['zzmwezi', 'moon']]);
   });
 
   test('a lost connection while looking for the word keeps it', async ({page}) => {
