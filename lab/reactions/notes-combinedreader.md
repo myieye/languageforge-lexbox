@@ -1,0 +1,19 @@
+# combinedreader notes
+start 08:41 UTC. worktree /home/user/wt/combinedreader (branch combinedreader-local -> claude/everything). scripts /tmp/run/cr-{t,b,c}.sh
+Own risks: A1 text written on source offline before merge, source not in snapshot -> FindCustomTextsLeftBehind never looks | A2 single text other ws | A3 chain S>T>U w/ unknown field | A4 field deleted, edits naming it | A5 undo then sync w/ custom text left behind taken | B1 kill between CRDT writes (TakeCustomTextsAlong twice?) | B2 swap+merge record | C undo after swap with equal text in one ws | D wave of homograph changes, renumber ping-pong with FieldWorks | E restore DeleteWithMerged + custom texts | F activity key twice
+- 08:46 C settled: real, and worse: 4 tests in SwapAndMergeTests fail (sing lost in FieldWorks, also when merge was synced before the undo; and when the merge chose the same text as the swap). Fix under way: GetEntryChanges returns merges/undos whole; LexemeFormHistory records what a merge replaced per form and puts it back on undo.
+- D design: measure on sena-3 (damaged at import / after last sync / old snapshot without numbers)
+- F done locally: 285 6f37148f2 (branches cr285, crbase, crscreens in worktree /home/user/wt/cr285), not pushed yet. Storybook: PLAYWRIGHT_BROWSERS_PATH=scratchpad/browsers VITEST_CHROMIUM_ONLY=true vitest --project storybook
+- swap fix d428267ad committed; 90 swap tests ok. Labs: CustomTextsOfConcurrentMergesTests, HomographWaveLab
+- 09:0x Table (2 devices + FieldWorks, 1152 cases, undo before/after): last sync 0/0, all sides equal; losses only where two Lite devices wrote without seeing each other (as note/gloss: LWW, stays in history). One asymmetry: first custom text on a word NEW since last sync, merged by a device that hadn't seen it: not taken along (snapshot only) = limit to describe. Double "a." when both sides appended to same text of merged word and FW merged (joined w/ space): both kept whole, cosmetic.
+- RandomMergeRestoreTests (new, 2 devices, merges/undo/delete/restore/custom texts): 180 histories fine; limit: example of merged word stays with the first restored one
+- 09:13 homograph tie order fixed (commit 'Homographs keep their order..', belongs on #293 too, to cherry-pick). Wave measured on sena-3 (108 homographs/1462 words): upgrade 0 changes even if numbers wrong on both sides; only groups damaged since last sync: zeros/gaps 108, doubles 63 changes in FW; second sync 0. Output keep/homograph-wave-sena3.txt
+- next: random recovery new seeds, random merges new seeds, app trial, planted bugs, push
+- app running: /tmp/run/cr-app a on 5597, vite 5591 (stop by pids: pgrep -f cr-app/bin, vite in combinedreader)
+- app tried desktop+phone on sena-3 (fwdata) and crdt: fine; stopped. Self link only arises when a meaning is moved in FieldWorks (merge drops the link).
+- planting in worktree /home/user/wt/crplant (detached), sims seeds 5000-5030 running -> /tmp/run/cr-sim.txt
+- 09:30 merged #298 chain locally into combinedreader-local (beb0dbb50); branches crhom, crbase, crscreens, cr285 ready to push (after CI considerations). Plants running (cr-plant.txt)
+- 09:3x pushed 285 6f37148f2, 293 8ab0512cb, base 1dc2263ea, 298 5a3c2941d; Fork FwLite dispatched on 285,293,298
+- all 7 plants caught (3 needed new tests); random swap+merge 4x600 steps ok; waiting plant3, sim NothingIsLost 5000-5015; cr-desc.py ready (needs cr-ci.txt cr-review.md cr-row.md)
+- 10:10 PUSHED everything d825d8a65. runs 52497980135 FwLite, 52497980139 API, 52497980132 UI, 52497980048 Harmony, 52497970351 kind. 285/293/298 CI green (52491881343, 52491884693, 52491888510). Then: rows 285/293/298, cr-ci.txt, cr-desc.py -> PATCH 149, report
+## END 10:42: d825d8a65 green (all 5, first attempt); descriptions of 149, 285, 293, 298 updated. Worktree /home/user/wt/combinedreader kept. Labs in keep/: HomographWaveLab.cs.txt, homograph-wave-sena3.txt

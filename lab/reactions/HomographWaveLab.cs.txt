@@ -1,0 +1,75 @@
+using FwDataMiniLcmBridge.Api;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+using Xunit.Abstractions;
+
+namespace FwLiteProjectSync.Tests;
+
+[Collection(Sena3Collection.Name)]
+[Trait("Lab","1")]
+public class HomographWaveLab(Sena3Fixture fixture, ITestOutputHelper output)
+{
+    [Theory]
+    [InlineData("none", "before")]
+    [InlineData("zeros", "before")]
+    [InlineData("zeros", "after")]
+    [InlineData("gaps", "before")]
+    [InlineData("gaps", "after")]
+    [InlineData("doubles", "before")]
+    [InlineData("doubles", "after")]
+    [InlineData("none", "oldsnapshot")]
+    [InlineData("doubles", "oldsnapshot")]
+    public async Task Wave(string damage, string when)
+    {
+        using var project = await fixture.SetupProjects();
+        var (crdt, fw) = (project.CrdtApi, project.FwDataApi);
+        var sync = project.Services.GetRequiredService<CrdtFwdataProjectSyncService>();
+        var snapshots = project.Services.GetRequiredService<ProjectSnapshotService>();
+        fw.ReadCustomFieldValues = true;
+        var groups = fw.EntriesRepository.AllInstances().Where(e => e.HomographNumber > 0).GroupBy(e => (e.HomographFormKey, e.PrimaryMorphType?.SecondaryOrder ?? 0)).ToArray();
+        File.AppendAllText("/tmp/run/cr-wave-out.txt", "\n" + $"{fw.EntryCount} words, {groups.Sum(g => g.Count())} homographs in {groups.Length} groups, {groups.Count(g => !g.Select(e => e.HomographNumber).Order().SequenceEqual(Enumerable.Range(1, g.Count())))} wrong");
+        if (when is "before" or "oldsnapshot") Damage();
+        await sync.Import(crdt, fw);
+        if (when == "oldsnapshot")
+        {
+            foreach (var e in await crdt.GetAllEntries().Where(e => e.HomographNumber > 0).ToArrayAsync())
+                await crdt.SubmitUpdateEntry(e.Id, new UpdateObjectInput<Entry>().Set(x => x.HomographNumber, 0));
+        }
+        await Regenerate();
+        if (when == "after") Damage();
+        var before = Numbers();
+        await Sync("first");
+        await Sync("second");
+        // One new homograph, and one edited gloss
+        var word = groups.First(g => g.Count() == 2 && g.First().LexemeFormOA?.MorphTypeRA?.Guid == MoMorphTypeTags.kguidMorphStem);
+        await crdt.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { [fw.HomographWritingSystem] = word.Key.HomographFormKey }, MorphType = MorphTypeKind.Stem });
+        await Sync("a new homograph");
+        await Sync("last");
+
+        void Damage()
+        {
+            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("d", "u", fw.Cache.ActionHandlerAccessor, () =>
+            {
+                foreach (var g in groups)
+                foreach (var (i, e) in g.OrderBy(e => e.HomographNumber).Index().ToArray())
+                    e.HomographNumber = damage switch { "zeros" => 0, "gaps" => i + 2, "doubles" => Math.Max(i, 1), _ => e.HomographNumber };
+            });
+        }
+        Dictionary<Guid, int> Numbers() => fw.EntriesRepository.AllInstances().ToDictionary(e => e.Guid, e => e.HomographNumber);
+        async Task Regenerate() => await snapshots.RegenerateProjectSnapshot(crdt, fw.Project, keepBackup: false);
+        async Task Sync(string name)
+        {
+            before = Numbers();
+            var r = await sync.Sync(crdt, fw, (await snapshots.GetProjectSnapshot(fw.Project))!);
+            await Regenerate();
+            var now = Numbers();
+            var lite = await crdt.GetAllEntries().ToDictionaryAsync(e => e.Id, e => e.HomographNumber);
+            File.AppendAllText("/tmp/run/cr-wave-out.txt", "\n" + $"{damage} {when}, {name}: CRDT {r.CrdtChanges}, FieldWorks {r.FwdataChanges}; numbers changed in FieldWorks {before.Count(b => now[b.Key] != b.Value)}, wrong there {now.GroupBy(n => fw.EntriesRepository.GetObject(n.Key).HomographFormKey).Count(g => g.Any(n => n.Value > 0) && !g.Select(n => n.Value).Order().SequenceEqual(Enumerable.Range(1, g.Count())))}, different in Lite {now.Count(n => lite.GetValueOrDefault(n.Key) != n.Value)}");
+        }
+    }
+}

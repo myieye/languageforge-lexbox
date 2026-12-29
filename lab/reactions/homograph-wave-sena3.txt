@@ -1,0 +1,46 @@
+
+1462 words, 108 homographs in 45 groups, 0 wrong
+zeros after, first: CRDT 57, FieldWorks 108; numbers changed in FieldWorks 108, wrong there 5, different in Lite 0
+zeros after, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+zeros after, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+zeros after, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+1462 words, 108 homographs in 45 groups, 0 wrong
+gaps before, first: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 44, different in Lite 0
+gaps before, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 44, different in Lite 0
+gaps before, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 0, wrong there 43, different in Lite 0
+gaps before, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 43, different in Lite 0
+1462 words, 108 homographs in 45 groups, 0 wrong
+doubles before, first: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 44, different in Lite 0
+doubles before, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 44, different in Lite 0
+doubles before, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 1, wrong there 43, different in Lite 0
+doubles before, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 43, different in Lite 0
+1462 words, 108 homographs in 45 groups, 0 wrong
+zeros before, first: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 0, different in Lite 0
+zeros before, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 0, different in Lite 0
+zeros before, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 2, wrong there 0, different in Lite 0
+zeros before, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 0, different in Lite 0
+1462 words, 108 homographs in 45 groups, 0 wrong
+gaps after, first: CRDT 0, FieldWorks 108; numbers changed in FieldWorks 108, wrong there 5, different in Lite 0
+gaps after, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+gaps after, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+gaps after, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+1462 words, 108 homographs in 45 groups, 0 wrong
+none oldsnapshot, first: CRDT 108, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+none oldsnapshot, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+none oldsnapshot, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+none oldsnapshot, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+1462 words, 108 homographs in 45 groups, 0 wrong
+none before, first: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+none before, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+none before, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+none before, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+1462 words, 108 homographs in 45 groups, 0 wrong
+doubles after, first: CRDT 46, FieldWorks 63; numbers changed in FieldWorks 63, wrong there 5, different in Lite 0
+doubles after, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+doubles after, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+doubles after, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+1462 words, 108 homographs in 45 groups, 0 wrong
+doubles oldsnapshot, first: CRDT 108, FieldWorks 63; numbers changed in FieldWorks 63, wrong there 5, different in Lite 0
+doubles oldsnapshot, second: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+doubles oldsnapshot, a new homograph: CRDT 0, FieldWorks 1; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
+doubles oldsnapshot, last: CRDT 0, FieldWorks 0; numbers changed in FieldWorks 0, wrong there 5, different in Lite 0
