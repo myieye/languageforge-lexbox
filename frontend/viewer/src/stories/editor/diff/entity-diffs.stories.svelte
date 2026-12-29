@@ -2,6 +2,8 @@
   import {defineMeta} from '@storybook/addon-svelte-csf';
   import * as Editor from '$lib/components/editor';
   import {MorphTypeKind, ViewBase, type ICustomView, type IEntry, type IExampleSentence, type IPartOfSpeech, type ISense, type IWritingSystem} from '$lib/dotnet-types';
+  import {demoCustomFieldIds} from '$project/demo/demo-custom-fields';
+  import {expect, within} from 'storybook/test';
   import {_entries, partsOfSpeech, writingSystems} from '$project/demo/demo-entry-data';
   import {RichTextToggle} from '$lib/dotnet-types/generated-types/MiniLcm/Models/RichTextToggle';
   import DiffEntryPrimitive from '$lib/entry-editor/diff-view/DiffEntryPrimitive.svelte';
@@ -64,6 +66,14 @@
     exampleFields: [],
   };
   const viewAfter: ICustomView = {...viewBefore, entryFields: [{fieldId: 'lexemeForm'}], senseFields: [{fieldId: 'gloss'}, {fieldId: 'definition'}], analysis: []};
+
+  function withTexts(texts: Record<string, [ws: string, text: string]>): ISense {
+    const richTexts = Object.entries(texts).map(([id, [ws, text]]) => [id, {[ws]: {spans: [{text, ws}]}}]);
+    return {...senseBefore, customFields: {texts: Object.fromEntries(richTexts)}};
+  }
+  // A single text that moved to another writing system, and a field that was deleted in FieldWorks since
+  const textsBefore = withTexts({[demoCustomFieldIds.researchNote]: ['seh', 'nyumba'], gone: ['en', 'old']});
+  const textsAfter = withTexts({[demoCustomFieldIds.researchNote]: ['en', 'house'], gone: ['en', 'new']});
 </script>
 
 <Story name="Entities and objects">
@@ -129,6 +139,22 @@
 
         <div class="col-span-full font-bold">Custom view</div>
         <DiffFieldRows mode="changes" rows={objectDiffRows.CustomView} before={viewBefore} after={viewAfter} />
+      </Editor.Grid>
+    </Editor.Root>
+  {/snippet}
+</Story>
+
+<Story name="Custom fields" play={async ({canvasElement}) => {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByText('Research note')).toBeVisible();
+  await expect(await canvas.findByText('Deleted custom field')).toBeVisible();
+  await expect(canvas.queryByText('Plural')).toBeNull();
+  await expect(canvas.queryByText('No visible changes')).toBeNull();
+}}>
+  {#snippet template()}
+    <Editor.Root>
+      <Editor.Grid>
+        <DiffSensePrimitive mode="changes" before={textsBefore} after={textsAfter} />
       </Editor.Grid>
     </Editor.Root>
   {/snippet}
