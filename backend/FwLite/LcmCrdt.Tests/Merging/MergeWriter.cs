@@ -13,7 +13,7 @@ internal static class MergeWriter
     public static IChange[] Merge(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine = null, params IChange[] chosen)
     {
         var senses = words.Senses.OrderBy(s => s.EntryId == source).ThenBy(s => s.Order).ThenBy(s => s.Id).Select(s => s.Id).ToArray();
-        Guid[] included = [.. new[] { source, target }.Concat(combine?.Keys ?? []).Concat(combine?.Values.Distinct() ?? []).SelectMany(words.MergedHere)];
+        Guid[] included = [.. new[] { source, target }.Concat(combine?.Keys ?? []).Concat(combine?.Values ?? []).Concat(chosen.Select(c => c.EntityId)).Distinct().SelectMany(words.MergedHere)];
         return [EntryMerge.MergeEntries(source, target, combine?.OrderBy(c => Array.IndexOf(senses, c.Key)), included, chosen)];
     }
 

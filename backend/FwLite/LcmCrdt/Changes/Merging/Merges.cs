@@ -21,6 +21,16 @@ internal static class Merges
     public static bool HasOtherMergesThan(this IMergeable o, Guid[]? included, Guid mergedId) =>
         o.MergedHere?.Except(included ?? []).Any(id => id != mergedId) is true;
 
+    /// <summary>Only what the author knew all merges into: its text has those of the others too</summary>
+    /// <param name="mergedId"><inheritdoc cref="HasOtherMergesThan"/></param>
+    public static async ValueTask EmitEdits(this IChangeContext context, IEnumerable<IChange>? edits, Guid[]? included, Guid mergedId)
+    {
+        foreach (var edit in edits ?? [])
+        {
+            if ((await context.GetSnapshot(edit.EntityId))?.Entity.DbObject is not IMergeable edited || !edited.HasOtherMergesThan(included, mergedId)) context.Emit(edit);
+        }
+    }
+
     /// <summary>
     /// The object itself, or where it was merged. Always ends: a merge points from an object it deletes to one that exists,
     /// and an object that comes back points nowhere.
