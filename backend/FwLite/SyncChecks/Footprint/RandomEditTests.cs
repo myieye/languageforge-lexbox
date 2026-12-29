@@ -24,10 +24,13 @@ public class RandomEditTests(ITestOutputHelper output)
 
     private static readonly string[] References = ["Sense", "Msa", "Morph"];
 
+    /// <summary>Set it to seeds with commas between them, to run others</summary>
+    public const string SeedsVariable = "SYNC_CHECKS_SEEDS";
+
+    public static TheoryData<int> Seeds => [.. (Environment.GetEnvironmentVariable(SeedsVariable) ?? "1,2,4").Split(',').Select(int.Parse)];
+
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(4)]
+    [MemberData(nameof(Seeds))]
     public async Task NothingGetsLost(int seed)
     {
         var random = new Random(seed);

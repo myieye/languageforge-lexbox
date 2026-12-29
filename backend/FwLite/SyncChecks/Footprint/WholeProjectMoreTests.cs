@@ -4,7 +4,9 @@ using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
+using SyncChecks.Checks;
 using SyncChecks.GeneratedProjects;
+using SyncChecks.Projects;
 using SyncChecks.RawFwData;
 using Xunit.Abstractions;
 
@@ -33,6 +35,7 @@ public class WholeProjectUndoTests(ITestOutputHelper output) : WholeProjectTests
             InFwLiteProject = fwLite => fwLite.RestoreEntry(word.Guid),
             Edited = null,
             Expected = null,
+            Differences = _ => files.Senses(word).SelectMany(s => ReversalsOf(files, s)).Select(r => InFwLite(r.Id, "ReversalEntry.SenseIds", "", LostReversal)),
         };
     }, $"{nameof(Word_RestoredAfterItsDeletionWasSynced)}({kind})");
 
@@ -51,8 +54,45 @@ public class WholeProjectUndoTests(ITestOutputHelper output) : WholeProjectTests
     public Task CombinedMeanings_UndoneAfterTheSync() => Check(files =>
     {
         var words = HiddenData.Stems(files)[..2];
-        return Edit(words, api => api.UndoMergeEntries(words[0].Guid)) with { FirstInFwLite = api => Combine(api, words) };
+        return Edit(words, api => api.UndoMergeEntries(words[0].Guid)) with
+        {
+            FirstInFwLite = api => Combine(api, words),
+            Differences = merged =>
+            [
+                .. WholeProjectWordTests.TakenApart(files, merged, words[0], words[1], files.Senses(words[0])[1..]),
+                .. ReversalsOf(files, files.Senses(words[0])[0]).Select(r => InFwLite(r.Id, "ReversalEntry.SenseIds", JsonList(files.Senses(words[1])[0].Id), LostReversal)),
+            ],
+        };
     });
+
+    /// <summary>
+    /// A limit, not a wish: FLEx joined the two meanings, and only it knows which words in texts and reversal entries belonged to which of them.
+    /// So those of the meaning that comes back stay with the other one.
+    /// </summary>
+    [Fact]
+    public async Task CombinedMeanings_UndoneAfterTheSync_LeaveTheWordsInTextsBehind()
+    {
+        await using var workspace = new Workspace();
+        var (fwLite, flex) = await SyncedProject.Sena3WithHiddenData.CopyTo(workspace);
+        var files = flex.ReadFiles();
+        var words = HiddenData.Stems(files)[..2];
+        var (back, other) = (files.Senses(words[0])[0], files.Senses(words[1])[0]);
+        var before = WordsWith(files, "Sense", back.Id).Select(w => w.Id).ToArray();
+        before.Should().NotBeEmpty();
+        await Combine(fwLite.UserApi, words);
+        await SyncStep.Run(fwLite, flex);
+
+        await fwLite.UserApi.UndoMergeEntries(words[0].Guid);
+        await SyncStep.Run(fwLite, flex);
+
+        var after = flex.ReadFiles();
+        after.Senses(after.Objects[words[0].Id]).Select(s => s.Id).Should().Contain(back.Id);
+        before.Select(id => after.Objects[id].References("Sense").Single()).Should().AllBe(other.Id);
+        // Whatever they name fits together
+        before.Select(id => after.Objects[id].References("Msa").Single()).Should().AllBe(after.Objects[other.Id].References("MorphoSyntaxAnalysis").Single());
+    }
+
+    private const string LostReversal = "FwLite only reads reversal entries, and in FLEx they lost the meaning before it came back";
 
     private static async Task Combine(IMiniLcmApi api, RawObject[] words)
     {
@@ -64,26 +104,53 @@ public class WholeProjectUndoTests(ITestOutputHelper output) : WholeProjectTests
 /// <summary>Items that other things in the project use</summary>
 public class WholeProjectDeletedItemTests(ITestOutputHelper output) : WholeProjectTests(output)
 {
+    /// <summary>The project only has the main one, which nobody can delete. Some words, senses and examples aren't in the new one.</summary>
     [Fact]
-    public Task Publication_Deleted() => Delete(
-        files => files.All(RawObject.PublicationClass).Last(p => files.All("LexSense").Any(s => s.References("DoNotPublishIn").Contains(p.Id)) && p.Value("IsProtected").ToLowerInvariant() != "true"),
-        (api, id) => api.DeletePublication(id));
-
-    [Fact]
-    public Task ComplexFormType_Deleted() => Delete(
-        files => files.Objects[files.Owned(HiddenData.ComplexForm(files), "EntryRefs")[0].References("ComplexEntryTypes")[0]],
-        (api, id) => api.DeleteComplexFormType(id));
-
-    [Fact]
-    public Task VariantType_Deleted() => Delete(
-        files => files.Objects[files.Owned(HiddenData.Variant(files), "EntryRefs")[0].References("VariantEntryTypes")[0]],
-        (api, id) => api.DeleteVariantType(id));
-
-    private Task Delete(Func<RawProject, RawObject> choose, Func<IMiniLcmApi, Guid, Task> delete, [System.Runtime.CompilerServices.CallerMemberName] string name = "") => Check(files =>
+    public Task Publication_Deleted() => Check(files =>
     {
-        var item = choose(files);
-        return Edit([item], api => delete(api, item.Guid)) with { ControlInFlex = flex => flex.Get<ICmPossibility>(item.Id).Delete() };
-    }, name);
+        var words = HiddenData.Stems(files)[..2];
+        var publication = Guid.NewGuid();
+        return new()
+        {
+            About = [$"{publication}"],
+            FirstInFlex = flex =>
+            {
+                var created = flex.Cache.ServiceLocator.GetInstance<ICmPossibilityFactory>().Create(publication, flex.Cache.LangProject.LexDbOA.PublicationTypesOA);
+                flex.Set(created, "Name", (files.Analysis[0], "new"));
+                foreach (var entry in words.Select(w => flex.Get<ILexEntry>(w.Id)))
+                {
+                    entry.DoNotPublishInRC.Add(created);
+                    entry.DoNotShowMainEntryInRC.Add(created);
+                    entry.SensesOS[0].DoNotPublishInRC.Add(created);
+                    entry.SensesOS[0].ExamplesOS[0].DoNotPublishInRC.Add(created);
+                }
+            },
+            InFwLite = api => api.DeletePublication(publication),
+            Edited = null,
+            Expected = null,
+            ControlInFlex = flex => flex.Get<ICmPossibility>($"{publication}").Delete(),
+        };
+    });
+
+    [Fact]
+    public Task ComplexFormType_Deleted() => Check(files =>
+    {
+        var type = files.Objects[files.Owned(HiddenData.ComplexForm(files), "EntryRefs")[0].References("ComplexEntryTypes")[0]];
+        return Edit([type], api => api.DeleteComplexFormType(type.Guid)) with { ControlInFlex = flex => flex.Get<ILexEntryType>(type.Id).Delete() };
+    });
+
+    /// <summary>FLEx protects all that it comes with, and then the type comes back, see VariantSyncTests</summary>
+    [Fact]
+    public Task VariantType_Deleted() => Check(files =>
+    {
+        var type = files.Objects[files.Owned(HiddenData.Variant(files), "EntryRefs")[0].References("VariantEntryTypes")[0]];
+        return Edit([type], api => api.DeleteVariantType(type.Guid)) with
+        {
+            FirstInFlex = flex => flex.Get<ILexEntryType>(type.Id).IsProtected = false,
+            ControlInFlex = flex => flex.Get<ILexEntryType>(type.Id).Delete(),
+            Differences = _ => KeptItemsBelow(files, type, (RawObject.VariantClass, "VariantEntryTypes")),
+        };
+    });
 }
 
 public class WholeProjectWritingSystemTests(ITestOutputHelper output) : WholeProjectTests(output)

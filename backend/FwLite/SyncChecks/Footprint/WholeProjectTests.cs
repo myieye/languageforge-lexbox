@@ -55,11 +55,52 @@ public abstract class WholeProjectTests(ITestOutputHelper output) : FootprintTes
     /// <summary>An unordered list after something was added to it and removed from it</summary>
     protected static string Collection(IEnumerable<string> ids) => string.Join(' ', ids.Order(StringComparer.Ordinal));
 
+    /// <summary>FwLite's lists are flat, so its user deletes one item. FLEx deletes all below it too, and asks first.</summary>
+    /// <param name="users">What refers to such items</param>
+    protected static IEnumerable<RightDifference> KeptItemsBelow(RawProject files, RawObject item, params (string Class, string Property)[] users)
+    {
+        const string why = "Only the item itself goes, and those below it move up";
+        var parent = files.Objects[item.OwnerId!];
+        var list = parent.Class == "CmPossibilityList" ? "Possibilities" : "SubPossibilities";
+        var siblings = parent.References(list);
+        var children = item.References("SubPossibilities");
+        yield return InSync(parent, list, string.Join(' ', siblings.SelectMany(id => id == item.Id ? children : [id])), why);
+        yield return OnlyInFlex(parent, list, string.Join(' ', siblings.Where(id => id != item.Id)), why);
+        foreach (var child in children) yield return InSync(files.Objects[child], "(owner)", parent.Id, why);
+        foreach (var deleted in children.SelectMany(id => Deleted(files, files.Objects[id], Side.OnlyFlex, why))) yield return deleted;
+        var below = children.SelectMany(id => files.WithOwned(files.Objects[id])).Select(o => o.Id).ToHashSet();
+        foreach (var (type, property) in users)
+        {
+            foreach (var user in files.All(type).Where(o => o != item && !below.Contains(o.Id) && o.References(property).Any(below.Contains)))
+            {
+                var left = user.References(property).Where(id => !below.Contains(id) && id != item.Id);
+                yield return OnlyInFlex(user, property, PropertyValue.IsUnordered(type, property) ? Collection(left) : string.Join(' ', left), why);
+            }
+        }
+    }
+
+    protected static string JsonList(string id) => $"[\n  \"{id}\"\n]";
+
+    protected static IEnumerable<RawObject> ReversalsOf(RawProject files, RawObject sense) => files.All("ReversalIndexEntry").Where(r => r.References("Senses").Contains(sense.Id));
+
     /// <summary>All that liblcm deletes together with an object</summary>
     protected static IEnumerable<RightDifference> Deleted(RawProject files, RawObject obj, Side side, string why) =>
         files.WithOwned(obj).Select(o => new RightDifference(side, new(o.Id, $"{o.Class}.{RawComparison.Deleted}", o.OwnerId ?? ""), why));
 
     protected static IEnumerable<RawObject> WordsWith(RawProject files, string property, string id) => files.All("WfiMorphBundle").Where(b => b.References(property).Contains(id));
+
+    /// <summary>With the citation forms joined, the word that stays is no homograph any more. With the one that was chosen, it still is.</summary>
+    private static IEnumerable<RightDifference> OtherHomograph(RawProject files, RawObject source, RawObject target)
+    {
+        const string why = "The word that stays keeps its citation form, and so its homograph";
+        var ws = files.Vernacular[0];
+        if (target.Value("HomographNumber") == "0" || source.Text("CitationForm", ws) == "") yield break;
+        var other = files.All("LexEntry").Single(e => e != target && e.Value("HomographNumber") != "0" && Headword(e) == Headword(target));
+        foreach (var homograph in new[] { target, other }) yield return OnlyInFlex(homograph, "HomographNumber", "0", why);
+        yield return InSync(other, "DateModified (nothing else changed)", "", "liblcm changes its number when it joins the texts, and back when the chosen one is written");
+
+        string Headword(RawObject entry) => entry.Text("CitationForm", ws) is { Length: > 0 } citation ? citation : files.Owned(entry, "LexemeForm")[0].Text("Form", ws);
+    }
 
     /// <summary>For a merge of two words that also merges the first sense of one into that of the other</summary>
     protected static IEnumerable<RightDifference> MergedMeanings(RawProject files, RawObject source, RawObject target)
@@ -68,9 +109,9 @@ public abstract class WholeProjectTests(ITestOutputHelper output) : FootprintTes
         var (oldInfo, newInfo) = (from.References("MorphoSyntaxAnalysis")[0], into.References("MorphoSyntaxAnalysis")[0]);
         foreach (var word in WordsWith(files, "Msa", oldInfo).Where(b => b.References("Sense").Contains(from.Id)))
             yield return InSync(word, "Msa", newInfo, "liblcm leaves the grammatical info of the sense that is gone, or none. The sense that stays has this one");
-        foreach (var difference in ChosenTexts(source, target).Concat(CustomTexts(source, target)).Concat(ChosenTexts(from, into))) yield return difference;
-        foreach (var reversal in files.All("ReversalIndexEntry").Where(r => r.References("Senses").Contains(from.Id)))
-            yield return InFwLite(reversal.Id, "ReversalEntry.SenseIds", $"[\n  \"{into.Id}\"\n]", "FwLite only reads reversal entries, so the sync brings what FLEx does with them");
+        foreach (var difference in ChosenTexts(source, target).Concat(CustomTexts(source, target)).Concat(ChosenTexts(from, into)).Concat(OtherHomograph(files, source, target))) yield return difference;
+        foreach (var reversal in ReversalsOf(files, from))
+            yield return InFwLite(reversal.Id, "ReversalEntry.SenseIds", JsonList(into.Id), "FwLite only reads reversal entries, so the sync brings what FLEx does with them");
     }
 
     protected static Task<Entry> Read(IMiniLcmApi api, RawObject entry) => Read(api, entry.Guid);
@@ -205,14 +246,15 @@ public class WholeProjectWordTests(ITestOutputHelper output) : WholeProjectTests
     public Task Words_MergedAndUndoneAfterTheSync() => Check(files =>
     {
         var words = HiddenData.Stems(files)[..2];
-        return Edit(words, api => api.UndoMergeEntries(words[0].Guid)) with { FirstInFwLite = api => Merge(api, words[0], words[1]), Differences = merged => TakenApart(files, merged, words[0], words[1]) };
+        return Edit(words, api => api.UndoMergeEntries(words[0].Guid)) with { FirstInFwLite = api => Merge(api, words[0], words[1]), Differences = merged => TakenApart(files, merged, words[0], words[1], files.Senses(words[0])) };
     });
 
     /// <summary>
     /// The word that comes back gets copies of the forms and grammatical info that its meanings and their words in texts use, as when meanings move to a new word in FLEx.
     /// What FwLite doesn't know, such as its pronunciations and the other word's copy of its forms, stays with the other word.
     /// </summary>
-    private static IEnumerable<RightDifference> TakenApart(RawProject original, RawProject merged, RawObject source, RawObject target)
+    /// <param name="moved">The meanings that only moved. One that became part of another meaning is new to FLEx.</param>
+    internal static IEnumerable<RightDifference> TakenApart(RawProject original, RawProject merged, RawObject source, RawObject target, IEnumerable<RawObject> moved)
     {
         const string why = "The word that comes back has a copy";
         yield return InSync(target, GrammaticalInfos.Split('.')[1], Collection(target.References("MorphoSyntaxAnalyses")), "It only has its own grammatical info again");
@@ -220,7 +262,7 @@ public class WholeProjectWordTests(ITestOutputHelper output) : WholeProjectTests
             foreach (var deleted in Deleted(merged, info, Side.Sync, "None of its meanings uses it any more")) yield return deleted;
         foreach (var (part, _) in source.Parts.Where(p => p.Key.Property.StartsWith(PropertyPart.CustomFieldPrefix) && p.Key.WritingSystem is not null && p.Value.Value != ""))
             yield return InSync(target, $"(custom field)[{part.WritingSystem}]", target.Text(part.Property, part.WritingSystem!), "It only has its own text again");
-        foreach (var sense in original.Senses(source))
+        foreach (var sense in moved)
         {
             yield return InSync(sense, "MorphoSyntaxAnalysis", "new MoStemMsa", why);
             foreach (var word in WordsWith(original, "Sense", sense.Id))
@@ -598,27 +640,8 @@ public class WholeProjectListTests(ITestOutputHelper output) : WholeProjectTests
     public Task SemanticDomainInUse_Deleted() => Check(files =>
     {
         var used = files.All("LexSense").SelectMany(s => s.References("SemanticDomains")).First();
-        return Edit([files.Objects[used]], api => api.DeleteSemanticDomain(Guid.Parse(used))) with { ControlInFlex = flex => flex.Get<ICmSemanticDomain>(used).Delete(), Differences = _ => KeptSubdomains(files, files.Objects[used]) };
+        return Edit([files.Objects[used]], api => api.DeleteSemanticDomain(Guid.Parse(used))) with { ControlInFlex = flex => flex.Get<ICmSemanticDomain>(used).Delete(), Differences = _ => KeptItemsBelow(files, files.Objects[used], ("LexSense", "SemanticDomains"), ("CmSemanticDomain", "RelatedDomains")) };
     });
-
-    /// <summary>FwLite's list is flat, so its user deletes one domain. FLEx deletes all below it too, and asks first.</summary>
-    private static IEnumerable<RightDifference> KeptSubdomains(RawProject files, RawObject domain)
-    {
-        const string why = "Only the domain itself goes, and those below it move up";
-        var parent = files.Objects[domain.OwnerId!];
-        var list = parent.Class == "CmPossibilityList" ? "Possibilities" : "SubPossibilities";
-        var siblings = parent.References(list);
-        var children = domain.References("SubPossibilities");
-        yield return InSync(parent, list, string.Join(' ', siblings.SelectMany(id => id == domain.Id ? children : [id])), why);
-        yield return OnlyInFlex(parent, list, string.Join(' ', siblings.Where(id => id != domain.Id)), why);
-        foreach (var child in children) yield return InSync(files.Objects[child], "(owner)", parent.Id, why);
-        var below = files.WithOwned(domain).Where(o => o.Class == "CmSemanticDomain" && o != domain).ToArray();
-        foreach (var deleted in children.SelectMany(id => Deleted(files, files.Objects[id], Side.OnlyFlex, why))) yield return deleted;
-        var ids = below.Select(o => o.Id).ToHashSet();
-        var others = files.All("LexSense").Select(o => (o, "SemanticDomains")).Concat(files.All("CmSemanticDomain").Where(o => o != domain && !ids.Contains(o.Id)).Select(o => (o, "RelatedDomains")));
-        foreach (var (obj, property) in others.Where(o => o.Item1.References(o.Item2).Any(ids.Contains)))
-            yield return OnlyInFlex(obj, property, string.Join(' ', obj.References(property).Where(id => !ids.Contains(id) && id != domain.Id).Order(StringComparer.Ordinal)), why);
-    }
 
     [Fact]
     public Task WritingSystem_CreatedAndReordered() => Check(files =>
