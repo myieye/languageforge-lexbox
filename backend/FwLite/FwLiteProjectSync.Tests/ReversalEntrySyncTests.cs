@@ -237,7 +237,7 @@ public class ReversalEntrySyncTests : IAsyncLifetime
         await CrdtApi.DeleteSense(sense.EntryId, sense.Id);
         await Sync();
 
-        await CrdtApi.CreateSense(sense.EntryId, sense);
+        await CrdtApi.SubmitCreateSense(sense.EntryId, sense);
         (await CrdtApi.GetReversalEntry(entry.Guid))!.SenseIds.Should().Contain(sense.Id);
         await Sync();
 

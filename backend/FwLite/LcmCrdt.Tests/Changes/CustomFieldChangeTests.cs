@@ -262,13 +262,13 @@ public class CustomFieldChangeTests
         if (oneByOne)
         {
             (again.Senses, sense.ExampleSentences) = ([], []);
-            await devices.First.Api.CreateEntry(again);
-            await devices.First.Api.CreateSense(again.Id, sense);
-            await devices.First.Api.CreateExampleSentence(again.Id, sense.Id, example);
+            await devices.First.Api.CreateEntry(again, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
+            await devices.First.Api.SubmitCreateSense(again.Id, sense);
+            await devices.First.Api.SubmitCreateExampleSentence(again.Id, sense.Id, example);
         }
         else
         {
-            await devices.First.Api.CreateEntry(again);
+            await devices.First.Api.CreateEntry(again, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         }
         await devices.Sync();
         await BothHave(devices, seeded, "en=new", "en=new", "en=new");
@@ -303,8 +303,8 @@ public class CustomFieldChangeTests
         await devices.First.Api.DeleteEntry(asLastSeen.Id);
         await devices.Sync();
 
-        await devices.First.Api.CreateEntry(WithText(asLastSeen, fields, "en", "new"));
-        await devices.Second.Api.CreateEntry(WithText(asLastSeen, fields, "fr", "nouveau"));
+        await devices.First.Api.CreateEntry(WithText(asLastSeen, fields, "en", "new"), CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
+        await devices.Second.Api.CreateEntry(WithText(asLastSeen, fields, "fr", "nouveau"), CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await devices.Sync(order);
 
         const string expected = "en=new|fr=nouveau";
@@ -319,7 +319,7 @@ public class CustomFieldChangeTests
 
         foreach (var field in fields) await Set(devices.First, asLastSeen, field, "en", "edited");
         await devices.Second.Api.DeleteEntry(asLastSeen.Id);
-        await devices.Second.Api.CreateEntry(asLastSeen.Copy());
+        await devices.Second.Api.CreateEntry(asLastSeen.Copy(), CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await devices.Sync(order);
 
         const string expected = "en=edited|fr=vieux";
@@ -332,11 +332,11 @@ public class CustomFieldChangeTests
         await using var devices = await TwoDevices.Create();
         var (fields, asLastSeen) = await SeedWithTexts(devices);
         await devices.First.Api.DeleteEntry(asLastSeen.Id);
-        await devices.First.Api.CreateEntry(WithText(asLastSeen, fields, "en", "new"));
+        await devices.First.Api.CreateEntry(WithText(asLastSeen, fields, "en", "new"), CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await devices.First.Api.DeleteEntry(asLastSeen.Id);
         await devices.Sync();
 
-        await devices.Second.Api.CreateEntry(asLastSeen.Copy());
+        await devices.Second.Api.CreateEntry(asLastSeen.Copy(), CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
         await devices.Sync();
 
         const string expected = "en=old|fr=vieux";

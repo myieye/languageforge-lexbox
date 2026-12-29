@@ -903,7 +903,7 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
 
         await Api.DeleteEntry(complexForm.Id);
         // what the viewer's restore does
-        await Api.CreateEntry(complexForm, CreateEntryOptions.AsIs);
+        await Api.CreateEntry(complexForm, CreateEntryOptions.AsIs with { AllowExistingIds = true });
 
         await ShouldStillBeAnOldComplexForm(complexForm.Id);
     }
@@ -916,7 +916,7 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         var component = (await Api.GetEntry(_componentEntryId))!;
 
         await Api.DeleteEntry(component.Id);
-        await Api.CreateEntry(component, CreateEntryOptions.AsIs);
+        await Api.CreateEntry(component, CreateEntryOptions.AsIs with { AllowExistingIds = true });
 
         await ShouldStillBeAnOldComplexForm(complexForm.Id);
     }
