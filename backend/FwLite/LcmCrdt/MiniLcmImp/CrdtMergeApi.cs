@@ -25,8 +25,9 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             if (senses.All(s => s.Id != id)) throw NotFoundException.ForType<Sense>(id);
         }
 
-        await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)),
-            await MergedInto([source.Id, target.Id, .. combinedSenses?.Keys ?? [], .. combinedSenses?.Values.Distinct() ?? []]), EntryMerge.ChosenValues(source, target, result, combinedSenses)));
+        var edits = EntryMerge.ChosenValues(source, target, result, combinedSenses).ToArray();
+        var included = await MergedInto([source.Id, target.Id, .. combinedSenses?.Keys ?? [], .. combinedSenses?.Values ?? [], .. edits.Select(e => e.EntityId)]);
+        await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), included, edits));
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
@@ -42,7 +43,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         if (entries.Length != 2) return false;
         var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
         var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)).ToArray();
-        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await MergedInto([sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value).Distinct()]));
+        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await MergedInto([sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value)]));
         await harmonyChangeWriter.AddChange(merge);
         if (await repo.GetEntry(sourceId) is null) return true;
         // A link of it would close a loop. FieldWorks merges them all the same, without that link
@@ -66,7 +67,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     private async Task<Guid[]> MergedInto(IEnumerable<Guid> ids)
     {
         List<Guid> merged = [];
-        foreach (var id in ids)
+        foreach (var id in ids.Distinct())
         {
             if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } here }) merged.AddRange(here);
         }
