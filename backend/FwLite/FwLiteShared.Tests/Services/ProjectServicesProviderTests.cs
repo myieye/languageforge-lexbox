@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using FwLiteShared.Analytics;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using MiniLcm;
@@ -20,6 +22,7 @@ public class ProjectServicesProviderTests : IDisposable
 {
     private readonly string _projectPath = Directory.CreateTempSubdirectory("fwlite-open-project-").FullName;
     private readonly FakeTimeProvider _time = new();
+    private readonly QueueLog _queueLog = new();
     private readonly ServiceProvider _services;
     private readonly ProjectServicesProvider _provider;
 
@@ -176,6 +179,29 @@ public class ProjectServicesProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task SavesThatFailAfterThePageClosed_AreLoggedAndTheOthersAreSaved()
+    {
+        await using var services = await StartWithExampleProject();
+        var circuit = services.CreateAsyncScope();
+        var scope = await circuit.ServiceProvider.GetRequiredService<ProjectServicesProvider>().OpenCrdtProject("example");
+        var api = scope!.MiniLcm.Value;
+        var before = (await api.GetEntries())[0];
+        var deleted = before.Copy();
+        deleted.Id = Guid.NewGuid();
+        var sync = HoldUpSaves(services);
+
+        var refused = api.UpdateEntry(deleted, WithCitationForm(deleted, "refused"));
+        var saved = api.UpdateEntry(before, WithCitationForm(before, "typed next"));
+        var refusedLast = api.UpdateEntry(deleted, WithCitationForm(deleted, "refused last"));
+        var closing = circuit.DisposeAsync().AsTask();
+        sync.SetResult(true);
+        await closing;
+
+        (await saved).CitationForm["de"].Should().Be("typed next");
+        _queueLog.Errors.Should().Equal(refused.Exception!.InnerException, refusedLast.Exception!.InnerException);
+    }
+
+    [Fact]
     public async Task ReopeningAProjectDuringALongSync_OpensItAfterAWhile()
     {
         await using var services = await StartWithExampleProject();
@@ -279,6 +305,7 @@ public class ProjectServicesProviderTests : IDisposable
             .AddSingleton<IPreferencesService, InMemoryPreferencesService>()
             .AddFwLiteShared(environment)
             .AddSingleton<TimeProvider>(_time)
+            .AddSingleton<ILogger<ProjectSaveQueue>>(_queueLog)
             .Configure<LcmCrdtConfig>(config => config.ProjectPath = _projectPath)
             .Configure<AnalyticsConfig>(config => config.Enabled = false)
             .BuildServiceProvider();
@@ -292,6 +319,17 @@ public class ProjectServicesProviderTests : IDisposable
         var changed = entry.Copy();
         changed.CitationForm["de"] = citationForm;
         return changed;
+    }
+
+    private class QueueLog : ILogger<ProjectSaveQueue>
+    {
+        public ConcurrentQueue<Exception?> Errors { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? e, Func<TState, Exception?, string> format)
+        {
+            if (level >= LogLevel.Warning) Errors.Enqueue(e);
+        }
     }
 
     private class NoFwDataProjects : IProjectProvider
