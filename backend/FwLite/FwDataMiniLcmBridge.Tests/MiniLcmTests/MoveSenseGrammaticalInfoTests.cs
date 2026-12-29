@@ -150,6 +150,51 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
         bundle.MsaRA.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UndoAndRedoOfAMoveRestoreTheMsa(bool isSubsense)
+    {
+        var noun = await CreatePartOfSpeech("noun");
+        var oldEntry = await CreateEntry(noun);
+        var newEntry = await CreateEntry(await CreatePartOfSpeech("verb"));
+        var moved = isSubsense ? AddSubsense(oldEntry.SensesOS[0]) : oldEntry.SensesOS[0];
+        var bundle = AddTextAnalysis(moved);
+        var oldMsa = moved.MorphoSyntaxAnalysisRA;
+        var stratum = Edit(() =>
+        {
+            var created = _api.Cache.ServiceLocator.GetInstance<IMoStratumFactory>().Create();
+            _api.Cache.LangProject.MorphologicalDataOA.StrataOS.Add(created);
+            return ((IMoStemMsa)oldMsa).StratumRA = created;
+        });
+        var msasOfNewEntry = newEntry.MorphoSyntaxAnalysesOC.ToArray();
+
+        await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(newEntry.SensesOS[0].Guid, null), MoveKind.Reparent);
+        AssertMoved();
+
+        _api.Cache.ActionHandlerAccessor.Undo();
+        moved.Entry.Should().Be(oldEntry);
+        moved.MorphoSyntaxAnalysisRA.Should().Be(oldMsa);
+        bundle.MsaRA.Should().Be(oldMsa);
+        ((IMoStemMsa)oldMsa).StratumRA.Should().Be(stratum);
+        oldMsa.GetPartOfSpeechId().Should().Be(noun.Id);
+        oldEntry.MorphoSyntaxAnalysesOC.Should().Equal(oldMsa);
+        newEntry.MorphoSyntaxAnalysesOC.Should().Equal(msasOfNewEntry);
+
+        _api.Cache.ActionHandlerAccessor.Redo();
+        AssertMoved();
+
+        void AssertMoved()
+        {
+            var msa = moved.MorphoSyntaxAnalysisRA.Should().BeAssignableTo<IMoStemMsa>().Subject;
+            msa.Owner.Should().Be(newEntry);
+            msa.PartOfSpeechRA.Guid.Should().Be(noun.Id);
+            msa.StratumRA.Should().Be(stratum);
+            bundle.MsaRA.Should().Be(msa);
+            oldEntry.MorphoSyntaxAnalysesOC.Should().OnlyContain(m => m.IsValidObject);
+        }
+    }
+
     [Fact]
     public async Task TextAnalysesOfOtherSensesKeepTheirMsa()
     {
