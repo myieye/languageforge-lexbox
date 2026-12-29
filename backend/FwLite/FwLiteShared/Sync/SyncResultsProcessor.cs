@@ -43,9 +43,10 @@ public class SyncResultsProcessor(
 
             var changedEntryIds = new List<Guid>();
             await foreach (var entryId in syncResults.MissingFromLocal
-                               .SelectMany(c => c.Snapshots, (commit, snapshot) => snapshot.Entity)
+                               .SelectMany(c => c.Snapshots, (commit, snapshot) => snapshot.Entity.DbObject as IObjectWithId)
                                .ToAsyncEnumerable()
-                               .SelectMany(e => GetEntryId(e.DbObject as IObjectWithId))
+                               .Concat(ChangedAgainHere(syncResults.MissingFromLocal))
+                               .SelectMany(GetEntryId)
                                .Concat(syncResults.MissingFromLocal.ToAsyncEnumerable().SelectMany(MovedFromEntryIds))
                                .Distinct())
             {
@@ -122,6 +123,18 @@ public class SyncResultsProcessor(
     }
 
     // A snapshot only names the new parent, so a moved sense or example's old entry is read from before the move.
+    /// <summary>
+    /// What this device changed later than everything that arrived for it. Those commits have no snapshot of it, but it did change.
+    /// </summary>
+    private async IAsyncEnumerable<IObjectWithId?> ChangedAgainHere(Commit[] commits)
+    {
+        var withSnapshot = commits.SelectMany(c => c.Snapshots, (_, snapshot) => snapshot.EntityId).ToHashSet();
+        foreach (var id in commits.SelectMany(c => c.ChangeEntities, (_, change) => change.EntityId).Distinct())
+        {
+            if (!withSnapshot.Contains(id)) yield return await dataModel.GetLatest<IObjectWithId>(id);
+        }
+    }
+
     private async IAsyncEnumerable<Guid?> MovedFromEntryIds(Commit commit)
     {
         foreach (var change in commit.ChangeEntities.Select(c => c.Change))
