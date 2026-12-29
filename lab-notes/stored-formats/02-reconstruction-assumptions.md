@@ -1,0 +1,17 @@
+# The reconstruction of the typed-sense trial, and what rests on it
+
+The trial's code was not read for this study. `LcmCrdt.Tests/StoredFormats/ReconstructedTrialFormatTests.cs`
+is a model built from two summaries of it. Each test names one assumption. None of them is evidence about the real code.
+
+| # | Assumption | From the summary line | Test | If the assumption is wrong |
+|---|---|---|---|---|
+| A1 | An edit of a custom field is one general change that carries each differing property whole, by name; the later change of a property wins | "One general change with whatever differs, by property name"; "the later wins in the one-way copy" | `Reconstruction_A1_AChangeByPropertyName_KeepsOnlyTheLaterOfTwoLanguagesOfOneField` | If the change differs per writing system (the summary says the liblcm storage does), both languages are kept and the trial ties with the fork on concurrent edits. The custom field choice then rests only on what was measured on the fork |
+| A2 | Values are a closed list of types told apart by a type name, with no fallback for a name the app doesn't know | "Looks as if reading the object fails: to be tested" | `Reconstruction_A2_AClosedListOfValueTypes_FailsToReadTheWholeObjectWhenANewerAppAddedOne`, `..._WithAFallback_TheNewTypeIsCarriedAlong` | If there is a fallback, nothing fails. The second test shows that the fallback is one attribute, so this was never a property of the format, only of its code |
+| A3 | An entry reference is one object with a list of components; adding a component is a change of one list item; a circle is looked for only when the project is opened, and the repair is the same everywhere | "Both items kept in the list; circles only looked at when liblcm opens the project"; "Contradictions left by a merge are repaired the same way on every device" | `Reconstruction_A3_ACircleMadeByTwoDevices_IsStored_AndGoneOnlyAfterTheRepair` | If circles are refused when the change is applied, the trial equals the fork here. If the repair isn't run by every reader (a screen that reads the database without liblcm), readers disagree: that is the question to ask of the real code |
+| A4 | The key of a value is name, id and type in one string | "Name, id and type, readable" | `Reconstruction_A4_AReadableKey_CostsItsNameAndTypeForEachValue` | Only the size estimate changes, and it is under half a percent either way |
+| A5 | The trial keeps the reference whole: grouping, order of components, "show under" and "listed in" | "Kept" | none: taken as given | If it doesn't, the trial has the same gap as the fork and the "best of both" for links has nothing to take from it |
+| A6 | The trial stores the reversal index as an entity with name, description and dates, and places entries by owner, field and place | "An entity with name, description and dates"; "Generic owner, field and place" | none: taken as given | Nothing changes: the fork's answer doesn't depend on it |
+| A7 | In the trial nobody edits these three in FW Lite; they are passed on for liblcm | "None: passed on for liblcm"; "Data only, no editing in FW Lite" | none | If it has editing rules, they should be compared case by case with the fork's tests before the fork's rules are called the better ones |
+
+Not reconstructed, because nothing in the summaries says how it works: undo, merging of words, moved senses,
+how a field's definition reaches other devices, and what an older app does with the trial's changes.
