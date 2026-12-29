@@ -408,6 +408,15 @@ public class VersionRestoreTests : IAsyncLifetime
         ]);
 
         (await Service.GetVersionRestore((await Commits(entry.Id))[^1], entry.Id)).Should().BeNull();
+        await Edit(entry.Id, e => e.Note = Rich("new"));
+        var older = (Entry)(await Service.GetVersionRestore((await Commits(entry.Id))[1], entry.Id))!.Restored;
+        older.LexemeForm["en"].Should().Be("first", "that change is still in place, apart from the spelling");
+
+        // the version with the other spelling
+        await Edit(entry.Id, e => e.Note = new());
+        var version = (await Commits(entry.Id))[^2];
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new JsonPatchChange<Entry>(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "\u00e9").Patch));
+        (await Service.GetVersionRestore(version, entry.Id))!.Restored.Should().BeOfType<Entry>().Which.LexemeForm["en"].Should().Be("\u00e9");
     }
 
     #endregion

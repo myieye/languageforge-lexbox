@@ -30,7 +30,7 @@ async function openWordWithHistory(page: Page, {write = true} = {}): Promise<str
       const beforeChange = index > 0 && JSON.stringify(versions[index].note) === JSON.stringify(current.note);
       const version = versions[beforeChange ? index - 1 : index];
       if (same(version, current)) return undefined;
-      return {current, restored: {...current, ...texts(version)}, currentSnapshotId: JSON.stringify(texts(current)), beforeChange, leftOut: []} as never;
+      return {current, restored: {...current, ...texts(version)}, currentSnapshotId: JSON.stringify(texts(current)), beforeChange, leftOut: []};
     };
     const {supportedFeatures} = demoApi;
     demoApi.supportedFeatures = async () => ({...await supportedFeatures.call(demoApi), history: true});
@@ -83,7 +83,7 @@ test('a text that was emptied comes back from the change that emptied it', async
 test('an older version can be chosen, and cancelled step by step', async ({page}) => {
   const id = await openWordWithHistory(page);
   await openHistory(page);
-  await page.getByText('Version 1').click();
+  await page.getByRole('dialog').getByRole('row').last().click();
   const restore = page.getByRole('button', {name: 'Restore this version'});
   await restore.click();
   await expect(page.getByRole('heading', {name: 'Restore this version?'})).toBeVisible();
@@ -102,7 +102,7 @@ test('what was typed just before is part of what is shown', async ({page}) => {
   await page.keyboard.press('End');
   await page.keyboard.type('typed-now');
   await openHistory(page);
-  await page.getByText('Version 1').click();
+  await page.getByRole('dialog').getByRole('row').last().click();
   await page.getByRole('button', {name: 'Restore this version'}).click();
 
   await expect(page.getByRole('dialog').getByText('typed-now').first()).toBeVisible();
