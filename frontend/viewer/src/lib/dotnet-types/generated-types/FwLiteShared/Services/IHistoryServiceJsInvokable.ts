@@ -13,6 +13,7 @@ import type {IHistoryLineItem} from '../../LcmCrdt/IHistoryLineItem';
 import type {IChangeContext} from '../../LcmCrdt/IChangeContext';
 import type {IDeletedEntry} from '../../LcmCrdt/IDeletedEntry';
 import type {IRestoredEntry} from '../../LcmCrdt/IRestoredEntry';
+import type {IVersionRestore} from '../../LcmCrdt/IVersionRestore';
 
 export interface IHistoryServiceJsInvokable
 {
@@ -25,5 +26,7 @@ export interface IHistoryServiceJsInvokable
 	loadChangeContext(commitId: string, changeIndex: number) : Promise<IChangeContext>;
 	getDeletedEntry(entryId: string) : Promise<IDeletedEntry | undefined>;
 	restoreEntry(entryId: string) : Promise<IRestoredEntry>;
+	getVersionRestore(commitId: string, objectId: string) : Promise<IVersionRestore | undefined>;
+	restoreVersion(commitId: string, objectId: string, currentSnapshotId: string) : Promise<boolean>;
 }
 /* eslint-enable */

@@ -80,6 +80,28 @@ the deletion stays there, and a message lists it. Everything that only FieldWork
 pronunciations, grammar notes, the creation date and links from texts. To get
 that back, use a FieldWorks backup from before the deletion.
 
+## Some text is gone or was changed. Can I get the old text back?
+
+Yes, if you can edit the project:
+
+1. Open the word, open its menu and choose **History**. Meanings and example sentences have a history of
+   their own: choose the clock button beside the meaning or example sentence.
+2. Choose the change that wrote the text you want, or the one that removed it.
+3. Choose **Restore this version** or **Restore the version before this change**. FieldWorks Lite shows
+   what will change. Nothing has changed yet.
+4. Choose **Restore**.
+
+All fields of the word, meaning or example sentence go back to that version, so check whether you want to
+lose a newer text in another field. If you only need one text, copy it from there and choose **Cancel**.
+
+Restoring a word doesn't change its meanings, example sentences or links to other words. Pictures and
+translations that were added since stay, and removed ones come back. If something the old version had no
+longer exists, such as a deleted publication, FieldWorks Lite lists it.
+
+The restored version is a new change in the history. To undo it, restore the version before it.
+
+If you opened a **FieldWorks project directly** on this computer, there is no history.
+
 ## Is my work safe if my phone or computer breaks?
 
 Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,

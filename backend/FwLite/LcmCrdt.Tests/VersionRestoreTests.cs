@@ -1,0 +1,479 @@
+using System.Data;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.ExampleSentences;
+using LcmCrdt.Harmony;
+using LcmCrdt.Utils;
+using MiniLcm.Media;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony.Core;
+
+namespace LcmCrdt.Tests;
+
+public class VersionRestoreTests : IAsyncLifetime
+{
+    private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create();
+    private CrdtMiniLcmApi Api => _fixture.Api;
+    private VersionRestoreService Service => _fixture.GetService<VersionRestoreService>();
+    private HistoryService History => _fixture.GetService<HistoryService>();
+
+    public Task InitializeAsync() => _fixture.InitializeAsync();
+    public Task DisposeAsync() => _fixture.DisposeAsync();
+
+    private static RichMultiString Rich(string text) => new() { ["en"] = new RichString(text, "en") };
+
+    private async Task<Entry> Get(Guid id) => (await Api.GetEntry(id))!;
+
+    private async Task<Entry> Edit(Guid id, Action<Entry> edit)
+    {
+        var before = await Get(id);
+        var after = before.Copy();
+        edit(after);
+        return await Api.UpdateEntry(before, after);
+    }
+
+    /// <summary>The object's commits, oldest first</summary>
+    private async Task<Guid[]> Commits(Guid objectId) =>
+        [.. (await History.GetHistory(objectId)).Select(h => h.CommitId).Distinct()];
+
+    private async Task<VersionRestore> Restore(Guid commitId, Guid objectId)
+    {
+        var restore = await Service.GetVersionRestore(commitId, objectId);
+        restore.Should().NotBeNull();
+        (await Service.RestoreVersion(commitId, objectId, restore!.CurrentSnapshotId)).Should().BeTrue();
+        return restore;
+    }
+
+    private async Task<int> CommitCount() => await _fixture.DbContext.Set<SIL.Harmony.Commit>().ToAsyncEnumerable().CountAsync();
+
+    private static void AssertSame<T>(T actual, T expected) => actual.Should().BeEquivalentTo(expected, options => options.WithStrictOrdering());
+
+    // A new property is either restored or has a reason not to be.
+    private static readonly Dictionary<string, string?> Properties = new()
+    {
+        ["Entry.LexemeForm"] = null,
+        ["Entry.CitationForm"] = null,
+        ["Entry.LiteralMeaning"] = null,
+        ["Entry.Note"] = null,
+        ["Entry.MorphType"] = null,
+        ["Entry.ComplexFormTypes"] = null,
+        ["Entry.PublishIn"] = null,
+        ["Entry.Id"] = "never changes",
+        ["Entry.DeletedAt"] = "EntryRestoreService",
+        ["Entry.CustomFields"] = "not on screen in FW Lite yet, so nobody could check them",
+        ["Sense.CustomFields"] = "not on screen in FW Lite yet, so nobody could check them",
+        ["ExampleSentence.CustomFields"] = "not on screen in FW Lite yet, so nobody could check them",
+        ["Entry.VariantOf"] = "have their own history",
+        ["Entry.Variants"] = "have their own history",
+        ["Entry.Merged"] = "Undo merge",
+        ["Entry.FromMerged"] = "Undo merge",
+        ["Entry.MergedHere"] = "Undo merge",
+        ["Sense.Merged"] = "Undo merge",
+        ["Sense.FromMerged"] = "Undo merge",
+        ["Sense.MergedHere"] = "Undo merge",
+        ["Entry.HomographNumber"] = "depends on the other entries of today",
+        ["Entry.Senses"] = "have their own history",
+        ["Entry.Components"] = "have their own history",
+        ["Entry.ComplexForms"] = "have their own history",
+        ["Sense.Gloss"] = null,
+        ["Sense.Definition"] = null,
+        ["Sense.PartOfSpeech"] = null,
+        ["Sense.PartOfSpeechId"] = null,
+        ["Sense.SemanticDomains"] = null,
+        ["Sense.Pictures"] = null,
+        ["Sense.Id"] = "never changes",
+        ["Sense.DeletedAt"] = "EntryRestoreService",
+        ["Sense.EntryId"] = "a moved sense stays where it is",
+        ["Sense.Order"] = "a moved sense stays where it is",
+        ["Sense.ExampleSentences"] = "have their own history",
+        ["ExampleSentence.Sentence"] = null,
+        ["ExampleSentence.Reference"] = null,
+        ["ExampleSentence.Translations"] = null,
+        ["ExampleSentence.Id"] = "never changes",
+        ["ExampleSentence.DeletedAt"] = "EntryRestoreService",
+        ["ExampleSentence.SenseId"] = "a moved example stays where it is",
+        ["ExampleSentence.Order"] = "a moved example stays where it is",
+        ["ExampleSentence.DefaultFirstTranslationId"] = "calculated",
+        ["Picture.Id"] = null,
+        ["Picture.MediaUri"] = null,
+        ["Picture.Caption"] = null,
+        ["Picture.Order"] = "a reordered picture stays where it is",
+        ["Translation.Id"] = null,
+        ["Translation.Text"] = null,
+    };
+
+    [Fact]
+    public void EveryPropertyIsConsidered()
+    {
+        Type[] types = [typeof(Entry), typeof(Sense), typeof(ExampleSentence), typeof(Picture), typeof(Translation)];
+        types.SelectMany(t => t.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).Select(p => $"{t.Name}.{p.Name}"))
+            .Should().BeEquivalentTo(Properties.Keys, $"{nameof(VersionRestoreService)} and the tests here must handle a new property");
+    }
+
+    private async Task<Entry> CreateFullEntry(string text)
+    {
+        var values = await NewListItems(text);
+        return await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = text },
+            CitationForm = { ["en"] = text },
+            LiteralMeaning = Rich(text),
+            Note = Rich(text),
+            MorphType = MorphTypeKind.Root,
+            ComplexFormTypes = [values.Type],
+            PublishIn = [values.Publication],
+            Senses =
+            [
+                new Sense
+                {
+                    Id = Guid.NewGuid(),
+                    Gloss = { ["en"] = text },
+                    Definition = Rich(text),
+                    PartOfSpeech = values.PartOfSpeech,
+                    PartOfSpeechId = values.PartOfSpeech.Id,
+                    SemanticDomains = [values.Domain],
+                    Pictures = [NewPicture(text)],
+                    ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = Rich(text), Reference = new RichString(text, "en"), Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich(text) }] }],
+                }
+            ],
+        }, CreateEntryOptions.AsIs);
+    }
+
+    private static Picture NewPicture(string caption) => new() { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "test"), Caption = Rich(caption) };
+
+    private async Task<(ComplexFormType Type, Publication Publication, PartOfSpeech PartOfSpeech, SemanticDomain Domain)> NewListItems(string name) =>
+    (
+        await Api.CreateComplexFormType(new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = name } }),
+        await Api.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = name } }),
+        await Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = name } }),
+        await Api.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "9", Name = { ["en"] = name } })
+    );
+
+    [Fact]
+    public async Task RestoresEveryField()
+    {
+        var before = await CreateFullEntry("old");
+        var (sense, example) = (before.Senses[0], before.Senses[0].ExampleSentences[0]);
+        var items = await NewListItems("new");
+        var edited = await Edit(before.Id, e =>
+        {
+            e.LexemeForm = new() { ["en"] = "new" };
+            e.CitationForm = new();
+            e.LiteralMeaning = Rich("new");
+            e.Note = new() { ["fr"] = new RichString("new", "fr") };
+            e.MorphType = MorphTypeKind.Stem;
+            e.ComplexFormTypes = [items.Type];
+            e.PublishIn = [items.Publication];
+            var s = e.Senses[0];
+            s.Gloss = new() { ["en"] = "new", ["fr"] = "new" };
+            s.Definition = new();
+            s.PartOfSpeechId = items.PartOfSpeech.Id;
+            s.PartOfSpeech = items.PartOfSpeech;
+            s.SemanticDomains = [items.Domain];
+            s.Pictures[0].Caption = Rich("new");
+            s.Pictures[0].MediaUri = new MediaUri(Guid.NewGuid(), "test");
+            var x = s.ExampleSentences[0];
+            x.Sentence = Rich("new");
+            x.Reference = null;
+            x.Translations[0].Text = Rich("new");
+        });
+
+        foreach (var id in new[] { before.Id, sense.Id, example.Id })
+        {
+            var shown = await Restore((await Commits(id))[0], id);
+            shown.BeforeChange.Should().BeFalse();
+            shown.LeftOut.Should().BeEmpty();
+            // what was shown is what is there now
+            AssertSame(await _fixture.DataModel.GetLatest<IObjectWithId>(id), shown.Restored);
+        }
+
+        AssertSame(await Get(before.Id), before);
+        await _fixture.DataModel.RegenerateSnapshots();
+        AssertSame(await Get(before.Id), before);
+
+        // and back: a restore is undone the same way, from the top of the history
+        foreach (var id in new[] { before.Id, sense.Id, example.Id })
+        {
+            (await Restore((await Commits(id))[^1], id)).BeforeChange.Should().BeTrue();
+        }
+        AssertSame(await Get(before.Id), edited);
+    }
+
+    [Fact]
+    public async Task WritesOneLabelledCommitWithOnlyWhatDiffers()
+    {
+        var entry = await CreateFullEntry("old");
+        await Edit(entry.Id, e => e.Note = Rich("new"));
+        await Edit(entry.Id, e => e.PublishIn = []);
+        var commits = await CommitCount();
+
+        await Restore((await Commits(entry.Id))[0], entry.Id);
+
+        (await CommitCount()).Should().Be(commits + 1);
+        var rows = (await History.GetHistory(entry.Id))[^2..];
+        rows.Should().AllSatisfy(r => r.Metadata[CommitHelpers.RestoredVersionProp].Should().NotBeNull());
+        rows.Select(r => r.change.Change.GetType().Name).Should().BeEquivalentTo("JsonPatchChange`1", "AddPublicationChange");
+        var patch = (JsonPatchChange<Entry>)rows.Select(r => r.change.Change).Single(c => c is JsonPatchChange<Entry>);
+        patch.PatchDocument.Operations.Select(o => o.Path).Should().Equal("/Note/en");
+    }
+
+    [Fact]
+    public async Task NotesWhichLexemeFormTheUserSaw()
+    {
+        var entry = await CreateFullEntry("old");
+        await Edit(entry.Id, e => e.LexemeForm["en"] = "new");
+
+        await Restore((await Commits(entry.Id))[0], entry.Id);
+
+        var metadata = (await History.GetHistory(entry.Id))[^1].Metadata;
+        LexemeFormEdit.ReadFrom(metadata, entry.Id)!.Value.LexemeForm["en"].Should().Be("new");
+    }
+
+    [Fact]
+    public async Task PartsAddedSince_Stay()
+    {
+        var entry = await CreateFullEntry("old");
+        var (sense, example) = (entry.Senses[0], entry.Senses[0].ExampleSentences[0]);
+        var edited = await Edit(entry.Id, e =>
+        {
+            var s = e.Senses[0];
+            s.ExampleSentences[0].Translations.Add(new Translation { Id = Guid.NewGuid(), Text = Rich("added") });
+            s.ExampleSentences[0].Sentence = Rich("new");
+            s.ExampleSentences.Add(new ExampleSentence { Id = Guid.NewGuid(), Sentence = Rich("added") });
+            s.Pictures.Insert(0, NewPicture("added"));
+            s.Gloss["en"] = "new";
+            e.Senses.Insert(0, new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "added" } });
+            e.Note = Rich("new");
+        });
+
+        foreach (var id in new[] { entry.Id, sense.Id, example.Id }) await Restore((await Commits(id))[0], id);
+
+        edited.Note = Rich("old");
+        edited.Senses[1].Gloss["en"] = "old";
+        edited.Senses[1].ExampleSentences[0].Sentence = Rich("old");
+        AssertSame(await Get(entry.Id), edited);
+    }
+
+    [Fact]
+    public async Task PicturesAndTranslationsRemovedSince_ComeBackInTheirPlace()
+    {
+        var entry = await CreateFullEntry("first");
+        var (sense, example) = (entry.Senses[0], entry.Senses[0].ExampleSentences[0]);
+        var before = await Edit(entry.Id, e => e.Senses[0].Pictures.AddRange([NewPicture("second"), NewPicture("third")]));
+        var version = (await Commits(sense.Id))[^1];
+        await Edit(entry.Id, e =>
+        {
+            e.Senses[0].Pictures.RemoveAt(1);
+            e.Senses[0].ExampleSentences[0].Translations.Clear();
+        });
+        await Edit(entry.Id, e => e.Senses[0].Gloss["en"] = "new");
+
+        await Restore(version, sense.Id);
+        await Restore((await Commits(example.Id))[0], example.Id);
+
+        var restored = await Get(entry.Id);
+        restored.Senses[0].Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("first", "second", "third");
+        restored.Should().BeEquivalentTo(before, o => o.For(e => e.Senses).For(s => s.Pictures).Exclude(p => p.Order));
+    }
+
+    [Fact]
+    public async Task PictureThatIsInAnotherSenseNow_StaysThere()
+    {
+        var entry = await CreateFullEntry("old");
+        var (sense, picture) = (entry.Senses[0], entry.Senses[0].Pictures[0]);
+        var other = await Api.CreateSense(entry.Id, new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "other" } });
+        await Edit(entry.Id, e => e.Senses[0].Gloss["en"] = "new");
+        await Api.MovePicture(entry.Id, other.Id, picture.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Restore((await Commits(sense.Id))[0], sense.Id);
+
+        var restored = await Get(entry.Id);
+        restored.Senses.Select(s => s.Pictures.Count).Should().Equal(0, 1);
+        restored.Senses[0].Gloss["en"].Should().Be("old");
+    }
+
+    [Fact]
+    public async Task MovedSense_StaysWhereItIs()
+    {
+        var entry = await CreateFullEntry("old");
+        var target = await CreateFullEntry("target");
+        var sense = entry.Senses[0];
+        await Edit(entry.Id, e => e.Senses[0].Gloss["en"] = "new");
+        await Api.MoveSense(target.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Restore((await Commits(sense.Id))[0], sense.Id);
+
+        (await Get(entry.Id)).Senses.Should().BeEmpty();
+        (await Get(target.Id)).Senses.Single(s => s.Id == sense.Id).Gloss["en"].Should().Be("old");
+    }
+
+    [Fact]
+    public async Task TranslationWithARepairedId_IsNotDoubled()
+    {
+        var entry = await CreateFullEntry("old");
+        var example = entry.Senses[0].ExampleSentences[0];
+        var newId = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetFirstTranslationIdChange(example.Id, newId));
+        await Edit(entry.Id, e => e.Senses[0].ExampleSentences[0].Translations[0].Text = Rich("new"));
+
+        await Restore((await Commits(example.Id))[0], example.Id);
+
+        var translation = (await Get(entry.Id)).Senses[0].ExampleSentences[0].Translations.Should().ContainSingle().Subject;
+        translation.Id.Should().Be(newId);
+        translation.Text["en"].GetPlainText().Should().Be("old");
+    }
+
+    [Fact]
+    public async Task ThingsDeletedMeanwhile_AreLeftOutAndNamed()
+    {
+        var entry = await CreateFullEntry("old");
+        var sense = entry.Senses[0];
+        var items = await NewListItems("new");
+        await Edit(entry.Id, e =>
+        {
+            (e.PublishIn, e.ComplexFormTypes, e.Note) = ([items.Publication], [items.Type], Rich("new"));
+            (e.Senses[0].PartOfSpeech, e.Senses[0].PartOfSpeechId, e.Senses[0].SemanticDomains) = (items.PartOfSpeech, items.PartOfSpeech.Id, [items.Domain]);
+        });
+        await Api.DeletePublication(entry.PublishIn[0].Id);
+        await Api.DeleteComplexFormType(entry.ComplexFormTypes[0].Id);
+        await Api.DeletePartOfSpeech(sense.PartOfSpeechId!.Value);
+        await Api.DeleteSemanticDomain(sense.SemanticDomains[0].Id);
+
+        var restoredEntry = await Restore((await Commits(entry.Id))[0], entry.Id);
+        var restoredSense = await Restore((await Commits(sense.Id))[0], sense.Id);
+
+        restoredEntry.LeftOut.Should().BeEquivalentTo([new LeftOutPart(LeftOutPartKind.Publication, "old"), new LeftOutPart(LeftOutPartKind.ComplexFormType, "old")]);
+        restoredSense.LeftOut.Should().BeEquivalentTo([new LeftOutPart(LeftOutPartKind.PartOfSpeech, "old"), new LeftOutPart(LeftOutPartKind.SemanticDomain, "9 old")]);
+        var now = await Get(entry.Id);
+        now.Note.Should().BeEquivalentTo(Rich("old"));
+        now.PublishIn.Should().BeEmpty();
+        now.ComplexFormTypes.Should().BeEmpty();
+        now.Senses[0].SemanticDomains.Should().BeEmpty();
+        now.Senses[0].PartOfSpeechId.Should().Be(items.PartOfSpeech.Id, "an old one that is gone doesn't empty the field");
+    }
+
+    #region Which version
+
+    [Fact]
+    public async Task ChoosingTheChangeThatEmptiedAText_BringsItBack()
+    {
+        var entry = await CreateFullEntry("old");
+        await Edit(entry.Id, e => e.Note = new());
+
+        // the newest change
+        var newest = await Service.GetVersionRestore((await Commits(entry.Id))[^1], entry.Id);
+        newest!.BeforeChange.Should().BeTrue();
+        ((Entry)newest.Restored).Note.Should().BeEquivalentTo(Rich("old"));
+
+        // also after other changes
+        await Edit(entry.Id, e => e.CitationForm["en"] = "new");
+        var older = await Service.GetVersionRestore((await Commits(entry.Id))[^2], entry.Id);
+        older!.BeforeChange.Should().BeTrue();
+        ((Entry)older.Restored).Note.Should().BeEquivalentTo(Rich("old"));
+
+        // and when something else was typed there
+        await Edit(entry.Id, e => e.Note = Rich("other"));
+        older = await Service.GetVersionRestore((await Commits(entry.Id))[^3], entry.Id);
+        older!.BeforeChange.Should().BeTrue();
+        ((Entry)older.Restored).Note.Should().BeEquivalentTo(Rich("old"));
+
+        // unless it is back already
+        await Edit(entry.Id, e => { e.Note = Rich("old"); e.CitationForm["en"] = "old"; });
+        older = await Service.GetVersionRestore((await Commits(entry.Id))[1], entry.Id);
+        older!.BeforeChange.Should().BeFalse();
+        ((Entry)older.Restored).Note.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ChoosingTheChangeThatWroteATextThatIsGone_BringsItBack()
+    {
+        var entry = await CreateFullEntry("first");
+        await Edit(entry.Id, e => e.Note = Rich("wanted"));
+        await Edit(entry.Id, e => e.Note = Rich("last"));
+
+        var restore = await Service.GetVersionRestore((await Commits(entry.Id))[1], entry.Id);
+
+        restore!.BeforeChange.Should().BeFalse();
+        ((Entry)restore.Restored).Note.Should().BeEquivalentTo(Rich("wanted"));
+    }
+
+    [Fact]
+    public async Task NothingToRestore()
+    {
+        var entry = await CreateFullEntry("first");
+        var sense = entry.Senses[0];
+        var other = await Api.CreateSense(entry.Id, new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "other" } });
+        (await Service.GetVersionRestore((await Commits(entry.Id))[0], entry.Id)).Should().BeNull("there is no other version");
+
+        await Api.MoveSense(entry.Id, sense.Id, new BetweenPosition(other.Id, null));
+        (await Service.GetVersionRestore((await Commits(sense.Id))[^1], sense.Id)).Should().BeNull("a new place isn't restored");
+
+        await Edit(entry.Id, e => e.Note = Rich("new"));
+        await Api.DeleteEntry(entry.Id);
+        (await Service.GetVersionRestore((await Commits(entry.Id))[0], entry.Id)).Should().BeNull("the entry is deleted");
+        await _fixture.GetService<EntryRestoreService>().RestoreEntry(entry.Id);
+        (await Service.GetVersionRestore((await Commits(entry.Id))[^1], entry.Id)).Should().BeNull("a restored entry isn't deleted again");
+        (await Service.GetVersionRestore((await Commits(entry.Id))[^2], entry.Id)).Should().BeNull("that version was deleted");
+
+        var publication = entry.PublishIn[0].Id;
+        (await Service.GetVersionRestore((await Commits(publication))[0], publication)).Should().BeNull("only words, senses and examples");
+    }
+
+    [Fact]
+    public async Task EmptyTextsAndOtherSpellingsOfTheSameText_AreNoDifference()
+    {
+        var entry = await CreateFullEntry("first");
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(),
+        [
+            new JsonPatchChange<Entry>(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "\u00e9").Set(e => e.CitationForm["fr"], "").Patch),
+        ]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(),
+        [
+            new JsonPatchChange<Entry>(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "e\u0301").Set(e => e.CitationForm["de"], "").Patch),
+        ]);
+
+        (await Service.GetVersionRestore((await Commits(entry.Id))[^1], entry.Id)).Should().BeNull();
+        await Edit(entry.Id, e => e.Note = Rich("new"));
+        var older = (Entry)(await Service.GetVersionRestore((await Commits(entry.Id))[1], entry.Id))!.Restored;
+        older.LexemeForm["en"].Should().Be("first", "that change is still in place, apart from the spelling");
+
+        // the version with the other spelling
+        await Edit(entry.Id, e => e.Note = new());
+        var version = (await Commits(entry.Id))[^2];
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new JsonPatchChange<Entry>(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "\u00e9").Patch));
+        (await Service.GetVersionRestore(version, entry.Id))!.Restored.Should().BeOfType<Entry>().Which.LexemeForm["en"].Should().Be("\u00e9");
+    }
+
+    #endregion
+
+    [Fact]
+    public async Task ChangedAfterItWasShown_WritesNothing()
+    {
+        var entry = await CreateFullEntry("old");
+        await Edit(entry.Id, e => e.Note = Rich("new"));
+        var version = (await Commits(entry.Id))[0];
+        var shown = await Service.GetVersionRestore(version, entry.Id);
+        var edited = await Edit(entry.Id, e => e.CitationForm["en"] = "somebody else's");
+        var commits = await CommitCount();
+
+        (await Service.RestoreVersion(version, entry.Id, shown!.CurrentSnapshotId)).Should().BeFalse();
+
+        (await CommitCount()).Should().Be(commits);
+        AssertSame(await Get(entry.Id), edited);
+    }
+
+    [Theory]
+    [InlineData(UserProjectRole.Observer)]
+    [InlineData(UserProjectRole.Commenter)]
+    public async Task RolesThatCannotEdit_CannotRestore(UserProjectRole role)
+    {
+        var entry = await CreateFullEntry("old");
+        await Edit(entry.Id, e => e.Note = Rich("new"));
+        var version = (await Commits(entry.Id))[0];
+        var shown = await Service.GetVersionRestore(version, entry.Id);
+        await _fixture.GetService<CurrentProjectService>().UpdateUserRole(role);
+
+        var restore = () => Service.RestoreVersion(version, entry.Id, shown!.CurrentSnapshotId);
+
+        await restore.Should().ThrowAsync<ReadOnlyException>();
+    }
+}

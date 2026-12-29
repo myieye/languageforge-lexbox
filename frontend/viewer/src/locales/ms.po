@@ -1401,6 +1401,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddObjectDialog.svelte
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergeView.svelte
+#: src/lib/restore/RestoreVersion.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
@@ -1672,7 +1673,7 @@ msgid "Comparing all words..."
 msgstr ""
 
 #: src/lib/plugins/plugin-api-adapter.ts
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 msgid "Complex form"
 msgstr ""
 
@@ -1691,7 +1692,7 @@ msgid "complex form type"
 msgstr ""
 
 #: src/lib/plugins/plugin-api-adapter.ts
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 msgid "Complex form type"
 msgstr ""
 
@@ -1729,7 +1730,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 msgid "Component"
 msgstr "Komponen"
 
@@ -2923,6 +2924,10 @@ msgstr "Ayat contoh"
 msgid "Example sentences"
 msgstr "Contoh ayat"
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Example sentences stay as they are."
+msgstr ""
+
 #: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
@@ -3441,7 +3446,7 @@ msgstr ""
 #. Relevant view: Classic
 #. Lite view equivalent: "Part of speech"
 #. Field label: grammatical category (noun, verb, adjective, etc.)
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Grammatical info."
@@ -3451,6 +3456,10 @@ msgstr "Maklumat tatabahasa."
 #: src/lib/components/ThemePicker.svelte
 msgid "green"
 msgstr "hijau"
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Green text comes back. Red, crossed-out text goes away."
+msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Handle content with cultural care"
@@ -4106,6 +4115,10 @@ msgstr ""
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/merge/MergeResult.svelte
 msgid "Meanings"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Meanings, example sentences and links to other words stay as they are."
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -4888,6 +4901,11 @@ msgstr "Luar talian, tidak dapat membuka fail"
 msgid "Offline. Your changes are saved on this device."
 msgstr ""
 
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Older version restored"
+msgstr ""
+
 #. Sort option in activity view — earliest commit first.
 #: src/lib/activity/ActivityFilter.svelte
 msgid "Oldest first"
@@ -5106,7 +5124,7 @@ msgstr "Bahagian"
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 msgid "Part of"
@@ -5126,7 +5144,7 @@ msgstr ""
 #. Field label: grammatical category (noun, verb, adjective, etc.)
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/plugins/plugin-api-adapter.ts
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 #: src/project/browse/filter/MissingSelect.svelte
@@ -5468,7 +5486,7 @@ msgstr ""
 #. Filter option
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 #: src/project/browse/SearchFilter.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
@@ -5967,6 +5985,7 @@ msgstr "Mulakan semula"
 #: src/lib/restore/DeletedEntryAlert.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
+#: src/lib/restore/RestoreVersion.svelte
 #: src/lib/restore/deleted-notice.ts
 msgid "Restore"
 msgstr "Pulihkan"
@@ -5980,6 +5999,22 @@ msgstr ""
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Restore entry"
+msgstr ""
+
+#: src/lib/history/HistoryView.svelte
+msgid "Restore the version before this change"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Restore the version before this change?"
+msgstr ""
+
+#: src/lib/history/HistoryView.svelte
+msgid "Restore this version"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Restore this version?"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -6272,7 +6307,7 @@ msgstr ""
 #. Semantic categorization system (e.g., "plants", "emotions", "body parts")
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 #: src/project/browse/SearchFilter.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
@@ -6347,6 +6382,10 @@ msgstr ""
 #: src/lib/merge/MergeResult.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Senses"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Senses, example sentences and links to other entries stay as they are."
 msgstr ""
 
 #. Field label for example text
@@ -7043,9 +7082,17 @@ msgstr ""
 msgid "The word you select becomes a variant of {0}."
 msgstr ""
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "There is nothing left to restore."
+msgstr ""
+
 #. After pressing Undo. It = a meaning that was just added to a word, and that somebody removed already
 #: src/lib/entry-editor/added-meanings.svelte.ts
 msgid "There was nothing to undo, because it is no longer there."
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "These can't come back, because they no longer exist:"
 msgstr ""
 
 #. Error message when changes are pending upload
@@ -7138,6 +7185,10 @@ msgstr ""
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This entry may already exist"
 msgstr "Entri ini mungkin sudah wujud"
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "This entry was changed in the meantime. Please check again."
+msgstr ""
 
 #. Classic view of "This word was merged into {0}."
 #: src/lib/merge/MergedEntryAlert.svelte
@@ -7302,6 +7353,10 @@ msgstr ""
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Perkataan ini mungkin sudah wujud."
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "This word was changed in the meantime. Please check again."
+msgstr ""
 
 #. Shown instead of the editor when someone merged the open word. {0} = the word it is part of now
 #: src/lib/merge/MergedEntryAlert.svelte
@@ -7675,7 +7730,7 @@ msgstr ""
 #: src/lib/merge/DuplicateSetCard.svelte
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/merge/merge-labels.ts
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 #: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
@@ -7810,13 +7865,13 @@ msgstr ""
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/entry-editor/VariantBadge.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 msgid "Variant"
 msgstr ""
 
 #. Field label: the main entries this entry is a variant of. Also the button that adds one
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 msgid "Variant of"
 msgstr ""

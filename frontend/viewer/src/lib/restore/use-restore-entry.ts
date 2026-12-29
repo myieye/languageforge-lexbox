@@ -1,12 +1,13 @@
 import {gt} from 'svelte-i18n-lingui';
 import {createEntryOptions} from '$lib/create-entry-options';
-import type {IEntry, ILeftOutPart, IRestoredEntry} from '$lib/dotnet-types';
+import type {IEntry, IRestoredEntry} from '$lib/dotnet-types';
 import {LeftOutPartKind} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
 import {useHistoryService} from '$lib/services/history-service';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {asString, useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
+import {line, useDescribeLeftOut} from './left-out';
 import {useOpenNotice} from './open-notice';
 import {pt} from '$lib/views/view-text';
 
@@ -24,25 +25,7 @@ export function useRestoreEntry(): (entryId: string, known?: IEntry) => Promise<
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
   const openNotice = useOpenNotice();
-
-  function describe({kind, name}: ILeftOutPart): string {
-    const view = viewService.currentView;
-    const labels: Record<LeftOutPartKind, string> = {
-      [LeftOutPartKind.PartOfSpeech]: pt(gt`Grammatical info.`, gt`Part of speech`, view),
-      [LeftOutPartKind.SemanticDomain]: gt`Semantic domain`,
-      [LeftOutPartKind.Publication]: gt`Publication`,
-      [LeftOutPartKind.ComplexFormType]: gt`Complex form type`,
-      [LeftOutPartKind.Component]: gt`Component`,
-      [LeftOutPartKind.ComplexForm]: pt(gt`Complex form`, gt`Part of`, view),
-      [LeftOutPartKind.VariantOf]: gt`Variant of`,
-      [LeftOutPartKind.Variant]: gt`Variant`,
-    };
-    return line(labels[kind], name);
-  }
-
-  function line(label: string, text: string | undefined): string {
-    return `${label}: ${text || gt`Untitled`}`;
-  }
+  const describe = useDescribeLeftOut();
 
   /** What was moved or merged into another entry before this one was deleted. It stays there. */
   function describeMoved(known: IEntry, restored: IEntry): string[] {
