@@ -137,6 +137,8 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
         if (scenario.ControlInFlex is null) return null;
         await using var workspace = new Workspace();
         var (_, control) = await project.CopyTo(workspace);
+        if (scenario.FirstInFlex is not null) await control.Edit(scenario.FirstInFlex);
+        if (scenario.InFlex is not null) await control.Edit(scenario.InFlex);
         var before = control.ReadFiles();
         await control.Edit(scenario.ControlInFlex);
         var changes = RawChanges.Between(before, control.ReadFiles(), chosenIds);
@@ -147,26 +149,33 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
     // What FwLite supports in the objects that the edit is about is compared between the two sides, and with what FwLite had before the sync
     private void JudgeWholeProject(Scenario scenario, IReadOnlyList<string> about, SyncStepResult sync, IReadOnlyList<ObjectChange> flexChanges, IReadOnlyList<ObjectChange> fwLiteChanges, IReadOnlyList<ObjectChange> control)
     {
+        var expected = scenario.Differences(sync.FlexBefore).ToList();
         foreach (var change in flexChanges.Except(control))
         {
             // A new object belongs to its owner, which lists it, and that is a change of the owner
             if (change.Id.StartsWith(ObjectChange.NewId(""))) continue;
-            if (!IsAbout(change.Id)) Report($"{change.SubjectWithoutWritingSystem} of another word", change);
-            else if (IsUnseenDamage(change) && !scenario.UnseenIn.Contains(change.SubjectWithoutWritingSystem)) Report(change.SubjectWithoutWritingSystem, change);
+            if (!IsAbout(change.Id)) Report(Side.Sync, $"{change.SubjectWithoutWritingSystem} of another word", change);
+            else if (IsUnseenDamage(change) && !scenario.UnseenIn.Contains(change.SubjectWithoutWritingSystem)) Report(Side.Sync, change.SubjectWithoutWritingSystem, change);
         }
         // What FLEx would have changed too, but sync didn't
-        foreach (var change in control.Except(flexChanges)) Report($"{change.SubjectWithoutWritingSystem} (only in FLEx)", change);
+        foreach (var change in control.Except(flexChanges)) Report(Side.OnlyFlex, $"{change.SubjectWithoutWritingSystem} (only in FLEx)", change);
         foreach (var (id, before) in sync.FlexBefore.Objects)
         {
             if (sync.FlexAfter.Objects.TryGetValue(id, out var after) && DateOf(after) < DateOf(before)) _findings.Add(new(FindingKind.Damaged, $"{after.Class}.DateModified (earlier)"));
         }
         foreach (var change in fwLiteChanges.Where(c => scenario.InFlex is null || !IsInFwLiteObject(c)))
-            Report($"FwLite {change.SubjectWithoutWritingSystem}", change);
-
-        void Report(string subject, ObjectChange change)
+            Report(Side.FwLite, $"FwLite {change.SubjectWithoutWritingSystem}", change);
+        foreach (var missing in expected)
         {
+            _findings.Add(new(FindingKind.NotApplied, $"{missing.Change.SubjectWithoutWritingSystem} ({missing.Side})"));
+            log($"  expected, but not there: {missing.Side} {missing.Change.Subject} of {missing.Change.Id}{(ShowText ? $": {missing.Change.Value}" : "")}");
+        }
+
+        void Report(Side side, string subject, ObjectChange change)
+        {
+            if (expected.Find(d => d.Side == side && d.Change == change) is { } known && expected.Remove(known)) return;
             _findings.Add(new(FindingKind.Damaged, subject));
-            log($"  not expected: {change.Subject} of {change.Id}");
+            log($"  not expected: {side} {change.Subject} of {change.Id}{(ShowText ? $": {change.Value}" : "")}");
         }
 
         bool IsAbout(string id)
