@@ -79,9 +79,15 @@ describe('project links', () => {
     await expect(getWaitingPeople('project')).rejects.toThrow();
   });
 
+  test('turning a link on or off names the link', async () => {
+    answerWith({});
+    await turnProjectLink('project', 'link-id', true);
+    expect(fetchMock.mock.lastCall![1].body).toBe(JSON.stringify({linkId: 'link-id', on: true}));
+  });
+
   test('a manager sees when a change fails', async () => {
     answerWith({}, 401);
-    await expect(turnProjectLink('project', false)).rejects.toThrow();
+    await expect(turnProjectLink('project', 'link-id', false)).rejects.toThrow();
     await expect(createProjectLink('project', {role: ProjectRole.Observer, days: 7, maxPeople: 25, requiresApproval: false})).rejects.toThrow();
   });
 });

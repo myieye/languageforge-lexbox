@@ -66,6 +66,9 @@
       link = await action();
       waiting = link.waiting ? waiting : [];
       making = false;
+    } catch (error) {
+      await load(); // another manager may have changed the link
+      throw error;
     } finally {
       busy = false;
     }
@@ -99,8 +102,8 @@
     return answer(() => declinePerson(project.id, userId));
   }
 
-  function turn(on: boolean): Promise<void> {
-    return change(() => turnProjectLink(project.id, on));
+  function turn({id, turnedOff}: ManagedProjectLink): Promise<void> {
+    return change(() => turnProjectLink(project.id, id, turnedOff));
   }
 </script>
 
@@ -202,7 +205,7 @@
     {#snippet actions()}
       {#if link && !making}
         {#if !link.makerIsNoManager}
-          <Button loading={busy} onclick={() => turn(!!link?.turnedOff)}>
+          <Button loading={busy} onclick={() => link && turn(link)}>
             {link.turnedOff ? $t('project_page.invite_link.turn_on') : $t('project_page.invite_link.turn_off')}
           </Button>
         {/if}

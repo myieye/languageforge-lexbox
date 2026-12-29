@@ -26,6 +26,7 @@ export type ProjectLinkView = {
 };
 
 export type ManagedProjectLink = {
+  id: string;
   key: string;
   role: ProjectRole;
   expiresAt: string;
@@ -93,8 +94,8 @@ export async function createProjectLink(projectId: string, input: CreateProjectL
   return await managedLink(request('POST', `project/${projectId}`, input));
 }
 
-export async function turnProjectLink(projectId: string, on: boolean): Promise<ManagedProjectLink> {
-  return await managedLink(request('PUT', `project/${projectId}/on`, {on}));
+export async function turnProjectLink(projectId: string, linkId: string, on: boolean): Promise<ManagedProjectLink> {
+  return await managedLink(request('PUT', `project/${projectId}/on`, {linkId, on}));
 }
 
 export async function getWaitingPeople(projectId: string): Promise<WaitingPerson[]> {
