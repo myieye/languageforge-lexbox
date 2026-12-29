@@ -94,6 +94,68 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id) }.Should().BeEquivalentTo([1, 2]);
     }
 
+    /// <summary>
+    /// liblcm counts a word without a morph type (n) in every group when it numbers a new one, but as a stem when one is changed or deleted.
+    /// So its numbers depend on the order, and the CRDT, which counts it as a stem, has to take them over. s is a stem, p a prefix.
+    /// </summary>
+    [Theory]
+    [InlineData("n p")]
+    [InlineData("p n")]
+    [InlineData("n p s")]
+    [InlineData("n s p")]
+    [InlineData("s n p")]
+    [InlineData("p s n")]
+    [InlineData("n p p")]
+    [Trait("Category", "Integration")]
+    public async Task WordsWithoutAMorphType_HaveTheNumbersOfFieldWorks(string morphTypes)
+    {
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        foreach (var deleteInLite in new[] { false, true })
+        {
+            var snapshot = await fixture.RegenerateAndGetSnapshot();
+            var ids = morphTypes.Split(' ').Select(CreateInFwData).ToList();
+            await AssertHomographNumbersMatch(await SyncTwice(snapshot), [.. ids]);
+
+            snapshot = await fixture.RegenerateAndGetSnapshot();
+            // Another word joins in FW Lite
+            var added = (await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", "run" } } })).Id;
+            await AssertHomographNumbersMatch(await SyncTwice(snapshot), [.. ids, added]);
+
+            while (ids.Count > 0)
+            {
+                snapshot = await fixture.RegenerateAndGetSnapshot();
+                await (deleteInLite ? (IMiniLcmApi)fixture.CrdtApi : fixture.FwDataApi).DeleteEntry(ids[^1]);
+                ids.RemoveAt(ids.Count - 1);
+                await AssertHomographNumbersMatch(await SyncTwice(snapshot), [.. ids, added]);
+            }
+            snapshot = await fixture.RegenerateAndGetSnapshot();
+            await fixture.FwDataApi.DeleteEntry(added);
+            await SyncTwice(snapshot);
+        }
+
+        Guid CreateInFwData(string morphType)
+        {
+            var services = fixture.FwDataApi.Cache.ServiceLocator;
+            ILexEntry entry = null!;
+            // As FLEx does it, see LexEntryFactory.Create: numbered when it has its form and morph type
+            NonUndoableUnitOfWorkHelper.Do(fixture.FwDataApi.Cache.ActionHandlerAccessor, () =>
+            {
+                var type = morphType switch
+                {
+                    "s" => services.GetInstance<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphStem),
+                    "p" => services.GetInstance<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphPrefix),
+                    _ => null
+                };
+                entry = services.GetInstance<ILexEntryFactory>().Create();
+                IMoForm form = morphType == "p" ? services.GetInstance<IMoAffixAllomorphFactory>().Create() : services.GetInstance<IMoStemAllomorphFactory>().Create();
+                entry.LexemeFormOA = form;
+                form.MorphTypeRA = type;
+                form.Form.SetVernacularDefaultWritingSystem("run");
+            });
+            return entry.Guid;
+        }
+    }
+
     /// <summary>liblcm corrects a number as soon as it is set, so a new order needs all of them at once</summary>
     [Fact]
     [Trait("Category", "Integration")]
