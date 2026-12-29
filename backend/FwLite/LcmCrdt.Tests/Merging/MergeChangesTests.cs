@@ -629,6 +629,51 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be(isWord ? "A#t(a1#ta:ea+pa) D() D~a1" : "A#t(a1#ta:ea+pa) B() C() D() C>A D~a1");
     }
 
+    /// <summary>Meanings were combined, and Ben deletes the words they went to. Nobody deleted A or a1</summary>
+    [Theory]
+    [InlineData("a1 into b1, b1 into c1", "B", "C")]
+    [InlineData("a1 into b1, b1 into c1", "C", "B")]
+    [InlineData("a1 into b1, B into C with its meaning", "B", "C")]
+    [InlineData("a1 into b1, B into C with its meaning", "C", "B")]
+    [InlineData("a1 into b1, B into C", "B", "C")]
+    [InlineData("a1 into b1, B into C", "C", "B")]
+    [InlineData("a1 into c1, A into B", "B", "C")]
+    [InlineData("a1 into c1, A into B", "C", "B")]
+    public async Task TheWordsThatAMeaningWentToAreDeleted_BySomebodyWhoDoesntKnowThat(string merges, string first, string second)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        foreach (var merge in merges.Split(", "))
+        {
+            _words = await devices.Ann.Words();
+            await devices.Ann.Commit(devices.Now(), merge.Split(' ') switch
+            {
+                [var a, "into", var b] when char.IsLower(a[0]) => [new MergeChange<Sense>(Id(a), Id(b), included: [.. _words.MergedHere(Id(a)), .. _words.MergedHere(Id(b))])],
+                [var a, "into", var b] => Merge(a, b),
+                [var a, "into", var b, ..] => Merge(a, b, (a.ToLower() + "1", b.ToLower() + "1")),
+                _ => throw new ArgumentException(merge)
+            });
+        }
+        foreach (var name in new[] { first, second }) await devices.Ben.Commit(devices.Now(), new DeleteChange<Entry>(Id(name)));
+        (await Result()).Should().Be("A#t(a1#ta:ea+pa) D() D~a1");
+    }
+
+    /// <summary>
+    /// Ben knows that a1 is part of b1, but not that B and b1 went into C and c1 since. He deletes C, and A, which is empty as he sees it.
+    /// So b1 goes back to B with a1 in it
+    /// </summary>
+    [Fact]
+    public async Task TheWordThatAMeaningWentToIsDeleted_BySomebodyWhoKnowsWhatWasInItBefore()
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"), new MergeChange<Sense>(Id("a1"), Id("b1")));
+        await devices.SyncAll();
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "C"));
+        await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("b1"), Id("c1"), included: [Id("a1")]));
+        foreach (var name in new[] { "C", "A" }) await devices.Ben.Commit(devices.Now(), await MergeWriter.Delete<Entry>(devices.Ben, Id(name)));
+        (await Result()).Should().Be("B(b1#ta:ea:eb+pa+pb) D() D~b1");
+    }
+
     /// <summary>Ben deletes B, so A isn't in it any more. That a meaning of D is part of a1 has nothing to do with B</summary>
     [Fact]
     public async Task TheRemainingWordIsDeleted_AfterAMeaningWasCombinedInTheOther()

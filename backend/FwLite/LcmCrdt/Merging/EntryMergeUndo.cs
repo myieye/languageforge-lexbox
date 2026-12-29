@@ -84,8 +84,10 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         if (await after.Get<Variant>(old.Id) is not { DeletedAt: null } left || await dataModel.GetLatest<Variant>(old.Id) is not { DeletedAt: null } now) return [];
         var reverted = now.Copy();
         Revert(reverted.Comment, old.Comment, left.Comment);
-        var types = now.Types.Select(t => t.Id).Intersect(left.Types.Select(t => t.Id)).Except(old.Types.Select(t => t.Id))
-            .Select(id => new RemoveVariantTypeChange(old.Id, id));
+        var added = now.Types.Select(t => t.Id).Intersect(left.Types.Select(t => t.Id)).Except(old.Types.Select(t => t.Id)).ToHashSet();
+        // "Unspecified" went when a real type came
+        var replaced = now.Types.All(t => added.Contains(t.Id)) ? old.Types.Select(t => t.Id).Except(left.Types.Select(t => t.Id)) : [];
+        IChange[] types = [.. added.Select(id => new RemoveVariantTypeChange(old.Id, id)), .. replaced.Select(id => new AddVariantTypeChange(old.Id, id))];
         return VariantSync.VariantDiffToUpdate(now, reverted) is { } update ? [.. types, new JsonPatchChange<Variant>(old.Id, update.Patch)] : types;
     }
 
