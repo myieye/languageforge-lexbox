@@ -1,9 +1,11 @@
 using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Tests;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 
 namespace FwLiteProjectSync.Tests;
@@ -51,16 +53,21 @@ public class RestoreVersionSyncTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RestoredVersion_ReachesFieldWorksAsOrdinaryEdits(bool editedInFieldWorks)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task RestoredVersion_ReachesFieldWorksAsOrdinaryEdits(bool editedInFieldWorks, bool pictureFileIsGone)
     {
+        var picturePath = Path.Join(Path.GetFullPath(FwData.Project.ProjectFolder), "LinkedFiles", "Pictures", "old.jpg");
+        Directory.CreateDirectory(Path.GetDirectoryName(picturePath)!);
+        await File.WriteAllTextAsync(picturePath, "picture");
+        var mediaUri = _fixture.Services.GetRequiredService<IMediaAdapter>().MediaUriFromPath(picturePath, FwData.Cache);
         // e with an accent as one character: FieldWorks stores it as two
         const string old = "caf\u00e9";
         var (id, senseId) = (Guid.NewGuid(), Guid.NewGuid());
         var noun = await FwData.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "noun" } });
         var verb = await FwData.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "verb" } });
-        var domain = await FwData.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "9.9.9", Name = { ["en"] = "domain" } });
+        var domain = await FwData.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "9.9.9", Abbreviation = { ["en"] = "9.9.9" }, Name = { ["en"] = "domain" } });
         var publication = await FwData.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "school" } });
         await FwData.CreateEntry(new Entry
         {
@@ -79,7 +86,7 @@ public class RestoreVersionSyncTests : IAsyncLifetime
                     Definition = Rich(old),
                     PartOfSpeechId = noun.Id,
                     SemanticDomains = [domain],
-                    Pictures = [new Picture { Id = Guid.NewGuid(), Caption = Rich(old) }],
+                    Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = mediaUri, Caption = Rich(old) }],
                     ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = Rich(old), Reference = new RichString(old, "en"), Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich(old) }] }],
                 }
             ],
@@ -109,11 +116,18 @@ public class RestoreVersionSyncTests : IAsyncLifetime
         var added = await Crdt.CreateSense(id, new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "added since" } });
         (await Sync()).FwDataChanges.Should().BePositive();
 
+        if (pictureFileIsGone) File.Delete(picturePath);
         await RestoreAll(before);
         var changes = await Sync();
 
         changes.CrdtChanges.Should().Be(0);
         changes.FwDataChanges.Should().BePositive();
+        if (pictureFileIsGone)
+        {
+            // FieldWorks says that the file is missing, as for any picture without one. The picture itself is back.
+            (await Sync()).Should().Be((1, 0));
+            before.Senses[0].Pictures[0].MediaUri = MediaUri.NotFound;
+        }
         (await Sync()).Should().Be((0, 0));
         before.Senses.Add(added);
         (await Crdt.GetEntry(id)).Should().BeEquivalentTo(before, SyncTests.SyncExclusions);
