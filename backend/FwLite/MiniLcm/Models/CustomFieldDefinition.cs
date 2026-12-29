@@ -29,7 +29,7 @@ public record CustomFieldDefinition : IObjectWithId<CustomFieldDefinition>
     public int WsSelector { get; set; }
     /// <summary>
     /// FieldWorks's name of the class that the values are, for example CmPossibility for list items or StText for paragraphs.
-    /// Null for values that aren't objects
+    /// Null for values that aren't objects, or that can be objects of any class
     /// </summary>
     public string? DestinationClass { get; set; }
     /// <summary>

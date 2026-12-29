@@ -11,10 +11,11 @@ There were two unreleased designs. This one was made for text that people see an
 ## Decision
 
 1. **Values are on the object they belong to,** in `CustomFieldValues.Texts`, by the id of the field. One change sets one text in one writing system (`SetCustomFieldTextChange`).
-2. **Definitions are synced records of their own** (`CustomFieldDefinition`), written only by the import and the sync with FieldWorks. Class, type and destination class are stored as FieldWorks spells them, not as a closed list.
+2. **Definitions are synced records of their own** (`CustomFieldDefinition`), written only by the import and the sync with FieldWorks. Class, type and destination class are stored by FieldWorks' names, not as a closed list. (The .fwdata file has a number for the destination class.)
 3. **The id is made from class, type and name** (`MakeId`): the same on every device, and in FieldWorks projects opened directly. The name is normalized to NFC for that. The spelling of the types ("RA", "GenDate") and the normalization are part of every stored id and can never change.
 4. **A definition says everything that FieldWorks needs to make the field again,** including the class of its values and their list (table below). Both are in the create **and** the edit change, because a field that is deleted and made again with another list keeps its id, and a second create of a record that exists does nothing. A field remade with another type is another field.
 5. **A new kind of value is only ever added beside the texts:** a new nullable member of `CustomFieldValues` + a new change type + a model version that lists it. Nothing is added to the meaning of `Texts` or of the text change. A member that is missing means "not known", never "no values", as `CustomFields` itself already does.
+6. **A new property of a definition** goes into both changes, and needs a model version that lists both: an older app applied them without it, and has to do that again after its upgrade.
 
 ### What FieldWorks keeps about a field
 
@@ -40,7 +41,7 @@ A kind that is forgotten in one of these is dropped there without an error:
 
 - `CustomFieldValues`: `Copy`, `Diff`, `All`, `GetReferences`, `RemoveReference`. For list items the last two have to name the items as well as the fields.
 - `MiniLcmApiWriteNormalizationWrapper.NormalizeCustomFields`, which builds a new object from `Texts` alone.
-- `MiniLcmApiValidationWrapper.CustomFields`, for each kind's own rules.
+- `MiniLcmApiValidationWrapper.CustomFields` and `MultiStringValidator.ValidTexts`, for each kind's own rules.
 - What brings values back when a deleted object is created again: `CustomFieldsBeforeDelete`, `KnownCustomFields`, `CrdtCustomFieldApi.NewObjectChanges`.
 - The sync: `CustomFieldValuesSync`, `CustomFieldsSync` (the snapshot, and values that the CRDT didn't take), `UnresolvedMedia`.
 - FieldWorks: `ReadCustomFields`, `WriteCustomFieldTexts` and `ValuesAreSynced` in `FwDataMiniLcmApi.CustomFields`.
@@ -56,6 +57,7 @@ On this branch:
 - Edits at the same time, in one language and in two: `EditsOfOneFieldOnTwoDevices`, `ASingleText_NeverHasTwoLanguages`. Delete against edit: `ADeletedField_IgnoresEditsAndStartsEmptyWhenRemade`. Random histories in any order: `RandomEditsInAnyOrderOfArrival_EndLikeAFullReplay`.
 - An older app keeps changes that it doesn't know, and the upgrade applies them: `CustomFieldChangesStoredByAnOlderApp_AreAppliedAfterTheUpgrade`.
 - Another list on the same field: `AFieldRemadeWithAnotherList_HasThatList`, `AListFieldRemadeWithAnotherList_HasTheSameIdAndTheNewList`, `AListFieldRemadeInFieldWorks_GetsItsNewList`.
+- What a server that doesn't know a property cleared comes back with the next sync, once: `WhatAnOlderServerCleared_ComesBackOnce`.
 - Pinned ids and JSON: `IdsNeverChange`, `IdsOfEveryTypeOfFieldWorksDialogNeverChange`, `ATypeIsSpelledAsInTheFile_AndItsIdNeverChanges`, `ANameHasOneId_HoweverItsAccentsAreStored`, `SerializedChangesNeverChange`, `DefinitionChangesWithoutTheClassAndListOfTheValues_AreRead`. The library that makes the ids normalizes names too, so taking out our own normalization changes nothing today. The pinned ids notice when that stops being true.
 - A whole public sample project: `Sena3SyncTests.FirstSyncOfCustomFields_BringsAllTextsAndLeavesFieldWorksAlone`.
 
@@ -84,8 +86,8 @@ Only on the lab branches `claude/lab-stored-formats` and `claude/lab-stored-form
 
 - Definitions are read for words, meanings and example sentences only. The format has room for the others.
 - When values of list fields are synced later, values from the old list may still be there after the list changed. The change that sets them has to say what happens then.
-- An edit of a definition carries all its properties, so the later of two edits wins as a whole. Only the sync with FieldWorks writes them.
-- Two fields in one class and type whose names differ only in how accents are stored have one id. liblcm allows that, and nothing here handles it.
+- An edit of a definition carries all its properties, so the later of two edits wins as a whole. Only the sync with FieldWorks writes them. If a server that doesn't know a property edits a definition, that property is gone until a server that knows it syncs. The two can't take turns for ever, because the older one doesn't see the difference (argued, no older server was run).
+- Two fields in one class and type whose names differ only in how accents are stored have one id. liblcm allows that. The import and the sync then fail before they change any word, with an unclear message (`TwoFieldsWithOneId_StopTheSyncBeforeItChangesAnything`).
 - Paragraphs, numbers, dates and list items have no rules for applying changes yet.
 - Older apps were imitated by rewriting a database. No released build was run. An app from before model versions gets no protection from decision 5, and whether every released build rebuilds its snapshots after a downgrade wasn't checked.
 
