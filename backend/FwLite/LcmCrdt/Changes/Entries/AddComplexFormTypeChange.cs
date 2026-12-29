@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -11,8 +12,10 @@ public class AddComplexFormTypeChange(Guid entityId, ComplexFormType complexForm
 
     public override async ValueTask ApplyChange(Entry entity, IChangeContext context)
     {
+        entity.FromMerged?.Remove(ComplexFormType.Id);
         if (entity.ComplexFormTypes.Any(t => t.Id == ComplexFormType.Id)) return;
-        if (await context.IsObjectDeleted(ComplexFormType.Id)) return;
-        entity.ComplexFormTypes.Add(ComplexFormType);
+        // the type as it is now, not the author's copy, which a rename may have made stale
+        if (await context.GetLiveCopy<ComplexFormType>(ComplexFormType.Id) is not { } complexFormType) return;
+        entity.ComplexFormTypes.Add(complexFormType);
     }
 }

@@ -27,6 +27,48 @@ public static class ChangeContextHelpers
         }
     }
 
+    /// <summary>
+    /// A copy of the entity as it is now, or null when it never existed or is deleted. Use it wherever a change keeps a
+    /// copy of another entity: the copy has to come from the current state, never from the change's own payload, which
+    /// is the author's copy and may be older. The returned object is a copy, so it can be kept and changed.
+    /// </summary>
+    public static async ValueTask<T?> GetLiveCopy<T>(this IChangeContext context, Guid entityId)
+        where T : class, IObjectWithId<T>
+    {
+        var current = await context.GetCurrent<T>(entityId);
+        return current is null or { DeletedAt: not null } ? null : current.Copy();
+    }
+
+    /// <summary>
+    /// What a sense keeps of a semantic domain, from its current state: see <see cref="SemanticDomain.ToReference"/>.
+    /// Null when the domain never existed or is deleted.
+    /// </summary>
+    public static async ValueTask<SemanticDomain?> GetLiveReference(this IChangeContext context, Guid semanticDomainId) =>
+        (await context.GetCurrent<SemanticDomain>(semanticDomainId)) is { DeletedAt: null } current ? current.ToReference() : null;
+
+    /// <summary><see cref="GetLiveReference"/> of each domain, skipping those that don't exist or are deleted</summary>
+    public static async ValueTask<List<SemanticDomain>> GetLiveReferences(this IChangeContext context, IEnumerable<SemanticDomain> semanticDomains)
+    {
+        List<SemanticDomain> references = [];
+        foreach (var semanticDomain in semanticDomains)
+        {
+            if (await context.GetLiveReference(semanticDomain.Id) is { } reference) references.Add(reference);
+        }
+        return references;
+    }
+
+    /// <summary><see cref="GetLiveCopy{T}"/> of each item, skipping those that don't exist or are deleted</summary>
+    public static async ValueTask<List<T>> GetLiveCopies<T>(this IChangeContext context, IEnumerable<T> items)
+        where T : class, IObjectWithId<T>
+    {
+        List<T> copies = [];
+        foreach (var item in items)
+        {
+            if (await context.GetLiveCopy<T>(item.Id) is { } copy) copies.Add(copy);
+        }
+        return copies;
+    }
+
     public static IAsyncEnumerable<T> GetObjectsOfType<T>(this IChangeContext context)
         where T : class, IObjectWithId
     {

@@ -1,11 +1,14 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Merging;
 using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Exceptions;
+using MiniLcm.SyncHelpers;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.MiniLcmImp;
 
@@ -14,32 +17,31 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var contents = await repo.GetContents(source.Id, target.Id);
+        // Someone may have deleted or moved something since the user saw it
+        var current = await repo.GetEntriesByIds([source.Id, target.Id]);
         foreach (var id in new[] { source.Id, target.Id })
         {
-            if (contents.Entries.All(e => e.Id != id)) throw NotFoundException.ForType<Entry>(id);
+            if (current.All(e => e.Id != id)) throw NotFoundException.ForType<Entry>(id);
         }
-        // Someone may have deleted or moved one since the user saw it
+        var senses = current.SelectMany(e => e.Senses).OrderBy(s => s.EntryId == source.Id).ThenBy(s => s.Order).ThenBy(s => s.Id).ToArray();
         foreach (var id in combinedSenses?.SelectMany(c => new[] { c.Key, c.Value }) ?? [])
         {
-            if (contents.Senses.All(s => s.Id != id)) throw NotFoundException.ForType<Sense>(id);
+            if (senses.All(s => s.Id != id)) throw NotFoundException.ForType<Sense>(id);
         }
-        // What becomes part of another sense keeps its own values, for an undo
-        var remaining = result.Senses.Where(s => combinedSenses?.ContainsKey(s.Id) is not true);
 
-        await AddUsersCommit(repo, [
-            .. EntryMerge.MergeEntries(contents, source.Id, target.Id, combinedSenses),
-            .. ChosenValues(source, target, result with { Senses = [.. remaining] }),
-            .. (await CustomTexts(repo)).MergeEntries(contents, source, target, result, combinedSenses, customTextsChosen)
-        ], target);
+        var customTexts = (await CustomTexts(repo)).MergeEntries(current, senses, source, target, result, combinedSenses, customTextsChosen);
+        IChange[] edits = [.. EntryMerge.ChosenValues(source, target, result, combinedSenses), .. customTexts];
+        var included = await MergedInto([source.Id, target.Id, .. combinedSenses?.Keys ?? [], .. combinedSenses?.Values ?? [], .. edits.Select(e => e.EntityId)]);
+        await AddUsersCommit(repo, [EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), included, edits)], edits, target);
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
     /// <summary>With a <see cref="LexemeFormEdit"/> if it changes one. The sync writes its merges without it</summary>
+    /// <param name="edits">those inside the changes</param>
     /// <param name="shown">an entry as the user saw it; the others are read now</param>
-    private async Task AddUsersCommit(MiniLcmRepository repo, IChange[] changes, Entry? shown = null)
+    private async Task AddUsersCommit(MiniLcmRepository repo, IChange[] changes, IEnumerable<IChange> edits, Entry? shown = null)
     {
-        var editedIds = changes.OfType<JsonPatchChange<Entry>>().Where(c => LexemeFormEdit.IsIn(c.PatchDocument)).Select(c => c.EntityId).Distinct().ToArray();
+        var editedIds = edits.OfType<JsonPatchChange<Entry>>().Where(c => LexemeFormEdit.IsIn(c.PatchDocument)).Select(c => c.EntityId).Distinct().ToArray();
         if (editedIds.Length == 0)
         {
             await harmonyChangeWriter.AddCommit(changes);
@@ -56,18 +58,6 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     private static async Task<CustomTextMerge> CustomTexts(MiniLcmRepository repo) => new(await repo.CustomFieldDefinitions.ToArrayAsyncEF());
 
-    /// <summary>Only what differs from what the user saw, so that somebody else's edit since then stays</summary>
-    private static IEnumerable<IChange> ChosenValues(Entry source, Entry target, Entry result)
-    {
-        // The merge doesn't change the number
-        foreach (var change in EntryMerge.Edits(target, result with { HomographNumber = target.HomographNumber })) yield return change;
-        foreach (var sense in result.Senses)
-        {
-            if (target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id) is not { } before) continue;
-            foreach (var change in EntryMerge.Edits(before, sense)) yield return change;
-        }
-    }
-
     /// <summary>
     /// The same merge as somebody made it in FieldWorks: without checks or chosen values, because the sync brings those.
     /// Only when both entries exist here, and with those combined senses that do.
@@ -76,13 +66,18 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<bool> SubmitMergeEntries(Guid sourceId, Guid targetId, IReadOnlyDictionary<Guid, Guid> combinedSenses)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var contents = await repo.GetContents(sourceId, targetId);
-        if (sourceId == targetId || contents.Entries.Length != 2) return false;
-        var senseIds = contents.Senses.Select(s => s.Id).ToHashSet();
-        var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).ToDictionary();
-        await harmonyChangeWriter.AddCommit(EntryMerge.MergeEntries(contents, sourceId, targetId, combined));
-        // It stays when one of its links would close a loop. That link must go in any case
-        if (await repo.GetEntry(sourceId) is not null) await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(sourceId));
+        var entries = await repo.GetEntriesByIds([sourceId, targetId]);
+        if (entries.Length != 2) return false;
+        var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
+        var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)).ToArray();
+        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await MergedInto([sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value)]));
+        await harmonyChangeWriter.AddChange(merge);
+        if (await repo.GetEntry(sourceId) is null) return true;
+        // A link of it would close a loop. FieldWorks merges them all the same, without that link
+        await harmonyChangeWriter.AddCommit([
+            .. (await repo.GetLinksThatCloseALoop(sourceId, targetId)).Select(IChange (link) => link is Variant ? new DeleteChange<Variant>(link.Id) : new DeleteChange<ComplexFormComponent>(link.Id)),
+            merge
+        ]);
         return true;
     }
 
@@ -90,9 +85,20 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<bool> SubmitCombineSenses(Guid senseId, Guid intoId)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        if (senseId == intoId || await repo.GetSense(senseId) is not { } sense || await repo.GetSense(intoId) is not { } into) return false;
-        await harmonyChangeWriter.AddCommit(EntryMerge.CombineSenses(await repo.GetContents(sense.EntryId, into.EntryId), senseId, intoId));
+        if (senseId == intoId || await repo.GetSense(senseId) is null || await repo.GetSense(intoId) is null) return false;
+        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await MergedInto([senseId, intoId])));
         return true;
+    }
+
+    /// <summary>What is merged into these entries and senses now, for <see cref="MergeChange{T}.Included"/></summary>
+    private async Task<Guid[]> MergedInto(IEnumerable<Guid> ids)
+    {
+        List<Guid> merged = [];
+        foreach (var id in ids.Distinct())
+        {
+            if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } here }) merged.AddRange(here);
+        }
+        return [.. merged];
     }
 
     /// <summary>Where each of these entries and senses that was merged is now. That can be deleted too.</summary>
@@ -105,7 +111,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         {
             if (existing.Contains(id)) continue;
             var intoId = id;
-            while (await dataModel.GetLatest<IObjectWithId>(intoId) is IMergeable { DeletedAt: not null, MergedIntoId: { } next }) intoId = next;
+            while (await dataModel.GetLatest<IObjectWithId>(intoId) is IMergeable { Merged: { } next }) intoId = next.IntoId;
             if (intoId != id) merged[id] = intoId;
         }
         return merged;
@@ -113,7 +119,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     /// <returns>null if it doesn't exist, or was deleted without being merged</returns>
     public async Task<T?> GetEvenIfMerged<T>(Guid id) where T : class, IMergeable =>
-        await dataModel.GetLatest<T>(id) is { } latest && (latest.DeletedAt is null || latest.MergedIntoId is not null) ? latest : null;
+        await dataModel.GetLatest<T>(id) is { } latest && (latest.DeletedAt is null || latest.Merged is not null) ? latest : null;
 
     /// <summary>
     /// The custom texts of a merged entry or sense that its merge didn't take along, because its author's app didn't know the field or the text yet.
@@ -122,7 +128,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     /// <returns>what to set on the one it is in now</returns>
     public async Task<CustomFieldText[]> FindCustomTextsLeftBehind<T>(Guid mergedId, T into) where T : class, IMergeable, IHasCustomFields
     {
-        if (await dataModel.GetLatest<T>(mergedId) is not { MergedIntoId: { } intoId, MergedInCommitId: { } commitId, CustomFields.Texts.Count: > 0 } merged) return [];
+        if (await dataModel.GetLatest<T>(mergedId) is not { Merged: { IntoId: var intoId, CommitId: var commitId }, CustomFields.Texts.Count: > 0 } merged) return [];
         await using var repo = await repoFactory.CreateRepoAsync();
         var customTexts = await CustomTexts(repo);
         var missing = customTexts.Missing(merged, into);
@@ -130,24 +136,38 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         await using var after = await dataModel.OpenAtCommit(commitId);
         if (await after.Get<T>(intoId) is not { } intoThen) return [];
         var missingThen = customTexts.Missing(merged, intoThen).Select(t => t.FieldId).ToHashSet();
-        missingThen.ExceptWith(await repo.GetCustomFieldsSetBy(commitId, intoId));
+        missingThen.ExceptWith((await repo.GetEditsOfMerges(commitId)).Where(e => e.EntityId == intoId).OfType<ISetCustomFieldTextChange>().Select(e => e.FieldId));
         return [.. missing.Where(t => missingThen.Contains(t.FieldId) && !WasJoinedSince(t))];
 
         bool WasJoinedSince(CustomFieldText text) => CustomTextMerge.HasWords(into, merged, text) && !CustomTextMerge.HasWords(intoThen, merged, text);
     }
 
-    /// <summary>Whether an entry or sense was ever merged into this one</summary>
-    public async Task<bool> HasMerged(Guid id)
+    /// <summary>The edits of these entries that came with a merge or its undo. Leaves out those that did nothing, together with their merge, or what replaced them in the same commit</summary>
+    public async Task<ChangeEntity<IChange>[]> GetAppliedEdits(IReadOnlyCollection<Guid> entryIds)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        return (await repo.GetMergedInto(id)).Length > 0;
+        List<ChangeEntity<IChange>> applied = [];
+        foreach (var edit in await repo.GetEditsOfMerges(entryIds.ToHashSet()))
+        {
+            if (edit.Change is not JsonPatchChange<Entry> { PatchDocument: var patch } || await dataModel.GetAtCommit<Entry>(edit.CommitId, edit.EntityId) is not { } then) continue;
+            var edited = then.Copy();
+            patch.ApplyTo(edited);
+            if (EntrySync.EntryDiffToUpdate(then, edited) is null) applied.Add(edit);
+        }
+        return [.. applied];
     }
+
+    /// <summary>Whether an entry or sense was merged into this one, and is still merged</summary>
+    public async Task<bool> HasMerged(Guid id) => await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere.Length: > 0 };
+
+    /// <summary>With all that this device knows was merged into it</summary>
+    public async Task Delete<T>(Guid id) where T : class, IMergeable => await harmonyChangeWriter.AddChange(await EntryMerge.Delete<T>(dataModel, id));
 
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {
         var undo = await PlanUndo(mergedEntryId);
         await using var repo = await repoFactory.CreateRepoAsync();
-        if (undo.Changes.Length > 0) await AddUsersCommit(repo, undo.Changes);
+        if (undo.Changes.Length > 0) await AddUsersCommit(repo, undo.Changes, undo.Changes.OfType<UndoMergeChange<Entry>>().SelectMany(c => c.Edits ?? []));
         var entry = await repo.GetEntry(mergedEntryId) ?? throw NotFoundException.ForType<Entry>(mergedEntryId);
         return [entry, .. await repo.GetEntriesByIds([.. undo.OtherEntryIds])];
     }
@@ -158,11 +178,11 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         var entry = await dataModel.GetLatest<Entry>(mergedEntryId) ?? throw NotFoundException.ForType<Entry>(mergedEntryId);
         if (entry.DeletedAt is null) return ([], new HashSet<Guid>());
-        if (entry.MergedInCommitId is not { } commitId) throw NotFoundException.ForType<Entry>(mergedEntryId);
+        if (entry.Merged is not { } merged) throw NotFoundException.ForType<Entry>(mergedEntryId);
         await using var repo = await repoFactory.CreateRepoAsync();
-        await using var before = await dataModel.OpenBeforeCommit(commitId) ?? throw new InvalidOperationException("Nothing comes before the merge");
-        await using var after = await dataModel.OpenAtCommit(commitId);
-        await using var undo = new EntryMergeUndo(dataModel, repo, before, after, entry, await CustomTexts(repo));
-        return await undo.Plan();
+        await using var before = await dataModel.OpenBeforeCommit(merged.CommitId) ?? throw new InvalidOperationException("Nothing comes before the merge");
+        await using var after = await dataModel.OpenAtCommit(merged.CommitId);
+        var undo = new EntryMergeUndo(dataModel, repo, before, after, entry, await CustomTexts(repo));
+        return (await undo.Plan(), await undo.GetOtherEntries());
     }
 }

@@ -332,7 +332,7 @@ public partial class CrdtMiniLcmApi(
 
     public async Task SubmitCreateVariant(Variant variant)
     {
-        await variantApi.SubmitCreateVariant(variant);
+        await variantApi.SubmitCreateVariant(variant, this);
     }
 
     public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
@@ -429,6 +429,11 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.GetEntryOutlines(offset, count);
     }
 
+    public async Task<Guid[]> GetEntriesChangedWith(Guid entryId)
+    {
+        return await entryApi.GetEntriesChangedWith(entryId);
+    }
+
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         return await entryApi.GetEntryIndex(entryId, query, options);
@@ -455,8 +460,9 @@ public partial class CrdtMiniLcmApi(
     /// <inheritdoc cref="LcmCrdt.Data.MiniLcmRepository.GetCommits"/>
     public Task<Dictionary<Guid, Commit>> GetCommits(IEnumerable<Guid> ids) => entryApi.GetCommits(ids);
 
-    /// <inheritdoc cref="LcmCrdt.Data.MiniLcmRepository.GetEntryChanges"/>
-    public Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IEnumerable<Guid> entryIds) => entryApi.GetEntryChanges(entryIds);
+    /// <summary>All changes of the entries themselves, without their senses, in the order in which they apply. Also what a merge of others into them changed</summary>
+    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds) =>
+        await entryApi.GetEntryChanges(entryIds, await mergeApi.GetAppliedEdits(entryIds));
 
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
@@ -476,7 +482,7 @@ public partial class CrdtMiniLcmApi(
 
     public async Task DeleteEntry(Guid id)
     {
-        await entryApi.DeleteEntry(id);
+        await mergeApi.Delete<Entry>(id);
     }
 
     public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
@@ -538,12 +544,10 @@ public partial class CrdtMiniLcmApi(
         await senseApi.SubmitMoveSense(entryId, senseId, position, kind);
     }
 
-    /// <inheritdoc cref="CrdtSenseApi.MoveLinksToTheirSensesEntry"/>
-    public Task<int> MoveLinksToTheirSensesEntry() => senseApi.MoveLinksToTheirSensesEntry();
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {
-        await senseApi.DeleteSense(entryId, senseId);
+        await mergeApi.Delete<Sense>(senseId);
     }
     #endregion
 

@@ -189,6 +189,37 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         comments.Should().Be(2);
     }
 
+    /// <summary>The number of a homograph depends on the others</summary>
+    [Fact]
+    public async Task HomographsThatGetAnotherNumber_AreReported()
+    {
+        await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "stand" } } });
+        var a = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "lead" } } });
+        var b = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "lead" } } };
+        await ShouldReport(() => _api.CreateEntry(b), [a.Id, b.Id]);
+        var c = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "lead" } } });
+
+        await ShouldReport(() => Update(a.Id, e => e.LexemeForm["en"] = "led"), [a.Id, b.Id, c.Id]);
+        await ShouldReport(() => Update(a.Id, e => e.LexemeForm["en"] = "lead"), [a.Id]);
+        await ShouldReport(() => Update(a.Id, e => e.Note["en"] = new RichString("a metal", "en")), [a.Id]);
+        await ShouldReport(() => _api.DeleteEntry(b.Id), [c.Id, a.Id], b.Id);
+
+        async Task Update(Guid id, Action<Entry> edit)
+        {
+            var before = (await _api.GetEntry(id))!;
+            var after = before.Copy();
+            edit(after);
+            await _api.UpdateEntry(before, after);
+        }
+
+        async Task ShouldReport(Func<Task> write, Guid[] changed, params Guid[] deleted)
+        {
+            var change = (await PublishedBy(write)).Should().ContainSingle().Subject;
+            change.ChangedEntryIds.Should().BeEquivalentTo(changed);
+            change.DeletedEntryIds.Should().BeEquivalentTo(deleted);
+        }
+    }
+
     [Fact]
     public async Task DeleteEntry_ReportsItsComponents()
     {

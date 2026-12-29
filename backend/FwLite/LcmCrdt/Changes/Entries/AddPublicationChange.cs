@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -11,8 +12,10 @@ public class AddPublicationChange(Guid entityId, Publication publication)
 
     public override async ValueTask ApplyChange(Entry entity, IChangeContext context)
     {
+        entity.FromMerged?.Remove(Publication.Id);
         if (entity.PublishIn.Any(t => t.Id == Publication.Id)) return;
-        if (await context.IsObjectDeleted(Publication.Id)) return;
-        entity.PublishIn.Add(Publication);
+        // the publication as it is now, not the author's copy, which a rename may have made stale
+        if (await context.GetLiveCopy<Publication>(Publication.Id) is not { } publication) return;
+        entity.PublishIn.Add(publication);
     }
 }

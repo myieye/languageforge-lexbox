@@ -116,12 +116,16 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         source.LexemeFormOA = form;
     }
 
-    /// <summary>Such an allomorph comes from an earlier merge the other way round. MergeObject would keep the form twice.</summary>
+    /// <summary>
+    /// Such an allomorph comes from an earlier merge the other way round. MergeObject would keep the form twice.
+    /// One that is spelled differently in another writing system stays: the headword gets the texts that were chosen for it, so that spelling would be lost.
+    /// </summary>
     private void MergeAllomorphIntoHeadword(ILexEntry source, ILexEntry target)
     {
         if (target.LexemeFormOA is not { } headword || TextOf(headword) is not { } text) return;
         foreach (var same in source.AlternateFormsOS.Where(f => f.ClassID == headword.ClassID && f.MorphTypeRA == headword.MorphTypeRA && TextOf(f) == text).ToArray())
         {
+            if (same.Form.AvailableWritingSystemIds.Any(ws => same.Form.get_String(ws).Text is { Length: > 0 } other && other != headword.Form.get_String(ws).Text)) continue;
             MoveCustomFields(same, headword);
             headword.MergeObject(same, true);
         }
@@ -258,7 +262,9 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (repeated != kept)
         {
             if (kept.ComponentLexemesRS.Any(o => o != keptMain)) kept = api.MoveToOwnRef(keptOwner, kept, keptMain);
-            foreach (var type in repeated.VariantEntryTypesRS.Except(kept.VariantEntryTypesRS).ToArray()) kept.VariantEntryTypesRS.Add(type);
+            var types = VariantTypeRef.Join([.. kept.VariantEntryTypesRS.Select(t => t.Guid)], [.. repeated.VariantEntryTypesRS.Select(t => t.Guid)]).ToHashSet();
+            foreach (var type in repeated.VariantEntryTypesRS.Except(kept.VariantEntryTypesRS).Where(t => types.Contains(t.Guid)).ToArray()) kept.VariantEntryTypesRS.Add(type);
+            foreach (var type in kept.VariantEntryTypesRS.Where(t => !types.Contains(t.Guid)).ToArray()) FwDataMiniLcmApi.RemoveAll(kept.VariantEntryTypesRS, type);
             kept.Summary.MergeAlternatives(repeated.Summary, true, "; ");
         }
         foreach (var entryRef in repeatedOwner.VariantEntryRefs.Where(r => r.ComponentLexemesRS.Contains(repeatedMain)).ToArray())

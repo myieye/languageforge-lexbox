@@ -1,11 +1,10 @@
-using LcmCrdt.Changes;
 using System.Globalization;
 using System.Data;
 using Gridify;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.MiniLcmImp;
-using LcmCrdt.Merging;
 using LcmCrdt.Utils;
 using LinqToDB;
 using LinqToDB.Async;
@@ -18,6 +17,7 @@ using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
+using MiniLcm.Validators;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
@@ -84,7 +84,8 @@ public class MiniLcmRepository(
 
 
     public IQueryable<Entry> Entries => dbContext.Entries.ToLinqToDB();
-    public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents;
+    /// <summary>Without links to a sense of the complex form itself, which appear when the sense moves there: FieldWorks shows none either</summary>
+    public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents.Where(c => c.ComponentEntryId != c.ComplexFormEntryId);
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
     /// <summary>Without links to a sense of the variant itself, which appear when the sense moves there: FieldWorks shows none either</summary>
     public IQueryable<Variant> Variants => dbContext.Variants.Where(v => v.MainEntryId != v.VariantEntryId);
@@ -174,11 +175,12 @@ public class MiniLcmRepository(
 
     public async Task<ComplexFormComponent?> FindComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        return await AsyncExtensions.SingleOrDefaultAsync(ComplexFormComponents,
-            c =>
-            c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId
-            && c.ComponentEntryId == complexFormComponent.ComponentEntryId
-            && c.ComponentSenseId == complexFormComponent.ComponentSenseId);
+        // Also a hidden one, or the sync can't delete it
+        var components = dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId);
+        // A sense is enough to find the link: the caller can still have it under the entry the sense was in before
+        return complexFormComponent.ComponentSenseId is { } senseId
+            ? await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == senseId)
+            : await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == null && c.ComponentEntryId == complexFormComponent.ComponentEntryId);
     }
 
     public async Task<ComplexFormComponent> FindComplexFormComponent(Guid objectId)
@@ -189,9 +191,11 @@ public class MiniLcmRepository(
 
     public async Task<Variant?> FindVariant(Variant variant)
     {
-        // A sense is enough to find the link: it may have moved to another entry since
-        return await AsyncExtensions.SingleOrDefaultAsync(Variants, v => v.VariantEntryId == variant.VariantEntryId
-            && v.LinkedEntryId == variant.LinkedEntryId && v.MainSenseId == variant.MainSenseId);
+        // Also a hidden one, or the sync can't delete it
+        var variants = dbContext.Variants.Where(v => v.VariantEntryId == variant.VariantEntryId);
+        return variant.MainSenseId is { } senseId
+            ? await AsyncExtensions.SingleOrDefaultAsync(variants, v => v.MainSenseId == senseId)
+            : await AsyncExtensions.SingleOrDefaultAsync(variants, v => v.MainSenseId == null && v.MainEntryId == variant.MainEntryId);
     }
 
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
@@ -354,9 +358,10 @@ public class MiniLcmRepository(
     }
 
     /// <summary>All changes of the entries themselves, without their senses, in the order in which they apply</summary>
-    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IEnumerable<Guid> entryIds)
+    /// <param name="editsOfMerges">those that merges and their undos brought along, see <see cref="CrdtMergeApi.GetAppliedEdits"/></param>
+    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds, IEnumerable<ChangeEntity<IChange>> editsOfMerges)
     {
-        var changes = new List<ChangeEntity<IChange>>();
+        var changes = editsOfMerges.ToList();
         foreach (var chunk in entryIds.Chunk(500))
         {
             changes.AddRange(await EntityFrameworkQueryableExtensions.ToArrayAsync(
@@ -422,16 +427,14 @@ public class MiniLcmRepository(
             .LoadWith(s => s.ExampleSentences)
             .LoadWith(s => s.PartOfSpeech)
             .Where(s => ids.Contains(s.EntryId)))).ToLookup(s => s.EntryId);
-        var components = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
+        var components = (await AsyncExtensions.ToListAsync(ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComplexFormEntryId)))).ToLookup(c => c.ComplexFormEntryId);
-        var complexForms = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
+        var complexForms = (await AsyncExtensions.ToListAsync(ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComponentEntryId)))).ToLookup(c => c.ComponentEntryId);
-        var variantOf = (await AsyncExtensions.ToListAsync(Variants
+        var variantOf = (await AsyncExtensions.ToListAsync(Variants.ToLinqToDB()
             .Where(v => ids.Contains(v.VariantEntryId)))).ToLookup(v => v.VariantEntryId);
-        //two queries, so each uses an index
-        var variants = (await AsyncExtensions.ToListAsync(Variants.Where(v => ids.Contains(v.LinkedEntryId!.Value))))
-            .Concat(await AsyncExtensions.ToListAsync(Variants.Where(v => ids.Contains(EntryQueryHelpers.QueryMainSense(v)!.EntryId))))
-            .ToLookup(v => v.MainEntryId);
+        var variants = (await AsyncExtensions.ToListAsync(Variants.ToLinqToDB()
+            .Where(v => ids.Contains(v.MainEntryId)))).ToLookup(v => v.MainEntryId);
         foreach (var entry in entries)
         {
             entry.Senses = [..senses[entry.Id]];
@@ -442,83 +445,66 @@ public class MiniLcmRepository(
         }
     }
 
-    public async Task<EntryContents> GetContents(params Guid[] entryIds)
-    {
-        // Also the variants that are hidden, because they point at a sense of their own
-        var allVariants = dbContext.Variants;
-        return await dbContext.Database.InReadTransaction(async () =>
-        {
-            var senses = await AsyncExtensions.ToArrayAsync(dbContext.Senses.ToLinqToDB().Where(s => entryIds.Contains(s.EntryId)));
-            var senseIds = senses.Select(s => s.Id).ToArray();
-            Guid[] ids = [.. entryIds, .. senseIds];
-            return new EntryContents(
-                await AsyncExtensions.ToArrayAsync(Entries.Where(e => entryIds.Contains(e.Id))),
-                senses,
-                await AsyncExtensions.ToArrayAsync(dbContext.ExampleSentences.ToLinqToDB().Where(e => senseIds.Contains(e.SenseId))),
-                await AsyncExtensions.ToArrayAsync(dbContext.ComplexFormComponents.ToLinqToDB().Where(c =>
-                    entryIds.Contains(c.ComplexFormEntryId) || entryIds.Contains(c.ComponentEntryId) || senseIds.Contains(c.ComponentSenseId!.Value))),
-                await AsyncExtensions.ToArrayAsync(allVariants.Where(v =>
-                    entryIds.Contains(v.VariantEntryId) || entryIds.Contains(v.LinkedEntryId!.Value) || senseIds.Contains(v.MainSenseId!.Value))),
-                await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => ids.Contains(t.SubjectId))));
-        });
-    }
-
-    public async Task<Guid[]> GetThreadIds(IReadOnlyCollection<Guid> subjectIds) =>
-        await AsyncExtensions.ToArrayAsync(dbContext.CommentThreads.ToLinqToDB().Where(t => subjectIds.Contains(t.SubjectId)).Select(t => t.Id));
-
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
 
-    public async Task<Guid[]> GetComponentIdsOfSenses(IReadOnlyCollection<Guid> senseIds) =>
-        await AsyncExtensions.ToArrayAsync(ComplexFormComponents.Where(c => senseIds.Contains(c.ComponentSenseId!.Value)).Select(c => c.Id));
+    public async Task<MergeChange<Entry>> GetMerge(Guid entryId, Guid commitId) =>
+        (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entryId)))
+        .Select(c => c.Change).OfType<MergeChange<Entry>>().First();
 
-    /// <summary>The entries or senses that were ever merged into this one</summary>
-    public async Task<Guid[]> GetMergedInto(Guid id) =>
-        (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == id)))
-        .Select(c => c.Change switch
-        {
-            TakeMergedChange<Entry> entry => entry.FromId,
-            TakeMergedChange<Sense> sense => sense.FromId,
-            _ => (Guid?)null
-        }).OfType<Guid>().Distinct().ToArray();
-
-    /// <summary>
-    /// The semantic domains, publications and complex form types that somebody gave to this entry or sense and nobody took away later.
-    /// What a merge brought isn't one of them. Of an add that hasn't arrived on this device yet, nothing is known.
-    /// </summary>
-    public async Task<HashSet<Guid>> GetGivenIds(Guid id)
+    /// <summary>The links of an entry that would close a loop through others when it is merged into another one. A link between the two just goes.</summary>
+    public async Task<IObjectWithId[]> GetLinksThatCloseALoop(Guid sourceId, Guid targetId)
     {
-        var changes = await EntityFrameworkQueryableExtensions.ToArrayAsync(
-            from change in dbContext.Set<ChangeEntity<IChange>>()
-            join commit in dbContext.Set<SIL.Harmony.Commit>() on change.CommitId equals commit.Id
-            where change.EntityId == id
-            select new { change.Change, change.Index, commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id });
-        HashSet<Guid> given = [];
-        foreach (var change in changes.OrderBy(c => c.DateTime).ThenBy(c => c.Counter).ThenBy(c => c.Id).ThenBy(c => c.Index))
+        var links = (await AsyncExtensions.ToArrayAsync(ComplexFormComponents.Where(c => c.ComponentSenseId == null))).Select(c => (Link: (IObjectWithId)c, Ends: c.ToLink()))
+            .Concat((await AsyncExtensions.ToArrayAsync(Variants.Where(v => v.MainSenseId == null))).Select(v => (Link: (IObjectWithId)v, Ends: v.ToLink()))).ToArray();
+        var linksFrom = links.ToLookup(l => l.Ends.FromEntryId, l => l.Ends);
+        List<IObjectWithId> closing = [];
+        foreach (var (link, ends) in links)
         {
-            switch (change.Change)
-            {
-                case CreateSenseChange create: given.UnionWith(create.SemanticDomains?.Select(d => d.Id) ?? []); break;
-                case AddSemanticDomainChange add: given.Add(add.SemanticDomain.Id); break;
-                case AddPublicationChange add: given.Add(add.Publication.Id); break;
-                case AddComplexFormTypeChange add: given.Add(add.ComplexFormType.Id); break;
-                case RemoveSemanticDomainChange remove: given.Remove(remove.SemanticDomainId); break;
-                case RemovePublicationChange remove: given.Remove(remove.PublicationId); break;
-                case RemoveComplexFormTypeChange remove: given.Remove(remove.ComplexFormTypeId); break;
-                case ReplaceSemanticDomainChange replace: given.Remove(replace.OldSemanticDomainId); given.Add(replace.SemanticDomain.Id); break;
-                case ReplacePublicationChange replace: given.Remove(replace.OldPublicationId); given.Add(replace.NewPublication.Id); break;
-            }
+            var moved = ends.FromEntryId == sourceId ? ends with { FromEntryId = targetId } : ends.ToEntryId == sourceId ? ends with { ToEntryId = targetId } : default;
+            if (moved != default && moved.FromEntryId != moved.ToEntryId
+                && await LinkGraph.WouldCreateLoop(moved, id => linksFrom[id].ToAsyncEnumerable(), throughSenses: false)) closing.Add(link);
         }
-        return given;
+        return [.. closing];
     }
 
-    public async Task<Guid[]> GetChangedIds(Guid commitId) =>
-        await EntityFrameworkQueryableExtensions.ToArrayAsync(
-            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId).Distinct());
+    /// <summary>The other entries that the last commit of this one changed only by what followed from it, see <see cref="Changes.Dynamic.HomographReactions"/></summary>
+    public async Task<Guid[]> GetEntriesChangedWith(Guid entryId)
+    {
+        var snapshots = dbContext.Set<ObjectSnapshot>();
+        var commitId = await EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(snapshots.Where(s => s.EntityId == entryId)
+            .OrderByDescending(s => s.Commit.HybridDateTime.DateTime).ThenByDescending(s => s.Commit.HybridDateTime.Counter).ThenByDescending(s => s.CommitId)
+            .Select(s => s.CommitId));
+        var entries = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            snapshots.Where(s => s.CommitId == commitId && s.TypeName == nameof(Entry) && s.EntityId != entryId).Select(s => s.EntityId));
+        var authored = await EntityFrameworkQueryableExtensions.ToArrayAsync(
+            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId));
+        return [.. entries.Except(authored)];
+    }
 
-    public async Task<Guid[]> GetCustomFieldsSetBy(Guid commitId, Guid entityId) =>
-        [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entityId)))
-            .Select(c => c.Change).OfType<ISetCustomFieldTextChange>().Select(c => c.FieldId).Distinct()];
+    /// <summary>What the author of a commit chose for the results of its merges</summary>
+    public async Task<IChange[]> GetEditsOfMerges(Guid commitId) =>
+        [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId)))
+            .SelectMany(c => EditsOf(c.Change))];
+
+    /// <summary>The edits of these entries that merges of entries and their undos brought along, applied or not</summary>
+    public async Task<ChangeEntity<IChange>[]> GetEditsOfMerges(IReadOnlySet<Guid> entryIds)
+    {
+        string[] types = [MergeChange<Entry>.TypeName, UndoMergeChange<Entry>.TypeName];
+        var merges = await AsyncExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().ToLinqToDB()
+            .Where(c => types.Contains(Sql.Expr<string>("json_extract({0}, '$.\"$type\"')", c.Change))));
+        return [.. merges.SelectMany(c => EditsOf(c.Change).Where(e => entryIds.Contains(e.EntityId))
+            .Select(e => new ChangeEntity<IChange> { CommitId = c.CommitId, Index = c.Index, EntityId = e.EntityId, Change = e }))];
+    }
+
+    private static IChange[] EditsOf(IChange change) => change switch
+    {
+        MergeChange<Entry> merge => merge.Edits,
+        MergeChange<Sense> merge => merge.Edits,
+        UndoMergeChange<Entry> undo => undo.Edits,
+        UndoMergeChange<Sense> undo => undo.Edits,
+        _ => null
+    } ?? [];
 
     public async Task<Guid?> GetSenseEntryId(Guid senseId)
     {

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Utils;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -37,9 +38,8 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
 
     public override async ValueTask<Sense> NewEntity(Commit commit, IChangeContext context)
     {
-        var partOfSpeech = PartOfSpeechId is null ? null : await context.GetCurrent<PartOfSpeech>(PartOfSpeechId.Value);
-        partOfSpeech = partOfSpeech is { DeletedAt: null } ? partOfSpeech : null;
-        var entryId = await context.FollowMerges(EntryId);
+        var partOfSpeech = PartOfSpeechId is null ? null : await context.GetLiveCopy<PartOfSpeech>(PartOfSpeechId.Value);
+        var entryId = await context.FollowMerges(EntryId, new MovedByMerge(EntityId, Order));
         return new Sense
         {
             Id = EntityId,
@@ -50,7 +50,8 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
             PartOfSpeech = partOfSpeech,
             PartOfSpeechId = partOfSpeech?.Id,
             Pictures = Pictures ?? [],
-            SemanticDomains = await context.FilterDeleted(SemanticDomains ?? []).ToArrayAsync(),
+            // the domains as they are now, not the author's copies
+            SemanticDomains = await context.GetLiveReferences(SemanticDomains ?? []),
             CustomFields = await context.CustomFieldsBeforeDelete<Sense>(EntityId),
             DeletedAt = await context.IsObjectDeleted(entryId) ? commit.DateTime : (DateTime?)null
         };

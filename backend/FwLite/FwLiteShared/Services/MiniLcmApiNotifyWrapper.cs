@@ -78,7 +78,6 @@ public partial class MiniLcmApiNotifyWrapper(
 
     private static IEnumerable<Guid> LinkedEntryIds(Entry entry) =>
     [
-        // Not EntryOwnership: that names the sense of a variant link, because a stored one doesn't have its entry
         .. entry.Components.Concat(entry.ComplexForms).SelectMany(c => new[] { c.ComplexFormEntryId, c.ComponentEntryId }),
         .. entry.VariantOf.Concat(entry.Variants).SelectMany(v => new[] { v.VariantEntryId, v.MainEntryId }),
     ];
@@ -100,7 +99,7 @@ public partial class MiniLcmApiNotifyWrapper(
     {
         await using var _ = BeginTrackingChanges();
         var result = await _api.UpdateEntry(before, after, api ?? this);
-        NotifyEntryChanged(result.Id);
+        NotifyEntriesChanged([result.Id, .. await _api.GetEntriesChangedWith(result.Id)]);
         return result;
     }
 
@@ -252,6 +251,7 @@ public partial class MiniLcmApiNotifyWrapper(
         var entry = await _api.GetEntry(id);
         await _api.DeleteEntry(id);
         if (entry is not null) NotifyEntriesChanged([.. LinkedEntryIds(entry)]);
+        NotifyEntriesChanged(await _api.GetEntriesChangedWith(id));
         NotifyEntryDeleted(id);
     }
 
@@ -268,6 +268,7 @@ public partial class MiniLcmApiNotifyWrapper(
         // It stays when someone else added something to it in the meantime
         if (await _api.GetEntry(source.Id) is null) NotifyEntryDeleted(source.Id);
         else NotifyEntryChanged(source.Id);
+        NotifyEntriesChanged(await _api.GetEntriesChangedWith(source.Id));
         NotifyCommentsChanged();
         return merged;
     }
@@ -281,6 +282,7 @@ public partial class MiniLcmApiNotifyWrapper(
             NotifyLinkedEntriesChanged(entry);
             NotifyEntryChanged(entry.Id);
         }
+        NotifyEntriesChanged(await _api.GetEntriesChangedWith(mergedEntryId));
         NotifyCommentsChanged();
         return changed;
     }

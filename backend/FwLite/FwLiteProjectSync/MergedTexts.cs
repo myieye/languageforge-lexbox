@@ -74,10 +74,10 @@ internal static class MergedTexts
         var isChanged = false;
         foreach (var (ws, text) in edited)
         {
-            if (!fwData.TryGetValue(ws, out var current) || EntryMerge.IsRecording(text)
+            if (!fwData.TryGetValue(ws, out var current) || JoinedTexts.IsRecording(text)
                 || PartsBeside(text.GetPlainText(), sources.Select(Text), mergedThere.Select(Text), Text(before), Text(merged), current.GetPlainText()) is not { } parts) continue;
             // In a field with room for one of the two, a text replaces a recording, as in a merge
-            if (EntryMerge.IsRecording(current)) parts = [];
+            if (JoinedTexts.IsRecording(current)) parts = [];
             fwData[ws] = parts.Aggregate(text, (joined, part) => Joined(joined, Part(current, part), Place.After(joined)));
             isChanged = true;
 
@@ -120,7 +120,7 @@ internal static class MergedTexts
         {
             if (IndexOfPart(rest, source) is >= 0 and var index) rest = string.Join(Separator, Parts(rest.Remove(index, source.Length)));
         }
-        string[] missing = [.. Parts(rest).Where(part => !IsJoinedPart(text, part) && !(EntryMerge.HasWords(text, part) && mergedThere.Any(source => IsJoinedPart(source, part))))];
+        string[] missing = [.. Parts(rest).Where(part => !IsJoinedPart(text, part) && !(JoinedTexts.HasWords(text, part) && mergedThere.Any(source => IsJoinedPart(source, part))))];
         // As a whole where possible, with its own formatting and line breaks
         return missing.SequenceEqual(Parts(current)) ? [current] : missing;
     }
@@ -199,7 +199,7 @@ internal static class MergedTexts
             if (!isOwn && current is not { IsEmpty: false } && !Equals(Value(edited), Value(before))) current = Value(edited);
             if (!isOwn && IsRecordingBefore(text, current)) current = null;
             var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText(), Text(edited));
-            if (FindPlace(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), isOwn, hasJoinedText, EntryMerge.IsRecording(text), isApart) is not { } place) continue;
+            if (FindPlace(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), isOwn, hasJoinedText, JoinedTexts.IsRecording(text), isApart) is not { } place) continue;
             fwData[ws] = current is null ? text : Joined(current, text, place);
             isChanged = true;
 
@@ -210,7 +210,7 @@ internal static class MergedTexts
     }
 
     private static bool IsRecordingBefore(RichString text, RichString? before) =>
-        before is not null && EntryMerge.IsRecording(before) && !EntryMerge.IsRecording(text);
+        before is not null && JoinedTexts.IsRecording(before) && !JoinedTexts.IsRecording(text);
 
     /// <summary>
     /// The merge gave this text to the one that stays, which had none, and somebody wrote another one there on the other side. Nobody took this one out, so it must not go
@@ -269,7 +269,7 @@ internal static class MergedTexts
         if (isOwn && current == before) return null;
         var index = string.IsNullOrEmpty(old) ? -1 : IndexOfPart(current, old);
         // Each side joined the texts in its own way. Without that, "dog food" doesn't stand for "dog"
-        if (hasJoinedText && index >= 0 && Parts(current.Remove(index, old!.Length)).All(part => EntryMerge.HasWords(edited, part))) return new(0, current.Length);
+        if (hasJoinedText && index >= 0 && Parts(current.Remove(index, old!.Length)).All(part => JoinedTexts.HasWords(edited, part))) return new(0, current.Length);
         // The same text can have been in both
         if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0)) return new(index, index + old!.Length);
         return isOwn ? null : new(current.Length, current.Length);
@@ -285,7 +285,20 @@ internal static class MergedTexts
     public static bool HasAll(RichMultiString texts, RichMultiString others) =>
         others.All(o => o.Value.IsEmpty || (texts.TryGetValue(o.Key, out var text) && Has(text.GetPlainText(), o.Value.GetPlainText())));
 
-    private static bool Has(string text, string other) => text == other || EntryMerge.HasWords(text, other);
+    /// <summary>
+    /// Whether a form in FieldWorks is what a merge makes of this headword and perhaps another one. At least one text is the same as a whole:
+    /// "snow" isn't a form of "snow storm". Where the two differed in another writing system, FieldWorks put this one after the other, with a space.
+    /// </summary>
+    public static bool IsFormWith(MultiString form, MultiString headword)
+    {
+        var texts = headword.Values.Where(t => !string.IsNullOrEmpty(t.Value)).ToArray();
+        return texts.Any(t => Text(t.Key) == t.Value)
+            && texts.All(t => Text(t.Key) is { } text && (text == t.Value || text.EndsWith(" " + t.Value, StringComparison.Ordinal)));
+
+        string? Text(WritingSystemId ws) => form.Values.TryGetValue(ws, out var text) ? text : null;
+    }
+
+    private static bool Has(string text, string other) => text == other || JoinedTexts.HasWords(text, other);
 
     /// <summary>Whether FieldWorks' own merge kept the custom texts</summary>
     /// <param name="singleTextFields">see <see cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid})"/></param>

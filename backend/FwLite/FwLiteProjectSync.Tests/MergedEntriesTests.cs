@@ -10,11 +10,12 @@ public class MergedEntriesTests
     private static readonly Sense B2 = new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "b2" } };
     private static readonly Sense Joined = B1.With(s => s.Gloss["en"] = "b1; a1");
 
-    private static MergedEntries Find(Sense[] a, Sense[] b, Sense[] bAfter)
+    /// <param name="homographs">Both have the same headword. Otherwise the one of A is an allomorph of B afterwards, as FieldWorks leaves it</param>
+    private static MergedEntries Find(Sense[] a, Sense[] b, Sense[] bAfter, bool homographs = false)
     {
         Entry Word(string form, Sense[] senses) => new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = form }, Senses = [.. senses] };
-        var (entryA, entryB) = (Word("a", a), Word("b", b));
-        var merges = MergedEntries.Find([entryA, entryB], [entryB with { Senses = [.. bAfter] }], _ => [entryB.LexemeForm, entryA.LexemeForm], (_, _) => true);
+        var (entryA, entryB) = (Word("a", a), Word(homographs ? "a" : "b", b));
+        var merges = MergedEntries.Find([entryA, entryB], [entryB with { Senses = [.. bAfter] }], _ => homographs ? [entryB.LexemeForm] : [entryB.LexemeForm, entryA.LexemeForm], (_, _) => true);
         merges.Entries.Should().BeSubsetOf(new Dictionary<Guid, Guid> { [entryA.Id] = entryB.Id });
         return merges;
     }
@@ -41,15 +42,86 @@ public class MergedEntriesTests
         merges.Senses.Should().ContainKey(A1.Id);
     }
 
-    /// <summary>Nothing tells it from an example that was moved before its meaning was deleted</summary>
+    /// <summary>
+    /// Somebody moved its meanings to another word and deleted it. "snow" isn't a form of "snow storm". In a second writing system
+    /// FieldWorks joins the two texts with a space when the first one is the same in both.
+    /// </summary>
+    [Theory]
+    [InlineData("snow", null, "snow", null, true)]
+    [InlineData("snow", null, "snow storm", null, false)]
+    [InlineData("storm", null, "snow storm", null, false)]
+    [InlineData("snow", "neige", "snow storm", "tempête de neige", false)]
+    [InlineData("snow", "neige", "snow", "blanc neige", true)]
+    [InlineData("snow", "neige", "snow", "blanc", false)]
+    public void AWordIsOnlyMergedIntoOneThatHasItsWholeForm(string form, string? second, string formOfTheOther, string? secondOfTheOther, bool isMerge)
+    {
+        Entry Word(string text, string? other, params Sense[] senses)
+        {
+            var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = text }, Senses = [.. senses] };
+            if (other is not null) entry.LexemeForm["fr"] = other;
+            return entry;
+        }
+        var (gone, stays) = (Word(form, second, A1), Word(formOfTheOther, secondOfTheOther, B1));
+
+        var merges = MergedEntries.Find([gone, stays], [stays with { Senses = [B1, A1] }], _ => [stays.LexemeForm], (_, _) => true);
+
+        merges.Entries.Should().HaveCount(isMerge ? 1 : 0);
+    }
+
+    /// <summary>After the merge somebody went on working in FieldWorks. The form of the word that is gone still tells where it went</summary>
+    [Theory]
+    [InlineData("a meaning was moved on")]
+    [InlineData("the combined meaning was edited")]
+    [InlineData("a meaning was deleted")]
+    [InlineData("nothing of it is left")]
+    public void AWordWhoseFormTheOtherHas_WasMerged_WhateverCameAfter(string since)
+    {
+        var example = new ExampleSentence { Id = Guid.NewGuid() };
+        Sense a1 = A1.With(s => s.ExampleSentences = [example]), a2 = new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "a2" } };
+        Entry Word(string form, params Sense[] senses) => new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = form }, Senses = [.. senses] };
+        var (gone, stays, other) = (Word("a", a1, a2), Word("b", B1), Word("c", B2));
+        Entry[] after = since switch
+        {
+            "a meaning was moved on" => [stays with { Senses = [B1, a1] }, other with { Senses = [B2, a2] }],
+            "the combined meaning was edited" => [stays with { Senses = [B1.With(s => (s.Gloss["en"], s.ExampleSentences) = ("edited", [example])), a2] }, other],
+            "a meaning was deleted" => [stays with { Senses = [B1, a1] }, other],
+            _ => [stays, other],
+        };
+
+        var merges = MergedEntries.Find([gone, stays, other], after, id => id == stays.Id ? [stays.LexemeForm, gone.LexemeForm] : [other.LexemeForm], (_, _) => true);
+
+        merges.Entries.Should().Equal(since == "nothing of it is left" ? [] : new Dictionary<Guid, Guid> { [gone.Id] = stays.Id });
+        merges.Senses.Should().BeEmpty();
+    }
+
+    /// <summary>Its meanings went to two words that both have its form as an allomorph. Then nothing tells which one it was merged into, if any</summary>
     [Fact]
-    public void AMeaningWithoutTexts_DoesntCount()
+    public void AWordWhoseFormTwoOthersHave_IsntTakenForMerged()
+    {
+        Sense a1 = A1.Copy(), a2 = new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "a2" } };
+        Entry Word(string form, params Sense[] senses) => new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = form }, Senses = [.. senses] };
+        var (gone, one, other) = (Word("a", a1, a2), Word("b", B1), Word("c", B2));
+
+        var merges = MergedEntries.Find([gone, one, other], [one with { Senses = [B1, a1] }, other with { Senses = [B2, a2] }],
+            id => [id == one.Id ? one.LexemeForm : other.LexemeForm, gone.LexemeForm], (_, _) => true);
+
+        merges.Entries.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Nothing tells it from an example that was moved before its meaning was deleted. The word itself was merged if its headword is an allomorph now
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AMeaningWithoutTexts_DoesntCount(bool homographs)
     {
         var example = new ExampleSentence { Id = Guid.NewGuid() };
 
-        var merges = Find([new Sense { Id = A1.Id, ExampleSentences = [example] }], [B1], [B1.With(s => s.ExampleSentences = [example])]);
+        var merges = Find([new Sense { Id = A1.Id, ExampleSentences = [example] }], [B1], [B1.With(s => s.ExampleSentences = [example])], homographs);
 
-        merges.IsEmpty.Should().BeTrue();
+        merges.Senses.Should().BeEmpty();
+        merges.Entries.Should().HaveCount(homographs ? 0 : 1);
     }
 
     /// <summary>Its headword isn't in the other word, so nothing tells whether they were merged or only the meaning was moved</summary>
@@ -74,15 +146,20 @@ public class MergedEntriesTests
         merges.Senses.Should().BeEmpty();
     }
 
-    /// <summary>One without examples and pictures is only known by its texts. It isn't in the result, but the word still counts</summary>
+    /// <summary>
+    /// One without examples and pictures is only known by its texts. It isn't in the result, but the word still counts.
+    /// Without the texts only when its headword is an allomorph now: then somebody edited them after the merge
+    /// </summary>
     [Theory]
-    [InlineData("b1; a1", true)]
-    [InlineData("b1", false)]
-    public void AMeaningThatOnlyHasTexts_WasCombined(string glossAfter, bool isMerge)
+    [InlineData("b1; a1", true, true)]
+    [InlineData("b1", true, false)]
+    [InlineData("b1; a1", false, true)]
+    [InlineData("b1", false, true)]
+    public void AMeaningThatOnlyHasTexts_WasCombined(string glossAfter, bool homographs, bool isMerge)
     {
         var movedWithoutTexts = new Sense { Id = Guid.NewGuid() };
 
-        var merges = Find([A1, movedWithoutTexts], [B1], [B1.With(s => s.Gloss["en"] = glossAfter), movedWithoutTexts]);
+        var merges = Find([A1, movedWithoutTexts], [B1], [B1.With(s => s.Gloss["en"] = glossAfter), movedWithoutTexts], homographs);
 
         merges.Senses.Should().BeEmpty();
         merges.Entries.Should().HaveCount(isMerge ? 1 : 0);

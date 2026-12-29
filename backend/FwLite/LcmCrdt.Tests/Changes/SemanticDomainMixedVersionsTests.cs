@@ -14,7 +14,7 @@ namespace LcmCrdt.Tests.Changes;
 
 /// <summary>
 /// Older apps write a semantic domain's description into the changes of a sense, newer ones don't.
-/// Whatever mix of the two a project gets, every device has to end up with the same senses.
+/// The sense gets the small reference from the domain itself since model version 4, whatever the change holds. Whatever mix of the two a project gets, every device has to end up with the same senses.
 /// </summary>
 public class SemanticDomainMixedVersionsTests : IAsyncLifetime
 {
@@ -80,8 +80,7 @@ public class SemanticDomainMixedVersionsTests : IAsyncLifetime
         foreach (var device in _devices) await Sync(newer, device);
 
         var expected = await StoredSenses(lateJoiner);
-        // without both kinds in the result the comparison proves nothing
-        expected.SelectMany(s => s.Domains).Should().Contain(d => d.Contains(Description)).And.Contain(d => !d.Contains(Description));
+        expected.SelectMany(s => s.Domains).Should().NotBeEmpty().And.NotContain(d => d.Contains(Description));
         foreach (var device in _devices)
         {
             (await StoredSenses(device)).Should().BeEquivalentTo(expected, options => options.WithStrictOrdering(), device.Name);
@@ -126,9 +125,8 @@ public class SemanticDomainMixedVersionsTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(ChangesWithADomain))]
-    public async Task ADescriptionWrittenByAnOlderAppIsKept(string changeType)
+    public async Task ADescriptionWrittenByAnOlderAppStaysOffTheSense(string changeType)
     {
-        // dropping it would leave this device with another sense than the older ones, for good
         var older = _devices[1];
         var domain = new SemanticDomain { Id = Guid.NewGuid(), Code = "1.1", Description = { ["en"] = new RichString(Description, "en") } };
         var entryId = Guid.NewGuid();
@@ -150,9 +148,9 @@ public class SemanticDomainMixedVersionsTests : IAsyncLifetime
 
         foreach (var device in _devices[..2])
         {
-            (await StoredSenses(device)).Single().Domains.Should().Equal(JsonSerializer.Serialize(domain));
+            (await StoredSenses(device)).Single().Domains.Should().Equal(JsonSerializer.Serialize(domain.ToReference()));
             await device.Fixture.DataModel.RegenerateSnapshots();
-            (await StoredSenses(device)).Single().Domains.Should().Equal(JsonSerializer.Serialize(domain));
+            (await StoredSenses(device)).Single().Domains.Should().Equal(JsonSerializer.Serialize(domain.ToReference()));
         }
     }
 

@@ -2,6 +2,7 @@ using FwLiteShared.Events;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
@@ -183,7 +184,12 @@ public class SyncResultsProcessor(
                 or EditUserCommentChange
                 or SetCommentThreadStatusChange
                 or DeleteChange<UserComment>
-                or DeleteChange<CommentThread>);
+                or DeleteChange<CommentThread>
+                // these take comments along
+                or MergeChange<Entry>
+                or MergeChange<Sense>
+                or UndoMergeChange<Entry>
+                or UndoMergeChange<Sense>);
     }
 
     public async Task ApplyCommentReadStatus(SyncResults syncResults)
@@ -236,8 +242,18 @@ public class SyncResultsProcessor(
             if (change is MoveSenseToEntryChange or MoveExampleSentenceToSenseChange
                 && await dataModel.GetBeforeCommit<IObjectWithId>(commit.Id, change.EntityId) is { } before)
                 yield return before;
-            // Its variants show its entry, but aren't changed themselves
+            // What it moved can have gone on from there with another merge
+            if (change is UndoMergeChange<Entry>)
+            {
+                for (var id = change.EntityId; await dataModel.GetBeforeCommit<Entry>(commit.Id, id) is { Merged.IntoId: var intoId }; id = intoId)
+                {
+                    if (await dataModel.GetLatest<Entry>(intoId) is { } into) yield return into;
+                }
+            }
+            // The links to it went along, without a change of their own
             if (change is not MoveSenseToEntryChange) continue;
+            await foreach (var component in dataModel.QueryLatest<ComplexFormComponent>(q => q.Where(c => c.ComponentSenseId == change.EntityId)))
+                yield return component;
             await foreach (var variant in dataModel.QueryLatest<Variant>(q => q.Where(v => v.MainSenseId == change.EntityId)))
                 yield return variant;
         }

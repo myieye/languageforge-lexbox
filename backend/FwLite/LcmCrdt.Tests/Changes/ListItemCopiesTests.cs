@@ -33,7 +33,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
 
     public static IEnumerable<object[]> ListItemTypes() => ListItems.Select(type => new object[] { type });
 
-    /// <summary>Everything a user or a sync can do that makes an entry or a sense refer to the item</summary>
+    /// <summary>Everything a user or a sync can do that makes an entry, a sense or a link refer to the item</summary>
     private IChange[] ChangesThatRefer(IPossibility item)
     {
         return item switch
@@ -112,7 +112,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
         var referrers = changes.Select(c => c.EntityId).ToHashSet();
         await using var dbContext = await fixture.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         var snapshots = await ((ICrdtDbContext)dbContext).Snapshots.Where(s => referrers.Contains(s.EntityId)).ToArrayAsync();
-        snapshots.Should().HaveCountGreaterThanOrEqualTo(changes.Length);
+        snapshots.Should().HaveCountGreaterThanOrEqualTo(referrers.Count);
         written.AddRange(snapshots.Select(s => JsonSerializer.Serialize(s.Entity.DbObject, s.Entity.DbObject.GetType(), fixture.HarmonyConfig.JsonSerializerOptions)));
         written.AddRange(await dbContext.Senses.Where(s => referrers.Contains(s.Id)).Select(s => JsonSerializer.Serialize(s, (JsonSerializerOptions?)null)).ToArrayAsync());
 
@@ -132,9 +132,8 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
     }
 
     [Fact]
-    public async Task AChangeFromAnOlderAppReplaysUnchanged()
+    public async Task AChangeFromAnOlderAppKeepsItsTextsButTheSenseGetsNone()
     {
-        // every client has to derive the same sense from it, and older ones keep the description
         var domain = new SemanticDomain { Id = Guid.NewGuid(), Name = { ["en"] = "Sky" }, Code = "1.1" };
         var json = $$$"""
             {
@@ -157,14 +156,16 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
         JsonSerializer.Serialize(change, fixture.HarmonyConfig.JsonSerializerOptions).Should().Contain("about the sky");
         await AddChanges([new CreateEntryChange(_entry), new CreateSenseChange(_sense, _entry.Id), new CreateSemanticDomainChange(domain), change]);
 
-        await AssertDescription();
+        await AssertNoDescription();
         await fixture.DataModel.RegenerateSnapshots();
-        await AssertDescription();
+        await AssertNoDescription();
 
-        async Task AssertDescription()
+        async Task AssertNoDescription()
         {
             var sense = await fixture.Api.GetSense(_entry.Id, _sense.Id);
-            sense!.SemanticDomains.Should().ContainSingle().Which.Description["en"].GetPlainText().Should().Be("about the sky");
+            var copy = sense!.SemanticDomains.Should().ContainSingle().Subject;
+            copy.Name["en"].Should().Be("Sky");
+            copy.Description.Should().BeEmpty();
         }
     }
 

@@ -207,5 +207,5 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
 
     protected async Task<string?> SubjectOf(string thread) => await Latest<CommentThread>(thread) is { DeletedAt: null } t ? Names[t.SubjectId] : null;
 
-    protected async Task<string?> MergedInto(string entry) => await Latest<Entry>(entry) is { DeletedAt: not null, MergedIntoId: { } id } ? Names[id] : null;
+    protected async Task<string?> MergedInto(string entry) => await Latest<Entry>(entry) is { Merged.IntoId: var id } ? Names[id] : null;
 }

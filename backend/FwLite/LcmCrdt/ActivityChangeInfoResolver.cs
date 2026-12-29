@@ -74,7 +74,6 @@ internal static class ActivityChangeInfoResolver
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
                     break;
-                case TakeMergedChange<Entry> t: entryIds.Add(t.FromId); break;
             }
         }
 
@@ -251,14 +250,13 @@ internal static class ActivityChangeInfoResolver
             // Component links resolve the component being linked (the change's subject is the complex form).
             AddEntryComponentChange a => EntryTarget(a.ComponentEntryId),
             // The subject is the entry that stays
-            TakeMergedChange<Entry> t => EntryTarget(t.FromId),
             // A deleted component link (e.g. "Removed component"): name the component from the recovered link.
             _ when change.Change.EntityType == typeof(ComplexFormComponent)
                    && components.TryGetValue(change.EntityId, out var link) => EntryTarget(link.ComponentEntryId),
             AddVariantTypeChange or RemoveVariantTypeChange => TextTarget(TargetLabel(change)),
             // The subject is the variant, so name what it's a variant of
             _ when change.Change.EntityType == typeof(Variant)
-                   && variants.TryGetValue(change.EntityId, out var variant) => EntryTarget(variant.MainSenseId is { } mainSenseId ? senses.GetValueOrDefault(mainSenseId)?.EntryId ?? default : variant.MainEntryId),
+                   && variants.TryGetValue(change.EntityId, out var variant) => EntryTarget(variant.MainEntryId),
             _ => TextTarget(TargetLabel(change))
         };
 
@@ -474,7 +472,7 @@ internal static class ActivityChangeInfoResolver
     {
         if (ids.Count == 0) return [];
         var loaded = await db.Set<Variant>().Where(v => ids.Contains(v.Id))
-            .Select(v => new Variant { Id = v.Id, VariantEntryId = v.VariantEntryId, MainEntryId = v.MainEntryId, MainSenseId = v.MainSenseId })
+            .Select(v => new Variant { Id = v.Id, VariantEntryId = v.VariantEntryId, MainEntryId = v.MainEntryId })
             .ToListAsyncLinqToDB();
         return loaded.ToDictionary(v => v.Id);
     }

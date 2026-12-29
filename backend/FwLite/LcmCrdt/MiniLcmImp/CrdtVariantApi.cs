@@ -18,10 +18,17 @@ public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
         return await repo.FindVariant(variant) ?? throw NotFoundException.ForType<Variant>(variant.VariantEntryId);
     }
 
-    public async Task SubmitCreateVariant(Variant variant)
+    /// <summary>
+    /// The link can exist already: hidden, while its sense was in the variant itself, it looked new to the sync.
+    /// Then it takes the values of <paramref name="variant"/> and keeps the types and comments that only it has.
+    /// </summary>
+    public async Task SubmitCreateVariant(Variant variant, IMiniLcmApi api)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await SubmitCreateVariant(repo, variant);
+        if (await repo.FindVariant(variant) is { } existing)
+            await VariantSync.Sync(VariantSync.WithOnlyWhatBothHave(existing, variant), variant, api);
+        else
+            await SubmitCreateVariant(repo, variant);
     }
 
     private async Task SubmitCreateVariant(MiniLcmRepository repo, Variant variant)

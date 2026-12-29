@@ -96,12 +96,14 @@ public class LocalSyncHostTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ASenseMovedOnTheJoiner_AnnouncesItsVariantsOnTheHost()
+    public async Task ASenseMovedOnTheJoiner_AnnouncesItsComplexFormsAndVariantsOnTheHost()
     {
         var from = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "from" }, Senses = [new Sense { Id = Guid.NewGuid() }] });
         var to = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "to" } });
         var variant = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        var complexForm = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
         await _joiner.Api.CreateVariant(Variant.FromEntries(variant, from, from.Senses[0].Id));
+        await _joiner.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, from, from.Senses[0].Id));
         await _joiner.DataModel.SyncWith(HostWire());
         await _joiner.Api.MoveSense(to.Id, from.Senses[0].Id, new MiniLcm.SyncHelpers.BetweenPosition(null, null), MoveKind.Reparent);
 
@@ -110,7 +112,7 @@ public class LocalSyncHostTests : IAsyncLifetime
             .Subscribe(e => announced.AddRange(e.ChangedEntryIds));
         await _joiner.DataModel.SyncWith(HostWire());
 
-        announced.Should().Contain([from.Id, to.Id, variant.Id]);
+        announced.Should().Contain([from.Id, to.Id, variant.Id, complexForm.Id]);
     }
 
     [Fact]

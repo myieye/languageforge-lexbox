@@ -1,6 +1,11 @@
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LcmCrdt.Changes.Merging;
+using Microsoft.EntityFrameworkCore;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using LcmCrdt.Changes;
 using LexCore.Sync;
 using LexCore.Utils;
@@ -171,6 +176,57 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         link.Comment["en"].GetPlainText().Should().Be($"from {into}; from {source}");
     }
 
+    /// <summary>"Unspecified" stands for no type, so it goes when the other link has a real one. Not when somebody chose both for one link</summary>
+    [Theory]
+    [InlineData("unspecified", "dialectal", "dialectal", false)]
+    [InlineData("dialectal", "unspecified", "dialectal", false)]
+    [InlineData("unspecified", "unspecified", "unspecified", false)]
+    [InlineData("unspecified", "", "unspecified", false)]
+    [InlineData("unspecified", "dialectal unspecified", "dialectal unspecified", false)]
+    [InlineData("spelling", "dialectal unspecified", "dialectal spelling unspecified", false)]
+    [InlineData("unspecified", "dialectal", "dialectal", true)]
+    [InlineData("dialectal", "unspecified", "dialectal", true)]
+    [InlineData("unspecified", "unspecified", "unspecified", true)]
+    [InlineData("unspecified", "", "unspecified", true)]
+    [InlineData("unspecified", "dialectal unspecified", "dialectal unspecified", true)]
+    [InlineData("spelling", "dialectal unspecified", "dialectal spelling unspecified", true)]
+    public async Task ARepeatedLink_IsNotUnspecifiedBesideARealType(string typesOfA, string typesOfB, string expected, bool inFieldWorks)
+    {
+        await CreateEntry(FwData, "V");
+        await VariantLink(FwData, "V", "A", null, null, TypeIds(typesOfA));
+        await VariantLink(FwData, "V", "B", null, null, TypeIds(typesOfB));
+        await VariantLink(FwData, "A", "C", null, null, TypeIds(typesOfA));
+        await VariantLink(FwData, "B", "C", null, null, TypeIds(typesOfB));
+        await Sync();
+
+        if (inFieldWorks) MergeInFieldWorks("A", "B");
+        else
+        {
+            await MergeInLite("A", "B");
+            await AssertTypes(Crdt);
+        }
+
+        await SyncTwice();
+        await AssertTypes(Crdt);
+        await AssertTypes(FwData);
+
+        async Task AssertTypes(IMiniLcmApi api)
+        {
+            foreach (var name in new[] { "V", "B" })
+                (await Entry(api, name)).VariantOf.Single().Types.Select(t => t.Id).Should().BeEquivalentTo(TypeIds(expected), name);
+        }
+
+        static Guid[] TypeIds(string types) =>
+        [
+            .. types.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(type => type switch
+            {
+                "dialectal" => Dialectal,
+                "spelling" => Spelling,
+                _ => VariantTypeRef.UnspecifiedId
+            })
+        ];
+    }
+
     [Fact]
     public async Task Pictures_GoAlong()
     {
@@ -233,10 +289,31 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     }
 
     /// <summary>Somebody who didn't know of the merge added a picture to a1. That brings a1 back beside b1, without its example, picture, comment and link</summary>
+    /// <summary>B is a complex form and a variant of a1, which the merge puts into B itself. Neither side shows such a link, and it is there again when a1 leaves</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task UndoneAfterALatePictureBroughtAMeaningBack(bool syncedBefore)
+    public async Task ALinkToAMeaningThatComesIntoTheLinkingWord_IsHiddenUntilItLeaves(bool inLite)
+    {
+        await Component(FwData, "B", "A", "a1");
+        await VariantLink(FwData, "B", "A", "a1");
+        await Sync();
+        var before = await ShouldBeInSync();
+        before.Should().Contain("B>a1").And.Contain("B~a1");
+
+        if (inLite) await MergeInLite("A", "B");
+        else MergeInFieldWorks("A", "B");
+        (await SyncTwice()).Should().NotContain("a1 B").And.NotContain("B>").And.NotContain("B~");
+
+        await (inLite ? Crdt : (IMiniLcmApi)FwData).MoveSense(Id("C"), Id("a1"), new BetweenPosition(null, null), MoveKind.Reparent);
+        await Sync(); // FieldWorks lost the link when it merged, and gives a new complex form a type
+        (await SyncTwice()).Should().Contain("B>a1").And.Contain("B~a1");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UndoneAfterALatePicture(bool syncedBefore)
     {
         await AddPicture(FwData, "a1", "p");
         await VariantLink(FwData, "C", "A", "a1");
@@ -245,7 +322,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await MergeInLite("A", "B", ("a1", "b1"));
         await Fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(),
             new CreateSensePictureChange(new Picture { Id = New("late"), MediaUri = MediaUri.NotFound }, Id("a1")));
-        if (syncedBefore) (await SyncTwice()).Should().Be("B(b1:eb:ea+p b2 a1+late a2) C(c1:ec) C~b1");
+        if (syncedBefore) (await SyncTwice()).Should().Be("B(b1:eb:ea+p+late b2 a2) C(c1:ec) C~b1");
 
         await Crdt.UndoMergeEntries(Id("A"));
 
@@ -641,6 +718,38 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
     #region From FieldWorks
 
+    /// <summary>
+    /// Somebody merges two words in FieldWorks and goes on working before the next sync. The word's form in the other one still tells
+    /// that it was merged, so what only Lite knows of it goes along instead of being deleted with it.
+    /// </summary>
+    [Theory]
+    [InlineData("moves one of its meanings on", "B(b1:eb:ea b2) C(c1:ec a2)")]
+    [InlineData("edits the combined meaning", "B(b1:eb:ea b2 a2) C(c1:ec)")]
+    [InlineData("deletes one of its meanings", "B(b1:eb:ea b2) C(c1:ec)")]
+    public async Task MergedInFieldWorks_AndThenChanged_IsStillAMerge(string then, string expected)
+    {
+        await Sync();
+        await Comment("A", "tA");
+        await AddSense(Crdt, "A", Sense("a3", "ea3"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        switch (then)
+        {
+            case "moves one of its meanings on":
+                await FwData.MoveSense(Id("C"), Id("a2"), new BetweenPosition(null, null), MoveKind.Reparent);
+                break;
+            case "edits the combined meaning":
+                await Edit(FwData, "B", e => e.Senses[0].Gloss["en"] = "edited");
+                break;
+            case "deletes one of its meanings":
+                await FwData.DeleteSense(Id("B"), Id("a2"));
+                break;
+        }
+
+        (await SyncTwice()).Should().Be(expected.Replace("b2", "b2 a3:ea3").Replace("b2 a3:ea3 a2", "b2 a2 a3:ea3"));
+        (await MergedInto("A")).Should().Be("B");
+        (await SubjectOf("tA")).Should().Be("B");
+    }
+
     [Fact]
     public async Task MergedInFieldWorks_IsMergedInLite()
     {
@@ -721,6 +830,21 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await SyncTwice();
 
         (await Entry(FwData, "B")).Note.Should().BeEmpty();
+    }
+
+    /// <summary>The second merge has to say that its author knew the first one, or it does nothing and the meaning is only deleted</summary>
+    [Fact]
+    public async Task MeaningsCombinedOneAfterTheOtherInFieldWorks()
+    {
+        await AddSense(FwData, "A", Sense("a3"));
+        await Sync();
+        FwData.Do(() => LexSense("a2").MergeObject(LexSense("a1"), true));
+        (await SyncTwice()).Should().Be("A(a2:ea a3) B(b1:eb b2) C(c1:ec)");
+        await Comment("a2", "ta2");
+        FwData.Do(() => LexSense("a3").MergeObject(LexSense("a2"), true));
+
+        (await SyncTwice()).Should().Be("A(a3:ea) B(b1:eb b2) C(c1:ec)");
+        (await SubjectOf("ta2")).Should().Be("a3");
     }
 
     [Theory]
@@ -977,6 +1101,27 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     #endregion
 
     #region On both sides
+
+    /// <summary>
+    /// Somebody deletes B in FieldWorks, and the sync writes that to the CRDT. Then a merge of A into B arrives that was made earlier, offline.
+    /// Whoever deleted B still saw A beside it, so A is there again.
+    /// </summary>
+    [Fact]
+    public async Task DeletedInFieldWorks_BeforeAnEarlierMergeArrives()
+    {
+        await Sync();
+        await Task.Delay(100);
+        await FwData.DeleteEntry(Id("B"));
+        await Sync();
+        await using var db = await Fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var delete = (await db.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == Id("B")).ToArrayAsync()).Single(c => c.Change is DeleteChange<Entry>);
+        var deleteTime = (await db.Set<Commit>().SingleAsync(c => c.Id == delete.CommitId)).HybridDateTime.DateTime;
+        var dataModel = Fixture.Services.GetRequiredService<DataModel>();
+        await ((ISyncable)dataModel).AddRangeFromSync([LcmCrdt.Tests.Utils.SyncedCommit.Create(deleteTime.AddMilliseconds(-20), new MergeChange<Entry>(Id("A"), Id("B")))]);
+        (await Show(Crdt)).Should().Be("A(a1:ea a2) C(c1:ec)");
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) C(c1:ec)");
+    }
 
     [Theory]
     [InlineData(false)]
@@ -1502,7 +1647,10 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await NoteOf(this, "N")).Should().Be("uno");
     }
 
-    /// <summary>Then that doesn't look like a merge. The meaning that comes back for Lite's merge must not have the example and picture that FieldWorks moved</summary>
+    /// <summary>
+    /// Then only the allomorph tells that FieldWorks merged the words, not the texts of the meanings. The meaning that comes back for Lite's merge
+    /// must not have the example and picture that FieldWorks moved. B stays, so its own meanings come first
+    /// </summary>
     [Fact]
     public async Task MergedTheOtherWayRound_AfterEditingTheTexts()
     {
@@ -1514,7 +1662,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         foreach (var name in new[] { "A", "B" }) await Edit(FwData, name, e => e.Senses[0].Definition["en"] = NoteText("new " + name));
         MergeInFieldWorks("B", "A", ("b1", "a1"));
 
-        (await SyncTwice()).Should().Be("B(b1:ea:eb+p a2 b2) C(c1:ec)");
+        (await SyncTwice()).Should().Be("B(b1:ea:eb+p b2 a2) C(c1:ec)");
         (await Entry(FwData, "B")).Senses[0].Definition["en"].GetPlainText().Should().ContainAll("new A", "new B");
     }
 

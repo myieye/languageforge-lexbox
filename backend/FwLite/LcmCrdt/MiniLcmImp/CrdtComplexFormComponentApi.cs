@@ -11,12 +11,12 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
     public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? between = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        complexFormComponent = await WithEntryOfSense(repo, complexFormComponent);
         var existing = await repo.FindComplexFormComponent(complexFormComponent);
         if (existing is null)
         {
             await repo.EnsureComponentSenseIsKnown(complexFormComponent);
-            var betweenIds = between is null ? null : await between.MapAsync(async c => (await FindWhereverItsSenseIs(repo, c))?.Id);
+            complexFormComponent = await WithEntryOfSense(repo, complexFormComponent);
+            var betweenIds = between is null ? null : await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
             // Always generate a new entity ID — the caller's ID is never used.
             // This aligns with FwData (which ignores the ID entirely) and prevents
             // Harmony duplicate-ID pitfalls during sync.
@@ -38,7 +38,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
     {
         await SubmitCreateComplexFormComponent(complexFormComponent, between);
         await using var repo = await repoFactory.CreateRepoAsync();
-        return await repo.FindComplexFormComponent(await WithEntryOfSense(repo, complexFormComponent)) ?? throw NotFoundException.ForType<ComplexFormComponent>(complexFormComponent.ComplexFormEntryId);
+        return await repo.FindComplexFormComponent(complexFormComponent) ?? throw NotFoundException.ForType<ComplexFormComponent>(complexFormComponent.ComplexFormEntryId);
     }
 
     /// <summary>A copy if the entry is another one: a sync still compares the caller's object with FieldWorks</summary>
@@ -48,13 +48,6 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
             || await repo.GetSenseEntryId(senseId) is not { } entryId
             || entryId == component.ComponentEntryId) return component;
         return component with { ComponentEntryId = entryId };
-    }
-
-    /// <summary>FieldWorks can still have the sense in the entry it was in before</summary>
-    private static async Task<ComplexFormComponent?> FindWhereverItsSenseIs(MiniLcmRepository repo, ComplexFormComponent component)
-    {
-        return await repo.FindComplexFormComponent(component)
-            ?? await repo.FindComplexFormComponent(await WithEntryOfSense(repo, component));
     }
 
     public async Task MoveComplexFormComponent(ComplexFormComponent component, BetweenPosition<ComplexFormComponent> between)
@@ -71,13 +64,13 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         // FwData components carry no stable Id, so the move target is resolved by its references rather than MaybeId.
-        var id = component.MaybeId ?? (await FindWhereverItsSenseIs(repo, component))?.Id;
+        var id = component.MaybeId ?? (await repo.FindComplexFormComponent(component))?.Id;
         if (id is null)
         {
             if (tolerateMissing) return; // we can't submit the change, because we don't have an ID to refer to
             throw NotFoundException.ForType<ComplexFormComponent>("missing ID");
         }
-        var betweenIds = await between.MapAsync(async c => (await FindWhereverItsSenseIs(repo, c))?.Id);
+        var betweenIds = await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
         var order = await OrderPicker.PickOrder(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), betweenIds, id.Value);
         await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ComplexFormComponent>(id.Value, order));
     }
@@ -85,7 +78,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
     public async Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var existing = await FindWhereverItsSenseIs(repo, complexFormComponent);
+        var existing = await repo.FindComplexFormComponent(complexFormComponent);
         if (existing is null) return;
         await harmonyChangeWriter.AddChange(new DeleteChange<ComplexFormComponent>(existing.Id));
     }

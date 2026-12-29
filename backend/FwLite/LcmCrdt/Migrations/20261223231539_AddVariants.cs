@@ -19,7 +19,7 @@ public partial class _20261223231539_AddVariants : Migration
                 DeletedAt = table.Column<DateTime>(type: "TEXT", nullable: true),
                 VariantEntryId = table.Column<Guid>(type: "TEXT", nullable: false),
                 VariantHeadword = table.Column<string>(type: "TEXT", nullable: true),
-                LinkedEntryId = table.Column<Guid>(type: "TEXT", nullable: true),
+                MainEntryId = table.Column<Guid>(type: "TEXT", nullable: false),
                 MainSenseId = table.Column<Guid>(type: "TEXT", nullable: true),
                 MainHeadword = table.Column<string>(type: "TEXT", nullable: true),
                 Types = table.Column<string>(type: "jsonb", nullable: false),
@@ -31,8 +31,8 @@ public partial class _20261223231539_AddVariants : Migration
             {
                 table.PrimaryKey("PK_Variants", x => x.Id);
                 table.ForeignKey(
-                    name: "FK_Variants_Entry_LinkedEntryId",
-                    column: x => x.LinkedEntryId,
+                    name: "FK_Variants_Entry_MainEntryId",
+                    column: x => x.MainEntryId,
                     principalTable: "Entry",
                     principalColumn: "Id");
                 table.ForeignKey(
@@ -74,9 +74,9 @@ public partial class _20261223231539_AddVariants : Migration
             });
 
         migrationBuilder.CreateIndex(
-            name: "IX_Variants_LinkedEntryId",
+            name: "IX_Variants_MainEntryId",
             table: "Variants",
-            column: "LinkedEntryId");
+            column: "MainEntryId");
 
         migrationBuilder.CreateIndex(
             name: "IX_Variants_MainSenseId",

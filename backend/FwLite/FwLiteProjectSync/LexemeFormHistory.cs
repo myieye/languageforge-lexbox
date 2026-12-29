@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LcmCrdt;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Harmony;
 using MiniLcm;
 using MiniLcm.Models;
@@ -63,6 +64,9 @@ internal class LexemeFormHistory
                 // A merge that did nothing isn't told apart, but then nobody restores the word either
                 case DeleteChange<Entry> or MergeChange<Entry>:
                     isDeleted = true;
+                    break;
+                case UndoMergeChange<Entry>:
+                    isDeleted = false;
                     break;
                 // Also restores a deleted word, with the form that the device had
                 case CreateEntryChange create when isDeleted:

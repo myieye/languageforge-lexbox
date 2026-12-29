@@ -96,7 +96,7 @@ public class LinkToUnreadableSenseTests : IAsyncLifetime
     public async Task AVariantLinkSyncsToo_AndIsThereAfterTheUpdate(bool oneSync)
     {
         var createsVariant = SyncedCommit.Create(_createsLink.HybridDateTime.DateTime,
-            new AddVariantChange(Guid.NewGuid(), _complexForm.Id, null, _senseId));
+            new AddVariantChange(Guid.NewGuid(), _complexForm.Id, _component.Id, _senseId));
         if (oneSync)
         {
             await Sync(_createsSense, createsVariant);

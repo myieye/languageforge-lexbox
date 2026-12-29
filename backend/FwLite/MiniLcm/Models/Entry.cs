@@ -1,4 +1,3 @@
-
 using System.Text.Json.Serialization;
 using MiniLcm.Attributes;
 
@@ -7,20 +6,25 @@ namespace MiniLcm.Models;
 public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
 {
     public Guid Id { get; set; }
-    /// <summary>Whatever brings the object back also ends the merge, so that a later delete is an ordinary one again</summary>
+    /// <summary>
+    /// Another delete keeps the time of the first one: what was deleted together with something has the same time, and an undo of a merge brings that back.
+    /// Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again.
+    /// </summary>
     public DateTimeOffset? DeletedAt
     {
         get;
         set
         {
-            field = value;
-            if (value is null) MergedIntoId = MergedInCommitId = null;
+            field = value is null ? null : field ?? value;
+            if (value is null) Merged = null;
         }
     }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? MergedIntoId { get; set; }
+    public MergedInto? Merged { get; set; }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? MergedInCommitId { get; set; }
+    public Dictionary<Guid, Guid[]>? FromMerged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? MergedHere { get; set; }
 
     public virtual MultiString LexemeForm { get; set; } = new();
 
@@ -104,8 +108,9 @@ public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
         {
             Id = Id,
             DeletedAt = DeletedAt,
-            MergedIntoId = MergedIntoId,
-            MergedInCommitId = MergedInCommitId,
+            Merged = Merged,
+            FromMerged = FromMerged?.ToDictionary(item => item.Key, Guid[] (item) => [.. item.Value]),
+            MergedHere = MergedHere,
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),
@@ -134,11 +139,15 @@ public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
 
     public Guid[] GetReferences()
     {
-        return CustomFields?.GetReferences() ?? [];
+        // PublishIn and ComplexFormTypes hold copies, so the entry references what they copy:
+        // a delete removes the copy, and a rename finds the entries whose copy it must update
+        return [..PublishIn.Select(p => p.Id), ..ComplexFormTypes.Select(t => t.Id), ..CustomFields?.GetReferences() ?? []];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
+        PublishIn.RemoveAll(p => p.Id == id);
+        ComplexFormTypes.RemoveAll(t => t.Id == id);
         CustomFields?.RemoveReference(id);
     }
 }

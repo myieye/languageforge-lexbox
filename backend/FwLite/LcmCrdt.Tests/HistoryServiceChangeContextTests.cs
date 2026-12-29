@@ -1,5 +1,6 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -70,7 +71,6 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         ((Sense)context.Snapshot!).Gloss["en"].Should().Be("go quickly");
     }
 
-    /// <summary>A link to a sense doesn't store the entry</summary>
     [Fact]
     public async Task LoadChangeContext_VariantOfASense_HasTheEntryOfTheSense()
     {
@@ -93,7 +93,7 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         var laterId = await CreateEntry("hue");
         var senseId = await CreateSense(mainId, "hue", 1);
         var linkId = Guid.NewGuid();
-        var add = await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, null, senseId), Meta());
+        var add = await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, mainId, senseId), Meta());
         await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
         var edit = await DataModel.AddChange(ClientId, new JsonPatchChange<Variant>(linkId, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)), Meta());
 
@@ -107,6 +107,43 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         history.Select(h => ((Variant?)h.Entity)?.MainEntryId).OfType<Guid>().Should().Equal(mainId, laterId);
         foreach (var item in history.Where(h => h.SnapshotId is not null))
             ((Variant)(await Service.GetSnapshot(item.SnapshotId!.Value))!.Entity.DbObject).MainEntryId.Should().Be(((Variant)item.Entity!).MainEntryId);
+    }
+
+    [Fact]
+    public async Task HistoryOfALinkWhoseSenseMoved_HasOnlyItsOwnChanges()
+    {
+        var complexFormId = await CreateEntry("blackbird");
+        var mainId = await CreateEntry("bird");
+        var laterId = await CreateEntry("animal");
+        var senseId = await CreateSense(mainId, "wings", 1);
+        var linkId = Guid.NewGuid();
+        var add = await DataModel.AddChange(ClientId, new AddEntryComponentChange(linkId, 1, complexFormId, mainId, senseId), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
+        var delete = await DataModel.AddChange(ClientId, new DeleteChange<ComplexFormComponent>(linkId), Meta());
+
+        var history = await Service.GetHistory(linkId);
+
+        history.Select(h => h.CommitId).Should().Equal(add.Id, delete.Id);
+        ((ComplexFormComponent)(await Service.LoadChangeContext(delete.Id, 0)).PreviousSnapshot!).ComponentEntryId.Should().Be(laterId);
+    }
+
+    /// <summary>A merge touches much that its commit doesn't name, and links that it drops have the same entry at both ends</summary>
+    [Fact]
+    public async Task AMergeAndItsUndo_CanBeOpened_AndSoCanWhatTheyMoved()
+    {
+        var (sourceId, targetId, otherId) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"));
+        var (senseId, intoId) = (await CreateSense(sourceId, "a", 1), await CreateSense(targetId, "b", 1));
+        var links = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        await DataModel.AddChanges(ClientId, [new AddEntryComponentChange(links[0], 1, sourceId, targetId), new AddEntryComponentChange(links[1], 1, otherId, sourceId),
+            new AddVariantChange(links[2], targetId, sourceId, senseId)], Meta());
+        var merge = await DataModel.AddChanges(ClientId, [new MergeChange<Entry>(sourceId, targetId, [new(senseId, intoId)]), new MergeChange<Sense>(senseId, intoId)], Meta());
+        var undo = await DataModel.AddChanges(ClientId, [new UndoMergeChange<Entry>(sourceId), new UndoMergeChange<Sense>(senseId)], Meta());
+
+        ((Entry)(await Service.LoadChangeContext(merge.Id, 0)).Snapshot!).DeletedAt.Should().NotBeNull();
+        ((Sense)(await Service.LoadChangeContext(merge.Id, 1)).PreviousSnapshot!).EntryId.Should().Be(sourceId);
+        ((Entry)(await Service.LoadChangeContext(undo.Id, 0)).Snapshot!).DeletedAt.Should().BeNull();
+        ((Sense)(await Service.LoadChangeContext(undo.Id, 1)).Snapshot!).EntryId.Should().Be(sourceId);
+        foreach (var id in links.Concat([sourceId, targetId, senseId, intoId])) (await Service.GetHistory(id)).Should().NotBeEmpty();
     }
 
     [Fact]

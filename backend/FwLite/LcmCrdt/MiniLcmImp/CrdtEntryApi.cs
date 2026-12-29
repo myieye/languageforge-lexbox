@@ -1,5 +1,7 @@
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using SystemTextJsonPatch;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
@@ -63,6 +65,12 @@ public class CrdtEntryApi(
         return await repo.GetEntryOutlines(offset, count);
     }
 
+    public async Task<Guid[]> GetEntriesChangedWith(Guid entryId)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntriesChangedWith(entryId);
+    }
+
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
@@ -115,7 +123,8 @@ public class CrdtEntryApi(
         HashSet<Guid> createdEntryIds,
         KnownCustomFields customFields)
     {
-        yield return new CreateEntryChange(entry);
+        // An import takes FieldWorks' numbers as they are, 0 too
+        yield return new CreateEntryChange(entry) { HomographNumber = entry.HomographNumber };
         foreach (var change in CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields)) yield return change;
 
         var componentOrder = 1;
@@ -167,8 +176,6 @@ public class CrdtEntryApi(
         await using var repo = await repoFactory.CreateRepoAsync();
         if (!options.AllowExistingIds) await repo.ThrowIfInUse(CreatedIds.Of(entry));
 
-        var homographPromotionChange = await HomographResolver.AssignNumber(entry, repo);
-
         if (options.AutoAddMainPublication)
         {
             var mainPublication = await repo.GetMainPublication();
@@ -179,11 +186,11 @@ public class CrdtEntryApi(
         }
         if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
         var customFields = await repo.GetKnownCustomFields([entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)]);
-        var createEntryChange = new CreateEntryChange(entry);
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
-            createEntryChange,
+            new CreateEntryChange(entry) { HomographNumber = null },
             ..CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields),
-            ..homographPromotionChange,
+            // The sync has FieldWorks' number. 0 leaves it to the replay
+            ..entry.HomographNumber > 0 ? HomographNumber(entry) : [],
             ..await entry.Senses.ToAsyncEnumerable()
                 .SelectMany((s, i) =>
                 {
@@ -201,8 +208,14 @@ public class CrdtEntryApi(
             ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync(),
             ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
-        foreach (var change in homographPromotionChange) options.OnHomographRenumbered?.Invoke(change.EntityId);
+        if (options.OnHomographRenumbered is { } onRenumbered)
+        {
+            foreach (var id in await repo.GetEntriesChangedWith(entry.Id)) onRenumbered(id);
+        }
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
+
+        static IEnumerable<IChange> HomographNumber(Entry entry) =>
+            new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, entry.HomographNumber).ToChanges(entry.Id);
 
         async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
         {
@@ -326,10 +339,10 @@ public class CrdtEntryApi(
         return await repo.GetCommits(ids);
     }
 
-    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IEnumerable<Guid> entryIds)
+    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds, IEnumerable<ChangeEntity<IChange>> editsOfMerges)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        return await repo.GetEntryChanges(entryIds);
+        return await repo.GetEntryChanges(entryIds, editsOfMerges);
     }
 
     public async Task<Entry> UpdateEntry(Guid id,
@@ -347,10 +360,5 @@ public class CrdtEntryApi(
         await EntrySync.SyncFull(before, after, api);
         var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
         return updatedEntry;
-    }
-
-    public async Task DeleteEntry(Guid id)
-    {
-        await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(id));
     }
 }

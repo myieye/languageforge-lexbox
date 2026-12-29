@@ -29,14 +29,14 @@ export type ChangeType =
   | 'CreateUserCommentChange'
   | 'CreateVariantTypeChange'
   | 'CreateWritingSystemChange'
+  | 'DeleteWithMerged:Entry'
+  | 'DeleteWithMerged:Sense'
   | 'EditCustomFieldDefinitionChange'
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
-  | 'GiveBackMergedChange'
   | 'Merge:Entry'
   | 'Merge:Sense'
-  | 'MoveComponentWithSenseChange'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
   | 'RemoveComplexFormTypeChange'
@@ -49,11 +49,6 @@ export type ChangeType =
   | 'ReorderSensePictureChange'
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
-  | 'Repoint:CommentThread'
-  | 'Repoint:ComplexFormComponent'
-  | 'Repoint:ExampleSentence'
-  | 'Repoint:Sense'
-  | 'Repoint:Variant'
   | 'SetCommentThreadStatusChange'
   | 'SetCustomFieldText:Entry'
   | 'SetCustomFieldText:ExampleSentence'
@@ -67,9 +62,8 @@ export type ChangeType =
   | 'SetOrderChange:WritingSystem'
   | 'SetParentChange:ReversalEntry'
   | 'SetPartOfSpeechChange'
-  | 'TakeMerged:Entry'
-  | 'TakeMerged:Sense'
-  | 'UndoSenseMergeChange'
+  | 'UndoMerge:Entry'
+  | 'UndoMerge:Sense'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
@@ -133,14 +127,14 @@ export const knownChangeTypes = [
   'CreateUserCommentChange',
   'CreateVariantTypeChange',
   'CreateWritingSystemChange',
+  'DeleteWithMerged:Entry',
+  'DeleteWithMerged:Sense',
   'EditCustomFieldDefinitionChange',
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
-  'GiveBackMergedChange',
   'Merge:Entry',
   'Merge:Sense',
-  'MoveComponentWithSenseChange',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
   'RemoveComplexFormTypeChange',
@@ -153,11 +147,6 @@ export const knownChangeTypes = [
   'ReorderSensePictureChange',
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
-  'Repoint:CommentThread',
-  'Repoint:ComplexFormComponent',
-  'Repoint:ExampleSentence',
-  'Repoint:Sense',
-  'Repoint:Variant',
   'SetCommentThreadStatusChange',
   'SetCustomFieldText:Entry',
   'SetCustomFieldText:ExampleSentence',
@@ -171,9 +160,8 @@ export const knownChangeTypes = [
   'SetOrderChange:WritingSystem',
   'SetParentChange:ReversalEntry',
   'SetPartOfSpeechChange',
-  'TakeMerged:Entry',
-  'TakeMerged:Sense',
-  'UndoSenseMergeChange',
+  'UndoMerge:Entry',
+  'UndoMerge:Sense',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
   'create:pendingUpload',

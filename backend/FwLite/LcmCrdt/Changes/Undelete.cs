@@ -13,12 +13,7 @@ internal static class Undelete
 {
     private const string DeletedAtPath = "/" + nameof(IObjectWithId.DeletedAt);
 
-    public static IChange Entry(Guid id, int? newHomographNumber)
-    {
-        var patch = Patch<Entry>(e => e.DeletedAt);
-        if (newHomographNumber is { } number) patch.Replace(e => e.HomographNumber, number);
-        return new JsonPatchChange<Entry>(id, patch);
-    }
+    public static IChange Entry(Guid id) => new JsonPatchChange<Entry>(id, Patch<Entry>(e => e.DeletedAt));
 
     /// <param name="entryId">always written: the sense may have been moved to a deleted entry, by a change that arrives later</param>
     public static IChange Sense(Guid id, Guid entryId) =>

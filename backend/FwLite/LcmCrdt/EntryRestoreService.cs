@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Utils;
@@ -45,7 +46,6 @@ public record DeletedEntry(Entry Entry, bool DeletionSynced);
 public class EntryRestoreService(
     DataModel dataModel,
     IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
-    MiniLcmRepositoryFactory repoFactory,
     IMiniLcmApi api,
     HarmonyChangeWriter changeWriter)
 {
@@ -67,13 +67,15 @@ public class EntryRestoreService(
         if (await dataModel.GetLatest<IObjectWithId>(entryId) is not Entry entry) throw NotFoundException.ForType<Entry>(entryId);
         Entry[] others = [];
         RestoredEntry restored;
-        if (entry.MergedIntoId is null) restored = await RestoreDeletedEntry(entry);
+        if (entry.Merged is null) restored = await RestoreDeletedEntry(entry);
         else
         {
             others = await api.UndoMergeEntries(entryId);
             restored = new RestoredEntry(await api.GetEntry(entryId) ?? throw NotFoundException.ForType<Entry>(entryId), []);
         }
-        foreach (var id in others.Select(e => e.Id).Append(entryId).Concat(LinkedEntryIds(restored.Entry)).Distinct()) changedEntryIds?.Add(id);
+        if (changedEntryIds is null) return restored;
+        var renumbered = await api.GetEntriesChangedWith(entryId);
+        foreach (var id in others.Select(e => e.Id).Append(entryId).Concat(LinkedEntryIds(restored.Entry)).Concat(renumbered).Distinct()) changedEntryIds.Add(id);
         return restored;
     }
 
@@ -108,13 +110,10 @@ public class EntryRestoreService(
         }
         var links = await GetLostLinks(dataModel, history, references, db, entryId, senses.ToDictionary(s => s.Child.Id, s => s.MovedTo ?? s.ParentId));
 
-        await using var repo = await repoFactory.CreateRepoAsync();
-        var oldHomographNumber = entry.HomographNumber;
-        var homographPromotion = await HomographResolver.AssignNumber(entry, repo);
         await changeWriter.AddCommit(
         [
-            Undelete.Entry(entryId, newHomographNumber: entry.HomographNumber == oldHomographNumber ? null : entry.HomographNumber),
-            ..homographPromotion,
+            // Its homograph number follows, see HomographReactions
+            Undelete.Entry(entryId),
             ..lostPublications.Select(id => new RemovePublicationChange(entryId, id)),
             ..lostTypes.Select(id => new RemoveComplexFormTypeChange(entryId, id)),
             ..senses.Select(s => Undelete.Sense(s.Child.Id, s.ParentId)),
@@ -198,7 +197,7 @@ public class EntryRestoreService(
 
         async Task<Guid> FollowMerges(Guid id)
         {
-            while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, MergedIntoId: { } intoId }) id = intoId;
+            while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, Merged: { } merged }) id = merged.IntoId;
             return id;
         }
     }
@@ -282,7 +281,8 @@ public class EntryRestoreService(
         }
 
         private static bool IsDelete(IChange change) =>
-            change.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(DeleteChange<>);
+            change.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() is var definition
+            && (definition == typeof(DeleteChange<>) || definition == typeof(DeleteWithMergedChange<>));
 
         /// <returns>the first delete since the object was last created; null when nobody deleted the object itself</returns>
         private static Commit? DeletedBy(IEnumerable<(Commit Commit, IChange Change)> changes)
@@ -308,7 +308,7 @@ public class EntryRestoreService(
             var deleted = new List<T>();
             foreach (var id in partIds[typeof(T)].Order())
             {
-                if (DeletedBy(changes[id]) is null && await dataModel.GetLatest<T>(id) is { DeletedAt: not null } part and not IMergeable { MergedIntoId: not null }) deleted.Add(part);
+                if (DeletedBy(changes[id]) is null && await dataModel.GetLatest<T>(id) is { DeletedAt: not null } part and not IMergeable { Merged: not null }) deleted.Add(part);
             }
             return deleted;
         }

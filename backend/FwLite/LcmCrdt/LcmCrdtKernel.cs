@@ -13,6 +13,8 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Data;
 using LcmCrdt.Objects;
@@ -50,11 +52,12 @@ public static class LcmCrdtKernel
     /// Links authored before this version keep the rules they were added with. It has to be the number of the version
     /// that these rules are released in, and changes with it if the versions are renumbered.
     /// </summary>
-    public const int ComponentLinksModelVersion = 4;
+    public const int LinksModelVersion = 4;
 
+    /// <summary>Apps before this version gave a new entry its homograph number themselves, and changed no others</summary>
+    public const int HomographsModelVersion = LinksModelVersion;
     public const int CustomFieldsModelVersion = 5;
     public const int ReversalEntriesModelVersion = 6;
-    public const int MergeModelVersion = 7;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -230,9 +233,7 @@ public static class LcmCrdtKernel
                     .Entity<ComplexFormComponent>().Property(c => c.ComponentHeadword).IsExpression(c => EntryQueryHelpers.QueryComponentEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "componentHeadword")
                     .Entity<ComplexFormComponent>().Property(c => c.ComplexFormHeadword).IsExpression(c => EntryQueryHelpers.QueryComplexFormEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "complexFormHeadword")
                     .Entity<Variant>().Association(v => EntryQueryHelpers.QueryVariantEntry(v), v => v.VariantEntryId, e => e!.Id)
-                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainSense(v), v => v.MainSenseId, s => s!.Id)
-                    .Entity<Variant>().Property(v => v.MainEntryId).IsExpression(v => v.LinkedEntryId ?? EntryQueryHelpers.QueryMainSense(v)!.EntryId, isColumn: true, alias: "mainEntryId")
-                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainEntry(v), (v, e) => e!.Id == (v.LinkedEntryId ?? EntryQueryHelpers.QueryMainSense(v)!.EntryId))
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainEntry(v), v => v.MainEntryId, e => e!.Id)
                     .Entity<Variant>().Property(v => v.VariantHeadword).IsExpression(v => EntryQueryHelpers.QueryVariantEntry(v)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "variantHeadword")
                     .Entity<Variant>().Property(v => v.MainHeadword).IsExpression(v => EntryQueryHelpers.QueryMainEntry(v)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "mainHeadword")
                     .Entity<RichString>().Member(r => r.GetPlainText()).IsExpression(r => Json.GetPlainText(r))
@@ -283,7 +284,7 @@ public static class LcmCrdtKernel
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
             {
-                builder.Ignore(e => e.MergedIntoId).Ignore(e => e.MergedInCommitId); // only a deleted entry has them, and those have no row
+                builder.Ignore(e => e.Merged).Ignore(e => e.FromMerged).Ignore(e => e.MergedHere); // only for replaying history, from the snapshots
                 builder.HasMany(e => e.Components)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
@@ -300,7 +301,7 @@ public static class LcmCrdtKernel
                     .OnDelete(DeleteBehavior.NoAction);
                 builder.HasMany(e => e.Variants)
                     .WithOne()
-                    .HasForeignKey(v => v.LinkedEntryId)
+                    .HasForeignKey(v => v.MainEntryId)
                     .OnDelete(DeleteBehavior.NoAction);
                 builder
                     .Property(e => e.ComplexFormTypes)
@@ -317,7 +318,7 @@ public static class LcmCrdtKernel
             })
             .Add<Sense>(builder =>
             {
-                builder.Ignore(s => s.MergedIntoId).Ignore(s => s.MergedInCommitId);
+                builder.Ignore(s => s.Merged).Ignore(s => s.FromMerged).Ignore(s => s.MergedHere);
                 // No key for ComplexFormComponent.ComponentSenseId: a newer app can create a sense in a way that this one can't
                 // read and then link it, and a key would fail the whole sync. The other references are null or deleted then.
                 builder.HasMany<Variant>()
@@ -457,7 +458,6 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
                         json => JsonSerializer.Deserialize<List<VariantTypeRef>>(json, (JsonSerializerOptions?)null) ?? new());
-                builder.Ignore(v => v.MainEntryId);
             })
             .Add<CustomFieldDefinition>();
 
@@ -541,10 +541,19 @@ public static class LcmCrdtKernel
                 .Change<DeleteChange<Plugin>>())
             // no new changes: repairs projects that lost edits an older app stored without being able to read them
             .AddMajor(3, "Rebuild")
-            .Add(ComponentLinksModelVersion, "Links between entries", v => v
-                //a link takes its entry from its sense, and loops through a sense are kept. Only for links added from this version on
-                //its loop check also follows variants
-                .Change<AddEntryComponentChange>()
+            // Copies of other entities follow their source: the listed changes copy from current state instead of
+            // their payload (a new link goes to where its sense is), entries reference what they copy, and CopiedDataReactions refresh stale copies.
+            // The reactions and references affect the replay of every change type, so all snapshots are regenerated.
+            // Links added from this version on also have other rules for loops, see AddEntryComponentChange. Variants are new in it.
+            .AddMajor(LinksModelVersion, "Keep copied data in sync", v => v
+                .Change<AddSemanticDomainChange>(invalidateFrom: 0)
+                .Change<ReplaceSemanticDomainChange>(invalidateFrom: 0)
+                .Change<SetPartOfSpeechChange>(invalidateFrom: 0)
+                .Change<CreateSenseChange>(invalidateFrom: 0)
+                .Change<AddPublicationChange>(invalidateFrom: 0)
+                .Change<ReplacePublicationChange>(invalidateFrom: 0)
+                .Change<AddComplexFormTypeChange>(invalidateFrom: 0)
+                .Change<AddEntryComponentChange>(invalidateFrom: 0)
                 .Change<CreateVariantTypeChange>()
                 .Change<JsonPatchChange<VariantType>>()
                 .Change<DeleteChange<VariantType>>()
@@ -553,7 +562,19 @@ public static class LcmCrdtKernel
                 .Change<DeleteChange<Variant>>()
                 .Change<AddVariantTypeChange>()
                 .Change<RemoveVariantTypeChange>()
-                .Change<MoveComponentWithSenseChange>())
+                .Change<MergeChange<Entry>>()
+                .Change<MergeChange<Sense>>()
+                .Change<UndoMergeChange<Entry>>()
+                .Change<UndoMergeChange<Sense>>()
+                .Change<DeleteWithMergedChange<Entry>>()
+                .Change<DeleteWithMergedChange<Sense>>()
+                //what these add to a merged entry or sense goes where it was merged, also when an older app wrote them
+                .Change<MoveSenseToEntryChange>()
+                .Change<CreateExampleSentenceChange>()
+                .Change<MoveExampleSentenceToSenseChange>()
+                .Change<CreateCommentThreadChange>()
+                //a new entry can leave its homograph number to the replay
+                .Change<CreateEntryChange>())
             .Add(CustomFieldsModelVersion, "Custom fields", v => v
                 .Change<CreateCustomFieldDefinitionChange>()
                 .Change<EditCustomFieldDefinitionChange>()
@@ -568,29 +589,12 @@ public static class LcmCrdtKernel
                 .Change<SetReversalEntryParentChange>()
                 .Change<Changes.SetOrderChange<ReversalEntry>>()
                 .Change<AddReversalSenseChange>()
-                .Change<RemoveReversalSenseChange>())
-            .Add(MergeModelVersion, "Merge entries and senses", v => v
-                .Change<MergeChange<Entry>>()
-                .Change<MergeChange<Sense>>()
-                .Change<RepointChange<Sense>>()
-                .Change<RepointChange<ExampleSentence>>()
-                .Change<RepointChange<ComplexFormComponent>>()
-                .Change<RepointChange<Variant>>()
-                .Change<RepointChange<CommentThread>>()
-                .Change<TakeMergedChange<Entry>>()
-                .Change<TakeMergedChange<Sense>>()
-                .Change<UndoSenseMergeChange>()
-                .Change<GiveBackMergedChange>()
-                //what these add to a merged entry or sense goes where it was merged. That also holds for changes from
-                //older apps, which don't know about the merge. It changes nothing in a history without one
-                .Change<CreateSenseChange>()
-                .Change<MoveSenseToEntryChange>()
-                .Change<CreateExampleSentenceChange>()
-                .Change<MoveExampleSentenceToSenseChange>()
-                .Change<CreateSensePictureChange>()
-                .Change<AddEntryComponentChange>()
-                .Change<AddVariantChange>()
-                .Change<CreateCommentThreadChange>());
+                .Change<RemoveReversalSenseChange>());
+
+        // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
+        CopiedDataReactions.Register(config.Reactions);
+        HomographReactions.Register(config.Reactions);
+        MergeReactions.Register(config.Reactions);
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
@@ -605,9 +609,6 @@ public static class LcmCrdtKernel
             else
                 options.TypeInfoResolver = (options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
                     .WithAddedModifier(Json.ExampleSentenceTranslationModifier);
-            // This also runs for the options of the viewer and the web API, which are camelCase and need the main entry
-            if (options.PropertyNamingPolicy is null)
-                options.TypeInfoResolver = options.TypeInfoResolver.WithAddedModifier(Json.StoredVariantModifier);
         });
 
         if (addRemoteResourceEntity)

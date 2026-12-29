@@ -123,7 +123,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
             }
             Log("sync");
             await Sync();
-            // Syncs aren't always done at once: FieldWorks gives a word with a new component a type and corrects homograph numbers
+            // Syncs aren't always done at once: FieldWorks gives a word with a new component a type
             await Sync();
             Log("  " + await ShouldBeInSync());
             if (!withDeletes) await ShouldHaveEverything();
@@ -459,7 +459,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         {
             for (var i = 0; i < 20 && !there.Contains(sense); i++)
             {
-                if (await Latest<Sense>(sense) is { DeletedAt: not null, MergedIntoId: { } id }) sense = Names[id];
+                if (await Latest<Sense>(sense) is { Merged.IntoId: var id }) sense = Names[id];
                 else if (_combinedInFieldWorks.TryGetValue(sense, out var into)) sense = into;
                 else return false;
             }

@@ -408,7 +408,7 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
         await Api.DeleteSense(other.Id, senseId);
         var (component, variant) = (Guid.NewGuid(), Guid.NewGuid());
 
-        await Receive(new AddEntryComponentChange(component, 1, entry.Id, other.Id, senseId), new AddVariantChange(variant, entry.Id, null, senseId));
+        await Receive(new AddEntryComponentChange(component, 1, entry.Id, other.Id, senseId), new AddVariantChange(variant, entry.Id, other.Id, senseId));
 
         (await fixture.DataModel.GetLatest<ComplexFormComponent>(component))!.DeletedAt.Should().NotBeNull();
         (await fixture.DataModel.GetLatest<Variant>(variant))!.DeletedAt.Should().NotBeNull();

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentAssertions.Execution;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Tests.Data;
 using MiniLcm.Media;
 using SIL.Harmony.Changes;
@@ -80,6 +81,34 @@ public class ChangeSerializationTests : BaseSerializationTest
         // and what the old app sends on reaches others, over HTTP
         var sent = JsonSerializer.Serialize(JsonSerializer.Deserialize<IChange>(stored, oldAppOptions), TestJsonOptions.Sync());
         JsonSerializer.Deserialize<IChange>(sent, TestJsonOptions.Sync()).Should().BeEquivalentTo(change);
+    }
+
+    /// <summary>With sorted properties, also inside the changes of a merge</summary>
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public void CanReadAChangeAsTheServerReturnsIt(IChange change) =>
+        JsonSerializer.Deserialize<IChange>(OlderApp.FromServer(change), TestJsonOptions.Sync()).Should().BeEquivalentTo(change);
+
+    /// <summary>
+    /// A later app can choose texts of a kind that this one doesn't know. Then the merge or undo as a whole is a change this one can't read,
+    /// so it is applied after the next update. Reading only the edit as unknown would drop it for good.
+    /// </summary>
+    [Fact]
+    public void AMergeWithAnEditOfALaterApp_IsUnknownAsAWhole_AndKept()
+    {
+        IChange[] edits = [new SetPartOfSpeechChange(Guid.NewGuid(), null)];
+        IChange[] changes = [new MergeChange<Entry>(Guid.NewGuid(), Guid.NewGuid(), edits: edits), new UndoMergeChange<Entry>(Guid.NewGuid(), Guid.NewGuid(), edits)];
+        foreach (var change in changes)
+        {
+            var json = JsonSerializer.Serialize(change, HarmonyJsonOptions);
+            JsonSerializer.Deserialize<IChange>(json, HarmonyJsonOptions).Should().BeEquivalentTo(change);
+            json = json.Replace(nameof(SetPartOfSpeechChange), "SetSomethingNew");
+
+            var read = JsonSerializer.Deserialize<IChange>(json, HarmonyJsonOptions);
+
+            read.Should().BeOfType<OpaqueChange>().Which.EntityId.Should().Be(change.EntityId);
+            JsonSerializer.Serialize(read, HarmonyJsonOptions).Should().Be(json);
+        }
     }
 
     /// <summary>The JSON comes from the database of an older build. Only the property names may be read without case, and not the keys of a dictionary</summary>

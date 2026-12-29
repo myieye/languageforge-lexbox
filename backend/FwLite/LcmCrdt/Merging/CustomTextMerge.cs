@@ -4,25 +4,26 @@ using SIL.Harmony.Changes;
 namespace LcmCrdt.Merging;
 
 /// <summary>
-/// The custom field texts of a merge, written like its other texts: as edits in the same commit, from what their author has. What replays the merge knows nothing of them.
+/// The custom field texts of a merge, written like its other texts: as edits inside its change, from what their author has. What replays the merge knows nothing of them.
 /// Those of the merged ones are added to those of the remaining one, unless the caller chose others. Only texts that become different are written, and those that the user chose instead of adding the others.
 /// </summary>
 internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
 {
     private readonly Dictionary<Guid, CustomFieldDefinition> _fields = fields.Where(f => f.IsText).ToDictionary(f => f.Id);
 
-    public IEnumerable<IChange> MergeEntries(EntryContents contents, Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses, bool areChosen)
+    /// <param name="senses">of both entries as they are now, those of the target first</param>
+    public IEnumerable<IChange> MergeEntries(Entry[] entries, IEnumerable<Sense> senses, Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses, bool areChosen)
     {
-        var entries = contents.Entries.ToDictionary(e => e.Id);
-        foreach (var change in Changes(entries[target.Id], [entries[source.Id]], target, result, areChosen && source.CustomFields is not null)) yield return change;
+        var (into, from) = (entries.First(e => e.Id == target.Id), entries.First(e => e.Id == source.Id));
+        foreach (var change in Changes(into, [from], target, result, areChosen && source.CustomFields is not null)) yield return change;
 
-        var into = EntryMerge.InOrder(contents.Senses, source.Id).ToLookup(s => combinedSenses?.TryGetValue(s.Id, out var id) is true ? id : (Guid?)null);
-        foreach (var sense in into[null])
+        var byResult = senses.ToLookup(s => combinedSenses?.TryGetValue(s.Id, out var id) is true ? id : (Guid?)null);
+        foreach (var sense in byResult[null])
         {
             var before = target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id);
             var after = before is null ? null : result.Senses.FirstOrDefault(s => s.Id == sense.Id);
-            var sawAll = into[sense.Id].All(merged => target.Senses.Concat(source.Senses).Any(s => s.Id == merged.Id && s.CustomFields is not null));
-            foreach (var change in Changes(sense, into[sense.Id], before, after, areChosen && sawAll)) yield return change;
+            var sawAll = byResult[sense.Id].All(merged => target.Senses.Concat(source.Senses).Any(s => s.Id == merged.Id && s.CustomFields is not null));
+            foreach (var change in Changes(sense, byResult[sense.Id], before, after, areChosen && sawAll)) yield return change;
         }
     }
 
@@ -67,7 +68,7 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
     public static bool HasWords<T>(T into, T merged, CustomFieldText missing) where T : class, IHasCustomFields =>
         merged.CustomFields!.Texts.GetValueOrDefault(missing.FieldId) is { } texts
         && into.CustomFields?.Texts.GetValueOrDefault(missing.FieldId) is { } own && own.TryGetValue(missing.Ws, out var ownText)
-        && EntryMerge.HasWords(ownText.GetPlainText(), (texts.TryGetValue(missing.Ws, out var text) ? text : texts.First().Value).GetPlainText());
+        && JoinedTexts.HasWords(ownText.GetPlainText(), (texts.TryGetValue(missing.Ws, out var text) ? text : texts.First().Value).GetPlainText());
 
     private static void Join(CustomFieldValues values, CustomFieldDefinition field, RichMultiString other)
     {
@@ -75,11 +76,11 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
         if (field.Type == CustomFieldType.SingleText && own.Count > 0 && other.Count > 0)
         {
             // There is room for only one. The file of a recording is still there without it, but a text would be gone
-            if (EntryMerge.IsRecording(own.First().Value) && !EntryMerge.IsRecording(other.First().Value)) own = [];
+            if (JoinedTexts.IsRecording(own.First().Value) && !JoinedTexts.IsRecording(other.First().Value)) own = [];
             // It is the same text in any language
             else other = new() { [own.First().Key] = other.First().Value };
         }
-        foreach (var (ws, text) in EntryMerge.Join(own, other)) values.SetText(field, ws, text);
+        foreach (var (ws, text) in JoinedTexts.Join(own, other)) values.SetText(field, ws, text);
     }
 
     /// <summary>For an undo: each text that the merge changed, and nobody since</summary>

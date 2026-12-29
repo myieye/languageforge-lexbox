@@ -55,6 +55,22 @@ public class MergeEntriesTests : MergeEntriesTestsBase
         merged.Senses[0].Pictures.Should().ContainSingle().Which.Id.Should().Be(picture.Id);
     }
 
+    /// <summary>The second merge has to say that its author knew the first one. Otherwise its texts could hide those, so it does nothing</summary>
+    [Fact]
+    public async Task TwoEntriesMergedIntoTheSameOne_EachWithChosenTexts()
+    {
+        var other = await CreateEntry("other", Sense("o1"));
+        await Merge(result => (result.Note["en"], result.Senses[0].Gloss["en"]) = (new RichString("first", "en"), "t1; s1"), (Source.Senses[0], Target.Senses[0]));
+        Source = other;
+        await Reload();
+
+        var merged = await Merge(result => (result.Note["en"], result.Senses[0].Gloss["en"]) = (new RichString("first; second", "en"), "t1; s1; o1"), (Source.Senses[0], Target.Senses[0]));
+
+        Text(merged.Note).Should().Be("en: first; second");
+        merged.Senses.Select(s => s.Gloss["en"]).Should().Equal("t1; s1; o1", "t2", "s2");
+        (await Api.GetEntry(other.Id)).Should().BeNull();
+    }
+
     [Fact]
     public async Task CommentsMoveToWhatStays()
     {
@@ -89,7 +105,7 @@ public class MergeEntriesTests : MergeEntriesTestsBase
     [InlineData("", "a", "a")]
     public void ATextThatIsThereAlready_OrTheSecondRecording_IsntAdded(string own, string other, string expected)
     {
-        var joined = EntryMerge.Join(new() { [Audio] = new RichString(own, Audio), ["en"] = new RichString(own, "en") },
+        var joined = JoinedTexts.Join(new() { [Audio] = new RichString(own, Audio), ["en"] = new RichString(own, "en") },
             new() { [Audio] = new RichString(other, Audio), ["en"] = new RichString(other, "en") });
 
         joined[Audio].GetPlainText().Should().Be(expected);
@@ -106,7 +122,7 @@ public class MergeEntriesTests : MergeEntriesTestsBase
         string[] chosen = ["LexemeForm", "CitationForm", "LiteralMeaning", "Note", "MorphType", "Gloss", "Definition", "PartOfSpeech", "PartOfSpeechId"];
         string[] joinedUnlessChosen = ["CustomFields"]; // CustomTextMerge
         string[] fromBoth = ["Senses", "Components", "ComplexForms", "ComplexFormTypes", "VariantOf", "Variants", "PublishIn", "SemanticDomains", "ExampleSentences", "Pictures"];
-        string[] ofTheObject = ["Id", "DeletedAt", "MergedIntoId", "MergedInCommitId", "HomographNumber", "Order", "EntryId"];
+        string[] ofTheObject = ["Id", "DeletedAt", "Merged", "FromMerged", "MergedHere", "HomographNumber", "Order", "EntryId"];
 
         new[] { typeof(Entry), typeof(Sense) }.SelectMany(t => t.GetProperties()).Where(p => p.CanWrite).Select(p => p.Name).Distinct()
             .Should().BeEquivalentTo([.. chosen, .. joinedUnlessChosen, .. fromBoth, .. ofTheObject]);

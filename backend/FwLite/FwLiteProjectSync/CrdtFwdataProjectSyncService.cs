@@ -101,12 +101,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             fwdataApi = new RecordingMiniLcmApi(new WriteIgnoringMiniLcmApi(fwdataApi));
         }
 
-        var repairedLinks = 0;
         if (projectSnapshot is not null)
         {
-            // Otherwise a link would go when the sense's old entry is deleted, in FieldWorks too
-            repairedLinks = await crdt.MoveLinksToTheirSensesEntry();
-
             // Repair any missing translation IDs before doing the full sync, so the sync doesn't have to deal with them
             await CrdtRepairs.SyncMissingTranslationIds(projectSnapshot.Entries, fwdata, crdt);
 
@@ -123,8 +119,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var swaps = new LexemeFormSwaps(crdt, crdtApi, fwdata, fwdataApi as RecordingMiniLcmApi, logger);
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata, swaps);
-        syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + repairedLinks };
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata, swaps, dryRun);
 
         if (!dryRun)
         {
@@ -195,11 +190,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
     /// <item>Merges of entries and senses are repeated on the other side, not synced as moves and deletes: FieldWorks's before the first diff,
     /// and those of the CRDT between the two diffs, because until then only the CRDT knows where what FieldWorks changed goes.</item>
+    /// <item>Homograph numbers follow after the entries of each diff, when every entry is there.</item>
     /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
     /// <item>Reversal entries come last, one way: by then FieldWorks has unlinked the senses that were deleted in FW Lite.</item>
     /// </list>
     /// </remarks>
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, LexemeFormSwaps swaps)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, LexemeFormSwaps swaps, bool dryRun)
     {
         // First, because everything else writes to FwData, and this stops the sync if it would delete texts there
         var (customFields, crdtChanges) = await CustomFieldsSync.Start(crdtApi, fwdataApi, projectSnapshot, logger);
@@ -262,25 +258,32 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
-        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), mergedFwDataEntries, crdtApi);
+        crdtChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
+            HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi);
+        var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
+            fwdata.HomographWritingSystem, crdtApi);
+        crdtChanges += numberChanges;
 
-        var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
         await RemoveDeletedReferences(crdtEntries, crdtApi);
         // Before the merges are repeated in FieldWorks, which joins the texts of the merged ones
         customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
-        crdtChanges += merged.CrdtChanges;
-        fwdataChanges += merged.FwDataChanges;
-        crdtEntries = merged.Crdt;
-        UnresolvedMedia.UseFwDataValues(crdtEntries, merged.FwData, fwdata);
+        fwdataChanges += merged.Changes;
+        UnresolvedMedia.UseFwDataValues(merged.Crdt, merged.FwData, fwdata);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
-        fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),
-            WithoutOtherVariantTypes(crdtEntries, crdtVariantTypes), fwdataApi);
+        fwdataChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes)),
+            HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.Crdt, crdtVariantTypes)), fwdataApi);
+        if (!dryRun)
+        {
+            var numbers = await HomographSync.ToFwData(crdtEntries, crdtApi, fwdata);
+            crdtChanges += numbers.CrdtChanges;
+            fwdataChanges += numbers.FwDataChanges;
+        }
 
         // Last and one way, FieldWorks to FW Lite. By now FieldWorks has unlinked the senses that were deleted in FW Lite.
         // A sense that FW Lite doesn't have, for example in a dry run, would look like a new link at every sync.
-        var crdtSenseIds = crdtEntries.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
+        var crdtSenseIds = merged.Crdt.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
         var fwDataReversalEntries = fwdata.ReadReversalEntries();
         foreach (var reversalEntry in fwDataReversalEntries.Entries) reversalEntry.SenseIds.RemoveAll(id => !crdtSenseIds.Contains(id));
         crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries.Entries, fwDataReversalEntries.UnreadIds.ToHashSet(), crdtApi);

@@ -69,17 +69,6 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
     }
 
     [Fact]
-    public async Task ProjectActivity_ChangeInfo_NamesBothWordsOfAMerge()
-    {
-        var (stays, goes) = (await CreateEntry("stays"), await CreateEntry("goes"));
-        await DataModel.AddChanges(ClientId, [new MergeChange<Entry>(goes, stays), new TakeMergedChange<Entry>(stays, goes)], commitMetadata: new CommitMetadata());
-
-        var merge = (await Service.ProjectActivity(0, 1, new ActivityQuery())).Single().Changes.Single(c => c.Entity.Change is TakeMergedChange<Entry>);
-
-        (merge.Info.EntryHeadword(), merge.Info.TargetText()).Should().Be(("stays", "goes"));
-    }
-
-    [Fact]
     public async Task ProjectActivity_ChangeInfo_LoneSense_HasNoSenseNumber()
     {
         var entryId = await CreateEntry("run");

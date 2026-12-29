@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
@@ -7,7 +8,7 @@ namespace MiniLcm.Models;
 /// One link from a variant entry to its main entry, or to a sense of it.
 /// It is identified by <see cref="Ends"/>: links from FwData have no id. A sense keeps its id when it moves, so the link stays the same.
 /// </summary>
-public record Variant : IObjectWithId<Variant>, IRepointable
+public record Variant : IObjectWithId<Variant>
 {
     public static Variant FromEntries(Entry variantEntry, Entry mainEntry, Guid? mainSenseId = null)
     {
@@ -42,28 +43,27 @@ public record Variant : IObjectWithId<Variant>, IRepointable
     [MiniLcmInternal]
     public Guid? MaybeId => _id == Guid.Empty ? null : _id;
 
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Another delete keeps the time of the first one, see <see cref="Entry.DeletedAt"/></summary>
+    public DateTimeOffset? DeletedAt { get; set => field = value is null ? null : field ?? value; }
     public virtual required Guid VariantEntryId { get; set; }
     public string? VariantHeadword { get; set; }
-    /// <summary>For a link to a sense, the CRDT doesn't store this: it is read from the sense, and empty on a stored object</summary>
+    /// <summary>For a link to a sense, always the entry the sense is in: the link goes with it when it moves</summary>
     public virtual required Guid MainEntryId { get; set; }
     public virtual Guid? MainSenseId { get; set; }
-    /// <summary>What the CRDT stores of <see cref="MainEntryId"/>: nothing beside a sense</summary>
-    [MiniLcmInternal]
-    public Guid? LinkedEntryId
-    {
-        get => MainSenseId is null ? MainEntryId : null;
-        set
-        {
-            if (value is { } entryId) MainEntryId = entryId;
-        }
-    }
     public string? MainHeadword { get; set; }
     /// <summary>A set: the order means nothing here. FieldWorks has an order, which the sync neither reads nor changes</summary>
     public virtual List<VariantTypeRef> Types { get; set; } = [];
     /// <summary>Same name and meaning as in FieldWorks: true leaves the variant's own entry out of the dictionary</summary>
     public virtual bool HideMinorEntry { get; set; }
     public virtual RichMultiString Comment { get; set; } = new();
+
+    /// <summary>
+    /// CRDT projects only: a merge deleted this link, because it would have linked an entry to itself or repeated another link.
+    /// It still has the ends it had, so that undoing the merge can bring it back. Also set on a link that repeated another one
+    /// when it was added, because that one may only be there through a merge.
+    /// </summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    internal bool DroppedByMerge { get; set; }
 
     public (Guid VariantEntryId, Guid TargetId) Ends() => (VariantEntryId, MainSenseId ?? MainEntryId);
 
@@ -74,26 +74,18 @@ public record Variant : IObjectWithId<Variant>, IRepointable
         return
         [
             VariantEntryId,
-            MainSenseId ?? MainEntryId,
+            MainEntryId,
+            ..(ReadOnlySpan<Guid>)(MainSenseId is { } senseId ? [senseId] : []),
             ..Types.Select(t => t.Id)
         ];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
-        if (VariantEntryId == id || (MainSenseId ?? MainEntryId) == id)
+        if (VariantEntryId == id || MainEntryId == id || MainSenseId == id)
             DeletedAt = time;
         else
             Types = [..Types.Where(t => t.Id != id)];
-    }
-
-    public bool Repoint(Guid fromId, Guid intoId)
-    {
-        if (VariantEntryId != fromId && MainEntryId != fromId && MainSenseId != fromId) return false;
-        if (VariantEntryId == fromId) VariantEntryId = intoId;
-        if (MainEntryId == fromId) MainEntryId = intoId;
-        if (MainSenseId == fromId) MainSenseId = intoId;
-        return true;
     }
 
     public Variant Copy()
@@ -110,6 +102,7 @@ public record Variant : IObjectWithId<Variant>, IRepointable
             Types = [..Types.Select(t => t.Copy())],
             HideMinorEntry = HideMinorEntry,
             Comment = Comment.Copy(),
+            DroppedByMerge = DroppedByMerge,
         };
     }
 

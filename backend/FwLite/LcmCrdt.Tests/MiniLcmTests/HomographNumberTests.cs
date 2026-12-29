@@ -1,9 +1,7 @@
 namespace LcmCrdt.Tests.MiniLcmTests;
 
-// CRDT homograph numbering is best-effort.
-// Any explicit/non-zero value is taken as-is,
-// so we respect numbers synced in from FwData. FwData is the authority.
-// "Broken" numbers are corrected after 2 syncs.
+// HomographReactions numbers homographs as LibLCM does. An explicit number is taken as it is, FwData would correct it at once.
+// More cases, also for several devices: LcmCrdt.Tests/Homographs
 public class HomographNumberTests : HomographNumberTestsBase
 {
     private readonly MiniLcmApiFixture _fixture = new();
@@ -25,6 +23,17 @@ public class HomographNumberTests : HomographNumberTestsBase
     {
         var entry = await Api.CreateEntry(new() { LexemeForm = { { "en", "explicit" } }, HomographNumber = 5 });
         entry.HomographNumber.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task BulkCreateEntries_KeepsTheNumbersOfFieldWorks_AlsoWrongOnes()
+    {
+        int[] numbers = [0, 0, 5, 5];
+        Entry[] entries = [.. numbers.Select(n => new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "imported" } }, HomographNumber = n })];
+
+        await Api.BulkCreateEntries(entries.ToAsyncEnumerable());
+
+        foreach (var entry in entries) (await Api.GetEntry(entry.Id))!.HomographNumber.Should().Be(entry.HomographNumber);
     }
 
     [Fact]

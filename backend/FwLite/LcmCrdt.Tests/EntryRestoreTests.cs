@@ -220,9 +220,7 @@ public class EntryRestoreTests : IAsyncLifetime
     {
         string[] notContent =
         [
-            nameof(IObjectWithId.DeletedAt), nameof(IMergeable.MergedIntoId), nameof(IMergeable.MergedInCommitId),
-            // MainEntryId once more, but only for a link without a sense. The entry has one of those too
-            nameof(Variant.LinkedEntryId),
+            nameof(IObjectWithId.DeletedAt), nameof(IMergeable.Merged), nameof(IMergeable.FromMerged), nameof(IMergeable.MergedHere),
         ];
         foreach (var obj in new object[] { entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0], entry.Senses[0].Pictures[0], entry.VariantOf.Single(v => v.MainSenseId is not null) })
         {

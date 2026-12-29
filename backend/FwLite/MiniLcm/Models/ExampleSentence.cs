@@ -5,7 +5,7 @@ using UUIDNext;
 
 namespace MiniLcm.Models;
 
-public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable, IHasCustomFields, IRepointable
+public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable, IHasCustomFields
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
@@ -18,7 +18,8 @@ public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable, IHasC
     public virtual CustomFieldValues? CustomFields { get; set; }
 
     public Guid SenseId { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Another delete keeps the time of the first one, see <see cref="Entry.DeletedAt"/></summary>
+    public DateTimeOffset? DeletedAt { get; set => field = value is null ? null : field ?? value; }
 
     public Guid[] GetReferences()
     {
@@ -30,13 +31,6 @@ public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable, IHasC
         if (id == SenseId)
             DeletedAt = time;
         CustomFields?.RemoveReference(id);
-    }
-
-    public bool Repoint(Guid fromId, Guid intoId)
-    {
-        if (SenseId != fromId) return false;
-        SenseId = intoId;
-        return true;
     }
 
     public ExampleSentence Copy()

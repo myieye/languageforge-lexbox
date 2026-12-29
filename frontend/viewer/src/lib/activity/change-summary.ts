@@ -272,20 +272,8 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   ReplacePublicationChange: (c) => [{kind: 'replaceItem', entity: 'entry', fieldId: 'publishIn', label: labelOf(prop(prop(c, 'newPublication'), 'name'))}],
 
   MoveSenseToEntryChange: () => [{kind: 'moveSense'}],
-  // part of moving the sense
-  MoveComponentWithSenseChange: () => [],
-  // Every merge of two entries has one of these. The other parts of a merge and its undo aren't listed
-  'TakeMerged:Entry': () => [{kind: 'mergeEntries'}],
-  'Merge:Entry': () => [],
+  'Merge:Entry': () => [{kind: 'mergeEntries'}],
   'Merge:Sense': () => [],
-  'TakeMerged:Sense': () => [],
-  'Repoint:Sense': () => [],
-  'Repoint:ExampleSentence': () => [],
-  'Repoint:ComplexFormComponent': () => [],
-  'Repoint:Variant': () => [],
-  'Repoint:CommentThread': () => [],
-  UndoSenseMergeChange: () => [],
-  GiveBackMergedChange: () => [],
   MoveExampleSentenceToSenseChange: () => [{kind: 'moveExample'}],
 
   AddEntryComponentChange: () => [{kind: 'componentLink', action: 'add'}],
@@ -390,6 +378,7 @@ export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
   if (type === 'set:remote-resource-metadata') return [{kind: 'mediaResource', action: 'update', resourceId: resourceIdOf(change), audio: true}];
   if (type.startsWith('jsonPatch:')) return jsonPatchFacts(type.slice('jsonPatch:'.length), change);
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
+  if (type.startsWith('DeleteWithMerged:')) return deleteFacts(type.slice('DeleteWithMerged:'.length));
   if (type.startsWith('SetOrderChange:')) {
     const collection = ORDER_COLLECTION[type.slice('SetOrderChange:'.length)];
     if (type === 'SetOrderChange:ReversalEntry') return [{kind: 'editObject', object: 'reversalEntry'}];

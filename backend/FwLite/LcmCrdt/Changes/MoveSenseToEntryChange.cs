@@ -1,3 +1,4 @@
+using LcmCrdt.Changes.Merging;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -14,7 +15,7 @@ public class MoveSenseToEntryChange(Guid entityId, Guid entryId, double order) :
 
     public override async ValueTask ApplyChange(Sense sense, IChangeContext context)
     {
-        sense.EntryId = await context.FollowMerges(EntryId);
+        sense.EntryId = await context.FollowMerges(EntryId, new MovedByMerge(EntityId, Order));
         sense.Order = Order;
         if (sense.DeletedAt == null && await context.IsObjectDeleted(sense.EntryId))
         {

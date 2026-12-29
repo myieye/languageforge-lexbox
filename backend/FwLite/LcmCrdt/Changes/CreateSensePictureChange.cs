@@ -30,17 +30,10 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
     public MediaUri MediaUri { get; set; }
     public BetweenPosition? Between { get; set; }
 
-    public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
+    public override ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
-        if (entity is { DeletedAt: not null, MergedIntoId: not null }
-            && await context.GetCurrent<Sense>(await context.FollowMerges(entity.Id)) is { DeletedAt: null } mergedInto)
-        {
-            // A picture is part of its sense, and a change can't edit the sense this one was merged into. So that the picture isn't lost,
-            // the merged sense comes back with that picture, next to the other one.
-            if (mergedInto.Pictures.Any(pic => pic.Id == PictureId) || !await context.BringBack(entity, mergedInto.EntryId)) return;
-        }
         // Skip creating if this is a duplicate change
-        if (entity.Pictures.Any(pic => pic.Id == PictureId)) return;
+        if (entity.Pictures.Any(pic => pic.Id == PictureId)) return ValueTask.CompletedTask;
         Order = OrderPicker.PickOrder(entity.Pictures, Between);
         var pic = new Picture
         {
@@ -51,5 +44,6 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
         };
         entity.Pictures.Add(pic);
         entity.Pictures.Sort(Picture.ComparePictures);
+        return ValueTask.CompletedTask;
     }
 }

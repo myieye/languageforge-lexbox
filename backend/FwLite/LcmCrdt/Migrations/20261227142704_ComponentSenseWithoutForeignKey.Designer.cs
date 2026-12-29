@@ -808,7 +808,7 @@ partial class _20261227142704_ComponentSenseWithoutForeignKey
                 b.Property<bool>("HideMinorEntry")
                     .HasColumnType("INTEGER");
 
-                b.Property<Guid?>("LinkedEntryId")
+                b.Property<Guid>("MainEntryId")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("MainHeadword")
@@ -832,7 +832,7 @@ partial class _20261227142704_ComponentSenseWithoutForeignKey
 
                 b.HasKey("Id");
 
-                b.HasIndex("LinkedEntryId");
+                b.HasIndex("MainEntryId");
 
                 b.HasIndex("MainSenseId");
 
@@ -1242,8 +1242,9 @@ partial class _20261227142704_ComponentSenseWithoutForeignKey
             {
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Variants")
-                    .HasForeignKey("LinkedEntryId")
-                    .OnDelete(DeleteBehavior.NoAction);
+                    .HasForeignKey("MainEntryId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany()

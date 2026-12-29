@@ -1,5 +1,7 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
+using LcmCrdt.MiniLcmImp;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Media;
@@ -53,14 +55,14 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ALinkFromAnOldApp_KeepsItsEntry()
+    public async Task ALinkFromAnOldApp_FollowsItsSense()
     {
         var complexForm = await CreateEntry("complex form");
         var named = await CreateEntry("named");
         var owner = await CreateEntry("owner of the sense");
         await AddLink(complexForm, named, owner.Senses[0].Id);
 
-        (await VisibleLinksWhenWrittenByOldApp()).Should().Equal((complexForm.Id, named.Id, owner.Senses[0].Id));
+        (await VisibleLinksWhenWrittenByOldApp()).Should().Equal((complexForm.Id, owner.Id, owner.Senses[0].Id));
     }
 
     [Fact]
@@ -91,12 +93,12 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
     /// <summary>
     /// A new app adds a link while its sense moves. An old FwHeadless sees it under the old entry and replaces it, in one order or the other.
-    /// Adding first loses the link, so FwHeadless has to be updated before the apps.
+    /// The one it adds takes the place of the one that followed, so it doesn't matter which change comes first.
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ANewLinkThatAnOldAppReplaces_IsLostWhenTheNewOneIsAddedFirst(bool addFirst)
+    public async Task ANewLinkThatAnOldAppReplaces_IsKeptOnce(bool addFirst)
     {
         var complexForm = await CreateEntry("complex form");
         var oldOwner = await CreateEntry("old owner");
@@ -108,8 +110,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new DeleteChange<ComplexFormComponent>(link));
         if (!addFirst) await AddLink(complexForm, newOwner, senseId);
 
-        (await VisibleLinksWhenWrittenByOldApp(exceptEntity: link)).Should().BeEquivalentTo(
-            addFirst ? [] : new[] { (complexForm.Id, newOwner.Id, (Guid?)senseId) });
+        (await VisibleLinksWhenWrittenByOldApp(exceptEntity: link)).Should().Equal((complexForm.Id, newOwner.Id, senseId));
     }
 
     [Theory]
@@ -149,7 +150,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
         result.StoredVersion.Should().Be(version);
-        result.FullRegeneration.Should().Be(version < OldRulesVersion);
+        result.FullRegeneration.Should().BeTrue();
         (await ComponentEntries(other)).Should().BeEquivalentTo([a.Id, b.Id, c.Id]);
         (await ComponentEntries(c)).Should().Equal(a.Id);
         var upgraded = await Snapshots();
@@ -200,8 +201,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
             new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted before"].Id),
             new AddVariantChange(Guid.NewGuid(), variant.Id, entries["deleted after"].Id),
             new AddVariantChange(Guid.NewGuid(), entries["x"].Id, entries["y"].Id),
-            new MoveSenseToEntryChange(entries["y"].Senses[0].Id, entries["moved to"].Id, 1),
-            new MoveComponentWithSenseChange(component));
+            new MoveSenseToEntryChange(entries["y"].Senses[0].Id, entries["moved to"].Id, 1));
         // An old app doesn't know that these change variants, or that the component closes a loop with one
         var closesLoop = Guid.NewGuid();
         await Apply(new DeleteChange<Entry>(entries["deleted after"].Id));
@@ -217,7 +217,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         var result = await _fixture.DataModel.ReconcileModelVersions();
 
         result.StoredVersion.Should().Be(version);
-        result.FullRegeneration.Should().Be(version < OldRulesVersion);
+        result.FullRegeneration.Should().BeTrue();
         (await ComponentEntries(main)).Should().BeEquivalentTo([entries["x"].Id, entries["moved to"].Id]);
         var links = await _fixture.DbContext.Variants.ToLinqToDB().ToArrayAsyncLinqToDB();
         links.Select(v => v.Key()).Should().BeEquivalentTo([
@@ -242,40 +242,104 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
     [Fact]
     public async Task AMergeStoredByAnOlderApp_IsAppliedAfterTheUpgrade()
     {
-        const int version = LcmCrdtKernel.MergeModelVersion - 1;
-        var (source, target, other, main) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"), await CreateEntry("main"));
+        var (source, target, other, undone) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"), await CreateEntry("undone"));
         await AddLink(other, source);
+        var (picture, example) = (Guid.NewGuid(), Guid.NewGuid());
         await Apply(
-            new RepointChange<Sense>(source.Senses[0].Id, source.Id, target.Id, 2),
-            new RepointChange<ComplexFormComponent>((await _fixture.DbContext.ComplexFormComponents.SingleAsync()).Id, source.Id, target.Id));
-        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Entry>(source.Id, target.Id), new TakeMergedChange<Entry>(target.Id, source.Id)]);
-        // Two of main's three senses are merged into the third, and one of those comes back
-        var (kept, merged, undone) = (main.Senses[0].Id, Guid.NewGuid(), Guid.NewGuid());
-        var (picture, undonePicture, example) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        await Apply(
-            new CreateSenseChange(new Sense { Id = merged }, main.Id),
-            new CreateSenseChange(new Sense { Id = undone }, main.Id),
-            new CreateSensePictureChange(new Picture { Id = picture, MediaUri = new MediaUri(picture, "test") }, merged),
-            new CreateSensePictureChange(new Picture { Id = undonePicture, MediaUri = new MediaUri(undonePicture, "test") }, undone),
-            new CreateExampleSentenceChange(new ExampleSentence { Id = example }, merged),
-            new RepointChange<ExampleSentence>(example, merged, kept));
-        foreach (var id in new[] { merged, undone })
-            await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(id, kept), new TakeMergedChange<Sense>(kept, id)]);
-        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new UndoSenseMergeChange(undone, main.Id, kept, [undonePicture]), new GiveBackMergedChange(kept, undone, [undonePicture], [])]);
-        var (lateSense, lateVariant) = (Guid.NewGuid(), Guid.NewGuid());
+            new CreateSensePictureChange(new Picture { Id = picture, MediaUri = new MediaUri(picture, "test") }, source.Senses[0].Id),
+            new CreateExampleSentenceChange(new ExampleSentence { Id = example }, source.Senses[0].Id));
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Entry>(source.Id, target.Id, [new(source.Senses[0].Id, target.Senses[0].Id)])]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(undone.Senses[0].Id, target.Senses[0].Id), new MergeChange<Entry>(undone.Id, target.Id)]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new UndoMergeChange<Entry>(undone.Id), new UndoMergeChange<Sense>(undone.Senses[0].Id)]);
+        // From somebody who sees both
+        var (lateSense, latePicture, lateLink) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Guid[] late = [lateSense, latePicture, lateLink];
         await Apply(
             new CreateSenseChange(new Sense { Id = lateSense }, source.Id),
-            new AddVariantChange(lateVariant, source.Id, main.Id));
+            new CreateSensePictureChange(new Picture { Id = latePicture, MediaUri = new MediaUri(latePicture, "test") }, source.Senses[0].Id),
+            new AddEntryComponentChange(lateLink, 1, source.Id, undone.Id));
         var expected = await LatestSnapshots(_fixture);
 
-        await using var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
+        await using var device = await CreateOlderApp();
+        var unknown = await Receive(device, c => late.Contains(c.EntityId) || c.Change is CreateSensePictureChange { PictureId: var id } && id == latePicture);
+        unknown.Should().HaveCount(5);
+        (await device.Api.GetEntry(source.Id))!.Senses.Should().HaveCount(2);
+        await Upgrade(device, unknown);
+
+        (await device.Api.GetEntry(source.Id)).Should().BeNull();
+        var upgraded = (await device.Api.GetEntry(target.Id))!;
+        upgraded.Senses.Select(s => s.Id).Should().BeEquivalentTo([target.Senses[0].Id, lateSense]);
+        upgraded.Senses.Single(s => s.Id != lateSense).Pictures.Select(p => p.Id).Should().BeEquivalentTo([picture, latePicture]);
+        upgraded.ComplexForms.Should().ContainSingle();
+        upgraded.Components.Should().ContainSingle();
+        (await device.Api.GetEntry(undone.Id))!.Senses.Should().ContainSingle();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+        await device.DataModel.RegenerateSnapshots();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+    }
+
+    /// <summary>With chosen texts, also formatted ones, as the server returns the changes</summary>
+    [Fact]
+    public async Task EveryKindOfMergeChange_StoredByAnOlderApp_IsAppliedAfterTheUpgrade()
+    {
+        var bold = new RichString([new RichSpan { Text = "plain ", Ws = "en" }, new RichSpan { Text = "bold", Ws = "en", Bold = RichTextToggle.On }]);
+        List<Entry> words = [];
+        foreach (var name in new[] { "undone", "remaining", "deleted", "merged", "combined", "other" }) words.Add(await CreateEntry(name));
+        var api = _fixture.Api;
+        await Merge(words[0], words[1]);
+        await api.UndoMergeEntries(words[0].Id);
+        await Merge(words[3], words[2]);
+        await api.DeleteEntry(words[2].Id);
+        await _fixture.GetService<CrdtMergeApi>().SubmitCombineSenses(words[4].Senses[0].Id, words[5].Senses[0].Id);
+        await api.DeleteSense(words[5].Id, words[5].Senses[0].Id);
+        await Merge(words[4], words[1]);
+        var expected = await LatestSnapshots(_fixture);
+
+        await using var device = await CreateOlderApp();
+        var unknown = await Receive(device, _ => false);
+        unknown.Select(u => u.Change.Change.GetType()).Distinct().Should().BeEquivalentTo([
+            typeof(MergeChange<Entry>), typeof(MergeChange<Sense>), typeof(UndoMergeChange<Entry>), typeof(UndoMergeChange<Sense>),
+            typeof(DeleteWithMergedChange<Entry>), typeof(DeleteWithMergedChange<Sense>)
+        ]);
+        (await device.Api.GetAllEntries().CountAsync()).Should().Be(words.Count);
+        await Upgrade(device, unknown);
+
+        (await device.Api.GetAllEntries().ToArrayAsync()).Select(e => e.Id).Should().BeEquivalentTo([words[0].Id, words[1].Id, words[5].Id]);
+        (await device.Api.GetEntry(words[1].Id))!.Note["en"].Should().Be(bold);
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+        await device.DataModel.RegenerateSnapshots();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+
+        async Task Merge(Entry source, Entry target)
+        {
+            (source, target) = ((await api.GetEntry(source.Id))!, (await api.GetEntry(target.Id))!);
+            var result = target.Copy();
+            result.LexemeForm["en"] += "; " + source.LexemeForm["en"];
+            result.Note["en"] = bold;
+            var combined = source.Senses.ToDictionary(s => s.Id, _ => target.Senses[0].Id);
+            if (combined.Count > 0) result.Senses[0].Definition["en"] = bold;
+            await api.MergeEntries(source, target, result, combined);
+        }
+    }
+
+    private async Task<MiniLcmApiFixture> CreateOlderApp()
+    {
+        var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
         await device.InitializeAsync();
+        return device;
+    }
+
+    /// <summary>Applies what an app with the old rules knows</summary>
+    /// <returns>what it doesn't, as it stores that</returns>
+    private async Task<List<(ChangeEntity<IChange> Change, string Stored)>> Receive(MiniLcmApiFixture device, Func<ChangeEntity<IChange>, bool> isByOldApp)
+    {
         var commits = (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
-        var readUnknown = OlderApp.UnknownChanges(_fixture.HarmonyConfig, version);
+        var readUnknown = OlderApp.UnknownChanges(_fixture.HarmonyConfig, OldRulesVersion);
         List<(ChangeEntity<IChange> Change, string Stored)> unknown = [];
         foreach (var commit in commits)
         {
-            foreach (var change in commit.ChangeEntities.Where(c => c.EntityId == lateSense || c.EntityId == lateVariant)) change.AuthoredModelVersion = version;
+            foreach (var change in commit.ChangeEntities.Where(isByOldApp))
+                change.AuthoredModelVersion = OldRulesVersion;
             // An app that doesn't know a change stores it, but applies nothing
             foreach (var change in commit.ChangeEntities.ToArray())
             {
@@ -284,29 +348,19 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
                 commit.ChangeEntities.Remove(change);
             }
         }
-        unknown.Should().HaveCount(11);
         await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
-        (await device.Api.GetEntry(source.Id))!.Senses.Should().HaveCount(2);
+        return unknown;
+    }
+
+    private static async Task Upgrade(MiniLcmApiFixture device, List<(ChangeEntity<IChange> Change, string Stored)> unknown)
+    {
         device.DbContext.ChangeTracker.Clear();
         device.DbContext.AddRange(unknown.Select(u => u.Change));
         await device.DbContext.SaveChangesAsync();
         foreach (var (change, stored) in unknown) await OlderApp.StoreChange(device, change, stored);
-        await OlderApp.StoreModelVersion(device.DataModel, version);
+        await OlderApp.StoreModelVersion(device.DataModel, OldRulesVersion);
 
-        var result = await device.DataModel.ReconcileModelVersions();
-
-        result.StoredVersion.Should().Be(version);
-        result.FullRegeneration.Should().BeFalse();
-        (await device.Api.GetEntry(source.Id)).Should().BeNull();
-        var upgraded = (await device.Api.GetEntry(target.Id))!;
-        upgraded.Senses.Select(s => s.Id).Should().BeEquivalentTo([target.Senses[0].Id, source.Senses[0].Id, lateSense]);
-        upgraded.ComplexForms.Should().ContainSingle();
-        upgraded.VariantOf.Should().ContainSingle();
-        (await device.Api.GetEntry(main.Id))!.Senses.Select(s => (s.Id, s.Pictures.SingleOrDefault()?.Id, s.ExampleSentences.Count)).Should()
-            .BeEquivalentTo([(kept, (Guid?)picture, 1), (undone, undonePicture, 0)]);
-        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
-        await device.DataModel.RegenerateSnapshots();
-        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+        (await device.DataModel.ReconcileModelVersions()).StoredVersion.Should().Be(OldRulesVersion);
     }
 
     private async Task Apply(params IChange[] changes)
@@ -335,7 +389,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
         (await OlderApp.StoreChanges(_fixture, version)).Should().BeEquivalentTo(
             "CreateVariantTypeChange", "jsonPatch:VariantType", "delete:VariantType", "AddVariantChange", "jsonPatch:Variant",
-            "AddVariantTypeChange", "RemoveVariantTypeChange", "MoveComponentWithSenseChange");
+            "AddVariantTypeChange", "RemoveVariantTypeChange");
     }
 
     private static string Upper(Guid id) => id.ToString().ToUpperInvariant();
@@ -365,7 +419,7 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
 
     private static async Task<string[]> LatestSnapshots(MiniLcmApiFixture device) =>
     [
-        ..await SnapshotRows("Entry", device), ..await SnapshotRows("Sense", device),
+        ..await SnapshotRows("Entry", device), ..await SnapshotRows("Sense", device), ..await SnapshotRows("ExampleSentence", device),
         ..await SnapshotRows("ComplexFormComponent", device), ..await SnapshotRows("Variant", device)
     ];
 

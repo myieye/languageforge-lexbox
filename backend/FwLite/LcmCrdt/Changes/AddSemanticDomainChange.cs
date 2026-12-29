@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -11,7 +12,7 @@ public class AddSemanticDomainChange : EditChange<Sense>, ISelfNamedType<AddSema
     {
     }
 
-    // keeps the payload as it is: an old change holds a description and must replay to the same sense on every client
+    // for reading a stored change, whose payload stays as its author wrote it
     [JsonConstructor]
     private AddSemanticDomainChange(Guid entityId, SemanticDomain semanticDomain) : base(entityId)
     {
@@ -22,8 +23,10 @@ public class AddSemanticDomainChange : EditChange<Sense>, ISelfNamedType<AddSema
 
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
+        entity.FromMerged?.Remove(SemanticDomain.Id); // also when a merge brought it already: from now on it is its own
         if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;
-        if (await context.IsObjectDeleted(SemanticDomain.Id)) return;
-        entity.SemanticDomains.Add(SemanticDomain);
+        // the domain as it is now, not the author's copy, which a rename may have made stale
+        if (await context.GetLiveReference(SemanticDomain.Id) is not { } semanticDomain) return;
+        entity.SemanticDomains.Add(semanticDomain);
     }
 }

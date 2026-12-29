@@ -115,7 +115,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             Dictionary<Guid, Guid> mergedInto = [];
             foreach (var start in edited)
             {
-                for (var next = start; next?.MergedIntoId is { } intoId && mergedInto.TryAdd(next.Id, intoId);) next = await crdt.Merges.GetEvenIfMerged<T>(intoId);
+                for (var next = start; next?.Merged?.IntoId is { } intoId && mergedInto.TryAdd(next.Id, intoId);) next = await crdt.Merges.GetEvenIfMerged<T>(intoId);
             }
             return mergedInto;
         }
@@ -322,7 +322,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
     }
 
-    public record Result(Entry[] FwData, Entry[] Crdt, int FwDataChanges, int CrdtChanges);
+    public record Result(Entry[] FwData, Entry[] Crdt, int Changes);
 
     /// <summary>
     /// Merges that the CRDT has and FieldWorks doesn't. Only what was in the snapshot counts: an entry that came back in FieldWorks after its merge was synced
@@ -339,7 +339,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var mergedEntries = fwData.Where(e => merged.TryGetValue(e.Id, out var intoId) && target.ContainsKey(intoId)).ToDictionary(e => e.Id, e => merged[e.Id]);
         var mergedSenses = fwData.SelectMany(e => e.Senses).Where(s => merged.TryGetValue(s.Id, out var intoId) && targetSenses.ContainsKey(intoId))
             .ToDictionary(s => s.Id, s => merged[s.Id]);
-        if (mergedEntries.Count == 0 && mergedSenses.Count == 0) return new(fwData, crdtEntries, 0, 0);
+        if (mergedEntries.Count == 0 && mergedSenses.Count == 0) return new(fwData, crdtEntries, 0);
 
         var changes = 0;
         var entries = fwData.ToDictionary(e => e.Id);
@@ -377,10 +377,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             else await TryMerge(senseId, intoId, () => fwdata.CombineSenses(senseId, intoId, sense));
         }
 
-        if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes, 0);
+        if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes);
         var after = await fwdataApi.GetAllEntries().ToArrayAsync();
-        var (numbered, numberChanges) = await SyncHomographNumbers(fwData, after, crdtEntries);
-        return new(after, WithRefused(numbered, after), changes, numberChanges);
+        return new(after, WithRefused(crdtEntries, after), changes);
 
         // liblcm takes back what it did until then. If this stopped the sync, it would also stop every later one
         async Task<bool> TryMerge(Guid id, Guid intoId, Func<Task> merge)
@@ -417,23 +416,6 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             entries[id] = await fwdataApi.CreateEntry(WithoutContents(target[id]), CreateEntryOptions.ForSync);
             changes++;
         }
-    }
-
-    /// <summary>FieldWorks numbers the homographs again when it merges. The second diff would put the old numbers back, and the next sync the new ones.</summary>
-    private async Task<(Entry[] Crdt, int Changes)> SyncHomographNumbers(Entry[] before, Entry[] after, Entry[] crdtEntries)
-    {
-        var numbers = before.ToDictionary(e => e.Id, e => e.HomographNumber);
-        var changed = after.Where(e => numbers.TryGetValue(e.Id, out var number) && number != e.HomographNumber).ToDictionary(e => e.Id, e => e.HomographNumber);
-        var changes = 0;
-        for (var i = 0; i < crdtEntries.Length; i++)
-        {
-            var entry = crdtEntries[i];
-            if (!changed.TryGetValue(entry.Id, out var number) || entry.HomographNumber == number) continue;
-            await crdtApi.SubmitUpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.HomographNumber, number));
-            crdtEntries[i] = entry with { HomographNumber = number };
-            changes++;
-        }
-        return (crdtEntries, changes);
     }
 
     private static IEnumerable<Guid> Ids(Entry[] entries) => entries.SelectMany(e => e.Senses.Select(s => s.Id).Prepend(e.Id));

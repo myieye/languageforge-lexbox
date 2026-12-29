@@ -541,7 +541,7 @@ public class MiniLcmJsInvokable(
     public async Task<Guid?> GetMergeCommit(Guid entryId)
     {
         if (api is not CrdtMiniLcmApi crdtApi) return null;
-        return (await Task.Run(async () => await crdtApi.Merges.GetEvenIfMerged<Entry>(entryId)))?.MergedInCommitId;
+        return (await Task.Run(async () => await crdtApi.Merges.GetEvenIfMerged<Entry>(entryId)))?.Merged?.CommitId;
     }
 
     [JSInvokable]

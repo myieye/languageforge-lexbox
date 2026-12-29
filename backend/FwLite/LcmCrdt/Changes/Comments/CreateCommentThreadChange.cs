@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes.Merging;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -40,7 +41,7 @@ public class CreateCommentThreadChange : CreateChange<CommentThread>, ISelfNamed
         return new CommentThread
         {
             Id = EntityId,
-            SubjectId = await context.FollowMerges(SubjectId),
+            SubjectId = await context.FollowMerges(SubjectId, new MovedByMerge(EntityId)),
             SubjectType = SubjectType,
             Status = Status,
             AuthorId = AuthorId,

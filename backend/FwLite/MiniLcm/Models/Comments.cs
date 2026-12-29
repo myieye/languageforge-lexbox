@@ -18,7 +18,7 @@ public enum SubjectType
     ExampleSentence
 }
 
-public record CommentThread : IObjectWithId<CommentThread>, IRepointable
+public record CommentThread : IObjectWithId<CommentThread>
 {
     public Guid Id { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
@@ -38,13 +38,6 @@ public record CommentThread : IObjectWithId<CommentThread>, IRepointable
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
-    }
-
-    public bool Repoint(Guid fromId, Guid intoId)
-    {
-        if (SubjectId != fromId) return false;
-        SubjectId = intoId;
-        return true;
     }
 
     public CommentThread Copy()

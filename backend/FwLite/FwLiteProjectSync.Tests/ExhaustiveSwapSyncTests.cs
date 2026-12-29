@@ -220,7 +220,7 @@ public class ExhaustiveSwapSyncTests(ITestOutputHelper output)
 
             async Task ReadServerWrites()
             {
-                var changes = await project.Server.GetEntryChanges(words.Select(w => w.Id));
+                var changes = await project.Server.GetEntryChanges([.. words.Select(w => w.Id)]);
                 foreach (var word in words)
                 {
                     var lexemeForm = LexemeForm(word);

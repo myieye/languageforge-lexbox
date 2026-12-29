@@ -4,25 +4,30 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields, IMergeable, IRepointable
+public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields, IMergeable
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
     public double Order { get; set; }
-    /// <summary>Whatever brings the object back also ends the merge, so that a later delete is an ordinary one again</summary>
+    /// <summary>
+    /// Another delete keeps the time of the first one: what was deleted together with something has the same time, and an undo of a merge brings that back.
+    /// Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again.
+    /// </summary>
     public DateTimeOffset? DeletedAt
     {
         get;
         set
         {
-            field = value;
-            if (value is null) MergedIntoId = MergedInCommitId = null;
+            field = value is null ? null : field ?? value;
+            if (value is null) Merged = null;
         }
     }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? MergedIntoId { get; set; }
+    public MergedInto? Merged { get; set; }
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? MergedInCommitId { get; set; }
+    public Dictionary<Guid, Guid[]>? FromMerged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? MergedHere { get; set; }
     public Guid EntryId { get; set; }
     public virtual RichMultiString Definition { get; set; } = new();
     public virtual MultiString Gloss { get; set; } = new();
@@ -58,13 +63,6 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields, IMergea
         CustomFields?.RemoveReference(id);
     }
 
-    public bool Repoint(Guid fromId, Guid intoId)
-    {
-        if (EntryId != fromId) return false;
-        EntryId = intoId;
-        return true;
-    }
-
     public Sense Copy()
     {
         return new Sense
@@ -73,8 +71,9 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields, IMergea
             EntryId = EntryId,
             Order = Order,
             DeletedAt = DeletedAt,
-            MergedIntoId = MergedIntoId,
-            MergedInCommitId = MergedInCommitId,
+            Merged = Merged,
+            FromMerged = FromMerged?.ToDictionary(item => item.Key, Guid[] (item) => [.. item.Value]),
+            MergedHere = MergedHere,
             Definition = Definition.Copy(),
             Gloss = Gloss.Copy(),
             PartOfSpeech = PartOfSpeech?.Copy(),
