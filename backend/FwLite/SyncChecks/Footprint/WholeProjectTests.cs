@@ -470,6 +470,30 @@ public class WholeProjectMergeTests(ITestOutputHelper output) : WholeProjectTest
         return (variant, files.Objects[files.Owned(variant, "EntryRefs")[0].References("ComponentLexemes")[0]]);
     });
 
+    /// <summary>Of the words with an analysis that names only the grammatical info and no sense, one stays and one goes.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task MeaningsWithAnalysesWithoutSense_Merged(bool itStays) => Check(files =>
+    {
+        var infos = files.All("WfiMorphBundle").Where(b => !b.Has("Sense")).SelectMany(b => b.References("Msa")).ToHashSet();
+        var used = HiddenData.Stems(files).First(e => infos.Overlaps(files.Senses(e)[0].References("MorphoSyntaxAnalysis")));
+        var other = HiddenData.Stems(files).Last(e => e != used && !infos.Overlaps(files.Senses(e)[0].References("MorphoSyntaxAnalysis")));
+        var (source, target) = itStays ? (other, used) : (used, other);
+        return Edit([source, target], async api =>
+        {
+            var (from, into) = (await Read(api, source), await Read(api, target));
+            await api.MergeEntries(from, into, into.Copy(), new Dictionary<Guid, Guid> { [from.Senses[0].Id] = into.Senses[0].Id });
+        }) with
+        {
+            ControlInFlex = flex =>
+            {
+                flex.Get<ILexEntry>(target.Id).MergeObject(flex.Get<ILexEntry>(source.Id), true);
+                flex.Get<ILexSense>(files.Senses(target)[0].Id).MergeObject(flex.Get<ILexSense>(files.Senses(source)[0].Id), true);
+            },
+        };
+    }, $"{nameof(MeaningsWithAnalysesWithoutSense_Merged)}({itStays})");
+
     private Task Merge(Func<RawProject, (RawObject Source, RawObject Target)> choose, [System.Runtime.CompilerServices.CallerMemberName] string name = "") => Check(files =>
     {
         var (source, target) = choose(files);
