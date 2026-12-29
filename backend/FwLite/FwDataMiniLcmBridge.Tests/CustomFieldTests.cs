@@ -121,6 +121,24 @@ public class CustomFieldTests : IAsyncLifetime
     }
 
     [Fact]
+    public void ReadingIsOn_ForProjectsOpenedDirectly()
+    {
+        new FwDataBridgeConfig().ReadCustomFieldValues.Should().BeTrue();
+    }
+
+    /// <summary>The viewer's custom-fields.ts has the same numbers, and shows a field in the wrong languages if they differ</summary>
+    [Fact]
+    public void TheNumbersOfFieldWorksWritingSystemChoices_AreTheOnesTheViewerKnows()
+    {
+        int[] choices =
+        [
+            WritingSystemServices.kwsAnal, WritingSystemServices.kwsVern, WritingSystemServices.kwsAnals,
+            WritingSystemServices.kwsVerns, WritingSystemServices.kwsAnalVerns, WritingSystemServices.kwsVernAnals
+        ];
+        choices.Should().Equal(-1, -2, -3, -4, -5, -6);
+    }
+
+    [Fact]
     public async Task Definitions_AreReadAsFieldWorksHasThem()
     {
         AddField(LexSenseTags.kClassId, "Speaker", CellarPropertyType.MultiUnicode, WritingSystemServices.kwsAnalVerns);
