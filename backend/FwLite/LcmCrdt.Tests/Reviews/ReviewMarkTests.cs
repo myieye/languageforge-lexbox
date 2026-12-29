@@ -389,4 +389,17 @@ public class ReviewMarkTests
         (await app.Api.GetEntryReviews(ids)).Should().BeEquivalentTo(expected);
         (await app.GetService<HistoryService>().ChangesSinceReview(unseenUnmark.Id)).Should().ContainSingle();
     }
+
+    [Fact]
+    public async Task AWordDeletedAndMarkedOffline_ThenRestored_NeedsAnotherCheck()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteEntry(entry.Id);
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync();
+        await devices.First.GetService<EntryRestoreService>().RestoreEntry(entry.Id);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+    }
 }
