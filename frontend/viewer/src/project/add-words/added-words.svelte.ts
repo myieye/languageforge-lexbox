@@ -319,6 +319,7 @@ export class AddedWords {
 
   #save(word: AddedWord): void {
     word.show();
+    void this.#store({...word.data}); // now, as an earlier part of it can take seconds
     word.dirty = true;
     word.status = 'saving';
     word.running ??= this.#run(word).finally(() => {
@@ -330,7 +331,6 @@ export class AddedWords {
   async #run(word: AddedWord): Promise<void> {
     while (word.dirty) {
       word.dirty = false;
-      await this.#store({...word.data});
       try {
         const exists = await this.#options.saveHandler.handleSave(() => this.#saveWhatIsMissing(word.data));
         if (!word.dirty) {

@@ -12,9 +12,11 @@ or type them. It works without reading, and without internet.
 2. Say the word.
 3. Press the same button again.
 
-The word is saved, and you hear it. Press the microphone again for the next word.
+The word is saved, and you hear it. Press the microphone again for the next word. You can also hold the
+button while you speak, and let go.
 
-If there is no microphone, your project has no audio yet. See [Record audio](./record-audio.md).
+If there is no microphone button, your project has no audio yet, or this device can't record. See
+[Record audio](./record-audio.md).
 
 ## Take a photo
 

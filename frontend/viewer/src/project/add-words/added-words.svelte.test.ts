@@ -75,7 +75,7 @@ function create(project: string) {
     saveHandler: new SaveHandler(),
     toFlac: async (file) => {
       mostConversions = Math.max(mostConversions, ++conversions);
-      await new Promise(resolve => setTimeout(resolve));
+      await new Promise(resolve => setTimeout(resolve, 20));
       conversions--;
       if (conversionFails) throw new Error('no memory');
       return new File([file], file.name.replace('webm', 'flac'), {type: 'audio/flac'});
@@ -228,6 +228,17 @@ describe('nothing is lost', () => {
     await next.start();
     await settled(next);
     expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
+  });
+
+  it('what is added while a word is being saved is on the device at once', async () => {
+    const words = open();
+    const word = record(words)!;
+    words.addPhoto(photo());
+    words.setGloss(word, 'house');
+    await vi.waitFor(() => expect(stored.get(word.id)).toMatchObject({gloss: 'house', photo: {name: 'photo.jpg'}}), {interval: 1});
+    expect(entries.size).toBe(0);
+    await settled(words);
+    expect(stored.size).toBe(0);
   });
 
   it('waiting words stay with their project', async () => {

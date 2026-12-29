@@ -8,9 +8,10 @@ const redDot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlE
 /** A microphone that hums, because the test browsers have none */
 async function openPage(page: Page, hasKeyboard = false, canRecord = true) {
   await page.addInitScript((canRecord) => {
+    const hasRecorder = !!window.MediaRecorder;
     if (!canRecord) Object.defineProperty(window, 'MediaRecorder', {value: undefined});
     // WebKit on Linux has no recorder, unlike the one on phones. This one hands over a second of silence.
-    else window.MediaRecorder ??= class {
+    else if (!window.MediaRecorder) window.MediaRecorder = class {
       state = 'inactive';
       mimeType = 'audio/wav';
       onstart?: () => void;
@@ -33,12 +34,14 @@ async function openPage(page: Page, hasKeyboard = false, canRecord = true) {
         });
       }
     } as unknown as typeof MediaRecorder;
-    navigator.mediaDevices.getUserMedia = () => {
+    MediaDevices.prototype.getUserMedia = () => {
+      if (!hasRecorder) return Promise.resolve({getTracks: () => []} as unknown as MediaStream);
       const context = new AudioContext();
       const tone = context.createOscillator();
       const output = context.createMediaStreamDestination();
       tone.connect(output);
       tone.start();
+      ((window as {microphones?: MediaStreamTrack[]}).microphones ??= []).push(...output.stream.getTracks());
       return Promise.resolve(output.stream);
     };
   }, canRecord);
@@ -225,6 +228,7 @@ test.describe('on a computer', () => {
     await expect.poll(async () => (await find(page, ({lexemeForm, senses}) => !!lexemeForm['seh-Zxxx-x-audio'] && !!senses[0]?.pictures?.length)).length,
       {timeout: 30_000}).toBe(1);
     expect(await timesPlayed()).toBe(0);
+    expect(await page.evaluate(() => ((window as {microphones?: MediaStreamTrack[]}).microphones ?? []).map(({readyState}) => readyState))).not.toContain('live');
   });
 
   const typed = async (page: Page) => (await find(page, ({lexemeForm}) => !!lexemeForm.seh?.startsWith('zz')))
@@ -261,6 +265,17 @@ test.describe('on a computer', () => {
       await ui.word.press('Enter');
     }
     await expect.poll(() => typed(page)).toEqual([['zzkali', undefined], ['zzmwezi', undefined]]);
+  });
+
+  test('a removed word is gone once the page is left', async ({page}) => {
+    const ui = await openPage(page, true);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    await ui.card.getByRole('button', {name: 'Remove this word'}).click();
+    expect(await typed(page)).toHaveLength(1);
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await expect.poll(() => typed(page)).toEqual([]);
   });
 
   test('a word removed before its meaning is typed is added again with it', async ({page}) => {

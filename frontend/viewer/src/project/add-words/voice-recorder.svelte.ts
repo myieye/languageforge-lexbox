@@ -1,5 +1,6 @@
 import {onDestroy} from 'svelte';
 import {useEventListener} from 'runed';
+import {logError} from '$lib/errors/global-errors';
 import type {AddedWord, AddedWords} from './added-words.svelte';
 
 export const MAX_SECONDS = 60;
@@ -61,19 +62,9 @@ export class VoiceRecorder {
 
   #record(stream: MediaStream, release: () => void): void {
     const recorder = this.#recorder = new MediaRecorder(stream);
-    const context = new AudioContext();
-    const analyser = context.createAnalyser();
-    context.createMediaStreamSource(stream).connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
+    const meter = levelMeter(stream);
     let startedAt = Date.now();
     const recording = this.words.beginRecording(recorder.mimeType || 'audio/webm');
-    const timer = setInterval(() => {
-      analyser.getByteTimeDomainData(samples);
-      this.level = Math.min(1, Math.max(...samples.map(sample => Math.abs(sample - 128))) / 64);
-      this.seconds = (Date.now() - startedAt) / 1000;
-      if (this.seconds >= MAX_SECONDS) this.stop();
-    }, 80);
-
     recorder.onstart = () => {
       startedAt = Date.now();
       this.seconds = 0;
@@ -84,7 +75,7 @@ export class VoiceRecorder {
     recorder.onstop = () => {
       const milliseconds = Date.now() - startedAt;
       clearInterval(timer);
-      void context.close();
+      meter?.close();
       release();
       this.#recorder = undefined;
       this.state = 'idle';
@@ -93,5 +84,30 @@ export class VoiceRecorder {
       if (word) this.onRecorded(word);
     };
     recorder.start(1000);
+    const timer = setInterval(() => {
+      this.level = meter?.level() ?? 0;
+      this.seconds = (Date.now() - startedAt) / 1000;
+      if (this.seconds >= MAX_SECONDS) this.stop();
+    }, 80);
+  }
+}
+
+/** Only for the eye: without it, recording works all the same */
+function levelMeter(stream: MediaStream) {
+  try {
+    const context = new AudioContext();
+    const analyser = context.createAnalyser();
+    context.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    return {
+      level() {
+        analyser.getByteTimeDomainData(samples);
+        return Math.min(1, Math.max(...samples.map(sample => Math.abs(sample - 128))) / 64);
+      },
+      close: () => void context.close(),
+    };
+  } catch (error) {
+    logError(error);
+    return undefined;
   }
 }
