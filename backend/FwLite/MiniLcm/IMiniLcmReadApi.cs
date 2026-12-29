@@ -120,6 +120,7 @@ public partial interface IMiniLcmReadApi
 
 /// <param name="Letter">
 /// As one of its words has it, so in either case. Can be several characters ("ng").
+/// Of Ethiopic the consonant, and of Chinese the sound or strokes if the list is sorted by them ("B", "3劃").
 /// Empty for the words that come before the first letter: no headword, digits, punctuation.
 /// </param>
 /// <param name="Index">Where its first word is in the list.</param>

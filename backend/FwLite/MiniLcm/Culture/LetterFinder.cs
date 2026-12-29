@@ -10,6 +10,8 @@ namespace MiniLcm.Culture;
 /// <remarks>
 /// A letter is the shortest beginning of a word whose section holds that word. The section of "a" is everything whose
 /// primary weights start with those of "a": "a", "Ábel" and "azure", but not "å" in Swedish.
+/// Two scripts would have too many of these. Ethiopic syllables go by their consonant, and Chinese characters by the
+/// groups of the sort order: the first letter of the sound, or the number of strokes.
 /// </remarks>
 public static class LetterFinder
 {
@@ -28,15 +30,23 @@ public static class LetterFinder
         // Descending, a section is walked from its last word to its first, so it starts where the next one ended.
         var count = headwords.Count;
         var sections = new List<(string Letter, int Start)>();
+        var chineseGroups = ChineseGroups.Of(comparer);
         string? current = null;
         for (var i = 0; i < count; i++)
         {
             var word = headwords[ascending ? i : count - 1 - i];
             var letter = string.IsNullOrEmpty(word) || (current is not null && IsInSection(word, current, comparer))
                 ? null
-                : LetterOf(word, comparer);
+                : chineseGroups?.Find(word) ?? LetterOf(word, comparer);
             // Words without a letter come before the first one. Any others belong to the letter around them.
             if (letter is null && i > 0) continue;
+            if (letter is not null && EthiopicConsonant(letter) is { } consonant)
+            {
+                if (consonant == current) continue;
+                // A project can sort some forms of a consonant elsewhere. Those keep their own letter.
+                if (sections.All(s => s.Letter != consonant)) letter = consonant;
+            }
+            if (letter is not null && letter == current) continue;
             current = letter;
             sections.Add((letter ?? "", i));
         }
@@ -67,6 +77,10 @@ public static class LetterFinder
         return letter is not null && IsInSection(word, letter, comparer) ? letter.Normalize(NormalizationForm.FormC) : null;
     }
 
+    /// <summary>The first of the forms a consonant has with each vowel. Unicode has them in rows of eight.</summary>
+    private static string? EthiopicConsonant(string letter) =>
+        letter is [>= '\u1200' and <= '\u1357'] ? ((char)(letter[0] & ~7)).ToString() : null;
+
     /// <summary>Not for modifier letters, such as the stress mark in "ˈaba", which may or may not be letters of the alphabet.</summary>
     private static bool IsLetter(string word, int index)
     {
@@ -86,7 +100,10 @@ public static class LetterFinder
         var length = 0;
         while (length < word.Length && length < MaxLetterLength)
         {
+            var start = length;
             length += Rune.GetRuneAt(word, length).Utf16SequenceLength;
+            // Thai and Lao write some vowels before the consonant that the word sorts by
+            if (start > 0 && IsLetter(word, start) && IsInSection(word, word[start..length], comparer)) return word[start..length];
             if (IsInSection(word, word[..length], comparer)) return word[..length];
         }
         return null;
@@ -97,5 +114,47 @@ public static class LetterFinder
         if (comparer.Compare(word, letter + Highest) >= 0) return false;
         // "a" sorts before "á" but belongs to its section: with something after both, only the primary weights count
         return comparer.Compare(word, letter) >= 0 || comparer.Compare(word + Highest, letter + Lowest) > 0;
+    }
+
+    /// <summary>
+    /// ICU's Chinese sort orders have marks for an index, each right before the first character of its group.
+    /// https://www.unicode.org/reports/tr35/tr35-collation.html#Collation_Indexes
+    /// </summary>
+    private sealed class ChineseGroups(IComparer<string?> comparer, (string Mark, string Letter)[] groups)
+    {
+        private const char MarkPrefix = '\uFDD0';
+        // These follow the characters in every one of the orders, and marks an order doesn't have follow everything.
+        private static readonly string[] After = ["a", "ㄅ"];
+
+        private static readonly (string Mark, string Letter)[][] AllGroups =
+        [
+            [..Enumerable.Range('A', 26).Select(c => ($"{MarkPrefix}{(char)c}", $"{(char)c}"))],
+            [..Enumerable.Range(1, 64).Select(strokes => ($"{MarkPrefix}{(char)(0x2800 + strokes)}", $"{strokes}劃"))],
+            [..Enumerable.Range('ㄅ', 'ㄩ' - 'ㄅ' + 1).Select(c => ($"{MarkPrefix}{(char)c}", $"{(char)c}"))],
+        ];
+
+        public static ChineseGroups? Of(IComparer<string?> comparer)
+        {
+            var groups = AllGroups.FirstOrDefault(all => comparer.Compare(all[0].Mark, "一") < 0);
+            if (groups is null || IsAfter("一", comparer)) return null;
+            return new ChineseGroups(comparer,
+                [..groups.Where(g => !IsAfter(g.Mark, comparer)).OrderBy(g => g.Mark, comparer)]);
+        }
+
+        private static bool IsAfter(string text, IComparer<string?> comparer) =>
+            After.Any(after => comparer.Compare(text, after) >= 0);
+
+        public string? Find(string word)
+        {
+            if (IsAfter(word, comparer)) return null;
+            var (from, to) = (0, groups.Length);
+            while (from < to)
+            {
+                var middle = (from + to) / 2;
+                if (comparer.Compare(groups[middle].Mark, word) <= 0) from = middle + 1;
+                else to = middle;
+            }
+            return from == 0 ? null : groups[from - 1].Letter;
+        }
     }
 }

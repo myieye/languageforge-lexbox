@@ -97,11 +97,16 @@ export class SelectedEntryFollower {
   }
 
   listenForUserScrollInput(elem: HTMLElement): () => void {
-    const onInput = () => this.#userInputCount++;
+    const onInput = () => this.onUserScroll();
     for (const event of USER_SCROLL_INPUT_EVENTS) elem.addEventListener(event, onInput, {passive: true});
     return () => {
       for (const event of USER_SCROLL_INPUT_EVENTS) elem.removeEventListener(event, onInput);
     };
+  }
+
+  /** Call when the user goes somewhere in the list by other means than input on it, such as picking a letter. */
+  onUserScroll(): void {
+    this.#userInputCount++;
   }
 
   /** Returns false when there was nothing to scroll to. */
