@@ -145,7 +145,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     /// <summary>
     /// The merges of others into these entries, and the undos of those. Leaves out those whose edits of the entry did nothing, together with their merge
-    /// or because of another one, or that were replaced in the same commit
+    /// or because of another one, or that were replaced in the same commit. When somebody had merged the two before, only the edits: an undo is of the first merge
     /// </summary>
     public async Task<ChangeEntity<IChange>[]> GetAppliedMergesInto(IReadOnlyCollection<Guid> entryIds)
     {
@@ -154,8 +154,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         foreach (var change in await repo.GetMergesInto(entryIds.ToHashSet()))
         {
             await using var model = await dataModel.OpenAtCommit(change.CommitId);
-            // An undo without edits can still have undone it
-            if (change.Change is UndoMergeChange<Entry> undo && await model.Get<Entry>(undo.EntityId) is not { DeletedAt: null }) continue;
+            // An undo without edits can still have undone it, and one with edits can come after another one
+            if (change.Change is UndoMergeChange<Entry> undo && !await HasUndone(undo)) continue;
             var edits = MiniLcmRepository.EditsOf(change.Change).Where(e => e.EntityId == change.EntityId).OfType<JsonPatchChange<Entry>>().ToArray();
             if (edits.Length > 0)
             {
@@ -164,7 +164,16 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
                 foreach (var edit in edits) edit.PatchDocument.ApplyTo(edited);
                 if (EntrySync.EntryDiffToUpdate(then, edited) is not null) continue;
             }
-            applied.Add(change);
+            var isRepeated = change.Change is MergeChange<Entry> merge && await model.Get<Entry>(merge.EntityId) is { Merged.CommitId: var first } && first != change.CommitId;
+            if (isRepeated) applied.AddRange(edits.Select(e => new ChangeEntity<IChange> { CommitId = change.CommitId, Index = change.Index, EntityId = change.EntityId, Change = e }));
+            else applied.Add(change);
+
+            async Task<bool> HasUndone(UndoMergeChange<Entry> undo)
+            {
+                if (await model.Get<Entry>(undo.EntityId) is not { DeletedAt: null }) return false;
+                await using var before = await dataModel.OpenBeforeCommit(change.CommitId);
+                return before is not null && await before.Get<Entry>(undo.EntityId) is { Merged: { } merged } && merged.IntoId == undo.IntoId;
+            }
         }
         return [.. applied];
     }

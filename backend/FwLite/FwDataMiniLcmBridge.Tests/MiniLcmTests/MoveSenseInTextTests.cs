@@ -172,7 +172,8 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         var (oldEntry, form) = (sense.Entry, sense.Entry.LexemeFormOA);
         var wordInText = AnalyseWordAs(sense);
         Edit(() => Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(targetId).SensesOS[0].SensesOS.Insert(0, sense));
-        wordInText.MorphRA.Should().BeSameAs(form);
+        // after the move, because later versions of liblcm give the word a form of the new entry
+        Edit(() => wordInText.MorphRA = form);
 
         await Api.MoveSense(oldEntry.Guid, sense.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
 

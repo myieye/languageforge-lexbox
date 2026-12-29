@@ -137,13 +137,16 @@ public class MergeEntriesTests : MergeEntriesTestsBase
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Undo_BringsEverythingBack(bool combined)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Undo_BringsEverythingBack(bool combined, bool targetIsUnspecified)
     {
         var (main, variant, complexForm, other) = (await CreateEntry("main"), await CreateEntry("variant"), await CreateEntry("complex form"), await CreateEntry("other"));
         List<VariantType> types = [];
         foreach (var name in new[] { "source", "target" }) types.Add(await Api.CreateVariantType(new() { Id = Guid.NewGuid(), Name = new() { { "en", name } } }));
+        // It goes when the merge joins it with a real type
+        if (targetIsUnspecified) types[1] = (await Api.GetVariantType(VariantTypeRef.UnspecifiedId))!;
         foreach (var (entry, type) in new[] { (Source, types[0]), (Target, types[1]) })
         {
             var publication = await Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { { "en", "publication" } } });

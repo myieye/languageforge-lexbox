@@ -35,6 +35,9 @@ public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? e
     [JsonConverter(typeof(EditsJsonConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IChange[]? Edits { get; } = Merges.Readable(edits);
 
+    /// <summary>Only set on emitted changes</summary>
+    private bool _isSecondTry;
+
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {
         if (entity is not { DeletedAt: not null, Merged: { } merged }) return;
@@ -43,7 +46,17 @@ public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? e
         if (entity is Sense sense)
         {
             var entryId = await context.FollowMerges(sense.EntryId);
-            if (await context.IsObjectDeleted(entryId)) return;
+            if (await context.IsObjectDeleted(entryId))
+            {
+                // Nobody asked for an emitted undo. When the entry is on its way back too, it is there the next time.
+                // Otherwise this one stays away with it, but what was merged into it before may have an entry to go back to
+                if (IntoId is not null) return;
+                if (!_isSecondTry) context.Emit(new UndoMergeChange<Sense>(EntityId) { _isSecondTry = true });
+                else await context.UndoMergesInto(sense, []);
+                return;
+            }
+            // So that it also goes home when that entry comes back
+            await context.FollowMerges(sense.EntryId, new MovedByMerge(EntityId, sense.Order));
             sense.EntryId = entryId;
             // As they are in the other one, also if that is deleted. MergeReactions then takes them from there
             var pictures = (await context.GetCurrent<Sense>(wentTo))?.Pictures ?? [];

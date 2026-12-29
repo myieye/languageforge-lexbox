@@ -509,6 +509,76 @@ public class VersionRestoreTests : IAsyncLifetime
         x.Translations[0].Text["fr"].GetPlainText().Should().Be("newer");
     }
 
+    /// <summary>Somebody corrects texts, and later a merge adds those of another word and meaning. The undo takes back the correction, not what came from the others</summary>
+    [Theory]
+    [InlineData("first", "corrected", "first; of the other")]
+    [InlineData(null, "corrected", "of the other")]
+    [InlineData("first", null, "first; of the other")]
+    public async Task Undo_AfterAMerge_KeepsTheTextsOfTheMergedOnes(string? before, string? after, string expected)
+    {
+        var (target, source) = (await Create(before), await Create("of the other"));
+        await Edit(target.Id, e => SetTexts(e, after));
+        var (ofEntry, ofSense) = ((await Commits(target.Id))[^1], (await Commits(target.Senses[0].Id))[^1]);
+        target = await Get(target.Id);
+        var result = target.Copy();
+        SetTexts(result, after is null ? "of the other" : $"{after}; of the other");
+        await Api.MergeEntries(source, target, result, new Dictionary<Guid, Guid> { [source.Senses[0].Id] = target.Senses[0].Id });
+
+        await Undo(ofEntry, target.Id);
+        await Undo(ofSense, target.Senses[0].Id);
+
+        var undone = await Get(target.Id);
+        Texts(undone).Should().Equal(Enumerable.Repeat(expected, 4));
+
+        async Task<Entry> Create(string? text)
+        {
+            var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "word" }, Senses = [new Sense { Id = Guid.NewGuid() }] };
+            SetTexts(entry, text);
+            return await Api.CreateEntry(entry);
+        }
+
+        static void SetTexts(Entry entry, string? text)
+        {
+            var sense = entry.Senses[0];
+            (entry.Note, entry.LiteralMeaning, sense.Definition) = text is null ? ([], [], []) : (Rich(text), Rich(text), Rich(text));
+            if (text is null) sense.Gloss.Values.Remove("en");
+            else sense.Gloss["en"] = text;
+        }
+
+        static string?[] Texts(Entry entry) =>
+            [entry.Note["en"].GetPlainText(), entry.LiteralMeaning["en"].GetPlainText(), entry.Senses[0].Definition["en"].GetPlainText(), entry.Senses[0].Gloss["en"]];
+    }
+
+    /// <summary>Somebody adds the text of the merged word only after the merge, and takes that back</summary>
+    [Fact]
+    public async Task Undo_AfterAMerge_TakesATextBackThatWasAddedSince()
+    {
+        var target = await Api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "word" }, Note = Rich("first") });
+        var source = await Api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "other" }, Note = Rich("of the other") });
+        await Api.MergeEntries(source, target, target.Copy());
+        await Edit(target.Id, e => e.Note = Rich("first; of the other"));
+
+        await Undo((await Commits(target.Id))[^1], target.Id);
+
+        (await Get(target.Id)).Note["en"].GetPlainText().Should().Be("first");
+    }
+
+    /// <summary>The user left the text of the other word out of the merge</summary>
+    [Fact]
+    public async Task Undo_AfterAMerge_BringsNoTextOfTheMergedWordBack()
+    {
+        var target = await Api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "word" }, Note = Rich("first") });
+        var source = await Api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "other" }, Note = Rich("of the other") });
+        await Edit(target.Id, e => e.Note = Rich("corrected"));
+        var commit = (await Commits(target.Id))[^1];
+        target = await Get(target.Id);
+        await Api.MergeEntries(source, target, target.Copy());
+
+        await Undo(commit, target.Id);
+
+        (await Get(target.Id)).Note["en"].GetPlainText().Should().Be("first");
+    }
+
     [Fact]
     public async Task Undo_DeletesNoPictureOrTranslation()
     {
@@ -690,9 +760,9 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("undo")]
-    [InlineData("restore")]
-    public async Task AfterAMerge_WhatItJoinedIsShownAsGoingAway_AndUndoingTheMergeBringsItBack(string way)
+    [InlineData("undo", "note of the source")]
+    [InlineData("restore", null)]
+    public async Task AfterAMerge_OnlyAnUndoKeepsWhatItJoined_AndUndoingTheMergeBringsItBack(string way, string? note)
     {
         var target = await CreateFullEntry("old");
         await Edit(target.Id, e => { e.Note = new(); e.Senses[0].Gloss = new() { ["en"] = "first" }; });
@@ -708,14 +778,16 @@ public class VersionRestoreTests : IAsyncLifetime
         var shown = way == "undo" ? await Undo(commits[^1], target.Id) : await Restore(commits[^2], target.Id);
 
         ((Entry)shown.Current).Note["en"].GetPlainText().Should().Be("note of the target; note of the source");
-        ((Entry)shown.Restored).Note.Should().BeEmpty();
+        Note((Entry)shown.Restored).Should().Be(note);
         var restored = await Get(target.Id);
-        restored.Note.Should().BeEmpty();
+        Note(restored).Should().Be(note);
         restored.Senses.Select(s => s.Id).Should().Equal(target.Senses[0].Id, source.Senses[0].Id);
 
         await Api.UndoMergeEntries(source.Id);
         (await Get(source.Id)).Should().BeEquivalentTo(source);
         (await Get(target.Id)).Senses.Should().ContainSingle();
+
+        static string? Note(Entry entry) => entry.Note.TryGetValue("en", out var text) ? text.GetPlainText() : null;
     }
 
     [Fact]
