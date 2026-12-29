@@ -44,7 +44,7 @@
       {#if into}
         {pt($t`This entry was merged into ${labels.word(into)}.`, $t`This word was merged into ${labels.word(into)}.`, view)}
       {:else}
-        {pt($t`This entry was merged into another one, which was deleted since.`, $t`This word was merged into another one, which was deleted since.`, view)}
+        {pt($t`This entry was merged into another entry. That one was deleted later.`, $t`This word was merged into another word. That one was deleted later.`, view)}
       {/if}
     </p>
     {#if unsaved}
@@ -54,10 +54,10 @@
     {/if}
     <div class="flex flex-wrap gap-2">
       {#if into}
-        <Button size="sm" onclick={() => navigate(`${$base.uri}/browse?${entryBrowseParams(into.id)}`)}>{$t`Go to ${labels.word(into)}`}</Button>
+        <Button size="sm" class="max-md:min-h-11" onclick={() => navigate(`${$base.uri}/browse?${entryBrowseParams(into.id)}`)}>{$t`Go to ${labels.word(into)}`}</Button>
       {/if}
       {#if features.undoMergeEntries}
-        <Button size="sm" variant="secondary" onclick={undo} loading={undoing}>{$t`Undo merge`}</Button>
+        <Button size="sm" class="max-md:min-h-11" variant="secondary" onclick={undo} loading={undoing}>{$t`Undo merge`}</Button>
       {/if}
     </div>
   </Alert.Description>

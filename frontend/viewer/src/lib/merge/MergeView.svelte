@@ -150,9 +150,9 @@
       if (!hasLeft) leave(target.id);
       const message = $t`Merged ${names.source} into ${names.target}`;
       if (await api.getEntry(source.id)) {
-        AppNotification.display($t`${names.source} is still there, because one of the two was changed in the meantime. You can merge again.`, 'warning');
+        AppNotification.display($t`${names.source} is still there, because somebody else just changed one of the two words. You can merge them again.`, 'warning');
       } else if (features.undoMergeEntries) {
-        mergeUndo.offer(message, source.id, () => toDuplicates ? navigate(`${$base.uri}/duplicates`, {replace: true}) : goTo(source.id));
+        mergeUndo.offer(message, source.id, names.source, () => toDuplicates ? navigate(`${$base.uri}/duplicates`, {replace: true}) : goTo(source.id));
       } else {
         AppNotification.display(message, {type: 'success', timeout: 'long'});
       }
@@ -177,7 +177,7 @@
           <Alert.Description class="gap-2 text-foreground">
             {#if missing.into}
               {@const into = missing.into}
-              <p class="wrap-anywhere">{pt($t`One of these entries was merged into ${labels.word(into)} in the meantime.`, $t`One of these words was merged into ${labels.word(into)} in the meantime.`, view)}</p>
+              <p class="wrap-anywhere">{pt($t`One of these entries is part of ${labels.word(into)} now.`, $t`One of these words is part of ${labels.word(into)} now.`, view)}</p>
               <Button size="sm" onclick={() => goTo(into.id)}>{$t`Go to ${labels.word(into)}`}</Button>
             {:else}
               <p>{pt($t`One of the entries no longer exists, so there is nothing to merge.`, $t`One of the words no longer exists, so there is nothing to merge.`, view)}</p>
@@ -210,7 +210,7 @@
             <p>{$t`Can't be merged`}</p>
           {:else if lost}
             <Button variant="link" class="h-auto min-h-11 px-0 text-start whitespace-normal underline" onclick={showLost}>
-              {$plural(lost, {one: "# thing won't be kept", other: "# things won't be kept"})}
+              {$plural(lost, {one: '# thing will be lost', other: '# things will be lost'})}
             </Button>
           {:else}
             <p>{$t`Everything is kept`}</p>

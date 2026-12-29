@@ -27,9 +27,9 @@
     <Icon icon="i-mdi-information-outline" />
     <Alert.Description class="text-foreground">
       {#if isMerge(change)}
-        {$t`These two weren't merged, because somebody else had merged, linked or deleted one of them in the meantime. If both are still there, you can merge them again.`}
+        {$t`These two were not merged. Somebody else merged, linked or deleted one of them first. If both are still there, you can merge them again.`}
       {:else}
-        {$t`This merge wasn't undone, because somebody else had merged or deleted one of the two in the meantime.`}
+        {$t`This merge was not undone. Somebody else merged or deleted one of the two first.`}
       {/if}
     </Alert.Description>
   </Alert.Root>
@@ -39,8 +39,8 @@
   <div class="mt-4 border-t pt-4" data-testid="change-other">
     {#if isDelete(change)}
       <p class="mb-2 text-sm text-muted-foreground">
-        {pt($t`This entry had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this entry is back.`,
-            $t`This word had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this word is back.`, viewService.currentView)}
+        {pt($t`This entry was part of the deleted one. The person who deleted that one did not know about the merge, so this entry is back.`,
+            $t`This word was part of the deleted one. The person who deleted that one did not know about the merge, so this word is back.`, viewService.currentView)}
       </p>
     {/if}
     <ActivityItemChangePreview context={other} {hideEntryActions} />

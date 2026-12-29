@@ -1,14 +1,16 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {ProjectContext} from '$project/project-context.svelte';
+import type {IEntriesChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IEntriesChangedEvent';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {flushSync} from 'svelte';
 import {MergeUndo} from './merge-undo.svelte';
 
 const dismiss = vi.fn();
+const display = vi.fn();
 let pressUndo: () => void;
 vi.mock('$lib/notifications/notifications', () => ({
   // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of the class
-  AppNotification: {displayAction: (_message: string, action: {callback: () => void}) => {
+  AppNotification: {display: (message: string) => { display(message); }, displayAction: (_message: string, action: {callback: () => void}) => {
     pressUndo = action.callback;
     return dismiss;
   }},
@@ -16,10 +18,17 @@ vi.mock('$lib/notifications/notifications', () => ({
 
 describe('MergeUndo', () => {
   const undoMergeEntries = vi.fn(() => new Promise(resolve => setTimeout(resolve)));
+  const getEntry = vi.fn(() => Promise.resolve<object | undefined>(undefined));
+  const listeners = new Set<(event: {changedEntryIds: string[]}) => void>();
+  const notifyChanged = (...changedEntryIds: string[]) => listeners.forEach(listener => listener({changedEntryIds}));
+  const onProjectEntriesChanged = (_: string, listener: (event: IEntriesChangedEvent) => void) => {
+    listeners.add(listener as never);
+    return () => listeners.delete(listener as never);
+  };
   function create() {
     let mergeUndo!: MergeUndo;
     const closeProject = $effect.root(() => {
-      mergeUndo = new MergeUndo({api: {undoMergeEntries}} as unknown as ProjectContext, new SaveHandler());
+      mergeUndo = new MergeUndo({api: {undoMergeEntries, getEntry}, projectCode: 'test'} as unknown as ProjectContext, new SaveHandler(), {onProjectEntriesChanged});
     });
     flushSync();
     return {mergeUndo, closeProject};
@@ -29,7 +38,7 @@ describe('MergeUndo', () => {
   it('undoes once when it is pressed twice, and then calls back', async () => {
     const {mergeUndo} = create();
     const onundone = vi.fn();
-    mergeUndo.offer('Merged', 'source', onundone);
+    mergeUndo.offer('Merged', 'source', 'numba', onundone);
     pressUndo();
     pressUndo();
     await vi.waitFor(() => expect(onundone).toHaveBeenCalled());
@@ -38,12 +47,41 @@ describe('MergeUndo', () => {
 
   it('takes the offer away when the merge is undone elsewhere, or the project is closed', async () => {
     const {mergeUndo, closeProject} = create();
-    mergeUndo.offer('Merged', 'source', () => {});
+    mergeUndo.offer('Merged', 'source', 'numba', () => {});
     await mergeUndo.undo('source');
     expect(dismiss).toHaveBeenCalledTimes(1);
-    mergeUndo.offer('Merged', 'other', () => {});
+    mergeUndo.offer('Merged', 'other', 'numba', () => {});
     closeProject();
     expect(dismiss).toHaveBeenCalledTimes(2);
+    expect(listeners.size).toBe(0);
+  });
+
+  it('says so instead when somebody else brings the word back', async () => {
+    const {mergeUndo} = create();
+    mergeUndo.offer('Merged', 'source', 'numba', () => {});
+    notifyChanged('other');
+    notifyChanged('source'); // an edit from before the merge, which arrives late
+    await vi.waitFor(() => expect(getEntry).toHaveBeenCalledExactlyOnceWith('source'));
+    expect(dismiss).not.toHaveBeenCalled();
+
+    getEntry.mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    notifyChanged('source');
+    notifyChanged('source');
+    await vi.waitFor(() => expect(display).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('numba is there again')));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing about it when the user undid the merge', async () => {
+    const {mergeUndo} = create();
+    mergeUndo.offer('Merged', 'source', 'numba', () => {});
+    getEntry.mockResolvedValue({});
+    const undo = mergeUndo.undo('source');
+    notifyChanged('source');
+    await undo;
+    notifyChanged('source');
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(display).not.toHaveBeenCalled();
+    getEntry.mockResolvedValue(undefined);
   });
 });
 

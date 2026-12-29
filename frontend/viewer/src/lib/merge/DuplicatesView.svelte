@@ -92,8 +92,8 @@
       note: pt($t`Entries with the same headword are often different words.`, $t`Words that are spelled the same are often different words.`, view),
     },
     'spelling': {
-      likely: pt($t`Differs only in case or accents, with the same gloss`, $t`Differs only in case or accents, with the same meaning`, view),
-      other: $t`Differs only in case or accents`,
+      likely: pt($t`Only capital letters or accents differ, with the same gloss`, $t`Only capital letters or accents differ, with the same meaning`, view),
+      other: $t`Only capital letters or accents differ`,
       note: $t`In some languages, an accent or tone mark makes a different word.`,
     },
     'similar': {likely: pt($t`Similar headword and the same gloss`, $t`Similar word with the same meaning`, view), other: ''},
@@ -162,7 +162,7 @@
 
   function statusText(status: DuplicateStatus): string {
     if (status === 'different') return $t`Marked as not duplicates`;
-    if (status === 'later') return $t`Put aside for later`;
+    if (status === 'later') return $t`Moved to "Later"`;
     return $t`Back in "To check"`;
   }
 </script>

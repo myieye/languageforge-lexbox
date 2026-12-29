@@ -1,6 +1,6 @@
 import type {IEntry, IMiniLcmJsInvokable} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
-import {useProjectEventBus} from '$lib/services/event-bus';
+import {type EventBus, useEventBus, useProjectEventBus} from '$lib/services/event-bus';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import {resource, type Getter} from 'runed';
@@ -10,7 +10,8 @@ const symbol = Symbol.for('fw-lite-merge-undo');
 export function useMergeUndo(): MergeUndo {
   const projectContext = useProjectContext();
   const saveHandler = useSaveHandler();
-  return projectContext.getOrAdd(symbol, () => new MergeUndo(projectContext, saveHandler));
+  const eventBus = useEventBus();
+  return projectContext.getOrAdd(symbol, () => new MergeUndo(projectContext, saveHandler, eventBus));
 }
 
 export class MergeUndo {
@@ -19,7 +20,8 @@ export class MergeUndo {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
   #offers = new Map<string, () => void>();
 
-  constructor(private projectContext: ProjectContext, private saveHandler: ReturnType<typeof useSaveHandler>) {
+  constructor(private projectContext: ProjectContext, private saveHandler: ReturnType<typeof useSaveHandler>,
+    private eventBus: Pick<EventBus, 'onProjectEntriesChanged'>) {
     // An offer stays for days, and undoing needs its project
     $effect(() => () => this.#offers.forEach(dismiss => dismiss()));
   }
@@ -35,15 +37,31 @@ export class MergeUndo {
     return undo;
   }
 
-  offer(message: string, mergedId: string, onundone: () => void): void {
+  /** @param name the merged word */
+  offer(message: string, mergedId: string, name: string, onundone: () => void): void {
     this.#dismiss(mergedId);
-    this.#offers.set(mergedId, AppNotification.displayAction(message, {
+    const dismiss = AppNotification.displayAction(message, {
       label: gt`Undo`,
       callback: () => {
         void this.undo(mergedId).then(onundone);
         return {dismiss: true};
       },
-    }, {type: 'success', description: gt`You can also undo it later in the history of the word that stayed.`}));
+    }, {type: 'success', description: gt`You can also undo it later in the history of the word that stayed.`});
+    const unsubscribe = this.eventBus.onProjectEntriesChanged(this.projectContext.projectCode, ({changedEntryIds}) => {
+      if (changedEntryIds.includes(mergedId)) void this.#checkStillMerged(mergedId, name);
+    });
+    this.#offers.set(mergedId, () => {
+      unsubscribe();
+      dismiss();
+    });
+  }
+
+  /** What arrives in a sync can turn a merge into nothing, or somebody else undoes it. The message would then say what isn't true any more */
+  async #checkStillMerged(mergedId: string, name: string): Promise<void> {
+    const isBack = !!await this.projectContext.api.getEntry(mergedId);
+    if (!isBack || this.#running.has(mergedId) || !this.#offers.has(mergedId)) return;
+    this.#dismiss(mergedId);
+    AppNotification.display(gt`${name} is there again, because somebody else changed one of the two words or undid the merge.`, 'warning');
   }
 
   #dismiss(mergedId: string): void {

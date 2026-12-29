@@ -109,9 +109,9 @@ test('a merge that did nothing says so, in the list and beside the change', asyn
     $type: 'Merge:Entry', entityId: 'goes', info: {...mergeInfo, hadNoEffect: true},
     context: {previousSnapshot: entry('goes', 'numba'), snapshot: entry('goes', 'numba'), hadNoEffect: true},
   }]});
-  await openRow(page, /Merged numba into nyumba\s*\(had no effect\)/);
+  await openRow(page, /Not merged: numba into nyumba/);
 
-  await expect(page.getByTestId('change-had-no-effect')).toContainText("These two weren't merged, because somebody else");
+  await expect(page.getByTestId('change-had-no-effect')).toContainText('These two were not merged. Somebody else');
   await expect(page.getByText('Merged', {exact: true})).toBeHidden();
   await expect(page.getByRole('button', {name: 'Undo merge'})).toBeHidden();
 });
@@ -129,7 +129,7 @@ test('a delete shows the word that it brought back', async ({page}) => {
   await openRow(page, /Deleted word\s*nyumba\s*\(with what was merged into it\)/);
 
   const other = page.getByTestId('change-other');
-  await expect(other).toContainText("Whoever deleted that one hadn't received the merge yet, so this word is back.");
+  await expect(other).toContainText('The person who deleted that one did not know about the merge, so this word is back.');
   await expect(other).toContainText('numba');
   await expect(other.getByText('Restored', {exact: true})).toBeVisible();
 });

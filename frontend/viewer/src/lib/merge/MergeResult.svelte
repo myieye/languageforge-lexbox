@@ -74,7 +74,7 @@
   function combine(a: ISense, b: ISense) {
     merge.combinePair(a.id, b.id);
     const top = senses.find(({id}) => id === merge.groupOf(a.id)[0]);
-    if (top) announce($t`Combined into ${nameOf(top)}`);
+    if (top) announce($t`Joined: ${nameOf(top)}`);
     void focusMeaning(a.id);
   }
   function separate(id: string) {
@@ -84,7 +84,7 @@
   }
   function swap() {
     merge.swap();
-    announce($t`${labels.word(merge.source)} will be merged into ${labels.word(merge.target)}.`);
+    announce($t`${labels.word(merge.target)} stays. ${labels.word(merge.source)} becomes part of it.`);
   }
 
   const alsoKept = $derived([
@@ -99,13 +99,13 @@
 <div class="mx-auto flex max-w-3xl flex-col gap-6">
   <section class="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label={$t`Direction`}>
     <p class="min-w-0 grow basis-60 wrap-anywhere">
-      {$t`${sourceName} will be merged into ${targetName}.`}
+      {$t`${targetName} stays. ${sourceName} becomes part of it.`}
     </p>
-    <Button variant="outline" size="sm" icon="i-mdi-swap-vertical" onclick={swap}>{$t`Swap`}</Button>
+    <Button variant="outline" size="sm" class="max-md:min-h-11" icon="i-mdi-swap-vertical" onclick={swap}>{pt($t`Keep the other entry`, $t`Keep the other word`, view)}</Button>
   </section>
 
   <section aria-labelledby="merge-result">
-    <h2 id="merge-result" class="mb-2 text-sm font-medium text-muted-foreground">{$t`What you get`}</h2>
+    <h2 id="merge-result" class="mb-2 text-sm font-medium text-muted-foreground">{$t`After the merge`}</h2>
     <div class="space-y-2 rounded bg-muted/80 p-4 wrap-anywhere dark:bg-muted/50" data-testid="merge-preview">
       <DictionaryEntry entry={plan.result} respectView={false} />
       {#each otherTexts as {field, wsId, text} (field + wsId)}
@@ -137,7 +137,7 @@
           <div class="flex items-start gap-2">
             <h3 tabindex="-1" class="min-w-0 grow rounded font-medium wrap-anywhere outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{nameOf(sense)}</h3>
             {#if group.length > 1}
-              <Badge variant="secondary">{$plural(group.length, {one: '# combined', other: '# combined'})}</Badge>
+              <Badge variant="secondary">{$plural(group.length, {one: '# joined', other: '# joined'})}</Badge>
             {:else}
               <Badge variant="outline" class="max-w-1/2 shrink text-start whitespace-normal wrap-anywhere">{$t`from ${origin(sense.id)}`}</Badge>
             {/if}
@@ -147,7 +147,7 @@
           {#each alike as other (other.id)}
             <div class="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-primary/10 px-3 py-2 text-sm">
               <span class="min-w-0 grow basis-52 wrap-anywhere">{$t`Looks like the same as ${nameOf(other)}.`}</span>
-              <Button size="sm" onclick={() => combine(sense, other)}>{$t`Combine`}</Button>
+              <Button size="sm" class="max-md:min-h-11" onclick={() => combine(sense, other)}>{$t`Join them`}</Button>
             </div>
           {/each}
 
@@ -167,7 +167,7 @@
                     {glossOf(id)}
                     <span class="text-muted-foreground">{$t`from ${origin(id)}`}</span>
                   </span>
-                  <Button variant="ghost" size="sm" onclick={() => separate(id)}
+                  <Button variant="ghost" size="sm" class="max-md:min-h-11" onclick={() => separate(id)}
                     aria-label={$t`Separate ${glossOf(id)}`}>{$t`Separate`}</Button>
                 </li>
               {/each}
@@ -178,7 +178,7 @@
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
                 {#snippet child({props})}
-                  <Button variant="ghost" size="sm" class="mt-2 -ms-2 text-muted-foreground" icon="i-mdi-link-plus" {...props}>{$t`Same as...`}</Button>
+                  <Button variant="ghost" size="sm" class="mt-2 -ms-2 max-md:min-h-11 text-muted-foreground" icon="i-mdi-link-plus" {...props}>{pt($t`Same sense as...`, $t`Same meaning as...`, view)}</Button>
                 {/snippet}
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="start" class="max-w-[min(24rem,90vw)]">
@@ -208,7 +208,7 @@
 
   {#if plan.dropped.length || plan.lostFormatting.length || plan.linksBetween}
     <section aria-labelledby="merge-lost">
-      <h2 id="merge-lost" tabindex="-1" class="mb-2 rounded text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{$t`Won't be kept`}</h2>
+      <h2 id="merge-lost" tabindex="-1" class="mb-2 rounded text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{$t`Will be lost`}</h2>
       <ul class="divide-y rounded-lg border text-sm" data-testid="merge-lost">
         {#each plan.dropped as conflict (conflict.key)}
           <li class="flex items-center gap-2 px-3 py-2">
@@ -216,7 +216,7 @@
               <span class="text-muted-foreground">{[labels.field(conflict), labels.writingSystem(conflict.wsId)].filter(Boolean).join(' · ')}</span>
               <span class="line-through decoration-destructive" lang={conflict.wsId} data-ws={conflict.wsId}>{labels.lost(conflict)}</span>
             </span>
-            <Button variant="ghost" size="sm" onclick={() => showChoice(conflict.key)} aria-label={$t`Change ${labels.field(conflict)}`}>{$t`Change`}</Button>
+            <Button variant="ghost" size="sm" class="max-md:min-h-11" onclick={() => showChoice(conflict.key)} aria-label={$t`Change ${labels.field(conflict)}`}>{$t`Change`}</Button>
           </li>
         {/each}
         {#each plan.lostFormatting as {key, field, wsId, text} (key)}

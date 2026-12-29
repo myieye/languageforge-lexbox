@@ -212,12 +212,13 @@
   {#if fact.entity === 'entry'}
     {#snippet source()}{#if entry}<span class="font-semibold text-foreground">{@render entryName(entry)}</span>{:else}{@render noHeadword()}{/if}{/snippet}
     {#snippet into()}{#if target}<span class="font-semibold text-foreground">{target.text}<HomographNumber homographNumber={target.homographNumber} /></span>{:else}{@render noHeadword()}{/if}{/snippet}
-    {#if fact.undo}<T msg="Undid the merge of # into #" cmt="Both # are words of the dictionary: the first one was part of the second, and is a word of its own again">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
+    {#if info?.hadNoEffect && fact.undo}<T msg="Merge not undone: # into #" cmt="Both # are words of the dictionary. Undoing their merge did nothing, because somebody else changed one of them first">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
+    {:else if info?.hadNoEffect}<T msg="Not merged: # into #" cmt="Both # are words of the dictionary. Their merge did nothing, because somebody else changed one of them first">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
+    {:else if fact.undo}<T msg="Undid the merge of # into #" cmt="Both # are words of the dictionary: the first one was part of the second, and is a word of its own again">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
     {:else}<T msg="Merged # into #" cmt="Both # are words of the dictionary: the first one is now part of the second">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>{/if}
   {:else}
-    {#if fact.undo}{$t`Undid the merge into`}{:else}{$t`Merged into`}{/if}{#if target}{@render labelChip(target.text)}{:else}&nbsp;–{/if}
+    {#if info?.hadNoEffect && fact.undo}{$t`Still merged into`}{:else if info?.hadNoEffect}{$t`Not merged into`}{:else if fact.undo}{$t`Undid the merge into`}{:else}{$t`Merged into`}{/if}{#if target}{@render labelChip(target.text)}{:else}&nbsp;–{/if}
   {/if}
-  {#if info?.hadNoEffect}<span class="ms-1 text-foreground/60">{$t`(had no effect)`}</span>{/if}
 {:else if fact.kind === 'reorder'}
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}
