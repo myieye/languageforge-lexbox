@@ -1,6 +1,7 @@
 <script lang="ts">
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
+  import UnwrittenWord from '$lib/components/dictionary/UnwrittenWord.svelte';
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
   import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
   import {isVariant, mainHeadwords} from '$lib/entry-editor/variant-links';
@@ -157,7 +158,7 @@
         {@const headword = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, sortWs)}
         <div class="flex justify-between items-end gap-2">
           <div class="min-w-0 text-base wrap-break-word">
-            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
           </div>
           {#if partOfSpeech}
             <Badge data-no-search-highlight>
@@ -176,7 +177,7 @@
             {#if fallbackWs}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
             {/if}
-            {#if best?.value}<span lang={best.ws.wsId} data-ws={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+            {#if best?.value}<span lang={best.ws.wsId} data-ws={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
           </span>
           <span class="flex shrink-0 items-center gap-1">
             <VariantBadge {entry} />

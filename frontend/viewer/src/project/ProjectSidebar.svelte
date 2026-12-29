@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type View = 'dashboard' | 'browse' | 'tasks' | 'duplicates' | 'activity' | 'plugins' | 'media-manager';
+  export type View = 'add-words' | 'dashboard' | 'browse' | 'tasks' | 'duplicates' | 'activity' | 'plugins' | 'media-manager';
 </script>
 
 <script lang="ts">
@@ -129,6 +129,9 @@
       <Sidebar.GroupLabel>{$t`Dictionary`}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
+          {#if features.write}
+            {@render ViewButton('add-words', 'i-mdi-microphone-plus', $t`Add words`)}
+          {/if}
           {@render ViewButton('dashboard', 'i-mdi-view-dashboard', $t`Dashboard`)}
           {@render ViewButton('browse', 'i-mdi-book-alphabet', $t`Browse`, formatNumber(stats.current?.totalEntryCount))}
           {#if !projectContext.featuresLoaded || features.write}

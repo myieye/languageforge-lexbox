@@ -29,6 +29,10 @@ msgstr "- ({0} perubahan)"
 msgid "…and {0} more changes"
 msgstr ""
 
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" ({1}) is already in the dictionary."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” added an entry"
 msgstr ""
@@ -39,6 +43,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” changed an entry"
+msgstr ""
+
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" is already in the dictionary."
 msgstr ""
 
 #: src/lib/plugins/PluginSandbox.svelte
@@ -643,6 +651,10 @@ msgstr ""
 msgid "Add {0}"
 msgstr ""
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Add a photo"
+msgstr ""
+
 #. Button in the field "Variants": opens a dialog to pick the entry or word that is a variant
 #. # is the headword of the open entry, which is the main one
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
@@ -652,6 +664,11 @@ msgstr ""
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
+msgstr ""
+
+#. After typing a word that is already in the dictionary
+#: src/project/add-words/TypedWord.svelte
+msgid "Add anyway"
 msgstr ""
 
 #. Button beside "Go to word", on a word that looks like the one being typed in the "New Word" dialog: adds what was typed to it, instead of creating a second word
@@ -848,6 +865,10 @@ msgstr "Tambahkan beberapa entri terlebih dahulu."
 msgid "Add some words first."
 msgstr "Tambahkan beberapa kata dulu."
 
+#: src/project/add-words/TypedWord.svelte
+msgid "Add this word"
+msgstr ""
+
 #. Subtitle of a placeholder row shown at the end of the entry list while searching (also in the no-results state)
 #. The search text is displayed above it as a headword; clicking opens the new-entry dialog pre-filled with that text
 #: src/project/browse/EntriesList.svelte
@@ -889,6 +910,12 @@ msgstr "Tambahkan Kata"
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Add word to publication"
+msgstr ""
+
+#. Page for adding many words by recording, photo or typing
+#: src/project/ProjectSidebar.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Add words"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
@@ -1034,6 +1061,10 @@ msgstr ""
 
 #: src/project/tasks/TaskList.svelte
 msgid "All tasks"
+msgstr ""
+
+#: src/project/add-words/TopicBar.svelte
+msgid "All topics"
 msgstr ""
 
 #: src/home/Server.svelte
@@ -1489,6 +1520,10 @@ msgstr ""
 msgid "Change semantic domain"
 msgstr ""
 
+#: src/project/add-words/TopicBar.svelte
+msgid "Change the topic"
+msgstr ""
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #. Message after "Undo this change", and mark on the new line in the history
 #: src/lib/history/HistoryView.svelte
@@ -1574,6 +1609,11 @@ msgstr "Memeriksa pembaruan..."
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Choose a folder"
+msgstr ""
+
+#: src/project/add-words/TopicBar.svelte
+#: src/project/add-words/TopicBar.svelte
+msgid "Choose a topic"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2056,6 +2096,11 @@ msgstr "Entri Saat Ini"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Current version"
+msgstr ""
+
+#. Screen readers only: the word that the next recording, photo or text belongs to
+#: src/project/add-words/WordCard.svelte
+msgid "Current word"
 msgstr ""
 
 #. Relevant view: Lite
@@ -3134,6 +3179,10 @@ msgstr ""
 msgid "FieldWorks Lite logo"
 msgstr ""
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "FieldWorks Lite may not use the microphone. Allow it in the settings of your device."
+msgstr ""
+
 #. Explanatory text in a popover on the sync panel. "FieldWorks Lite" and "FieldWorks Classic" are product names — do not translate.
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "FieldWorks Lite users will automatically receive changes that were made in FieldWorks Classic. FieldWorks Classic users will see changes that were made in FieldWorks Lite after they do Send/Receive."
@@ -3271,6 +3320,11 @@ msgstr "Filter"
 
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Filters are on."
+msgstr ""
+
+#: src/project/add-words/TopicBar.svelte
+#: src/project/add-words/TopicBar.svelte
+msgid "Find a topic"
 msgstr ""
 
 #. Relevant view: Classic
@@ -4143,6 +4197,7 @@ msgid "Marked as not duplicates"
 msgstr ""
 
 #. Read out by screen readers after the user pressed "Mark reviewed"
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/project/review/ReviewBar.svelte
 msgid "Marked as reviewed"
@@ -4172,6 +4227,7 @@ msgstr ""
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
+#: src/project/add-words/TypedWord.svelte
 msgid "Meaning"
 msgstr "Arti"
 
@@ -4583,6 +4639,11 @@ msgstr "Tonggak berikutnya: {0}.  Masih tersisa {1}."
 msgid "Next picture"
 msgstr "Gambar berikutnya"
 
+#. Button with an arrow. {0} = name of a semantic domain, like "Water"
+#: src/project/add-words/TopicBar.svelte
+msgid "Next topic: {0}"
+msgstr ""
+
 #: src/project/browse/EntryView.svelte
 msgid "Next word"
 msgstr ""
@@ -4768,6 +4829,11 @@ msgstr "Tidak ditemukan kata yang serupa"
 msgid "No similar words found. Search for the one to merge with."
 msgstr ""
 
+#. Button: words added next belong to no topic
+#: src/project/add-words/TopicBar.svelte
+msgid "No topic"
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
 msgstr "Tidak ada sistem penulisan bahasa daerah yang dikonfigurasi."
@@ -4846,6 +4912,10 @@ msgstr "Nanti saja"
 #. State of the open word: nobody has marked it as reviewed
 #: src/project/review/ReviewBar.svelte
 msgid "Not reviewed yet"
+msgstr ""
+
+#: src/project/add-words/WordCard.svelte
+msgid "Not saved"
 msgstr ""
 
 #: src/lib/entry-editor/UnsavedAlert.svelte
@@ -5296,6 +5366,7 @@ msgstr ""
 
 #. Button tooltip in the audio recording dialog: pause the recording
 #: src/lib/components/audio/audio-editor.svelte
+#: src/project/add-words/WordCard.svelte
 msgid "Pause"
 msgstr ""
 
@@ -5322,6 +5393,20 @@ msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Phone width"
+msgstr ""
+
+#: src/project/add-words/WordCard.svelte
+msgid "Photo of the word"
+msgstr ""
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Photo saved"
+msgstr ""
+
+#. Stands in the word list for a word that has a photo and no text or recording yet
+#: src/lib/components/dictionary/UnwrittenWord.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Photo without a word"
 msgstr ""
 
 #: src/project/tasks/tasks-service.ts
@@ -5389,6 +5474,7 @@ msgstr "Platform"
 
 #. Button tooltip in the audio recording dialog: play the recording
 #: src/lib/components/audio/audio-editor.svelte
+#: src/project/add-words/WordCard.svelte
 msgid "Play"
 msgstr ""
 
@@ -5626,6 +5712,11 @@ msgstr ""
 msgid "Publish Word in"
 msgstr "Menerbitkan Kata di"
 
+#. Button that undoes removing the word that was just added
+#: src/project/add-words/AddWordsView.svelte
+msgid "Put the word back"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Read this project's dictionary"
@@ -5714,6 +5805,10 @@ msgstr "Rekam bentuk leksem atau bentuk kutipan"
 msgid "Record a Translation of the Example sentence"
 msgstr ""
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Record a word"
+msgstr ""
+
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Word"
 msgstr "Rekam Sebuah Kata"
@@ -5731,6 +5826,12 @@ msgstr "Rekam Tampilkan sebagai"
 msgid "Record Word or Display as"
 msgstr "Rekam Kata atau Tampilkan sebagai"
 
+#. Stands in the word list for a word that has a recording and no text yet
+#: src/lib/components/dictionary/UnwrittenWord.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Recorded word"
+msgstr ""
+
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/merge/merge-labels.ts
@@ -5740,6 +5841,10 @@ msgstr ""
 
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
+msgstr ""
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Recording saved"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
@@ -5874,6 +5979,10 @@ msgstr ""
 msgid "Remove the components first"
 msgstr ""
 
+#: src/project/add-words/WordCard.svelte
+msgid "Remove this word"
+msgstr ""
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Remove translation"
@@ -5924,6 +6033,7 @@ msgstr ""
 msgid "Removed picture"
 msgstr ""
 
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Removed the reviewed mark"
 msgstr ""
@@ -6333,6 +6443,10 @@ msgstr "Simpan Tampilan"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Saved for the team."
+msgstr ""
+
+#: src/project/add-words/WordCard.svelte
+msgid "Saving"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
@@ -6873,6 +6987,7 @@ msgstr "batu"
 
 #. Name of the same button while it records, for screen readers
 #: src/lib/components/audio/recorder/recorder-trigger.svelte
+#: src/project/add-words/AddWordsView.svelte
 msgid "Stop recording"
 msgstr ""
 
@@ -7351,6 +7466,10 @@ msgstr ""
 msgid "This example doesn't exist."
 msgstr ""
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "This file can't be used as a photo"
+msgstr ""
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "Berkas ini hanya tersedia secara jarak jauh."
@@ -7504,6 +7623,11 @@ msgstr ""
 msgid "This word changed while it was open. Look at it again."
 msgstr ""
 
+#. Button with a check mark: the next recording or photo is another word
+#: src/project/add-words/WordCard.svelte
+msgid "This word is done"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
 #. Warning banner in the New Word dialog when a word with the exact same spelling exists; expands to a list of possible duplicates
@@ -7633,6 +7757,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/lib/merge/DuplicatesView.svelte
+#: src/project/add-words/WordCard.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
@@ -7690,6 +7815,10 @@ msgstr "Ketik bentuk leksem"
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Lexeme form or Citation form"
 msgstr "Ketik bentuk leksem atau bentuk kutipan"
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Type a word"
+msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Word"
@@ -8261,6 +8390,7 @@ msgstr "kata"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
+#: src/project/add-words/TypedWord.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Kata"
@@ -8325,6 +8455,10 @@ msgstr ""
 #. Explains the filter "To review", in views with simple terms (Word). "Since" means since they were reviewed
 #: src/project/browse/SearchFilter.svelte
 msgid "Words that nobody has reviewed, or that changed since."
+msgstr ""
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Words you added"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
