@@ -42,6 +42,15 @@ public class MergedEntriesTests
         merges.Senses.Should().ContainKey(A1.Id);
     }
 
+    [Fact]
+    public void AMeaningWithOnlyTexts_WasDeletedIfNoOtherOneGotThem()
+    {
+        Find([], [B1, B2], [B1.With(s => s.Gloss["en"] = "b1; b2")]).Senses.Should().Equal(new Dictionary<Guid, Guid> { [B2.Id] = B1.Id });
+        Find([], [B1, B2], [B1.With(s => s.Gloss["en"] = "b1; else")]).Senses.Should().BeEmpty();
+        var same = B1.With(s => s.Gloss["en"] = "b1; b2");
+        Find([], [same, B2], [same]).Senses.Should().BeEmpty();
+    }
+
     /// <summary>
     /// Somebody moved its meanings to another word and deleted it. "snow" isn't a form of "snow storm". In a second writing system
     /// FieldWorks joins the two texts with a space when the first one is the same in both.
@@ -137,7 +146,7 @@ public class MergedEntriesTests
     }
 
     /// <summary>
-    /// One without examples and pictures is only known by its texts. It isn't in the result, but the word still counts.
+    /// One without examples and pictures is only known by its texts, if the other one has got them.
     /// Without the texts only when its headword is an allomorph now: then somebody edited them after the merge
     /// </summary>
     [Theory]
@@ -151,7 +160,7 @@ public class MergedEntriesTests
 
         var merges = Find([A1, movedWithoutTexts], [B1], [B1.With(s => s.Gloss["en"] = glossAfter), movedWithoutTexts], homographs);
 
-        merges.Senses.Should().BeEmpty();
+        merges.Senses.Should().Equal(glossAfter == "b1" ? [] : new Dictionary<Guid, Guid> { [A1.Id] = B1.Id });
         merges.Entries.Should().HaveCount(isMerge ? 1 : 0);
     }
 }
