@@ -1731,21 +1731,6 @@
   {
     "$type": "MiniLcmCrdtAdapter",
     "Obj": {
-      "$type": "CustomFieldDefinition",
-      "Id": "600789ae-e56f-bef6-ce32-4711885369d0",
-      "DeletedAt": null,
-      "Class": "best-of-breed",
-      "Type": "alarm",
-      "Name": "conglomeration",
-      "Label": "Handcrafted Concrete Towels",
-      "Help": "Synchronised",
-      "WsSelector": -860838932,
-      "ValuesAreSynced": false
-    }
-  },
-  {
-    "$type": "MiniLcmCrdtAdapter",
-    "Obj": {
       "$type": "ReviewMark",
       "Id": "0ba67e7b-ef41-6bd6-0bdb-a6e89b666147",
       "DeletedAt": null,
@@ -1757,6 +1742,23 @@
       "ReviewedAt": "2026-12-29T05:18:39.2033073+01:00",
       "AuthorId": "initiatives",
       "AuthorName": "Corner"
+    }
+  },
+  {
+    "$type": "MiniLcmCrdtAdapter",
+    "Obj": {
+      "$type": "CustomFieldDefinition",
+      "Id": "87eb8884-44e0-6f6c-caf6-4369f41d2361",
+      "DeletedAt": null,
+      "Class": "Future",
+      "Type": "Orchard",
+      "Name": "Reduced",
+      "Label": "Tala",
+      "Help": "Plastic",
+      "WsSelector": 2102458411,
+      "DestinationClass": "Kids",
+      "ListId": "2a1a1123-deaa-8209-d5f5-9243cf3475c9",
+      "ValuesAreSynced": true
     }
   }
 ]

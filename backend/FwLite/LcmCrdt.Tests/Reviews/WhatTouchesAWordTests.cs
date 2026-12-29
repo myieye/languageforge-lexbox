@@ -279,7 +279,7 @@ public class WhatTouchesAWordTests : IAsyncLifetime
     {
         var @class = on switch { "entry" => CustomFieldClass.Entry, "sense" => CustomFieldClass.Sense, _ => CustomFieldClass.ExampleSentence };
         var field = CustomFieldDefinition.MakeId(@class, CustomFieldType.SingleText, "text");
-        await Check(ReviewState.Reviewed, () => _fixture.Add(new CreateCustomFieldDefinitionChange(field, @class, CustomFieldType.SingleText, "text", "text", null, -1, true)));
+        await Check(ReviewState.Reviewed, () => _fixture.Add(new CreateCustomFieldDefinitionChange(field, @class, CustomFieldType.SingleText, "text", "text", null, -1, null, null, true)));
         Task Set(string? text)
         {
             CustomFieldText[] texts = [new(field, "en", text is null ? null : new RichString(text, "en"))];
@@ -293,7 +293,7 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         await Check(ReviewState.ChangedSince, () => Set("one"));
         await Check(ReviewState.ChangedSince, () => Set("two"));
         await Check(ReviewState.ChangedSince, () => Set(null));
-        await Check(ReviewState.Reviewed, () => _fixture.Add(new EditCustomFieldDefinitionChange(field, "another label", null, -1, true)));
+        await Check(ReviewState.Reviewed, () => _fixture.Add(new EditCustomFieldDefinitionChange(field, "another label", null, -1, null, null, true)));
         (await _fixture.Review(_other.Id)).State.Should().Be(ReviewState.Reviewed);
     }
 

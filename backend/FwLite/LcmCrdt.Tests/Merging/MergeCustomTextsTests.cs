@@ -30,7 +30,7 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         {
             var id = CustomFieldDefinition.MakeId(@class, type, type);
             if (known.Contains(id)) continue;
-            await devices.Ann.Commit(devices.Now(), new CreateCustomFieldDefinitionChange(id, @class, type, type, type, null, -1, true));
+            await devices.Ann.Commit(devices.Now(), new CreateCustomFieldDefinitionChange(id, @class, type, type, type, null, -1, null, null, true));
         }
 
         _source = await Ann.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "source" } }, Senses = [Sense("s1"), Sense("s2")] });
@@ -408,7 +408,7 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
     {
         var id = CustomFieldDefinition.MakeId(CustomFieldClass.Entry, CustomFieldType.RichMultiText, $"unknown {mergedFirst}");
         if (mergedFirst) await Merge(Ben, _source, _target, null, (_source.Senses[0], _target.Senses[0]));
-        await devices.Ann.Commit(devices.Now(), new CreateCustomFieldDefinitionChange(id, CustomFieldClass.Entry, CustomFieldType.RichMultiText, "unknown", "unknown", null, -1, true));
+        await devices.Ann.Commit(devices.Now(), new CreateCustomFieldDefinitionChange(id, CustomFieldClass.Entry, CustomFieldType.RichMultiText, "unknown", "unknown", null, -1, null, null, true));
         await Ann.SetCustomFieldTexts<Entry>(_source.Id, _source.Id, [new(id, "en", Text("one"))]);
         await Ann.SetCustomFieldTexts<Entry>(_target.Id, _target.Id, [new(id, "en", Text("two"))]);
         if (!mergedFirst) await Merge(Ben, _source, _target, null, (_source.Senses[0], _target.Senses[0]));
@@ -448,7 +448,7 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
     public async Task AFieldThatWasDeleted_StopsNothing()
     {
         var id = CustomFieldDefinition.MakeId(CustomFieldClass.Entry, CustomFieldType.SingleText, "deleted");
-        await devices.Ann.Commit(devices.Now(), new CreateCustomFieldDefinitionChange(id, CustomFieldClass.Entry, CustomFieldType.SingleText, "deleted", "deleted", null, -1, true));
+        await devices.Ann.Commit(devices.Now(), new CreateCustomFieldDefinitionChange(id, CustomFieldClass.Entry, CustomFieldType.SingleText, "deleted", "deleted", null, -1, null, null, true));
         await Ann.SetCustomFieldTexts<Entry>(_source.Id, _source.Id, [new(id, "en", Text("one"))]);
         await Merge();
         (await Ann.GetEntry(_target.Id))!.CustomFields!.Texts.Should().ContainKey(id);

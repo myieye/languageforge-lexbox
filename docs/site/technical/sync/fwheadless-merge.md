@@ -115,8 +115,8 @@ variant types and morph types are synced before entries, because entries referen
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. A link to a sense follows the sense to another entry by itself, in FieldWorks and in FieldWorks Lite, so a moved sense needs no change to its links. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
-**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and
-type, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
+**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label,
+type and, for list fields, which list, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
 (dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
 texts along, a field that FW Lite lost comes back with FieldWorks' texts, and the job fails before it changes anything if FW Lite still doesn't
 have the same fields as FieldWorks. The job also fails if FW Lite has texts in a field that neither FieldWorks nor the snapshot has, for example

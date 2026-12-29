@@ -315,11 +315,11 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         foreach (var @class in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence })
         {
             var id = CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, "Test");
-            customFieldChanges[@class] = new CreateCustomFieldDefinitionChange(id, @class, CustomFieldType.PlainMultiText, "Test", "Test", null, -3, true);
+            customFieldChanges[@class] = new CreateCustomFieldDefinitionChange(id, @class, CustomFieldType.PlainMultiText, "Test", "Test", null, -3, null, null, true);
             yield return new ChangeWithDependencies(customFieldChanges[@class]);
         }
         yield return new ChangeWithDependencies(
-            new EditCustomFieldDefinitionChange(customFieldChanges[CustomFieldClass.Entry].EntityId, "Renamed", "help", -4, true),
+            new EditCustomFieldDefinitionChange(customFieldChanges[CustomFieldClass.Entry].EntityId, "Renamed", "help", -4, "CmPossibility", Guid.NewGuid(), true),
             [customFieldChanges[CustomFieldClass.Entry]]);
         yield return new ChangeWithDependencies(
             new SetCustomFieldTextChange<Entry>(entry.Id, customFieldChanges[CustomFieldClass.Entry].EntityId, "en", new RichString("test", "en")),

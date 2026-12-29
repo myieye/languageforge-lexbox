@@ -161,8 +161,10 @@
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
       Class (string) Required
       DeletedAt (DateTimeOffset?)
+      DestinationClass (string)
       Help (string)
       Label (string) Required
+      ListId (Guid?)
       Name (string) Required
       SnapshotId (no field, Guid?) Shadow FK Index
       Type (string) Required

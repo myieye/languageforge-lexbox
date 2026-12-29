@@ -46,7 +46,7 @@ public class FieldsOfChangesTests : IAsyncLifetime
     private static CustomFieldDefinition Field(Guid id, string label) => new()
     {
         Id = id, Class = CustomFieldClass.Entry, Type = CustomFieldType.SingleText, Name = "name", Label = label, Help = label + " help",
-        WsSelector = -label.Length, ValuesAreSynced = true,
+        WsSelector = -label.Length, DestinationClass = label + " class", ListId = Guid.NewGuid(), ValuesAreSynced = true,
     };
 
     [Fact]
@@ -104,9 +104,9 @@ public class FieldsOfChangesTests : IAsyncLifetime
     public async Task CustomFields()
     {
         var field = Field(Guid.NewGuid(), "label");
-        await ShouldArrive(field, new CreateCustomFieldDefinitionChange(field.Id, field.Class, field.Type, field.Name, field.Label, field.Help, field.WsSelector, field.ValuesAreSynced));
+        await ShouldArrive(field, new CreateCustomFieldDefinitionChange(field.Id, field.Class, field.Type, field.Name, field.Label, field.Help, field.WsSelector, field.DestinationClass, field.ListId, field.ValuesAreSynced));
         var edited = Field(field.Id, "edited") with { ValuesAreSynced = false };
-        await _devices.First.DataModel.AddChange(Guid.NewGuid(), new EditCustomFieldDefinitionChange(field.Id, edited.Label, edited.Help, edited.WsSelector, edited.ValuesAreSynced));
+        await _devices.First.DataModel.AddChange(Guid.NewGuid(), new EditCustomFieldDefinitionChange(field.Id, edited.Label, edited.Help, edited.WsSelector, edited.DestinationClass, edited.ListId, edited.ValuesAreSynced));
         await _devices.Sync();
         (await Received<CustomFieldDefinition>(field.Id)).Should().BeEquivalentTo(edited);
     }
