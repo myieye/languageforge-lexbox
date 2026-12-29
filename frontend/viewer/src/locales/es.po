@@ -240,6 +240,7 @@ msgstr "{0} MB"
 msgid "{0} moved to position {1} of {2}"
 msgstr ""
 
+#. Beside the previous and next buttons of an open entry: {0} = its place in the list, {1} = how many entries the list has, e.g. "13 of 56"
 #: src/project/browse/EntryView.svelte
 msgid "{0} of {1}"
 msgstr ""
@@ -1734,7 +1735,7 @@ msgstr "Comentarios"
 
 #: src/project/browse/EntryView.svelte
 msgid "Comments, {0} unread"
-msgstr ""
+msgstr "Comentarios, {0} no leídos"
 
 #. Note on the "Later changes" tab. "Version" means the item's data at one moment; two moments are compared: just after this change, and now
 #: src/lib/activity/ActivityItemChangePreview.svelte
@@ -2931,6 +2932,9 @@ msgstr ""
 msgid "Entry menu"
 msgstr ""
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Word not found"
+#. Shown instead of the entry when a link leads to one that is not in the project
 #: src/project/browse/EntryView.svelte
 msgid "Entry not found"
 msgstr ""
@@ -4626,6 +4630,7 @@ msgstr "Más nuevo primero"
 msgid "Next"
 msgstr "Siguiente"
 
+#. Icon button on an open entry: opens the entry after it in the entry list. FieldWorks Classic view; the Lite view says "Next word"
 #: src/project/browse/EntryView.svelte
 msgid "Next entry"
 msgstr ""
@@ -4644,6 +4649,7 @@ msgstr "Siguiente imagen"
 msgid "Next topic: {0}"
 msgstr ""
 
+#. Icon button on an open word: opens the word after it in the word list. FieldWorks Lite view
 #: src/project/browse/EntryView.svelte
 msgid "Next word"
 msgstr ""
@@ -5609,6 +5615,7 @@ msgstr ""
 msgid "Preview: the plugin would make {0}"
 msgstr ""
 
+#. Icon button on an open entry: opens the entry before it in the entry list. FieldWorks Classic view; the Lite view says "Previous word"
 #: src/project/browse/EntryView.svelte
 msgid "Previous entry"
 msgstr ""
@@ -5618,6 +5625,7 @@ msgstr ""
 msgid "Previous picture"
 msgstr "Imagen anterior"
 
+#. Icon button on an open word: opens the word before it in the word list. FieldWorks Lite view
 #: src/project/browse/EntryView.svelte
 msgid "Previous word"
 msgstr ""
@@ -7682,9 +7690,10 @@ msgstr ""
 msgid "Toggle filters"
 msgstr "Alternar filtros"
 
+#. Button tooltip
 #: src/project/browse/EntryView.svelte
 msgid "Toggle pinned"
-msgstr ""
+msgstr "Alternar fijado"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Topics the sense belongs to"
@@ -8395,6 +8404,9 @@ msgstr "palabra"
 msgid "Word"
 msgstr "Palabra"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Entry not found"
+#. Shown instead of the entry when a link leads to one that is not in the project
 #: src/project/browse/EntryView.svelte
 msgid "Word not found"
 msgstr ""
