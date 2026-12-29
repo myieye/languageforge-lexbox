@@ -304,6 +304,24 @@ test.describe('Going through the words to review', () => {
     expect(await Promise.all(ids.map(storedState))).toEqual(['Reviewed', 'NotReviewed', 'NotReviewed']);
   });
 
+  for (const [device, size] of [['phone', PHONE], ['computer', {width: 1280, height: 800}]] as const) {
+    test(`the button stays under the finger from word to word on a ${device}`, async () => {
+      await page.setViewportSize(size);
+      await projectPage.goto();
+      const ids = await openReviewedProject(3);
+      await pill().click();
+      await openWord('qrev1');
+      const {x, y, width, height} = (await markButton().boundingBox())!;
+      for (const word of ['qrev2', 'qrev3']) {
+        await page.mouse.click(x + width / 2, y + height / 2);
+        await expect(openHeadword(word)).toBeVisible();
+        await expect(markButton()).toHaveAttribute('aria-disabled', 'false');
+        expect(await markButton().boundingBox()).toEqual({x, y, width, height});
+      }
+      expect(await Promise.all(ids.map(storedState))).toEqual(['Reviewed', 'Reviewed', 'NotReviewed']);
+    });
+  }
+
   test('works with the keyboard alone, and the focus stays on the button', async () => {
     const ids = await openReviewedProject(3);
     await pill().focus();
@@ -328,7 +346,7 @@ test.describe('Going through the words to review', () => {
     await markButton().click();
     await expect(openHeadword('qrev1')).toBeVisible();
     await markButton().click();
-    await expect(bar()).toContainText('Nothing left to review.');
+    await expect(bar()).toContainText('Nothing left to review in this list.');
     await expect(openHeadword('qrev1')).toBeVisible();
     await expect(undoButton().last()).toBeVisible();
     expect(await Promise.all(ids.map(storedState))).toEqual(['Reviewed', 'Reviewed', 'Reviewed']);
@@ -389,7 +407,6 @@ test('the number to review is readable in a narrow list', async () => {
   })).toBeGreaterThan(20);
   const [button, list] = [(await pill().boundingBox())!, (await projectPage.entriesList.table.boundingBox())!];
   expect(button.x + button.width).toBeLessThanOrEqual(list.x + list.width);
-  await page.screenshot({path: '/tmp/rs-pw-shots/narrow.png'});
 });
 
 test('fits on a phone and goes on there too', async () => {
@@ -402,13 +419,10 @@ test('fits on a phone and goes on there too', async () => {
   await openWord('qrev1');
   await bar().getByRole('button', {name: 'What changed'}).click();
   await expect(page.getByTestId('changes-since')).toContainText('Ben');
-  await page.screenshot({path: '/tmp/rs-pw-shots/phone-changed.png'});
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
   await markButton().click();
   await expect(openHeadword('qrev2')).toBeVisible();
-  await page.screenshot({path: '/tmp/rs-pw-shots/phone-next.png'});
   await page.goBack();
   await expect(signs()).toHaveCount(0);
   await expect(pill()).toHaveText('1 to review');
-  await page.screenshot({path: '/tmp/rs-pw-shots/phone-list.png'});
 });
