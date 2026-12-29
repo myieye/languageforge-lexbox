@@ -424,4 +424,25 @@ public class ReviewMarkTests
         await devices.Sync();
         await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
     }
+
+    /// <summary>The other way round, a change that is stored between the two would count as seen though the text doesn't have it</summary>
+    [Fact]
+    public async Task AWordThatChangesWhileItIsLoaded_NeverComesWithAChangeThatItsTextLacks()
+    {
+        await using var device = MiniLcmApiFixture.Create(fileBacked: true);
+        await device.InitializeAsync();
+        var entry = await device.SeedEntry();
+        var before = (await device.Api.GetEntryReviews([entry.Id])).Single().Seen.Length;
+        var edits = Task.Run(async () =>
+        {
+            for (var i = 1; i <= 40; i++) await device.Add(entry.Gloss($"{i}"));
+        });
+        while (!edits.IsCompleted)
+        {
+            var loaded = (await device.Api.GetEntryWithReview(entry.Id))!;
+            var shown = int.TryParse(loaded.Entry.Senses[0].Gloss["en"], out var edit) ? edit : 0;
+            (loaded.Review.Seen.Length - before).Should().BeLessThanOrEqualTo(shown);
+        }
+        await edits;
+    }
 }
