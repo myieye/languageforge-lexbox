@@ -460,7 +460,7 @@ public class CustomFieldChangeTests
             {
                 0 => source.Api.DeleteCustomFieldDefinition(field.Id),
                 1 or 2 => source.Api.CreateCustomFieldDefinition(field),
-                3 => source.Api.UpdateCustomFieldDefinition(field with { Label = "label " + i }),
+                3 => source.Api.UpdateCustomFieldDefinition(field with { Label = "label " + i, DestinationClass = i % 3 == 0 ? null : "Class" + i, ListId = i % 3 == 0 ? null : Guid.NewGuid() }),
                 4 => Set(source, entry, field, ws, null),
                 5 => source.Api.SubmitUpdateSense(entry.Id, entry.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "gloss " + i)),
                 6 => source.Api.DeleteSense(entry.Id, entry.Senses[0].Id),
