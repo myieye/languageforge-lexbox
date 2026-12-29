@@ -144,6 +144,13 @@ describe('combining meanings', () => {
     expect(plan.result.senses[0].gloss).toEqual({en: 'home; house'});
   });
 
+  it('has the text that was chosen, whichever word it is from', () => {
+    const gloss = (keep: 'target' | 'source' | 'both', groups: string[][]) =>
+      planMerge(target, source, {groups, choices: {'sense:b1|gloss|en': keep}}).result.senses.find(s => s.id === groups[0][0])!.gloss.en;
+    expect(['target', 'source', 'both'].map(keep => gloss(keep as 'both', [['a1', 'b1']]))).toEqual(['house', 'home', 'house; home']);
+    expect(planMerge(target, source, {groups: [['b1', 'b2']], choices: {'sense:b2|gloss|en': 'source'}}).result.senses[1].gloss.en).toBe('hut');
+  });
+
   it('combines three', () => {
     const plan = planMerge(target, source, {groups: [['a1', 'b1', 'b2']]});
     expect(plan.result.senses.map(s => s.gloss)).toEqual([{en: 'house; home; hut'}]);
@@ -347,13 +354,14 @@ describe('formatting', () => {
 
 describe('what is sent', () => {
   it('has the chosen values and combined meanings, and leaves links to the backend', () => {
-    const target = entry('a', {senses: [sense('a1', 'house')], components: [component('a', 'c')]});
-    const source = entry('b', {senses: [sense('b1', 'home'), sense('b2', 'hut')], components: [component('b', 'd')], note: {pt: rich('nota')}});
+    const target = entry('a', {senses: [sense('a1', 'house')], components: [component('a', 'c')], variants: [variant('v', 'a')]});
+    const publishIn = [{id: 'p', name: {}, isMain: false}];
+    const source = entry('b', {senses: [sense('b1', 'home'), sense('b2', 'hut')], components: [component('b', 'd')], complexForms: [component('x', 'b')], variants: [variant('w', 'b')], variantOf: [variant('b', 'm')], publishIn, note: {pt: rich('nota')}});
     const {result, combinedSenses} = mergeRequest(planMerge(target, source, {groups: [['a1', 'b1', 'b2']]}), target);
     expect(combinedSenses).toEqual({b1: 'a1', b2: 'a1'});
     expect(result.senses.map(s => [s.id, s.entryId, s.gloss])).toEqual([['a1', 'a', {en: 'house; home; hut'}]]);
     expect(asString(result.note.pt)).toBe('nota');
-    expect(result.components).toEqual(target.components);
+    for (const list of ['components', 'complexForms', 'variants', 'variantOf', 'publishIn'] as const) expect(result[list], list).toEqual(target[list]);
   });
 });
 

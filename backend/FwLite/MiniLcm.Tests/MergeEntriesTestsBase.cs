@@ -107,6 +107,24 @@ public abstract class MergeEntriesTestsBase : MiniLcmTestBase
         merged.Senses.Select(s => s.PartOfSpeechId).Should().Equal([Verb.Id, Noun.Id, Noun.Id], "the other senses keep theirs");
     }
 
+    [Fact]
+    public async Task TheValuesChosenForASenseOfTheSource_AreWritten()
+    {
+        var merged = await Merge(result =>
+        {
+            var chosen = Source.Senses[0].Copy();
+            chosen.EntryId = Target.Id;
+            chosen.Gloss["en"] = "s1; s2";
+            chosen.Definition["en"] = new RichString("chosen", "en");
+            result.Senses.Add(chosen);
+        }, (Source.Senses[1], Source.Senses[0]));
+
+        merged.Should().BeEquivalentTo(await Api.GetEntry(Target.Id));
+        Glosses(merged).Should().Equal("t1", "t2", "s1; s2");
+        Text(merged.Senses[2].Definition).Should().Be("en: chosen");
+        merged.Senses[2].PartOfSpeechId.Should().Be(Noun.Id);
+    }
+
     /// <summary>In FieldWorks, senses with the same part of speech share it after a merge</summary>
     [Theory]
     [InlineData(false)]

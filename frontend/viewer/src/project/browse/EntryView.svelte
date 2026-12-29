@@ -248,7 +248,6 @@
     const before = entry && undoEdits(unsent, startOf(entry)!) as IEntry;
     const onScreen = entry && $state.snapshot(entry);
     bringingBack.set(id, 'saving');
-    let isDone = false;
     try {
       await unlessConnectionLost(async () => {
         await mergeUndo.undo(id);
@@ -260,15 +259,15 @@
         if (id !== entryId) return;
         unsent = []; // they were brought back too
         await refresh();
-        isDone = true;
       });
     } catch (error) {
       if (error instanceof ConnectionLostError) return; // the app shows that, and refreshes afterwards
+      // The word can be back without what was typed. Then that is saved like any other edit, which also says so if it fails again
+      bringingBack.delete(id);
+      if (id === entryId) void refresh();
       throw error;
     } finally {
       bringingBack.delete(id);
-      // The word can be back without what was typed. Then that is saved like any other edit, which also says so if it fails again
-      if (!isDone && id === entryId) void refresh();
     }
   }
 
