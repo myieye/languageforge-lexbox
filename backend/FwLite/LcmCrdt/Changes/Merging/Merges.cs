@@ -31,6 +31,26 @@ internal static class Merges
         }
     }
 
+    /// <summary>Brings back what was merged into it, for a delete by somebody who didn't know that</summary>
+    /// <param name="known">what that person did know</param>
+    /// <returns>what goes along with those</returns>
+    public static async ValueTask<HashSet<Guid>> UndoMergesInto<T>(this IChangeContext context, T into, Guid[] known) where T : class, IMergeable
+    {
+        HashSet<Guid> goesBack = [];
+        foreach (var id in (into.MergedHere ?? []).Except(known))
+        {
+            if (await context.GetCurrent<T>(id) is not { Merged: { } merged } other) continue;
+            // Somebody deleted that one as well, but not what was merged into it before
+            if (merged.IsDeletedToo) goesBack.UnionWith(await context.UndoMergesInto(other, known));
+            else
+            {
+                context.Emit(new UndoMergeChange<T>(id));
+                goesBack.UnionWith(merged.Moved.Select(m => m.Id));
+            }
+        }
+        return goesBack;
+    }
+
     /// <summary>
     /// The object itself, or where it was merged. Always ends: a merge points from an object it deletes to one that exists,
     /// and an object that comes back points nowhere.

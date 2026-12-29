@@ -19,8 +19,8 @@ public class ReturnFromMergeChange<T>(Guid entityId, MovedByMerge moved, Guid fr
         // What it returns to is where the merge left it, when the merge dropped the link
         if (End(entity) is not { } end || (end != toId && await context.FollowMerges(end) != fromId)) return;
         var wentAlong = entity.DeletedAt is { } deletedAt && (await context.GetCurrent<IObjectWithId>(fromId))?.DeletedAt == deletedAt;
-        // A sense that was merged since, by itself, comes back too
-        var isMerged = entity is Sense { Merged: not null };
+        // A sense that was merged since, by itself, comes back too, unless somebody deleted it as well
+        var isMerged = entity is Sense { Merged.IsDeletedToo: false };
         if (entity.DeletedAt is not null && !wentAlong && !isMerged && entity is not ComplexFormComponent { DroppedByMerge: true } and not Variant { DroppedByMerge: true }) return;
 
         if (entity.DeletedAt is null) await BringBackWhatRepeated(entity, context);
