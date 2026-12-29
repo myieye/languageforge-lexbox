@@ -1,0 +1,14 @@
+
+Running 9 tests using 2 workers
+
+  ✓  1 [chromium] › tests/ui/add-words.test.ts:51:3 › on a phone › two taps a word, and it plays itself back (11.4s)
+  ✓  2 [chromium] › tests/ui/add-words.test.ts:63:3 › on a phone › a photo and then its word are one word (12.4s)
+  ✓  4 [chromium] › tests/ui/add-words.test.ts:86:3 › on a phone › typing starts with the keyboard button (8.3s)
+  ✓  3 [chromium] › tests/ui/add-words.test.ts:75:3 › on a phone › a topic is chosen by its picture (11.3s)
+  ✓  5 [chromium] › tests/ui/add-words.test.ts:94:3 › on a phone › a hidden page keeps what was said so far (10.9s)
+  ✓  6 [chromium] › tests/ui/add-words.test.ts:106:3 › on a phone › a removed word can be put back (9.4s)
+  ✓  7 [chromium] › tests/ui/add-words.test.ts:117:3 › on a computer › word, Enter, meaning, Enter (12.7s)
+  ✓  8 [chromium] › tests/ui/add-words.test.ts:133:3 › on a computer › the same word with the same meaning is not added again (16.3s)
+  ✓  9 [chromium] › tests/ui/add-words.test.ts:149:3 › on a computer › half-typed text is still there after a reload (10.2s)
+
+  9 passed (57.2s)

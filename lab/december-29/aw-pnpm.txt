@@ -1,0 +1,94 @@
+Scope: all 3 workspace projects
+✓ Lockfile passes supply-chain policies (verified 3h ago)
+Lockfile is up to date, resolution step is skipped
+Already up to date
+viewer prepare$ cd ../.. && husky
+. prepare$ svelte-kit sync
+viewer prepare: Done
+. prepare: (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+. prepare:   - import "./gql-codegen" without a file extension (vite.config.ts:4:26). Add the file extension
+. prepare: Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+. prepare: Done
+
+dependencies:
++ @floating-ui/dom 1.8.0
++ @opentelemetry/api 1.10.0
++ @opentelemetry/auto-instrumentations-node 0.84.1
++ @opentelemetry/exporter-trace-otlp-http 0.302.0
++ @opentelemetry/resources 2.12.1
++ @opentelemetry/sdk-node 0.302.0
++ @opentelemetry/sdk-trace-web 2.12.0
++ @opentelemetry/semantic-conventions 1.45.0
++ estree-walker 3.0.3
++ js-cookie 3.0.8
++ just-order-by 1.0.0
++ mjml 4.18.0
++ set-cookie-parser 3.2.3
++ svelte-intl-precompile 0.12.3
++ tus-js-client 4.3.1
+
+devDependencies:
++ @dotenvx/dotenvx 1.75.1
++ @egoist/tailwindcss-icons 1.9.2
++ @eslint/js 9.39.5
++ @graphql-codegen/cli 6.3.1
++ @graphql-codegen/client-preset 5.3.0
++ @graphql-codegen/schema-ast 5.0.2
++ @graphql-codegen/typescript 5.0.10
++ @graphql-typed-document-node/core 3.2.0
++ @iconify-json/mdi 1.2.3
++ @opentelemetry/auto-instrumentations-web 0.70.1
++ @opentelemetry/context-zone 2.12.1
++ @opentelemetry/core 2.12.1
++ @opentelemetry/instrumentation 0.301.2
++ @playwright/test 1.66.0
++ @stylistic/eslint-plugin 5.10.0
++ @sveltejs/adapter-node 5.5.8
++ @sveltejs/kit 2.70.4
++ @sveltejs/vite-plugin-svelte 7.3.3
++ @tailwindcss/container-queries 0.1.1
++ @tailwindcss/typography 0.5.20
++ @types/js-cookie 3.0.6
++ @types/mjml 4.7.4
++ @types/node 24.19.4
++ @types/zxcvbn 4.4.5
++ @typescript-eslint/parser 8.75.0
++ @urql/core 6.0.3
++ @urql/devtools 2.0.3
++ @urql/exchange-graphcache 8.1.0
++ @urql/svelte 5.0.0
++ @vitejs/plugin-basic-ssl 2.3.0
++ autoprefixer 10.7.1
++ daisyui 4.12.24
++ e2e-mailbox 1.1.5
++ es-module-lexer 1.7.0
++ eslint 10.16.0
++ eslint-output 4.1.0
++ eslint-plugin-svelte 3.24.1
++ globals 16.5.0
++ graphql 16.15.0
++ json5 2.2.3
++ jwt-decode 4.0.0
++ postcss 8.5.34
++ rimraf 6.1.4
++ runed 0.38.0
++ svelte 5.60.2
++ svelte-check 4.7.9
++ svelte-eslint-parser 1.13.0
++ svelte-exmarkdown 5.0.2
++ svelte-preprocess 6.0.6
++ svelte-turnstile 0.11.0
++ sveltekit-superforms 2.31.0
++ tailwindcss 3.4.19
++ tslib 2.9.1
++ type-fest 5.10.0
++ typescript 5.9.3
++ typescript-eslint 8.75.0
++ vite 8.4.2
++ vite-bundle-analyzer 1.3.9
++ vite-plugin-graphql-codegen 3.9.1
++ vitest 4.1.12
++ zod 4.6.7
++ zxcvbn 4.4.2
+
+Done in 2.1s using pnpm v12.3.4

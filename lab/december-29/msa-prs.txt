@@ -1,0 +1,219 @@
+302 claude/restore-version -> claude/restore-entry-screens | [claude] Undo a change, or restore an older version, from the history
+301 claude/sort-by-gloss -> claude/letter-bar | [claude] Sort the word list by gloss
+300 claude/too-large-upload-answer -> develop | [claude] Say that an upload is too large instead of breaking the connection
+299 claude/missing-references -> claude/rebuild-first | [claude] Test that every object reports what it points at
+298 claude/merge-dynamic-screens -> claude/merge-dynamic-screens-base | [claude] Merge two words: the screens, on emitted changes
+297 claude/writing-system-in-both-lists -> claude/writing-system-retry | [claude] Sync a writing system in both lists as one
+296 claude/refuse-reused-ids -> develop | [claude] Reject creates that reuse an entry, sense or example id
+294 claude/infix-position-like-flex -> develop | [claude] Give new infixes the position that FLEx gives them
+293 claude/homograph-dynamic -> claude/merge-dynamic | [claude] Number homographs in one place, as FieldWorks does
+292 claude/derivation-step-like-flex -> claude/senses-without-pos-get-msa | [claude] Sync new and moved senses beside a derivation step
+291 claude/unknown-morph-type-like-flex -> develop | [claude] Store no morph type in FieldWorks for an unknown one
+290 claude/first-component-like-flex -> claude/morph-type-same-family | [claude] A word's first component makes it an unspecified complex form, as in FLEx
+289 claude/inserted-component-like-flex -> claude/keep-component-visibility | [claude] Show a complex form under every added component, as FLEx does
+288 claude/merge-dynamic -> claude/variants-dynamic | [claude] Merge words and meanings with emitted changes (6 stored types instead of 11)
+287 claude/senses-without-pos-get-msa -> claude/moved-sense-keeps-form | [claude] Give new senses without a part of speech empty grammatical info in FieldWorks
+285 claude/variants-dynamic-screens -> claude/variants-dynamic | [claude] Show and edit variants, on reactions
+284 claude/variants-dynamic -> claude/links-dynamic | [claude] Store and sync FieldWorks variants, with a reaction
+283 claude/links-dynamic -> claude/dynamic-changes | [claude] Links between words follow their meaning, with a reaction
+282 claude/faster-search-table -> develop | [claude] Import words four times as fast by reading the search index once per save
+281 claude/dynamic-changes -> claude/keep-unreadable-changes | [claude] Keep copied data and links to moved meanings current, with reactions
+280 claude/merge-6-likely-duplicates -> claude/merge-5-add-meaning | [claude] List likely duplicate words
+279 claude/dialog-keeps-focus -> develop | [claude] Don't take the focus from someone typing in a dialog that just opened
+278 claude/no-autocorrect-in-vernacular -> develop | [claude] Stop phone keyboards from autocorrecting vernacular text
+277 claude/edit-keeps-its-start -> claude/save-path | [claude] Compare typed text with what the person started from
+276 claude/media-over-wifi -> claude/copied-media-size | [claude] Copy pictures and recordings between nearby devices over Wi-Fi
+275 claude/what-fieldworks-lacks -> claude/rebuilds-one-by-one | [claude] Say what FieldWorks really lacks in the Sync dialog
+274 claude/picker-filter-while-loading -> develop | [claude] Show a picker's filter box while its options are still loading
+273 claude/merge-5-add-meaning -> claude/merge-4-screens | [claude] Add a meaning to the existing word from the duplicate warning
+272 claude/lexeme-form-swap -> claude/atomic-sync-3-merge-in-fork | [claude] Keep both forms when FieldWorks swaps the lexeme form
+271 claude/rebuilds-one-by-one -> claude/rebuild-first | [claude] Answer the sync status without waiting for a rebuild
+270 claude/activity-author-names -> develop | [claude] Open Activity again after an author's name changed
+269 claude/links-to-unread-senses -> claude/projected-fks-no-action | [claude] Go on syncing when a link points to a sense that this version can't read
+268 claude/merge-4-screens -> claude/merge-3-fieldworks-sync | [claude] Merge two words: the screens
+267 claude/keep-unreadable-changes -> claude/rebuild-first | [claude] Go on syncing when a newer app wrote something this version can't read
+266 claude/commits-sync-index -> develop | [claude] Index the server's commits so that syncs start faster
+265 claude/new-media-own-name -> develop | [claude] Never give a new recording or picture the file name of a missing one
+264 claude/sync-mutation-tests -> develop | [claude] Test what mutation testing found missing in the FieldWorks sync
+263 claude/renamed-list-items -> develop | [claude] Show renamed domains, publications and complex form types on words
+262 claude/copied-media-size -> develop | [claude] Refuse damaged recordings and pictures from a USB or shared folder
+261 claude/semantic-domain-tree -> claude/semantic-domain-search | [claude] Show semantic domains as a tree when picking them
+260 claude/unique-sort-positions -> develop | [claude] Never give a moved sense the position of another one
+259 claude/lexeme-form-stamp -> develop | [claude] Remember which lexeme form someone saw when they edited it
+258 claude/interrupted-send-receive -> develop | [claude] Keep what FieldWorks users sent when a Send/Receive is killed
+257 claude/rebuild-first -> develop | [claude] Rebuild every project once, before new kinds of changes arrive
+256 claude/merge-3-fieldworks-sync -> claude/merge-2-api | [claude] Sync merged entries and senses with FieldWorks, in both directions
+255 claude/merge-2-api -> claude/merge-1-change-types | [claude] Merge two entries through the MiniLcm API, with undo
+254 claude/audio-is-there -> claude/audio-is-there-base | [claude] Show on the word that audio exists, and add it as FieldWorks does
+253 claude/lab-undo-2 -> claude/restore-entry-screens | [claude] Experiment: undo the last edit by removing the unsent commit
+252 claude/lab-undo-1 -> claude/restore-entry-screens | [claude] Experiment: undo the last edit by writing the previous values back
+251 claude/audio-in-fields -> claude/accessible-names | [claude] Show recordings inside the text field they belong to
+250 claude/lab-audio-in-fields-2 -> claude/accessible-names | [claude] Experiment: audio beside the texts with a bracket (version 2)
+249 claude/lab-audio-in-fields-1 -> claude/accessible-names | [claude] Experiment: audio inside the text field (version 1)
+248 claude/first-playback -> develop | [claude] Play the first recording at once in the Mac app
+247 claude/no-empty-meaning-dialog -> develop | [claude] Skip the empty Add Meaning dialog in views with only pictures
+246 claude/lab-hierarchy-senses -> develop | [claude] Experiment: subsenses with a stored parent
+245 claude/sense-move-same-key -> develop | [claude] Don't double the last sense when it moves within its own entry
+244 claude/read-changes-of-newer-apps -> develop | [claude] Read changes that an app stored before it knew them
+243 claude/moved-sense-keeps-form -> claude/subsenses-stay-on-move | [claude] Keep words in texts right when a sense moves to another entry
+242 claude/keep-unsent-recordings -> claude/atomic-sync-3-merge-in-fork | [claude] Keep recordings that the server has no file for
+241 claude/lab-allomorphs-add -> claude/lab-allomorphs-read | [claude] Experiment: add allomorphs in FieldWorks projects
+240 claude/keep-unsaved-recording -> develop | [claude] Ask before discarding audio that isn't saved, and name the record button
+239 claude/fast-part-of-speech-filter -> develop | [claude] Filter by part of speech without a 30 second wait
+238 claude/replace-one-picture -> develop | [claude] Replace one picture without changing others that use the same file
+237 claude/ci-playwright-install -> develop | [claude] Retry when installing browser packages stalls in the Lexbox browser tests
+236 claude/stop-old-clients-retrying -> develop | [claude] Stop old Send/Receive clients from retrying forever
+235 claude/ordered-lists -> develop | [claude] Return parts of speech, publications, domains and complex form types in a fixed order
+234 claude/lab-allomorphs-read -> claude/everything | [claude] Experiment: show allomorphs from FieldWorks
+233 claude/reversal-2-sync -> claude/reversal-1-read | [claude] Sync reversal entries from FieldWorks into FW Lite
+232 claude/exact-time-tap -> claude/clearer-activity | [claude] Show the exact time of comments and syncs by tap
+231 claude/restore-in-history -> claude/restore-entry-screens | [claude] Call a restore in the history of a word a restore
+230 claude/api-affix-markers -> claude/api-lexicon-kind | [claude] Give the interlinearizer a dictionary's affix markers
+229 claude/api-data-folder -> claude/local-api-origins | [claude] One data folder setting for FW Lite Web
+228 claude/api-errors -> claude/api-lexicon-kind | [claude] Say what is wrong with a request to the local web API instead of 500
+227 claude/api-lexicon-kind -> claude/local-api-origins | [claude] Don't mix up FieldWorks and FW Lite dictionaries with the same code in Paratext
+226 claude/renumbered-word -> claude/variants-model | [claude] Tell the word list when a new homograph renumbers the first word
+225 claude/small-viewer-faults -> develop | [claude] Fix three small faults: Missing filter language, link dialog highlight, deleted project
+224 claude/merge-1-change-types -> claude/variants-model | [claude] Merge entries and senses: the changes that are synced
+223 claude/remove-stray-flex-settings -> claude/atomic-sync-3-merge-in-fork | [claude] Keep settings deleted in FieldWorks from coming back
+222 claude/custom-fields-3-sync -> claude/atomic-sync-3-merge-in-fork | [claude] Sync custom fields with FieldWorks (step 4)
+221 claude/dialog-corners -> develop | [claude] Keep dialog scroll bars inside the round corners
+220 claude/paratext-sign-in-state -> develop | [claude] Refresh Paratext's dictionary picker when sign-in changes or an action fails
+219 claude/reversal-1-read -> develop | [claude] Read reversal indexes from FieldWorks
+218 claude/home-screen -> develop | [claude] Make the home screen's loading, busy and offline states clear
+217 claude/long-texts -> develop | [claude] Keep long texts off senses
+216 claude/lab-variant-links-sense-only -> claude/variants-model | [claude] Experiment: variant links that store only the sense
+215 claude/lab-metadata-fields -> develop | [claude] Experiment: metadata as fields on the entity
+214 claude/refuse-older-backup -> claude/atomic-sync-3-merge-in-fork | [claude] Don't merge a reset project that lacks the last FieldWorks Lite sync
+213 claude/lab-domains-2 -> claude/semantic-domain-search | [claude] Experiment: collect words with question cards
+212 claude/lab-domains-1 -> claude/semantic-domain-search | [claude] Experiment: collect words on one page per semantic domain
+211 claude/lab-review-storage -> develop | [claude] Experiment: storage tests for reviewing editors' work
+210 claude/lab-review-ui-2 -> develop | [claude] Experiment: reviewing work on its own page (design 2)
+209 claude/lab-review-ui-1 -> develop | [claude] Experiment: reviewing work inside Browse (design 1)
+208 claude/viewer-small-fixes -> develop | [claude] Hide Open in FieldWorks inside Paratext, and remember the sidebar
+207 claude/reset-keeps-fw-lite-words -> develop | [claude] Warn before a reset that an older backup deletes newer FieldWorks Lite words
+206 claude/lab-metadata-custom-fields -> claude/custom-fields-1-storage | [claude] Experiment: metadata in the custom field storage
+205 claude/lab-metadata-sidecar -> develop | [claude] Experiment: metadata as a side-car record
+204 claude/duplicates-button-webkit -> develop | [claude] Make the jump to possible duplicates work in Safari
+203 claude/custom-fields-2-fwdata -> claude/custom-fields-1-storage | [claude] Read and write custom fields in FieldWorks projects (prototype, step 3 of custom fields)
+202 claude/custom-fields-1-storage -> develop | [claude] Store custom fields (prototype, step 2 of custom fields)
+201 claude/entry-of-object -> develop | [claude] Answer which entries an object belongs to in one place
+200 claude/writing-system-retry -> develop | [claude] Let syncs continue when both sides already have a writing system
+199 claude/missed-events -> develop | [claude] Show changes that arrived when a sync couldn't send its own
+198 claude/clearer-activity -> develop | [claude] Plain names, grouped filter and links in activity and history
+197 claude/turn-on-audio -> claude/writing-system-retry | [claude] Turn on audio recording from inside FW Lite
+196 claude/fieldworks-fonts -> develop | [claude] Show text in the font FieldWorks has for its writing system
+195 claude/link-display-variants -> claude/variants-screens | [claude] Show the part of speech on variant links
+194 claude/link-display -> develop | [claude] Show the part of speech on component links and in the picker
+193 claude/morph-type-same-family -> develop | [claude] Change an entry's morph type within its family
+192 claude/search-index-only-when-changed -> claude/search-2-extra-fields-backend | [claude] Refresh the search index only when searched text changed
+191 claude/letter-bar -> claude/list-state | [claude] Go to a letter in the word list
+190 claude/clearer-tasks -> develop | [claude] Show right totals, plain names and the language in tasks
+189 claude/subsenses-stay-on-move -> claude/no-sense-inside-itself | [claude] Leave subsenses in their entry when FW Lite moves their parent to another
+188 claude/harmony-fixes -> develop | [claude] Take the Harmony sync fixes
+187 claude/open-never-creates-project -> develop | [claude] Don't recreate a deleted project's file when its sync runs late
+186 claude/comments-mark-read -> claude/drafts-in-dialogs | [claude] Mark all comments as read, and comment without an account
+185 claude/changed-by-others -> claude/drafts-in-dialogs | [claude] Say when someone else changed or deleted what you are typing
+184 claude/accessible-page -> develop | [claude] Set the page language and darken pale grey text
+183 claude/accessible-names -> develop | [claude] Name every button and box of an open word for screen readers
+181 claude/local-api-origins -> develop | [claude] Close the local web API to other websites and sync edits made through it
+180 claude/atomic-sync-3-merge-in-fork -> claude/atomic-sync-1-base-file | [claude] Merge with FieldWorks in a fork of the Harmony database
+179 claude/steady-join-session-test -> develop | [claude] Tell the host when a device leaves before its join request is answered
+178 claude/sync-checks-4-flex-judge -> claude/sync-checks-5-simulator | [claude] Let FieldWorks' own code judge a project after our sync
+177 claude/variants-screens -> claude/variants-model | [claude] Show and edit variants in FieldWorks Lite
+176 claude/paste-lines -> develop | [claude] Keep the lines of text pasted into a note, definition or example
+175 claude/return-after-login -> develop | [claude] Return to the same page after logging in to FW Lite Web
+174 claude/semantic-domain-search -> develop | [claude] Find semantic domains by meaning
+173 claude/sync-dialog-without-server -> develop | [claude] Say what to do in the sync dialog when a project isn't on Lexbox
+172 claude/media-upload-result -> develop | [claude] Say when no media files were uploaded, and why
+171 claude/keep-msa-of-moved-sense -> claude/sense-pos-shared-msa | [claude] Keep a moved sense's part of speech when its old entry is deleted
+170 claude/live-updates-reconnect -> develop | [claude] Resume live updates after a lost connection
+168 claude/variants-model -> claude/link-fixes | [claude] Store and sync FieldWorks variants
+167 claude/drafts-in-dialogs -> claude/save-path | [claude] Keep text typed in tasks, dialogs and comments
+166 claude/refresh-role-when-refused -> claude/sync-says-what-was-sent | [claude] Refresh the user's role when Lexbox refuses an upload
+165 claude/keep-component-visibility -> develop | [claude] Keep where FieldWorks shows a complex form when its components are reordered
+164 claude/concurrent-fwdata-loads -> develop | [claude] Stop two loading FieldWorks projects from breaking each other
+162 claude/list-state -> claude/search-4-extra-fields-ui | [claude] Say when a filter hides words, keep the word list as it was left, and step to the next word
+160 claude/send-live-updates -> develop | [claude] Send live updates to FW Lite again
+159 claude/atomic-sync-1-base-file -> claude/save-before-send-receive | [claude] Replace the project snapshot in one step (atomic sync 1)
+158 claude/allow-empty-names -> develop | [claude] Import and sync list items and writing systems without a name
+157 claude/part-of-speech-edit -> develop | [claude] Add and rename parts of speech in FW Lite
+156 claude/sync-says-what-was-sent -> develop | [claude] Say in FW Lite whether your changes have been sent
+155 claude/rich-text-object-ids -> develop | [claude] Keep the ids of objects embedded in rich text
+154 claude/link-fixes -> claude/projected-fks-no-action | [claude] Stop losing component links that FieldWorks can hold
+153 claude/l10n-in-merges -> develop | [claude] Don't fail a merge when both sides moved the same sense
+152 claude/save-before-send-receive -> develop | [claude] Finish saving a project before Send/Receive, and stop when saving fails
+151 claude/sync-checks-5-simulator -> claude/sync-checks-3-upgrade | [claude] Simulate several people syncing one project
+150 claude/sync-checks-3-upgrade -> claude/sync-checks-2-footprint | [claude] Check that projects from older releases still sync
+149 claude/everything -> develop | [claude] Everything together (never merge)
+148 claude/ime-in-empty-rich-text -> develop | [claude] Stop input methods duplicating text in empty rich-text fields
+147 claude/keep-replacement-pos-on-delete -> develop | [claude] Keep a sense's new part of speech when its old one is deleted
+144 claude/restore-entry-screens -> claude/restore-entry | [claude] Restore a deleted entry from Activity and from a link to it
+143 claude/restore-entry -> claude/projected-fks-no-action | [claude] Restore a deleted entry from its history (backend)
+141 claude/sync-checks-2-footprint -> claude/sync-checks-1-replay | [claude] Check that a sync changes only what was edited
+139 claude/steady-webkit-list-tests -> develop | [claude] Fix random WebKit failures in list and select tests
+138 claude/no-sense-inside-itself -> claude/keep-children-on-list-delete | [claude] Fix a sync that never ends when a sense moves among its own subsenses
+135 claude/field-registry-views -> claude/field-registry | [claude] New word dialog, word list and preview obey the view's fields
+134 claude/field-registry -> develop | [claude] Say in entityConfig what kind of text a field holds and which fields a new word offers
+133 claude/save-path -> develop | [claude] Stop losing text typed in the entry editor
+132 claude/sync-checks-1-replay -> develop | [claude] Check sync against real FLEx history
+131 claude/translation-ids-on-create -> develop | [claude] Give example translations ids when they are created
+130 claude/recover-stale-migration-lock -> develop | [claude] Open projects whose database migration was killed
+127 claude/search-4-extra-fields-ui -> claude/search-3-entry-list-controls | [claude] List results from definitions and examples, and show where a result matched
+126 claude/search-3-entry-list-controls -> claude/search-2-extra-fields-backend | [claude] Hide "Add to dictionary" for existing words and tidy the empty word list
+125 claude/search-2-extra-fields-backend -> claude/search-1-text-folding | [claude] Search definitions, examples and translations on request (backend)
+124 claude/search-1-text-folding -> develop | [claude] Match the backend's search rules when highlighting, and ignore spaces around the search text
+123 claude/projected-fks-no-action -> develop | [claude] Keep example sentences when FieldWorks merges entries
+122 claude/fail-unsynced-download -> develop | [claude] Fail a project download that couldn't sync
+119 claude/skip-deleted-types-in-sync -> develop | [claude] Stop deleted types and publications blocking FieldWorks sync
+118 claude/keep-children-on-list-delete -> develop | [claude] Keep children when FW Lite deletes a parent in FwData
+117 claude/count-pos-edits-in-sync -> claude/sense-pos-shared-msa | [claude] Count part of speech edits when syncing to FieldWorks
+112 claude/viewer-printed-page-515e1f -> develop | [claude] Restyle the FW Lite viewer as a printed page
+111 claude/sense-pos-shared-msa -> develop | [claude] Stop a sense's part of speech change leaking into senses sharing its MSA
+110 dynamic-changes -> dynamic-changes-copied-data | Make pictures their own entity
+109 dynamic-changes-copied-data -> develop | Keep copied data in sync with Harmony reactions
+108 claude/keen-hamilton-4f59ca -> develop | [claude] Warn in FW Lite when changes aren't reaching the team
+107 claude/peaceful-hofstadter-9d84e8 -> claude/sync-says-what-was-sent | [claude] Upload this device's changes before the FieldWorks Classic sync
+101 claude/wesay-sync-guard-d550fe -> develop | [claude] Derive project type and FLEx metadata from the repo on every push
+100 claude/plugin-media-review-fixes -> plugin-media-api | [claude] Close the plugin capture gaps from the #3144 review
+99 claude/plugin-manager-rule-server -> plugin-media-api | [claude] Enforce the plugin manager rule on the server
+98 claude/plugin-api-version-handshake -> plugin-media-api | [claude] Refuse plugins that need a newer FW Lite
+97 claude/plugin-offline-download -> plugin-media-api | [claude] Download plugin files after each sync so plugins work offline
+96 claude/create-entry-existing-ids -> plugin-media-api | [claude] Reject creates that reuse an entry, sense or example id
+94 claude/plugin-commit-authorship -> plugin-media-api | [claude] Record which plugin made a change
+93 testdrive/entry-editor -> develop | [claude] Test drive: entry editor PRs combined
+89 claude/sync-echo-known-gaps -> claude/sync-echo-fixes | [claude] Add failing tests for homograph number echoes
+88 claude/sync-echo-fixes -> claude/sync-echo-tests | [claude] Stop FwData side effects from echoing back through sync
+87 claude/sync-echo-tests -> develop | [claude] Add failing tests for FwData/CRDT sync echoes
+80 claude/saliba-manager-comments-2eaf08 -> develop | [claude] Let local authors comment in FW Lite
+74 claude/commit-on-hide -> develop | [claude] Save typed edits when FW Lite is backgrounded
+73 claude/browse-state-persist -> develop | [claude] Keep Browse search, filters and sort when leaving and returning
+72 claude/edit-dialog-discard -> develop | [claude] Don't keep cancelled edits in the edit entry dialog
+71 claude/save-status -> develop | [claude] Show whether entry edits are saved
+70 claude/android-back-dialogs -> develop | [claude] Make Android back close the top dialog or drawer
+69 claude/sync-dialog-dead-ends -> develop | [claude] Offer Try again when the Sync dialog is offline or errored
+68 claude/offline-home-status -> develop | [claude] Say the server is unreachable instead of asking offline users to log in
+66 claude/a11y-icon-names -> develop | [claude] Name the icon-only buttons in FW Lite
+65 claude/delete-dialog-names -> develop | [claude] Name the sense or example in its delete prompt
+61 claude/speaking-isles-plugin -> develop | [claude] Add The Speaking Isles example plugin
+60 claude/fw-lite-project-data-without-replay -> develop | [claude] Record the server user and role without replaying the project
+56 claude/quarterly-metrics-endpoint -> develop | [claude] Add an admin metrics endpoint for the quarterly analytics
+55 claude/fwdata-concurrent-collection-bug-a401ae -> develop | [claude] Fix FwData shared-state races under concurrent windows
+54 claude/fwlite-windows-protocol-login -> develop | [claude] Log in on Windows through a protocol handler instead of localhost
+53 claude/fwlite-signed-in-page -> develop | [claude] Show a Lexbox page after FW Lite desktop login
+49 claude/sync-await-failure-debug-79e7a6 -> develop | [claude] Stop reporting a dropped sync poll as a failed FieldWorks sync
+34 drive-pb-extension-skill -> develop | [claude] Add drive-pb-extension skill for testing the extension
+31 claude/order-jitter -> claude/picture-order-consistency | [claude] Offset picked sort orders by a hash of the item's id
+24 fwlite-truthful-download-error -> develop | [claude] Say what actually failed when a dictionary download breaks
+21 claude/picture-order-consistency -> claude/order-precision-test | [claude] Pick picture order in the API layer, like every other ordered collection
+20 claude/fwlite-in-app-update-appinstaller-track -> develop | [claude] Make in-app MSIX updates work on the App Installer track
+19 claude/order-precision-test -> claude/duplicate-sort-orders | [claude] Pin the double-precision subdivision budget
+17 claude/duplicate-sort-orders -> develop | [claude] Make room between items that share a sort order
+15 node-26-drop-corepack -> develop | [claude] Bump the frontend to Node 26 and drop corepack
+14 crdt-commits-dump-task -> develop | [claude] Add a task to dump a project's server-side CRDT commits
+13 fw-lite-rest-write-triggers-sync -> develop | Trigger background sync after REST mini-lcm writes
+9 claude/sync-perf-no-validate -> develop | [claude] Make FwHeadless commit-history validation configurable
+8 claude/slow-sync-demo-perf-ygcmt7 -> develop | [claude] Slow-sync demo project, generator, and sync timing harness
+7 claude/fw-lite-lexbox-docs-0e3415 -> develop | [claude] Add documentation site with interactive sync explainer
+6 claude/user-state-handling-refactor-3f161f -> develop | [claude] Centralize FW Lite user state updates on login
+5 claude/pr-2485-popstate-review-a69ncu -> develop | [claude] Wait for the guaranteed popstate instead of racing a short timeout

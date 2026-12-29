@@ -1,0 +1,11 @@
+# reviewed notes; start 14:11 UTC Dec 29
+- worktree /home/user/wt/reviewed, branch claude/lab-reviewed-mark on claude/rebuild-first (#257)
+- Leaning: typed ReviewMark record (id from entry id), one change, Seen = per client the time of the newest change to the word (Harmony's sync heads, only clients that touched the word). Alternatives: content hash, latest commit, count, whole sync state.
+- 14:16 Harmony #119 "Recover from missing commits": heads can have gaps, so per client heads can call an unseen edit seen. New lean: Seen = ids of the commits that touched the word. Prototype + table of four candidates in LcmCrdt.Tests/Lab, then speed at 20,000.
+- typed record rather than generic: suggestions need own apply rules anyway (#211: approval is final, one per device).
+- 14:30 prototype pushed: WhatWasSeenTests (4 ways, 13 situations), ReviewMarkTests, speed at 20,000 (0.5 s), LabReviewMarkSyncTests (real FieldWorks sync). Now: merge + undo on #288 in worktree reviewed-merge, local only.
+- Stage 1 done 14:33 UTC. Design: /tmp/run/design-reviewed.md = lab-notes/reviewed-mark/README.md on claude/lab-reviewed-mark (5a34d1884). Merge test: claude/lab-reviewed-mark-on-merge (385848abd). Waiting for a critic.
+- Final choice: Seen = ids of all commits that changed the word (not the per device times of the first line); typed ReviewMark record, one change SetReviewMarkChange, Seen null = unmarked.
+- Stage 2 start: branch on claude/keep-unreadable-changes, ReviewedMarkModelVersion = 4 (7 on everything); screens branch on top with claude/list-state merged in.
+- Not built in the prototype: the wide list when marking, unreadable commits left out of Seen, fast query for one word (0.36 s now).
+- Script: /tmp/run/keep/rv.sh <filter>

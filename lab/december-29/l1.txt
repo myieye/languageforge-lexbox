@@ -1,0 +1,6 @@
+Put Tibetan stacks under their root letter, and test the letters in every script
+
+A Tamil consonant without a vowel, as in ஸ்ரீ, no longer gets a place of its own.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AM78WC3WYWH4euAHNzvjeA

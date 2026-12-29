@@ -1,0 +1,328 @@
+using System.Collections.Concurrent;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
+using LcmCrdt.Merging;
+using LcmCrdt.Tests.Utils;
+using Microsoft.Extensions.Logging.Abstractions;
+using MiniLcm.Media;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using SIL.Harmony.Db;
+
+namespace LcmCrdt.Tests.Merging;
+
+public class ChainTable(MergeDevices devices) : IClassFixture<MergeDevices>
+{
+    private sealed class EmptyView : ISnapshotView
+    {
+        public ValueTask<ObjectSnapshot?> GetAsync(Guid entityId) => new((ObjectSnapshot?)null);
+        public IAsyncEnumerable<ObjectSnapshot> All() => AsyncEnumerable.Empty<ObjectSnapshot>();
+        public Task PreloadAsync(IReadOnlyCollection<Guid> entityIds) => Task.CompletedTask;
+        public Task PreloadAllAsync() => Task.CompletedTask;
+        public IAsyncEnumerable<ObjectSnapshot> WhereReferences(Guid entityId, bool includeDeleted) => All();
+        public IAsyncEnumerable<ObjectSnapshot> WhereTypeName(string typeName, bool includeDeleted) => All();
+    }
+
+    private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private const string Words = "ABC";
+    private HarmonyConfig Config => devices.Ann.Fixture.HarmonyConfig;
+
+    /// <summary>What a commit does, before it has a time</summary>
+    private sealed record Step(string Name, IChange[] Changes, Guid Id);
+
+    private sealed class View(ISnapshotView view)
+    {
+        public async Task<T?> Any<T>(Guid id) where T : class => (await view.GetAsync(id))?.Entity.DbObject as T;
+        public async Task<T?> Live<T>(Guid id) where T : class, IObjectWithId => await Any<T>(id) is { DeletedAt: null } o ? o : null;
+        public async Task<Guid> Follow(Guid id)
+        {
+            while (await Any<IObjectWithId>(id) is IMergeable { DeletedAt: not null, Merged.IntoId: var into }) id = into;
+            return id;
+        }
+        public async Task<Guid[]> MergedHere(params Guid[] ids)
+        {
+            List<Guid> all = [];
+            foreach (var id in ids) all.AddRange((await Any<IMergeable>(id))?.MergedHere ?? []);
+            return [.. all];
+        }
+    }
+
+    private sealed class Ids(int seed)
+    {
+        private readonly Random _random = new(seed);
+        private readonly Dictionary<string, Guid> _ids = [];
+        public Guid this[string name] { get { if (_ids.TryGetValue(name, out var id)) return id; var b = new byte[16]; _random.NextBytes(b); return _ids[name] = new Guid(b); } }
+    }
+
+    private static readonly string[] Entries = ["A", "B", "C"], Senses = ["a", "b", "c"];
+
+    private static IChange[] Base(Ids id) =>
+    [
+        .. Entries.Append("D").Select(n => new CreateEntryChange(new Entry { Id = id[n], LexemeForm = { { "en", n } } })),
+        .. Entries.Append("D").SelectMany(n => n == "D" ? [] : new IChange[]
+        {
+            new CreateSenseChange(new Sense { Id = id[n.ToLower()], Order = 1, Gloss = { { "en", n.ToLower() } } }, id[n]),
+            new CreateExampleSentenceChange(new ExampleSentence { Id = id["e" + n], Order = 1 }, id[n.ToLower()]),
+            new CreateSensePictureChange(new Picture { Id = id["p" + n], MediaUri = new MediaUri(id["p" + n], "test") }, id[n.ToLower()]),
+            new CreateCommentThreadChange(new CommentThread { Id = id["t" + n], SubjectId = id[n], SubjectType = SubjectType.Entry }),
+            new CreateCommentThreadChange(new CommentThread { Id = id["u" + n], SubjectId = id[n.ToLower()], SubjectType = SubjectType.Sense }),
+            new AddEntryComponentChange(id["l" + n], 1, id["D"], id[n]),
+            new AddVariantChange(id["v" + n], id["D"], id[n], id[n.ToLower()])
+        })
+    ];
+
+    private async Task<View> Replay(ISnapshotView baseline, IEnumerable<Step> steps)
+    {
+        var commits = new SortedSet<Commit>(Comparer<Commit>.Create((x, y) => x.CompareKey.CompareTo(y.CompareKey)));
+        var t = 1;
+        foreach (var step in steps) commits.Add(Make(step, t++));
+        return new(await SnapshotWorker.ReplayCommits(baseline, commits, Config, NullLogger.Instance));
+    }
+
+    private Commit Make(Step step, int t)
+    {
+        var commit = LabCommit.Create(step.Id, new HybridDateTime(Start.AddMinutes(t), 0), step.Changes);
+        foreach (var c in commit.ChangeEntities) c.AuthoredModelVersion = Config.ModelVersionBuilder.Versions[^1].Number;
+        return commit;
+    }
+
+    private static async Task<Step?> Author(View v, Ids id, string op)
+    {
+        // "A>B" "A>>B" (combines the meanings) "a>b" "-A" "-a"
+        if (op[0] == '-')
+        {
+            var x = id[op[1..]];
+            if (await v.Any<IMergeable>(x) is not { DeletedAt: not null, Merged: { } merged } o) return null;
+            if (o is Sense) return new(op, [new UndoMergeChange<Sense>(x, merged.IntoId)], Guid.NewGuid());
+            List<IChange> undo = [new UndoMergeChange<Entry>(x, merged.IntoId)];
+            foreach (var s in Senses)
+                if (await v.Any<Sense>(id[s]) is { Merged: { } sm } && sm.CommitId == merged.CommitId) undo.Add(new UndoMergeChange<Sense>(id[s], sm.IntoId));
+            return new(op, [.. undo], Guid.NewGuid());
+        }
+        var (from, into) = (id[op[..1]], id[op[^1..]]);
+        if (char.IsLower(op[0]))
+        {
+            if (await v.Live<Sense>(from) is null || await v.Live<Sense>(into) is null) return null;
+            return new(op, [new MergeChange<Sense>(from, into, included: await v.MergedHere(from, into))], Guid.NewGuid());
+        }
+        if (await v.Live<Entry>(from) is null || await v.Live<Entry>(into) is null) return null;
+        Dictionary<Guid, Guid> combine = [];
+        if (op.Contains(">>"))
+        {
+            List<Guid> mine = [], theirs = [];
+            foreach (var s in Senses)
+                if (await v.Live<Sense>(id[s]) is { } sense) { if (sense.EntryId == from) mine.Add(sense.Id); if (sense.EntryId == into) theirs.Add(sense.Id); }
+            if (mine.Count == 0 || theirs.Count == 0) return null;
+            foreach (var m in mine) combine[m] = theirs[0];
+        }
+        return new(op, [EntryMerge.MergeEntries(from, into, combine, await v.MergedHere([from, into, .. combine.Keys, .. combine.Values.Distinct()]))], Guid.NewGuid());
+    }
+
+    private static async Task<(Step Step, HashSet<Guid> Known)?> Delete(View v, Ids id, string name)
+    {
+        var x = id[name];
+        if (await v.Live<IObjectWithId>(x) is null) return null;
+        HashSet<Guid> known = [x];
+        List<Guid> inEntry = [];
+        if (char.IsUpper(name[0]))
+            foreach (var s in Senses) if (await v.Live<Sense>(id[s]) is { } sense && sense.EntryId == x) { inEntry.Add(sense.Id); known.Add(sense.Id); }
+        Guid[] merged = [.. await v.MergedHere([x, .. inEntry])];
+        var queue = new Queue<Guid>(merged);
+        while (queue.TryDequeue(out var m)) if (known.Add(m)) foreach (var n in await v.MergedHere(m)) queue.Enqueue(n);
+        foreach (var n in Words)
+        {
+            if (await v.Live<ExampleSentence>(id["e" + n]) is { } e && known.Contains(e.SenseId)) known.Add(e.Id);
+            foreach (var s in Senses) if (await v.Live<Sense>(id[s]) is { } sense && known.Contains(sense.Id)) known.UnionWith(sense.Pictures.Select(p => p.Id));
+        }
+        IChange change = char.IsUpper(name[0])
+            ? merged.Length > 0 ? new DeleteWithMergedChange<Entry>(x, merged) : new DeleteChange<Entry>(x)
+            : merged.Length > 0 ? new DeleteWithMergedChange<Sense>(x, merged) : new DeleteChange<Sense>(x);
+        return (new("x" + name, [change], Guid.NewGuid()), known);
+    }
+
+    private static async Task<List<string>> Lost(View v, Ids id, HashSet<Guid> known, string prefix = "")
+    {
+        List<string> lost = [];
+        foreach (var n in Words)
+        {
+            var (w, s) = (id[n.ToString()], id[char.ToLower(n).ToString()]);
+            if (!known.Contains(w))
+            {
+                var at = await v.Follow(w);
+                if (await v.Live<Entry>(at) is null) lost.Add($"word {n}");
+                else if (!await AnyLink<ComplexFormComponent>("l", l => l.ComponentEntryId == at)) lost.Add($"link to {n}");
+                else if (await v.Live<CommentThread>(id["t" + n]) is not { } t || t.SubjectId != at) lost.Add($"comment on {n}");
+            }
+            if (!known.Contains(s))
+            {
+                var at = await v.Follow(s);
+                if (await v.Live<Sense>(at) is not { } sense || await v.Live<Entry>(sense.EntryId) is null) lost.Add($"MEANING {n}");
+                else if (!await AnyLink<Variant>("v", l => l.MainSenseId == at && l.MainEntryId == sense.EntryId)) lost.Add($"variant link to meaning {n}");
+                else if (await v.Live<CommentThread>(id["u" + n]) is not { } t || t.SubjectId != at) lost.Add($"comment on meaning {n}");
+                if (await v.Any<Sense>(s) is { DeletedAt: null } own && await v.Live<Entry>(own.EntryId) is null) lost.Add($"entry of meaning {n}");
+            }
+            if (!known.Contains(id["e" + n]) && (await v.Live<ExampleSentence>(id["e" + n]) is not { } e || await v.Live<Sense>(e.SenseId) is null)) lost.Add($"example {n}");
+            var withPicture = 0;
+            foreach (var o in Senses) if (await v.Live<Sense>(id[o]) is { } os) withPicture += os.Pictures.Count(p => p.Id == id["p" + n]);
+            if (withPicture > 1) lost.Add($"picture {n} twice");
+            if (withPicture == 0 && !known.Contains(id["p" + n])) lost.Add($"picture {n}");
+        }
+        return [.. lost.Select(l => prefix + l)];
+
+        async Task<bool> AnyLink<T>(string kind, Func<T, bool> fits) where T : class, IObjectWithId
+        {
+            foreach (var n in Words) if (await v.Live<T>(id[kind + n]) is { } link && fits(link)) return true;
+            return false;
+        }
+    }
+
+    private static readonly string[] Ops =
+    [
+        .. from x in Entries from y in Entries where x != y from c in new[] { ">", ">>" } select x + c + y,
+        .. from x in Senses from y in Senses where x != y select x + ">" + y,
+        .. Entries.Concat(Senses).Select(x => "-" + x)
+    ];
+
+    private static bool Canonical(IEnumerable<string> ops)
+    {
+        var seen = "";
+        foreach (var c in string.Concat(ops).ToUpper().Where(char.IsLetter)) if (!seen.Contains(c)) seen += c;
+        return "ABC".StartsWith(seen);
+    }
+
+    private static IEnumerable<T[]> Interleave<T>(T[] a, T[] b)
+    {
+        if (a.Length == 0) { yield return b; yield break; }
+        if (b.Length == 0) { yield return a; yield break; }
+        foreach (var r in Interleave(a[1..], b)) yield return [a[0], .. r];
+        foreach (var r in Interleave(a, b[1..])) yield return [b[0], .. r];
+    }
+
+    private long _cases, _excused;
+    private readonly ConcurrentBag<string> _back = [];
+
+    /// <summary>Somebody took a merge back, so a meaning is in its word again. Somebody else, who saw the word without it, deletes that word. As with a new meaning</summary>
+    private async Task<string> PutBackIntoADeletedWord(ISnapshotView baseline, Ids id, Step[] steps, int k)
+    {
+        var found = "";
+        for (var i = 1; i < steps.Length; i++)
+        {
+            if (steps[i].Name[0] != 'x' || char.IsLower(steps[i].Name[1]) || !steps[..i].Any(s => s.Name[0] == '-')) continue;
+            var (n, w) = (steps[i].Name[1], id[steps[i].Name[1..]]);
+            var before = await Replay(baseline, steps[..i]);
+            var seen = await Replay(baseline, [.. steps[..k], .. steps[k..i].Where(s => s.Name[0] == 'x')]);
+            if ((await before.Live<Sense>(id[char.ToLower(n).ToString()]))?.EntryId == w && (await seen.Live<Sense>(id[char.ToLower(n).ToString()]))?.EntryId != w) found += n;
+        }
+        return found;
+    }
+    private readonly ConcurrentBag<string> _bad = [];
+
+    [Fact]
+    public async Task Table()
+    {
+        var depth = int.Parse(Environment.GetEnvironmentVariable("CT_OPS") ?? "2");
+        var maxDeletes = int.Parse(Environment.GetEnvironmentVariable("CT_DEL") ?? "2");
+        var seeds = int.Parse(Environment.GetEnvironmentVariable("CT_SEEDS") ?? "1");
+        var outFile = Environment.GetEnvironmentVariable("CT_OUT") ?? "/tmp/run/mergefix-table.txt";
+        List<(int Seed, string[] Prefix)> work = [.. from s in Enumerable.Range(1, seeds) from o in Ops from p in depth == 1 ? [""] : Ops where Canonical([o, p]) select (s, p == "" ? new[] { o } : [o, p])];
+        await Parallel.ForEachAsync(work, new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (w, _) =>
+        {
+            var id = new Ids(w.Seed);
+            foreach (var n in new[] { "A", "B", "C", "D", "a", "b", "c" }) id[n].ToString();
+            var baseline = await SnapshotWorker.ReplayCommits(new EmptyView(), new SortedSet<Commit>(Comparer<Commit>.Create((x, y) => x.CompareKey.CompareTo(y.CompareKey))) { Make(new("base", Base(id), Guid.NewGuid()), 0) }, Config, NullLogger.Instance);
+            if (Environment.GetEnvironmentVariable("CT_CHECKBASE") == "1") (await Lost(new View(baseline), id, [])).Should().BeEmpty();
+            await Extend(baseline, id, [], w.Prefix, depth, maxDeletes);
+        });
+        await File.WriteAllLinesAsync(outFile, [$"{_bad.Count} problems in {_cases}, {_excused} put back, {_back.Count} back", .. _bad.Order(StringComparer.Ordinal)]);
+        await File.WriteAllLinesAsync(outFile + ".back", _back.Order(StringComparer.Ordinal));
+    }
+
+    private async Task Extend(ISnapshotView baseline, Ids id, Step[] ops, string[] prefix, int depth, int maxDeletes)
+    {
+        if (ops.Length == depth) { await WithDeletes(baseline, id, ops, maxDeletes); return; }
+        foreach (var op in ops.Length < prefix.Length ? [prefix[ops.Length]] : Ops)
+        {
+            if (!Canonical([.. ops.Select(o => o.Name.Split('/')[0]), op])) continue;
+            // whoever does this knows all of the others, or none
+            for (var knows = 0; knows < (ops.Length == 0 ? 1 : 2); knows++)
+            {
+                var step = await Author(await Replay(baseline, knows == 0 ? ops : []), id, op);
+                if (step is null) continue;
+                await Extend(baseline, id, [.. ops, step with { Name = knows == 0 ? op : op + "/blind" }], prefix, depth, maxDeletes);
+            }
+        }
+    }
+
+    private async Task WithDeletes(ISnapshotView baseline, Ids id, Step[] ops, int maxDeletes)
+    {
+        // Without any delete
+        await Check(baseline, id, ops, [], "");
+        for (var k = 0; k <= ops.Length; k++) await Deletes(baseline, id, ops, k, [], [], maxDeletes);
+    }
+
+    private async Task Deletes(ISnapshotView baseline, Ids id, Step[] ops, int k, Step[] deletes, HashSet<Guid> known, int left)
+    {
+        if (left == 0) return;
+        var view = await Replay(baseline, [.. ops[..k], .. deletes]);
+        foreach (var name in Entries.Concat(Senses))
+        {
+            if (await Delete(view, id, name) is not var (step, knows)) continue;
+            Step[] all = [.. deletes, step];
+            HashSet<Guid> allKnown = [.. known, .. knows];
+            foreach (var rest in Interleave(ops[k..], all)) await Check(baseline, id, [.. ops[..k], .. rest], allKnown, $"knows {k}", k);
+            await Deletes(baseline, id, ops, k, all, allKnown, left - 1);
+        }
+    }
+
+    private static readonly bool ThenUndo = Environment.GetEnvironmentVariable("CT_UNDO") == "1";
+
+    private async Task Check(ISnapshotView baseline, Ids id, Step[] steps, HashSet<Guid> known, string note, int k = 0)
+    {
+        Interlocked.Increment(ref _cases);
+        var end = await Replay(baseline, steps);
+        var name = $"[{string.Join(' ', steps.Select(s => s.Name))}] {note}";
+        var lost = await Lost(end, id, known);
+        if (lost.Count > 0 && await PutBackIntoADeletedWord(baseline, id, steps, k) is { Length: > 0 } excused)
+        {
+            foreach (var l in lost) if (!excused.Contains(l[^1])) _bad.Add($"{name}: {l}");
+            Interlocked.Increment(ref _excused);
+        }
+        else foreach (var l in lost) _bad.Add($"{name}: {l}");
+        if (!steps.Any(s => s.Name[0] == '-'))
+            foreach (var o in Entries.Concat(Senses)) if (known.Contains(id[o]) && await end.Live<IObjectWithId>(id[o]) is not null) _back.Add($"{name}: back {o}");
+        if (!ThenUndo) return;
+        // Somebody who sees all of it takes one merge back: that comes back, and nothing that was there goes
+        HashSet<Guid> gone = [];
+        foreach (var o in Entries.Concat(Senses)) if (await end.Any<IObjectWithId>(await end.Follow(id[o])) is null or { DeletedAt: not null }) gone.Add(id[o]);
+        foreach (var n in Words)
+        {
+            if (await end.Live<ExampleSentence>(id["e" + n]) is not { } e || await end.Live<Sense>(e.SenseId) is null) gone.Add(id["e" + n]);
+            var there = false;
+            foreach (var o in Senses) if (await end.Live<Sense>(id[o]) is { } os && os.Pictures.Any(p => p.Id == id["p" + n])) there = true;
+            if (!there) gone.Add(id["p" + n]);
+        }
+        foreach (var o in Entries.Concat(Senses))
+        {
+            if (await Author(end, id, "-" + o) is not { } undo) continue;
+            Interlocked.Increment(ref _cases);
+            var after = await Replay(baseline, [.. steps, undo]);
+            foreach (var l in await Lost(after, id, gone, "after -" + o + " ")) _bad.Add($"{name}: {l}");
+            if (char.IsUpper(o[0]) && await after.Live<Entry>(id[o]) is null) _bad.Add($"{name}: after -{o} it isn't back");
+        }
+    }
+
+    private class LabCommit : Commit
+    {
+        [System.Diagnostics.CodeAnalysis.SetsRequiredMembers]
+        private LabCommit(Guid id, HybridDateTime time) : base(id, time) { HybridDateTime = time; }
+        public static LabCommit Create(Guid id, HybridDateTime time, IChange[] changes) => new(id, time)
+        {
+            ClientId = Guid.NewGuid(),
+            ChangeEntities = [.. changes.Select((c, i) => new SIL.Harmony.Core.ChangeEntity<IChange> { Index = i, CommitId = id, EntityId = c.EntityId, Change = c })]
+        };
+    }
+}

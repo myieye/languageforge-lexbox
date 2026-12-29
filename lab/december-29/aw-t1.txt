@@ -1,0 +1,16 @@
+  Determining projects to restore...
+/home/user/wt/addwords-fix/backend/FwLite/MiniLcm/MiniLcm.csproj : warning NU1510: PackageReference Microsoft.Extensions.DependencyInjection.Abstractions will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item. [/home/user/wt/addwords-fix/backend/FwLite/MiniLcm.Tests/MiniLcm.Tests.csproj]
+/home/user/wt/addwords-fix/backend/FwLite/MiniLcm/MiniLcm.csproj : warning NU1510: PackageReference Microsoft.Extensions.Logging.Abstractions will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item. [/home/user/wt/addwords-fix/backend/FwLite/MiniLcm.Tests/MiniLcm.Tests.csproj]
+  Restored /home/user/wt/addwords-fix/backend/FwLite/MiniLcm.Tests/MiniLcm.Tests.csproj (in 890 ms).
+  Restored /home/user/wt/addwords-fix/backend/Analyzers/LexboxAnalyzers/LexboxAnalyzers.csproj (in 888 ms).
+  Restored /home/user/wt/addwords-fix/backend/FwLite/MiniLcm/MiniLcm.csproj (in 890 ms).
+/home/user/wt/addwords-fix/backend/FwLite/MiniLcm/MiniLcm.csproj : warning NU1510: PackageReference Microsoft.Extensions.DependencyInjection.Abstractions will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+/home/user/wt/addwords-fix/backend/FwLite/MiniLcm/MiniLcm.csproj : warning NU1510: PackageReference Microsoft.Extensions.Logging.Abstractions will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+  LexboxAnalyzers -> /home/user/wt/addwords-fix/backend/Analyzers/LexboxAnalyzers/bin/Debug/netstandard2.0/LexboxAnalyzers.dll
+  MiniLcm -> /home/user/wt/addwords-fix/backend/FwLite/MiniLcm/bin/Debug/net11.0/MiniLcm.dll
+  MiniLcm.Tests -> /home/user/wt/addwords-fix/backend/FwLite/MiniLcm.Tests/bin/Debug/net11.0/MiniLcm.Tests.dll
+Test run for /home/user/wt/addwords-fix/backend/FwLite/MiniLcm.Tests/bin/Debug/net11.0/MiniLcm.Tests.dll (.NETCoreApp,Version=v11.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:     4, Skipped:     0, Total:     4, Duration: 55 ms - MiniLcm.Tests.dll (net11.0)
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.

@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/ui/words-without-text.test.ts:4:1 › a word without text says in the list what it has, and can be heard and seen where it is written down (8.2s)
+
+  1 passed (9.4s)
