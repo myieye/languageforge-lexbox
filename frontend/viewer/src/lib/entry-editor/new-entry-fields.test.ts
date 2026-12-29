@@ -38,6 +38,13 @@ describe('newEntryFields', () => {
       .toEqual(['citationForm', 'lexemeForm', 'partOfSpeechId', 'publishIn', 'semanticDomains']);
   });
 
+  it('offers the custom fields that a custom view ticks, but not the ones of the built-in views', () => {
+    const customFields = [{fieldId: 'custom-ticked' as const, show: true}, {fieldId: 'custom-other' as const, show: false}];
+    const view = {...viewWith('lexemeForm'), senseFields: customFields};
+    expect(newEntryFields(view)).toEqual(['lexemeForm']);
+    expect(newEntryFields({...view, custom: true} as View)).toEqual(['lexemeForm', 'custom-ticked']);
+  });
+
   it('ignores empty templates', () => {
     expect(newEntryFields(viewWith('citationForm'), {publishIn: []}, {partOfSpeech: undefined, semanticDomains: []})).toEqual(['citationForm']);
   });

@@ -49,6 +49,7 @@ export function defaultEntry(): IEntry {
     publishIn: [],
     morphType: MorphTypeKind.Stem,
     homographNumber: 0,
+    customFields: {texts: {}},
   };
 }
 
@@ -63,6 +64,7 @@ export function defaultSense(entryId: string): ISense {
     semanticDomains: [],
     exampleSentences: [],
     pictures: [],
+    customFields: {texts: {}},
   };
 }
 
@@ -73,6 +75,7 @@ export function defaultExampleSentence(senseId: string): IExampleSentence {
     sentence: {},
     translations: [],
     reference: {spans: []},
+    customFields: {texts: {}},
   };
 }
 

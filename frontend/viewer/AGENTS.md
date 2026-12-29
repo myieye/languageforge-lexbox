@@ -44,6 +44,10 @@ task fw-lite:has-stale-generated-types
 
 The generated files are located in `src/lib/dotnet-types/generated-types/`.
 
+### Custom fields
+
+`src/lib/views/custom-fields.ts` has the rules. The project's fields are part of every view (`custom-<definition id>`), so code that goes through `view.entryFields` etc. gets them. Read values with `fieldValue`. Never show an empty box for a text that exists: a single text shows in its own writing system whatever the view hides, null `customFields` hides the field, and the backend refuses a save with a text of a deleted field.
+
 ### Testing
 
 | Suite | Location | Runnable here? |

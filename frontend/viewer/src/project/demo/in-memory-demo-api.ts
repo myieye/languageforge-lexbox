@@ -40,6 +40,7 @@ import {
 } from '$lib/dotnet-types';
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
+import {demoCustomFieldDefinitions, withParts} from './demo-custom-fields';
 import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
 import {useWritingSystemService, WritingSystemService} from '../data/writing-system-service.svelte';
@@ -64,6 +65,10 @@ import type {IServerStatus} from '$lib/dotnet-types/generated-types/FwLiteShared
 import type {IFolderSyncSummary} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/IFolderSyncSummary';
 import type {IUpdateService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IUpdateService';
 import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-types/FwLiteShared/AppUpdate';
+import type {ICustomFieldsChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ICustomFieldsChangedEvent';
+import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
+import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
+import {ProjectDataFormat} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ProjectDataFormat';
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
@@ -207,9 +212,6 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         await inMemoryLexboxApi.turnOnAudio(audioWsId);
         inMemoryLexboxApi.#projectEventBus.notifyWritingSystemsChanged();
       },
-      setCustomFields(fields: ICustomFieldDefinition[]) {
-        inMemoryLexboxApi.setCustomFields(fields);
-      },
       async setMerging(offer: boolean, undo = offer) {
         inMemoryLexboxApi.setMerging(offer, undo);
         await projectContext.refetchFeatures();
@@ -248,6 +250,15 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           },
         });
         await projectContext.refetchFeatures();
+      },
+      setCustomFields(definitions: ICustomFieldDefinition[]) {
+        inMemoryLexboxApi.setCustomFields(definitions);
+        eventBus.notifyEvent({
+          type: FwEventType.ProjectEvent,
+          isGlobal: true,
+          project: {name: inMemoryLexboxApi.projectName, dataFormat: ProjectDataFormat.Harmony},
+          event: {type: FwEventType.CustomFieldsChanged, isGlobal: false} satisfies ICustomFieldsChangedEvent,
+        } as IProjectEvent);
       },
       setProjectRole(role: UserProjectRole) {
         // The demo has no project data (so it counts as local and manageable) until a test sets a role.
@@ -595,6 +606,31 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     this._commentThreads = this._commentThreads.map(thread => thread.id === threadId ? {...thread, updatedAt} : thread);
   }
 
+  private _customFields = demoCustomFieldDefinitions();
+
+  getCustomFieldDefinitions(): Promise<ICustomFieldDefinition[]> {
+    return Promise.resolve(JSON.parse(JSON.stringify(this._customFields)) as ICustomFieldDefinition[]);
+  }
+
+  /** As a sync would: the texts of a deleted field go with it */
+  setCustomFields(definitions: ICustomFieldDefinition[]): void {
+    const deleted = this._customFields.filter(field => !definitions.some(({id}) => id === field.id));
+    this._customFields = definitions;
+    for (const entry of this._entries) {
+      const texts = withParts(entry).flatMap(object => object.customFields ? [object.customFields.texts] : []);
+      if (!texts.some(t => deleted.some(({id}) => id in t))) continue;
+      texts.forEach(t => deleted.forEach(({id}) => delete t[id]));
+      this.#projectEventBus.notifyEntryUpdated(entry);
+    }
+  }
+
+  /** The backend refuses the whole save too */
+  private checkCustomFields(entry: IEntry): void {
+    const unknown = withParts(entry).flatMap(object => Object.keys(object.customFields?.texts ?? {}))
+      .find(id => !this._customFields.some(field => field.id === id));
+    if (unknown) throw new Error(`There is no custom field ${unknown}. It may have been deleted in FieldWorks.`);
+  }
+
   private _customViews: ICustomView[] = [{
     id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
     name: 'Portuguese and audio',
@@ -816,7 +852,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entry;
   }
 
-  updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
+  async updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
+    this.checkCustomFields(after);
     const index = this._entries.findIndex(e => e.id === after.id);
     if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
     this._entries.splice(index, 1, after);
@@ -863,17 +900,6 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       this.#projectEventBus.notifyEntryDeleted(guid);
     }
     return Promise.resolve();
-  }
-
-  #customFields: ICustomFieldDefinition[] = [];
-
-  getCustomFieldDefinitions(): Promise<ICustomFieldDefinition[]> {
-    return Promise.resolve(copy(this.#customFields) as ICustomFieldDefinition[]);
-  }
-
-  /** Test-only: the demo project has none */
-  setCustomFields(fields: ICustomFieldDefinition[]) {
-    this.#customFields = fields;
   }
 
   #merges = new Map<string, DemoMerge>();

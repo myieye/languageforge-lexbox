@@ -57,6 +57,11 @@ public class ProjectEventBus : IDisposable
         PublishEvent(project, new PartsOfSpeechChangedEvent());
     }
 
+    public void PublishCustomFieldsChanged(IProjectIdentifier project)
+    {
+        PublishEvent(project, new CustomFieldsChangedEvent());
+    }
+
     private IObservable<T> OnProjectEvent<T>(IProjectIdentifier project) where T : IFwEvent
     {
         return _globalEventBus.OnGlobalEvent

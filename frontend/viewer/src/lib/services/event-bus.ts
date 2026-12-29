@@ -138,6 +138,15 @@ export class EventBus {
   }
 
   /** Not tied to a component's lifecycle: the caller must call the returned unsubscribe. */
+  public onCustomFieldsChanged(projectCode: string, callback: () => void): () => void {
+    return this.onEvent(event => {
+      if (isProjectEvent(event) && event.project.name === projectCode && event.event.type === FwEventType.CustomFieldsChanged) {
+        callback();
+      }
+    });
+  }
+
+  /** Not tied to a component's lifecycle: the caller must call the returned unsubscribe. */
   public onProjectEntriesChanged(projectCode: string, callback: (event: IEntriesChangedEvent) => void): () => void {
     return this.onEvent(event => {
       if (isProjectEvent(event) && event.project.name === projectCode && isEntriesChangedEvent(event.event)) {

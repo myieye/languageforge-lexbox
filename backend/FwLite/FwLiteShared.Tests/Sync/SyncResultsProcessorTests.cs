@@ -166,6 +166,22 @@ public class SyncResultsProcessorTests
         deletedThreadIds.Should().ContainSingle().Which.Should().Be(deletedThreadId);
     }
 
+    public static TheoryData<IChange, bool> CustomFieldChanges() => new()
+    {
+        { new CreateCustomFieldDefinitionChange(Guid.NewGuid(), "LexSense", "String", "Speaker", "Speaker", null, -1, true), true },
+        { new EditCustomFieldDefinitionChange(Guid.NewGuid(), "Renamed", null, -1, true), true },
+        { new DeleteChange<CustomFieldDefinition>(Guid.NewGuid()), true },
+        { new SetCustomFieldTextChange<Sense>(Guid.NewGuid(), Guid.NewGuid(), "en", new RichString("text", "en")), false },
+        { new DeleteChange<Entry>(Guid.NewGuid()), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(CustomFieldChanges))]
+    public void SyncResultsHaveCustomFieldChanges_ForDefinitionsOnly(IChange change, bool expected)
+    {
+        SyncResultsProcessor.SyncResultsHaveCustomFieldChanges(ResultsWith(change)).Should().Be(expected);
+    }
+
     [Fact]
     public void SyncResultsHaveCommentChanges_TrueForCreatedComment()
     {

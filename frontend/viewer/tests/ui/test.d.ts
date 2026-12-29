@@ -19,15 +19,13 @@ declare global {
       /** Toggle the demo's "Open in FieldWorks" feature (off by default) and refetch project features. */
       setOpenWithFlex: (openWithFlex: boolean) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
-      /** The demo project has none */
-      setCustomFields: (fields: ICustomFieldDefinition[]) => void;
       setMerging: (offer: boolean, undo?: boolean) => Promise<void>;
       /** Create a custom view and refresh the app's list of views. */
       addCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Change a custom view, as another device syncing an edit of it would. */
       updateCustomView: (customView: ICustomView) => Promise<ICustomView>;
-      /** The demo has no history until a test sets one. */
-      setHistoryService: (historyService: IHistoryServiceJsInvokable) => void;
+      /** Replace the project's custom fields, as a sync would after a change in FieldWorks. */
+      setCustomFields: (definitions: ICustomFieldDefinition[]) => void;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
       setProjectRole: (role: UserProjectRole) => void;
       /** The demo has no history until a test sets one. */

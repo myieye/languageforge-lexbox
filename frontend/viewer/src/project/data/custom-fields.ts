@@ -1,10 +1,8 @@
 import type {ICustomFieldDefinition} from '$lib/dotnet-types';
-import {useProjectContext} from '$project/project-context.svelte';
+import {useCustomFieldService} from './custom-field-service.svelte';
 
-const customFieldsSymbol = Symbol.for('fw-lite-custom-fields');
 export function useCustomFieldDefinitions() {
-  const projectContext = useProjectContext();
-  return projectContext.getOrAddAsync<ICustomFieldDefinition[]>(customFieldsSymbol, [], api => api.getCustomFieldDefinitions());
+  return useCustomFieldService().definitions;
 }
 
 /** It has room for one text, whatever its language. The other types have one for each writing system. */

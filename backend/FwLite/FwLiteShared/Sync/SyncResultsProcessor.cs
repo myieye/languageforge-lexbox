@@ -88,12 +88,13 @@ public class SyncResultsProcessor(
     }
 
     /// <summary>
-    /// Tells the UI which entries changed, and whether any writing systems, user comments or comment threads did.
+    /// Tells the UI which entries changed, and whether any writing systems, custom fields, user comments or comment threads did.
     /// </summary>
     public async Task SendNotifications(SyncResults syncResults)
     {
-        // First: entries can have text in a new writing system
+        // First: entries can have text in a new writing system or custom field
         SendWritingSystemNotifications(syncResults);
+        SendCustomFieldNotifications(syncResults);
         await SendEntryNotifications(syncResults);
         SendCommentNotifications(syncResults);
     }
@@ -164,6 +165,19 @@ public class SyncResultsProcessor(
         return syncResults.MissingFromLocal
             .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
             .Any(change => change.EntityType == typeof(WritingSystem));
+    }
+
+    private void SendCustomFieldNotifications(SyncResults syncResults)
+    {
+        if (SyncResultsHaveCustomFieldChanges(syncResults))
+            changeEventBus.PublishCustomFieldsChanged(currentProjectService.Project);
+    }
+
+    public static bool SyncResultsHaveCustomFieldChanges(SyncResults syncResults)
+    {
+        return syncResults.MissingFromLocal
+            .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
+            .Any(change => change.EntityType == typeof(CustomFieldDefinition));
     }
 
     private void SendCommentNotifications(SyncResults syncResults)

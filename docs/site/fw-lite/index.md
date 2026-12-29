@@ -40,6 +40,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   words.
 - [Merge two words](/fw-lite/merge-words): what to do when a word is in the
   dictionary twice, and how to find such words.
+- [Use custom fields](/fw-lite/custom-fields): see and change the fields your team added in
+  FieldWorks Classic.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

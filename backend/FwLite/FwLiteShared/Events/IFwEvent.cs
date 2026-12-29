@@ -6,6 +6,7 @@ namespace FwLiteShared.Events;
 [JsonDerivedType(typeof(EntriesChangedEvent), nameof(EntriesChangedEvent))]
 [JsonDerivedType(typeof(CommentsChangedEvent), nameof(CommentsChangedEvent))]
 [JsonDerivedType(typeof(PartsOfSpeechChangedEvent), nameof(PartsOfSpeechChangedEvent))]
+[JsonDerivedType(typeof(CustomFieldsChangedEvent), nameof(CustomFieldsChangedEvent))]
 [JsonDerivedType(typeof(ProjectEvent), nameof(ProjectEvent))]
 [JsonDerivedType(typeof(AuthenticationChangedEvent), nameof(AuthenticationChangedEvent))]
 [JsonDerivedType(typeof(SyncEvent), nameof(SyncEvent))]
@@ -28,6 +29,7 @@ public enum FwEventType
     EntriesChanged,
     CommentsChanged,
     PartsOfSpeechChanged,
+    CustomFieldsChanged,
     AuthenticationChanged,
     ProjectEvent,
     Sync,

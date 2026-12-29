@@ -41,7 +41,8 @@ public record CustomView : IObjectWithId<CustomView>
     public required string Name { get; set; }
     public ViewBase Base { get; set; }
 
-    // Visibility = presence in the array. Field order in the list is ignored; builtin order is used,
+    // Visibility = presence in the array. The order of custom fields ("custom-" and the id of the definition) counts.
+    // That of the built-in fields is ignored; builtin order is used, and the custom fields come after them.
     // If view-level ordering is desired, an explicit flag should be introduced on the view,
     // since project-level field ordering is more likely.
     public ViewField[] EntryFields { get; set; } = [];

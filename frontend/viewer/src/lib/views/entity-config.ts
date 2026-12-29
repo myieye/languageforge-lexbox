@@ -1,5 +1,6 @@
 import {msg} from 'svelte-i18n-lingui';
 import type {IEntry, IExampleSentence, IMultiString, IRichMultiString, ISense} from '$lib/dotnet-types';
+import type {CustomFieldId} from './custom-fields';
 import {vt, type ViewText} from './view-text';
 
 export interface FieldData {
@@ -27,7 +28,7 @@ type EntityModels = {entry: IEntry; sense: ISense; example: IExampleSentence};
 // Model fields with no editor field. A new model field has to be added here or to entityConfig, so it can't be forgotten.
 type NotEditorFields = {
   // homographNumber is shown with the headword
-  // customFields: its fields come from the project, and nothing shows them yet
+  // customFields: its fields come from the project, see custom-fields.ts
   entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber' | 'customFields';
   sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences' | 'customFields';
   example: 'id' | 'deletedAt' | 'senseId' | 'customFields';
@@ -163,7 +164,7 @@ export type EntryFieldId = ViewFieldId<'entry'>;
 export type SenseFieldId = ViewFieldId<'sense'>;
 export type ExampleFieldId = ViewFieldId<'example'>;
 /** Unique across the three entities, so code can pass one without its entity. Ids made at run time must be too. */
-export type FieldId = EntryFieldId | SenseFieldId | ExampleFieldId;
+export type FieldId = EntryFieldId | SenseFieldId | ExampleFieldId | CustomFieldId;
 
 export function getEntityConfig<T extends EntityType>(entityType: T): EntityConfig<T> {
   return entityConfig[entityType] as EntityConfig<T>;

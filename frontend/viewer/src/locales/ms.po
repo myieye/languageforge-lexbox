@@ -222,6 +222,11 @@ msgstr ""
 msgid "{0} MB"
 msgstr "{0} MB"
 
+#. Read out by screen readers after a field was moved in the form for custom views. {0} is the name of the field
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "{0} moved to position {1} of {2}"
+msgstr ""
+
 #. Beside the previous and next buttons of an open entry: {0} = its place in the list, {1} = how many entries the list has, e.g. "13 of 56"
 #: src/project/browse/EntryView.svelte
 msgid "{0} of {1}"
@@ -2055,6 +2060,11 @@ msgstr ""
 msgid "custom fields"
 msgstr ""
 
+#. Heading for the fields that a team added to its project in FieldWorks
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Custom fields"
+msgstr ""
+
 #: src/lib/restore/RestoreVersion.svelte
 msgid "Custom fields stay as they are."
 msgstr ""
@@ -2273,6 +2283,11 @@ msgstr ""
 #. Line in the activity list, past tense
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Deleted conversation"
+msgstr ""
+
+#: src/lib/entry-editor/diff-view/DiffCustomFields.svelte
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "Deleted custom field"
 msgstr ""
 
 #. Status on a tab: the item was deleted after this change. Not an instruction to delete it later.
@@ -4330,9 +4345,9 @@ msgstr ""
 msgid "Move"
 msgstr "Gerak"
 
-#. Tooltip on a button that opens a menu to move an item to another position in its list
-#. {0} is the item, e.g. "Sense 2" or "Example 1"
+#. Screen reader name of the button that moves something up or down in a list. {0} is its name
 #: src/lib/entry-editor/EntityListItemActions.svelte
+#: src/lib/views/custom/CustomViewCustomFields.svelte
 msgid "Move {0}"
 msgstr ""
 
@@ -5014,6 +5029,11 @@ msgstr ""
 #. Small note under the list item "Add and change entries" (heading "A plugin can"). "it" is the plugin.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Only if editing was turned on for it, and only with your approval"
+msgstr ""
+
+#. {0} is a list of fields, such as dates and lists, whose content FieldWorks Lite doesn't show
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Only in FieldWorks: {0}"
 msgstr ""
 
 #: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
@@ -6566,6 +6586,11 @@ msgstr ""
 msgid "Show unchanged fields"
 msgstr ""
 
+#. Beside a field whose texts haven't arrived from FieldWorks yet
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Shows here after the next sync with FieldWorks"
+msgstr ""
+
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Sign in to add comments."
 msgstr "Log masuk untuk menambah komen."
@@ -6967,6 +6992,10 @@ msgstr ""
 msgid "The entry you select becomes a variant of {0}."
 msgstr ""
 
+#: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
+msgid "The field \"{0}\" was deleted in FieldWorks. What you typed in it can't be saved."
+msgstr ""
+
 #: src/lib/merge/MergeResult.svelte
 msgid "The formatting of \"{0}\", such as bold or color"
 msgstr ""
@@ -7338,6 +7367,10 @@ msgstr ""
 #: src/project/tasks/TaskView.svelte
 msgid "This task is complete"
 msgstr "Tugasan ini selesai"
+
+#: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
+msgid "This text is in a writing system that the project doesn't list. It can be changed in FieldWorks."
+msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "This version"

@@ -6,6 +6,9 @@
   import {asString, useWritingSystemService} from '$project/data';
   import {entityConfig, type ExampleFieldId} from '../../views/entity-config';
   import {cn, draftTranslation, isDraft} from '$lib/utils';
+  import type {CustomFieldId} from '$lib/views/custom-fields';
+  import CustomFieldRows from './CustomFieldRows.svelte';
+  import {ShownFields} from './shown-fields.svelte';
   import {tvt} from '$lib/views/view-text';
   import {RichMultiWsInput, RichWsInput} from '$lib/components/field-editors';
   import type {EditorSubGridProps} from '$lib/components/editor/editor-sub-grid.svelte';
@@ -17,7 +20,7 @@
   interface Props extends Omit<EditorSubGridProps, 'onchange'> {
     example: IExampleSentence;
     readonly?: boolean;
-    onchange?: (example: IExampleSentence, field: ExampleFieldId) => void;
+    onchange?: (example: IExampleSentence, field: ExampleFieldId | CustomFieldId) => void;
   }
 
   const {
@@ -31,7 +34,7 @@
   const viewService = useViewService();
   initSubjectContext(() => example);
 
-  function onFieldChanged(field: ExampleFieldId) {
+  function onFieldChanged(field: ExampleFieldId | CustomFieldId) {
     onchange?.(example, field);
   }
 
@@ -43,7 +46,8 @@
     return hasTranslations ? undefined : draftTranslation(() => example);
   });
 
-  const exampleFields = $derived(viewService.currentView.exampleFields);
+  const shownFields = new ShownFields(() => example, () => viewService.currentView.exampleFields);
+  const exampleFields = $derived(shownFields.current);
   const fields = $derived(fieldRecord(exampleFields));
 </script>
 
@@ -95,4 +99,6 @@
       </Editor.Field.Body>
     </Editor.Field.Root>
   {/if}
+
+  <CustomFieldRows object={example} fields={exampleFields} {readonly} onchange={onFieldChanged} />
 </Editor.SubGrid>

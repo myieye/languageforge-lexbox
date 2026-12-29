@@ -1,3 +1,4 @@
+import {addDemoCustomFields} from './demo-custom-fields';
 import {type IEntry, type IMorphType, type IVariantType, type IWritingSystems, MorphTypeKind, WritingSystemType} from '$lib/dotnet-types';
 
 export {projectName} from './demo-project-name';
@@ -423,3 +424,4 @@ export const variantTypes: IVariantType[] = [
   {id: '837ebe72-8c1d-4864-95d9-fa313c499d78', name: {en: 'Past'}},
   {id: '0c4663b3-4d9a-47af-b9a1-c8565d8112ed', name: {en: 'Spelling Variant'}},
 ];
+addDemoCustomFields(entries);
