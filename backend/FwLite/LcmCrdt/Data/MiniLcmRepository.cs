@@ -370,7 +370,8 @@ public class MiniLcmRepository(
             QueryOptions.QueryAll,
             0,
             options?.Filter,
-            options?.MatchDiacritics ?? false
+            options?.MatchDiacritics ?? false,
+            options?.NeedsReview ?? false
         );
 
         IQueryable<Entry> queryable;

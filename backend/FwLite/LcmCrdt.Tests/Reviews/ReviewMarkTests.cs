@@ -306,6 +306,19 @@ public class ReviewMarkTests
         queries.Select(q => q.Normalized(NormalizationForm.FormD)).Should().OnlyContain(q => q.NeedsReview).And.OnlyContain(q => q.HasFilter);
     }
 
+    /// <summary>The list scrolls to the selected word with this</summary>
+    [Fact]
+    public async Task ThePlaceInTheListOfWordsToReview()
+    {
+        var (devices, first) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var second = await devices.First.SeedEntry("word that comes later");
+        await devices.First.Mark(first.Id);
+        var options = new IndexQueryOptions(NeedsReview: true);
+        (await devices.First.Api.GetEntryIndex(second.Id, null, options)).Should().Be(0);
+        (await devices.First.Api.GetEntryIndex(first.Id, null, options)).Should().Be(-1);
+    }
+
     [Fact]
     public async Task MarkingMany_SkipsWhatIsReviewed()
     {
