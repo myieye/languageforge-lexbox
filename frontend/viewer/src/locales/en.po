@@ -621,6 +621,10 @@ msgstr "All activity types"
 msgid "All authors"
 msgstr "All authors"
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "All fields go back to how they were then."
+msgstr "All fields go back to how they were then."
+
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -957,6 +961,12 @@ msgstr "Change entry “{0}”"
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Change it before adding"
 msgstr "Change it before adding"
+
+#. Message after "Undo this change", and mark on the new line in the history
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Change undone"
+msgstr "Change undone"
 
 #. Activity-log line. {0} = field label (e.g. "Part of speech") or singular list-item noun (e.g. "complex form type"). Used when the new value is unknown or not displayed.
 #: src/lib/activity/ChangeSummary.svelte
@@ -3429,6 +3439,10 @@ msgstr "Only if editing was turned on for it, and only with your approval"
 msgid "Only project managers can add or change plugins."
 msgstr "Only project managers can add or change plugins."
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Only this change goes back. Newer changes in other fields stay."
+msgstr "Only this change goes back. Newer changes in other fields stay."
+
 #. Button to open downloaded project
 #: src/home/Server.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -4155,14 +4169,7 @@ msgstr "Restore"
 msgid "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
 msgstr "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
 
-#: src/lib/history/HistoryView.svelte
-msgid "Restore the version before this change"
-msgstr "Restore the version before this change"
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Restore the version before this change?"
-msgstr "Restore the version before this change?"
-
+#. Button in the history of a word. Everything goes back to how it was right after this change
 #: src/lib/history/HistoryView.svelte
 msgid "Restore this version"
 msgstr "Restore this version"
@@ -5308,6 +5315,16 @@ msgstr "Unable to open in FieldWorks"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
+
+#. Button in the history of a word. Takes back only what this one change did. Newer changes in other fields stay
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Undo this change"
+msgstr "Undo this change"
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Undo this change?"
+msgstr "Undo this change?"
 
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte

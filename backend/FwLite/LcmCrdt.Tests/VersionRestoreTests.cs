@@ -34,12 +34,17 @@ public class VersionRestoreTests : IAsyncLifetime
     private async Task<Guid[]> Commits(Guid objectId) =>
         [.. (await History.GetHistory(objectId).ToArrayAsync()).Select(h => h.CommitId).Distinct()];
 
-    private async Task<VersionRestore> Restore(Guid commitId, Guid objectId)
+    private async Task<VersionRestore?> GetUndo(Guid commitId, Guid objectId) => (await Service.GetVersionRestores(commitId, objectId)).Undo;
+    private async Task<VersionRestore?> GetRestore(Guid commitId, Guid objectId) => (await Service.GetVersionRestores(commitId, objectId)).Restore;
+
+    private async Task<VersionRestore> Undo(Guid commitId, Guid objectId) => await Write(commitId, objectId, await GetUndo(commitId, objectId));
+    private async Task<VersionRestore> Restore(Guid commitId, Guid objectId) => await Write(commitId, objectId, await GetRestore(commitId, objectId));
+
+    private async Task<VersionRestore> Write(Guid commitId, Guid objectId, VersionRestore? shown)
     {
-        var restore = await Service.GetVersionRestore(commitId, objectId);
-        restore.Should().NotBeNull();
-        (await Service.RestoreVersion(commitId, objectId, restore!.CurrentSnapshotId)).Should().BeTrue();
-        return restore;
+        shown.Should().NotBeNull();
+        (await Service.RestoreVersion(commitId, objectId, shown!.Undo, shown.CurrentSnapshotId)).Should().BeTrue();
+        return shown;
     }
 
     private async Task<int> CommitCount() => await _fixture.DbContext.Set<SIL.Harmony.Commit>().ToAsyncEnumerable().CountAsync();
@@ -53,7 +58,7 @@ public class VersionRestoreTests : IAsyncLifetime
         ["Entry.CitationForm"] = null,
         ["Entry.LiteralMeaning"] = null,
         ["Entry.Note"] = null,
-        ["Entry.MorphType"] = null,
+        ["Entry.MorphType"] = "FieldWorks doesn't take it from FW Lite yet: the next sync would change it back",
         ["Entry.ComplexFormTypes"] = null,
         ["Entry.PublishIn"] = null,
         ["Entry.Id"] = "never changes",
@@ -148,7 +153,6 @@ public class VersionRestoreTests : IAsyncLifetime
             e.CitationForm = new();
             e.LiteralMeaning = Rich("new");
             e.Note = new() { ["fr"] = new RichString("new", "fr") };
-            e.MorphType = MorphTypeKind.Stem;
             e.ComplexFormTypes = [items.Type];
             e.PublishIn = [items.Publication];
             var s = e.Senses[0];
@@ -168,7 +172,7 @@ public class VersionRestoreTests : IAsyncLifetime
         foreach (var id in new[] { before.Id, sense.Id, example.Id })
         {
             var shown = await Restore((await Commits(id))[0], id);
-            shown.BeforeChange.Should().BeFalse();
+            shown.Undo.Should().BeFalse();
             shown.LeftOut.Should().BeEmpty();
             // what was shown is what is there now
             AssertSame(await _fixture.DataModel.GetLatest<IObjectWithId>(id), shown.Restored);
@@ -181,7 +185,7 @@ public class VersionRestoreTests : IAsyncLifetime
         // and back: a restore is undone the same way, from the top of the history
         foreach (var id in new[] { before.Id, sense.Id, example.Id })
         {
-            (await Restore((await Commits(id))[^1], id)).BeforeChange.Should().BeTrue();
+            await Undo((await Commits(id))[^1], id);
         }
         AssertSame(await Get(before.Id), edited);
     }
@@ -341,50 +345,143 @@ public class VersionRestoreTests : IAsyncLifetime
         now.Senses[0].PartOfSpeechId.Should().Be(items.PartOfSpeech.Id, "an old one that is gone doesn't empty the field");
     }
 
-    #region Which version
+    #region Undo
+
+    // word -> note A -> citation form B -> note C
+    private async Task<(Guid Id, Guid[] Commits)> EntryWithFourVersions()
+    {
+        var id = (await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" } }, CreateEntryOptions.AsIs)).Id;
+        await Edit(id, e => e.Note = Rich("A"));
+        await Edit(id, e => e.CitationForm["en"] = "B");
+        await Edit(id, e => e.Note = Rich("C"));
+        return (id, await Commits(id));
+    }
+
+    private static (string? Note, string? Citation) Texts(VersionRestore? restore) => restore?.Restored is not Entry e
+        ? (null, null)
+        : (e.Note.TryGetValue("en", out var note) ? note.GetPlainText() : "", e.CitationForm["en"]);
 
     [Fact]
-    public async Task ChoosingTheChangeThatEmptiedAText_BringsItBack()
+    public async Task EveryLineRestoresItsOwnVersion_AndUndoesOnlyItself()
+    {
+        var (id, commits) = await EntryWithFourVersions();
+        var lines = new List<((string?, string?) Restore, (string?, string?) Undo)>();
+        foreach (var commit in commits) lines.Add((Texts(await GetRestore(commit, id)), Texts(await GetUndo(commit, id))));
+
+        lines.Should().Equal(
+            (("", ""), (null, null)), // nothing came before the word was created
+            (("A", ""), ("", "B")),
+            (("A", "B"), ("C", "")),
+            ((null, null), ("A", "B"))); // this is the version of now
+    }
+
+    [Fact]
+    public async Task Undo_BringsAnEmptiedTextBack_AndKeepsNewerEditsInOtherFields()
     {
         var entry = await CreateFullEntry("old");
-        await Edit(entry.Id, e => e.Note = new());
+        await Edit(entry.Id, e => { e.Note = new() { ["fr"] = new RichString("fr", "fr") }; e.PublishIn = []; });
+        var commits = (await Commits(entry.Id))[1..];
+        commits.Should().HaveCount(2, "the publication has a line of its own");
+        var newer = await NewListItems("newer");
+        var edited = await Edit(entry.Id, e =>
+        {
+            e.CitationForm["en"] = "newer";
+            e.Note["de"] = new RichString("newer", "de");
+            e.PublishIn = [newer.Publication];
+        });
 
-        // the newest change
-        var newest = await Service.GetVersionRestore((await Commits(entry.Id))[^1], entry.Id);
-        newest!.BeforeChange.Should().BeTrue();
-        ((Entry)newest.Restored).Note.Should().BeEquivalentTo(Rich("old"));
+        foreach (var commit in commits) await Undo(commit, entry.Id);
 
-        // also after other changes
-        await Edit(entry.Id, e => e.CitationForm["en"] = "new");
-        var older = await Service.GetVersionRestore((await Commits(entry.Id))[^2], entry.Id);
-        older!.BeforeChange.Should().BeTrue();
-        ((Entry)older.Restored).Note.Should().BeEquivalentTo(Rich("old"));
-
-        // and when something else was typed there
-        await Edit(entry.Id, e => e.Note = Rich("other"));
-        older = await Service.GetVersionRestore((await Commits(entry.Id))[^3], entry.Id);
-        older!.BeforeChange.Should().BeTrue();
-        ((Entry)older.Restored).Note.Should().BeEquivalentTo(Rich("old"));
-
-        // unless it is back already
-        await Edit(entry.Id, e => { e.Note = Rich("old"); e.CitationForm["en"] = "old"; });
-        older = await Service.GetVersionRestore((await Commits(entry.Id))[1], entry.Id);
-        older!.BeforeChange.Should().BeFalse();
-        ((Entry)older.Restored).Note.Should().BeEmpty();
+        edited.Note.Remove("fr");
+        edited.Note["en"] = new RichString("old", "en");
+        edited.PublishIn.Add(entry.PublishIn[0]);
+        (await Get(entry.Id)).Should().BeEquivalentTo(edited);
+        var rows = await History.GetHistory(entry.Id).ToArrayAsync();
+        rows[^1].Metadata[CommitHelpers.UndoneChangeProp].Should().Be(commits[^1].ToString());
+        rows[^1].Metadata[CommitHelpers.RestoredVersionProp].Should().BeNull();
     }
 
     [Fact]
-    public async Task ChoosingTheChangeThatWroteATextThatIsGone_BringsItBack()
+    public async Task Undo_InAMeaningAndAnExample_TouchesOnlyWhatTheChangeTouched()
     {
-        var entry = await CreateFullEntry("first");
-        await Edit(entry.Id, e => e.Note = Rich("wanted"));
-        await Edit(entry.Id, e => e.Note = Rich("last"));
+        var entry = await CreateFullEntry("old");
+        await Edit(entry.Id, e => e.Senses[0].Pictures.Add(NewPicture("second")));
+        await Edit(entry.Id, e => e.Senses[0].ExampleSentences[0].Translations.Add(new Translation { Id = Guid.NewGuid(), Text = Rich("second") }));
+        var (sense, example) = (entry.Senses[0].Id, entry.Senses[0].ExampleSentences[0].Id);
+        Guid[] earlier = [.. await Commits(sense), .. await Commits(example)];
+        var items = await NewListItems("new");
+        await Edit(entry.Id, e =>
+        {
+            var s = e.Senses[0];
+            s.Gloss["en"] = "changed";
+            (s.PartOfSpeechId, s.PartOfSpeech) = (items.PartOfSpeech.Id, items.PartOfSpeech);
+            s.SemanticDomains = [items.Domain];
+            s.Pictures[0].Caption = Rich("changed");
+            s.Pictures.RemoveAt(1);
+            s.ExampleSentences[0].Reference = null;
+            s.ExampleSentences[0].Translations[0].Text = Rich("changed");
+            s.ExampleSentences[0].Translations.RemoveAt(1);
+        });
+        var (senseChanges, exampleChanges) = ((await Commits(sense)).Except(earlier).ToArray(), (await Commits(example)).Except(earlier).ToArray());
+        var newer = await NewListItems("newer");
+        var newUri = new MediaUri(Guid.NewGuid(), "test");
+        await Edit(entry.Id, e =>
+        {
+            var s = e.Senses[0];
+            s.Gloss["fr"] = "newer";
+            s.Definition = Rich("newer");
+            s.SemanticDomains.Add(newer.Domain);
+            s.Pictures[0].MediaUri = newUri;
+            s.Pictures[0].Caption["fr"] = new RichString("newer", "fr");
+            s.Pictures.Add(NewPicture("newer"));
+            s.ExampleSentences[0].Sentence = Rich("newer");
+            s.ExampleSentences[0].Translations[0].Text["fr"] = new RichString("newer", "fr");
+            s.ExampleSentences[0].Translations.Add(new Translation { Id = Guid.NewGuid(), Text = Rich("newer") });
+        });
 
-        var restore = await Service.GetVersionRestore((await Commits(entry.Id))[1], entry.Id);
+        foreach (var change in senseChanges) await Undo(change, sense);
+        foreach (var change in exampleChanges) await Undo(change, example);
 
-        restore!.BeforeChange.Should().BeFalse();
-        ((Entry)restore.Restored).Note.Should().BeEquivalentTo(Rich("wanted"));
+        var now = (await Get(entry.Id)).Senses[0];
+        now.Gloss.Should().BeEquivalentTo(new MultiString { ["en"] = "old", ["fr"] = "newer" });
+        now.Definition.Should().BeEquivalentTo(Rich("newer"));
+        now.PartOfSpeechId.Should().Be(entry.Senses[0].PartOfSpeechId);
+        now.SemanticDomains.Select(d => d.Id).Should().BeEquivalentTo([entry.Senses[0].SemanticDomains[0].Id, newer.Domain.Id]);
+        now.Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("old", "second", "newer");
+        now.Pictures[0].Caption["fr"].GetPlainText().Should().Be("newer");
+        now.Pictures[0].MediaUri.Should().Be(newUri);
+        var x = now.ExampleSentences[0];
+        x.Sentence.Should().BeEquivalentTo(Rich("newer"));
+        x.Reference!.GetPlainText().Should().Be("old");
+        x.Translations.Select(t => t.Text["en"].GetPlainText()).Should().BeEquivalentTo("old", "second", "newer");
+        x.Translations[0].Text["fr"].GetPlainText().Should().Be("newer");
     }
+
+    [Fact]
+    public async Task Undo_DeletesNoPictureOrTranslation()
+    {
+        var entry = await CreateFullEntry("old");
+        var other = await Api.CreateSense(entry.Id, new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "other" } });
+        // the only place where this picture still is
+        await Api.MovePicture(entry.Id, other.Id, entry.Senses[0].Pictures[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Edit(entry.Id, e => e.Senses[0].ExampleSentences[0].Translations.Add(new Translation { Id = Guid.NewGuid(), Text = Rich("added") }));
+        var example = entry.Senses[0].ExampleSentences[0].Id;
+
+        (await GetUndo((await Commits(other.Id))[^1], other.Id)).Should().BeNull();
+        (await GetUndo((await Commits(entry.Senses[0].Id))[^1], entry.Senses[0].Id)).Should().BeNull("it is in the other sense");
+        (await GetUndo((await Commits(example))[^1], example)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Undo_OfARestore()
+    {
+        var (id, commits) = await EntryWithFourVersions();
+        await Restore(commits[1], id);
+
+        Texts(await GetUndo((await Commits(id))[^1], id)).Should().Be(("C", "B"));
+    }
+
+    #endregion
 
     [Fact]
     public async Task NothingToRestore()
@@ -392,20 +489,20 @@ public class VersionRestoreTests : IAsyncLifetime
         var entry = await CreateFullEntry("first");
         var sense = entry.Senses[0];
         var other = await Api.CreateSense(entry.Id, new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "other" } });
-        (await Service.GetVersionRestore((await Commits(entry.Id))[0], entry.Id)).Should().BeNull("there is no other version");
+        (await Service.GetVersionRestores((await Commits(entry.Id))[0], entry.Id)).Should().Be(new VersionRestores(null, null), "there is no other version");
 
         await Api.MoveSense(entry.Id, sense.Id, new BetweenPosition(other.Id, null));
-        (await Service.GetVersionRestore((await Commits(sense.Id))[^1], sense.Id)).Should().BeNull("a new place isn't restored");
+        (await Service.GetVersionRestores((await Commits(sense.Id))[^1], sense.Id)).Should().Be(new VersionRestores(null, null), "a new place isn't restored");
 
         await Edit(entry.Id, e => e.Note = Rich("new"));
         await Api.DeleteEntry(entry.Id);
-        (await Service.GetVersionRestore((await Commits(entry.Id))[0], entry.Id)).Should().BeNull("the entry is deleted");
+        (await Service.GetVersionRestores((await Commits(entry.Id))[0], entry.Id)).Should().Be(new VersionRestores(null, null), "the entry is deleted");
         await _fixture.GetService<EntryRestoreService>().RestoreEntry(entry.Id);
-        (await Service.GetVersionRestore((await Commits(entry.Id))[^1], entry.Id)).Should().BeNull("a restored entry isn't deleted again");
-        (await Service.GetVersionRestore((await Commits(entry.Id))[^2], entry.Id)).Should().BeNull("that version was deleted");
+        (await Service.GetVersionRestores((await Commits(entry.Id))[^1], entry.Id)).Undo.Should().BeNull("a restored entry isn't deleted again");
+        (await Service.GetVersionRestores((await Commits(entry.Id))[^2], entry.Id)).Should().Be(new VersionRestores(null, null), "that version was deleted");
 
         var publication = entry.PublishIn[0].Id;
-        (await Service.GetVersionRestore((await Commits(publication))[0], publication)).Should().BeNull("only words, senses and examples");
+        (await Service.GetVersionRestores((await Commits(publication))[0], publication)).Should().Be(new VersionRestores(null, null), "only words, senses and examples");
     }
 
     [Fact]
@@ -421,10 +518,11 @@ public class VersionRestoreTests : IAsyncLifetime
             new JsonPatchChange<Entry>(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "e\u0301").Set(e => e.CitationForm["de"], "").Patch),
         ]);
 
-        (await Service.GetVersionRestore((await Commits(entry.Id))[^1], entry.Id)).Should().BeNull();
+        (await Service.GetVersionRestores((await Commits(entry.Id))[^1], entry.Id)).Should().Be(new VersionRestores(null, null));
         await Edit(entry.Id, e => e.Note = Rich("new"));
-        var older = (Entry)(await Service.GetVersionRestore((await Commits(entry.Id))[1], entry.Id))!.Restored;
-        older.LexemeForm["en"].Should().Be("first", "that change is still in place, apart from the spelling");
+        (await GetUndo((await Commits(entry.Id))[^2], entry.Id)).Should().BeNull("only the spelling changed");
+        var older = (Entry)(await GetRestore((await Commits(entry.Id))[1], entry.Id))!.Restored;
+        older.LexemeForm["en"].Should().Be("e\u0301", "only the spelling is different");
 
         // a version with the older spelling of a text that is the same now, chosen because its note is different
         await _fixture.DataModel.AddChanges(Guid.NewGuid(),
@@ -433,17 +531,16 @@ public class VersionRestoreTests : IAsyncLifetime
         ]);
         var wanted = (await Commits(entry.Id))[^1];
         await Edit(entry.Id, e => (e.LexemeForm["en"], e.Note) = ("e\u0301", Rich("new")));
-        var restored = (Entry)(await Service.GetVersionRestore(wanted, entry.Id))!.Restored;
+        var restored = (Entry)(await GetRestore(wanted, entry.Id))!.Restored;
         (restored.LexemeForm["en"], restored.Note["en"].GetPlainText()).Should().Be(("e\u0301", "wanted"));
 
         // the version with the other spelling
         await Edit(entry.Id, e => e.Note = new());
         var version = (await Commits(entry.Id))[^2];
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new JsonPatchChange<Entry>(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "\u00e9").Patch));
-        (await Service.GetVersionRestore(version, entry.Id))!.Restored.Should().BeOfType<Entry>().Which.LexemeForm["en"].Should().Be("\u00e9");
+        (await GetRestore(version, entry.Id))!.Restored.Should().BeOfType<Entry>().Which.LexemeForm["en"].Should().Be("\u00e9");
     }
 
-    #endregion
 
     [Fact]
     public async Task ChangedAfterItWasShown_WritesNothing()
@@ -451,11 +548,11 @@ public class VersionRestoreTests : IAsyncLifetime
         var entry = await CreateFullEntry("old");
         await Edit(entry.Id, e => e.Note = Rich("new"));
         var version = (await Commits(entry.Id))[0];
-        var shown = await Service.GetVersionRestore(version, entry.Id);
+        var shown = await GetRestore(version, entry.Id);
         var edited = await Edit(entry.Id, e => e.CitationForm["en"] = "somebody else's");
         var commits = await CommitCount();
 
-        (await Service.RestoreVersion(version, entry.Id, shown!.CurrentSnapshotId)).Should().BeFalse();
+        (await Service.RestoreVersion(version, entry.Id, undo: false, shown!.CurrentSnapshotId)).Should().BeFalse();
 
         (await CommitCount()).Should().Be(commits);
         AssertSame(await Get(entry.Id), edited);
@@ -469,10 +566,10 @@ public class VersionRestoreTests : IAsyncLifetime
         var entry = await CreateFullEntry("old");
         await Edit(entry.Id, e => e.Note = Rich("new"));
         var version = (await Commits(entry.Id))[0];
-        var shown = await Service.GetVersionRestore(version, entry.Id);
+        var shown = await GetRestore(version, entry.Id);
         await _fixture.GetService<CurrentProjectService>().UpdateUserRole(role);
 
-        var restore = () => Service.RestoreVersion(version, entry.Id, shown!.CurrentSnapshotId);
+        var restore = () => Service.RestoreVersion(version, entry.Id, undo: false, shown!.CurrentSnapshotId);
 
         await restore.Should().ThrowAsync<ReadOnlyException>();
     }

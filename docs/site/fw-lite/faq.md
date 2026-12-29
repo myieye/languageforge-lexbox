@@ -86,20 +86,22 @@ Yes, if you can edit the project:
 
 1. Open the word, open its menu and choose **History**. Meanings and example sentences have a history of
    their own: choose the clock button beside the meaning or example sentence.
-2. Choose the change that wrote the text you want, or the one that removed it.
-3. Choose **Restore this version** or **Restore the version before this change**. FieldWorks Lite shows
-   what will change. Nothing has changed yet.
-4. Choose **Restore**.
+2. Choose the change that took the text away. It is red and crossed out there.
+3. Choose **Undo this change**. FieldWorks Lite shows what will change. Nothing has changed yet.
+4. Choose **Undo this change** again.
 
-All fields of the word, meaning or example sentence go back to that version, so check whether you want to
-lose a newer text in another field. If you only need one text, copy it from there and choose **Cancel**.
+Only what that change did goes back. Newer changes in other fields stay.
 
-Restoring a word doesn't change its meanings, example sentences or links to other words. Pictures and
-translations that were added since stay, and removed ones come back. If something the old version had no
-longer exists, such as a deleted publication, FieldWorks Lite lists it.
+To go back further, choose the change after which everything was right, and then **Restore this version**.
+All fields of the word, meaning or example sentence go back to how they were then, so check whether you want
+to lose a newer text in another field.
 
-The restored version is a new change in the history. To undo it, restore the version before it. Pictures
-and translations that came back stay then too: delete them yourself if you don't want them.
+Neither of them changes other parts: a word's meanings, example sentences and links to other words have to be
+restored on their own. Removed pictures and translations come back, but none is deleted: delete those that you
+don't want yourself. If something that should come back no longer exists, such as a deleted publication,
+FieldWorks Lite lists it.
+
+The result is a new change in the history, so you can undo it the same way.
 
 If you opened a **FieldWorks project directly** on this computer, there is no history.
 

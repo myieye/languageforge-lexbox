@@ -14,7 +14,7 @@
   import {pt} from '$lib/views/view-text';
   import {useDescribeLeftOut} from './left-out';
 
-  /** Shows what going back to an older version changes, and does it. */
+  /** Shows what undoing a change or going back to a version changes, and does it. */
   let {row, plan, restoring = $bindable(false), oncancel, onrestored}: {
     row: IHistoryLineItem;
     plan: IVersionRestore;
@@ -38,10 +38,11 @@
     restoring = true;
     try {
       if (await historyService.restoreVersion(row.commitId, row.entityId, shown)) {
-        AppNotification.display($t`Older version restored`, {type: 'success', timeout: 'short'});
+        AppNotification.display(plan.undo ? $t`Change undone` : $t`Older version restored`, {type: 'success', timeout: 'short'});
         onrestored();
       } else {
-        shown = await historyService.getVersionRestore(row.commitId, row.entityId);
+        const plans = await historyService.getVersionRestores(row.commitId, row.entityId);
+        shown = plan.undo ? plans.undo : plans.restore;
         changedMeanwhile = true;
       }
     } finally {
@@ -55,7 +56,7 @@
 
 <Dialog.DialogHeader>
   <Dialog.DialogTitle bind:ref={title} tabindex={-1} class="outline-hidden pe-6">
-    {plan.beforeChange ? $t`Restore the version before this change?` : $t`Restore this version?`}
+    {plan.undo ? $t`Undo this change?` : $t`Restore this version?`}
   </Dialog.DialogTitle>
   <Dialog.DialogDescription>
     <FormatDate date={row.timestamp} options={{dateStyle: 'medium', timeStyle: 'short'}} />
@@ -70,6 +71,9 @@
   </p>
   {#if shown}
     <p class="text-sm text-muted-foreground">{$t`Green text comes back. Red, crossed-out text goes away.`}</p>
+    <p class="text-sm text-muted-foreground">
+      {plan.undo ? $t`Only this change goes back. Newer changes in other fields stay.` : $t`All fields go back to how they were then.`}
+    </p>
     <Editor.Root>
       <Editor.Grid>
         {#if kind === 'entry'}
@@ -91,11 +95,11 @@
         </ul>
       </div>
     {/if}
-    {#if kind === 'entry'}
+    {#if !plan.undo && kind === 'entry'}
       <p class="text-sm text-muted-foreground">
         {pt($t`Senses, example sentences and links to other entries stay as they are.`, $t`Meanings, example sentences and links to other words stay as they are.`, viewService.currentView)}
       </p>
-    {:else if kind === 'sense'}
+    {:else if !plan.undo && kind === 'sense'}
       <p class="text-sm text-muted-foreground">{$t`Example sentences stay as they are.`}</p>
     {/if}
   {:else}
@@ -106,6 +110,8 @@
 <Dialog.DialogFooter class="max-sm:items-stretch">
   <Button variant="secondary" onclick={oncancel} disabled={restoring}>{$t`Cancel`}</Button>
   {#if shown}
-    <Button icon="i-mdi-restore" onclick={restore} loading={restoring}>{$t`Restore`}</Button>
+    <Button icon={plan.undo ? 'i-mdi-undo' : 'i-mdi-restore'} onclick={restore} loading={restoring}>
+      {plan.undo ? $t`Undo this change` : $t`Restore`}
+    </Button>
   {/if}
 </Dialog.DialogFooter>

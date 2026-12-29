@@ -84,18 +84,17 @@ public class HistoryServiceJsInvokable(
         return restored;
     }
 
-    /// <returns>null when there is nothing to restore</returns>
     [JSInvokable]
-    public Task<VersionRestore?> GetVersionRestore(Guid commitId, Guid objectId)
+    public Task<VersionRestores> GetVersionRestores(Guid commitId, Guid objectId)
     {
-        return Task.Run(() => versionRestoreService.GetVersionRestore(commitId, objectId));
+        return Task.Run(() => versionRestoreService.GetVersionRestores(commitId, objectId));
     }
 
-    /// <returns>false when nothing was written, because the object has changed since <see cref="GetVersionRestore"/></returns>
+    /// <returns>false when nothing was written, because the object has changed since <see cref="GetVersionRestores"/></returns>
     [JSInvokable]
-    public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, Guid currentSnapshotId)
+    public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, bool undo, Guid currentSnapshotId)
     {
-        var restored = await Task.Run(() => versionRestoreService.RestoreVersion(commitId, objectId, currentSnapshotId));
+        var restored = await Task.Run(() => versionRestoreService.RestoreVersion(commitId, objectId, undo, currentSnapshotId));
         if (!restored) return false;
         if (await Task.Run(() => historyService.GetOwningEntryId(objectId)) is { } entryId) eventBus.PublishEntriesChanged(project, [entryId], []);
         backgroundSyncService.TriggerSync(project);

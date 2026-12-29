@@ -7,6 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -46,9 +48,9 @@ public class RestoreVersionSyncTests : IAsyncLifetime
         foreach (var id in new[] { entry.Id, entry.Senses[0].Id, entry.Senses[0].ExampleSentences[0].Id })
         {
             var first = (await history.GetHistory(id).ToArrayAsync())[0].CommitId;
-            var restore = (await service.GetVersionRestore(first, id))!;
+            var restore = (await service.GetVersionRestores(first, id)).Restore!;
             restore.LeftOut.Should().BeEmpty();
-            (await service.RestoreVersion(first, id, restore.CurrentSnapshotId)).Should().BeTrue();
+            (await service.RestoreVersion(first, id, undo: false, restore.CurrentSnapshotId)).Should().BeTrue();
         }
     }
 
@@ -132,5 +134,62 @@ public class RestoreVersionSyncTests : IAsyncLifetime
         before.Senses.Add(added);
         (await Crdt.GetEntry(id)).Should().BeEquivalentTo(before, SyncTests.SyncExclusions);
         (await FwData.GetEntry(id)).Should().BeEquivalentTo(before, SyncTests.SyncExclusions);
+    }
+
+    /// <summary>FieldWorks doesn't take a morph type from FW Lite, so a restored one would change back at the next sync.</summary>
+    [Fact]
+    public async Task MorphTypeChangedInFieldWorks_StaysWhenAnOlderVersionIsRestored()
+    {
+        var id = Guid.NewGuid();
+        await FwData.CreateEntry(new Entry { Id = id, LexemeForm = { ["en"] = "old" }, MorphType = MorphTypeKind.Root });
+        await _fixture.SyncService.Import(Crdt, FwData);
+        await Sync();
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("morph type", "undo", FwData.Cache.ActionHandlerAccessor, () =>
+        {
+            var form = FwData.Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(id).LexemeFormOA;
+            form.MorphTypeRA = FwData.Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphBoundRoot);
+            form.Form.set_String(FwData.Cache.DefaultVernWs, "new");
+        });
+        (await Sync()).CrdtChanges.Should().BePositive();
+        (await Crdt.GetEntry(id))!.MorphType.Should().Be(MorphTypeKind.BoundRoot);
+
+        var first = (await _fixture.Services.GetRequiredService<HistoryService>().GetHistory(id).ToArrayAsync())[0].CommitId;
+        var service = _fixture.Services.GetRequiredService<VersionRestoreService>();
+        var restore = (await service.GetVersionRestores(first, id)).Restore!;
+        (await service.RestoreVersion(first, id, undo: false, restore.CurrentSnapshotId)).Should().BeTrue();
+        await Sync();
+
+        (await Sync()).Should().Be((0, 0));
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var entry = (await api.GetEntry(id))!;
+            (entry.LexemeForm["en"], entry.MorphType).Should().Be(("old", MorphTypeKind.BoundRoot));
+        }
+    }
+
+    [Fact]
+    public async Task UndoneChange_ReachesFieldWorks_AndNewerEditsThereStay()
+    {
+        var id = Guid.NewGuid();
+        await FwData.CreateEntry(new Entry { Id = id, LexemeForm = { ["en"] = "word" }, Note = Rich("old") });
+        await _fixture.SyncService.Import(Crdt, FwData);
+        await Sync();
+        await Edit(Crdt, id, e => e.Note = Rich("typed over"));
+        var change = (await _fixture.Services.GetRequiredService<HistoryService>().GetHistory(id).ToArrayAsync())[^1].CommitId;
+        await Sync();
+        await Edit(FwData, id, e => e.CitationForm["en"] = "newer");
+        await Sync();
+
+        var service = _fixture.Services.GetRequiredService<VersionRestoreService>();
+        var undo = (await service.GetVersionRestores(change, id)).Undo!;
+        (await service.RestoreVersion(change, id, undo: true, undo.CurrentSnapshotId)).Should().BeTrue();
+
+        (await Sync()).Should().Be((0, 1));
+        (await Sync()).Should().Be((0, 0));
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var entry = (await api.GetEntry(id))!;
+            (entry.Note["en"].GetPlainText(), entry.CitationForm["en"]).Should().Be(("old", "newer"));
+        }
     }
 }

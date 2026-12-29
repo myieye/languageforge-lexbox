@@ -87,31 +87,35 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
         var commitId = history[random.Next(history.Length)].CommitId;
 
         var service = device.GetService<VersionRestoreService>();
-        var restore = await service.GetVersionRestore(commitId, obj.Id);
-        var after = await device.DataModel.GetAtCommit<IObjectWithId>(commitId, obj.Id);
-        var version = restore?.BeforeChange == true ? await device.DataModel.GetBeforeCommit<IObjectWithId>(commitId, obj.Id) : after;
+        var undo = random.Next(2) == 0;
+        var restores = await service.GetVersionRestores(commitId, obj.Id);
+        var restore = undo ? restores.Undo : restores.Restore;
+        var version = await device.DataModel.GetAtCommit<IObjectWithId>(commitId, obj.Id);
+        var beforeChange = await device.DataModel.GetBeforeCommit<IObjectWithId>(commitId, obj.Id);
         if (restore is null)
         {
-            if (after.DeletedAt is null) AssertShows(obj, after, before, null);
-            return "no difference";
+            if (version.DeletedAt is null && !undo) AssertShows(obj, version, before, null);
+            if (version.DeletedAt is null && undo && beforeChange is { DeletedAt: null }) AssertUndone(obj, obj, beforeChange, version, null);
+            return $"no difference{(undo ? " by undo" : "")}";
         }
-        (await service.RestoreVersion(commitId, obj.Id, restore.CurrentSnapshotId)).Should().BeTrue();
+        (await service.RestoreVersion(commitId, obj.Id, undo, restore.CurrentSnapshotId)).Should().BeTrue();
 
         var now = await State(device);
         var restored = Find(now, obj.Id);
-        AssertShows(restored, version!, now, restore.LeftOut);
+        if (undo) AssertUndone(obj, restored, beforeChange!, version, restore.LeftOut);
+        else AssertShows(restored, version, now, restore.LeftOut);
         AssertShows(restored, restore.Restored, now, []);
 
         // Everything else is as it was: put the old object's own fields back and compare
         Ids(before).Except(Ids(now)).Should().BeEmpty("nothing added since is lost");
         if (obj is ExampleSentence example)
         {
-            foreach (var added in example.Translations.Where(t => ((ExampleSentence)version!).Translations.All(old => old.Id != t.Id)))
+            foreach (var added in example.Translations.Where(t => ((ExampleSentence)(undo ? beforeChange! : version)).Translations.All(old => old.Id != t.Id)))
                 Text(((ExampleSentence)restored).Translations.Single(t => t.Id == added.Id).Text).Should().Be(Text(added.Text));
         }
         TakeOwnFields(restored, obj);
         now.Should().BeEquivalentTo(before, o => o.WithStrictOrdering());
-        return $"restore {obj.GetType().Name}{(restore.BeforeChange ? " before the change" : "")}, left out: {restore.LeftOut.Length}";
+        return $"restore {obj.GetType().Name}{(undo ? " by undo" : "")}, left out: {restore.LeftOut.Length}";
     }
 
     private static IObjectWithId Find(Entry[] state, Guid id) =>
@@ -125,7 +129,7 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
         switch (target, source)
         {
             case (Entry t, Entry s):
-                (t.LexemeForm, t.CitationForm, t.LiteralMeaning, t.Note, t.MorphType, t.PublishIn) = (s.LexemeForm, s.CitationForm, s.LiteralMeaning, s.Note, s.MorphType, s.PublishIn);
+                (t.LexemeForm, t.CitationForm, t.LiteralMeaning, t.Note, t.PublishIn) = (s.LexemeForm, s.CitationForm, s.LiteralMeaning, s.Note, s.PublishIn);
                 break;
             case (Sense t, Sense s):
                 (t.Gloss, t.Definition, t.PartOfSpeech, t.PartOfSpeechId, t.SemanticDomains, t.Pictures) = (s.Gloss, s.Definition, s.PartOfSpeech, s.PartOfSpeechId, s.SemanticDomains, s.Pictures);
@@ -155,7 +159,6 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
                 Text(a.CitationForm).Should().Be(Text(v.CitationForm));
                 Text(a.Note).Should().Be(Text(v.Note));
                 Text(a.LiteralMeaning).Should().Be(Text(v.LiteralMeaning));
-                a.MorphType.Should().Be(v.MorphType);
                 SameItems(a.PublishIn, v.PublishIn, LeftOutPartKind.Publication);
                 break;
             case (Sense a, Sense v):
@@ -176,6 +179,52 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
                 (a.Reference?.GetPlainText() ?? "").Should().Be(v.Reference?.GetPlainText() ?? "");
                 v.Translations.Select(t => Text(t.Text)).Where(t => t != "").Except(a.Translations.Select(t => Text(t.Text))).Should().BeEmpty();
                 break;
+        }
+    }
+
+    /// <summary>Everything in an object that has a value, by name</summary>
+    private static Dictionary<string, string> Values(IObjectWithId obj)
+    {
+        IEnumerable<(string, string)> Texts(string name, MultiString texts) => texts.Values.Select(t => ($"{name}/{t.Key.Code}", t.Value));
+        IEnumerable<(string, string)> RichTexts(string name, RichMultiString texts) => texts.Select(t => ($"{name}/{t.Key.Code}", t.Value.GetPlainText()));
+        IEnumerable<(string, string)> Items(IEnumerable<IObjectWithId> items) => items.Select(i => ($"item {i.Id}", "there"));
+        IEnumerable<(string Name, string Value)> values = obj switch
+        {
+            Entry e => [..Texts("form", e.LexemeForm), ..Texts("citation", e.CitationForm), ..RichTexts("meaning", e.LiteralMeaning), ..RichTexts("note", e.Note), ..Items(e.PublishIn)],
+            Sense s =>
+            [
+                ..Texts("gloss", s.Gloss), ..RichTexts("definition", s.Definition), ("item part of speech", $"{s.PartOfSpeechId}"), ..Items(s.SemanticDomains),
+                ..s.Pictures.SelectMany(p => RichTexts($"part {p.Id}", p.Caption).Append(($"part {p.Id}", $"{p.MediaUri}"))),
+            ],
+            ExampleSentence e =>
+            [
+                ..RichTexts("sentence", e.Sentence), ("reference", e.Reference?.GetPlainText() ?? ""),
+                ..e.Translations.SelectMany(t => RichTexts($"part {t.Id}", t.Text).Append(($"part {t.Id}", "there"))),
+            ],
+            _ => throw new NotSupportedException(),
+        };
+        return values.Where(v => v.Value != "").ToDictionary(v => v.Name, v => v.Value);
+    }
+
+    /// <summary>What the change did is taken back, everything else is as it was.</summary>
+    private static void AssertUndone(IObjectWithId old, IObjectWithId now, IObjectWithId beforeChange, IObjectWithId afterChange, LeftOutPart[]? leftOut)
+    {
+        var (olds, nows, befores, afters) = (Values(old), Values(now), Values(beforeChange), Values(afterChange));
+        foreach (var name in olds.Keys.Union(nows.Keys).Union(befores.Keys).Union(afters.Keys))
+        {
+            var (o, n, b, a) = (olds.GetValueOrDefault(name), nows.GetValueOrDefault(name), befores.GetValueOrDefault(name), afters.GetValueOrDefault(name));
+            var part = name.StartsWith("part ") ? name.Split('/')[0] : null;
+            if (a == b) n.Should().Be(o, $"the change didn't touch {name}");
+            else if (part is not null && (!afters.ContainsKey(part) && olds.ContainsKey(part)
+                || afters.ContainsKey(part) && befores.ContainsKey(part) && !olds.ContainsKey(part)
+                || !befores.ContainsKey(part))) n.Should().Be(o, $"{name} is back already, was removed by another change or was added");
+            else if (n != b)
+            {
+                n.Should().Be(o, $"{name} is either as before the change or can't come back");
+                // gone, or in another sense
+                (name.StartsWith("item ") || name.StartsWith("part ")).Should().BeTrue($"{name} is a text");
+                if (leftOut is not null && !name.StartsWith("part ")) leftOut.Should().NotBeEmpty();
+            }
         }
     }
 
