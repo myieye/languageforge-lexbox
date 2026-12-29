@@ -183,6 +183,38 @@ public class WhatTouchesAWordTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhatIsAddedLaterToAWordThatCameInByTwoMerges()
+    {
+        var publication = await Api.CreatePublication(new() { Id = Guid.NewGuid(), Name = { ["en"] = "School" } });
+        var third = await _fixture.SeedEntry("third");
+        await _fixture.Add(new MergeChange<Entry>(third.Id, _other.Id));
+        await _fixture.Add(new MergeChange<Entry>(_other.Id, _entry.Id, included: [third.Id]));
+        await _fixture.Mark(_entry.Id);
+        await Check(ReviewState.ChangedSince, () => _fixture.Add(new AddPublicationChange(third.Id, publication)));
+        (await Api.GetEntry(_entry.Id))!.PublishIn.Should().Contain(p => p.Id == publication.Id);
+    }
+
+    [Fact]
+    public async Task AMergeOfSensesUndone_ChangesTheWordThatLosesOne()
+    {
+        var (sense, into) = (_other.Senses[0].Id, _entry.Senses[0].Id);
+        await _fixture.Add(new MergeChange<Sense>(sense, into));
+        await _fixture.Mark(_entry.Id);
+        await Check(ReviewState.ChangedSince, () => _fixture.Add(new UndoMergeChange<Sense>(sense, into)));
+    }
+
+    /// <summary>Such a word is deleted with a change of its own type</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ALinkedWordIsDeleted_WithWhatWasMergedIntoIt(bool variant)
+    {
+        await _fixture.Add(new MergeChange<Entry>((await _fixture.SeedEntry("third")).Id, _other.Id));
+        if (variant) await Api.CreateVariant(Variant.FromEntries(_entry, _other));
+        else await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_entry, _other));
+        await _fixture.Mark(_entry.Id);
+        await Check(ReviewState.ChangedSince, () => Api.DeleteEntry(_other.Id));
+    }
+
+    [Fact]
     public async Task WhatIsAddedLaterToASenseThatWasCombinedWithItsSense()
     {
         await _fixture.Add(new MergeChange<Entry>(_other.Id, _entry.Id, [new CombinedSense(_other.Senses[0].Id, _entry.Senses[0].Id)]));

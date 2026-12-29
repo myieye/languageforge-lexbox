@@ -45,7 +45,7 @@
   import {useMergedInto, useMergeUndo} from '$lib/merge/merge-undo.svelte';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
   import {useHistoryService} from '$lib/services/history-service';
-  import ReviewBar from '$project/review/ReviewBar.svelte';
+  import ReviewBar, {type LastMarked} from '$project/review/ReviewBar.svelte';
   import {OpenWordReview, type Loaded} from '$project/review/open-word-review.svelte';
   import {useReviewsInUse} from '$project/review/reviews-in-use.svelte';
 
@@ -78,7 +78,7 @@
     /** Previous and next in the word list. Left out when there is no list to step through. */
     step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean, place: () => {number: number, count: number} | undefined};
     /** Given while the list shows only words to review: what to do after marking one. */
-    reviewing?: {next: () => void, open: (entryId: string) => void, left: number | null};
+    reviewing?: {next: () => void, open: (entryId: string) => void, left?: number};
   } = $props();
 
   // Reactive firewall:
@@ -372,20 +372,25 @@
     if (missing) void refresh();
   });
 
-  let lastMarked = $state.raw<{id: string, headword: string}>();
+  let lastMarked = $state.raw<LastMarked>();
+  async function reviewedAt(id: string): Promise<string | undefined> {
+    return (await miniLcmApi.getEntryReviews([id]))[0]?.reviewedAt;
+  }
   async function markReviewed() {
     const marked = {id: entryId, headword: bestHeadword?.value || $t`Untitled`};
     if (entry?.id !== marked.id) return;
     reviewsInUse.marked(); // before, so the bar can also say why a word wasn't marked
     if (!await openWord.mark(() => editor?.commit(), loaded => putOnScreen(marked.id, loaded))) return;
-    lastMarked = marked;
+    lastMarked = {...marked, reviewedAt: await reviewedAt(marked.id)};
     if (entryId !== marked.id) return;
     await refresh();
     if (entryId === marked.id) reviewing?.next();
   }
 
-  async function removeReviewMark(id: string) {
-    await miniLcmApi.removeReviewMark(id);
+  async function removeReviewMark(id: string, undo = false) {
+    // Undo doesn't take away what somebody else marked since
+    const isNewer = id === lastMarked?.id && await reviewedAt(id) !== lastMarked.reviewedAt;
+    if (!isNewer || !undo) await miniLcmApi.removeReviewMark(id);
     if (lastMarked?.id === id) lastMarked = undefined;
     if (id === entryId) openWord.settle();
     if (id === entryId) await refresh();
@@ -543,7 +548,7 @@
           {lastMarked}
           left={reviewing?.left}
           onMark={markReviewed}
-          onUndo={removeReviewMark} />
+          onUndo={id => removeReviewMark(id, true)} />
       {/if}
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or

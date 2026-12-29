@@ -306,6 +306,38 @@ test.describe('Going through the words to review', () => {
     expect(await storedState(ids[0])).toBe('NotReviewed');
   });
 
+  test('Undo leaves a newer mark by somebody else alone', async () => {
+    const [first] = await openReviewedProject(3);
+    await pill().click();
+    await openWord('qrev1');
+    await markButton().click();
+    await expect(openHeadword('qrev2')).toBeVisible();
+    await receiveChange(first, 'x');
+    await receiveMarks([first]);
+    await page.getByTestId('review-done').getByRole('button', {name: 'Undo'}).click();
+    await expect(openHeadword('qrev1')).toBeVisible();
+    await expect(state()).toContainText(/Reviewed by .?Ana/);
+    await expect(undoButton()).toHaveCount(0);
+    expect(await storedState(first)).toBe('Reviewed');
+  });
+
+  test('says nothing is left only when no match in a definition is left either', async () => {
+    const [word] = await openReviewedProject(1);
+    for (const id of await createWords('zdefinition', 2)) {
+      await page.evaluate(entryId => window.__PLAYWRIGHT_UTILS__.demoApi.createSense(entryId, {id: crypto.randomUUID(), entryId,
+        definition: {en: {spans: [{text: 'like qrev', ws: 'en'}]}}, gloss: {}, semanticDomains: [], exampleSentences: [], pictures: []}), id);
+    }
+    await receiveMarks([word]);
+    await pill().click();
+    await page.getByRole('button', {name: /2 more results/}).click();
+    await openWord('zdefinition2');
+    await markButton().click();
+    await expect(openHeadword('zdefinition1')).toBeVisible();
+    await expect(markButton()).toHaveAttribute('aria-disabled', 'false');
+    await markButton().click();
+    await expect(bar()).toContainText('Nothing left to review in this list.');
+  });
+
   test('a double click marks one word, not the next one too', async () => {
     const ids = await openReviewedProject(3);
     await pill().click();
