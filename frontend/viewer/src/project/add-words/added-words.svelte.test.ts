@@ -7,6 +7,7 @@ import {AddedWords} from './added-words.svelte';
 import type {StoredWord, WordStore} from './word-store';
 
 let entries: Map<string, IEntry>;
+let mergedInto: Map<string, string>;
 let stored: Map<string, StoredWord>;
 let failNext: Record<string, 'before' | 'after' | undefined>;
 let files: string[];
@@ -34,6 +35,7 @@ const api = {
     entries.set(after.id, structuredClone(after));
   }),
   createPicture: (entryId: string, _: string, picture: IPicture) => call('createPicture', () => entries.get(entryId)!.senses[0].pictures.push(picture)),
+  getMergedInto: (id: string) => Promise.resolve(mergedInto.get(id)),
   deleteEntry: (id: string) => Promise.resolve(void entries.delete(id)),
   saveFile: (_: Blob, {filename}: {filename: string}) => call('saveFile', () => {
     files.push(filename);
@@ -106,6 +108,7 @@ const only = () => {
 
 beforeEach(() => {
   entries = new Map();
+  mergedInto = new Map();
   stored = new Map();
   failNext = {};
   files = [];
@@ -367,5 +370,55 @@ describe('taking a word off', () => {
     await settled(words);
     expect(entries.size).toBe(0);
     expect(words.words).toEqual([]);
+  });
+});
+
+describe('the word on the card was changed by somebody else, and then it gets something new', () => {
+  it.each(['photo', 'recording'] as const)('a %s for a word that is gone makes it a new word', async (part) => {
+    const words = open();
+    const word = words.addText('mphasa');
+    words.setGloss(word, 'mat');
+    await settled(words);
+    const goneId = only().id;
+    entries.clear();
+    if (part === 'photo') words.addPhoto(photo());
+    else record(words);
+    await settled(words);
+    const entry = only();
+    expect(entry.id).not.toBe(goneId);
+    expect(entry).toMatchObject({lexemeForm: {seh: 'mphasa'}, senses: [{gloss: {en: 'mat'}}]});
+    if (part === 'photo') expect(entry.senses[0].pictures).toHaveLength(1);
+    else expect(entry.lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
+    expect(words.words).toEqual([word]);
+    expect(stored.size).toBe(0);
+
+    words.remove(word);
+    words.commitRemoval();
+    await vi.waitFor(() => expect(entries.size).toBe(0));
+  });
+
+  it('a meaning for a word that was merged is not lost', async () => {
+    const words = open();
+    const word = words.addText('mphasa');
+    await settled(words);
+    mergedInto.set(word.id, 'another');
+    entries.clear();
+    words.setGloss(word, 'mat');
+    await settled(words);
+    expect(only()).toMatchObject({lexemeForm: {seh: 'mphasa'}, senses: [{gloss: {en: 'mat'}}]});
+  });
+
+  it('a photo for a meaning that is in another word now comes with a new meaning', async () => {
+    const words = open();
+    const word = words.addText('mpeni');
+    words.setGloss(word, 'knife');
+    await settled(words);
+    const [moved] = only().senses.splice(0);
+    words.addPhoto(photo());
+    await settled(words);
+    const [sense] = only().senses;
+    expect(sense.id).not.toBe(moved.id);
+    expect(sense).toMatchObject({gloss: {en: 'knife'}});
+    expect(sense.pictures).toHaveLength(1);
   });
 });

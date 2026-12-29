@@ -48,6 +48,7 @@
   let looked: Promise<Looked> | undefined;
   let lookedFor = '';
   let answered = false;
+  let finishing: Promise<void> | undefined;
   resumeDraft();
 
   function resumeDraft() {
@@ -73,6 +74,9 @@
   /** A new word is saved before its meaning is typed. One that exists already waits for the meaning. */
   async function look(typed: string): Promise<Looked> {
     if (words.current && !words.current.word) return {typed, existing: [], added: save(typed)};
+    // The same word may just have been typed
+    await finishing;
+    await Promise.all(words.words.filter(({word}) => word === typed).map(({running}) => running));
     let existing: IEntry[] = [];
     try {
       const queries = getDuplicateCheckQueries({lexemeForm: {[wordWs.wsId]: typed}, citationForm: {}}, undefined, writingSystems);
@@ -143,7 +147,7 @@
     lookedFor = '';
     draft.current = {word: '', gloss: ''};
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
-    void result.then((answer) => finish(answer, gloss)).finally(letGo);
+    finishing = result.then((answer) => finish(answer, gloss)).catch(logError).finally(letGo);
   }
 
   function finish({typed, existing, added}: Looked, gloss: string): void {
