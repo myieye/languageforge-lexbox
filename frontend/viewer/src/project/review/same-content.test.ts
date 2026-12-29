@@ -14,6 +14,7 @@ describe('sameContent', () => {
     ['a homograph number', {homographNumber: 2}],
     ['a renamed publication', {publishIn: [{id: 'p', name: {en: 'Big one'}}]}],
     ['a word that now has this one as a part', {complexForms: [{id: 'c'}]}],
+    ['a new variant of it, which only changes the variant', {variants: [{id: 'v', variantEntryId: 'other', mainEntryId: 'w'}]}],
     // eslint-disable-next-line @typescript-eslint/naming-convention
     ['a type name that only one of the calls gives', {$type: 'Entry'}],
     ['order numbers, empty lists and a renamed part of speech', {
@@ -32,6 +33,21 @@ describe('sameContent', () => {
     ['a removed sense', {senses: []}],
     ['another part of speech', {senses: [{id: 's', gloss: {en: 'house'}, partOfSpeechId: 'v'}]}],
   ])('is not the same after %s', (_, changes) => expect(sameContent(word(), word(changes))).toBe(false));
+
+  it('a variant is the same when its main word or a type of it has another name, but not when the link says something else', () => {
+    const variant = (changes: object = {}) => word({variantOf: [{variantEntryId: 'w', variantHeadword: 'nyumba', mainEntryId: 'm', mainHeadword: 'main',
+      types: [{id: 't', name: {en: 'Spelling'}}], hideMinorEntry: false, comment: {}, ...changes}]});
+    expect(sameContent(variant(), variant({variantHeadword: 'x', mainHeadword: 'y', types: [{id: 't', name: {en: 'Other'}}]}))).toBe(true);
+    for (const change of [{mainEntryId: 'n'}, {mainSenseId: 's'}, {types: []}, {types: [{id: 'u'}]}, {hideMinorEntry: true}, {comment: {en: {spans: [{text: 'x'}]}}}]) {
+      expect(sameContent(variant(), variant(change))).toBe(false);
+    }
+  });
+
+  it('a text in a custom field is content', () => {
+    const text = (value: string) => word({customFields: {texts: {field: {en: {spans: [{text: value, ws: 'en'}]}}}}});
+    expect(sameContent(text('a'), text('a'))).toBe(true);
+    expect(sameContent(text('a'), text('b'))).toBe(false);
+  });
 
   it('is not the same when the senses change places', () => {
     const [a, b] = [{id: 'a', gloss: {en: '1'}}, {id: 'b', gloss: {en: '2'}}];

@@ -187,6 +187,54 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         (await Api.GetEntry(_entry.Id))!.VariantOf.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public async Task ALinkThatGoesToAnotherWord(bool variant, bool toItsSense, bool merge)
+    {
+        var third = await _fixture.SeedEntry("third");
+        var sense = _other.Senses[0].Id;
+        if (variant) await Api.CreateVariant(Variant.FromEntries(_entry, _other, toItsSense ? sense : null));
+        else await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_entry, _other, toItsSense ? sense : null));
+        await _fixture.Mark(_entry.Id);
+        async Task<Guid> Target() => await Api.GetEntry(_entry.Id) is var entry && variant ? entry!.VariantOf.Single().MainEntryId : entry!.Components.Single().ComponentEntryId;
+
+        await Check(ReviewState.ChangedSince, () => merge ? _fixture.Add(new MergeChange<Entry>(_other.Id, third.Id)) : Api.MoveSense(third.Id, sense, new(null, null), MoveKind.Reparent));
+        (await Target()).Should().Be(third.Id);
+        await Check(ReviewState.ChangedSince, () => merge ? _fixture.Add(new UndoMergeChange<Entry>(_other.Id, third.Id)) : Api.MoveSense(_other.Id, sense, new(null, null), MoveKind.Reparent));
+        (await Target()).Should().Be(_other.Id);
+
+        var fourth = await _fixture.SeedEntry("fourth");
+        await Check(ReviewState.Reviewed, () => _fixture.Add(_other.Gloss("later"), new MergeChange<Entry>(fourth.Id, _other.Id)));
+    }
+
+    [Theory, InlineData("entry"), InlineData("sense"), InlineData("example")]
+    public async Task ACustomText(string on)
+    {
+        var @class = on switch { "entry" => CustomFieldClass.Entry, "sense" => CustomFieldClass.Sense, _ => CustomFieldClass.ExampleSentence };
+        var field = CustomFieldDefinition.MakeId(@class, CustomFieldType.SingleText, "text");
+        await Check(ReviewState.Reviewed, () => _fixture.Add(new CreateCustomFieldDefinitionChange(field, @class, CustomFieldType.SingleText, "text", "text", null, -1, true)));
+        Task Set(string? text)
+        {
+            CustomFieldText[] texts = [new(field, "en", text is null ? null : new RichString(text, "en"))];
+            return on switch
+            {
+                "entry" => Api.SetCustomFieldTexts<Entry>(_entry.Id, _entry.Id, texts),
+                "sense" => Api.SetCustomFieldTexts<Sense>(_entry.Id, _entry.Senses[0].Id, texts),
+                _ => Api.SetCustomFieldTexts<ExampleSentence>(_entry.Id, ExampleId, texts)
+            };
+        }
+        await Check(ReviewState.ChangedSince, () => Set("one"));
+        await Check(ReviewState.ChangedSince, () => Set("two"));
+        await Check(ReviewState.ChangedSince, () => Set(null));
+        await Check(ReviewState.Reviewed, () => _fixture.Add(new EditCustomFieldDefinitionChange(field, "another label", null, -1, true)));
+        (await _fixture.Review(_other.Id)).State.Should().Be(ReviewState.Reviewed);
+    }
+
     [Fact]
     public async Task TheListByGloss_AlsoLeavesOutReviewedWords()
     {

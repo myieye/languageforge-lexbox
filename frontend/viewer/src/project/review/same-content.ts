@@ -2,9 +2,9 @@ import type {IEntry} from '$lib/dotnet-types';
 import type {ReadonlyDeep} from 'type-fest';
 
 // Set by the app and not by a person, or a copy of something outside the word. getEntry gives a $type, getEntryWithReview doesn't.
-const NOT_CONTENT = new Set(['order', 'homographNumber', 'headword', 'createdAt', 'updatedAt', 'deletedAt', 'complexForms', 'partOfSpeech',
-  'entryId', 'senseId', 'componentHeadword', 'complexFormHeadword', 'maybeId', '$type']);
-const ONLY_THE_ID = new Set(['semanticDomains', 'publishIn', 'complexFormTypes']);
+const NOT_CONTENT = new Set(['order', 'homographNumber', 'headword', 'createdAt', 'updatedAt', 'deletedAt', 'complexForms', 'variants', 'partOfSpeech',
+  'entryId', 'senseId', 'componentHeadword', 'complexFormHeadword', 'variantHeadword', 'mainHeadword', 'maybeId', '$type']);
+const ONLY_THE_ID = new Set(['semanticDomains', 'publishIn', 'complexFormTypes', 'types']);
 
 function content(value: unknown, key?: string): unknown {
   if (typeof value === 'string') return value.normalize('NFD') || undefined;

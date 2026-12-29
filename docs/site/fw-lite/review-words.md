@@ -45,6 +45,8 @@ the changes and who made them. When it's fine, press **Mark reviewed** again.
 
 - Any change to the word counts, also in its meanings and examples, and also if somebody
   changed it back. Comments don't count.
+- Merging two words, and undoing that, counts for both. It also counts for their variants and complex
+  forms, because these then link to another word.
 - A change that was made in FieldWorks Classic counts too, once someone presses **Sync**.
 - If a word changes while you have it open, FieldWorks Lite tells you. Look at it again before you
   mark it. A change that you haven't seen yet never counts as reviewed, even if it

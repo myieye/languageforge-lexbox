@@ -67,6 +67,7 @@ public class EntryRestoreTests : IAsyncLifetime
         [typeof(Variant)] = null,
         [typeof(CommentThread)] = "stays when its subject is deleted",
         [typeof(UserComment)] = "stays when its subject is deleted",
+        [typeof(ReviewMark)] = "stays when its word is deleted, and then asks for another check",
         [typeof(PartOfSpeech)] = "belongs to the project",
         [typeof(Publication)] = "belongs to the project",
         [typeof(SemanticDomain)] = "belongs to the project",
