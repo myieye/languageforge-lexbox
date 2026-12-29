@@ -31,6 +31,8 @@ export type ChangeType =
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'LabUndeleteEntryChange'
+  | 'LabUndeleteSenseChange'
   | 'Merge:Entry'
   | 'Merge:Sense'
   | 'MoveExampleSentenceToSenseChange'
@@ -52,6 +54,7 @@ export type ChangeType =
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
   | 'SetPartOfSpeechChange'
+  | 'SetReviewMarkChange'
   | 'UndoMerge:Entry'
   | 'UndoMerge:Sense'
   | 'UpdateSensePictureChange'
@@ -116,6 +119,8 @@ export const knownChangeTypes = [
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'LabUndeleteEntryChange',
+  'LabUndeleteSenseChange',
   'Merge:Entry',
   'Merge:Sense',
   'MoveExampleSentenceToSenseChange',
@@ -137,6 +142,7 @@ export const knownChangeTypes = [
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
   'SetPartOfSpeechChange',
+  'SetReviewMarkChange',
   'UndoMerge:Entry',
   'UndoMerge:Sense',
   'UpdateSensePictureChange',

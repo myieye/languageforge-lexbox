@@ -402,6 +402,14 @@ public static class LcmCrdtKernel
                 builder.HasIndex(c => c.CreatedAt);
             })
             .Add<MorphType>()
+            .Add<ReviewMark>(builder =>
+            {
+                builder.HasIndex(m => m.EntryId);
+                builder.Property(m => m.Seen).IsRequired(false).HasColumnType("jsonb").HasConversion(
+                    new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Guid[]?, string?>(
+                        list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => json == null ? null : JsonSerializer.Deserialize<Guid[]>(json, (JsonSerializerOptions?)null)));
+            })
             .Add<ComplexFormComponent>(builder =>
             {
                 const string componentSenseId = "ComponentSenseId";
@@ -542,7 +550,12 @@ public static class LcmCrdtKernel
                 .Change<MoveSenseToEntryChange>()
                 .Change<CreateExampleSentenceChange>()
                 .Change<MoveExampleSentenceToSenseChange>()
-                .Change<CreateCommentThreadChange>());
+                .Change<CreateCommentThreadChange>())
+            // Lab, never to be merged: a throwaway version
+            .Add(5, "Reviewed mark", v => v
+                .Change<SetReviewMarkChange>()
+                .Change<LabUndeleteEntryChange>()
+                .Change<LabUndeleteSenseChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);
