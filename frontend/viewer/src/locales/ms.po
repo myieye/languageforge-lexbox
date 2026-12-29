@@ -230,6 +230,10 @@ msgid "{num, plural, one {# entry} other {# entries}}"
 msgstr ""
 
 #: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# meaning} other {# meanings}}"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# more result} other {# more results}}"
 msgstr ""
 
@@ -252,6 +256,10 @@ msgstr "{num, plural, other {# komit FieldWorks Lite baharu}}"
 
 #: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# result} other {# results}}"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# sense} other {# senses}}"
 msgstr ""
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
@@ -2375,9 +2383,15 @@ msgstr "Dapatkan sokongan"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryRow.svelte
+#: src/project/browse/sort/SortMenu.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Gloss"
 msgstr "Glos"
+
+#: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Gloss A-Z"
+msgstr ""
 
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Gloss or Definition is required"
@@ -3236,6 +3250,10 @@ msgstr "Tiada entri ditemui"
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "No file to upload"
 msgstr "Tiada fail untuk dimuat naik"
+
+#: src/project/browse/EntryRow.svelte
+msgid "No gloss"
+msgstr ""
 
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
@@ -5429,6 +5447,7 @@ msgstr ""
 #: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
+#: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
 msgid "Untitled"
 msgstr "Tanpa Tajuk"
@@ -5679,6 +5698,10 @@ msgstr ""
 #. Option in the entry-list "Comments" filter: entries with comment threads not yet marked resolved.
 #: src/project/browse/filter/CommentSelect.svelte
 msgid "With unresolved comments"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "Without a gloss ({0})"
 msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown

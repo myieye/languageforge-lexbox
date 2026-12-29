@@ -55,6 +55,8 @@ export interface ListQuery {
   sort?: SortChoice;
   /** Writing system to sort and display by. Left out: the current view's first vernacular. */
   sortWs?: string;
+  /** Analysis writing system for the order by gloss. Left out: the current view's first. */
+  glossWs?: string;
   filters: ListFilters;
 }
 

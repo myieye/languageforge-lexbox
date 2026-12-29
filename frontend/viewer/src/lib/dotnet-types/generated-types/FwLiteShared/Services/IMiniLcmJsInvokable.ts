@@ -51,7 +51,7 @@ export interface IMiniLcmJsInvokable
 	getEntryIndex(id: string, query?: string, options?: IIndexQueryOptions) : Promise<number>;
 	getGlossRows(query?: string, options?: IGlossRowOptions) : Promise<IGlossRow[]>;
 	countGlossRows(query?: string, options?: IGlossRowOptions) : Promise<IGlossRowCount>;
-	getGlossRowIndex(entryId: string, senseId: string, query?: string, options?: IGlossRowOptions) : Promise<number>;
+	getGlossRowIndex(entryId: string, senseId?: string, query?: string, options?: IGlossRowOptions) : Promise<number>;
 	getGlossLetters(query?: string, options?: IGlossRowOptions) : Promise<IEntryLetter[]>;
 	getEntryLetters(query?: string, options?: IIndexQueryOptions) : Promise<IEntryLetter[]>;
 	getEntries(options?: IQueryOptions) : Promise<IEntry[]>;

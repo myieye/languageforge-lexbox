@@ -141,7 +141,7 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId, string? query, GlossRowOptions? options)
+    public Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
     {
         return Task.Run(() => _wrappedApi.GetGlossRowIndex(entryId, senseId, query, options));
     }

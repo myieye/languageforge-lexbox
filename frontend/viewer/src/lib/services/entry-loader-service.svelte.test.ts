@@ -5,6 +5,7 @@ import {EntryLoaderService, type EntryQuery} from '$lib/services/entry-loader-se
 import type {IEntry} from '$lib/dotnet-types';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import {defaultEntry} from '$lib/utils';
+import {GLOSS_SORT} from '$project/browse/sort/options';
 import {SortField} from '$lib/dotnet-types/generated-types/MiniLcm/SortField';
 
 const BATCH_SIZE = 50;
@@ -71,6 +72,34 @@ async function createService(allEntries: IEntry[], totalCount = allEntries.lengt
 
   return {api, service, setQuery, list};
 }
+
+describe('EntryLoaderService in gloss order', () => {
+  it('has a row per sense and looks rows up by sense, or by entry alone', async () => {
+    const {api, service, setQuery} = await createService([]);
+    const [word, empty] = [{id: 'word'}, {id: 'empty'}] as IEntry[];
+    const gloss = {
+      getGlossRows: vi.fn().mockResolvedValue([{entry: word, senseId: 'a'}, {entry: word, senseId: 'b'}, {entry: empty}]),
+      countGlossRows: vi.fn().mockResolvedValue({count: 3, withGloss: 2}),
+      getGlossRowIndex: vi.fn().mockResolvedValue(0),
+      getGlossLetters: vi.fn().mockResolvedValue([{letter: 'g', index: 0}]),
+    };
+    Object.assign(api, gloss);
+    api.countEntries.mockClear();
+
+    setQuery({search: 'x', sort: {field: GLOSS_SORT, dir: 'asc', writingSystem: 'fr'}, gridifyFilter: 'f'});
+    await vi.waitFor(() => expect(service.results?.count).toBe(3));
+
+    expect(service.results?.noGlossFrom).toBe(2);
+    expect([...service.results!.rowIds.values()]).toEqual(['word.a', 'word.b', 'empty']);
+    expect(await service.getOrLoadEntryIndex('word.b')).toBe(1);
+    expect(gloss.getGlossRowIndex).not.toHaveBeenCalled();
+    expect(await service.getOrLoadEntryIndex('word')).toBe(0);
+    const options = expect.objectContaining({writingSystem: 'fr', filter: {gridifyFilter: 'f'}}) as unknown;
+    expect(gloss.getGlossRowIndex).toHaveBeenCalledWith('word', undefined, 'x', options);
+    expect(await service.loadLetters()).toEqual([{letter: 'g', index: 0}]);
+    expect(api.countEntries).not.toHaveBeenCalled();
+  });
+});
 
 describe('EntryLoaderService', () => {
 

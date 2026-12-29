@@ -45,12 +45,15 @@
   const dictionaryPreviewStorage = useProjectStorage().dictionaryPreview;
   let {
     entryId,
+    senseId = undefined,
     onClose,
     showClose = false,
     showComments = $bindable(false),
     step = undefined,
   }: {
     entryId: string;
+    /** The sense to bring into view. */
+    senseId?: string;
     onClose?: () => void;
     showClose?: boolean;
     showComments?: boolean;
@@ -165,10 +168,16 @@
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
   let stepButtons = $state<HTMLElement>();
-  watch([() => [loadedEntryId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
-    entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
+  watch([() => [loadedEntryId, senseId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
+    // the last entry is still shown; this runs again once the selected one is
+    if (entry?.id !== entryId) return;
+    const senseElement = senseId && entry.senses.length > 1 ? editor?.showSense(senseId) : undefined;
+    if (!senseElement) entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
     // Pressed again, a Next button without the focus would type into the word instead
-    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) findFirstTabbable(editorRef)?.focus();
+    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) {
+      const field = senseElement ? senseElement.querySelector<HTMLElement>('[data-field-id]') : editorRef;
+      findFirstTabbable(field)?.focus({preventScroll: !!senseElement});
+    }
   });
 </script>
 

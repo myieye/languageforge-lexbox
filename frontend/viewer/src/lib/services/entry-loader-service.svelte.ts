@@ -11,7 +11,9 @@ import type {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/
 import type {IFilterQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IFilterQueryOptions';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {IQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IQueryOptions';
-import type {SortConfig} from '$project/browse/sort/options';
+import type {IGlossRowOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IGlossRowOptions';
+import {GLOSS_SORT, type SortConfig} from '$project/browse/sort/options';
+import {parseRowId, rowIdOf} from '$project/browse/row-id';
 import {SortField} from '$lib/dotnet-types/generated-types/MiniLcm/SortField';
 
 export interface EntryQuery {
@@ -23,11 +25,15 @@ export interface EntryQuery {
   searchFields?: ExtraSearchFields;
 }
 
-/** What one query returned: its count, plus the entries loaded so far by row index. */
+/** What one query returned: its count, plus the entries loaded so far by row index. In gloss order a row is one sense of its entry. */
 export interface EntryResults {
   readonly query: EntryQuery;
   readonly count: number;
+  /** In gloss order, the first row without a gloss, if there is one. */
+  readonly noGlossFrom?: number;
   readonly entries: ReadonlyMap<number, IEntry>;
+  /** See `rowIdOf`; `indexById` goes by it too. */
+  readonly rowIds: ReadonlyMap<number, string>;
   readonly indexById: ReadonlyMap<string, number>;
   /** Grows with each refresh started, so a caller can tell whether these results include a change it saw. */
   readonly refreshId: number;
@@ -37,9 +43,37 @@ export interface EntryResults {
 
 interface LoadedResults extends EntryResults {
   readonly entries: SvelteMap<number, IEntry>;
+  readonly rowIds: SvelteMap<number, string>;
   readonly indexById: SvelteMap<string, number>;
   readonly batchLoads: SvelteMap<number, Promise<void>>;
   readonly indexLookups: SvelteMap<string, Promise<number>>;
+}
+
+interface Row {
+  id: string;
+  entry: IEntry;
+}
+
+function filterOptions(query: EntryQuery): IFilterQueryOptions {
+  return {
+    filter: query.gridifyFilter ? {gridifyFilter: query.gridifyFilter} : undefined,
+    matchDiacritics: query.matchDiacritics,
+    searchFields: query.searchFields,
+  };
+}
+
+function glossOptions(query: EntryQuery, offset: number, count: number): IGlossRowOptions | undefined {
+  if (query.sort?.field !== GLOSS_SORT) return undefined;
+  return {...filterOptions(query), writingSystem: query.sort.writingSystem ?? 'default', offset, count};
+}
+
+/** How many rows a query has: entries, or in gloss order their senses. */
+export async function countRows(api: IMiniLcmJsInvokable, query: EntryQuery, countLimit?: number): Promise<{count: number, noGlossFrom?: number}> {
+  const search = query.search || undefined;
+  const options = glossOptions(query, 0, 0);
+  if (!options) return {count: await api.countEntries(search, {...filterOptions(query), countLimit})};
+  const {count, withGloss} = await api.countGlossRows(search, {...options, countLimit});
+  return {count, noGlossFrom: withGloss < count ? withGloss : undefined};
 }
 
 interface EntryLoaderOptions {
@@ -156,7 +190,7 @@ export class EntryLoaderService {
     return results === this.#results ? results.entries.get(index) : undefined;
   }
 
-  /** The row index of an entry in `results`, or -1 when it isn't there. */
+  /** The index of a row in `results`, or -1 when it isn't there. In gloss order, an entry's id alone means its first row. */
   async getOrLoadEntryIndex(id: string): Promise<number> {
     const results = this.#results;
     if (!results) return -1;
@@ -165,7 +199,7 @@ export class EntryLoaderService {
 
     let lookup = results.indexLookups.get(id);
     if (!lookup) {
-      lookup = this.api.getEntryIndex(id, results.query.search || undefined, this.#queryOptions(results.query, 0, 0))
+      lookup = this.#lookUpIndex(id, results.query)
         .then(index => {
           // A batch that loaded meanwhile shows the entry where the list has it, which wins over a newer answer.
           if (!results.indexById.has(id)) results.indexById.set(id, index);
@@ -183,7 +217,11 @@ export class EntryLoaderService {
   async loadLetters(): Promise<IEntryLetter[] | undefined> {
     const results = this.#results;
     if (!results) return undefined;
-    const letters = await this.api.getEntryLetters(results.query.search || undefined, this.#queryOptions(results.query, 0, 0));
+    const search = results.query.search || undefined;
+    const gloss = glossOptions(results.query, 0, 0);
+    const letters = await (gloss
+      ? this.api.getGlossLetters(search, gloss)
+      : this.api.getEntryLetters(search, this.#queryOptions(results.query, 0, 0)));
     return results === this.#results ? letters : undefined;
   }
 
@@ -204,6 +242,15 @@ export class EntryLoaderService {
       return entry;
     }
     return undefined;
+  }
+
+  #lookUpIndex(rowId: string, query: EntryQuery): Promise<number> {
+    const {entryId, senseId} = parseRowId(rowId);
+    const search = query.search || undefined;
+    const gloss = glossOptions(query, 0, 0);
+    return gloss
+      ? this.api.getGlossRowIndex(entryId, senseId, search, gloss)
+      : this.api.getEntryIndex(entryId, search, this.#queryOptions(query, 0, 0));
   }
 
   #refreshAfter(ms: number): void {
@@ -251,7 +298,9 @@ export class EntryLoaderService {
       queryKey,
       refreshId,
       count: fetched.count,
+      noGlossFrom: fetched.noGlossFrom,
       entries: new SvelteMap(),
+      rowIds: new SvelteMap(),
       indexById: new SvelteMap(),
       batchLoads: new SvelteMap(),
       indexLookups: new SvelteMap(),
@@ -291,45 +340,45 @@ export class EntryLoaderService {
   }
 
   // Rows that arrive after the list moved on land in the old results, which nothing shows anymore.
-  #storeRows(results: LoadedResults, offset: number, rows: IEntry[]): void {
-    rows.forEach((entry, i) => {
+  #storeRows(results: LoadedResults, offset: number, rows: Row[]): void {
+    rows.forEach(({id, entry}, i) => {
       // past the count, where the list has no row (or the create row), after a change since the count
       if (offset + i >= results.count) return;
       results.entries.set(offset + i, entry);
-      results.indexById.set(entry.id, offset + i);
+      results.rowIds.set(offset + i, id);
+      results.indexById.set(id, offset + i);
     });
   }
 
-  async #fetchCountAndRows(query: EntryQuery, offset: number, count: number): Promise<{count: number, rows: IEntry[]}> {
+  async #fetchCountAndRows(query: EntryQuery, offset: number, count: number): Promise<{count: number, noGlossFrom?: number, rows: Row[]}> {
     const [total, rows] = await Promise.all([
-      this.api.countEntries(query.search || undefined, this.#filterOptions(query)),
+      countRows(this.api, query),
       this.#fetchRows(query, offset, count),
     ]);
-    return {count: total, rows};
+    return {...total, rows};
   }
 
-  #fetchRows(query: EntryQuery, offset: number, count: number): Promise<IEntry[]> {
+  async #fetchRows(query: EntryQuery, offset: number, count: number): Promise<Row[]> {
+    const gloss = glossOptions(query, offset, count);
+    if (gloss) {
+      const rows = await this.api.getGlossRows(query.search || undefined, gloss);
+      return rows.map(({entry, senseId}) => ({id: rowIdOf(entry.id, senseId), entry}));
+    }
     const options = this.#queryOptions(query, offset, count);
-    return query.search
+    const entries = await (query.search
       ? this.api.searchEntries(query.search, options)
-      : this.api.getEntries(options);
-  }
-
-  #filterOptions(query: EntryQuery): IFilterQueryOptions {
-    return {
-      filter: query.gridifyFilter ? {gridifyFilter: query.gridifyFilter} : undefined,
-      matchDiacritics: query.matchDiacritics,
-      searchFields: query.searchFields,
-    };
+      : this.api.getEntries(options));
+    return entries.map(entry => ({id: entry.id, entry}));
   }
 
   #queryOptions(query: EntryQuery, offset: number, count: number): IQueryOptions {
     return {
       count,
       offset,
-      ...this.#filterOptions(query),
+      ...filterOptions(query),
       order: {
-        field: query.sort?.field ?? SortField.SearchRelevance,
+        // gloss order has its own calls, see glossOptions
+        field: query.sort && query.sort.field !== GLOSS_SORT ? query.sort.field : SortField.SearchRelevance,
         writingSystem: query.sort?.writingSystem ?? 'default',
         ascending: query.sort?.dir !== 'desc',
       },

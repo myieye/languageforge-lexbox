@@ -25,6 +25,7 @@ function makeResults(refreshId: number, ids: string[], loadedIds: string[]): Ent
     query: {search: '', sort: undefined, gridifyFilter: undefined, matchDiacritics: false},
     count: ids.length,
     entries: new Map(),
+  rowIds: new Map(),
     indexById: new Map(loadedIds.map(id => [id, ids.indexOf(id)])),
     refreshId,
     queryKey: '',

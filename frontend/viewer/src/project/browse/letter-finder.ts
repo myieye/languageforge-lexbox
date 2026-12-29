@@ -1,4 +1,5 @@
 import {SortField, type IEntryLetter} from '$lib/dotnet-types';
+import {GLOSS_SORT} from './sort/options';
 import type {EntryResults} from '$lib/services/entry-loader-service.svelte';
 
 /** Fewer entries than this take only a screen or two of scrolling. */
@@ -8,9 +9,10 @@ export const MIN_LETTERS = 3;
 const MAX_LETTERS = 100;
 const THINNED_OUT = 60;
 
-/** Only a list in headword order has its words grouped by letter. */
+/** Only a list in headword or gloss order has its words grouped by letter. */
 export function canFindLetters(results: EntryResults | undefined): boolean {
-  return results?.query.sort?.field === SortField.Headword && results.count >= MIN_ENTRIES;
+  const field = results?.query.sort?.field;
+  return !!results && (field === SortField.Headword || field === GLOSS_SORT) && results.count >= MIN_ENTRIES;
 }
 
 /**
