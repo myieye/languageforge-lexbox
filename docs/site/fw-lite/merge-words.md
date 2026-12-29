@@ -62,8 +62,7 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
 
 - **Notes, glosses and definitions** are joined, for example "house; home". You can also keep only one.
 - **The word itself, its recordings and the part of speech** can't be joined, so one has to be chosen.
-- **Custom fields with text** are joined too. In a FieldWorks project that you open directly, they aren't
-  shown on the page. For the other custom fields, such as dates and numbers, the page only names them: if both
+- **Custom fields with text** are joined too. For the other custom fields, such as dates and numbers, the page only names them: if both
   words have a value, that of the word that stays is kept.
 - **Will be lost** at the end of the page lists everything that isn't kept. A link between
   the two words is always lost, because they become one. If both words have the same text with different
@@ -79,7 +78,8 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
 
 Choose **Undo** in the message that appears after the merge. Later, open the word that stayed, choose
 **History** in the ⋮ menu, find the merge in the list and choose **Undo merge**. Both words are then
-back, and what was edited since the merge stays.
+back, and what was edited since the merge stays. If FieldWorks already got the merge, what only FieldWorks
+knows doesn't come back to the first word, such as the dates and numbers in its custom fields.
 
 This isn't possible in a FieldWorks project that you open directly on your computer. The page says
 so before you merge.
