@@ -193,7 +193,15 @@ public class ProjectLinkService(
     }
 
     /// <summary>
-    /// Call this before a manager adds people, so that they count as ordinary members again.
+    /// Call this before a manager adds people and commit after saving them, so that nobody joins through a link in between.
+    /// </summary>
+    public async Task<IDbContextTransaction> BeginAddingMembers(Guid projectId)
+    {
+        return await LockProject(projectId) ?? throw NotFoundException.ForType<Project>();
+    }
+
+    /// <summary>
+    /// Call this when a manager adds people, so that they count as ordinary members again.
     /// </summary>
     public async Task ForgetRemoval(Guid projectId, params Guid[] userIds)
     {

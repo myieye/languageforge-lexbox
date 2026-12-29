@@ -1,13 +1,18 @@
 using System.ComponentModel.DataAnnotations;
 using LexBoxApi.Auth;
 using LexBoxApi.Config;
+using LexBoxApi.GraphQL;
+using LexBoxApi.Models.Project;
+using LexBoxApi.Services.Email;
 using LexBoxApi.Services.ProjectLinks;
 using LexCore.Entities;
 using LexCore.Exceptions;
+using LexCore.ServiceInterfaces;
 using LexData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Moq;
 using SIL.Harmony.Core;
 using Testing.Fixtures;
 using static LexBoxApi.Services.ProjectLinks.ProjectLinkAnswer;
@@ -217,6 +222,16 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALinkStopsWhenItsMakerIsLocked()
+    {
+        var link = await CreateLink();
+        await _db.Users.Where(u => u.Id == _manager).ExecuteUpdateAsync(u => u.SetProperty(x => x.Locked, true));
+
+        (await Join(link, await AddUser())).Should().Be(MakerIsNoManager);
+        await FluentActions.Awaiting(() => CreateLink()).Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [Fact]
     public async Task AnAdminOfAnOwningOrganizationCanMakeLinks()
     {
         var orgAdmin = await AddUser();
@@ -286,6 +301,56 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         (await Join(link, user)).Should().Be(Joined);
     }
 
+    private Task<IQueryable<Project>> AddAsManager(LexBoxDbContext db, Guid user, ProjectRole role) => new ProjectMutations().AddProjectMember(
+        Mock.Of<IPermissionService>(), null!, new AddProjectMemberInput(_projectId, null, user, role, false), db, ServiceWith(db), Mock.Of<IEmailService>());
+
+    [Fact]
+    public async Task SomeoneAManagerAddsAgainCountsAsAnOrdinaryMember()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        (await Join(link, user)).Should().Be(Joined);
+        await Remove(user);
+
+        await using (var db = NewDbContext()) await AddAsManager(db, user, ProjectRole.Editor);
+
+        (await RoleOf(user)).Should().Be(ProjectRole.Editor);
+        await _db.ProjectUsers.Where(pu => pu.UserId == user).ExecuteDeleteAsync(); // they leave
+        (await Join(link, user)).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task AManagerCanAddSomeoneWhileTheyPressJoin()
+    {
+        var link = await CreateLink(new() { MaxPeople = 100 });
+        var users = await AddUsers(PeopleAtOnce / 2);
+
+        var results = await Task.WhenAll(users.Select(async user =>
+        {
+            var joining = Task.Run(() => Join(link, user));
+            var adding = Task.Run(async () =>
+            {
+                await using var db = NewDbContext();
+                try
+                {
+                    await AddAsManager(db, user, ProjectRole.Editor);
+                    return true;
+                }
+                catch (AlreadyExistsException)
+                {
+                    return false;
+                }
+            });
+            return (User: user, Joined: await joining, Added: await adding);
+        }));
+
+        foreach (var result in results)
+        {
+            result.Joined.Should().Be(result.Added ? AlreadyMember : Joined);
+            (await RoleOf(result.User)).Should().Be(result.Added ? ProjectRole.Editor : ProjectRole.EditorLite);
+        }
+    }
+
     [Fact]
     public async Task AnEmailAddressHasToBeVerified()
     {
@@ -336,6 +401,18 @@ public class ProjectLinkServiceTests : IAsyncLifetime
 
         (await RoleOf(user)).Should().BeNull();
         (await Request(s => s.GetLink(_projectId, _manager)))!.Should().Match<ManagedProjectLink>(l => l.Waiting == 1 && l.Joined == 0);
+    }
+
+    [Fact]
+    public async Task OnlyAHundredPeopleCanWait()
+    {
+        var link = await CreateLink(new() { RequiresApproval = true });
+        foreach (var user in await AddUsers(100))
+        {
+            await _db.Database.ExecuteSqlAsync($"""INSERT INTO "ProjectLinkUses" ("LinkId", "UserId", "Status") VALUES ({link.Id}, {user}, {(int)ProjectLinkUseStatus.Waiting})""");
+        }
+
+        (await Join(link, await AddUser())).Should().Be(Full);
     }
 
     [Theory]
