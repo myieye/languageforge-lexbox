@@ -288,11 +288,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         (await RoleOf(user)).Should().BeNull();
         (await Join(link, user)).Should().Be(RemovedByManager);
 
-        await Request(async s =>
-        {
-            await s.ForgetRemoval(_projectId, user);
-            return true;
-        });
+        await ProjectLinkService.ForgetRemoval(_db, _projectId, user);
         (await Join(link, user)).Should().Be(Joined);
     }
 
@@ -306,7 +302,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     }
 
     private Task<IQueryable<Project>> AddAsManager(LexBoxDbContext db, Guid user, ProjectRole role) => new ProjectMutations().AddProjectMember(
-        Mock.Of<IPermissionService>(), null!, new AddProjectMemberInput(_projectId, null, user, role, false), db, ServiceWith(db), Mock.Of<IEmailService>());
+        Mock.Of<IPermissionService>(), null!, new AddProjectMemberInput(_projectId, null, user, role, false), db, Mock.Of<IEmailService>());
 
     [Fact]
     public async Task SomeoneAManagerAddsAgainCountsAsAnOrdinaryMember()

@@ -41,7 +41,7 @@ public class ProjectLinkService(
         AssertEnabled();
         Validator.ValidateObject(input, new ValidationContext(input), validateAllProperties: true);
 
-        await using var transaction = await LockProject(projectId) ?? throw NotFoundException.ForType<Project>();
+        await using var transaction = await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
         await AssertCanManage(projectId, managerId);
         if (!await dbContext.CrdtCommits(projectId).AnyAsync())
             throw new ValidationException("The project isn't set up for FieldWorks Lite");
@@ -69,7 +69,7 @@ public class ProjectLinkService(
     public async Task<ManagedProjectLink> TurnLink(Guid projectId, Guid managerId, bool on)
     {
         AssertEnabled();
-        await using var transaction = await LockProject(projectId) ?? throw NotFoundException.ForType<Project>();
+        await using var transaction = await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
         await AssertCanManage(projectId, managerId);
         var now = DateTimeOffset.UtcNow;
         await dbContext.ProjectLinks.Where(l => l.ProjectId == projectId && l.ReplacedAt == null)
@@ -141,7 +141,7 @@ public class ProjectLinkService(
     {
         var projectId = await dbContext.ProjectLinks.Where(l => l.Id == linkId).Select(l => l.ProjectId).SingleOrDefaultAsync();
         // rolls back unless it's committed
-        await using var transaction = await LockProject(projectId);
+        await using var transaction = await LockProject(dbContext, projectId);
         if (transaction is null) return ProjectLinkAnswer.LinkNotFound;
 
         var link = await FindLink(linkId);
@@ -180,7 +180,7 @@ public class ProjectLinkService(
     public async Task<ProjectLinkAnswer> Approve(Guid projectId, Guid managerId, Guid userId)
     {
         AssertEnabled();
-        await using var transaction = await LockProject(projectId) ?? throw NotFoundException.ForType<Project>();
+        await using var transaction = await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
         await AssertCanManage(projectId, managerId);
         var link = await FindCurrentLink(projectId) ?? throw NotFoundException.ForType<ProjectLink>();
         var answer = await Check(link, userId);
@@ -191,7 +191,7 @@ public class ProjectLinkService(
     public async Task Decline(Guid projectId, Guid managerId, Guid userId)
     {
         AssertEnabled();
-        await using var transaction = await LockProject(projectId) ?? throw NotFoundException.ForType<Project>();
+        await using var transaction = await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
         await AssertCanManage(projectId, managerId);
         var link = await FindCurrentLink(projectId) ?? throw NotFoundException.ForType<ProjectLink>();
         var now = DateTimeOffset.UtcNow;
@@ -227,7 +227,7 @@ public class ProjectLinkService(
     /// </summary>
     public async Task RemoveMember(Guid projectId, Guid userId)
     {
-        await using var transaction = await LockProject(projectId);
+        await using var transaction = await LockProject(dbContext, projectId);
         if (transaction is null) return;
         var removed = await dbContext.ProjectUsers.Where(pu => pu.ProjectId == projectId && pu.UserId == userId)
             .ExecuteDeleteAsync();
@@ -245,15 +245,17 @@ public class ProjectLinkService(
     /// <summary>
     /// Call this before a manager adds people and commit after saving them, so that nobody joins through a link in between.
     /// </summary>
-    public async Task<IDbContextTransaction> BeginAddingMembers(Guid projectId)
+    /// <param name="dbContext">The context that saves them. In a mutation that isn't the one of this service, and any other would wait for the lock.</param>
+    /// <param name="projectId">The project they are added to.</param>
+    public static async Task<IDbContextTransaction> BeginAddingMembers(LexBoxDbContext dbContext, Guid projectId)
     {
-        return await LockProject(projectId) ?? throw NotFoundException.ForType<Project>();
+        return await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
     }
 
     /// <summary>
     /// Call this when a manager adds people, so that they count as ordinary members again.
     /// </summary>
-    public async Task ForgetRemoval(Guid projectId, params Guid[] userIds)
+    public static async Task ForgetRemoval(LexBoxDbContext dbContext, Guid projectId, params Guid[] userIds)
     {
         await dbContext.RemovedProjectMembers.Where(r => r.ProjectId == projectId && userIds.Contains(r.UserId))
             .ExecuteDeleteAsync();
@@ -394,7 +396,7 @@ public class ProjectLinkService(
     /// Starts a transaction that holds the project's row, or returns null when there is no such project.
     /// NO KEY, because saving a word's change only needs the project to exist, and must not wait for this.
     /// </summary>
-    private async Task<IDbContextTransaction?> LockProject(Guid projectId)
+    private static async Task<IDbContextTransaction?> LockProject(LexBoxDbContext dbContext, Guid projectId)
     {
         // read committed, so that every query after the lock sees what others committed while we waited
         var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
