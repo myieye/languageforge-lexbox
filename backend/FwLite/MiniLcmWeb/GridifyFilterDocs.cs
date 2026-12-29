@@ -15,11 +15,12 @@ namespace MiniLcmWeb;
 public static class GridifyFilterDocs
 {
     /// <summary>
-    /// Field names as they are written in a filter, with <c>[ws]</c> on fields that need a writing system.
+    /// Field names as they are written in a filter, with <c>[ws]</c> on fields that need a writing system
+    /// and <c>[field id]</c> on custom fields.
     /// </summary>
     public static IReadOnlyList<string> Fields { get; } = EntryFilter.NewMapper(new FieldListProvider())
         .GetCurrentMaps()
-        .Select(map => map.To.Parameters.Count > 1 ? $"{map.From}[ws]" : map.From)
+        .Select(map => map.To.Parameters.Count > 1 ? $"{map.From}[{(CustomFieldFilter.IsPath(map.From) ? "field id" : "ws")}]" : map.From)
         .ToArray();
 
     // after Fields: static initializers run in order, and this one reads Fields
@@ -53,6 +54,7 @@ public static class GridifyFilterDocs
             Filters entries with a [Gridify](https://alirezanet.github.io/Gridify/guide/filtering) expression, e.g. `Senses.SemanticDomains.Code^5.2` or `LexemeForm[en]#di*ban,MorphType=Root`.
 
             - Fields marked `[ws]` hold text and take a writing system id, e.g. `LexemeForm[en]` or `Senses.Gloss[fr]`.
+            - `CustomFields` hold text in any writing system and take the id of the custom field, e.g. `Senses.CustomFields[<id>]#di*coast`. `=` finds those without text. A field whose texts aren't known, such as a date or a deleted one, matches nothing.
             - Text operators: `#*` contains, `#^` starts with, `#$` ends with, `#=` equals. They match case and diacritics. Put `i` after the `#` to ignore case, `d` to ignore diacritics (accents, tone marks), or `di` for both, e.g. `#i^` or `#di=`. In a URL, write `#` as `%23`.
             - A text field with no value: `LexemeForm[en]=`. With a value: `LexemeForm[en]!=`.
             - Other fields: `=` equals, `!=` not equals, `^` starts with, `!^` does not start with, `<` `>` `<=` `>=`.
@@ -85,6 +87,9 @@ public static class GridifyFilterDocs
         public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentence => WsField;
         public override Expression<Func<Entry, object?>> EntrySensesExampleSentencesTranslations => Field;
         public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesTranslationsText => WsField;
+        public override Expression<Func<Entry, string, object>> EntryCustomFields => WsField;
+        public override Expression<Func<Entry, string, object>> EntrySensesCustomFields => WsField;
+        public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesCustomFields => WsField;
         public override Expression<Func<Entry, object?>> EntrySensesPictures => Field;
         public override Expression<Func<Entry, object?>> EntrySensesPartOfSpeechId => Field;
         public override Expression<Func<Entry, object?>> EntrySenses => Field;

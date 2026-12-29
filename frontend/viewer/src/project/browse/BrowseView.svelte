@@ -27,13 +27,15 @@
   import {QueryParamStateBool} from '$lib/utils/url.svelte';
   import {watch} from 'runed';
   import {untrack} from 'svelte';
-  import {useWritingSystemService, type WritingSystemSelection} from '$project/data';
+  import {useCustomFieldService, useWritingSystemService, type WritingSystemSelection} from '$project/data';
+  import {isCustomFieldId} from '$lib/views/custom-fields';
   import {useBrowseState} from './browse-state.svelte';
-  import {clearedFilters, hasUserFilters, toGridifyFilter} from './list-query';
+  import {clearedFilters, hasUserFilters, noFilters, toGridifyFilter} from './list-query';
 
   const projectContext = useProjectContext();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
+  const customFieldService = useCustomFieldService();
   const dialogsService = useDialogsService();
   const features = useFeatures();
   const projectStorage = useProjectStorage();
@@ -59,6 +61,15 @@
     base: viewService.currentView.base,
     matchDiacritics,
     wsIds: (selection: WritingSystemSelection) => writingSystemService.pickWritingSystems(selection).map(ws => ws.wsId),
+    customFields: customFieldService.searchable,
+  });
+  const filtersReady = $derived(browseState.filtersReady && (!isCustomFieldId(query.filters.field) || customFieldService.ready));
+  // Without this, text typed for a field that was deleted in FieldWorks would silently filter nothing
+  const customFieldGone = $derived(isCustomFieldId(query.filters.field) && customFieldService.ready
+    && !customFieldService.searchable.some(({fieldId}) => fieldId === query.filters.field));
+  watch(() => customFieldGone, gone => {
+    const {field, fieldOp, fieldText} = noFilters();
+    if (gone) Object.assign(query.filters, {field, fieldOp, fieldText});
   });
   const gridifyFilter = $derived(toGridifyFilter(query.filters, filterContext));
   const filtersActive = $derived(hasUserFilters(query.filters, filterContext));
@@ -166,11 +177,11 @@
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
-          {#if browseState.filtersReady}
+          {#if filtersReady}
             <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
           {/if}
         </div>
-        {#if browseState.filtersReady}
+        {#if filtersReady}
           <EntriesList bind:this={entriesList}
                        search={query.search}
                        selectedEntryId={masterSelectedId}

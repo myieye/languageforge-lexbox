@@ -186,6 +186,7 @@ msgstr "{0} MB"
 #. Read out by screen readers after a field was moved in the form for custom views. {0} is the name of the field
 #: src/lib/views/custom/CustomViewCustomFields.svelte
 msgid "{0} moved to position {1} of {2}"
+msgstr ""
 
 #. Beside the previous and next buttons of an open entry: {0} = its place in the list, {1} = how many entries the list has, e.g. "13 of 56"
 #: src/project/browse/EntryView.svelte
@@ -690,6 +691,11 @@ msgstr ""
 
 #: src/project/browse/SearchFilter.svelte
 msgid "Also search definitions and examples"
+msgstr ""
+
+#. Checkbox under the search box's filters, in a project whose team added custom fields in FieldWorks. Without those, "Also search definitions and examples"
+#: src/project/browse/SearchFilter.svelte
+msgid "Also search definitions, examples and custom fields"
 msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -1464,6 +1470,31 @@ msgstr ""
 msgid "Custom fields"
 msgstr ""
 
+#. Heading in the list of fields to filter by: fields that the team added to entries in FieldWorks. In the Lite view: "Custom fields of words"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of entries"
+msgstr ""
+
+#. As "Custom fields of words", for example sentences
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of examples"
+msgstr ""
+
+#. As "Custom fields of words", for meanings. In the Classic view: "Custom fields of senses"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of meanings"
+msgstr ""
+
+#. As "Custom fields of entries", for senses. In the Lite view: "Custom fields of meanings"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of senses"
+msgstr ""
+
+#. Heading in the list of fields to filter by: fields that the team added to words in FieldWorks. In the Classic view: "Custom fields of entries"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of words"
+msgstr ""
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom view"
@@ -2154,6 +2185,7 @@ msgstr "Comentarios y Soporte"
 #. Column header in filters
 #. Dropdown showing available fields to filter by (Word, Definition, Example, etc.)
 #: src/project/browse/filter/FieldSelect.svelte
+#: src/project/browse/filter/FieldSelect.svelte
 msgid "Field"
 msgstr "Campo"
 
@@ -2612,8 +2644,12 @@ msgid "in {0}"
 msgstr "en {0}"
 
 #: src/project/browse/EntriesList.svelte
-#: src/project/browse/EntriesList.svelte
 msgid "In definitions and examples"
+msgstr ""
+
+#. Under a number of search results, such as "3 more results": where they were found
+#: src/project/browse/EntriesList.svelte
+msgid "In definitions, examples and custom fields"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -2645,6 +2681,16 @@ msgstr "Instalando actualización..."
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Internet"
+msgstr ""
+
+#. Filter: the chosen field has no text
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty"
+msgstr ""
+
+#. Filter: the chosen field has text
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty"
 msgstr ""
 
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
@@ -4274,6 +4320,11 @@ msgstr "Restaurar"
 msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
 msgstr ""
 
+#. Explains the checkbox "Also search definitions, examples and custom fields"
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr ""
@@ -4390,6 +4441,11 @@ msgstr "Buscar # o #"
 
 #: src/project/browse/EntriesList.svelte
 msgid "Search definitions and examples"
+msgstr ""
+
+#. Button after the search results that looks for more of them
+#: src/project/browse/EntriesList.svelte
+msgid "Search definitions, examples and custom fields"
 msgstr ""
 
 #. Search placeholder

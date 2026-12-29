@@ -688,6 +688,11 @@ msgstr "Also on this network"
 msgid "Also search definitions and examples"
 msgstr "Also search definitions and examples"
 
+#. Checkbox under the search box's filters, in a project whose team added custom fields in FieldWorks. Without those, "Also search definitions and examples"
+#: src/project/browse/SearchFilter.svelte
+msgid "Also search definitions, examples and custom fields"
+msgstr "Also search definitions, examples and custom fields"
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Always allow for this plugin"
 msgstr "Always allow for this plugin"
@@ -1460,6 +1465,31 @@ msgstr "custom fields"
 msgid "Custom fields"
 msgstr "Custom fields"
 
+#. Heading in the list of fields to filter by: fields that the team added to entries in FieldWorks. In the Lite view: "Custom fields of words"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of entries"
+msgstr "Custom fields of entries"
+
+#. As "Custom fields of words", for example sentences
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of examples"
+msgstr "Custom fields of examples"
+
+#. As "Custom fields of words", for meanings. In the Classic view: "Custom fields of senses"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of meanings"
+msgstr "Custom fields of meanings"
+
+#. As "Custom fields of entries", for senses. In the Lite view: "Custom fields of meanings"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of senses"
+msgstr "Custom fields of senses"
+
+#. Heading in the list of fields to filter by: fields that the team added to words in FieldWorks. In the Classic view: "Custom fields of entries"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of words"
+msgstr "Custom fields of words"
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom view"
@@ -2150,6 +2180,7 @@ msgstr "Feedback & Support"
 #. Column header in filters
 #. Dropdown showing available fields to filter by (Word, Definition, Example, etc.)
 #: src/project/browse/filter/FieldSelect.svelte
+#: src/project/browse/filter/FieldSelect.svelte
 msgid "Field"
 msgstr "Field"
 
@@ -2608,9 +2639,13 @@ msgid "in {0}"
 msgstr "in {0}"
 
 #: src/project/browse/EntriesList.svelte
-#: src/project/browse/EntriesList.svelte
 msgid "In definitions and examples"
 msgstr "In definitions and examples"
+
+#. Under a number of search results, such as "3 more results": where they were found
+#: src/project/browse/EntriesList.svelte
+msgid "In definitions, examples and custom fields"
+msgstr "In definitions, examples and custom fields"
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -2642,6 +2677,16 @@ msgstr "Installing Update..."
 #: src/lib/plugins/PluginsView.svelte
 msgid "Internet"
 msgstr "Internet"
+
+#. Filter: the chosen field has no text
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty"
+msgstr "Is empty"
+
+#. Filter: the chosen field has text
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty"
+msgstr "Is not empty"
 
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
 #: src/DotnetProjectView.svelte
@@ -4270,6 +4315,11 @@ msgstr "Restore"
 msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
 msgstr "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
 
+#. Explains the checkbox "Also search definitions, examples and custom fields"
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more."
+msgstr "Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more."
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr "Review & history"
@@ -4387,6 +4437,11 @@ msgstr "Search # or #"
 #: src/project/browse/EntriesList.svelte
 msgid "Search definitions and examples"
 msgstr "Search definitions and examples"
+
+#. Button after the search results that looks for more of them
+#: src/project/browse/EntriesList.svelte
+msgid "Search definitions, examples and custom fields"
+msgstr "Search definitions, examples and custom fields"
 
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte

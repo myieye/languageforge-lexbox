@@ -1,6 +1,7 @@
 import type {IPartOfSpeech, IPublication, ISemanticDomain, ViewBase} from '$lib/dotnet-types';
 import type {WritingSystemSelection} from '$project/data';
-import {fieldFilterClause, type Op} from './filter/field-filter';
+import {isCustomFieldId, type CustomField, type CustomFieldId} from '$lib/views/custom-fields';
+import {customFieldClause, fieldFilterClause, isEmptyOp, type Op} from './filter/field-filter';
 import {isNoFilter, sameFilter, toGridify, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
 import type {SortChoice} from './sort/options';
 
@@ -37,8 +38,8 @@ export interface ListFilters {
   partOfSpeech?: IPartOfSpeech;
   publication?: IPublication;
   comments?: CommentFilter;
-  field: FilterField;
-  /** Left out: all writing systems of the field. */
+  field: FilterField | CustomFieldId;
+  /** Left out: all writing systems of the field. Not used for custom fields, which are always searched in all of them. */
   fieldWs?: string[];
   fieldOp: Op;
   fieldText: string;
@@ -82,15 +83,25 @@ interface FilterContext {
   base: ViewBase;
   matchDiacritics: boolean;
   wsIds: (selection: WritingSystemSelection) => string[];
+  /** Those that can be filtered by. A filter on any other, such as a deleted one, does nothing. */
+  customFields: readonly CustomField[];
 }
 
-function userClauses(filters: ListFilters, {matchDiacritics, wsIds}: Omit<FilterContext, 'base'>): string[] {
+function fieldClause({field, fieldWs, fieldOp, fieldText}: ListFilters, {matchDiacritics, wsIds, customFields}: Omit<FilterContext, 'base'>): string | undefined {
+  if (isCustomFieldId(field)) {
+    const customField = customFields.find(({fieldId}) => fieldId === field);
+    return customField && customFieldClause(customField, fieldOp, fieldText, matchDiacritics);
+  }
+  const usedWs = fieldWs ?? wsIds(FILTER_FIELDS[field]);
+  if (!fieldText || !usedWs.length || isEmptyOp(fieldOp)) return undefined;
+  return fieldFilterClause(field, usedWs, fieldOp, fieldText, matchDiacritics);
+}
+
+function userClauses(filters: ListFilters, context: Omit<FilterContext, 'base'>): string[] {
   const clauses: string[] = [];
   if (filters.missing) clauses.push(MISSING_CLAUSES[filters.missing]);
-  const fieldWs = filters.fieldWs ?? wsIds(FILTER_FIELDS[filters.field]);
-  if (filters.fieldText && fieldWs.length) {
-    clauses.push(fieldFilterClause(filters.field, fieldWs, filters.fieldOp, filters.fieldText, matchDiacritics));
-  }
+  const field = fieldClause(filters, context);
+  if (field) clauses.push(field);
   if (filters.semanticDomain) clauses.push(`Senses.SemanticDomains.Code${filters.includeSubDomains ? '^' : '='}${filters.semanticDomain.code}`);
   if (filters.partOfSpeech) clauses.push(`Senses.PartOfSpeechId=${filters.partOfSpeech.id}`);
   if (filters.publication) clauses.push(`PublishIn.Id=${filters.publication.id}`);

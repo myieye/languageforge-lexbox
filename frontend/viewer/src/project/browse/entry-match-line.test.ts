@@ -34,6 +34,30 @@ function entry(...senses: ISense[]): IEntry {
 const writingSystems = {vernacular: ['seh'], analysis: ['en', 'pt']};
 
 describe('findEntryMatchLine', () => {
+  describe('custom fields', () => {
+    const customFields = [
+      {fieldId: 'custom-region', entity: 'entry', label: 'Region'},
+      {fieldId: 'custom-speaker', entity: 'example', label: 'Speaker'},
+    ] as const;
+    function withTexts(): IEntry {
+      const spoken = {...example('Mwana'), customFields: {texts: {speaker: {en: rich('a potter', 'en')}}}};
+      return {...entry(sense('a clay pot', [spoken])), customFields: {texts: {region: {'en-Zxxx-x-audio': rich('coast.wav', 'en'), fr: rich('la côte', 'fr')}}}};
+    }
+
+    it('are named by their own label, on every level and in any writing system', () => {
+      expect(findEntryMatchLine(withTexts(), {query: 'cote', customFields, ...writingSystems}))
+        .toEqual({field: 'customField', customFieldLabel: 'Region', wsId: 'fr', text: 'la côte'});
+      expect(findEntryMatchLine(withTexts(), {query: 'potter', customFields, ...writingSystems}))
+        .toEqual({field: 'customField', customFieldLabel: 'Speaker', wsId: 'en', text: 'a potter'});
+    });
+
+    it('come after the other fields, and leave out recordings and unknown fields', () => {
+      expect(findEntryMatchLine(withTexts(), {query: 'pot', customFields, ...writingSystems})?.field).toBe('definition');
+      expect(findEntryMatchLine(withTexts(), {query: 'coast', customFields, ...writingSystems})).toBeUndefined();
+      expect(findEntryMatchLine(withTexts(), {query: 'potter', ...writingSystems})).toBeUndefined();
+    });
+  });
+
   it('finds a definition', () => {
     const line = findEntryMatchLine(entry(sense('a clay container for carrying water')), {query: 'water', ...writingSystems});
     expect(line).toEqual({field: 'definition', wsId: 'en', text: 'a clay container for carrying water'});

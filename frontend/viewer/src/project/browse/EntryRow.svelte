@@ -5,7 +5,7 @@
   import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {IEntry} from '$lib/dotnet-types';
   import {showsField} from '$lib/views/view-data';
-  import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
+  import {useCustomFieldService, usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -43,10 +43,11 @@
   const writingSystemService = useWritingSystemService();
   const partOfSpeechService = usePartsOfSpeech();
   const viewService = useViewService();
+  const customFieldService = useCustomFieldService();
   const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossVal(entry?.senses?.[0], viewService.currentView));
   const partOfSpeech = $derived(showsField(viewService.currentView, 'partOfSpeechId') ? entry?.senses?.[0]?.partOfSpeech : undefined);
 
-  const matchFieldLabels: Record<MatchField, string> = $derived({
+  const matchFieldLabels: Record<Exclude<MatchField, 'customField'>, string> = $derived({
     lexemeForm: pt($tvt(entityConfig.entry.lexemeForm.label), viewService.currentView),
     citationForm: pt($tvt(entityConfig.entry.citationForm.label), viewService.currentView),
     gloss: $t`Gloss`,
@@ -79,10 +80,11 @@
       vernacular: writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
       analysis: writingSystemService.analysisNoAudio.map(ws => ws.wsId),
       displayLexemeForm: wsId => writingSystemService.headword({...entry, citationForm: {}}, wsId),
+      customFields: customFieldService.current,
     });
     if (!line) return undefined;
     const ws = [...writingSystemService.vernacularNoAudio, ...writingSystemService.analysisNoAudio].find(w => w.wsId === line.wsId);
-    return {...line, label: matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
+    return {...line, label: line.field === 'customField' ? line.customFieldLabel : matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
   });
 
   // Generate random widths for skeleton UI elements

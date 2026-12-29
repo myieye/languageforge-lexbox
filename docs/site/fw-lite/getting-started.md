@@ -93,6 +93,9 @@ computer, the button says **Search definitions and examples** and looks only whe
 To get these results for every search, select the filter icon in the search box and check
 **Also search definitions and examples**.
 
+If your team added its own fields, both name them too, for example **In definitions, examples and
+custom fields**. See [Use custom fields](/fw-lite/custom-fields#find-words-by-their-custom-fields).
+
 ## Find words that seem to be missing
 
 The line above the word list says how many words it shows. When a filter leaves some out, it

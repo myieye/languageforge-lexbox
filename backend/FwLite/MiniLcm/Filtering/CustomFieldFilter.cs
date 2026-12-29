@@ -19,7 +19,7 @@ public static partial class CustomFieldFilter
 
     public static bool IsUsedIn(string filter) => Fields().IsMatch(filter);
 
-    internal static bool IsPath(string name) => ClassOf(name) is not null;
+    public static bool IsPath(string name) => ClassOf(name) is not null;
 
     /// <summary>
     /// Replaces the id of each custom field by what the backend looks its texts up with.
