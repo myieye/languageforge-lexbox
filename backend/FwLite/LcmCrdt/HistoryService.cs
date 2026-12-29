@@ -395,12 +395,21 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         var context = new ChangeContext(change, await snapshotTask, await previousSnapshotTask, await affectedEntriesTask, await currentSnapshotTask);
         if (await MergeOutcomes.HadNoEffect(dataModel, change)) return context with { HadNoEffect = true };
+        var otherIds = await MergeOutcomes.GetOthers(dataModel, change);
+        if (otherIds.Length == 0) return context;
         var others = new List<ChangeContext>();
-        foreach (var id in await MergeOutcomes.GetOthers(dataModel, change))
+        await using var model = await dataModel.OpenAtCommit(commitId);
+        foreach (var id in otherIds)
         {
-            var after = await ResolveSnapshot(async () => await dataModel.GetAtCommit<object>(commitId, id));
-            var entries = await OwningEntryId(after?.GetType(), id) is { } entryId ? new[] { await GetCurrentOrLatestEntry(entryId) } : [];
-            others.Add(new ChangeContext(change, after, await ResolveSnapshot(async () => await dataModel.GetBeforeCommit<object>(commitId, id)), entries));
+            // It can be missing there, when the clock of the device that created it was ahead
+            if ((await model.GetSnapshot(id))?.Entity.DbObject is not IObjectWithId after) continue;
+            var before = await dataModel.GetBeforeCommit<object>(commitId, id) as IObjectWithId;
+            // Combined with one that says the same
+            if (after is Sense sense && before is Sense senseBefore && MergeOutcomes.HasSameContent(senseBefore, sense)) continue;
+            await ResolveSensePartOfSpeech(after);
+            await ResolveSensePartOfSpeech(before);
+            var entries = await OwningEntryId(after.GetType(), id) is { } entryId ? new[] { await GetCurrentOrLatestEntry(entryId) } : [];
+            others.Add(new ChangeContext(change, after, before, entries));
         }
         return others.Count == 0 ? context : context with { Others = [.. others] };
     }

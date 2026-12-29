@@ -309,6 +309,12 @@ test.describe('when something changes meanwhile', () => {
         await new Promise<void>((resolve) => window.addEventListener('test-answer', () => resolve()));
         return undone;
       };
+      const update = api.updateEntry.bind(api);
+      Object.assign(window, {saves: 0});
+      api.updateEntry = (before, after) => {
+        (window as unknown as {saves: number}).saves++;
+        return update(before, after);
+      };
     }, [STAYS, GOES]);
     const alert = page.getByTestId('merged-entry-alert');
     await expect(alert).toContainText("Your last edit wasn't saved.");
@@ -323,6 +329,7 @@ test.describe('when something changes meanwhile', () => {
     await expect(alert).toBeHidden();
     await expect(note.locator('[contenteditable="true"]').first()).toHaveText('Ask again. Soon.');
     expect((await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
+    expect(await page.evaluate(() => (window as unknown as {saves: number}).saves)).toBe(1);
   });
 
   test('after "Undo merge" nothing can be typed until then either after leaving the word and coming back', async ({page}) => {

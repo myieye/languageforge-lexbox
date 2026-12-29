@@ -188,8 +188,9 @@
                     </Tabs.List>
                     <div class="pt-1 pb-4 px-2">
                       <Tabs.Content value="preview">
-                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} merged={isMerge(change)} />
-                        <ChangeOutcome {context} {change} {hideEntryActions} />
+                        <ChangeOutcome {context} {change} {hideEntryActions}>
+                          <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} merged={isMerge(change)} />
+                        </ChangeOutcome>
                       </Tabs.Content>
                       {#if sinceOpen}
                         <Tabs.Content value="since">

@@ -116,7 +116,8 @@
 
   let checking = $state(false);
   let refusal = $state<string>();
-  watch([() => selectedEntry, () => selectedSense], () => {
+  // By id: an update of the entry replaces them
+  watch([() => selectedEntry?.id, () => selectedSense?.id], () => {
     refusal = undefined;
     checking = false;
   });
@@ -124,7 +125,7 @@
   async function onPick() {
     const selection = {entry: selectedEntry!, sense: selectedSense};
     // The user can close the dialog or select something else meanwhile
-    const isCurrent = () => open && selectedEntry === selection.entry && selectedSense === selection.sense;
+    const isCurrent = () => open && selectedEntry?.id === selection.entry.id && selectedSense?.id === selection.sense?.id;
     if (refuse) {
       checking = true;
       try {
@@ -162,8 +163,10 @@
     if (id !== selectedEntry?.id) return;
     void api.getEntry(id).then(updated => {
       if (!updated || id !== selectedEntry?.id) return;
-      addedEntries = [updated];
       const senseId = selectedSense?.id;
+      // This one says why it can't be picked any more
+      if (refuse && senseId && !updated.senses.some(sense => sense.id === senseId)) return;
+      addedEntries = [updated];
       selectedSense = updated.senses.find(sense => sense.id === senseId);
       // Not the whole entry instead of a sense that is gone: the user would link that without noticing
       selectedEntry = senseId && !selectedSense ? undefined : updated;

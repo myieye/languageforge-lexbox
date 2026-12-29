@@ -5,22 +5,25 @@
   import {isMerge} from '$lib/merge/merge-change';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
+  import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import ActivityItemChangePreview from './ActivityItemChangePreview.svelte';
   import {isDelete} from './change-header';
 
   /** What became of a merge, its undo or a delete, which can be more or less than its author saw. */
-  const {context, change, hideEntryActions = false}: {
+  const {context, change, hideEntryActions = false, children}: {
     context: IChangeContext;
     change: IChangeEntity;
     hideEntryActions?: boolean;
+    /** The preview of the change itself */
+    children: Snippet;
   } = $props();
 
   const viewService = useViewService();
 </script>
 
 {#if context.hadNoEffect}
-  <Alert.Root class="mt-3" data-testid="change-had-no-effect">
+  <Alert.Root class="mb-3" data-testid="change-had-no-effect">
     <Icon icon="i-mdi-information-outline" />
     <Alert.Description class="text-foreground">
       {#if isMerge(change)}
@@ -31,6 +34,7 @@
     </Alert.Description>
   </Alert.Root>
 {/if}
+{@render children()}
 {#each context.others ?? [] as other (other.snapshot?.id)}
   <div class="mt-4 border-t pt-4" data-testid="change-other">
     {#if isDelete(change)}

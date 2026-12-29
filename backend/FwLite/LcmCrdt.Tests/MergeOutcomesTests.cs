@@ -28,7 +28,8 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
         info.HadNoEffect.Should().BeNull();
         var context = await Service.LoadChangeContext(activity.CommitId, 0);
         context.HadNoEffect.Should().BeNull();
-        context.Others!.Select(o => o.Snapshot!.Id).Should().Equal(targetId, intoId);
+        // Not the meaning, which got nothing
+        context.Others!.Select(o => o.Snapshot!.Id).Should().Equal(targetId);
         ((Entry)context.Others![0].PreviousSnapshot!).Note.Should().BeEmpty();
         ((Entry)context.Others![0].Snapshot!).Note["en"].GetPlainText().Should().Be("chosen");
         context.Others.Should().AllSatisfy(o => o.AffectedEntries.Should().ContainSingle().Which.Id.Should().Be(targetId));
@@ -42,6 +43,23 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
         context = await Service.LoadChangeContext(activity.CommitId, 0);
         ((Entry)context.Others.Should().ContainSingle().Subject.Snapshot!).Note.Should().BeEmpty();
         (await Service.GetHistory(targetId).ToArrayAsync())[^1].ChangeName.Should().Be("Undo merge of entry");
+    }
+
+    [Fact]
+    public async Task AMerge_ShowsTheMeaningThatGotSomething()
+    {
+        var (sourceId, targetId) = (await CreateEntry("numba"), await CreateEntry("nyumba"));
+        var (senseId, intoId) = (await CreateSense(sourceId, "home", 1), await CreateSense(targetId, "house", 1));
+        var before = (await Fixture.Api.GetEntry(targetId))!;
+        var result = before.Copy();
+        result.Senses[0].Gloss["en"] = "house; home";
+
+        await Fixture.Api.MergeEntries((await Fixture.Api.GetEntry(sourceId))!, before, result, new Dictionary<Guid, Guid> { [senseId] = intoId });
+
+        var context = await Service.LoadChangeContext((await Service.ProjectActivity())[0].CommitId, 0);
+        context.Others!.Select(o => o.Snapshot!.Id).Should().Equal(targetId, intoId);
+        ((Sense)context.Others![1].PreviousSnapshot!).Gloss["en"].Should().Be("house");
+        ((Sense)context.Others![1].Snapshot!).Gloss["en"].Should().Be("house; home");
     }
 
     [Fact]

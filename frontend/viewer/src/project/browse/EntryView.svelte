@@ -122,7 +122,8 @@
   /** Typed when the entry was gone. In a merged one it waits for "Undo merge"; for a deleted one, autosave says that it isn't saved. */
   let unsent = $state.raw<Edit<ReadonlyDeep<IEntry>>[]>([]);
   function sendUnsent(isBack = false) {
-    if (merged.state === 'merged' && !isBack) return;
+    // undoMerge brings them back itself. While it does, the word isn't merged any more, but not on screen again either
+    if (bringingBack.has(entryId) || (merged.state === 'merged' && !isBack)) return;
     const edits = unsent;
     unsent = [];
     edits.forEach(({before, after}) => autosave.save(before, after));

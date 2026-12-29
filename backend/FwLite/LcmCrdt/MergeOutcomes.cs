@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LcmCrdt.Changes.Merging;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -56,6 +57,19 @@ internal static class MergeOutcomes
         DeleteChange<Entry> => await BroughtBack(dataModel, change),
         _ => []
     };
+
+    /// <summary>Apart from what it remembers about merges, which nobody sees</summary>
+    public static bool HasSameContent(Sense before, Sense after)
+    {
+        return Content(before) == Content(after);
+
+        static string Content(Sense sense)
+        {
+            var copy = (Sense)sense.Copy();
+            (copy.Merged, copy.MergedHere, copy.FromMerged) = (null, null, null);
+            return JsonSerializer.Serialize(copy);
+        }
+    }
 
     private static async Task<Guid[]> BroughtBack(DataModel dataModel, ChangeEntity<IChange> change)
     {
