@@ -14,7 +14,7 @@ public static partial class CustomFieldFilter
     public const string ExamplePath = $"{nameof(Entry.Senses)}.{nameof(Sense.ExampleSentences)}.{nameof(ExampleSentence.CustomFields)}";
 
     // At the start of a clause, so not in a value: there, the characters that start a clause are escaped
-    [GeneratedRegex("""(?<=(?:^|(?<!(?<!\\)(?:\\\\)*\\)[,|(])\s*)(?<path>(?:Senses\.(?:ExampleSentences\.)?)?CustomFields)\[(?<id>[^\]]*)\]""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<=(?:^|(?<!(?<!\\)(?:\\\\)*\\)[,|(])\s*)(?<path>(?:Senses\.(?:ExampleSentences\.)?)?CustomFields)\s*\[(?<id>[^\]]*)\]""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Fields();
 
     public static bool IsUsedIn(string filter) => Fields().IsMatch(filter);

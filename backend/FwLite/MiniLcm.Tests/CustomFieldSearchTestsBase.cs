@@ -163,6 +163,29 @@ public abstract class CustomFieldSearchTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task Filter_AllowsASpaceBeforeTheFieldId()
+    {
+        (await Filter($"CustomFields [{Region}]!=")).Should().Equal("onEntry", "onlyAudio", "tamba");
+        (await Filter($"CustomFields [{Guid.NewGuid()}]=")).Should().BeEmpty("it was deleted");
+    }
+
+    [Fact]
+    public async Task TextWithSeveralFormats_IsReadAsOne()
+    {
+        RichString Formatted() => new([new RichSpan { Text = "wander", Ws = "en" }, new RichSpan { Text = "ings far", Ws = "en", Bold = RichTextToggle.On }]);
+        await Create("formatted", null, [new Sense
+        {
+            CustomFields = new() { Texts = { [Remark] = new() { ["en"] = Formatted() } } },
+            ExampleSentences = [new ExampleSentence { CustomFields = new() { Texts = { [Speaker] = new() { ["en"] = Formatted() } } } }]
+        }]);
+
+        (await Search("wanderings", ExtraSearchFields.AllOnly)).Should().Equal("formatted");
+        (await Search("far", ExtraSearchFields.AllOnly)).Should().Equal("formatted");
+        (await Filter($"Senses.CustomFields[{Remark}]#di*wanderings")).Should().Equal("formatted");
+        (await Filter($"Senses.ExampleSentences.CustomFields[{Speaker}]#di*wanderings")).Should().Equal("formatted");
+    }
+
+    [Fact]
     public async Task Filter_WithoutAFieldId_IsRefused()
     {
         var act = () => Filter("CustomFields=");
