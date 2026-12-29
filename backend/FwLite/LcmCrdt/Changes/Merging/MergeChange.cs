@@ -20,10 +20,10 @@ namespace LcmCrdt.Changes.Merging;
 /// In all these cases the two stay as they are and can be merged again.
 /// </remarks>
 /// <param name="combinedSenses">only for entries: senses of the two that become part of another sense of the two, when the entries are merged</param>
-/// <param name="included">what was merged into the two, and into the senses of <paramref name="combinedSenses"/>, as far as the author knew</param>
+/// <param name="included">what was merged into the two, and into the senses of <paramref name="combinedSenses"/> and <paramref name="edits"/>, as far as the author knew</param>
 /// <param name="edits">
 /// what gives the one that stays the texts chosen for the result. Applied when the two are merged, also when somebody else did that before.
-/// Those of a sense that others become part of depend on that instead
+/// Those of a sense that others become part of depend on that instead. Those of any other sense aren't applied if something was merged into it that the author didn't know
 /// </param>
 public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combinedSenses = null, Guid[]? included = null, IChange[]? edits = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
@@ -48,7 +48,7 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
         var lacksTexts = into.HasOtherMergesThan(Included, EntityId) && Edits?.Any(e => e.EntityId == IntoId) is true;
         if (entity.DeletedAt is not null)
         {
-            if (entity.Merged?.IntoId == IntoId && !lacksTexts) ApplyEdits(context);
+            if (entity.Merged?.IntoId == IntoId) await ApplyEdits(context);
             return;
         }
         if (into.DeletedAt is not null || lacksTexts || entity.HasOtherMergesThan(Included, EntityId)) return;
@@ -59,16 +59,11 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
         var moved = await MoveContents(context);
         entity.DeletedAt = context.Commit.DateTime;
         entity.Merged = new(IntoId, context.Commit.Id, moved);
-        ApplyEdits(context);
+        await ApplyEdits(context);
     }
 
-    private void ApplyEdits(IChangeContext context)
-    {
-        foreach (var edit in Edits ?? [])
-        {
-            if (CombinedSenses?.Any(c => c.IntoId == edit.EntityId) is not true) context.Emit(edit);
-        }
-    }
+    private ValueTask ApplyEdits(IChangeContext context) =>
+        context.EmitEdits(Edits?.Where(e => CombinedSenses?.Any(c => c.IntoId == e.EntityId) is not true), Included, EntityId);
 
     /// <summary>How many objects are still on their way to the same one. Only set on emitted changes</summary>
     private int _comingFirst;

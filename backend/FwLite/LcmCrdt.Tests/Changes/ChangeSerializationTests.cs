@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using FluentAssertions.Execution;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Merging;
@@ -7,7 +6,6 @@ using LcmCrdt.Tests.Data;
 using MiniLcm.Media;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
-using SIL.Harmony.Core;
 
 namespace LcmCrdt.Tests.Changes;
 
@@ -85,24 +83,11 @@ public class ChangeSerializationTests : BaseSerializationTest
         JsonSerializer.Deserialize<IChange>(sent, TestJsonOptions.Sync()).Should().BeEquivalentTo(change);
     }
 
-    /// <summary>The server keeps changes in a jsonb column, which sorts the properties at every level by length and then name. Only $type of the change itself comes first again</summary>
+    /// <summary>With sorted properties, also inside the changes of a merge</summary>
     [Theory]
     [MemberData(nameof(Changes))]
-    public void CanReadAChangeAsTheServerReturnsIt(IChange change)
-    {
-        var options = TestJsonOptions.Sync();
-        var stored = Sorted(JsonSerializer.SerializeToNode(change, options))!;
-        var returned = JsonSerializer.Serialize(stored.Deserialize<ServerJsonChange>());
-
-        JsonSerializer.Deserialize<IChange>(returned, options).Should().BeEquivalentTo(change);
-
-        static JsonNode? Sorted(JsonNode? node) => node switch
-        {
-            JsonObject o => new JsonObject(o.OrderBy(p => p.Key.Length).ThenBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, Sorted(p.Value)))),
-            JsonArray a => new JsonArray([.. a.Select(Sorted)]),
-            _ => node?.DeepClone()
-        };
-    }
+    public void CanReadAChangeAsTheServerReturnsIt(IChange change) =>
+        JsonSerializer.Deserialize<IChange>(OlderApp.FromServer(change), TestJsonOptions.Sync()).Should().BeEquivalentTo(change);
 
     /// <summary>
     /// A later app can choose texts of a kind that this one doesn't know. Then the merge or undo as a whole is a change this one can't read,
