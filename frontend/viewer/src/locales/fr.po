@@ -41,6 +41,19 @@ msgstr ""
 msgid "“{0}” changed an entry"
 msgstr ""
 
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "\"{0}\" is already in the dictionary. Answer below when you like."
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "\"{0}\" is already in the dictionary. Is it one of these?"
+msgstr ""
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "\"{0}\" is already in this topic."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr ""
@@ -55,6 +68,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "\"{0}\" was added for everyone on this project."
+msgstr ""
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "\"{0}\" was already in the dictionary. Added to this topic."
 msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
@@ -83,6 +100,11 @@ msgstr "(modifié)"
 
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "(empty)"
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
+#: src/project/tasks/collect/WordRow.svelte
+msgid "(no gloss)"
 msgstr ""
 
 #. Activity-log line: placeholder shown in place of a newly created entry's name when it has no headword text yet.
@@ -161,11 +183,20 @@ msgstr ""
 msgid "{0} MB"
 msgstr "{0} MB"
 
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "{0} of {1}"
+msgstr ""
+
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #: src/project/tasks/SubjectPopup.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "{0} of {1} done"
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "{0} of {1} topics have words"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentThread.svelte
@@ -221,11 +252,19 @@ msgstr "{num, plural, one {# nouveau commit FieldWorks Lite} other {# nouveaux c
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# commentaire non lu} other {# commentaires non lus}}"
 
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "{num, plural, one {# word in this topic} other {# words in this topic}}"
+msgstr ""
+
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# mot restant} other {# mots restants}}"
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "{num, plural, one {# word} other {# words}}"
+msgstr ""
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -412,6 +451,10 @@ msgstr "Activité"
 msgid "Activity view failed"
 msgstr ""
 
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "Add"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
@@ -507,6 +550,10 @@ msgstr "Ajoutez d'abord quelques entrées."
 msgid "Add some words first."
 msgstr "Ajoutez d'abord quelques mots."
 
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "add to {0}"
+msgstr ""
+
 #. Subtitle of a placeholder row shown at the end of the entry list while searching (also in the no-results state)
 #. The search text is displayed above it as a headword; clicking opens the new-entry dialog pre-filled with that text
 #: src/project/browse/EntriesList.svelte
@@ -537,6 +584,10 @@ msgstr ""
 #: src/lib/activity/ActivityView.svelte
 #: src/lib/entry-editor/diff-view/DiffMarker.svelte
 msgid "Added"
+msgstr ""
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "Added \"{0}\"."
 msgstr ""
 
 #. Activity-log line in the dictionary edit history. {0} = singular noun for a list-item type (e.g. "semantic domain", "complex form type", "publication", "translation"). A second chip with the new item's name follows this text.
@@ -622,8 +673,16 @@ msgstr "Tous les auteurs"
 msgid "All morph types"
 msgstr ""
 
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "All questions"
+msgstr ""
+
 #: src/project/tasks/TaskList.svelte
 msgid "All tasks"
+msgstr ""
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "All topics"
 msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
@@ -1073,6 +1132,8 @@ msgid "Code"
 msgstr "Code"
 
 #: src/lib/plugins/PluginsView.svelte
+#: src/project/tasks/TaskList.svelte
+#: src/project/tasks/TasksView.svelte
 msgid "Collect words"
 msgstr ""
 
@@ -1197,6 +1258,10 @@ msgstr ""
 
 #: src/lib/author/NameDialog.svelte
 msgid "Continue"
+msgstr ""
+
+#: src/project/tasks/collect/CollectView.svelte
+msgid "Continue: {0} {1}"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -2224,6 +2289,14 @@ msgstr "Filtrer..."
 msgid "Filters"
 msgstr "Filtres"
 
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "Find a topic"
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "Find a topic, like \"choir\""
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
 #. Search field placeholder in picker
@@ -2307,6 +2380,7 @@ msgstr "Obtenir de l'aide"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/dashboard/DashboardView.svelte
+#: src/project/tasks/collect/DomainPage.svelte
 msgid "Gloss"
 msgstr "Glose"
 
@@ -2596,6 +2670,10 @@ msgstr "En savoir plus"
 #: src/lib/plugins/studio/LeaveDialog.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Leave"
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "Leave it out"
 msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -3028,6 +3106,10 @@ msgstr "Nouvelle vue personnalisée"
 msgid "New data"
 msgstr "Nouvelles données"
 
+#: src/project/tasks/TaskList.svelte
+msgid "New entries"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "New Word"
 #. Dialog title for creating new entry
@@ -3063,6 +3145,10 @@ msgstr ""
 msgid "New Word"
 msgstr "Nouveau mot"
 
+#: src/project/tasks/TaskList.svelte
+msgid "New words"
+msgstr ""
+
 #. Sort option in activity view — most recent commit first.
 #: src/lib/activity/ActivityFilter.svelte
 msgid "Newest first"
@@ -3080,6 +3166,14 @@ msgstr "Prochain jalon : {0}. Encore {1}."
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Next picture"
 msgstr "Image suivante"
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "Next question"
+msgstr ""
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "Next: {0} {1}"
+msgstr ""
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
@@ -3219,6 +3313,10 @@ msgstr "Aucune entrée similaire trouvée"
 msgid "No similar words found"
 msgstr "Aucun mot similaire trouvé"
 
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "No topics found. Try a more general word."
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
 msgstr "Aucun système d'écriture vernaculaire configuré."
@@ -3235,6 +3333,22 @@ msgstr ""
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "No words found"
 msgstr "Aucun mot trouvé"
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "No words yet"
+msgstr ""
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "No words yet. What words do you know for this?"
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "No, it means \"{0}\""
+msgstr ""
+
+#: src/project/tasks/collect/ExistingWords.svelte
+msgid "No, it's another word"
+msgstr ""
 
 #. Selection option for optional fields
 #. Dropdown option: No value is selected (e.g. no part of speech or semantic domains)
@@ -3272,6 +3386,10 @@ msgstr ""
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Not logged in, unable to open file"
+msgstr ""
+
+#: src/project/tasks/collect/WordRow.svelte
+msgid "Not saved"
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -3367,6 +3485,14 @@ msgstr ""
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Un commit FieldWorks Classic peut contenir des modifications à plusieurs entrées ou champs. D'un autre côté, un commit ne peut affecter que les données qui ne sont pas synchronisées avec FieldWorks Lite."
 
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "One level up"
+msgstr ""
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "One question"
+msgstr ""
+
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
 msgstr ""
@@ -3386,6 +3512,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "Only where words are missing"
 msgstr ""
 
 #. Button to open downloaded project
@@ -3548,6 +3678,10 @@ msgstr ""
 #: src/project/tasks/tasks-service.ts
 msgid "Pick a Part of speech"
 msgstr "Choisir une partie du discours"
+
+#: src/project/tasks/collect/CollectView.svelte
+msgid "Pick a topic and type the words you know for it."
+msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Pick an entry"
@@ -3717,6 +3851,10 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Previous picture"
 msgstr "Image précédente"
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "Previous question"
+msgstr ""
 
 #: src/home/HomeView.svelte
 #: src/lib/about/PrivacyDialog.svelte
@@ -3970,6 +4108,10 @@ msgstr "Distant uniquement"
 msgid "Remove"
 msgstr "Supprimer"
 
+#: src/project/tasks/collect/WordRow.svelte
+msgid "Remove {0}"
+msgstr ""
+
 #. Button to delete audio from entry
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Remove audio"
@@ -3989,6 +4131,10 @@ msgstr ""
 #: src/lib/activity/ActivityView.svelte
 #: src/lib/entry-editor/diff-view/DiffMarker.svelte
 msgid "Removed"
+msgstr ""
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "Removed \"{0}\"."
 msgstr ""
 
 #. Activity-log line. {0} = singular noun for a list-item type (e.g. "semantic domain", "component"); a chip with the removed item's name follows.
@@ -4441,6 +4587,10 @@ msgstr ""
 msgid "Show fewer examples"
 msgstr ""
 
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "Show more"
+msgstr ""
+
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Show or hide captions"
 msgstr "Afficher ou masquer les légendes"
@@ -4875,6 +5025,10 @@ msgstr "Ces modifications n'ont pas encore été téléchargées. Assurez-vous q
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr ""
 
+#: src/project/tasks/TaskList.svelte
+msgid "Think of words for one topic at a time"
+msgstr ""
+
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
@@ -4978,6 +5132,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "This plugin runs from an entry's menu. Pick an entry to preview it with."
+msgstr ""
+
+#: src/project/tasks/collect/CollectView.svelte
+msgid "This project has no semantic domains."
 msgstr ""
 
 #. Help message
@@ -5100,6 +5258,7 @@ msgstr ""
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/tasks/collect/WordRow.svelte
 msgid "Try again"
 msgstr "Réessayez"
 
@@ -5192,6 +5351,10 @@ msgstr "Impossible d'ouvrir FieldWorks"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "Impossible d'envoyer l'image"
+
+#: src/project/tasks/collect/DomainPage.svelte
+msgid "Undo"
+msgstr ""
 
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
@@ -5533,6 +5696,7 @@ msgstr "mot"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
+#: src/project/tasks/collect/DomainPage.svelte
 msgid "Word"
 msgstr "Mot"
 
@@ -5568,6 +5732,10 @@ msgstr ""
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
+msgstr ""
+
+#: src/project/tasks/collect/DomainOverview.svelte
+msgid "Words for {0} itself"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte

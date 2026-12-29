@@ -254,29 +254,12 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     );
   }
 
-  getSemanticDomains(): Promise<ISemanticDomain[]> {
-    return Promise.resolve([
-      {
-        id: '36e8f1df-1798-4ae6-904d-600ca6eb4145',
-        name: {en: 'Fruit'},
-        abbreviation: {en: '1'},
-        code: '1',
-        description: {},
-        ocmCodes: '',
-        louwNidaCodes: '',
-        predefined: false,
-      },
-      {
-        id: 'Animal',
-        name: {en: 'Animal'},
-        abbreviation: {en: '2'},
-        code: '2',
-        description: {},
-        ocmCodes: '',
-        louwNidaCodes: '',
-        predefined: false,
-      },
-    ]);
+  // Experiment: the demo has the whole standard list, instead of two made-up domains.
+  async getSemanticDomains(): Promise<ISemanticDomain[]> {
+    const domains = (await import('./demo-domains.json')).default as [id: string, code: string, name: string][];
+    return domains.map(([id, code, name]) => ({
+      id, code, name: {en: name}, abbreviation: {en: code}, description: {}, ocmCodes: '', louwNidaCodes: '', predefined: true,
+    }));
   }
 
   #write = true;

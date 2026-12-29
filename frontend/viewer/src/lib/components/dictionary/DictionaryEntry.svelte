@@ -69,6 +69,10 @@
           color: wsService.wsColor(ws.wsId, 'analysis'),
         }))
         .filter(({gloss, definition}) => gloss || definition),
+      // Experiment: number and name. The other branch shows only the name.
+      semanticDomains: (sense.semanticDomains ?? []).map(
+        (domain) => `${domain.code} ${wsService.pickBestAlternative(domain.name, 'analysis')}`,
+      ),
       exampleSentences: sense.exampleSentences.map((example) => ({
         id: example.id,
         sentences: [
@@ -142,6 +146,11 @@
           {''}
         {/each}
       </span>
+      {#if sense.semanticDomains.length}
+        <span class="text-muted-foreground text-[0.85em]" data-testid="preview-domains" data-no-search-highlight
+          >{sense.semanticDomains.join('; ')}</span
+        >
+      {/if}
       {#if !hideExamples}
         {#each sense.exampleSentences as example (example.id)}
           <span class={cn(highlightExampleId === example.id && 'rounded bg-primary/20')}>
