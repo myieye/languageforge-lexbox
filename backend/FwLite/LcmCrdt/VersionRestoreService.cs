@@ -4,6 +4,7 @@ using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
+using LcmCrdt.Merging;
 using LcmCrdt.Objects;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
@@ -111,6 +112,7 @@ public class VersionRestoreService(
             (ExampleSentence c, ExampleSentence b, ExampleSentence a) => WithoutChange(c, b, a),
             _ => throw new NotSupportedException(current.GetType().Name),
         };
+        if (undo) await KeepTextsOfMerged(current as IMergeable, versions.After, version);
 
         await using var repo = await repoFactory.CreateRepoAsync();
         var missing = new List<(LeftOutPartKind, IObjectWithId)>();
@@ -167,6 +169,47 @@ public class VersionRestoreService(
             old => current.Translations.FirstOrDefault(t => t.Id == old.Id),
             (now, old, then) => new Translation { Id = now.Id, Text = TakeBack(now.Text, old.Text, then.Text) })];
         return version;
+    }
+
+    /// <summary>
+    /// What was merged into it since brought its texts along, often beside the one that the change wrote. The change didn't do that, and the merged one is gone.
+    /// Not headwords: they are chosen, not joined
+    /// </summary>
+    private async Task KeepTextsOfMerged(IMergeable? into, IObjectWithId after, IObjectWithId version)
+    {
+        foreach (var id in into?.MergedHere ?? [])
+        {
+            var merged = await dataModel.GetLatest<IMergeable>(id);
+            switch (into, merged, after, version)
+            {
+                case (Entry c, Entry m, Entry a, Entry v):
+                    Keep(c.LiteralMeaning, m.LiteralMeaning, a.LiteralMeaning, v.LiteralMeaning);
+                    Keep(c.Note, m.Note, a.Note, v.Note);
+                    break;
+                case (Sense c, Sense m, Sense a, Sense v):
+                    Keep(c.Definition, m.Definition, a.Definition, v.Definition);
+                    foreach (var (ws, text) in m.Gloss.Values)
+                    {
+                        if (IsFromMerged(c.Gloss[ws], text, a.Gloss[ws], v.Gloss[ws])) v.Gloss[ws] = v.Gloss[ws] == "" ? text : $"{v.Gloss[ws]}; {text}";
+                    }
+                    break;
+            }
+            await KeepTextsOfMerged(merged, after, version);
+        }
+
+        static void Keep(RichMultiString now, RichMultiString merged, RichMultiString then, RichMultiString version)
+        {
+            foreach (var (ws, text) in merged)
+            {
+                if (!IsFromMerged(Plain(now), text.GetPlainText(), Plain(then), Plain(version))) continue;
+                version[ws] = JoinedTexts.Join(version, new() { [ws] = text })[ws];
+
+                string Plain(RichMultiString texts) => texts.TryGetValue(ws, out var t) ? t.GetPlainText() : "";
+            }
+        }
+
+        static bool IsFromMerged(string now, string merged, string then, string version) =>
+            merged != "" && JoinedTexts.HasWords(now, merged) && !JoinedTexts.HasWords(then, merged) && !JoinedTexts.HasWords(version, merged);
     }
 
     /// <summary>The current texts, but the old ones where the change wrote or emptied one.</summary>
