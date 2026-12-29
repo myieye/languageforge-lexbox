@@ -68,6 +68,16 @@ public class SenseParentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EditingASubsense_KeepsItsParent()
+    {
+        await _fixture.Api.UpdateSense(_entryId, _subsense, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited"));
+
+        var sense = (await _fixture.Api.GetSense(_entryId, _subsense))!;
+        sense.Gloss["en"].Should().Be("edited");
+        sense.ParentSenseId.Should().Be(_parent);
+    }
+
+    [Fact]
     public async Task ParentThatArrivesAfterADelete_IsHarmless()
     {
         await _fixture.Api.DeleteSense(_entryId, _parent);

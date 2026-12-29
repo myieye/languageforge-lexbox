@@ -2,6 +2,7 @@ using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LexCore.Sync;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
@@ -35,6 +36,22 @@ public class SenseParentSyncTests : IAsyncLifetime
         (await FwTree(entryId)).Should().Be("p(a(b),c),x");
         (await Numbers(entryId)).Should().Equal("1 p", "1.1 a", "1.1.1 b", "1.2 c", "2 x");
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    public async Task ImportFromTheHomePage_CopiesTheTree()
+    {
+        var entryId = await CreateEntry("p(a(b),c),x");
+        FwDataApi.Save();
+        // the import makes a project with the same code
+        var projects = _fixture.Services.GetRequiredService<CrdtProjectsService>();
+        await projects.DeleteProject(CrdtApi.Project.Name);
+
+        var imported = (CrdtProject)await _fixture.Services.GetRequiredService<MiniLcmImport>().Import(FwDataApi.Project);
+
+        await using var scope = _fixture.Services.CreateAsyncScope();
+        var importedApi = await scope.ServiceProvider.OpenCrdtProject(imported);
+        Describe((await importedApi.GetEntry(entryId))!.Senses).Should().Be("p(a(b),c),x");
     }
 
     [Fact]
