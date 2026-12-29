@@ -65,7 +65,7 @@ public static class SnapshotComparison
     }
 
     /// <summary>
-    /// A sense only refers to a semantic domain, so it holds no description. Older versions copied it onto the sense, and those copies stay.
+    /// A sense only refers to a semantic domain, so it holds no description. Older versions copied it onto the sense, and those copies stay until the project is rebuilt.
     /// Only an exact copy of what the domain itself has is left out. Any other description on a sense still counts.
     /// </summary>
     private static void LeaveOutCopiedDescriptions(Dictionary<string, JsonNode?> snapshot)
@@ -89,8 +89,15 @@ public static class SnapshotComparison
     /// </summary>
     public static IReadOnlyList<Finding> CompareWithEarlier(FindingKind kind, JsonObject earlier, ProjectSnapshot now)
     {
-        var current = ToFullJson(now);
-        return Compare(kind, earlier.Select(p => (p.Key, p.Value, current[p.Key])), allowNewProperties: true);
+        var (before, current) = (ToComparable(earlier), ToComparable(ToFullJson(now)));
+        return Compare(kind, before.Select(p => (p.Key, p.Value, current.GetValueOrDefault(p.Key))), allowNewProperties: true);
+
+        static Dictionary<string, JsonNode?> ToComparable(JsonObject snapshot)
+        {
+            var json = snapshot.DeepClone().AsObject().ToDictionary(p => p.Key, p => p.Value);
+            LeaveOutCopiedDescriptions(json);
+            return json;
+        }
     }
 
     /// <summary>Everything in a project, as the synced state is saved.</summary>

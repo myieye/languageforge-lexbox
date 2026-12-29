@@ -35,8 +35,8 @@ public static class FwLiteEdits
         var project = ProjectSnapshot.Empty with { SemanticDomains = await api.GetSemanticDomains().ToArrayAsync() };
         var lost = SnapshotComparison.Compare(FindingKind.EditNotSaved,
             project with { Entries = [Normalized(edited)] }, project with { Entries = saved is null ? [] : [saved] })
-            // FwLite fills in headwords and the ids of owners itself
-            .Where(f => !f.Subject.EndsWith("Headword") && !f.Subject.EndsWith(".SenseId") && !f.Subject.EndsWith("Senses.EntryId")).ToArray();
+            // FwLite fills in headwords, the ids of owners and homograph numbers itself
+            .Where(f => !f.Subject.EndsWith("Headword") && f.Subject != "Entries.HomographNumber" && !f.Subject.EndsWith(".SenseId") && !f.Subject.EndsWith("Senses.EntryId")).ToArray();
         if (lost.Length > 0) throw new EditNotSavedException(lost);
     }
 

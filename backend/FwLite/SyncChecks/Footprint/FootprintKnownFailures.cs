@@ -15,19 +15,14 @@ public static class FootprintKnownFailures
     private const string DefaultWritingSystem =
         "The headwords in links between entries come from the default vernacular writing system, and FwLite's differ from FLEx's when that isn't the first one any more.";
 
-    private const string PublicationCopies = "FwLite keeps a copy of a publication in each entry that is in it, and the copies keep the old name.";
-
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
         .. Bug(KnownFailure.NoIssueFound, DeletedListItem, "ReplacedListItemTests.SemanticDomain", [new(StoredChangesDiffer, "RemoveSemanticDomainChange, expected 0")]),
         .. Bug(KnownFailure.NoIssueFound, DeletedListItem, "ReplacedListItemTests.ComplexFormType", [new(StoredChangesDiffer, "RemoveComplexFormTypeChange, expected 0")]),
-        .. Bug(KnownFailure.NoIssueFound, "Deleting a publication in FwLite leaves it in the entries that are in it. Only the next sync takes it out, after FLEx did.",
-            "ReplacedListItemTests.Publication", [new(StoredChangesDiffer, "RemovePublicationChange, expected 0", 47), new(Damaged, "FwLite Entry.PublishIn", 46)]),
-        .. Bug("#3246", "FLEx numbers homographs when a form changes. FwLite gets the numbers only with the next sync.",
-            "EntryTests.LexemeForm_BecomesAHomographInFwLite",
-            [new(SidesDiffer, "Entries.HomographNumber", 2), new(SecondSyncNotEmpty, "jsonPatch:Entry", 2)]),
-        .. Bug(KnownFailure.NoIssueFound, "Send/Receive failed after a sync that added homographs to FwLite whose numbers have gaps or occur twice. The next sync numbers them again in FLEx. The cause isn't known.",
-            "NoEditTests.Homographs_AddedAfterTheImport", [new(ChangedByRetry, "FLEx LexEntry.HomographNumber", 3)]),
+        .. Bug(KnownFailure.NoIssueFound, "Deleting a publication in FwLite takes it out of its entries, without a change of them. The next sync writes one for each, as FLEx did it too, which changes nothing. Older apps need them.",
+            "ReplacedListItemTests.Publication", [new(StoredChangesDiffer, "RemovePublicationChange, expected 0", 47)]),
+        .. Bug(KnownFailure.NoIssueFound, "Homographs that were added in FLEx have numbers with gaps, or the same one twice. The sync numbers them again in FLEx, in their order, as liblcm does when one of them changes.",
+            "NoEditTests.Homographs_AddedAfterTheImport", [new(Damaged, "LexEntry.HomographNumber", 4)]),
         .. Bug("#3224", "FLEx also stores the two parts of a circumfix as allomorphs.", "EntryTests.Entry_CreatedInFwLite(Circumfix)",
         [
             new(NotApplied, "LexEntry.AlternateForms"),
@@ -49,8 +44,6 @@ public static class FootprintKnownFailures
         .. Bug(KnownFailure.NoIssueFound, "An edit in FwLite after sync read the entries and before it saved the synced state. The next sync takes it for undone in FLEx.",
             "InterruptedSyncTests.EditBetweenTheSyncAndSavingItsState",
             [new(NotApplied, "LexSense.Gloss"), new(Damaged, "FwLite Sense.Gloss")]),
-        .. Bug(KnownFailure.NoIssueFound, PublicationCopies, "ListTests.PublicationName_EditedInFwLite", [new(SidesDiffer, "Entries.PublishIn.Name", 53)]),
-        .. Bug(KnownFailure.NoIssueFound, PublicationCopies, "ListTests.PublicationName_EditedInFlex", [new(SidesDiffer, "Entries.PublishIn.Name", 53)]),
         .. Bug(KnownFailure.NoIssueFound, "Sync refuses to move a translation to another example sentence, and stops without syncing anything.",
             "ExampleTests.Translation_MovedToAnotherExampleInFlex", [new(Crash, "Sync: MoveNotSupportedException in SyncContext")]),
     ];
