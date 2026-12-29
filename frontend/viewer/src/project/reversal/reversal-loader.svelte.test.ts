@@ -104,6 +104,23 @@ describe('ReversalLoader', () => {
     expect(loader.results?.ids).toEqual(['new']);
   });
 
+  it('ignores an older search whose rows come late', async () => {
+    const loader = create();
+    await settle();
+    let answerRows!: (rows: IReversalIndexRow[]) => void;
+    api.findReversalEntries.mockResolvedValueOnce(['old']);
+    api.getReversalIndexRows.mockImplementationOnce(() => new Promise(resolve => answerRows = resolve));
+    query.search = 'a';
+    await settle();
+    api.findReversalEntries.mockResolvedValueOnce(['new']);
+    query.search = 'ab';
+    await settle();
+    answerRows([row('old')]);
+    await settle();
+
+    expect(loader.results?.ids).toEqual(['new']);
+  });
+
   it('refreshes the rows on screen after a change', async () => {
     const loader = create();
     await settle();

@@ -77,6 +77,15 @@ public abstract class ReversalIndexTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task ALetterAfterAnAccentIsNotTheStartOfAWord()
+    {
+        await CreateReversalEntry("en", "cafe\u0301tiere");
+        await CreateReversalEntry("en", "z tiere");
+
+        (await Find("en", "tiere")).Should().Equal("z tiere", "caf\u00e9tiere");
+    }
+
+    [Fact]
     public async Task ASubentryIsFoundThroughItsTopLevelEntry()
     {
         var fruit = await CreateReversalEntry("en", "fruit");

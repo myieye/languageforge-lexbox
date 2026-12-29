@@ -155,6 +155,52 @@ test.describe('Reversal index', () => {
     await expect(search(page)).toHaveValue('');
   });
 
+  test('another language closes the open word, and stays chosen', async ({page}) => {
+    await open(page, {en: small(), pt: [{id: 'fruta', text: 'fruta'}]});
+    async function choose(language: string) {
+      await page.getByTestId('reversal-language').click();
+      await page.getByRole('menuitem', {name: language}).click();
+    }
+    await choose('Portuguese');
+    await expect(rows(page)).toContainText('fruta');
+    await choose('English');
+    await expect(rows(page)).toHaveCount(3);
+    await search(page).fill('fruit');
+    await expect(rows(page)).toHaveCount(1);
+    await rows(page).getByRole('link').first().click();
+    await projectPage.entryView.waitForEntryLoaded();
+    await search(page).fill('fru');
+
+    await choose('Portuguese');
+
+    await expect(rows(page)).toContainText('fruta');
+    await expect(page.getByText('Select a word to view details')).toBeVisible();
+    // going back in the history, which would bring the old values, comes a moment later
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('reversal-language')).toHaveAccessibleName('Language: Portuguese');
+    await expect(search(page)).toHaveValue('fru');
+  });
+
+  test('another search starts at the top', async ({page}) => {
+    await open(page, {en: many(500)});
+    await expect(rows(page).first()).toContainText('word 00000');
+    await list(page).evaluate(el => el.scrollTop = 6000);
+    await expect.poll(async () => Number(await rows(page).first().getAttribute('data-index'))).toBeGreaterThan(20);
+
+    await search(page).fill('word 00');
+
+    await expect(rows(page).filter({hasText: 'word 00000'})).toBeInViewport();
+  });
+
+  test('Ctrl+click leaves opening the word in a new tab to the browser', async ({page}) => {
+    await open(page, {en: small()});
+    const link = rows(page).first().getByRole('link').first();
+    const [newTab] = await Promise.all([page.context().waitForEvent('page'), link.click({modifiers: ['ControlOrMeta']})]);
+
+    await expect(page.getByText('Select a word to view details')).toBeVisible();
+    expect(newTab.url()).toContain(`entryId=${words[0].entryId}`);
+  });
+
   test('20,000 entries scroll to the end with few of them in the page', async ({page}) => {
     await open(page, {en: many(20_000)});
     await expect(rows(page).first()).toContainText('word 00000');
@@ -174,6 +220,8 @@ test.describe('Reversal index', () => {
     await open(page, {en: many(500)});
     await expect(rows(page).first()).toContainText('word 00000');
     await list(page).evaluate(el => el.scrollTop = 6000);
+    // the rows at the top stay for a moment
+    await expect.poll(async () => Number(await rows(page).first().getAttribute('data-index'))).toBeGreaterThan(20);
     const row = rows(page).filter({hasText: 'word 00'}).nth(6);
     await expect(row).toBeVisible();
     const id = (await row.locator('[data-reversal-id]').getAttribute('data-reversal-id'))!;

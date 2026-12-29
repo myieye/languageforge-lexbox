@@ -38,6 +38,15 @@ public class ReversalIndexTests : ReversalIndexTestsBase
     }
 
     [Fact]
+    public async Task ARecordingIsNotShownAsText()
+    {
+        var id = await CreateReversalEntry("en", new MultiString { { "en-Zxxx-x-audio", "recording.wav" } });
+
+        (await Api.GetReversalIndexRows("en", [id])).Single().Text.Should().BeNull();
+        (await Api.FindReversalEntries("en", "recording")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AnIndexWhoseWritingSystemIsNotInTheProjectIsSorted()
     {
         var b = await CreateReversalEntry("pt", new MultiString { { "pt", "b" } });
