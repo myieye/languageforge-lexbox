@@ -58,8 +58,8 @@ public class ProjectLinkApiTests
     [InlineData("GET", "project/0ebc5976-058d-4447-aaa7-297f8569f968", null)]
     [InlineData("POST", "project/0ebc5976-058d-4447-aaa7-297f8569f968", """{"days":3}""")]
     [InlineData("GET", "project/0ebc5976-058d-4447-aaa7-297f8569f968/waiting", null)]
-    [InlineData("POST", "project/0ebc5976-058d-4447-aaa7-297f8569f968/waiting/0ebc5976-058d-4447-aaa7-297f8569f968/approve", null)]
-    [InlineData("POST", "project/0ebc5976-058d-4447-aaa7-297f8569f968/waiting/0ebc5976-058d-4447-aaa7-297f8569f968/decline", null)]
+    [InlineData("POST", "project/0ebc5976-058d-4447-aaa7-297f8569f968/0ebc5976-058d-4447-aaa7-297f8569f968/waiting/0ebc5976-058d-4447-aaa7-297f8569f968/approve", null)]
+    [InlineData("POST", "project/0ebc5976-058d-4447-aaa7-297f8569f968/0ebc5976-058d-4447-aaa7-297f8569f968/waiting/0ebc5976-058d-4447-aaa7-297f8569f968/decline", null)]
     [InlineData("PUT", "project/0ebc5976-058d-4447-aaa7-297f8569f968/on", "{}")]
     public async Task EveryAddressIsNotFoundWhenSwitchedOff(string method, string address, string? body)
     {

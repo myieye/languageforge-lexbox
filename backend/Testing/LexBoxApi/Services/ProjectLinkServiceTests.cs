@@ -56,8 +56,13 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         => Request(s => s.CreateLink(_projectId, by ?? _manager, input ?? new()));
     private async Task<ManagedProjectLink> Turn(ProjectLinkService service, bool on, Guid? by = null, Guid? linkId = null) => await service.TurnLink(_projectId,
         by ?? _manager,
-        linkId ?? await _db.ProjectLinks.Where(l => l.ProjectId == _projectId && l.ReplacedAt == null).Select(l => l.Id).SingleAsync(),
+        linkId ?? await CurrentLinkId(),
         on);
+    private async Task<Guid> CurrentLinkId()
+    {
+        await using var db = NewDbContext();
+        return await db.ProjectLinks.Where(l => l.ProjectId == _projectId && l.ReplacedAt == null).Select(l => l.Id).SingleOrDefaultAsync();
+    }
     private Task<ProjectLinkAnswer> Join(ManagedProjectLink link, Guid user) => Request(s => s.Join(link.Key, user));
     private Task<ProjectLinkView> Open(ManagedProjectLink link, Guid? user) => Request(s => s.OpenLink(link.Key, user));
     private Task<bool> Remove(Guid user) => Request(async s =>
@@ -317,7 +322,7 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     }
 
     private Task<IQueryable<Project>> AddAsManager(LexBoxDbContext db, Guid user, ProjectRole role) => new ProjectMutations().AddProjectMember(
-        Mock.Of<IPermissionService>(), null!, new AddProjectMemberInput(_projectId, null, user, role, false), db, Mock.Of<IEmailService>());
+        Mock.Of<IPermissionService>(), null!, new AddProjectMemberInput(_projectId, null, user, role, false), db, Mock.Of<IEmailService>(), ServiceWith(db));
 
     [Fact]
     public async Task SomeoneAManagerAddsAgainCountsAsAnOrdinaryMember()
@@ -419,10 +424,11 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     }
 
     private Task<List<WaitingPerson>> GetWaiting(Guid? manager = null) => Request(s => s.GetWaitingPeople(_projectId, manager ?? _manager));
-    private Task<ProjectLinkAnswer> Approve(Guid user, Guid? by = null) => Request(s => s.Approve(_projectId, by ?? _manager, user));
-    private Task<bool> Decline(Guid user, Guid? by = null) => Request(async s =>
+    private Task<ProjectLinkAnswer> Approve(Guid user, Guid? by = null, Guid? linkId = null)
+        => Request(async s => await s.Approve(_projectId, by ?? _manager, linkId ?? await CurrentLinkId(), user));
+    private Task<bool> Decline(Guid user, Guid? by = null, Guid? linkId = null) => Request(async s =>
     {
-        await s.Decline(_projectId, by ?? _manager, user);
+        await s.Decline(_projectId, by ?? _manager, linkId ?? await CurrentLinkId(), user);
         return true;
     });
 
@@ -518,6 +524,101 @@ public class ProjectLinkServiceTests : IAsyncLifetime
 
         (await GetWaiting()).Should().BeEmpty();
         (await Approve(user)).Should().Be(CanJoin);
+        (await RoleOf(user)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AManagerOnlyAnswersPeopleWhoWaitForTheLinkTheySaw()
+    {
+        var seen = await CreateLink(new() { RequiresApproval = true, Role = ProjectRole.Observer });
+        var user = await AddUser();
+        await Join(seen, user);
+        var newer = await CreateLink(new() { RequiresApproval = true, Role = ProjectRole.EditorLite });
+        await Join(newer, user);
+
+        (await Approve(user, linkId: seen.Id)).Should().Be(LinkNotFound);
+        await Decline(user, linkId: seen.Id);
+
+        (await RoleOf(user)).Should().BeNull();
+        (await GetWaiting()).Should().ContainSingle();
+        (await Approve(user, linkId: newer.Id)).Should().Be(Joined);
+        (await RoleOf(user)).Should().Be(ProjectRole.EditorLite);
+    }
+
+    [Fact]
+    public async Task ALinkOfAnotherProjectDoesNotApproveAnyone()
+    {
+        var link = await CreateLink(new() { RequiresApproval = true });
+        var user = await AddUser();
+        await Join(link, user);
+        var otherManager = await AddUser();
+        var otherProject = Guid.NewGuid();
+        _db.Add(new Project
+        {
+            Id = otherProject,
+            Code = $"links-{otherProject:N}",
+            Name = "Another project",
+            IsConfidential = false,
+            LastCommit = null,
+            RetentionPolicy = RetentionPolicy.Dev,
+            Type = ProjectType.FLEx,
+            Organizations = [],
+            Users = [new() { UserId = otherManager, Role = ProjectRole.Manager }],
+        });
+        await _db.SaveChangesAsync();
+
+        (await Request(s => s.Approve(otherProject, otherManager, link.Id, user))).Should().Be(LinkNotFound);
+        await Request(async s =>
+        {
+            await s.Decline(otherProject, otherManager, link.Id, user);
+            return true;
+        });
+
+        (await RoleOf(user)).Should().BeNull();
+        (await GetWaiting()).Should().ContainSingle();
+        await _db.Projects.Where(p => p.Id == otherProject).ExecuteDeleteAsync();
+    }
+
+    [Fact]
+    public async Task ApprovingAndDecliningAtOnceGivesOneAnswer()
+    {
+        var link = await CreateLink(new() { RequiresApproval = true, MaxPeople = 100 });
+        var users = await AddUsers(PeopleAtOnce / 2);
+        foreach (var user in users) await Join(link, user);
+        var other = await AddUser();
+        _db.Add(new ProjectUsers { ProjectId = _projectId, UserId = other, Role = ProjectRole.Manager });
+        await _db.SaveChangesAsync();
+
+        var answers = await Task.WhenAll(users.Select(async user =>
+        {
+            var declining = Task.Run(() => Decline(user, other));
+            var approving = Task.Run(() => Approve(user));
+            await declining;
+            return (User: user, Answer: await approving);
+        }));
+
+        foreach (var (user, answer) in answers)
+        {
+            answer.Should().BeOneOf(Joined, Declined);
+            (await RoleOf(user)).Should().Be(answer == Joined ? ProjectRole.EditorLite : null);
+        }
+        (await GetWaiting()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SomeoneWhoIsNoManagerAnyMoreCannotApprove()
+    {
+        var other = await AddUser();
+        _db.Add(new ProjectUsers { ProjectId = _projectId, UserId = other, Role = ProjectRole.Manager });
+        await _db.SaveChangesAsync();
+        await CreateLink(new() { RequiresApproval = true }, by: other);
+        var user = await AddUser();
+        await Join((await Request(s => s.GetLink(_projectId, _manager)))!, user);
+
+        await _db.ProjectUsers.Where(pu => pu.UserId == other).ExecuteUpdateAsync(pu => pu.SetProperty(x => x.Role, ProjectRole.Editor));
+
+        await FluentActions.Awaiting(() => Approve(user, other)).Should().ThrowAsync<UnauthorizedAccessException>();
+        (await Approve(user)).Should().Be(MakerIsNoManager, "a link ends with its maker, also for people who wait");
         (await RoleOf(user)).Should().BeNull();
     }
 
