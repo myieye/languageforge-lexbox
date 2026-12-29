@@ -104,6 +104,11 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
 
         // Everything else is as it was: put the old object's own fields back and compare
         Ids(before).Except(Ids(now)).Should().BeEmpty("nothing added since is lost");
+        if (obj is ExampleSentence example)
+        {
+            foreach (var added in example.Translations.Where(t => ((ExampleSentence)version!).Translations.All(old => old.Id != t.Id)))
+                Text(((ExampleSentence)restored).Translations.Single(t => t.Id == added.Id).Text).Should().Be(Text(added.Text));
+        }
         TakeOwnFields(restored, obj);
         now.Should().BeEquivalentTo(before, o => o.WithStrictOrdering());
         return $"restore {obj.GetType().Name}{(restore.BeforeChange ? " before the change" : "")}, left out: {restore.LeftOut.Length}";
