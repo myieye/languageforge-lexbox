@@ -47,8 +47,9 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
             UNION SELECT d.EntityId, w.Id FROM Snapshots d JOIN Word w ON w.Id = upper(json_extract(d.Entity, '$.Obj.EntryId'))
                 WHERE d.EntityIsDeleted AND d.TypeName = 'Sense' AND d.EntityId NOT IN (SELECT Id FROM Sense)
         ),
-        DeletedComponent(EntityId, ComplexFormEntryId, ComponentEntryId) AS MATERIALIZED (
-            SELECT d.EntityId, upper(json_extract(d.Entity, '$.Obj.ComplexFormEntryId')), upper(json_extract(d.Entity, '$.Obj.ComponentEntryId'))
+        DeletedComponent(EntityId, ComplexFormEntryId, ComponentEntryId, ComponentSenseId) AS MATERIALIZED (
+            SELECT d.EntityId, upper(json_extract(d.Entity, '$.Obj.ComplexFormEntryId')), upper(json_extract(d.Entity, '$.Obj.ComponentEntryId')),
+                upper(json_extract(d.Entity, '$.Obj.ComponentSenseId'))
             FROM Snapshots d WHERE d.EntityIsDeleted AND d.TypeName = 'ComplexFormComponent' AND d.EntityId NOT IN (SELECT Id FROM ComplexFormComponents)
         ),
         --ComplexFormComponents twice, because it has one index for links with a sense and one for those without
@@ -78,6 +79,9 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
         Touch(EntryId, CommitId, "Index", Counts) AS MATERIALIZED (
             SELECT p.EntryId, c.CommitId, c."Index", NOT {OnlyHomographNumber} FROM Part p CROSS JOIN ChangeEntities c ON c.EntityId = p.EntityId
             UNION ALL SELECT l.EntryId, c.CommitId, c."Index", 0 FROM LinkFromOther l CROSS JOIN ChangeEntities c ON c.EntityId = l.EntityId
+            --a component that is deleted leaves the complex form without a change to the link
+            UNION ALL SELECT w.Id, c.CommitId, c."Index", 1 FROM DeletedComponent g JOIN Word w ON w.Id = g.ComplexFormEntryId
+                CROSS JOIN ChangeEntities c ON c.EntityId IN (g.ComponentEntryId, g.ComponentSenseId) AND +{ChangeType} IN ('delete:Entry', 'delete:Sense')
             UNION ALL SELECT w.Id, m.CommitId, m."Index", 1 FROM ParentOfMoved p JOIN Word w ON w.Id = p.ParentId JOIN Moved m ON m.EntityId = p.EntityId
             UNION ALL SELECT s.EntryId, m.CommitId, m."Index", 1 FROM ParentOfMoved p JOIN SenseOf s ON s.SenseId = p.ParentId JOIN Moved m ON m.EntityId = p.EntityId
             UNION ALL SELECT w.Id, c.CommitId, c."Index", 1 FROM Word w CROSS JOIN ReviewMark r ON r.EntryId = w.Id CROSS JOIN ChangeEntities c ON c.EntityId = r.Id

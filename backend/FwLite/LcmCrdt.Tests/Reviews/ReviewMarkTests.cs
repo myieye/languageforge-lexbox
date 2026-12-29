@@ -1,7 +1,10 @@
 using System.Data;
 using System.Text.Json;
+using FwLiteShared.Events;
+using FwLiteShared.Sync;
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
+using LcmCrdt.Tests.LocalSync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony;
@@ -244,6 +247,39 @@ public class ReviewMarkTests
         (await device.GetService<HistoryService>().ChangesSinceReview(entry.Id)).Single().Changes.Single().Entity.Change.Should().BeOfType<OpaqueChange>();
         await device.Mark(entry.Id);
         (await device.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
+    }
+
+    [Fact]
+    public async Task TheScreenIsTold_WhenAMarkComesOrGoesBySync()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry(LocalSyncTestHelpers.AddLocalSyncServices);
+        await using var _ = devices;
+        var told = new List<Guid>();
+        using var subscription = devices.First.GetService<ProjectEventBus>()
+            .OnEntriesChanged(devices.First.GetService<CurrentProjectService>().Project).Subscribe(e => told.AddRange(e.ChangedEntryIds));
+        async Task Sync() => await devices.First.GetService<SyncResultsProcessor>().SendNotifications(await devices.First.SyncWith(devices.Second));
+
+        await devices.Second.Mark(entry.Id);
+        await Sync();
+        told.Should().Equal(entry.Id);
+        await devices.Second.Api.RemoveReviewMark(entry.Id);
+        await Sync();
+        told.Should().Equal(entry.Id, entry.Id);
+        await Sync();
+        told.Should().HaveCount(2, "nothing came");
+    }
+
+    /// <summary>A null list is stored as taking the mark away</summary>
+    [Fact]
+    public async Task MarkingWithoutWhatWasSeen_IsRefused()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Mark(entry.Id);
+        await devices.First.Add(entry.Gloss("later"));
+        var mark = () => devices.First.Api.MarkReviewed([JsonSerializer.Deserialize<CheckedEntry>($$"""{"EntryId":"{{entry.Id}}"}""")!]);
+        await mark.Should().ThrowAsync<ArgumentException>();
+        (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
     }
 
     [Fact]
