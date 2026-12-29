@@ -485,6 +485,10 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         return await dataModel.GetLatest<Entry>(entryId);
     }
 
+    /// <returns>null when the object doesn't belong to an entry</returns>
+    public async Task<Guid?> GetOwningEntryId(Guid objectId) =>
+        await dataModel.GetLatest<object>(objectId) is IObjectWithId obj && await dataModel.GetEntryIds(obj).ToArrayAsync() is [var entryId, ..] ? entryId : null;
+
     private async Task<Entry[]> GetAffectedEntries(IObjectWithId? current)
     {
         if (current is null) return [];
