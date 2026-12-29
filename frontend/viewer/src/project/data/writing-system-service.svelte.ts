@@ -214,22 +214,27 @@ export class WritingSystemService {
     return writingSystems.find(ws => ws.wsId === wsId);
   }
 
+  /** A recording counts too */
+  hasGlossOrDef(sense: ReadonlyDeep<ISense>): boolean {
+    return !!(this.first(sense.gloss, this.analysis) || this.first(sense.definition, this.analysis));
+  }
+
   firstGloss(sense: ReadonlyDeep<ISense>): string {
-    return this.first(sense.gloss, this.analysis) || '';
+    return this.first(sense.gloss, this.analysisNoAudio) || '';
   }
 
   firstDef(sense: ReadonlyDeep<ISense>): string {
-    return this.first(sense.definition, this.analysis) || '';
+    return this.first(sense.definition, this.analysisNoAudio) || '';
   }
 
   glosses(entry: IEntry | undefined): string {
     if (!entry?.senses?.length) return '';
-    return entry.senses.map(sense => this.first(sense.gloss, this.analysis)).filter(gloss => !!gloss).join(', ');
+    return entry.senses.map(sense => this.first(sense.gloss, this.analysisNoAudio)).filter(gloss => !!gloss).join(', ');
   }
 
   firstDefOrGlossVal(sense: ISense | undefined): string {
     if (!sense) return '';
-    return this.first(sense.definition, this.analysis) || this.first(sense.gloss, this.analysis) || '';
+    return this.first(sense.definition, this.analysisNoAudio) || this.first(sense.gloss, this.analysisNoAudio) || '';
   }
 
   /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems and says which one the text is in. */
@@ -238,8 +243,8 @@ export class WritingSystemService {
     const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
     return this.#firstIn(sense.definition, viewAnalysis)
       || this.#firstIn(sense.gloss, viewAnalysis)
-      || this.#firstIn(sense.definition, this.analysis)
-      || this.#firstIn(sense.gloss, this.analysis);
+      || this.#firstIn(sense.definition, this.analysisNoAudio)
+      || this.#firstIn(sense.gloss, this.analysisNoAudio);
   }
 
   /** Gloss before definition, preferring the view's analysis writing systems. */
@@ -253,13 +258,13 @@ export class WritingSystemService {
 
   firstSentenceOrTranslationVal(example: IExampleSentence | undefined): string {
     if (!example) return '';
-    return this.first(example.sentence, this.vernacular) || this.firstTranslationVal(example);
+    return this.first(example.sentence, this.vernacularNoAudio) || this.firstTranslationVal(example);
   }
 
   firstTranslationVal(example: IExampleSentence | undefined): string {
     if (!example) return '';
     for (const translation of example.translations) {
-      const text = this.first(translation.text, this.analysis);
+      const text = this.first(translation.text, this.analysisNoAudio);
       if (text) return text;
     }
     return '';
