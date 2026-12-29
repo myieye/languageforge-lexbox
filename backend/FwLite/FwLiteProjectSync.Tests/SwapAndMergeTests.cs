@@ -100,6 +100,44 @@ public class SwapAndMergeTests : IAsyncLifetime
         (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sang");
     }
 
+    /// <summary>The device still shows its own form, and corrects that once more. An undo leaves later edits alone</summary>
+    [Fact]
+    public async Task AFormThatWasCorrectedAfterTheMerge_Stays_WhenTheMergeIsUndone()
+    {
+        _typed = true;
+        var target = await _offline.Open(_entryId);
+        var result = target.Copy(); result.LexemeForm["en"] = "swum";
+        await _offline.Api.MergeEntries(await _offline.Open(_otherId), target, result);
+        await _offline.Type(_entryId, "swam");
+        await _offline.Sync();
+        await _offline.Api.UndoMergeEntries(_otherId);
+        await Settle();
+
+        _project.Text(_sing).Should().Be("swam");
+        _project.Text(_sang).Should().Be("sang");
+    }
+
+    /// <summary>Two devices merge the same two words. Only the merge of the first one happens, so nothing chosen in the other one may reach FieldWorks</summary>
+    [Fact]
+    public async Task AMergeThatDidNothing_ChangesNoForm()
+    {
+        _typed = true;
+        var third = Guid.NewGuid();
+        await _device.Api.CreateEntry(new Entry { Id = third, LexemeForm = { ["en"] = "swim" } });
+        await _device.Sync();
+        await _offline.Sync();
+        // The first merges the third word into the source of the other merge, so that it does nothing: its author didn't know that
+        await _device.Api.MergeEntries(await _device.Open(third), await _device.Open(_otherId), await _device.Open(_otherId));
+        var target = await _offline.Open(_entryId);
+        var result = target.Copy(); result.LexemeForm["en"] = "swum";
+        await _offline.Api.MergeEntries(await _offline.Open(_otherId), target, result);
+        await Settle();
+
+        (await _project.InLite(_otherId)).Should().NotBeNull("the merge did nothing");
+        _project.Text(_sang).Should().Be("sang");
+        _project.Text(_sing).Should().Be("sing");
+    }
+
     /// <summary>Lite and FieldWorks chose the same headword, each in its own way. So what the merge left looks as if nobody had changed it since</summary>
     [Theory]
     [InlineData(false)]
