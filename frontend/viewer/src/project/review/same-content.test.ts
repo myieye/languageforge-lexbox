@@ -14,6 +14,8 @@ describe('sameContent', () => {
     ['a homograph number', {homographNumber: 2}],
     ['a renamed publication', {publishIn: [{id: 'p', name: {en: 'Big one'}}]}],
     ['a word that now has this one as a part', {complexForms: [{id: 'c'}]}],
+    // eslint-disable-next-line @typescript-eslint/naming-convention
+    ['a type name that only one of the calls gives', {$type: 'Entry'}],
     ['order numbers, empty lists and a renamed part of speech', {
       senses: [{id: 's', order: 7, gloss: {en: 'house'}, partOfSpeechId: 'n', partOfSpeech: {id: 'n', name: {en: 'Noun'}}, exampleSentences: []}],
     }],
