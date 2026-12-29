@@ -57,6 +57,23 @@ public class CustomFieldSearchTests(ProjectLoaderFixture fixture) : CustomFieldS
     }
 
     [Fact]
+    public async Task TextOfASubsense_IsFound()
+    {
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "nested" }, Senses = [new Sense()] });
+        var cache = FwApi.Cache;
+        NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var subsense = cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create();
+            FwApi.EntriesRepository.GetObject(entry.Id).SensesOS[0].SensesOS.Add(subsense);
+            cache.DomainDataByFlid.SetString(subsense.Hvo, Flid("LexSense", "Remark"), TsStringUtils.MakeString("giraffe", cache.DefaultAnalWs));
+        });
+
+        var options = new QueryOptions { SearchFields = ExtraSearchFields.CustomFields };
+        (await Api.SearchEntries("giraffe", options).Select(e => e.Id).ToArrayAsync()).Should().Equal(entry.Id);
+        (await Filter($"Senses.CustomFields[{Remark}]#di*giraffe")).Should().Equal("nested");
+    }
+
+    [Fact]
     public async Task Filter_AddsNoEmptyTexts()
     {
         int CountMultiStrings() => FwApi.EntriesRepository.AllInstances()
