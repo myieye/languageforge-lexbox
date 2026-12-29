@@ -160,6 +160,11 @@ msgstr "{0} KB to {1} KB, no new permissions"
 msgid "{0} MB"
 msgstr "{0} MB"
 
+#. Read out by screen readers after a field was moved in the form for custom views. {0} is the name of the field
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "{0} moved to position {1} of {2}"
+msgstr "{0} moved to position {1} of {2}"
+
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #: src/project/tasks/SubjectPopup.svelte
@@ -1392,6 +1397,11 @@ msgstr "custom field"
 msgid "custom fields"
 msgstr "custom fields"
 
+#. Heading for the fields that a team added to its project in FieldWorks
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Custom fields"
+msgstr "Custom fields"
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom view"
@@ -1502,6 +1512,11 @@ msgstr "Deleted comment"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Deleted comment thread"
 msgstr "Deleted comment thread"
+
+#: src/lib/entry-editor/diff-view/DiffCustomFields.svelte
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "Deleted custom field"
+msgstr "Deleted custom field"
 
 #. Status on a tab: the item was deleted after this change. Not an instruction to delete it later.
 #: src/lib/activity/ActivityItem.svelte
@@ -2971,6 +2986,11 @@ msgstr "morph types"
 msgid "Move"
 msgstr "Move"
 
+#. Screen reader name of the button that moves a field up or down in a custom view. {0} is the name of the field
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Move {0}"
+msgstr "Move {0}"
+
 #. Badge or screen-reader marker in the activity change preview: this change only moved the item to another place in its list (e.g. reordered senses)
 #: src/lib/activity/ActivityChangeHeader.svelte
 #: src/lib/entry-editor/diff-view/DiffMarker.svelte
@@ -3395,6 +3415,11 @@ msgstr "Only change these when support asks you to."
 #: src/lib/plugins/PluginsView.svelte
 msgid "Only if editing was turned on for it, and only with your approval"
 msgstr "Only if editing was turned on for it, and only with your approval"
+
+#. {0} is a list of fields, such as dates and lists, whose content FieldWorks Lite doesn't show
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Only in FieldWorks: {0}"
+msgstr "Only in FieldWorks: {0}"
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
@@ -4467,6 +4492,11 @@ msgstr "Show selected"
 msgid "Show unchanged fields"
 msgstr "Show unchanged fields"
 
+#. Beside a field whose texts haven't arrived from FieldWorks yet
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Shows here after the next sync with FieldWorks"
+msgstr "Shows here after the next sync with FieldWorks"
+
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Sign in to add comments."
 msgstr "Sign in to add comments."
@@ -4785,6 +4815,10 @@ msgstr "The copy of {0} in this folder didn't come from the same original as the
 msgid "The entry's main form, for entries that have none yet"
 msgstr "The entry's main form, for entries that have none yet"
 
+#: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
+msgid "The field \"{0}\" was deleted in FieldWorks. What you typed in it can't be saved."
+msgstr "The field \"{0}\" was deleted in FieldWorks. What you typed in it can't be saved."
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
@@ -5015,6 +5049,10 @@ msgstr "This removes the plugin for everyone on this project."
 #: src/project/tasks/TaskView.svelte
 msgid "This task is complete"
 msgstr "This task is complete"
+
+#: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
+msgid "This text is in a writing system that the project doesn't list. It can be changed in FieldWorks."
+msgstr "This text is in a writing system that the project doesn't list. It can be changed in FieldWorks."
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "This version"

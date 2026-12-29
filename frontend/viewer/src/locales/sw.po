@@ -165,6 +165,11 @@ msgstr ""
 msgid "{0} MB"
 msgstr "{0} MB"
 
+#. Read out by screen readers after a field was moved in the form for custom views. {0} is the name of the field
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "{0} moved to position {1} of {2}"
+msgstr ""
+
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #: src/project/tasks/SubjectPopup.svelte
@@ -1397,6 +1402,11 @@ msgstr ""
 msgid "custom fields"
 msgstr ""
 
+#. Heading for the fields that a team added to its project in FieldWorks
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Custom fields"
+msgstr ""
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom view"
@@ -1506,6 +1516,11 @@ msgstr ""
 #. Activity-log line: a user deleted a whole discussion thread with its comments.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Deleted comment thread"
+msgstr ""
+
+#: src/lib/entry-editor/diff-view/DiffCustomFields.svelte
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "Deleted custom field"
 msgstr ""
 
 #. Status on a tab: the item was deleted after this change. Not an instruction to delete it later.
@@ -2976,6 +2991,11 @@ msgstr ""
 msgid "Move"
 msgstr "Sogeza"
 
+#. Screen reader name of the button that moves a field up or down in a custom view. {0} is the name of the field
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Move {0}"
+msgstr ""
+
 #. Badge or screen-reader marker in the activity change preview: this change only moved the item to another place in its list (e.g. reordered senses)
 #: src/lib/activity/ActivityChangeHeader.svelte
 #: src/lib/entry-editor/diff-view/DiffMarker.svelte
@@ -3399,6 +3419,11 @@ msgstr ""
 #. Small note under the list item "Add and change entries" (heading "A plugin can"). "it" is the plugin.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Only if editing was turned on for it, and only with your approval"
+msgstr ""
+
+#. {0} is a list of fields, such as dates and lists, whose content FieldWorks Lite doesn't show
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Only in FieldWorks: {0}"
 msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
@@ -4472,6 +4497,11 @@ msgstr ""
 msgid "Show unchanged fields"
 msgstr ""
 
+#. Beside a field whose texts haven't arrived from FieldWorks yet
+#: src/lib/views/custom/CustomViewCustomFields.svelte
+msgid "Shows here after the next sync with FieldWorks"
+msgstr ""
+
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Sign in to add comments."
 msgstr "Ingia ili kuongeza maoni."
@@ -4790,6 +4820,10 @@ msgstr ""
 msgid "The entry's main form, for entries that have none yet"
 msgstr ""
 
+#: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
+msgid "The field \"{0}\" was deleted in FieldWorks. What you typed in it can't be saved."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr ""
@@ -5020,6 +5054,10 @@ msgstr ""
 #: src/project/tasks/TaskView.svelte
 msgid "This task is complete"
 msgstr "Jukumu hili limekamilika"
+
+#: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
+msgid "This text is in a writing system that the project doesn't list. It can be changed in FieldWorks."
+msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "This version"

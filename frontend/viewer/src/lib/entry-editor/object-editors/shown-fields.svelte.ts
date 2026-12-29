@@ -10,7 +10,7 @@ export class ShownFields<T extends FieldId> {
   #object: () => WithCustomFields & {id: string};
   #fields: () => TypedViewField<T>[];
   #objectId?: string;
-  #hadText = new Set<T>();
+  #hadText: T[] = [];
 
   constructor(object: () => WithCustomFields & {id: string}, fields: () => TypedViewField<T>[]) {
     this.#object = object;
@@ -21,14 +21,16 @@ export class ShownFields<T extends FieldId> {
     const object = this.#object();
     if (object.id !== this.#objectId) {
       this.#objectId = object.id;
-      this.#hadText.clear();
+      this.#hadText = [];
     }
     return this.#fields().map((field) => {
       if (!field.show || !isCustomFieldId(field.fieldId)) return field;
       // Unknown values must not look like empty ones
       if (!object.customFields) return {...field, show: false};
-      if (hasCustomText(object, field.fieldId)) this.#hadText.add(field.fieldId);
-      return {...field, show: !field.onlyWithText || this.#hadText.has(field.fieldId)};
+      if (!field.onlyWithText || this.#hadText.includes(field.fieldId)) return field;
+      const show = hasCustomText(object, field.fieldId);
+      if (show) this.#hadText.push(field.fieldId);
+      return {...field, show};
     });
   });
 }

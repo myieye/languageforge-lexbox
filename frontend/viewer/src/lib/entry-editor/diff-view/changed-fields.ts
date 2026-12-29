@@ -18,7 +18,7 @@ export function showChangedFields<T extends FieldId, M extends object>(
   return withDeletedCustomFields(fields, before, after).map((field) => {
     if (changed.has(field.fieldId)) return {...field, show: true};
     if (!field.onlyWithText || !isCustomFieldId(field.fieldId)) return field;
-    return {...field, show: hasCustomText(after as WithCustomFields | undefined, field.fieldId)};
+    return {...field, show: hasCustomText(after, field.fieldId)};
   });
 }
 

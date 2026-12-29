@@ -1,6 +1,6 @@
 import type {ICustomFieldDefinition} from '$lib/dotnet-types';
 import {type EventBus, useEventBus} from '$lib/services/event-bus';
-import {onlyInFieldWorks, toCustomFields, type CustomField} from '$lib/views/custom-fields';
+import {customFieldId, onlyInFieldWorks, toCustomFields, type CustomField} from '$lib/views/custom-fields';
 import type {EntityType} from '$lib/views/entity-config';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import type {DetachedResourceReturn} from '$project/detached-resource';
@@ -15,9 +15,14 @@ export function useCustomFieldService(): CustomFieldService {
 /** The project's custom fields. Only a sync changes them, because FieldWorks owns them. */
 export class CustomFieldService {
   #definitions: DetachedResourceReturn<ICustomFieldDefinition[]>;
+  #latestIds: string[] = [];
 
   constructor(projectContext: ProjectContext, eventBus: EventBus) {
-    this.#definitions = projectContext.apiResource([], (api) => api.getCustomFieldDefinitions());
+    this.#definitions = projectContext.apiResource([], async (api) => {
+      const definitions = await api.getCustomFieldDefinitions();
+      this.#latestIds = definitions.map(({id}) => customFieldId(id));
+      return definitions;
+    });
     $effect(() => eventBus.onProjectSync(projectContext.projectCode, () => void this.#definitions.refetch()));
   }
 
@@ -26,6 +31,11 @@ export class CustomFieldService {
 
   find(fieldId: string): CustomField | undefined {
     return this.current.find((field) => field.fieldId === fieldId);
+  }
+
+  /** Not reactive: while a component is torn down, reactive values are still those from before the change that removed it. */
+  exists(fieldId: string): boolean {
+    return this.#latestIds.includes(fieldId);
   }
 
   onlyInFieldWorks(entity: EntityType): string[] {

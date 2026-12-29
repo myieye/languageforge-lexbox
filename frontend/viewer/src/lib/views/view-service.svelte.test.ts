@@ -5,7 +5,7 @@ import {ViewService} from './view-service.svelte';
 import {ViewBase, type ICustomView} from '$lib/dotnet-types';
 import type {CustomViewService} from '$project/data/custom-view-service.svelte';
 import type {CustomFieldService} from '$project/data/custom-field-service.svelte';
-import {toCustomFields, type CustomField} from './custom-fields';
+import {isCustomFieldId, toCustomFields, type CustomField} from './custom-fields';
 import type {FieldId} from './entity-config';
 import type {ProjectStorage} from '$lib/storage';
 
@@ -107,6 +107,20 @@ describe('ViewService', () => {
     const {service} = createViewService([custom]);
     expect(service.views.map(v => v.id)).toContain('custom-1');
     expect(service.views.map(v => v.id)).toContain(ViewBase.FwLite);
+  });
+
+  it('shows custom fields: all in Classic, those with text in Lite, and the saved ones in a custom view', () => {
+    const fields = toCustomFields(['a', 'b', 'c', 'notSynced'].map(id =>
+      ({id, class: 'LexSense', type: 'String', name: id, label: id, wsSelector: -1, valuesAreSynced: id !== 'notSynced'})));
+    const {service} = createViewService([{
+      id: 'custom-1', name: 'View', base: ViewBase.FieldWorks, entryFields: [], exampleFields: [],
+      senseFields: ['custom-c', 'gloss', 'custom-gone', 'custom-notSynced', 'custom-a'].map(fieldId => ({fieldId})),
+    }], fields);
+    const custom = service.views.map(view => view.senseFields.filter(f => isCustomFieldId(f.fieldId)));
+    const shown = custom.map(view => view.filter(f => f.show).map(f => f.fieldId));
+    expect(shown).toEqual([['custom-a', 'custom-b', 'custom-c'], ['custom-a', 'custom-b', 'custom-c'], ['custom-c', 'custom-a']]);
+    expect(custom.map(view => view.some(f => f.onlyWithText))).toEqual([true, false, false]);
+    expect(service.views.flatMap(view => [...view.entryFields, ...view.exampleFields]).some(f => isCustomFieldId(f.fieldId))).toBe(false);
   });
 
   it('selectView selects a view from the list by ID', () => {

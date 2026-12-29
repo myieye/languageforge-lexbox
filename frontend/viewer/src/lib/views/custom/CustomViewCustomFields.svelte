@@ -25,7 +25,7 @@
   // Ticking a field must not move it away from the pointer, so the ticked ones are only on top when the form opens
   let order = $state.raw(untrack(() => items.map((item) => item.fieldId)));
   const rows = $derived(rowsInOrder(fields, order));
-  const ticked = $derived(rows.filter(isTicked));
+  const ticked = $derived(rows.filter(isTicked).map((row) => row.fieldId));
   let announcement = $state('');
 
   function isTicked(field: CustomField): boolean {
@@ -37,11 +37,16 @@
     items = tickedInOrder(items, rows, (row) => (row === field ? checked : isTicked(row)));
   }
 
-  function move(newTicked: CustomField[], to: number) {
+  function label(fieldId: string): string {
+    return customFieldService.find(fieldId)?.label ?? '';
+  }
+
+  // Ids, because the reorderer hands back proxies of objects
+  function move(newTicked: string[], to: number) {
     const newRows = moveTicked(rows, newTicked);
     order = newRows.map((row) => row.fieldId);
     items = tickedInOrder(items, newRows, isTicked);
-    announcement = $t`${newTicked[to].label} moved to position ${to + 1} of ${newTicked.length}`;
+    announcement = $t`${label(newTicked[to])} moved to position ${to + 1} of ${newTicked.length}`;
   }
 
   function hint(field: CustomField): string | undefined {
@@ -71,9 +76,9 @@
           {#if isTicked(field)}
             <Reorderer
               direction="vertical"
-              item={field}
+              item={field.fieldId}
               items={ticked}
-              getDisplayName={(f) => f.label}
+              getDisplayName={label}
               onchange={(newTicked, _from, to) => move(newTicked, to)}
             >
               <DropdownMenu.Root>

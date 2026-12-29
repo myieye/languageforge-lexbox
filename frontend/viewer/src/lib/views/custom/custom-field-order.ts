@@ -16,7 +16,11 @@ export function tickedInOrder(items: IViewField[], rows: CustomField[], isTicked
 }
 
 /** Puts the ticked rows into a new order. The others stay where they are. */
-export function moveTicked(rows: CustomField[], newTicked: CustomField[]): CustomField[] {
+export function moveTicked(rows: CustomField[], newTicked: string[]): CustomField[] {
   const next = newTicked.values();
-  return rows.map((row) => (newTicked.includes(row) ? next.next().value! : row));
+  return rows.map((row) => {
+    if (!newTicked.includes(row.fieldId)) return row;
+    const fieldId = next.next().value;
+    return rows.find((other) => other.fieldId === fieldId) ?? row;
+  });
 }

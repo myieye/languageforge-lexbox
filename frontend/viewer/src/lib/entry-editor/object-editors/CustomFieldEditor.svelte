@@ -11,61 +11,64 @@
 
   interface Props {
     field: CustomField;
-    /** The entry, sense or example */
-    objectId: string;
     texts: IRichMultiString;
     readonly?: boolean;
-    onchange?: () => void;
+    onchange?: (texts: IRichMultiString) => void;
   }
 
-  let {field, objectId, texts = $bindable(), readonly = false, onchange}: Props = $props();
+  const {field, texts, readonly = false, onchange}: Props = $props();
 
   const customFieldService = useCustomFieldService();
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
 
-  // The inputs write into this copy, and only a finished edit goes into the object: which writing system
-  // a text belongs to can depend on the text
-  const draft = $derived.by(() => {
-    const copy = $state({...texts});
-    return copy;
+  // Unfinished edits by writing system. They stay out of the entry, because where a text belongs can depend on
+  // the text, and here they survive whatever a sync does to the entry meanwhile.
+  const typing = $state<Record<string, IRichString | undefined>>({});
+  const draft = new Proxy<IRichMultiString>({}, {
+    get: (_, wsId: string) => (wsId in typing ? typing[wsId] : texts[wsId]),
+    set: (_, wsId: string, text: IRichString) => {
+      typing[wsId] = text;
+      return true;
+    },
+    deleteProperty: (_, wsId: string) => {
+      typing[wsId] = undefined;
+      return true;
+    },
   });
 
-  let held: {objectId: string; ws: string} | undefined;
+  /** Where a single text was before the user cleared it, or is being typed */
+  let singleTextWs: string | undefined;
   const writingSystems = $derived.by(() => {
     const {analysis, vernacular} = writingSystemService;
-    const heldWs = held?.objectId === objectId ? held.ws : undefined;
-    const result = customFieldWritingSystems(field, texts, {analysis, vernacular}, viewService.currentView, heldWs);
-    if (field.single && result.listed.length) held = {objectId, ws: result.listed[0].wsId};
+    const [typingIn] = Object.keys(typing);
+    const shownTexts = field.single && typingIn ? {} : texts;
+    const result = customFieldWritingSystems(field, shownTexts, {analysis, vernacular}, viewService.currentView, typingIn ?? singleTextWs);
+    singleTextWs = result.listed[0]?.wsId;
     return result;
   });
   const unlisted = $derived(writingSystems.unlisted.map(unlistedWritingSystem));
 
-  // What the user typed here since this object was shown, in case the field is deleted in FieldWorks meanwhile
-  let typed: {objectId: string; texts: Record<string, string>} | undefined;
+  const {fieldId} = untrack(() => field);
+  let lastLabel = '';
+  $effect(() => { lastLabel = field.label; });
+  // What the user typed here, in case the field is deleted in FieldWorks
+  const typed: Record<string, string> = {};
 
   function onTextChange(wsId: string, text: IRichString | undefined) {
-    if (typed?.objectId !== objectId) typed = {objectId, texts: {}};
-    typed.texts[wsId] = asString(text) ?? '';
-    if (!fieldExists()) return; // see onDestroy
-    texts = withText(field, texts, wsId, text);
-    onchange?.();
+    typed[wsId] = asString(text) ?? '';
+    delete typing[wsId];
+    if (customFieldService.exists(fieldId)) onchange?.(withText(field, texts, wsId, text));
   }
 
-  const fieldId = untrack(() => field.fieldId);
-  const fieldExists = () => !!customFieldService.find(fieldId);
-  const label = $derived(field.label);
-  let lastLabel = untrack(() => label);
-  $effect(() => { lastLabel = label; });
-
   onDestroy(() => {
-    if (fieldExists()) return;
-    // The backend refuses texts of a deleted field, and with them every other change to the word
-    texts = {};
-    const lost = Object.values(typed?.texts ?? {}).filter(Boolean).join('\n');
+    if (customFieldService.exists(fieldId)) return;
+    for (const [wsId, text] of Object.entries(typing)) typed[wsId] = asString(text) ?? '';
+    const lost = Object.values(typed).filter(Boolean).join('\n');
     if (!lost) return;
+    // The backend refuses texts of a deleted field, and with them every other change to the word
+    onchange?.({});
     AppNotification.error($t`The field "${lastLabel}" was deleted in FieldWorks. What you typed in it can't be saved.`, lost, lost);
-    onchange?.();
   });
 </script>
 

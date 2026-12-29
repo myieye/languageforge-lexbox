@@ -102,6 +102,31 @@ describe('changesOnly', () => {
   });
 });
 
+describe('custom fields', () => {
+  const fields = [
+    {fieldId: 'custom-a' as const, show: true, onlyWithText: true},
+    {fieldId: 'custom-b' as const, show: true, onlyWithText: true},
+    {fieldId: 'custom-c' as const, show: false},
+  ];
+  const withTexts = (texts: Record<string, string>) =>
+    ({customFields: {texts: Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, {en: {spans: [{text, ws: 'en'}]}}]))}});
+
+  it('shows the ones with text and the changed ones, also when the view hides them', () => {
+    const shown = showChangedFields(fields, withTexts({a: 'same'}), withTexts({a: 'same', c: 'new'}));
+    expect(shown.map((f) => [f.fieldId, f.show])).toEqual([['custom-a', true], ['custom-b', false], ['custom-c', true]]);
+  });
+
+  it('shows a cleared text', () => {
+    expect(changedFieldIds(fields, withTexts({a: 'old'}), withTexts({}))).toEqual(new Set(['custom-a']));
+  });
+
+  it('shows changes in a field that was deleted in FieldWorks since', () => {
+    const [before, after] = [withTexts({gone: 'old'}), withTexts({gone: 'new'})];
+    expect(changedFieldIds(fields, before, after)).toEqual(new Set(['custom-gone']));
+    expect(showChangedFields(fields, before, after).at(-1)).toMatchObject({fieldId: 'custom-gone', show: true});
+  });
+});
+
 describe('changedValues', () => {
   it('keeps only the changed writing systems and counts the unchanged ones with a value', () => {
     expect(changedValues(['en', 'fr', 'de'], {en: 'a', fr: 'b'}, {en: 'x', fr: 'b'})).toEqual({shown: ['en'], unchanged: 1});

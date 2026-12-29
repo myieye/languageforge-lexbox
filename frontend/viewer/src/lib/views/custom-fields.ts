@@ -27,6 +27,7 @@ export interface WithCustomFields {
   customFields?: ICustomFieldValues;
 }
 
+/* eslint-disable-next-line @typescript-eslint/naming-convention -- FieldWorks's class names */
 const ENTITIES: Partial<Record<string, EntityType>> = {LexEntry: 'entry', LexSense: 'sense', LexExampleSentence: 'example'};
 const SINGLE_TEXT = 'String';
 const TEXT_TYPES = [SINGLE_TEXT, 'MultiUnicode', 'MultiString'];
@@ -79,7 +80,7 @@ function isText(definition: ICustomFieldDefinition): boolean {
 
 /** A view field's value, wherever the model keeps it */
 export function fieldValue(model: object | undefined, fieldId: string): unknown {
-  if (isCustomFieldId(fieldId)) return customTexts(model as WithCustomFields | undefined, fieldId);
+  if (isCustomFieldId(fieldId)) return customTexts(model, fieldId);
   return (model as Record<string, unknown> | undefined)?.[fieldId];
 }
 
