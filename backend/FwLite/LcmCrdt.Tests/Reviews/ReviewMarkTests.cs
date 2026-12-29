@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text;
 using System.Text.Json;
 using FwLiteShared.Events;
 using FwLiteShared.Sync;
@@ -298,6 +299,27 @@ public class ReviewMarkTests
         var mark = () => devices.First.Api.MarkReviewed([JsonSerializer.Deserialize<CheckedEntry>($$"""{"EntryId":"{{entry.Id}}"}""")!]);
         await mark.Should().ThrowAsync<ArgumentException>();
         (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+    }
+
+    /// <summary>Every query from the screen is normalized first</summary>
+    [Fact]
+    public void ANormalizedQuery_StillAsksForWhatNeedsReview()
+    {
+        FilterQueryOptions[] queries = [new(NeedsReview: true), new GlossRowOptions { NeedsReview = true }, new QueryOptions(NeedsReview: true), new IndexQueryOptions(NeedsReview: true)];
+        queries.Select(q => q.Normalized(NormalizationForm.FormD)).Should().OnlyContain(q => q.NeedsReview).And.OnlyContain(q => q.HasFilter);
+    }
+
+    /// <summary>The list scrolls to the selected word with this</summary>
+    [Fact]
+    public async Task ThePlaceInTheListOfWordsToReview()
+    {
+        var (devices, first) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var second = await devices.First.SeedEntry("word that comes later");
+        await devices.First.Mark(first.Id);
+        var options = new IndexQueryOptions(NeedsReview: true);
+        (await devices.First.Api.GetEntryIndex(second.Id, null, options)).Should().Be(0);
+        (await devices.First.Api.GetEntryIndex(first.Id, null, options)).Should().Be(-1);
     }
 
     [Fact]
