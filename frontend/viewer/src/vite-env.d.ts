@@ -3,6 +3,6 @@
 
 /** See vite-plugin-translated-locales.ts */
 declare module 'virtual:translated-locales' {
-  const translatedLocales: string[];
+  const translatedLocales: Record<string, number>;
   export default translatedLocales;
 }

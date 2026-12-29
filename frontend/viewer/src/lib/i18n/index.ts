@@ -2,24 +2,31 @@ import {createSubscriber} from 'svelte/reactivity';
 import {DotnetService} from '$lib/dotnet-types';
 import {locale} from 'svelte-i18n-lingui';
 import {locales} from './locales';
-import {pickDeviceLocale} from './device-locale';
+import {pickDeviceLocale, type TranslatedShares} from './device-locale';
 import {tryUseService} from '$lib/services/service-provider';
 
-const storageKey = 'locale';
+const chosenKey = 'locale';
+const startedKey = 'locale-started';
+const hostTimeout = 2000;
+
 const subscriber = createSubscriber(update => {
   return locale.subscribe(update);
 });
 
-/** Starts in the language the user chose, or else in the device's language if that is one of `translatedLocales`. */
-export async function startLanguage(translatedLocales: readonly string[]): Promise<void> {
-  await loadLanguage(await getChosenLanguage() ?? pickDeviceLocale(navigator.languages, translatedLocales));
+/** Starts in the language the user chose, or else in the device's, if `translated` says enough of it is translated. */
+export async function startLanguage(translated: TranslatedShares): Promise<void> {
+  await loadLanguage(knownLocale(getLocal(chosenKey)) ?? await getStartLanguage(translated));
 }
 
 /** Switches to the language the user chose, and remembers it. */
 export async function setLanguage(lang: string): Promise<void> {
   await loadLanguage(lang);
-  localStorage.setItem(storageKey, lang);
-  await tryUseService(DotnetService.PreferencesService)?.set(storageKey, lang);
+  try {
+    localStorage.setItem(chosenKey, lang);
+  } catch (error) {
+    console.error('Failed to keep the chosen language in this browser', error);
+  }
+  await setPreference(chosenKey, lang);
 }
 
 async function loadLanguage(lang: string): Promise<void> {
@@ -28,18 +35,57 @@ async function loadLanguage(lang: string): Promise<void> {
   locale.set(lang, messages);
 }
 
-async function getChosenLanguage(): Promise<string | undefined> {
-  const chosen = localStorage.getItem(storageKey) ?? await getPreference();
-  return chosen && Object.hasOwn(locales, chosen) ? chosen : undefined;
+async function getStartLanguage(translated: TranslatedShares): Promise<string> {
+  const [chosen, startedBefore = 'en'] = await Promise.all([getPreference(chosenKey), getPreference(startedKey)]);
+  const chosenLocale = knownLocale(chosen);
+  if (chosenLocale) return chosenLocale;
+
+  // WebView2 can say en-US whatever Windows' display language is, so there the host tells us
+  const hostLanguage = tryUseService(DotnetService.FwLiteConfig)?.uiLanguage;
+  const deviceLanguages = [...(hostLanguage ? [hostLanguage] : []), ...navigator.languages];
+  const picked = pickDeviceLocale(deviceLanguages, translated, startedBefore);
+  if (picked !== startedBefore) void setPreference(startedKey, picked);
+  return picked;
 }
 
-/** FwLiteWeb gets a new port, and so an empty localStorage, each time it starts. */
-async function getPreference(): Promise<string | undefined> {
+function knownLocale(lang: string | undefined): string | undefined {
+  return lang && Object.hasOwn(locales, lang) ? lang : undefined;
+}
+
+function getLocal(key: string): string | undefined {
   try {
-    return await tryUseService(DotnetService.PreferencesService)?.get(storageKey);
+    return localStorage.getItem(key) ?? undefined;
+  } catch {
+    return undefined; // the browser blocks storage
+  }
+}
+
+/**
+ * The host's copy, because FwLiteWeb gets a new port, and so an empty localStorage, each time it starts.
+ * The app must still start if the host fails or doesn't answer.
+ */
+async function getPreference(key: string): Promise<string | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      tryUseService(DotnetService.PreferencesService)?.get(key),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('The host did not answer')), hostTimeout);
+      }),
+    ]);
   } catch (error) {
-    console.error('Failed to read the chosen language', error);
-    return undefined; // the app must still start
+    console.error(`Failed to read ${key}`, error);
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function setPreference(key: string, value: string): Promise<void> {
+  try {
+    await tryUseService(DotnetService.PreferencesService)?.set(key, value);
+  } catch (error) {
+    console.error(`Failed to save ${key}`, error);
   }
 }
 

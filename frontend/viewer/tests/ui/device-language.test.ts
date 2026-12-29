@@ -4,7 +4,7 @@ import {expect, test, type Page} from '@playwright/test';
 async function translated(page: Page, ...locales: string[]) {
   await page.route('**/@id/__x00__virtual:translated-locales*', (route) => route.fulfill({
     contentType: 'text/javascript',
-    body: `export default ${JSON.stringify(locales)}`,
+    body: `export default ${JSON.stringify(Object.fromEntries(locales.map((locale) => [locale, 1])))}`,
   }));
 }
 
