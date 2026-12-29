@@ -496,6 +496,54 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         return bundle;
     }
 
+    /// <summary>
+    /// LibLCM joins grammatical info that differs only in its stratum, also when both belong to the entry that stays.
+    /// Which of the two it deletes depends on their random ids, so this has several pairs.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinksFromTextsWithoutASense_KeepTheirGrammaticalInfo(bool bothInTheTarget)
+    {
+        const int pairs = 8;
+        var senses = new List<Sense>();
+        for (var i = 0; i < pairs; i++)
+        {
+            senses.Add(await Api.CreateSense(Target.Id, Sense($"kept {i}")));
+            senses.Add(await Api.CreateSense(bothInTheTarget ? Target.Id : Source.Id, Sense($"other {i}")));
+        }
+        var bundles = new List<(IWfiMorphBundle Bundle, Sense Sense)>();
+        FwDataApi.Do(() =>
+        {
+            var stratum = Create<IMoStratumFactory>().Create();
+            Cache.LangProject.MorphologicalDataOA.StrataOS.Add(stratum);
+            foreach (var pair in senses.Chunk(2))
+            {
+                var partOfSpeech = Create<IPartOfSpeechFactory>().Create();
+                Cache.LangProject.PartsOfSpeechOA.PossibilitiesOS.Add(partOfSpeech);
+                foreach (var sense in pair)
+                {
+                    var info = Create<IMoStemMsaFactory>().Create();
+                    Lex(sense).Entry.MorphoSyntaxAnalysesOC.Add(info);
+                    info.PartOfSpeechRA = partOfSpeech;
+                    if (sense == pair[0]) info.StratumRA = stratum;
+                    Lex(sense).MorphoSyntaxAnalysisRA = info;
+                    var word = Create<IWfiWordformFactory>().Create();
+                    var analysis = Create<IWfiAnalysisFactory>().Create();
+                    word.AnalysesOC.Add(analysis);
+                    var bundle = Create<IWfiMorphBundleFactory>().Create();
+                    analysis.MorphBundlesOS.Add(bundle);
+                    bundle.MsaRA = info;
+                    bundles.Add((bundle, sense));
+                }
+            }
+        });
+
+        await Merge();
+
+        bundles.Should().AllSatisfy(b => b.Bundle.MsaRA.Should().NotBeNull().And.Be(Lex(b.Sense).MorphoSyntaxAnalysisRA));
+    }
+
     [Fact]
     public async Task HomographNumbers_AreRightAfterTheHeadwordIsSwapped()
     {
