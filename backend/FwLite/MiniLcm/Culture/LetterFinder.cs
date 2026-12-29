@@ -29,7 +29,7 @@ public static class LetterFinder
     {
         // Descending, a section is walked from its last word to its first, so it starts where the next one ended.
         var count = headwords.Count;
-        var sections = new List<(string Letter, int Start)>();
+        var sections = new List<(string Letter, int Start, string OwnLetter)>();
         var chineseGroups = ChineseGroups.Of(comparer);
         var ethiopicConsonants = new EthiopicConsonants(comparer);
         var tibetanRoots = new TibetanRoots(comparer);
@@ -40,14 +40,14 @@ public static class LetterFinder
             var word = headwords[ascending ? i : count - 1 - i];
             if (string.IsNullOrEmpty(word))
             {
-                if (i == 0) sections.Add(("", 0));
+                if (i == 0) sections.Add(("", 0, ""));
                 continue;
             }
             if (chineseGroups?.Find(word) is { } group)
             {
                 if (group == chineseGroup) continue;
                 (current, chineseGroup, currentConsonant) = (null, group, null);
-                sections.Add((group, i));
+                sections.Add((group, i, group));
                 continue;
             }
             if (current is not null && IsInSection(word, current, comparer)) continue;
@@ -55,19 +55,22 @@ public static class LetterFinder
             // Words without a letter come before the first one. Any others belong to the letter around them.
             if (letter is null)
             {
-                if (i == 0) sections.Add(("", 0));
+                if (i == 0) sections.Add(("", 0, ""));
                 continue;
             }
+            var ownLetter = letter;
             var consonant = ethiopicConsonants.Of(letter) ?? tibetanRoots.Of(letter) ?? TamilConsonantOf(letter);
             if (consonant is not null)
             {
                 if (consonant == currentConsonant) continue;
                 // A project can sort some forms of a consonant elsewhere. Those keep their own letter.
-                if (sections.All(s => s.Letter != consonant)) letter = consonant;
+                var elsewhere = sections.FindIndex(s => s.Letter == consonant);
+                if (elsewhere < 0) letter = consonant;
+                else if (letter == consonant) sections[elsewhere] = sections[elsewhere] with { Letter = sections[elsewhere].OwnLetter };
             }
             // "æon" sorts as "aeon", so if it comes first, its letter is A once a word like "azure" follows
-            if (current is not null && IsInSection(current, letter, comparer)) sections[^1] = (letter, sections[^1].Start);
-            else sections.Add((letter, i));
+            if (current is not null && IsInSection(current, letter, comparer)) sections[^1] = (letter, sections[^1].Start, ownLetter);
+            else sections.Add((letter, i, ownLetter));
             (current, chineseGroup, currentConsonant) = (letter, null, consonant);
         }
 
@@ -196,8 +199,8 @@ public static class LetterFinder
         {
             if (letter[0] is < 'ཀ' or > 'ཬ') return null;
             if (_known.TryGetValue(letter, out var known)) return known;
-            var root = Alphabet.Where(c => comparer.Compare($"{c}", letter) <= 0).MaxBy(c => $"{c}", comparer);
-            return _known[letter] = root != default && letter.Any(c => FullForm(c) == root) ? root.ToString() : null;
+            var root = Alphabet.Select(c => c.ToString()).Where(c => comparer.Compare(c, letter) <= 0).Max(comparer);
+            return _known[letter] = root is not null && letter.Any(c => FullForm(c) == root[0]) ? root : null;
         }
 
         private static char FullForm(char c)
