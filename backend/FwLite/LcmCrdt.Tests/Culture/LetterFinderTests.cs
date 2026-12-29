@@ -146,6 +146,10 @@ public class LetterFinderTests
     [InlineData("&z < ''", "'a zoo ba", "b z '")]
     [InlineData("&[last secondary ignorable] <<< ʔ", "ʔaba aca ʔabo ba ʔ", "# a b")]
     [InlineData("&n < ng < ngg", "nab nga ngga ngo oa", "n ng ngg o")]
+    // one form of a consonant sorts away from the others, before them
+    [InlineData("&z < ஸ்", "ஸ்ரீ கல் ஸகரம் ஸாதம்", "ஸ் க ஸ")]
+    [InlineData("&z < ሉ", "ሉል ሀገር ለሊት ሊቅ", "ሉ ሀ ለ")]
+    [InlineData("&z < སྐ", "སྐད ཀ་བ ཁ་བ", "སྐ ཀ ཁ")]
     // characters without a standard meaning, which some fonts use for letters
     [InlineData("", "zoo \uF25Aa", "z \uF25A")]
     public void FindLetters_FollowsCustomRules(string rules, string words, string expected)
