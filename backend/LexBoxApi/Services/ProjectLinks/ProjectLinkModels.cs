@@ -13,6 +13,8 @@ public enum ProjectLinkAnswer
     AlreadyMember,
     /// <summary>Waits until a manager approves.</summary>
     Waiting,
+    /// <summary>A manager didn't approve them.</summary>
+    Declined,
     EmailNotVerified,
     TurnedOff,
     Expired,
@@ -53,6 +55,12 @@ public record ManagedProjectLink(
     // the key must not end up in a log
     public override string ToString() => $"{nameof(ManagedProjectLink)} {Id}";
 }
+
+/// <summary>
+/// Someone who waits for a manager's approval. People choose their name themselves, so a manager needs <see cref="Login"/>
+/// to know who it is: their verified email address, or the username that an admin gave them.
+/// </summary>
+public record WaitingPerson(Guid UserId, string Name, string? Login, DateTimeOffset AskedAt);
 
 /// <summary>
 /// What someone sees who opens the link. The project is only named to people the link works for and to members,

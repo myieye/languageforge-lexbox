@@ -115,7 +115,8 @@ public class ProjectMutations
                 }
             }
         }
-        if (user.Projects.Any(p => p.ProjectId == input.ProjectId))
+        await using var transaction = await projectLinkService.BeginAddingMembers(input.ProjectId);
+        if (await dbContext.ProjectUsers.AnyAsync(pu => pu.ProjectId == input.ProjectId && pu.UserId == user.Id))
         {
             throw new AlreadyExistsException("User is already a member of this project");
         }
@@ -128,6 +129,7 @@ public class ProjectMutations
         user.UpdateUpdatedDate();
         project.UpdateUpdatedDate();
         await dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
         await emailService.SendUserAddedEmail(user, project.Name, project.Code);
         return dbContext.Projects.Where(p => p.Id == input.ProjectId);
     }
@@ -154,6 +156,7 @@ public class ProjectMutations
         List<UserProjectRole> CreatedMembers = [];
         List<UserProjectRole> ExistingMembers = [];
         List<Guid> createdUserIds = [];
+        await using var transaction = await projectLinkService.BeginAddingMembers(input.ProjectId);
         var existingUsers = await dbContext.Users.Include(u => u.Projects).Where(u => input.Usernames.Contains(u.Username) || input.Usernames.Contains(u.Email)).ToArrayAsync();
         var byUsername = existingUsers.Where(u => u.Username is not null).ToDictionary(u => u.Username!);
         var byEmail = existingUsers.Where(u => u.Email is not null).ToDictionary(u => u.Email!);
@@ -202,6 +205,7 @@ public class ProjectMutations
         }
         await projectLinkService.ForgetRemoval(input.ProjectId, [..existingUsers.Select(u => u.Id)]);
         await dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
         foreach (var createdUserId in createdUserIds)
             _ = analytics.TrackAccountCreated(createdUserId, AccountCreatedVia.ProjectInvite);
         return new BulkAddProjectMembersResult(AddedMembers, CreatedMembers, ExistingMembers);

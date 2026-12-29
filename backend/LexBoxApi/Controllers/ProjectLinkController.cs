@@ -1,12 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using LexBoxApi.Auth;
 using LexBoxApi.Config;
+using LexBoxApi.Services.Email;
 using LexBoxApi.Services.ProjectLinks;
 using LexCore.Auth;
 using LexCore.Exceptions;
+using LexData;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace LexBoxApi.Controllers;
@@ -76,6 +79,36 @@ public class ProjectLinkController(
         return await projectLinks.TurnLink(projectId, loggedInContext.User.Id, input.On);
     }
 
+    [HttpGet("project/{projectId:guid}/waiting")]
+    public async Task<ActionResult<List<WaitingPerson>>> GetWaiting(Guid projectId)
+    {
+        return await projectLinks.GetWaitingPeople(projectId, loggedInContext.User.Id);
+    }
+
+    [HttpPost("project/{projectId:guid}/waiting/{userId:guid}/approve")]
+    public async Task<ActionResult<JoinResult>> Approve(Guid projectId,
+        Guid userId,
+        [FromServices] LexBoxDbContext dbContext,
+        [FromServices] IEmailService emailService)
+    {
+        var answer = await projectLinks.Approve(projectId, loggedInContext.User.Id, userId);
+        if (answer == ProjectLinkAnswer.Joined)
+        {
+            var user = await dbContext.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+            var project = await dbContext.Projects.AsNoTracking().SingleAsync(p => p.Id == projectId);
+            await emailService.SendUserAddedEmail(user, project.Name, project.Code);
+        }
+
+        return new JoinResult(answer);
+    }
+
+    [HttpPost("project/{projectId:guid}/waiting/{userId:guid}/decline")]
+    public async Task<ActionResult> Decline(Guid projectId, Guid userId)
+    {
+        await projectLinks.Decline(projectId, loggedInContext.User.Id, userId);
+        return NoContent();
+    }
+
     private async Task<JoinResult> Joined(ProjectLinkAnswer answer)
     {
         // the login holds the list of projects
@@ -85,9 +118,10 @@ public class ProjectLinkController(
 }
 
 [AttributeUsage(AttributeTargets.Class)]
-public class ProjectLinksEnabledAttribute : ActionFilterAttribute
+public class ProjectLinksEnabledAttribute : ActionFilterAttribute, IResourceFilter
 {
-    public override void OnActionExecuting(ActionExecutingContext context)
+    // runs before the request's body is read, so that a wrong body is not found either
+    public void OnResourceExecuting(ResourceExecutingContext context)
     {
         var config = context.HttpContext.RequestServices.GetRequiredService<IOptions<ProjectLinksConfig>>();
         if (!config.Value.Enabled)
@@ -97,6 +131,10 @@ public class ProjectLinksEnabledAttribute : ActionFilterAttribute
         }
 
         context.HttpContext.Response.Headers.CacheControl = "no-store";
+    }
+
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
     }
 
     public override void OnActionExecuted(ActionExecutedContext context)
