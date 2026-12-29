@@ -62,4 +62,5 @@ public class LcmCrdtConfig
     /// </summary>
     public bool ThrowOnModelVersionReconcileFailure { get; set; } = false;
     public GridifyMapper<Entry> Mapper { get; set; } = EntryFilter.NewMapper(new EntryFilterMapProvider());
+    internal GridifyMapper<SenseRow> SenseRowMapper { get; } = EntryFilter.NewMapper(new SenseRowFilterMapProvider());
 }

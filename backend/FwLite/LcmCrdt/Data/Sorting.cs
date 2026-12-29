@@ -33,6 +33,25 @@ public static class Sorting
         }
     }
 
+    /// <summary>Rows without a gloss come last, by headword.</summary>
+    internal static IQueryable<SenseRow> ApplyGlossOrder(this IQueryable<SenseRow> rows, ITable<MorphType> morphTypes, WritingSystemId glossWs, WritingSystemId headwordWs)
+    {
+        var stemOrder = morphTypes.Where(m => m.Kind == MorphTypeKind.Stem).Select(m => m.SecondaryOrder);
+        return
+            from row in rows
+            orderby
+                row.Gloss == "" ? 1 : 0,
+                row.Gloss.CollateUnicode(glossWs),
+                row.Entry.Headword(headwordWs).CollateUnicode(headwordWs),
+                morphTypes.Where(m => m.Kind == row.Entry.MorphType)
+                    .Select(m => (int?)m.SecondaryOrder).FirstOrDefault() ?? stemOrder.FirstOrDefault(),
+                row.Entry.HomographNumber,
+                row.Entry.Id,
+                row.Sense!.Order,
+                row.Sense!.Id
+            select row;
+    }
+
     /// <summary>
     /// Rough search relevance for when FTS is unavailable. Headword matches come first, preferring
     /// prefix matches (e.g. when searching "tan" then "tanan" is before "matan"), then exact diacritic matches,

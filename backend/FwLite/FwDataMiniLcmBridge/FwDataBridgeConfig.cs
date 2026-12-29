@@ -42,4 +42,5 @@ public class FwDataBridgeConfig
     public bool AutoMigrateLcmData { get; set; } = false;
 
     public GridifyMapper<ILexEntry> Mapper { get; set; } = EntryFilter.NewMapper(new LexEntryFilterMapProvider());
+    internal GridifyMapper<LexSenseRow> SenseRowMapper { get; } = EntryFilter.NewMapper(new LexSenseRowFilterMapProvider());
 }

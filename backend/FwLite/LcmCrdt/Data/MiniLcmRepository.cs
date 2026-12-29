@@ -386,6 +386,79 @@ public class MiniLcmRepository(
         return LetterFinder.FindLetters(headwords, collatorProvider.GetCollator(writingSystem), order.Ascending);
     }
 
+    public async Task<GlossRow[]> GetGlossRows(string? query, GlossRowOptions options)
+    {
+        var rows = (await SortedGlossRows(query, options)).Select(r => new { EntryId = r.Entry.Id, SenseId = (Guid?)r.Sense!.Id });
+        if (options.Offset > 0) rows = rows.Skip(options.Offset);
+        if (options.Count != QueryOptions.QueryAll) rows = rows.Take(options.Count);
+        await EnsureConnectionOpen();
+        return await dbContext.Database.InReadTransaction(async () =>
+        {
+            var page = await AsyncExtensions.ToListAsync(rows);
+            var entries = (await GetEntriesByIds([..page.Select(r => r.EntryId).Distinct()])).ToDictionary(e => e.Id);
+            return page.Select(r => new GlossRow(entries[r.EntryId], r.SenseId)).ToArray();
+        });
+    }
+
+    public async Task<GlossRowCount> CountGlossRows(string? query, GlossRowOptions options)
+    {
+        var rows = await FilteredSenseRows(query, options);
+        if (options.CountLimit is { } limit) rows = rows.Take(limit);
+        return new GlossRowCount(await AsyncExtensions.CountAsync(rows), await AsyncExtensions.CountAsync(rows, r => r.Gloss != ""));
+    }
+
+    public async Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId, string? query, GlossRowOptions options)
+    {
+        var rows = (await SortedGlossRows(query, options)).Select(r => new { EntryId = r.Entry.Id, SenseId = (Guid?)r.Sense!.Id });
+        await EnsureConnectionOpen();
+        // like GetEntryIndex: a row that is filtered out is found out without the sort
+        if (!await AsyncExtensions.AnyAsync(rows, r => r.EntryId == entryId && (senseId == null || r.SenseId == senseId))) return -1;
+        var sorted = await AsyncExtensions.ToListAsync(rows);
+        return sorted.FindIndex(r => r.EntryId == entryId && (senseId is null || r.SenseId == senseId));
+    }
+
+    public async Task<EntryLetter[]> GetGlossLetters(string? query, GlossRowOptions options)
+    {
+        var writingSystem = await GetGlossWritingSystem(options);
+        var glosses = (await SortedGlossRows(query, options)).Where(r => r.Gloss != "").Select(r => r.Gloss);
+        await EnsureConnectionOpen();
+        return LetterFinder.FindLetters(await AsyncExtensions.ToListAsync(glosses), collatorProvider.GetCollator(writingSystem), ascending: true);
+    }
+
+    private async Task<WritingSystem> GetGlossWritingSystem(GlossRowOptions options)
+    {
+        return await GetWritingSystem(options.WritingSystem, WritingSystemType.Analysis)
+            ?? throw NotFoundException.ForWs(options.WritingSystem, WritingSystemType.Analysis);
+    }
+
+    private async Task<IQueryable<SenseRow>> FilteredSenseRows(string? query, GlossRowOptions options)
+    {
+        var ws = (await GetGlossWritingSystem(options)).WsId;
+        var (entries, _) = await FilterEntries(Entries, query, options with { Filter = null });
+        var rows =
+            from entry in entries
+            from sense in dbContext.Senses.ToLinqToDB().LeftJoin(s => s.EntryId == entry.Id)
+            select new SenseRow
+            {
+                Entry = entry,
+                Sense = sense,
+                Senses = EntryQueryHelpers.QueryOnlyThisSense(sense),
+                Gloss = Json.Value(sense.Gloss, ms => ms[ws]) ?? "",
+            };
+        if (string.IsNullOrEmpty(options.Filter?.GridifyFilter)) return rows;
+
+        var mapper = config.Value.SenseRowMapper;
+        EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, mapper);
+        return rows.ApplyFiltering(options.Filter.GridifyFilter, mapper);
+    }
+
+    private async Task<IQueryable<SenseRow>> SortedGlossRows(string? query, GlossRowOptions options)
+    {
+        var glossWs = (await GetGlossWritingSystem(options)).WsId;
+        var headwordWs = (await GetWritingSystem(default, WritingSystemType.Vernacular))!.WsId;
+        return (await FilteredSenseRows(query, options)).ApplyGlossOrder(dbContext.GetTable<MorphType>(), glossWs, headwordWs);
+    }
+
     private async Task<(IQueryable<Entry> Queryable, SortOptions Order)> PrepareIndexQuery(string? query, IndexQueryOptions? options)
     {
         var queryOptions = new QueryOptions(

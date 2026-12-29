@@ -1209,6 +1209,76 @@ public class FwDataMiniLcmApi(
         return Task.FromResult(LetterFinder.FindLetters(headwords, GetHeadwordComparer(sortWs), order.Ascending));
     }
 
+    public IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        options ??= GlossRowOptions.Default;
+        var rows = SortedGlossRows(query, options).Select(r => r.Row).Skip(options.Offset);
+        if (options.Count != QueryOptions.QueryAll) rows = rows.Take(options.Count);
+        return rows.ToAsyncEnumerable().Select(r => new GlossRow(FromLexEntry(r.Entry), r.Sense?.Guid));
+    }
+
+    public Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        options ??= GlossRowOptions.Default;
+        var glossWs = GetWritingSystemHandle(options.WritingSystem, WritingSystemType.Analysis);
+        var hasGloss = FilteredSenseRows(query, options).Take(options.CountLimit ?? int.MaxValue)
+            .Select(r => GlossOf(r, glossWs) is not null).ToArray();
+        return Task.FromResult(new GlossRowCount(hasGloss.Length, hasGloss.Count(has => has)));
+    }
+
+    public Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        var index = 0;
+        foreach (var (row, _) in SortedGlossRows(query, options ?? GlossRowOptions.Default))
+        {
+            if (row.Entry.Guid == entryId && (senseId is null || row.Sense?.Guid == senseId)) return Task.FromResult(index);
+            index++;
+        }
+
+        return Task.FromResult(-1);
+    }
+
+    public Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null)
+    {
+        options ??= GlossRowOptions.Default;
+        var glosses = SortedGlossRows(query, options).Select(r => r.Gloss).TakeWhile(gloss => gloss is not null).ToArray();
+        var glossWs = GetWritingSystemHandle(options.WritingSystem, WritingSystemType.Analysis);
+        return Task.FromResult(LetterFinder.FindLetters(glosses, GetHeadwordComparer(glossWs), ascending: true));
+    }
+
+    private IEnumerable<LexSenseRow> FilteredSenseRows(string? query, GlossRowOptions options)
+    {
+        var rows = GetLexEntries(EntrySearchPredicate(query, options), options with { Filter = null })
+            .SelectMany(e => e.AllSenses.DefaultIfEmpty(), (entry, sense) => new LexSenseRow(entry, sense));
+        if (string.IsNullOrEmpty(options.Filter?.GridifyFilter)) return rows;
+
+        var mapper = config.Value.SenseRowMapper;
+        EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, mapper);
+        return rows.Where(new GridifyQuery { Filter = options.Filter.GridifyFilter }.GetFilteringExpression(mapper).Compile());
+    }
+
+    private IEnumerable<(LexSenseRow Row, string? Gloss)> SortedGlossRows(string? query, GlossRowOptions options)
+    {
+        var glossWs = GetWritingSystemHandle(options.WritingSystem, WritingSystemType.Analysis);
+        var headwordWs = GetWritingSystemHandle(WritingSystemId.Default, WritingSystemType.Vernacular);
+        var stemSecondaryOrder = MorphTypeRepository.GetObject(MoMorphTypeTags.kguidMorphStem).SecondaryOrder;
+        // OrderBy is stable, so an entry's senses with the same gloss stay in their order
+        return FilteredSenseRows(query, options)
+            .Select(row => (Row: row, Gloss: GlossOf(row, glossWs)))
+            .OrderBy(r => r.Gloss is null)
+            .ThenBy(r => r.Gloss, GetHeadwordComparer(glossWs))
+            .ThenBy(r => r.Row.Entry.LexEntryHeadword(headwordWs, applyMorphTokens: false), GetHeadwordComparer(headwordWs))
+            .ThenBy(r => r.Row.Entry.PrimaryMorphType?.SecondaryOrder ?? stemSecondaryOrder)
+            .ThenBy(r => r.Row.Entry.HomographNumber)
+            .ThenBy(r => r.Row.Entry.Id.Guid);
+    }
+
+    private static string? GlossOf(LexSenseRow row, int ws)
+    {
+        var gloss = row.Sense?.Gloss.get_String(ws).Text;
+        return string.IsNullOrEmpty(gloss) ? null : gloss;
+    }
+
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;
