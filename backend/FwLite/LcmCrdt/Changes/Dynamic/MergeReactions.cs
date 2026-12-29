@@ -33,28 +33,12 @@ public static class MergeReactions
         // Not when something else took it along, such as a sense that goes with its entry
         if (((Commit)context.Commit).ChangeEntities.Select(c => c.Change).OfType<DeleteChange<T>>().FirstOrDefault(c => c.EntityId == after.Id) is not { } delete) return;
         var known = (delete as DeleteWithMergedChange<T>)?.Included ?? [];
-        HashSet<Guid> goesBack = [];
-        await UndoUnknown(after);
+        var goesBack = await context.UndoMergesInto(after, known);
         // Before these are deleted. The entries that something in them came from are back by then
         if (after is not Entry) return;
         await foreach (var sense in context.GetObjectsReferencing(after.Id).OfType<Sense>())
         {
-            if (!goesBack.Contains(sense.Id)) await UndoUnknown(sense);
-        }
-
-        async ValueTask UndoUnknown<TInto>(TInto into) where TInto : class, IMergeable
-        {
-            foreach (var id in (into.MergedHere ?? []).Except(known))
-            {
-                if (await context.GetCurrent<TInto>(id) is not { Merged: { } merged } other) continue;
-                // Somebody deleted that one as well, but not what was merged into it before
-                if (merged.IsDeletedToo) await UndoUnknown(other);
-                else
-                {
-                    context.Emit(new UndoMergeChange<TInto>(id));
-                    goesBack.UnionWith(merged.Moved.Select(m => m.Id));
-                }
-            }
+            if (!goesBack.Contains(sense.Id)) goesBack.UnionWith(await context.UndoMergesInto(sense, known));
         }
     }
 
