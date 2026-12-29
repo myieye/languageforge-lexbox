@@ -8,8 +8,8 @@ using SIL.Progress;
 
 namespace Testing.FwHeadless;
 
-// Not in parallel with others that use FLEx Bridge in this process, because its metadata cache is static
-[Collection("FLEx Bridge")]
+// Not in parallel with others that use FLEx Bridge in this process either, because its metadata cache is static
+[Collection(LiblcmCollection.Name)]
 public class FlexBridgeMetadataCacheTests : IDisposable
 {
     private readonly DirectoryInfo _workDir = Directory.CreateTempSubdirectory("flexbridge-metadata-cache-test-");
