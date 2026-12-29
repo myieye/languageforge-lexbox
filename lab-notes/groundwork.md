@@ -39,7 +39,7 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 - **Before the rollout:** count change types in production that this version doesn't know, for example from test builds. Such a project would stop syncing with FieldWorks.
 
 ## How to go back
-- **Not to the version of December 1, the last one with a release tag.** Tested: it can't open a project any more once this version has opened it ("no such column: c.Hash"), neither as an app nor as FwHeadless. The cause is a migration that develop has had since December 18, not this release. Nothing is damaged, and the new version still opens the project. So **for people who come from December 1, repair forwards**, and keep a backup of FwHeadless's project folders from before the rollout.
+- **Not to the version of December 1, the last one with a release tag.** Tested with its database code, which apps and FwHeadless share: it can't open a project any more once this version has opened it ("no such column: c.Hash"). The cause is a migration that develop has had since December 18, not this release. Nothing is damaged, and the new version still opens the project. So **for people who come from December 1, repair forwards**, and keep a backup of FwHeadless's project folders from before the rollout.
 - **To a build of develop from December 18 or later: works.** It rebuilds each project once more. For FwHeadless, first look for `pending_merge/state.json` in the project folders and let those projects sync. An app needs 48 seconds and 1.4 GB of memory for 21,000 words, which a phone may not manage.
 - **After a later release with new kinds of changes, never go back to before this one.** FwHeadless would delete in FieldWorks what it can't read.
 
