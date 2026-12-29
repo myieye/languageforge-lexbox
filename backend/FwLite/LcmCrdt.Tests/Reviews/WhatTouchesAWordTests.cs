@@ -110,6 +110,20 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         (await Api.GetEntry(_entry.Id))!.Components.Should().BeEmpty();
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task AComponentWhoseSenseGoesToADeletedWord(bool deletedFirst)
+    {
+        var third = await _fixture.SeedEntry("third");
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_entry, _other, _other.Senses[0].Id));
+        Task Delete() => Api.DeleteEntry(third.Id);
+        //what a device sends that didn't know about the deletion
+        Task Move() => _fixture.Add(new MoveSenseToEntryChange(_other.Senses[0].Id, third.Id, 1));
+        await (deletedFirst ? Delete() : Move());
+        await _fixture.Mark(_entry.Id);
+        await Check(ReviewState.ChangedSince, deletedFirst ? Move : Delete);
+        (await Api.GetEntry(_entry.Id))!.Components.Should().BeEmpty();
+    }
+
     [Fact]
     public Task AComment() => Check(ReviewState.Reviewed, () => Api.CreateCommentThread(
         new() { SubjectId = _entry.Id, SubjectType = SubjectType.Entry }, new() { Text = "Is this right?" }));

@@ -23,7 +23,7 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
     public static readonly string[] MovingChanges = [nameof(MoveSenseToEntryChange), nameof(MoveExampleSentenceToSenseChange)];
     /// <summary>These put one word or sense into another, or take it out again</summary>
     public static readonly string[] MergeChanges = [MergeChange<Entry>.TypeName, MergeChange<Sense>.TypeName, UndoMergeChange<Entry>.TypeName, UndoMergeChange<Sense>.TypeName];
-    /// <summary>A component that goes with one of these leaves the complex form without a change to the link. A variant's main word too</summary>
+    /// <summary>These delete a word or a sense, and the links to it</summary>
     private const string DeletesOfWords = "'delete:Entry', 'delete:Sense', 'DeleteWithMerged:Entry', 'DeleteWithMerged:Sense'";
     /// <summary>These say what a component or a variant was first linked to</summary>
     private static readonly string[] LinkingChanges = [nameof(AddEntryComponentChange), nameof(AddVariantChange)];
@@ -60,8 +60,8 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
     private string Rule(string words) =>
         $"""
         WITH RECURSIVE Word(Id) AS MATERIALIZED ({words}),
-        Deleted(TypeName, EntityId, CommitId, EntryId, SenseId, ComplexFormEntryId, ComponentEntryId, ComponentSenseId, VariantEntryId, MainEntryId, MainSenseId) AS MATERIALIZED (
-            SELECT TypeName, EntityId, CommitId, {string.Join(", ", new[] { "EntryId", "SenseId", "ComplexFormEntryId", "ComponentEntryId", "ComponentSenseId", "VariantEntryId", "MainEntryId", "MainSenseId" }
+        Deleted(TypeName, EntityId, CommitId, EntryId, SenseId, ComplexFormEntryId, ComponentEntryId, VariantEntryId, MainEntryId) AS MATERIALIZED (
+            SELECT TypeName, EntityId, CommitId, {string.Join(", ", new[] { "EntryId", "SenseId", "ComplexFormEntryId", "ComponentEntryId", "VariantEntryId", "MainEntryId" }
                 .Select(name => $"upper(json_extract(Entity, '$.Obj.{name}'))"))}
             FROM Snapshots WHERE EntityIsDeleted AND TypeName IN ('Sense', 'ExampleSentence', 'ComplexFormComponent', 'Variant')
         ),
@@ -82,12 +82,12 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
             UNION SELECT i.EntryId, m.EntityId FROM MergedIn i JOIN Merge m ON m.IntoId = i.EntityId AND {IsGone("m.EntityId")}
         ),
         --The word's own links. ComplexFormComponents twice, because it has one index for links with a sense and one for those without
-        Link(EntryId, EntityId) AS MATERIALIZED (
-            SELECT w.Id, c.Id FROM Word w CROSS JOIN ComplexFormComponents c ON c.ComplexFormEntryId = w.Id AND c.ComponentSenseId IS NULL
-            UNION SELECT w.Id, c.Id FROM Word w CROSS JOIN ComplexFormComponents c ON c.ComplexFormEntryId = w.Id AND c.ComponentSenseId IS NOT NULL
-            UNION SELECT w.Id, g.EntityId FROM Deleted g JOIN Word w ON w.Id = g.ComplexFormEntryId WHERE {IsLastSnapshot("w.Id = g.ComplexFormEntryId")}
-            UNION SELECT w.Id, v.Id FROM Word w CROSS JOIN Variants v ON v.VariantEntryId = w.Id
-            UNION SELECT w.Id, g.EntityId FROM Deleted g JOIN Word w ON w.Id = g.VariantEntryId WHERE {IsLastSnapshot("w.Id = g.VariantEntryId")}
+        Link(EntryId, EntityId, IsGone) AS MATERIALIZED (
+            SELECT w.Id, c.Id, 0 FROM Word w CROSS JOIN ComplexFormComponents c ON c.ComplexFormEntryId = w.Id AND c.ComponentSenseId IS NULL
+            UNION SELECT w.Id, c.Id, 0 FROM Word w CROSS JOIN ComplexFormComponents c ON c.ComplexFormEntryId = w.Id AND c.ComponentSenseId IS NOT NULL
+            UNION SELECT w.Id, g.EntityId, 1 FROM Deleted g JOIN Word w ON w.Id = g.ComplexFormEntryId WHERE {IsLastSnapshot("w.Id = g.ComplexFormEntryId")}
+            UNION SELECT w.Id, v.Id, 0 FROM Word w CROSS JOIN Variants v ON v.VariantEntryId = w.Id
+            UNION SELECT w.Id, g.EntityId, 1 FROM Deleted g JOIN Word w ON w.Id = g.VariantEntryId WHERE {IsLastSnapshot("w.Id = g.VariantEntryId")}
         ),
         Part(EntryId, EntityId) AS MATERIALIZED (
             SELECT Id, Id FROM Word
@@ -113,25 +113,21 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
                 FROM ChangeEntities WHERE EntityId IN (SELECT EntityId FROM Moved) AND +{ChangeType} IN ({SqlList(CreatingChanges)})
         ),
         --What the word's links went to one after the other, by merges and moves. The word shows where they go
-        LinkEnd(EntryId, EndId) AS (
-            SELECT l.EntryId, upper(value) FROM Link l CROSS JOIN ChangeEntities c ON c.EntityId = l.EntityId AND +{ChangeType} IN ({SqlList(LinkingChanges)})
+        LinkEnd(EntryId, EndId, LinkIsGone) AS (
+            SELECT l.EntryId, upper(value), l.IsGone FROM Link l CROSS JOIN ChangeEntities c ON c.EntityId = l.EntityId AND +{ChangeType} IN ({SqlList(LinkingChanges)})
                 CROSS JOIN json_each(json_array({string.Join(", ", new[] { "ComponentEntryId", "ComponentSenseId", "MainEntryId", "MainSenseId" }.Select(name => $"coalesce({JsonId(name)})"))}))
                 WHERE value IS NOT NULL
-            UNION SELECT e.EntryId, m.IntoId FROM LinkEnd e JOIN Merge m ON m.EntityId = e.EndId
+            UNION SELECT e.EntryId, m.IntoId, e.LinkIsGone FROM LinkEnd e JOIN Merge m ON m.EntityId = e.EndId
             --a link to a sense also goes where that sense's word goes
-            UNION SELECT e.EntryId, upper(coalesce({JsonId("EntryId")})) FROM LinkEnd e CROSS JOIN ChangeEntities c ON c.EntityId = e.EndId
+            UNION SELECT e.EntryId, upper(coalesce({JsonId("EntryId")})), e.LinkIsGone FROM LinkEnd e CROSS JOIN ChangeEntities c ON c.EntityId = e.EndId
                 AND +{ChangeType} IN ('{nameof(CreateSenseChange)}', '{nameof(MoveSenseToEntryChange)}')
         ),
         Touch(EntryId, CommitId, "Index", Counts) AS MATERIALIZED (
             SELECT p.EntryId, c.CommitId, c."Index", NOT {OnlyHomographNumber} FROM Part p CROSS JOIN ChangeEntities c ON c.EntityId = p.EntityId
             UNION ALL SELECT l.EntryId, c.CommitId, c."Index", 0 FROM LinkFromOther l CROSS JOIN ChangeEntities c ON c.EntityId = l.EntityId
-            --a component that is deleted leaves the complex form without a change to the link
-            UNION ALL SELECT w.Id, c.CommitId, c."Index", 1 FROM Deleted g JOIN Word w ON w.Id = g.ComplexFormEntryId
-                CROSS JOIN ChangeEntities c ON c.EntityId IN (g.ComponentEntryId, g.ComponentSenseId) AND +{ChangeType} IN ({DeletesOfWords})
-                WHERE {IsLastSnapshot("w.Id = g.ComplexFormEntryId")}
-            UNION ALL SELECT w.Id, c.CommitId, c."Index", 1 FROM Deleted g JOIN Word w ON w.Id = g.VariantEntryId
-                CROSS JOIN ChangeEntities c ON c.EntityId IN (g.MainEntryId, g.MainSenseId) AND +{ChangeType} IN ({DeletesOfWords})
-                WHERE {IsLastSnapshot("w.Id = g.VariantEntryId")}
+            --a component or main word that is deleted takes the link along without a change to it
+            UNION ALL SELECT e.EntryId, c.CommitId, c."Index", 1 FROM LinkEnd e CROSS JOIN ChangeEntities c ON c.EntityId = e.EndId AND +{ChangeType} IN ({DeletesOfWords})
+                WHERE e.LinkIsGone
             UNION ALL SELECT e.EntryId, m.CommitId, m."Index", 1 FROM LinkEnd e JOIN Merge m ON m.EntityId = e.EndId
             UNION ALL SELECT e.EntryId, m.CommitId, m."Index", 1 FROM LinkEnd e JOIN Moved m ON m.EntityId = e.EndId
             --both words of a merge, and of its undo

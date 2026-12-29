@@ -42,6 +42,8 @@ public class EveryWriteTests
         [nameof(IMiniLcmApi.MarkCommentThreadRead)] = NotInFieldWorks,
         [nameof(IMiniLcmApi.MarkAllCommentsRead)] = NotInFieldWorks,
         [nameof(IMiniLcmApi.MarkCommentsUnread)] = NotInFieldWorks,
+        [nameof(IMiniLcmApi.MarkReviewed)] = NotInFieldWorks,
+        [nameof(IMiniLcmApi.RemoveReviewMark)] = NotInFieldWorks,
     };
 
     private static readonly MethodInfo[] Writes = typeof(IMiniLcmWriteApi).GetMethods();
