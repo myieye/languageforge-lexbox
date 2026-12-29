@@ -71,6 +71,10 @@ describe('sameOrNextLetter', () => {
     // no word is left with the sound A
     expect(pick(2, 'ABAB', 'BAB')).toBe(1);
   });
+  it('finds the letter A when a thinned out grid has no sound A', () => {
+    const letters = at('ABA');
+    expect(sameOrNextLetter(letters[2], letters.slice(1), letters)).toBe(letters[2]);
+  });
   it('goes to the next letter when its words are gone, else to the last', () => {
     expect(pick(1, 'abcd', 'ad')).toBe(1);
     expect(pick(3, 'abcd', 'ab')).toBe(1);

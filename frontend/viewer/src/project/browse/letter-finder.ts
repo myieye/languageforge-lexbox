@@ -28,6 +28,7 @@ export function thinOut(letters: IEntryLetter[]): IEntryLetter[] {
 
 /** Finds one of `before` in newer letters. A Chinese list can have both the sound A and the letter A, hence the counting. */
 export function findAgain(letter: IEntryLetter, before: IEntryLetter[], letters: IEntryLetter[]): IEntryLetter | undefined {
+  if (letters.includes(letter)) return letter;
   // Which of its words a letter was read off can change, and with it the case
   const isSame = (other: IEntryLetter) => other.letter.toLowerCase() === letter.letter.toLowerCase();
   const found = letters.filter(isSame);
