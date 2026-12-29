@@ -25,9 +25,11 @@
   const miniLcmApi = useMiniLcmApi();
   const viewService = useViewService();
 
-  let { entry, contextMenu = false, children = undefined }: {
+  let { entry, contextMenu = false, review = undefined, children = undefined }: {
     entry: IEntry;
     contextMenu?: boolean;
+    /** Only for a word that is open: a row of the list doesn't show enough of a word to say that it was checked. */
+    review?: {reviewed: boolean, mark: () => void, remove: () => void};
     children?: Snippet
   } = $props();
 
@@ -76,6 +78,17 @@
       <ResponsiveMenu.Item icon="i-mdi-history" onSelect={() => showHistoryView = true}>
         {$t`History`}
       </ResponsiveMenu.Item>
+    {/if}
+    {#if review}
+      {#if review.reviewed}
+        <ResponsiveMenu.Item icon="i-mdi-check-circle-outline" onSelect={review.remove}>
+          {$t`Remove reviewed mark`}
+        </ResponsiveMenu.Item>
+      {:else}
+        <ResponsiveMenu.Item icon="i-mdi-check-circle-outline" onSelect={review.mark}>
+          {$t`Mark reviewed`}
+        </ResponsiveMenu.Item>
+      {/if}
     {/if}
     {#if multiWindowService}
       <ResponsiveMenu.Item icon="i-mdi-open-in-new" onSelect={() => void multiWindowService.openEntryInNewWindow(entry.id)}>

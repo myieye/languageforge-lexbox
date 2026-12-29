@@ -39,8 +39,10 @@
   import {Button, XButton} from '$lib/components/ui/button';
   import Hotkey from '$lib/components/hotkey/hotkey.svelte';
   import {useFeatures} from '$lib/services/feature-service';
+  import {useReviewsInUse} from '$project/review/reviews-in-use.svelte';
 
   const uid = $props.id();
+  const reviewsInUse = useReviewsInUse();
   const features = useFeatures();
   const stats = useProjectStats();
   const viewService = useViewService();
@@ -197,6 +199,14 @@
             <div class="flex flex-col">
               <Label id="{uid}-comments-label" class="p-2">{$t`Comments`}</Label>
               <CommentSelect bind:value={filters.comments} labelledBy="{uid}-comments-label" />
+            </div>
+          {/if}
+          {#if features.reviews && (reviewsInUse.current || filters.needsReview)}
+            <div class="flex flex-col gap-1">
+              <Switch bind:checked={() => !!filters.needsReview, (on) => filters.needsReview = on || undefined} label={$t`To review`} aria-describedby="{uid}-review-hint" />
+              <p id="{uid}-review-hint" class="ps-12 max-md:-mt-2 text-xs text-muted-foreground">
+                {pt($t`Entries that nobody has reviewed, or that changed since.`, $t`Words that nobody has reviewed, or that changed since.`, viewService.currentView)}
+              </p>
             </div>
           {/if}
           <div class="flex flex-col">

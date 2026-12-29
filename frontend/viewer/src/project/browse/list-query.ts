@@ -37,6 +37,8 @@ export interface ListFilters {
   partOfSpeech?: IPartOfSpeech;
   publication?: IPublication;
   comments?: CommentFilter;
+  /** Only words that nobody reviewed, or that changed since. A query option of its own, not a part of the gridify filter. */
+  needsReview?: boolean;
   field: FilterField;
   /** Left out: all writing systems of the field. */
   fieldWs?: string[];
@@ -108,6 +110,6 @@ export function toGridifyFilter(filters: ListFilters, context: FilterContext): s
 /** The user narrowed the list. A view's own default (its morph type preset) does not count. */
 export function hasUserFilters(filters: ListFilters, context: FilterContext): boolean {
   const morphTypes = morphTypesOf(filters, context.base);
-  return userClauses(filters, context).length > 0
+  return userClauses(filters, context).length > 0 || !!filters.needsReview
     || (!isNoFilter(morphTypes) && !sameFilter(morphTypes, viewDefaultMorphTypeFilter(context.base)));
 }

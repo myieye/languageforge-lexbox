@@ -37,6 +37,8 @@
   import type {SearchMoreFieldsMode} from './SearchFilter.svelte';
   import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
   import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
+  import {ReviewSigns} from '$project/review/review-signs.svelte';
+  import {useReviewsInUse} from '$project/review/reviews-in-use.svelte';
 
   let {
     search = '',
@@ -48,6 +50,7 @@
     onSelectEntry,
     gridifyFilter = undefined,
     clearedGridifyFilter = undefined,
+    needsReview = false,
     matchDiacritics = $bindable(false),
     previewDictionary = false,
     disableNewEntry = false,
@@ -67,6 +70,8 @@
     gridifyFilter?: string;
     /** What is left of `gridifyFilter` after `onClearFilters`. */
     clearedGridifyFilter?: string;
+    /** Only words that nobody reviewed, or that changed since. */
+    needsReview?: boolean;
     matchDiacritics?: boolean;
     previewDictionary?: boolean,
     disableNewEntry?: boolean,
@@ -98,7 +103,7 @@
   }
 
   const loaderOptions = {
-    query: () => ({search, sort, gridifyFilter, matchDiacritics}),
+    query: () => ({search, sort, gridifyFilter, matchDiacritics, needsReview: needsReview || undefined}),
     renderedRows,
     // the sort writing system can default to the view's first vernacular, which isn't known until these load
     ready: () => writingSystemService.loaded,
@@ -136,7 +141,7 @@
     // Among the loaded rows the answer is free. A miss there is only final when they are all the dictionary has for the text.
     if (loaded.some(entry => isHeadwordOf(entry, foldedText))) {
       headwordCheck = {results: checked, exists: true};
-    } else if (!checked.query.gridifyFilter && loaded.length === checked.count) {
+    } else if (!checked.query.gridifyFilter && !checked.query.needsReview && loaded.length === checked.count) {
       headwordCheck = {results: checked, exists: false};
     } else {
       // A filter may hide the word, or it may sit in a row that isn't loaded: ask for it, unfiltered.
@@ -165,7 +170,7 @@
   const saysWhatIsHidden = $derived(!!onClearFilters && !!onShowAll);
   const filterAfterButton = $derived(filtersActive ? clearedGridifyFilter : undefined);
   watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
-    if (!shown || !wanted || !api || !shown.query.gridifyFilter) return;
+    if (!shown || !wanted || !api || (!shown.query.gridifyFilter && !shown.query.needsReview)) return;
     const isCurrent = () => shown === results && gridifyFilter === filterAfterButton;
     const countWith = (gridifyFilter?: string) => api.countEntries(shown.query.search || undefined, {
       filter: gridifyFilter ? {gridifyFilter} : undefined,
@@ -184,6 +189,7 @@
   // Another sort order hides just as many, so the line stays put.
   const knownHidden = $derived(hidden && results && hidden.query.search === results.query.search
     && hidden.query.gridifyFilter === results.query.gridifyFilter
+    && hidden.query.needsReview === results.query.needsReview
     && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden : undefined);
   const hiddenCount = $derived(knownHidden?.count ?? 0);
 
@@ -251,6 +257,7 @@
       filter: query.gridifyFilter ? {gridifyFilter: query.gridifyFilter} : undefined,
       matchDiacritics: query.matchDiacritics,
       searchFields: MORE_SEARCH_FIELDS,
+      needsReview: query.needsReview,
       countLimit: MORE_COUNT_CAP + 1,
     }).then(count => {
       if (run === moreCountRun) moreAvailable = count;
@@ -349,6 +356,17 @@
     const amount = formatNumber(hiddenCount);
     if (results.count && hiddenCount) parts.push(filtersActive ? $t`${amount} hidden by filters.` : $t`${amount} hidden by this view.`);
     return parts.join('. ');
+  });
+
+  // Only while the project reviews words, so that others neither see nor load anything
+  const reviewsInUse = useReviewsInUse();
+  const reviewSigns = new ReviewSigns();
+  watch(() => features.reviews && reviewsInUse.current && miniLcmApi
+    ? {api: miniLcmApi, words: results, more: moreResults, loaded: (results?.entries.size ?? 0) + (moreResults?.entries.size ?? 0)} : undefined,
+  shown => {
+    if (!shown) return;
+    if (shown.words) void reviewSigns.load(shown.api, shown.words.entries);
+    if (shown.more) void reviewSigns.load(shown.api, shown.more.entries);
   });
 
   // A row without its entry loads it only after staying mounted a moment, so flinging past rows fetches nothing.
@@ -570,6 +588,18 @@
     rows[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
   }
 
+  /**
+   * After the open word was reviewed: the word after it, or else the first one still in the list.
+   * The last one stays open, with its state and the way to undo it.
+   */
+  export async function stepToNextToReview(): Promise<void> {
+    if (canStep(1)) return step(1);
+    const doneId = selectedEntryId;
+    await entryLoader?.retry();
+    const first = await entryLoader?.getOrLoadEntryByIndex(0);
+    if (!destroyed && first && first.id !== doneId && selectedEntryId === doneId) onSelectEntry(first);
+  }
+
   export async function selectNextEntry(): Promise<IEntry | undefined> {
     const next = await entryLoader?.getNextEntry(selectedEntryId);
     if (next) onSelectEntry(next);
@@ -743,6 +773,7 @@
               <div class={cn('pb-2', morePending && 'late-dim')} data-more-row>
                 <EntryMenu entry={moreEntry} contextMenu>
                   <EntryRow entry={moreEntry}
+                            review={reviewSigns.of(moreEntry.id)}
                             selected={selectedEntryId === moreEntry.id}
                             onclick={() => onSelectEntry(moreEntry)}
                             sortWs={shownSortWs}
@@ -759,6 +790,7 @@
           {:else if entry}
             <EntryMenu {entry} contextMenu>
               <EntryRow {entry}
+                        review={reviewSigns.of(entry.id)}
                         class="mb-2"
                         selected={selectedEntryId === entry.id}
                         onclick={() => onSelectEntry(entry)}

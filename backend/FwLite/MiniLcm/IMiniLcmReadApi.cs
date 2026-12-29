@@ -102,6 +102,11 @@ public interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Reviews are only supported by CRDT projects");
     }
+    /// <summary>Whether this project uses reviewing: somebody marked a word, and the mark wasn't taken away. It can be out of date.</summary>
+    Task<bool> HasReviewMarks()
+    {
+        throw new NotSupportedException("Reviews are only supported by CRDT projects");
+    }
 }
 
 public record IndexQueryOptions(

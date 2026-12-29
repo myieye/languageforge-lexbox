@@ -443,6 +443,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<bool> HasReviewMarks()
+    {
+        return Task.Run(() => _wrappedApi.HasReviewMarks());
+    }
+
+    [JSInvokable]
     public async Task<int> MarkReviewed(CheckedEntry[] entries)
     {
         var marked = await Task.Run(() => _wrappedApi.MarkReviewed(entries));

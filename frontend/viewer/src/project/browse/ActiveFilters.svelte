@@ -64,6 +64,7 @@
     if (missing) list.push({label: $t`Missing: ${$t(missing.label)}`, remove: () => filters.missing = undefined});
     const comments = commentOptions.find(({id}) => id === filters.comments);
     if (comments) list.push({label: $t(comments.label), remove: () => filters.comments = undefined});
+    if (filters.needsReview) list.push({label: $t`To review`, remove: () => filters.needsReview = undefined});
     if (filters.fieldText) {
       const op = ops.find(({value}) => value === filters.fieldOp);
       list.push({label: `${fieldLabel}: ${op ? $t(op.label) : ''} “${filters.fieldText}”`, remove: () => filters.fieldText = ''});

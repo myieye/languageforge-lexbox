@@ -19,6 +19,8 @@ export interface EntryQuery {
   sort: SortConfig | undefined;
   gridifyFilter: string | undefined;
   matchDiacritics: boolean;
+  /** Only words that nobody reviewed, or that changed since */
+  needsReview?: boolean;
   /** Left out, the search covers the core fields only. */
   searchFields?: ExtraSearchFields;
 }
@@ -312,6 +314,7 @@ export class EntryLoaderService {
       filter: query.gridifyFilter ? {gridifyFilter: query.gridifyFilter} : undefined,
       matchDiacritics: query.matchDiacritics,
       searchFields: query.searchFields,
+      needsReview: query.needsReview,
     };
   }
 

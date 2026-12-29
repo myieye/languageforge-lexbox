@@ -34,11 +34,13 @@ public class ReviewMarkTests
         var (devices, entry) = await TwoDevices.CreateWithEntry();
         await using var _ = devices;
         (await devices.First.Review(entry.Id)).Should().Match<EntryReview>(r => r.State == ReviewState.NotReviewed && r.ReviewedAt == null && r.AuthorName == null);
+        (await devices.First.Api.HasReviewMarks()).Should().BeFalse();
         var loaded = (await devices.First.Api.GetEntryWithReview(entry.Id))!;
         loaded.Entry.Id.Should().Be(entry.Id);
         (await devices.First.Api.MarkReviewed([new(entry.Id, loaded.Review.Seen)])).Should().Be(1);
         await devices.Sync();
         await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        (await devices.Second.Api.HasReviewMarks()).Should().BeTrue();
         var review = await devices.Second.Review(entry.Id);
         review.AuthorName.Should().Be("First");
         review.ReviewedAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
@@ -46,6 +48,7 @@ public class ReviewMarkTests
         await devices.Second.Api.RemoveReviewMark(entry.Id);
         await devices.Sync();
         await devices.BothShouldSay(entry.Id, ReviewState.NotReviewed);
+        (await devices.First.Api.HasReviewMarks()).Should().BeFalse("a mark taken away is no use of reviewing");
         (await devices.First.Api.GetEntryWithReview(Guid.NewGuid())).Should().BeNull();
     }
 

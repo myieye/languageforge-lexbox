@@ -3,7 +3,8 @@
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
   import Badge from '$lib/components/ui/badge/badge.svelte';
-  import type {IEntry} from '$lib/dotnet-types';
+  import type {IEntry, ReviewState} from '$lib/dotnet-types';
+  import ReviewSign from '$project/review/ReviewSign.svelte';
   import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
@@ -27,6 +28,7 @@
      * sense, another writing system, an example, ...), it adds one line with the text that matched.
      */
     searchMatch?: TextMatchOptions & {query: string};
+    review?: ReviewState;
   };
 
   let {
@@ -36,6 +38,7 @@
     previewDictionary = false,
     sortWs,
     searchMatch,
+    review,
     ...rest
   }: Props = $props();
 
@@ -128,6 +131,7 @@
             {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
           </span>
           {@render badge?.()}
+          <ReviewSign state={review} />
         </h2>
         {#if entry.senses.length}
           <div class="flex justify-between items-end">

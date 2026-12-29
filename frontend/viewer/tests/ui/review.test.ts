@@ -1,0 +1,345 @@
+import {expect, test, type Page} from '@playwright/test';
+
+import type {IEntry} from '$lib/dotnet-types';
+import {DemoProjectPage} from './demo-project.page';
+
+const PHONE = {width: 360, height: 740};
+/** Longer than the moment in which a word that just came up can't be marked */
+const LOOKED = 800;
+
+let projectPage: DemoProjectPage;
+let page: Page;
+
+test.beforeEach(async ({page: testPage}) => {
+  page = testPage;
+  projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+});
+
+function bar() { return page.getByTestId('review-bar'); }
+function state() { return page.getByTestId('review-state'); }
+function markButton() { return bar().getByRole('button', {name: 'Mark reviewed'}); }
+function undoButton() { return bar().getByRole('button', {name: 'Undo'}); }
+function pill() { return page.getByRole('button', {name: /to review$/}); }
+function signs() { return page.getByTestId('review-sign'); }
+function rowsOf(text: string | RegExp) { return projectPage.entriesList.entryRows.filter({hasText: text}); }
+function openHeadword(text: string) { return page.locator('header h2').filter({hasText: text}); }
+
+async function createWords(prefix: string, count: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (let i = 1; i <= count; i++) ids.push((await projectPage.api.createEntryWithForms({seh: `${prefix}${i}`})).id);
+  return ids;
+}
+
+/** Marks by somebody else that a sync brings. They switch reviewing on. */
+async function receiveMarks(ids: string[]): Promise<void> {
+  await page.evaluate(marked => window.__PLAYWRIGHT_UTILS__.demoApi.receiveMarks(marked, 'Ana', new Date('2026-05-04T12:00:00')), ids);
+}
+
+async function receiveChange(id: string, note: string): Promise<void> {
+  await page.evaluate(([entryId, text]) =>
+    window.__PLAYWRIGHT_UTILS__.demoApi.receiveChange(entryId, (entry: IEntry) => entry.literalMeaning = {en: {spans: [{text, ws: 'en'}]}}, 'Ben'), [id, note]);
+}
+
+function storedState(id: string): Promise<string> {
+  return page.evaluate(entryId => window.__PLAYWRIGHT_UTILS__.demoApi.reviews.get(entryId).state, id);
+}
+
+/** The words qrev1 to qrev[count] in the list, with a mark somewhere else in the project */
+async function openReviewedProject(count = 3): Promise<string[]> {
+  const [other] = await createWords('zother', 1);
+  await receiveMarks([other]);
+  const ids = await createWords('qrev', count);
+  await projectPage.entriesList.searchInput.fill('qrev');
+  await expect(rowsOf(/qrev/).filter({hasNotText: 'Add to dictionary'})).toHaveCount(count);
+  return ids;
+}
+
+async function openWord(text: string): Promise<void> {
+  await rowsOf(text).first().click();
+  await expect(openHeadword(text)).toBeVisible();
+  await page.waitForTimeout(LOOKED);
+}
+
+test.describe('A project that doesn\'t review', () => {
+  test('shows nothing of it but a menu item, and the first mark brings the rest', async () => {
+    const [id] = await createWords('qrev', 1);
+    await projectPage.entriesList.searchInput.fill('qrev');
+    await openWord('qrev1');
+    await expect(bar()).toHaveCount(0);
+    await expect(pill()).toHaveCount(0);
+    await expect(signs()).toHaveCount(0);
+
+    await page.locator('header').getByRole('button', {name: 'More options'}).or(page.locator('header').getByRole('button').last()).last().click();
+    await page.getByRole('menuitem', {name: 'Mark reviewed'}).click();
+    await expect(state()).toContainText(/Reviewed by .?Demo User/);
+    expect(await storedState(id)).toBe('Reviewed');
+    await expect(pill()).toHaveText('0 to review');
+    await expect(signs()).toHaveCount(1);
+
+    // Undone, the controls stay for as long as the project is open
+    await undoButton().click();
+    await expect(state()).toHaveText('Not reviewed yet');
+    await expect(signs()).toHaveCount(0);
+    await expect(pill()).toHaveText('1 to review');
+  });
+
+  test('gets the controls when somebody else\'s first mark arrives', async () => {
+    const [id] = await createWords('qrev', 1);
+    await projectPage.entriesList.searchInput.fill('qrev');
+    await openWord('qrev1');
+    await expect(bar()).toHaveCount(0);
+    await receiveMarks([id]);
+    await expect(state()).toContainText(/Reviewed by .?Ana.?, May 4, 2026/);
+    await expect(signs().first()).toHaveText('Reviewed');
+  });
+
+  test('a FieldWorks project neither shows nor asks for anything', async () => {
+    const [id] = await createWords('qrev', 1);
+    await receiveMarks([id]);
+    await page.evaluate(async () => {
+      const utils = window.__PLAYWRIGHT_UTILS__;
+      const fail = () => { throw new Error('not supported'); };
+      const supported = utils.demoApi.supportedFeatures.bind(utils.demoApi);
+      Object.assign(utils.demoApi, {
+        supportedFeatures: async () => ({...await supported(), reviews: false}),
+        getEntryWithReview: fail, getEntryReviews: fail, hasReviewMarks: fail,
+      });
+      await utils.setWrite(true);
+    });
+    await projectPage.entriesList.searchInput.fill('qrev');
+    await openWord('qrev1');
+    await expect(bar()).toHaveCount(0);
+    await expect(pill()).toHaveCount(0);
+    await expect(signs()).toHaveCount(0);
+    await receiveChange(id, 'still loads');
+    await expect(page.getByText('still loads').first()).toBeVisible();
+  });
+});
+
+test.describe('The open word', () => {
+  test('says since when it changed, what changed and who did it', async () => {
+    const [id] = await openReviewedProject(1);
+    await receiveMarks([id]);
+    await receiveChange(id, 'first');
+    await openWord('qrev1');
+    await expect(state()).toContainText(/Changed since .?Ana.? reviewed it, May 4, 2026/);
+    await expect(signs()).toHaveText('Changed since it was reviewed');
+    const what = bar().getByRole('button', {name: 'What changed'});
+    await expect(what).toHaveAttribute('aria-expanded', 'false');
+    await what.click();
+    await expect(page.getByTestId('changes-since')).toContainText('Ben');
+    await expect(page.getByTestId('changes-since')).toContainText('Lexeme form');
+
+    await markButton().click();
+    await expect(state()).toContainText(/Reviewed by .?Demo User/);
+    await expect(page.getByTestId('changes-since')).toHaveCount(0);
+    await expect(signs()).toHaveText('Reviewed');
+  });
+
+  test('a change that arrives while it is open isn\'t seen by a click that was already on its way', async () => {
+    const [id] = await openReviewedProject(1);
+    await openWord('qrev1');
+    await receiveChange(id, 'came with a sync');
+    await expect(page.getByTestId('changed-while-open')).toBeVisible();
+    await expect(page.getByText('came with a sync').first()).toBeVisible();
+    await expect(markButton()).toHaveAttribute('aria-disabled', 'true');
+    await markButton().dispatchEvent('click');
+    expect(await storedState(id)).toBe('NotReviewed');
+
+    await page.waitForTimeout(LOOKED);
+    await markButton().click();
+    await expect(state()).toContainText('Reviewed by');
+    await expect(page.getByTestId('changed-while-open')).toHaveCount(0);
+    expect(await storedState(id)).toBe('Reviewed');
+  });
+
+  test('a change that is stored but not yet on the screen isn\'t seen', async () => {
+    const [id] = await openReviewedProject(1);
+    await openWord('qrev1');
+    // stored without the event that makes the app load it
+    await page.evaluate(entryId => window.__PLAYWRIGHT_UTILS__.demoApi.reviews.addChange(entryId, 'Ben'), id);
+    await markButton().click();
+    await expect(state()).toContainText('Changed since');
+    expect(await storedState(id)).toBe('ChangedSince');
+  });
+
+  test('what the reviewer is typing is saved and counts as seen', async () => {
+    const [id] = await openReviewedProject(1);
+    await openWord('qrev1');
+    const field = page.locator('[data-field-id="citationForm"], [style*="citationForm"]').first().getByRole('textbox').first();
+    await field.click();
+    await field.fill('typo fixed');
+    await markButton().click();
+    await expect(state()).toContainText('Reviewed by');
+    expect(await storedState(id)).toBe('Reviewed');
+    expect(JSON.stringify(await projectPage.api.getEntry(id))).toContain('typo fixed');
+    await expect(page.getByTestId('changed-while-open')).toHaveCount(0);
+
+    // and an edit after that makes it stale
+    await field.click();
+    await field.fill('another');
+    await field.blur();
+    await expect(state()).toContainText('Changed since');
+    await expect(page.getByTestId('changed-while-open')).toHaveCount(0);
+  });
+
+  test('a mark that can\'t be stored leaves the word as it was', async () => {
+    const [id] = await openReviewedProject(1);
+    await openWord('qrev1');
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const mark = api.markReviewed.bind(api);
+      let failed = false;
+      api.markReviewed = entries => {
+        if (failed) return mark(entries);
+        failed = true;
+        return Promise.reject(new Error('The disk is full'));
+      };
+    });
+    await markButton().click();
+    await expect(page.getByText('The disk is full')).toBeVisible();
+    await expect(state()).toHaveText('Not reviewed yet');
+    await markButton().click();
+    await expect(state()).toContainText('Reviewed by');
+    expect(await storedState(id)).toBe('Reviewed');
+  });
+
+  test('those who can\'t edit see the marks but set none', async () => {
+    const [first, second] = await openReviewedProject(2);
+    await receiveMarks([first]);
+    await receiveChange(second, 'x');
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setWrite(false));
+    await openWord('qrev1');
+    await expect(state()).toContainText('Reviewed by');
+    await expect(bar().getByRole('button')).toHaveCount(0);
+    await openWord('qrev2');
+    await expect(state()).toHaveText('Not reviewed yet');
+    await expect(bar().getByRole('button')).toHaveCount(0);
+    await expect(pill()).toBeVisible();
+    await page.locator('header').getByRole('button').last().click();
+    await expect(page.getByRole('menuitem').first()).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: /review/i})).toHaveCount(0);
+  });
+
+  test('a deleted word can\'t be marked', async () => {
+    const [id] = await openReviewedProject(1);
+    await openWord('qrev1');
+    await expect(markButton()).toBeVisible();
+    await projectPage.api.deleteEntry(id);
+    await expect(page.getByText('This word was deleted')).toBeVisible();
+    await expect(markButton()).toHaveCount(0);
+  });
+});
+
+test.describe('Going through the words to review', () => {
+  test('goes on to the next word, and Undo brings the last one back', async () => {
+    const ids = await openReviewedProject(3);
+    await expect(pill()).toHaveText('3 to review');
+    await pill().click();
+    await expect(page.getByTestId('active-filters')).toContainText('To review');
+    await openWord('qrev1');
+    await markButton().click();
+    await expect(openHeadword('qrev2')).toBeVisible();
+    await expect(page.getByTestId('review-done')).toContainText('qrev1');
+    await expect(pill()).toHaveText('2 to review');
+    await expect(rowsOf('qrev1')).toHaveCount(0);
+
+    await page.getByTestId('review-done').getByRole('button', {name: 'Undo'}).click();
+    await expect(openHeadword('qrev1')).toBeVisible();
+    await expect(state()).toHaveText('Not reviewed yet');
+    await expect(pill()).toHaveText('3 to review');
+    expect(await storedState(ids[0])).toBe('NotReviewed');
+  });
+
+  test('a double click marks one word, not the next one too', async () => {
+    const ids = await openReviewedProject(3);
+    await pill().click();
+    await openWord('qrev1');
+    await markButton().dblclick();
+    await expect(openHeadword('qrev2')).toBeVisible();
+    await page.waitForTimeout(LOOKED);
+    expect(await Promise.all(ids.map(storedState))).toEqual(['Reviewed', 'NotReviewed', 'NotReviewed']);
+  });
+
+  test('works with the keyboard alone, and the focus stays on the button', async () => {
+    const ids = await openReviewedProject(3);
+    await pill().focus();
+    await page.keyboard.press('Space');
+    await openWord('qrev1');
+    await markButton().focus();
+    for (const word of ['qrev2', 'qrev3']) {
+      await page.keyboard.press('Enter');
+      await expect(openHeadword(word)).toBeVisible();
+      await expect(markButton()).toBeFocused();
+      await expect(markButton()).toHaveAttribute('aria-disabled', 'false');
+    }
+    expect(await Promise.all(ids.map(storedState))).toEqual(['Reviewed', 'Reviewed', 'NotReviewed']);
+  });
+
+  test('after the end of the list come the words that were skipped, and the last one stays open', async () => {
+    const ids = await openReviewedProject(3);
+    await pill().click();
+    await openWord('qrev2');
+    await markButton().click();
+    await expect(openHeadword('qrev3')).toBeVisible();
+    await markButton().click();
+    await expect(openHeadword('qrev1')).toBeVisible();
+    await markButton().click();
+    await expect(bar()).toContainText('Nothing left to review.');
+    await expect(openHeadword('qrev1')).toBeVisible();
+    await expect(undoButton().last()).toBeVisible();
+    expect(await Promise.all(ids.map(storedState))).toEqual(['Reviewed', 'Reviewed', 'Reviewed']);
+  });
+
+  test('the list says how many words the filter hides, and clearing it brings them back', async () => {
+    const [first] = await openReviewedProject(3);
+    await receiveMarks([first]);
+    await pill().click();
+    await expect(page.getByTestId('results-line')).toContainText(/2 words\s*·\s*1 hidden by filters\./);
+    await page.getByRole('button', {name: 'Remove filter: To review'}).click();
+    await expect(page.getByTestId('results-line')).toHaveText('3 words');
+    await expect(pill()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a reviewed word that the filter hides isn\'t offered as a new one', async () => {
+    const [first] = await openReviewedProject(3);
+    await receiveMarks([first]);
+    await pill().click();
+    await projectPage.entriesList.searchInput.fill('qrev1');
+    await expect(page.getByRole('status').filter({hasText: 'No words found'}).first()).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.getByText('Add to dictionary')).toHaveCount(0);
+  });
+
+  test('a word that changes on another device comes back', async () => {
+    const [first] = await openReviewedProject(2);
+    await receiveMarks([first]);
+    await pill().click();
+    await expect(rowsOf('qrev1')).toHaveCount(0);
+    await receiveChange(first, 'x');
+    await expect(rowsOf('qrev1')).toHaveCount(1);
+    await expect(pill()).toHaveText('2 to review');
+  });
+});
+
+test('fits on a phone and goes on there too', async () => {
+  await page.setViewportSize(PHONE);
+  await projectPage.goto();
+  const ids = await openReviewedProject(2);
+  await receiveMarks([ids[0]]);
+  await receiveChange(ids[0], 'x');
+  await pill().click();
+  await openWord('qrev1');
+  await bar().getByRole('button', {name: 'What changed'}).click();
+  await expect(page.getByTestId('changes-since')).toContainText('Ben');
+  await page.screenshot({path: '/tmp/rs-pw-shots/phone-changed.png'});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+  await markButton().click();
+  await expect(openHeadword('qrev2')).toBeVisible();
+  await page.screenshot({path: '/tmp/rs-pw-shots/phone-next.png'});
+  await page.goBack();
+  await expect(signs()).toHaveCount(0);
+  await expect(pill()).toHaveText('1 to review');
+  await page.screenshot({path: '/tmp/rs-pw-shots/phone-list.png'});
+});
