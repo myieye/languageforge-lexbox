@@ -1,6 +1,7 @@
 import {useProjectContext} from '$project/project-context.svelte';
 import type {IEntry} from '$lib/dotnet-types';
 import {useWritingSystemService, type WritingSystemService} from '$project/data';
+import type {AudioOfferOptions, AudioOfferResult} from '$lib/components/audio/OfferAudioDialog.svelte';
 import type {FieldAudioRequest} from '$lib/components/audio/field-audio.svelte';
 import type {DeleteDialogOptions} from '$lib/entry-editor/DeleteDialog.svelte';
 import type {EntryTemplate, SenseTemplate} from '$lib/entry-editor/NewEntryDialog.svelte';
@@ -36,9 +37,9 @@ export class DialogsService {
     this.#invokeManageCustomViews = dialog;
   }
 
-  #invokeTurnOnAudio: undefined | (() => Promise<boolean>);
-  set invokeTurnOnAudio(dialog: (() => Promise<boolean>) | undefined) {
-    this.#invokeTurnOnAudio = dialog;
+  #invokeOfferAudio: undefined | ((options?: AudioOfferOptions) => Promise<AudioOfferResult>);
+  set invokeOfferAudio(dialog: ((options?: AudioOfferOptions) => Promise<AudioOfferResult>) | undefined) {
+    this.#invokeOfferAudio = dialog;
   }
 
   /** `search.wsId` is the writing system the search text was typed in; it defaults to the project's default vernacular. */
@@ -64,10 +65,10 @@ export class DialogsService {
     this.#invokeFieldAudioDialog(request);
   }
 
-  /** Resolves when the dialog has closed: true if audio was turned on. */
-  async turnOnAudio(): Promise<boolean> {
-    if (!this.#invokeTurnOnAudio) throw new Error('No turn on audio dialog');
-    return this.#invokeTurnOnAudio();
+  /** Turns on audio, or says who can. Resolves when the dialog has closed. */
+  async offerAudio(options?: AudioOfferOptions): Promise<AudioOfferResult> {
+    if (!this.#invokeOfferAudio) throw new Error('No audio offer dialog');
+    return this.#invokeOfferAudio(options);
   }
 
   openManageCustomViews(): void {

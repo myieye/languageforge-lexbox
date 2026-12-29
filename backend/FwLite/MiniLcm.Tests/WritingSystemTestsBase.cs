@@ -202,7 +202,7 @@ public abstract class WritingSystemTestsBase : MiniLcmTestBase
     });
 
     [Fact]
-    public async Task TurnOnAudio_AddsAnAudioWritingSystemAfterTheOthers()
+    public async Task TurnOnAudio_AddsAnAudioWritingSystemBehindItsText()
     {
         await CreateVernacular("es", "Spanish");
         var before = (await Api.GetWritingSystems()).Vernacular;
@@ -214,7 +214,7 @@ public abstract class WritingSystemTestsBase : MiniLcmTestBase
         audio.Abbreviation.Should().Be(before[0].Abbreviation);
         audio.Font.Should().Be(before[0].Font);
         var after = (await Api.GetWritingSystems()).Vernacular;
-        after.Select(ws => ws.WsId.Code).Should().Equal([.. before.Select(ws => ws.WsId.Code), "en-Zxxx-x-audio"]);
+        after.Select(ws => ws.WsId.Code).Should().Equal("en", "en-Zxxx-x-audio", "es");
         AudioWritingSystems.FindMissing(await Api.GetWritingSystems()).Select(ws => ws.WsId.Code).Should().Equal("es-Zxxx-x-audio");
     }
 
@@ -230,14 +230,14 @@ public abstract class WritingSystemTestsBase : MiniLcmTestBase
     }
 
     [Fact]
-    public async Task TurnOnAudio_ReturnsTheExistingOneOfTheLanguage()
+    public async Task TurnOnAudio_ReturnsTheExistingOneOfTheText()
     {
-        await CreateVernacular("en-Zxxx-GB-x-audio", "English");
+        await CreateVernacular("en-Zxxx-x-audio", "English");
         var before = (await Api.GetWritingSystems()).Vernacular;
 
         var audio = await Api.TurnOnAudio("en-Zxxx-x-audio");
 
-        audio.WsId.Code.Should().Be("en-Zxxx-GB-x-audio");
+        audio.WsId.Code.Should().Be("en-Zxxx-x-audio");
         (await Api.GetWritingSystems()).Vernacular.Should().HaveSameCount(before);
     }
 

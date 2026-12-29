@@ -212,13 +212,20 @@ public class FwDataMiniLcmApi(
                 // Asking the manager isn't enough: it also finds definitions that are left over in the project folder
                 var isNew = !WritingSystemContainer.VernacularWritingSystems.Concat(WritingSystemContainer.AnalysisWritingSystems)
                     .Any(existing => existing.Id == writingSystem.WsId);
-                Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
+                if (isNew && FindTextFor(writingSystem) is { } text)
+                {
+                    // Exactly what FieldWorks does for "Add Audio": https://github.com/sillsdev/FieldWorks/blob/develop/Src/FwCoreDlgs/FwWritingSystemSetupModel.cs
+                    ws = new CoreWritingSystemDefinition(text) { IsVoice = true };
+                    Cache.ServiceLocator.WritingSystemManager.Replace(ws);
+                }
+                else
+                {
+                    Cache.ServiceLocator.WritingSystemManager.GetOrSet(writingSystem.WsId.Code, out ws);
+                }
                 // One FieldWorks already has (in the other list, or hidden) keeps its details
                 if (isNew) ws.Abbreviation = writingSystem.Abbreviation;
                 // FieldWorks only knows the names of registered languages, not of private-use ones.
                 if (isNew && writingSystem.HasName()) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
-                // An audio one takes the font of its written language, as a copy made in FieldWorks does
-                if (isNew && writingSystem.IsAudio && !string.IsNullOrEmpty(writingSystem.Font)) ws.DefaultFont = new FontDefinition(writingSystem.Font);
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.
                 // If FwLite ever lets users pick fonts, revisit this and UpdateWritingSystemProxy.Font (which already applies changes)
                 switch (type)
@@ -244,6 +251,16 @@ public class FwDataMiniLcmApi(
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
         } - 1;
         return FromLcmWritingSystem(ws, type, index);
+    }
+
+    /// <summary>The text that an audio writing system is for, among those in use</summary>
+    private CoreWritingSystemDefinition? FindTextFor(WritingSystem writingSystem)
+    {
+        if (!writingSystem.IsAudio) return null;
+        var current = writingSystem.Type == WritingSystemType.Analysis
+            ? WritingSystemContainer.CurrentAnalysisWritingSystems
+            : WritingSystemContainer.CurrentVernacularWritingSystems;
+        return AudioWritingSystems.FindTextFor(writingSystem.WsId, current, ws => ws.Id);
     }
 
     public async Task<WritingSystem> UpdateWritingSystem(WritingSystemId id, WritingSystemType type, UpdateObjectInput<WritingSystem> update)
