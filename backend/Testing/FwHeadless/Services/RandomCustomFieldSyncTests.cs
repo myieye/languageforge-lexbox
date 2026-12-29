@@ -458,7 +458,7 @@ public class RandomCustomFieldSyncTests(SyncSimulationTemplate template, ITestOu
                     else foreach (var (key, all) in texts.Where(t => t.Key.Object == id))
                     foreach (var (oldWs, oldText) in all) changes[_time++] = new SetText(id, key.Field, oldWs, oldText);
                 }
-                await api.CreateEntry(entry);
+                await api.CreateEntry(entry, CreateEntryOptions.WithMainPublication with { AllowExistingIds = true });
                 return;
             }
             if (what == 3 && fields.Count > 0 && random.Next(3) == 0)
