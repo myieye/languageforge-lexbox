@@ -236,3 +236,27 @@ describe('viewFirstGlossOrDef', () => {
     expect(service.viewFirstGlossOrDef(senseWith({definition: {en: 'a house'}}), view)).toBe('a house');
   });
 });
+
+describe('recordings', () => {
+  const service = serviceWith([ws('seh'), audioWs('seh-Zxxx-x-audio')], [audioWs('en-Zxxx-x-audio'), ws('en'), ws('pt')]);
+  const recording = {'en-Zxxx-x-audio': 'sil-media://lexbox.org/1'};
+
+  it.each([{gloss: recording}, {definition: recording}])('a meaning that is only recorded has no text', (fields) => {
+    const sense = senseWith(fields);
+    expect(service.viewFirstDefOrGlossIn(sense, viewWith())).toBeUndefined();
+    expect(service.viewFirstDefOrGlossIn(sense, viewWith({analysis: ['en']}))).toBeUndefined();
+    expect(service.viewFirstGlossOrDef(sense, viewWith())).toBe('');
+    expect(service.firstDefOrGlossVal(sense)).toBe('');
+    expect(service.glosses({senses: [sense]} as unknown as IEntry)).toBe('');
+  });
+
+  it('shows the text that a view hides rather than the recording', () => {
+    const sense = senseWith({definition: recording, gloss: {pt: 'casa', ...recording}});
+    expect(service.viewFirstDefOrGlossIn(sense, viewWith({analysis: ['en']}))?.value).toBe('casa');
+  });
+
+  it('an example that is only recorded has no text', () => {
+    const example = {sentence: {'seh-Zxxx-x-audio': 'sil-media://lexbox.org/2'}, translations: [{text: recording}]};
+    expect(service.firstSentenceOrTranslationVal(example as never)).toBe('');
+  });
+});

@@ -224,21 +224,21 @@ export class WritingSystemService {
   }
 
   firstGloss(sense: ReadonlyDeep<ISense>): string {
-    return this.first(sense.gloss, this.analysis) || '';
+    return this.first(sense.gloss, this.analysisNoAudio) || '';
   }
 
   firstDef(sense: ReadonlyDeep<ISense>): string {
-    return this.first(sense.definition, this.analysis) || '';
+    return this.first(sense.definition, this.analysisNoAudio) || '';
   }
 
   glosses(entry: IEntry | undefined): string {
     if (!entry?.senses?.length) return '';
-    return entry.senses.map(sense => this.first(sense.gloss, this.analysis)).filter(gloss => !!gloss).join(', ');
+    return entry.senses.map(sense => this.first(sense.gloss, this.analysisNoAudio)).filter(gloss => !!gloss).join(', ');
   }
 
   firstDefOrGlossVal(sense: ISense | undefined): string {
     if (!sense) return '';
-    return this.first(sense.definition, this.analysis) || this.first(sense.gloss, this.analysis) || '';
+    return this.first(sense.definition, this.analysisNoAudio) || this.first(sense.gloss, this.analysisNoAudio) || '';
   }
 
   /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems and leaves out the fields it hides. */
@@ -254,8 +254,8 @@ export class WritingSystemService {
     const gloss = showsField(view, 'gloss') ? sense.gloss : {};
     return this.firstIn(definition, viewAnalysis)
       ?? this.firstIn(gloss, viewAnalysis)
-      ?? this.firstIn(definition, this.analysis)
-      ?? this.firstIn(gloss, this.analysis);
+      ?? this.firstIn(definition, this.analysisNoAudio)
+      ?? this.firstIn(gloss, this.analysisNoAudio);
   }
 
   /** Gloss before definition, preferring the view's analysis writing systems. */
@@ -275,7 +275,7 @@ export class WritingSystemService {
   firstTranslationVal(example: IExampleSentence | undefined): string {
     if (!example) return '';
     for (const translation of example.translations) {
-      const text = this.first(translation.text, this.analysis);
+      const text = this.first(translation.text, this.analysisNoAudio);
       if (text) return text;
     }
     return '';
