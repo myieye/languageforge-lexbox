@@ -26,6 +26,12 @@ public class EntryFilterMapProvider : EntryFilterMapProvider<Entry>
         EntryFilter.NormalizeEmptyToEmptyList<Translation>;
     public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesTranslationsText =>
         (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Json.TranslationsPlainText(Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)), ws));
+    public override Expression<Func<Entry, string, object>> EntryCustomFields =>
+        (e, id) => Json.CustomFieldPlainText(Sql.Property<CustomFieldValues>(e, nameof(Entry.CustomFields)), id);
+    public override Expression<Func<Entry, string, object>> EntrySensesCustomFields =>
+        (e, id) => e.Senses.Select(s => Json.CustomFieldPlainText(Sql.Property<CustomFieldValues>(s, nameof(Sense.CustomFields)), id));
+    public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesCustomFields =>
+        (e, id) => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Json.CustomFieldPlainText(Sql.Property<CustomFieldValues>(example, nameof(ExampleSentence.CustomFields)), id));
     //Sql.Property reaches the raw jsonb column (like SemanticDomains) so the empty-list check compares the column (= '[]').
     public override Expression<Func<Entry, object?>> EntrySensesPictures =>
         e => e.Senses.Select(s => Sql.Property<List<Picture>>(s, nameof(Sense.Pictures)));

@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
@@ -18,8 +17,7 @@ public partial class FwDataMiniLcmApi
 
     public IAsyncEnumerable<CustomFieldDefinition> GetCustomFieldDefinitions()
     {
-        return new[] { LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId }
-            .SelectMany(CustomFields)
+        return AllCustomFields()
             .Select(f => f.Definition)
             .ToAsyncEnumerable();
     }
@@ -66,6 +64,25 @@ public partial class FwDataMiniLcmApi
         }
     }
 
+    private IEnumerable<(CustomFieldDefinition Definition, int Flid)> AllCustomFields() =>
+        new[] { LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId }.SelectMany(CustomFields);
+
+    /// <summary>The text fields to search. Looked up once for a whole search, because that is slow</summary>
+    private sealed record SearchedCustomFields(int[] Entry, int[] Sense, int[] Example)
+    {
+        public bool Match(ILexEntry entry, string query, bool matchDiacritics) =>
+            CustomFieldTexts.AnyContains(entry, Entry, query, matchDiacritics)
+            || entry.AllSenses.Any(s => CustomFieldTexts.AnyContains(s, Sense, query, matchDiacritics)
+                || Example.Length > 0 && s.ExamplesOS.Any(e => CustomFieldTexts.AnyContains(e, Example, query, matchDiacritics)));
+    }
+
+    private SearchedCustomFields? GetSearchedCustomFields()
+    {
+        var fields = AllCustomFields().Where(f => f.Definition.ValuesAreSynced).ToLookup(f => f.Definition.Class, f => f.Flid);
+        if (fields.Count == 0) return null;
+        return new([.. fields[CustomFieldClass.Entry]], [.. fields[CustomFieldClass.Sense]], [.. fields[CustomFieldClass.ExampleSentence]]);
+    }
+
     /// <summary>As in the .fwdata file. Not ToString: some have a second name in the enum, and it is part of the id</summary>
     private static string CustomFieldTypeName(CellarPropertyType type) => type switch
     {
@@ -91,7 +108,7 @@ public partial class FwDataMiniLcmApi
             {
                 CustomFieldType.SingleText => ReadSingleText(obj, flid),
                 CustomFieldType.PlainMultiText => ReadPlainTexts(obj, flid),
-                _ => FindCustomMultiString(obj, flid) is { } value ? FromLcmMultiString((IMultiString)value) : []
+                _ => CustomFieldTexts.FindMultiString(obj, flid) is { } value ? FromLcmMultiString((IMultiString)value) : []
             };
             if (texts.Count > 0) values.Texts[field.Id] = texts;
         }
@@ -106,18 +123,6 @@ public partial class FwDataMiniLcmApi
         lock (Cache) return Cache.DomainDataByFlid.get_MultiStringProp(obj.Hvo, flid);
     }
 
-    /// <summary>
-    /// Null where there is no value. liblcm has no public way to ask for one without adding it.
-    /// It adds values on other threads too while it loads objects, and locks the cache for that.
-    /// </summary>
-    private ITsMultiString? FindCustomMultiString(ICmObject obj, int flid)
-    {
-        lock (Cache) return (ITsMultiString?)CustomProperties(Cache).GetValueOrDefault(Tuple.Create(obj, flid));
-    }
-
-    [UnsafeAccessor(UnsafeAccessorKind.Field)]
-    private static extern ref readonly Dictionary<Tuple<ICmObject, int>, object> CustomProperties(LcmCache cache);
-
     private void SetCustomString(ICmObject obj, int flid, ITsString? value)
     {
         lock (Cache) Cache.DomainDataByFlid.SetString(obj.Hvo, flid, value);
@@ -126,9 +131,7 @@ public partial class FwDataMiniLcmApi
     /// <summary>The field only says which language FieldWorks offers for a new text, so the text itself says what it is in</summary>
     private RichMultiString ReadSingleText(ICmObject obj, int flid)
     {
-        ITsString value;
-        lock (Cache) value = Cache.DomainDataByFlid.get_StringProp(obj.Hvo, flid);
-        var text = ToRichString(value);
+        var text = ToRichString(CustomFieldTexts.GetString(obj, flid));
         if (text is null || text.IsEmpty) return [];
         var ws = text.Spans[0].Ws;
         return new() { [ws] = WithMediaUri(text, ws) };
@@ -137,7 +140,7 @@ public partial class FwDataMiniLcmApi
     private RichMultiString ReadPlainTexts(ICmObject obj, int flid)
     {
         var texts = new RichMultiString();
-        if (FindCustomMultiString(obj, flid) is not { } value) return texts;
+        if (CustomFieldTexts.FindMultiString(obj, flid) is not { } value) return texts;
         foreach (var (ws, text) in FromLcmMultiString(value).Values)
         {
             texts[ws] = new RichString(text, ws);
@@ -190,7 +193,7 @@ public partial class FwDataMiniLcmApi
     {
         if (text is null || text.IsEmpty)
         {
-            FindCustomMultiString(obj, flid)?.set_String(GetWritingSystemHandle(ws), null);
+            CustomFieldTexts.FindMultiString(obj, flid)?.set_String(GetWritingSystemHandle(ws), null);
             return;
         }
         if (!UpdateRichMultiStringDictionaryProxy.ShouldSet(ws, text)) return;

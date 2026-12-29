@@ -226,7 +226,10 @@ public class MiniLcmRepository(
         {
             // Do this BEFORE doing the FTS, which returns an expression that confuses the gridify query
             EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, config.Value.Mapper);
-            queryable = queryable.ApplyFiltering(options.Filter.GridifyFilter, config.Value.Mapper);
+            var filter = CustomFieldFilter.IsUsedIn(options.Filter.GridifyFilter)
+                ? CustomFieldFilter.Resolve(options.Filter.GridifyFilter, await AsyncExtensions.ToArrayAsync(CustomFieldDefinitions), field => field.Id.ToString())
+                : options.Filter.GridifyFilter;
+            queryable = filter is null ? queryable.Where(e => false) : queryable.ApplyFiltering(filter, config.Value.Mapper);
         }
 
         bool sortingHandled = false;

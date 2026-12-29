@@ -209,12 +209,14 @@ public enum ExtraSearchFields
     Definition = 1,
     /// <summary>Example sentences and their translations</summary>
     Examples = 2,
-    All = Definition | Examples,
     /// <summary>
     /// Leave out entries that match a core field, so the result is exactly what the extra fields add
     /// to the core search. Lets a client show them as a second section below the core results.
     /// </summary>
     ExcludeCoreMatches = 4,
+    /// <summary>Text custom fields of entries, senses and example sentences</summary>
+    CustomFields = 8,
+    All = Definition | Examples | CustomFields,
     AllOnly = All | ExcludeCoreMatches,
 }
 

@@ -231,6 +231,13 @@ public static class Json
         throw new NotImplementedException("only supported server side");
     }
 
+    //see EntryFilterMapProvider.EntryCustomFields. A writing system with audio (WritingSystemId.IsAudio) gives only the separator
+    [Sql.Expression("coalesce((select group_concat(t, char(31)) from (select case when cf.key like '%-zxxx%-audio%' then char(31) else (select group_concat(cfs.value->>'Text', '') from json_each(cf.value->'Spans') as cfs) end as t from json_each({0}->'Texts'->{1}) as cf) where t <> ''), '')", ServerSideOnly = true)]
+    public static string CustomFieldPlainText(CustomFieldValues? values, string fieldId)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
     //Json.Value's path walker can't handle a key captured from an outer json_each row; use At for that.
     [Sql.Expression("{0}->>{1}", ServerSideOnly = true)]
     public static string? At(MultiString value, string key)
