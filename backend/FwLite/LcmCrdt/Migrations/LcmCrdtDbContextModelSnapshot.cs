@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216124754_NativeCommitIndexes";
+    public override string LastMigrationId => "20261229141639_LabReviewMark";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -517,6 +517,43 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Publication");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.ReviewMark", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuthorId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuthorName")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("ReviewedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Seen")
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntryId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("ReviewMark");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.SemanticDomain", b =>
             {
                 b.Property<Guid>("Id")
@@ -972,6 +1009,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.Publication", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.ReviewMark", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.ReviewMark", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 

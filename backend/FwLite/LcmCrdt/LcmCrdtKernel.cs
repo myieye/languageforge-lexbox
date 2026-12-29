@@ -369,6 +369,14 @@ public static class LcmCrdtKernel
                 builder.HasIndex(c => c.CreatedAt);
             })
             .Add<MorphType>()
+            .Add<ReviewMark>(builder =>
+            {
+                builder.HasIndex(m => m.EntryId);
+                builder.Property(m => m.Seen).IsRequired(false).HasColumnType("jsonb").HasConversion(
+                    new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Guid[]?, string?>(
+                        list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => json == null ? null : JsonSerializer.Deserialize<Guid[]>(json, (JsonSerializerOptions?)null)));
+            })
             .Add<ComplexFormComponent>(builder =>
             {
                 const string componentSenseId = "ComponentSenseId";
@@ -468,7 +476,12 @@ public static class LcmCrdtKernel
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
             // no new changes: repairs projects that lost edits an older app stored without being able to read them
-            .AddMajor(3, "Rebuild");
+            .AddMajor(3, "Rebuild")
+            // Lab, never to be merged: a throwaway version
+            .Add(4, "Reviewed mark", v => v
+                .Change<SetReviewMarkChange>()
+                .Change<LabUndeleteEntryChange>()
+                .Change<LabUndeleteSenseChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
