@@ -12,10 +12,21 @@ export function parseReturnUrl(value: string | null, origin: string): string {
   if (url.origin !== origin) return '';
   // a same-origin url like `/.//evil.com` has the pathname `//evil.com`, which would redirect to another host
   if (!url.pathname.startsWith('/') || url.pathname.startsWith('//')) return '';
-  if (/^\/(login|logout)(\/|$)/.test(route)) return '';
+  if (/^\/(login|logout|register)(\/|$)/.test(route)) return '';
   return url.pathname + url.search;
 }
 
+/** Expects a result of `parseReturnUrl`. Decodes the path, because the server does too (e.g. `/%61pi/`). */
 export function isApiUrl(path: string): boolean {
-  return path.startsWith('/api/');
+  return /^(\/|%2f)api(\/|%2f)/i.test(decodeURI(path.split('?')[0]));
+}
+
+/** The return url of the login or register page. `returnTo` is what the api adds when it sends a new Google user to register. */
+export function getReturnUrl({searchParams, origin}: URL): string {
+  return parseReturnUrl(searchParams.get('ReturnUrl') ?? searchParams.get('returnTo'), origin);
+}
+
+/** Query string for links between the login and register pages, so that they keep the return url. */
+export function returnUrlQuery(returnUrl: string): `?ReturnUrl=${string}` | '' {
+  return returnUrl ? `?ReturnUrl=${encodeURIComponent(returnUrl)}` : '';
 }

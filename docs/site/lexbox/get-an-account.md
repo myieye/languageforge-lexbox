@@ -13,6 +13,9 @@ address and a password. Your email address is also your Send/Receive login.
 **Register with Google** fills in your name and email, but you still choose a password,
 because Send/Receive needs it.
 
+If you came from a page that needs a login, or from the login in FieldWorks Lite, you
+return there after registering.
+
 Unless you registered with Google, Lexbox then sends you a verification email. Its link
 works for 3 days. Until your address is verified you can't join or request a project. Use
 **Resend verification email** on the banner if it never arrived.

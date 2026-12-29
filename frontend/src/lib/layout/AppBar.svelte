@@ -8,6 +8,7 @@
   import {page} from '$app/state';
   import AppLogo from '$lib/icons/AppLogo.svelte';
   import DevContent from './DevContent.svelte';
+  import {getReturnUrl, returnUrlQuery} from '$lib/util/returnUrl';
 
   onMount(() => {
     isPlaywright = localStorage.getItem('isPlaywright') === 'true';
@@ -61,14 +62,14 @@
         </label>
       {:else}
         {#if page.url.pathname !== '/login'}
-          <a href={resolve('/login')} class="btn btn-primary">
+          <a href={resolve(`/login${returnUrlQuery(getReturnUrl(page.url))}`)} class="btn btn-primary">
             {$t('login.button_login')}
           <span class="i-mdi-logout text-3xl"></span>
           </a>
         {/if}
 
         {#if page.url.pathname !== '/register'}
-          <a href={resolve('/register')} class="btn btn-primary">
+          <a href={resolve(`/register${returnUrlQuery(getReturnUrl(page.url))}`)} class="btn btn-primary">
             {$t('register.button_register')}
             <UserAddOutline/>
           </a>
