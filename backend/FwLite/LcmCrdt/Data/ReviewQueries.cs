@@ -85,9 +85,10 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
         Touch(EntryId, CommitId, "Index", Counts) AS MATERIALIZED (
             SELECT p.EntryId, c.CommitId, c."Index", NOT {OnlyHomographNumber} FROM Part p CROSS JOIN ChangeEntities c ON c.EntityId = p.EntityId
             UNION ALL SELECT l.EntryId, c.CommitId, c."Index", 0 FROM LinkFromOther l CROSS JOIN ChangeEntities c ON c.EntityId = l.EntityId
-            --a component that is deleted leaves the complex form without a change to the link
+            --a component that is deleted, or whose sense went to a deleted word, leaves the complex form without a change to the link
             UNION ALL SELECT w.Id, c.CommitId, c."Index", 1 FROM Deleted g JOIN Word w ON w.Id = g.ComplexFormEntryId
-                CROSS JOIN ChangeEntities c ON c.EntityId IN (g.ComponentEntryId, g.ComponentSenseId) AND +{ChangeType} IN ('delete:Entry', 'delete:Sense')
+                CROSS JOIN ChangeEntities c ON +{ChangeType} IN ('delete:Entry', 'delete:Sense', '{nameof(MoveSenseToEntryChange)}') AND c.EntityId IN (
+                    SELECT g.ComponentEntryId UNION ALL SELECT g.ComponentSenseId UNION ALL SELECT p.ParentId FROM ParentOfMoved p WHERE p.EntityId = g.ComponentSenseId)
                 WHERE {IsLastSnapshot("w.Id = g.ComplexFormEntryId")}
             UNION ALL SELECT w.Id, m.CommitId, m."Index", 1 FROM ParentOfMoved p JOIN Word w ON w.Id = p.ParentId JOIN Moved m ON m.EntityId = p.EntityId
             UNION ALL SELECT s.EntryId, m.CommitId, m."Index", 1 FROM ParentOfMoved p JOIN SenseOf s ON s.SenseId = p.ParentId JOIN Moved m ON m.EntityId = p.EntityId
