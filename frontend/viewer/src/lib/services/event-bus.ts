@@ -135,6 +135,11 @@ export class ProjectEventBus {
     this.notifyProjectEvent({changedEntryIds: [entry.id], deletedEntryIds: [], type: FwEventType.EntriesChanged, isGlobal: false} satisfies IEntriesChangedEvent);
   }
 
+  /** For the demo: other devices changed something that belongs to entries, such as the reversal index */
+  public notifyEntriesChanged() {
+    this.notifyProjectEvent({changedEntryIds: [], deletedEntryIds: [], type: FwEventType.EntriesChanged, isGlobal: false} satisfies IEntriesChangedEvent);
+  }
+
   /** For the demo, which has no server to sync with */
   public notifySynced() {
     this.notifyProjectEvent({status: SyncStatus.Success, type: FwEventType.Sync, isGlobal: false} satisfies ISyncEvent);

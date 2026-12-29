@@ -580,10 +580,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   /** By index writing system. Empty, as in most projects, until a test sets some. */
   #reversalIndexes: Record<string, DemoReversalEntry[]> = {};
 
-  /** Test-only, and tells the app like a sync does */
-  setReversalIndexes(indexes: Record<string, DemoReversalEntry[]>) {
+  /** Test-only, and tells the app like a sync does. A sync without Lexbox only tells that entries changed. */
+  setReversalIndexes(indexes: Record<string, DemoReversalEntry[]>, from: 'lexbox' | 'another device' = 'lexbox') {
     this.#reversalIndexes = indexes;
-    this.#projectEventBus.notifySynced();
+    if (from === 'lexbox') this.#projectEventBus.notifySynced();
+    else this.#projectEventBus.notifyEntriesChanged();
   }
 
   getReversalIndexes(): Promise<IReversalIndex[]> {

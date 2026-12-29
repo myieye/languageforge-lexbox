@@ -79,6 +79,24 @@ public class LocalSyncHostTests : IAsyncLifetime
         announced.Should().Contain(onJoiner.Id);
     }
 
+    /// <summary>No other event tells an open reversal index, or the menu when the first entries come</summary>
+    [Fact]
+    public async Task ReversalEntriesArrivingAtTheHost_AreAnnouncedOnTheHost()
+    {
+        var hostProject = _host.GetService<CurrentProjectService>().Project;
+        var announced = 0;
+        using var subscription = _host.GetService<ProjectEventBus>().OnEntriesChanged(hostProject).Subscribe(_ => announced++);
+        var id = Guid.NewGuid();
+        await _joiner.Api.CreateReversalEntries([new() { Id = id, WritingSystem = "en", Form = { { "en", "fruit" } } }]);
+
+        await _joiner.DataModel.SyncWith(HostWire());
+        announced.Should().Be(1);
+
+        await _joiner.Api.DeleteReversalEntries([id]);
+        await _joiner.DataModel.SyncWith(HostWire());
+        announced.Should().Be(2);
+    }
+
     [Fact]
     public async Task ASenseMovedOnTheJoiner_AnnouncesBothEntriesOnTheHost()
     {

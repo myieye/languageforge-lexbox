@@ -49,6 +49,9 @@
     if (e.status === SyncStatus.Success) void reversalIndexes.refetch();
   });
 
+  // a sync with another device or a folder only tells that entries changed
+  projectEventBus.onEntriesChanged(() => void reversalIndexes.refetch());
+
   async function handleProjectSelect(selectedProject: IProjectModel) {
     if (!await confirmLeave()) return;
     if (selectedProject.fwdata) {

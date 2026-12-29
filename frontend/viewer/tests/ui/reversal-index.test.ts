@@ -63,6 +63,14 @@ test.describe('Reversal index', () => {
     await expect(menuItem(page)).toBeVisible();
   });
 
+  test('the menu item also shows when the first entries come from another device', async ({page}) => {
+    await expect(page.getByRole('button', {name: 'Browse'})).toBeVisible();
+    await expect(menuItem(page)).toHaveCount(0);
+
+    await page.evaluate(data => window.__PLAYWRIGHT_UTILS__.demoApi.setReversalIndexes(data, 'another device'), {en: small()});
+    await expect(menuItem(page)).toBeVisible();
+  });
+
   test('a link to it in a project without reversal entries explains itself', async ({page}) => {
     await page.goto('/testing/project-view/reversal');
     await expect(page.getByText('This project has no meaning index')).toBeVisible();
