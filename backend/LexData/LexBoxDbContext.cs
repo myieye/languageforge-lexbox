@@ -31,6 +31,9 @@ public class LexBoxDbContext(DbContextOptions<LexBoxDbContext> options, IEnumera
     public DbSet<User> Users => Set<User>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectUsers> ProjectUsers => Set<ProjectUsers>();
+    public DbSet<ProjectLink> ProjectLinks => Set<ProjectLink>();
+    public DbSet<ProjectLinkUse> ProjectLinkUses => Set<ProjectLinkUse>();
+    public DbSet<RemovedProjectMember> RemovedProjectMembers => Set<RemovedProjectMember>();
     public DbSet<DraftProject> DraftProjects => Set<DraftProject>();
     public DbSet<Organization> Orgs => Set<Organization>();
     public DbSet<OrgMember> OrgMembers => Set<OrgMember>();

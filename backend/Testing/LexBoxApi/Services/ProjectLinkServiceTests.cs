@@ -1,0 +1,514 @@
+using System.ComponentModel.DataAnnotations;
+using LexBoxApi.Auth;
+using LexBoxApi.Config;
+using LexBoxApi.Services.ProjectLinks;
+using LexCore.Entities;
+using LexCore.Exceptions;
+using LexData;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using SIL.Harmony.Core;
+using Testing.Fixtures;
+using static LexBoxApi.Services.ProjectLinks.ProjectLinkAnswer;
+
+namespace Testing.LexBoxApi.Services;
+
+[Collection(nameof(TestingServicesFixture))]
+[Trait("Category", "RequiresDb")]
+public class ProjectLinkServiceTests : IAsyncLifetime
+{
+    private static readonly ProjectLinkKeys Keys = new(Options.Create(JwtOptions.TestingOptions));
+
+    private readonly ServiceProvider _services;
+    private readonly LexBoxDbContext _db;
+    private readonly List<Guid> _userIds = [];
+    private readonly Guid _projectId = Guid.NewGuid();
+    private readonly Guid _orgId = Guid.NewGuid();
+    private Guid _manager;
+
+    public ProjectLinkServiceTests(TestingServicesFixture testing)
+    {
+        _services = testing.ConfigureServices();
+        _db = NewDbContext();
+    }
+
+    private LexBoxDbContext NewDbContext() => _services.GetRequiredService<IDbContextFactory<LexBoxDbContext>>().CreateDbContext();
+
+    // every request has its own database context
+    private async Task<T> Request<T>(Func<ProjectLinkService, Task<T>> action)
+    {
+        await using var db = NewDbContext();
+        return await action(ServiceWith(db));
+    }
+
+    private static ProjectLinkService ServiceWith(LexBoxDbContext db) => new(db, Keys, Options.Create(new ProjectLinksConfig { Enabled = true }));
+
+    private Task<ManagedProjectLink> CreateLink(CreateProjectLinkInput? input = null, Guid? by = null)
+        => Request(s => s.CreateLink(_projectId, by ?? _manager, input ?? new()));
+    private Task<ProjectLinkAnswer> Join(ManagedProjectLink link, Guid user) => Request(s => s.Join(link.Key, user));
+    private Task<ProjectLinkView> Open(ManagedProjectLink link, Guid? user) => Request(s => s.OpenLink(link.Key, user));
+    private Task<bool> Remove(Guid user) => Request(async s =>
+    {
+        await s.RemoveMember(_projectId, user);
+        return true;
+    });
+
+    private async Task<ProjectRole?> RoleOf(Guid user)
+        => (await _db.ProjectUsers.AsNoTracking().SingleOrDefaultAsync(pu => pu.ProjectId == _projectId && pu.UserId == user))?.Role;
+
+    public async Task InitializeAsync()
+    {
+        _manager = await AddUser();
+        _db.Add(new Project
+        {
+            Id = _projectId,
+            Code = $"links-{_projectId:N}",
+            Name = "A project with links",
+            IsConfidential = false,
+            LastCommit = null,
+            RetentionPolicy = RetentionPolicy.Dev,
+            Type = ProjectType.FLEx,
+            Organizations = [],
+            Users = [new() { UserId = _manager, Role = ProjectRole.Manager }],
+        });
+        _db.Add(NewCommit());
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _db.Set<ServerCommit>().Where(c => c.ProjectId == _projectId).ExecuteDeleteAsync();
+        await _db.Projects.IgnoreQueryFilters().Where(p => p.Id == _projectId).ExecuteDeleteAsync();
+        await _db.Orgs.Where(o => o.Id == _orgId).ExecuteDeleteAsync();
+        await _db.Users.Where(u => _userIds.Contains(u.Id)).ExecuteDeleteAsync();
+        await _db.DisposeAsync();
+        await _services.DisposeAsync();
+    }
+
+    private ServerCommit NewCommit() => new(Guid.NewGuid())
+    {
+        ClientId = Guid.NewGuid(),
+        HybridDateTime = new HybridDateTime(DateTimeOffset.UtcNow, 0),
+        ProjectId = _projectId,
+        ChangeEntities = []
+    };
+
+    private async Task<Guid> AddUser(Action<User>? change = null) => (await AddUsers(1, change)).Single();
+
+    private async Task<Guid[]> AddUsers(int count, Action<User>? change = null)
+    {
+        var users = Enumerable.Range(0, count).Select(_ =>
+        {
+            var id = Guid.NewGuid();
+            var user = new User
+            {
+                Id = id,
+                Name = $"Person {id:N}",
+                Email = $"{id:N}@example.test",
+                EmailVerified = true,
+                CanCreateProjects = false,
+                IsAdmin = false,
+                PasswordHash = "",
+                Salt = ""
+            };
+            change?.Invoke(user);
+            return user;
+        }).ToArray();
+        _db.AddRange(users.AsEnumerable());
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        _userIds.AddRange(users.Select(u => u.Id));
+        return [..users.Select(u => u.Id)];
+    }
+
+    private async Task SetExpired(ManagedProjectLink link)
+        => await _db.ProjectLinks.Where(l => l.Id == link.Id)
+            .ExecuteUpdateAsync(l => l.SetProperty(x => x.ExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
+
+    [Fact]
+    public async Task JoinsWithTheRoleOfTheLink()
+    {
+        var link = await CreateLink(new() { Role = ProjectRole.Observer });
+        var user = await AddUser();
+
+        (await Join(link, user)).Should().Be(Joined);
+
+        (await RoleOf(user)).Should().Be(ProjectRole.Observer);
+        (await Request(s => s.GetLink(_projectId, _manager)))!.Joined.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task OpeningALinkNeverJoins()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+
+        var view = await Open(link, user);
+
+        view.Answer.Should().Be(CanJoin);
+        view.ProjectName.Should().Be("A project with links");
+        view.Role.Should().Be(ProjectRole.EditorLite);
+        (await RoleOf(user)).Should().BeNull();
+        (await Request(s => s.GetLink(_projectId, _manager)))!.Joined.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AMemberIsToldSoAndNothingChanges()
+    {
+        var link = await CreateLink(new() { MaxPeople = 1 });
+        (await Join(link, await AddUser())).Should().Be(Joined);
+        await SetExpired(link);
+
+        (await Join(link, _manager)).Should().Be(AlreadyMember);
+
+        (await RoleOf(_manager)).Should().Be(ProjectRole.Manager);
+        (await Request(s => s.GetLink(_projectId, _manager)))!.Joined.Should().Be(1);
+        (await Open(link, _manager)).ProjectName.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task TurningALinkOffCanBeUndone()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+
+        (await Request(s => s.TurnLink(_projectId, _manager, false))).TurnedOff.Should().BeTrue();
+        (await Join(link, user)).Should().Be(TurnedOff);
+        (await Open(link, user)).Should().Be(new ProjectLinkView(TurnedOff), "the project isn't named");
+        (await Request(s => s.TurnLink(_projectId, _manager, true))).TurnedOff.Should().BeFalse();
+
+        (await Join(link, user)).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task ANewLinkEndsTheOldOneForGood()
+    {
+        var oldLink = await CreateLink();
+        var newLink = await CreateLink();
+        var user = await AddUser();
+
+        await Request(s => s.TurnLink(_projectId, _manager, true));
+
+        (await Join(oldLink, user)).Should().Be(LinkNotFound);
+        (await Join(newLink, user)).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task AnExpiredLinkDoesNotWork()
+    {
+        var link = await CreateLink();
+        await SetExpired(link);
+        (await Join(link, await AddUser())).Should().Be(Expired);
+    }
+
+    [Fact]
+    public async Task ALinkStopsWhenItsMakerIsNoManagerAnyMore()
+    {
+        var link = await CreateLink();
+        await _db.ProjectUsers.Where(pu => pu.UserId == _manager)
+            .ExecuteUpdateAsync(pu => pu.SetProperty(x => x.Role, ProjectRole.Editor));
+
+        (await Join(link, await AddUser())).Should().Be(MakerIsNoManager);
+        await FluentActions.Awaiting(() => CreateLink()).Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [Fact]
+    public async Task AnAdminOfAnOwningOrganizationCanMakeLinks()
+    {
+        var orgAdmin = await AddUser();
+        var orgMember = await AddUser();
+        _db.Add(new Organization { Id = _orgId, Name = $"Org {_orgId:N}", Members =
+        [
+            new() { UserId = orgAdmin, Role = OrgRole.Admin },
+            new() { UserId = orgMember, Role = OrgRole.User },
+        ], Projects = [] });
+        _db.Add(new OrgProjects { OrgId = _orgId, ProjectId = _projectId });
+        await _db.SaveChangesAsync();
+
+        await FluentActions.Awaiting(() => CreateLink(by: orgMember)).Should().ThrowAsync<UnauthorizedAccessException>();
+        var link = await CreateLink(by: orgAdmin);
+        (await Join(link, await AddUser())).Should().Be(Joined);
+
+        await _db.OrgProjects.Where(op => op.OrgId == _orgId).ExecuteDeleteAsync();
+        (await Join(link, await AddUser())).Should().Be(MakerIsNoManager);
+    }
+
+    [Fact]
+    public async Task ASiteAdminCanMakeLinks()
+    {
+        var link = await CreateLink(by: await AddUser(u => u.IsAdmin = true));
+        (await Join(link, await AddUser())).Should().Be(Joined);
+    }
+
+    [Theory]
+    [InlineData(ProjectRole.Editor)]
+    [InlineData(ProjectRole.EditorLite)]
+    public async Task OnlyManagersSeeAndChangeLinks(ProjectRole role)
+    {
+        await CreateLink();
+        var member = await AddUser();
+        await _db.Database.ExecuteSqlAsync($"""INSERT INTO "ProjectUsers" ("Id", "UserId", "ProjectId", "Role") VALUES ({Guid.NewGuid()}, {member}, {_projectId}, {(int)role})""");
+
+        await FluentActions.Awaiting(() => Request(s => s.GetLink(_projectId, member))).Should().ThrowAsync<UnauthorizedAccessException>();
+        await FluentActions.Awaiting(() => CreateLink(by: member)).Should().ThrowAsync<UnauthorizedAccessException>();
+        await FluentActions.Awaiting(() => Request(s => s.TurnLink(_projectId, member, false))).Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [Fact]
+    public async Task SomeoneAManagerRemovedOnlyComesBackThroughAManager()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        (await Join(link, user)).Should().Be(Joined);
+
+        await Remove(user);
+        (await RoleOf(user)).Should().BeNull();
+        (await Join(link, user)).Should().Be(RemovedByManager);
+
+        await Request(async s =>
+        {
+            await s.ForgetRemoval(_projectId, user);
+            return true;
+        });
+        (await Join(link, user)).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task RemovingSomeoneWhoIsNoMemberIsNotRemembered()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        await Remove(user);
+        (await Join(link, user)).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task AnEmailAddressHasToBeVerified()
+    {
+        var link = await CreateLink(new() { MaxPeople = 1 });
+        var user = await AddUser(u => u.EmailVerified = false);
+
+        (await Open(link, user)).Answer.Should().Be(EmailNotVerified);
+        (await Join(link, user)).Should().Be(EmailNotVerified);
+        // they don't take the only place
+        (await Join(link, await AddUser())).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task AnAccountMadeByAnAdminCanJoinWithoutAnEmailAddress()
+    {
+        var link = await CreateLink();
+        var user = await AddUser(u =>
+        {
+            u.Email = null;
+            u.EmailVerified = false;
+            u.Username = $"user_{u.Id:N}";
+            u.CreatedById = _manager;
+        });
+        (await Join(link, user)).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task ALinkCanBeFullButAPlaceIsKeptForSomeoneWhoLeft()
+    {
+        var link = await CreateLink(new() { MaxPeople = 1 });
+        var user = await AddUser();
+        (await Join(link, user)).Should().Be(Joined);
+        (await Join(link, await AddUser())).Should().Be(Full);
+
+        await _db.ProjectUsers.Where(pu => pu.UserId == user).ExecuteDeleteAsync();
+        (await Join(link, await AddUser())).Should().Be(Full);
+        (await Join(link, user)).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task PeopleWaitWhenAManagerApprovesEachOne()
+    {
+        var link = await CreateLink(new() { RequiresApproval = true });
+        var user = await AddUser();
+
+        (await Join(link, user)).Should().Be(Waiting);
+        (await Join(link, user)).Should().Be(Waiting);
+
+        (await RoleOf(user)).Should().BeNull();
+        (await Request(s => s.GetLink(_projectId, _manager)))!.Should().Match<ManagedProjectLink>(l => l.Waiting == 1 && l.Joined == 0);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(null, true)]
+    [InlineData(false, false)]
+    public async Task ConfidentialProjectsAreCarefulByDefault(bool? isConfidential, bool careful)
+    {
+        await _db.Projects.Where(p => p.Id == _projectId)
+            .ExecuteUpdateAsync(p => p.SetProperty(x => x.IsConfidential, isConfidential));
+
+        var link = await CreateLink();
+
+        link.RequiresApproval.Should().Be(careful);
+        var anonymous = await Open(link, null);
+        anonymous.Answer.Should().Be(LoginRequired);
+        (anonymous.ProjectName is null && anonymous.ProjectCode is null && anonymous.InvitedBy is null).Should().Be(careful);
+        (await Open(link, await AddUser())).ProjectName.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ADeletedProjectOrUnknownLinkIsNotFound()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        (await Request(s => s.Join(Keys.Create(Guid.NewGuid()), user))).Should().Be(LinkNotFound);
+        (await Request(s => s.Join(link.Id.ToString(), user))).Should().Be(LinkNotFound);
+
+        await _db.Projects.Where(p => p.Id == _projectId)
+            .ExecuteUpdateAsync(p => p.SetProperty(x => x.DeletedDate, DateTimeOffset.UtcNow));
+        (await Join(link, user)).Should().Be(LinkNotFound);
+        (await Open(link, user)).Answer.Should().Be(LinkNotFound);
+    }
+
+    [Fact]
+    public async Task ALockedAccountCannotJoin()
+    {
+        var link = await CreateLink();
+        (await Join(link, await AddUser(u => u.Locked = true))).Should().Be(LoginRequired);
+    }
+
+    [Fact]
+    public async Task ALinkThatWasOpenedCanBeJoinedWithoutItsKey()
+    {
+        var link = await CreateLink();
+        var user = await AddUser(u => u.EmailVerified = false);
+        var stranger = await AddUser();
+        await Open(link, user);
+        await Open(link, user);
+
+        // they verify their email address in another browser, which doesn't have the key
+        await _db.Users.Where(u => u.Id == user).ExecuteUpdateAsync(u => u.SetProperty(x => x.EmailVerified, true));
+
+        var opened = (await Request(s => s.GetOpenedLinks(user))).Should().ContainSingle().Subject;
+        opened.Should().Match<ProjectLinkView>(v => v.Answer == CanJoin && v.LinkId == link.Id && v.ProjectId == _projectId);
+        (await Request(s => s.JoinOpenedLink(link.Id, stranger))).Should().Be(LinkNotFound);
+        (await Request(s => s.JoinOpenedLink(link.Id, user))).Should().Be(Joined);
+        (await Request(s => s.GetOpenedLinks(user))).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(ProjectRole.Editor, 7, 25)]
+    [InlineData(ProjectRole.Manager, 7, 25)]
+    [InlineData(ProjectRole.Commenter, 7, 25)]
+    [InlineData(ProjectRole.EditorLite, 365, 25)]
+    [InlineData(ProjectRole.EditorLite, 7, 1000)]
+    public async Task RefusesOtherSettings(ProjectRole role, int days, int maxPeople)
+    {
+        await FluentActions.Awaiting(() => CreateLink(new() { Role = role, Days = days, MaxPeople = maxPeople }))
+            .Should().ThrowAsync<ValidationException>();
+    }
+
+    [Fact]
+    public async Task OnlyProjectsInFieldWorksLiteHaveLinks()
+    {
+        await _db.Set<ServerCommit>().Where(c => c.ProjectId == _projectId).ExecuteDeleteAsync();
+        await FluentActions.Awaiting(() => CreateLink()).Should().ThrowAsync<ValidationException>();
+    }
+
+    [Fact]
+    public async Task ChecksWhatIsInTheDatabaseNowAndNotWhatWasLoadedBefore()
+    {
+        var link = await CreateLink();
+        await using var db = NewDbContext();
+        await db.ProjectLinks.SingleAsync(l => l.Id == link.Id);
+        await db.ProjectUsers.SingleAsync(pu => pu.UserId == _manager);
+
+        await Request(s => s.TurnLink(_projectId, _manager, false));
+
+        (await ServiceWith(db).Join(link.Key, await AddUser())).Should().Be(TurnedOff);
+    }
+
+    [Fact]
+    public async Task ALinkFor25Admits25()
+    {
+        var link = await CreateLink(new() { MaxPeople = 25 });
+        var users = await AddUsers(60);
+
+        var answers = await Task.WhenAll(users.Select(u => Task.Run(() => Join(link, u))));
+
+        answers.CountBy(a => a).Should().BeEquivalentTo([KeyValuePair.Create(Joined, 25), KeyValuePair.Create(Full, 35)]);
+        (await _db.ProjectUsers.CountAsync(pu => pu.ProjectId == _projectId && pu.UserId != _manager)).Should().Be(25);
+    }
+
+    [Fact]
+    public async Task NobodyIsAMemberAfterAManagerRemovedThemWhileTheyPressedJoin()
+    {
+        var link = await CreateLink(new() { MaxPeople = 100 });
+        var users = await AddUsers(50);
+        (await Task.WhenAll(users.Select(u => Join(link, u)))).Should().AllBeEquivalentTo(Joined);
+
+        await Task.WhenAll(users.SelectMany(u => new[]
+        {
+            Task.Run(async () =>
+            {
+                for (var i = 0; i < 5; i++) await Join(link, u);
+            }),
+            Task.Run(() => Remove(u)),
+        }));
+
+        (await _db.ProjectUsers.CountAsync(pu => pu.ProjectId == _projectId && pu.UserId != _manager)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task NobodyJoinsAfterALinkWasTurnedOff()
+    {
+        var link = await CreateLink(new() { MaxPeople = 100 });
+        var users = await AddUsers(60);
+
+        var joining = users.Select(u => Task.Run(() => Join(link, u))).ToArray();
+        await Task.WhenAny(joining);
+        await Request(s => s.TurnLink(_projectId, _manager, false));
+        var joinedBefore = await _db.ProjectUsers.CountAsync(pu => pu.ProjectId == _projectId && pu.UserId != _manager);
+        var answers = await Task.WhenAll(joining);
+
+        answers.Should().OnlyContain(a => a == Joined || a == TurnedOff);
+        answers.Count(a => a == Joined).Should().Be(joinedBefore);
+        (await _db.ProjectUsers.CountAsync(pu => pu.ProjectId == _projectId && pu.UserId != _manager)).Should().Be(joinedBefore);
+    }
+
+    [Fact]
+    public async Task ANewMemberKeepsTheRoleAManagerGaveThemAtTheSameMoment()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        await using var manager = NewDbContext();
+        await using var transaction = await manager.Database.BeginTransactionAsync();
+        await manager.Database.ExecuteSqlAsync($"""INSERT INTO "ProjectUsers" ("Id", "UserId", "ProjectId", "Role") VALUES ({Guid.NewGuid()}, {user}, {_projectId}, {(int)ProjectRole.Editor})""");
+        var joining = Task.Run(() => Join(link, user));
+        (await Task.WhenAny(joining, Task.Delay(500))).Should().NotBe(joining);
+
+        await transaction.CommitAsync();
+
+        (await joining).Should().Be(AlreadyMember);
+        (await RoleOf(user)).Should().Be(ProjectRole.Editor);
+        (await Request(s => s.GetLink(_projectId, _manager)))!.Joined.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SavingAWordDoesNotWaitForSomeoneWhoIsJoining()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        // joining saves a row that points to the person, so this stops it while it holds the project's row
+        await using var other = NewDbContext();
+        await using var transaction = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Users" WHERE "Id" = {user} FOR UPDATE""");
+        var joining = Task.Run(() => Join(link, user));
+        (await Task.WhenAny(joining, Task.Delay(1000))).Should().NotBe(joining);
+
+        _db.Add(NewCommit());
+        await _db.SaveChangesAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        joining.IsCompleted.Should().BeFalse();
+        await transaction.CommitAsync();
+        (await joining).Should().Be(Joined);
+    }
+}
