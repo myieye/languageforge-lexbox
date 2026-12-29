@@ -173,6 +173,42 @@ public class SwapAndMergeTests : IAsyncLifetime
         (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sang");
     }
 
+    /// <summary>The forms are swapped back before the undo. In Lite the merge and its undo change nothing, because the swapped form had the chosen text already</summary>
+    [Fact]
+    public async Task TheMergeChoseTheTextOfTheSwappedForm_AndIsUndoneWhenTheyAreSwappedBack()
+    {
+        _typed = true;
+        var target = await _offline.Open(_entryId);
+        var result = target.Copy(); result.LexemeForm["en"] = "sang";
+        await _offline.Api.MergeEntries(await _offline.Open(_otherId), target, result);
+        await Settle();
+        _project.Text(_sing).Should().Be("sang");
+        _project.Swap(_entryId, _sing);
+        await Settle();
+        await _device.Sync();
+        await _device.Api.UndoMergeEntries(_otherId);
+        await Settle();
+
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_sang).Should().Be("sang");
+        (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sing");
+    }
+
+    [Fact]
+    public async Task AMergeThatChangedTheMorphType_IsUndone()
+    {
+        var target = await _device.Open(_entryId);
+        var result = target.Copy(); result.MorphType = MorphTypeKind.BoundStem;
+        await _device.Api.MergeEntries(await _device.Open(_otherId), target, result);
+        await Settle();
+        _sang.MorphTypeRA.Guid.Should().Be(MoMorphTypeTags.kguidMorphBoundStem);
+        await _device.Api.UndoMergeEntries(_otherId);
+        await Settle();
+
+        _sang.MorphTypeRA.Guid.Should().Be(MoMorphTypeTags.kguidMorphStem);
+        (await _project.InLite(_entryId))!.MorphType.Should().Be(MorphTypeKind.Stem);
+    }
+
     /// <summary>The merge is older than the swap here, and is undone by a device that has seen both</summary>
     [Theory]
     [InlineData("swum")]
