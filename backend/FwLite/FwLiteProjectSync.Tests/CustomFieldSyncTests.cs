@@ -590,11 +590,9 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await Crdt.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "aaa", Name = "new", Abbreviation = "new", Font = "Arial", Type = WritingSystemType.Analysis });
         await Sync();
         await ShouldHaveTexts([.. Nine("aaa: lite"), .. Enumerable.Repeat("en: text", 6)]);
-        // FieldWorks chooses the font of a new writing system itself, and FW Lite gets that with the next sync
+        // FieldWorks chooses the font of a new writing system itself, and FW Lite gets it in the same sync
         var fwDataFont = (await FwData.GetWritingSystems()).Analysis.Single(ws => ws.WsId == "aaa").Font;
-        (await Crdt.GetWritingSystems()).Analysis.Single(ws => ws.WsId == "aaa").Font.Should().Be("Arial").And.NotBe(fwDataFont);
-        (await Sync()).Should().Be((1, 0));
-        (await Crdt.GetWritingSystems()).Analysis.Single(ws => ws.WsId == "aaa").Font.Should().Be(fwDataFont);
+        (await Crdt.GetWritingSystems()).Analysis.Single(ws => ws.WsId == "aaa").Font.Should().Be(fwDataFont).And.NotBe("Arial");
         await SecondSyncShouldDoNothing();
     }
 
