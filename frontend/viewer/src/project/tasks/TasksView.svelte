@@ -11,6 +11,8 @@
   import {useTasksStats} from './tasks-stats.svelte';
   import TaskView from './TaskView.svelte';
   import TaskList from './TaskList.svelte';
+  import CollectView from './collect/CollectView.svelte';
+  import {COLLECT_WORDS_ID} from './collect/collect-task';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
   import {SidebarTrigger} from '$lib/components/ui/sidebar';
@@ -20,6 +22,8 @@
 
   // The open task lives in the URL so Back and reload work.
   const openTask = new QueryParamState({key: 'taskId', allowBack: true, replaceOnDefaultValue: true});
+  // Here, so that the arrow in the header leads from a topic to the list of topics first.
+  const openDomain = new QueryParamState({key: 'domain', allowBack: true, replaceOnDefaultValue: true});
   const tasksService = useTasksService();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -53,6 +57,10 @@
     openTask.current = taskId;
   }
   function closeTask() {
+    if (openTask.current === COLLECT_WORDS_ID && openDomain.current) {
+      openDomain.current = '';
+      return;
+    }
     openTask.current = '';
   }
   let lastTask = $state<{id: string, origin: 'recent' | 'list'}>();
@@ -91,7 +99,7 @@
          a poor proxy) and drops the least-important parts as it narrows, in order: full name + dash, then the
          count. Field name and writing-system abbreviation always stay; the field name ellipsis-truncates last. -->
     <div class="@container flex min-w-0 flex-1 items-baseline gap-x-2">
-      <h1 class="min-w-0 truncate text-xl font-semibold">{selectedTask ? pt($tvt(taskLabel(selectedTask)), viewService.currentView) : $t`Tasks`}</h1>
+      <h1 class="min-w-0 truncate text-xl font-semibold">{selectedTask ? pt($tvt(taskLabel(selectedTask)), viewService.currentView) : openTask.current === COLLECT_WORDS_ID ? $t`Collect words` : $t`Tasks`}</h1>
       {#if selectedWs}
         <span class="flex shrink-0 items-baseline gap-x-2 text-xl font-normal">
           <!-- Dash and full name only when the header is wide enough; otherwise the abbreviation is the label. -->
@@ -113,7 +121,9 @@
     </div>
   </div>
   <ViewErrorBoundary class="flex-1 min-h-0 overflow-auto" title={$t`Task view failed`}>
-    {#if openTask.current}
+    {#if openTask.current === COLLECT_WORDS_ID}
+      <CollectView domainParam={openDomain} />
+    {:else if openTask.current}
       <TaskView taskId={openTask.current} onClose={closeTask}/>
     {:else}
       <TaskList onSelect={selectTask} {lastTask} />
