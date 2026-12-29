@@ -13,5 +13,6 @@ export interface IActivityChangeInfo
 	sense?: IActivitySenseName;
 	objectName?: string;
 	target?: IActivityTarget;
+	hadNoEffect?: boolean;
 }
 /* eslint-enable */

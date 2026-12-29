@@ -27,6 +27,7 @@
   // there the subject is the *parent* entry, so we want it as a leading chip — "gwa₁ · Added sense apple".
   const selfNaming = $derived(
     (fact.kind === 'create' && fact.entity === 'entry')
+    || (fact.kind === 'merge' && fact.entity === 'entry')
     || fact.kind === 'createObject' || fact.kind === 'editObject'
     || fact.kind === 'editObjectField' || fact.kind === 'deleteObject' || fact.kind === 'delete',
   );
@@ -206,7 +207,17 @@
   {#if fact.entity === 'entry' && entry}{$t`Deleted ${entityNoun('entry')}`}{@render entryToken(entry, true)}
   {:else if fact.entity === 'sense' && (entry || target)}{$t`Deleted ${entityNoun('sense')}`}{@render qualifiedToken(target && {label: target.text})}
   {:else if fact.entity === 'example' && (entry || sense?.label || sense?.number)}{$t`Deleted ${entityNoun('example')} from`}{@render qualifiedToken(sense)}
-  {:else}{$t`Deleted ${entityNoun(fact.entity)}`}{/if}
+  {:else}{$t`Deleted ${entityNoun(fact.entity)}`}{/if}{#if fact.withMerged}<span class="ms-1 text-foreground/60">{$t`(with what was merged into it)`}</span>{/if}
+{:else if fact.kind === 'merge'}
+  {#if fact.entity === 'entry'}
+    {#snippet source()}{#if entry}<span class="font-semibold text-foreground">{@render entryName(entry)}</span>{:else}{@render noHeadword()}{/if}{/snippet}
+    {#snippet into()}{#if target}<span class="font-semibold text-foreground">{target.text}<HomographNumber homographNumber={target.homographNumber} /></span>{:else}{@render noHeadword()}{/if}{/snippet}
+    {#if fact.undo}<T msg="Undid the merge of # into #" cmt="Both # are words of the dictionary: the first one was part of the second, and is a word of its own again">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
+    {:else}<T msg="Merged # into #" cmt="Both # are words of the dictionary: the first one is now part of the second">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>{/if}
+  {:else}
+    {#if fact.undo}{$t`Undid the merge into`}{:else}{$t`Merged into`}{/if}{#if target}{@render labelChip(target.text)}{:else}&nbsp;–{/if}
+  {/if}
+  {#if info?.hadNoEffect}<span class="ms-1 text-foreground/60">{$t`(had no effect)`}</span>{/if}
 {:else if fact.kind === 'reorder'}
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}

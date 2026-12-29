@@ -87,3 +87,13 @@ typed wasn't saved yet, the page says that too, so that you can copy it.
 
 In a FieldWorks project that you open directly on your computer, FieldWorks Lite only remembers this
 until the project is closed.
+
+## I merged two words, and now both are there again
+
+Somebody on your team changed the same words before your merge reached them, and they saw both words. Then
+both stay, so that nothing gets lost:
+
+- **They merged or deleted one of the two words themselves.** Your merge does nothing then. In **Activity** it says
+  **had no effect**. Look at the words again and merge them once more if they are still the same word.
+- **They deleted the word that stayed.** The other word comes back, because they never saw it as a part of the
+  deleted one. **Activity** shows it under the deletion.

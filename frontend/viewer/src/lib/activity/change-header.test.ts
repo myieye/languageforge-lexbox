@@ -48,6 +48,10 @@ describe('changeBadge', () => {
     expect(changeBadge('variant', {before: x, reorder: false})).toBe('removed');
   });
 
+  it('calls something that was deleted before restored', () => {
+    expect(changeBadge('entry', {after: x, reorder: false, wasDeleted: true})).toBe('restored');
+  });
+
   it('marks a reorder as moved', () => {
     expect(changeBadge('sense', {before: x, after: x, reorder: true})).toBe('moved');
   });

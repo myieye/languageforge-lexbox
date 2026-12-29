@@ -85,6 +85,10 @@ msgstr "(edited)"
 msgid "(empty)"
 msgstr "(empty)"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(had no effect)"
+msgstr "(had no effect)"
+
 #. Activity-log line: placeholder shown in place of a newly created entry's name when it has no headword text yet.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/plugins/studio/StudioPreview.svelte
@@ -94,6 +98,10 @@ msgstr "(no headword)"
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(unknown)"
 msgstr "(unknown)"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(with what was merged into it)"
+msgstr "(with what was merged into it)"
 
 #. Generic placeholder for dynamic content
 #: src/home/HomeView.svelte
@@ -3357,6 +3365,15 @@ msgstr "Merged"
 msgid "Merged {0} into {1}"
 msgstr "Merged {0} into {1}"
 
+#. Both # are words of the dictionary: the first one is now part of the second
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merged # into #"
+msgstr "Merged # into #"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merged into"
+msgstr "Merged into"
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
 msgstr "Microphone"
@@ -4776,6 +4793,10 @@ msgstr "Restart"
 msgid "Restore"
 msgstr "Restore"
 
+#: src/lib/activity/ActivityChangeHeader.svelte
+msgid "Restored"
+msgstr "Restored"
+
 #. Name of the list of found words, for screen readers
 #: src/lib/merge/MergePicker.svelte
 msgid "Results"
@@ -5714,6 +5735,10 @@ msgstr "These entries look alike, but they can still be different words. Merge t
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "These two weren't merged, because somebody else had merged, linked or deleted one of them in the meantime. If both are still there, you can merge them again."
+msgstr "These two weren't merged, because somebody else had merged, linked or deleted one of them in the meantime. If both are still there, you can merge them again."
+
 #. List of possible duplicates (words that look alike): introduction
 #: src/lib/merge/DuplicatesView.svelte
 msgid "These words look alike, but they can still be different words. Merge two only if they are the same word."
@@ -5766,6 +5791,10 @@ msgstr "This doesn't look like a complete plugin. It should be one HTML file tha
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 msgid "This entry already has a sense with the gloss \"{0}\"."
 msgstr "This entry already has a sense with the gloss \"{0}\"."
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This entry had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this entry is back."
+msgstr "This entry had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this entry is back."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "This word may already exist"
@@ -5820,6 +5849,10 @@ msgstr "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
 msgstr "This lets others see which changes you made."
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This merge wasn't undone, because somebody else had merged or deleted one of the two in the meantime."
+msgstr "This merge wasn't undone, because somebody else had merged or deleted one of the two in the meantime."
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "This picture is too large to upload. Try reducing the resolution and uploading again."
@@ -5902,6 +5935,10 @@ msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies 
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 msgid "This word already has a meaning with the gloss \"{0}\"."
 msgstr "This word already has a meaning with the gloss \"{0}\"."
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This word had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this word is back."
+msgstr "This word had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this word is back."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
@@ -6106,6 +6143,15 @@ msgstr "Unable to open in FieldWorks"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Undid the merge into"
+msgstr "Undid the merge into"
+
+#. Both # are words of the dictionary: the first one was part of the second, and is a word of its own again
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Undid the merge of # into #"
+msgstr "Undid the merge of # into #"
 
 #. Button in the message "Merged {0} into {1}"
 #: src/lib/entry-editor/added-meanings.svelte.ts

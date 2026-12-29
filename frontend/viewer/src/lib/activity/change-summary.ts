@@ -34,7 +34,10 @@ export type BulkNoun =
  */
 export type ChangeFact =
   | {kind: 'create'; entity: SummaryEntity; label?: string; audioOnly?: boolean}
-  | {kind: 'delete'; entity: SummaryEntity}
+  // `withMerged`: with what was merged into it before
+  | {kind: 'delete'; entity: SummaryEntity; withMerged?: boolean}
+  // Subject is the one that went (or came back, for `undo`), target the one it was merged into
+  | {kind: 'merge'; entity: SummaryEntity; undo?: boolean}
   // `audio` marks a media value (a recording): the value/ws are dropped and the summary shows an audio marker.
   | {kind: 'setField'; entity: SummaryEntity; fieldId: FieldId; ws?: string; value: string; audio?: boolean}
   // The system-assigned homograph number (a jsonPatch on a non-view field) — surfaced specifically, not as a generic patch.
@@ -178,7 +181,7 @@ function normalizeFieldId(entity: SummaryEntity, pathSegment: string): FieldId |
 const PAST_TENSE_VERB: Record<string, string> = {
   create: 'Created', add: 'Added', set: 'Set', update: 'Updated', edit: 'Edited', delete: 'Deleted',
   remove: 'Removed', replace: 'Replaced', move: 'Moved', reorder: 'Reordered', clear: 'Cleared',
-  upload: 'Uploaded', uploaded: 'Uploaded', merge: 'Merged',
+  upload: 'Uploaded', uploaded: 'Uploaded',
 };
 
 /** Turns a change `$type` into a readable past-tense phrase (e.g. `create:remote-resource` → "Created remote resource"). */
@@ -363,7 +366,14 @@ export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
   if (type === 'delete:RemoteResource') return [{kind: 'mediaResource', action: 'delete', resourceId: resourceIdOf(change), audio: true}];
   if (type.startsWith('jsonPatch:')) return jsonPatchFacts(type.slice('jsonPatch:'.length), change);
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
-  if (type.startsWith('DeleteWithMerged:')) return deleteFacts(type.slice('DeleteWithMerged:'.length));
+  if (type.startsWith('DeleteWithMerged:')) {
+    return deleteFacts(type.slice('DeleteWithMerged:'.length)).map(fact => fact.kind === 'delete' ? {...fact, withMerged: true} : fact);
+  }
+  if (type.startsWith('Merge:') || type.startsWith('UndoMerge:')) {
+    const [verb, suffix] = type.split(':');
+    const entity = mainEntity(suffix);
+    if (entity) return [{kind: 'merge', entity, ...(verb === 'UndoMerge' ? {undo: true} : {})}];
+  }
   if (type.startsWith('SetOrderChange:')) {
     const collection = ORDER_COLLECTION[type.slice('SetOrderChange:'.length)];
     return collection ? [{kind: 'reorder', collection}] : [{kind: 'generic', text: humanizeType(type)}];
@@ -422,7 +432,7 @@ export interface EntryGroup {
   /** The header's entry. Undefined when the facts have no owning entry or it has no headword. */
   entry?: IActivityEntryName;
   /**
-   * The owning entry's own create/delete fact, promoted out of `facts`: it's the group's main event, and its
+   * The owning entry's own create/delete/merge fact, promoted out of `facts`: it's the group's main event, and its
    * sentence already names the entry, so rendering it as the header line avoids repeating the headword.
    */
   lead?: ChangeFactWithInfo;
@@ -430,13 +440,13 @@ export interface EntryGroup {
 }
 
 function isOwningEntryLifecycle(entry: ChangeFactWithInfo): boolean {
-  return (entry.fact.kind === 'create' || entry.fact.kind === 'delete') && entry.fact.entity === 'entry';
+  return (entry.fact.kind === 'create' || entry.fact.kind === 'delete' || entry.fact.kind === 'merge') && entry.fact.entity === 'entry';
 }
 
 /**
  * Group a commit's facts by the entry tree they touch (`info.entry`), across the whole commit — a fact
  * rejoins its entry's group even when another entry's change interleaves. Group order is first occurrence;
- * fact order within a group is unchanged. The owning entry's own create/delete becomes the group's `lead`.
+ * fact order within a group is unchanged. The owning entry's own create/delete/merge becomes the group's `lead`.
  * Facts with no owning entry (vocab objects, media, generic) never group — their sentences are self-naming
  * — so each stands alone in its own headerless group.
  */
@@ -486,6 +496,7 @@ export function factCategory(fact: ChangeFact): FactCategory {
     case 'moveExample':
     case 'setDefaultTranslation':
     case 'setMainPublication':
+    case 'merge':
       return 'changed';
     case 'reorder':
       return 'reordered';

@@ -90,6 +90,10 @@ msgstr "(đã chỉnh sửa)"
 msgid "(empty)"
 msgstr ""
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(had no effect)"
+msgstr ""
+
 #. Activity-log line: placeholder shown in place of a newly created entry's name when it has no headword text yet.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/plugins/studio/StudioPreview.svelte
@@ -99,6 +103,10 @@ msgstr ""
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(unknown)"
 msgstr "(không rõ)"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(with what was merged into it)"
+msgstr ""
 
 #. Generic placeholder for dynamic content
 #: src/home/HomeView.svelte
@@ -3362,6 +3370,15 @@ msgstr ""
 msgid "Merged {0} into {1}"
 msgstr ""
 
+#. Both # are words of the dictionary: the first one is now part of the second
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merged # into #"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Merged into"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
 msgstr ""
@@ -4781,6 +4798,10 @@ msgstr "Khởi động lại"
 msgid "Restore"
 msgstr "Khôi phục"
 
+#: src/lib/activity/ActivityChangeHeader.svelte
+msgid "Restored"
+msgstr ""
+
 #. Name of the list of found words, for screen readers
 #: src/lib/merge/MergePicker.svelte
 msgid "Results"
@@ -5719,6 +5740,10 @@ msgstr ""
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr ""
 
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "These two weren't merged, because somebody else had merged, linked or deleted one of them in the meantime. If both are still there, you can merge them again."
+msgstr ""
+
 #. List of possible duplicates (words that look alike): introduction
 #: src/lib/merge/DuplicatesView.svelte
 msgid "These words look alike, but they can still be different words. Merge two only if they are the same word."
@@ -5770,6 +5795,10 @@ msgstr ""
 #. Hint, not an error: the user can still add the sense. {0} = the typed gloss
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 msgid "This entry already has a sense with the gloss \"{0}\"."
+msgstr ""
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This entry had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this entry is back."
 msgstr ""
 
 #. Relevant view: Classic
@@ -5824,6 +5853,10 @@ msgstr ""
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
+msgstr ""
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This merge wasn't undone, because somebody else had merged or deleted one of the two in the meantime."
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
@@ -5906,6 +5939,10 @@ msgstr "Điều này sẽ đồng bộ các bản sao FieldWorks Lite và FieldW
 #. Hint, not an error: the user can still add the meaning. {0} = the typed gloss
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 msgid "This word already has a meaning with the gloss \"{0}\"."
+msgstr ""
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This word had been merged into the deleted one. Whoever deleted that one hadn't received the merge yet, so this word is back."
 msgstr ""
 
 #. Relevant view: Lite
@@ -6111,6 +6148,15 @@ msgstr "Không thể mở trong FieldWorks"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to upload the picture"
 msgstr "Không thể tải ảnh lên"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Undid the merge into"
+msgstr ""
+
+#. Both # are words of the dictionary: the first one was part of the second, and is a word of its own again
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Undid the merge of # into #"
+msgstr ""
 
 #. Button in the message "Merged {0} into {1}"
 #: src/lib/entry-editor/added-meanings.svelte.ts

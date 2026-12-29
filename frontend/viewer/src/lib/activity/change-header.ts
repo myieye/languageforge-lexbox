@@ -55,17 +55,22 @@ export function isReorder(change: IChangeEntity | undefined): boolean {
   return changeTypeKey(change)?.startsWith('SetOrderChange:') ?? false;
 }
 
+/** With `DeleteWithMerged:`, which also takes along what was merged into it. */
+export function isDelete(change: IChangeEntity | undefined): boolean {
+  return /^(delete|DeleteWithMerged):/.test(changeTypeKey(change) ?? '');
+}
+
 /** 'merged': gone, but into another one */
-export type ChangeBadge = 'added' | 'deleted' | 'merged' | 'removed' | 'moved';
+export type ChangeBadge = 'added' | 'restored' | 'deleted' | 'merged' | 'removed' | 'moved';
 
 /**
  * What a change did to its entity, when that's more than an edit. No before means the change created the entity,
  * no after means it deleted it. Deleting a link removes it.
  */
-export function changeBadge(kind: ChangeKind, {before, after, reorder}: {before?: object; after?: object; reorder: boolean}): ChangeBadge | undefined {
+export function changeBadge(kind: ChangeKind, {before, after, reorder, wasDeleted = false}: {before?: object; after?: object; reorder: boolean; wasDeleted?: boolean}): ChangeBadge | undefined {
   if (kind === 'unknown') return undefined;
   if (reorder) return 'moved';
-  if (!before && after) return 'added';
+  if (!before && after) return wasDeleted ? 'restored' : 'added';
   if (before && !after) return isLink(kind) ? 'removed' : 'deleted';
   return undefined;
 }

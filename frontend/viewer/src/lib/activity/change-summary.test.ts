@@ -147,6 +147,19 @@ describe('describeChange', () => {
       .toEqual([{kind: 'addItem', entity: 'entry', fieldId: 'complexFormTypes', label: 'Compound'}]);
   });
 
+  it('names merges, their undos, and deletes that take merged ones along', () => {
+    const facts = ['Merge:Entry', 'Merge:Sense', 'UndoMerge:Entry', 'UndoMerge:Sense', 'DeleteWithMerged:Entry', 'DeleteWithMerged:Sense']
+      .map(($type) => describeChange(changeEntity({$type, IntoId: 'target'})));
+    expect(facts).toEqual([
+      [{kind: 'merge', entity: 'entry'}],
+      [{kind: 'merge', entity: 'sense'}],
+      [{kind: 'merge', entity: 'entry', undo: true}],
+      [{kind: 'merge', entity: 'sense', undo: true}],
+      [{kind: 'delete', entity: 'entry', withMerged: true}],
+      [{kind: 'delete', entity: 'sense', withMerged: true}],
+    ]);
+  });
+
   it('describes what happened to a variant link', () => {
     const facts = ['AddVariantChange', 'delete:Variant', 'jsonPatch:Variant', 'AddVariantTypeChange', 'RemoveVariantTypeChange']
       .map(type => describeChange(changeEntity({'$type': type, EntityId: 'v'})));
@@ -283,10 +296,6 @@ describe('describeChange', () => {
   const INTENTIONALLY_GENERIC = new Set<string>([
     'create:pendingUpload',
     'set:remote-resource-metadata',
-    'Merge:Entry',
-    'Merge:Sense',
-    'UndoMerge:Entry',
-    'UndoMerge:Sense',
   ]);
 
   it('handles every backend change type (generated list) or allows it as intentionally generic', () => {

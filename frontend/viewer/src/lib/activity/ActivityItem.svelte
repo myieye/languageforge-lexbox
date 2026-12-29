@@ -40,6 +40,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import UndoMergeButton from '$lib/merge/UndoMergeButton.svelte';
   import {isMerge} from '$lib/merge/merge-change';
+  import ChangeOutcome from './ChangeOutcome.svelte';
   import {sinceThen} from './since-then';
 
   const viewService = useViewService();
@@ -188,6 +189,7 @@
                     <div class="pt-1 pb-4 px-2">
                       <Tabs.Content value="preview">
                         <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} merged={isMerge(change)} />
+                        <ChangeOutcome {context} {change} {hideEntryActions} />
                       </Tabs.Content>
                       {#if sinceOpen}
                         <Tabs.Content value="since">

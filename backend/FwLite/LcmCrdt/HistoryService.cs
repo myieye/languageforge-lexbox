@@ -46,13 +46,15 @@ public static class ActivityFilterKeys
 /// <paramref name="Entry"/> is the entry the change ultimately belongs to (the entry itself, or the owner of a sense/example), for grouping a commit's changes;
 /// <paramref name="Sense"/> is set only when the subject is a sense or an example (its parent sense);
 /// <paramref name="ObjectName"/> names a subject that isn't an entry (part of speech, semantic domain, publication, etc.);
-/// <paramref name="Target"/> is a referenced item named only by id (e.g. the assigned part of speech).
+/// <paramref name="Target"/> is a referenced item named only by id (e.g. the assigned part of speech), or what this was merged into;
+/// <paramref name="HadNoEffect"/> is true for a merge or its undo that left everything as it was, because of what somebody else did meanwhile.
 /// </summary>
 public record ActivityChangeInfo(
     ActivityEntryName? Entry,
     ActivitySenseName? Sense = null,
     string? ObjectName = null,
-    ActivityTarget? Target = null);
+    ActivityTarget? Target = null,
+    bool? HadNoEffect = null);
 
 /// <param name="Headword">Without the homograph subscript. Null when unresolvable (then <paramref name="HomographNumber"/> is 0).</param>
 public record ActivityEntryName(Guid Id, string? Headword, int HomographNumber);
@@ -95,6 +97,10 @@ public record ChangeContext(
         : this(change.CommitId, change.Index, HistoryService.ChangeNameHelper(change.Change), snapshot, previousSnapshot, affectedEntries, currentSnapshot)
     {
     }
+    /// <summary>What else the change did, each like a change of its own: see <see cref="MergeOutcomes.GetOthers"/>. Null if nothing</summary>
+    public ChangeContext[]? Others { get; init; }
+    /// <inheritdoc cref="ActivityChangeInfo"/>
+    public bool? HadNoEffect { get; init; }
     public string EntityType => (Snapshot ?? PreviousSnapshot)?.GetType().Name ?? "Unknown";
 }
 
@@ -186,7 +192,11 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         var activities = await queryable.ToLinqToDB().ToArrayAsyncLinqToDB();
         var writingSystems = await miniLcmApi.GetWritingSystems();
-        return await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems);
+        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems);
+        return await Task.WhenAll(resolved.Select(async activity => activity with { Changes = await Task.WhenAll(activity.Changes.Select(WithOutcome)) }));
+
+        async Task<ActivityChange> WithOutcome(ActivityChange change) =>
+            await MergeOutcomes.HadNoEffect(dataModel, change.Entity) ? change with { Info = change.Info with { HadNoEffect = true } } : change;
     }
 
     private static IQueryable<Commit> ApplyActivityFilters(IQueryable<Commit> commits, ActivityQuery query)
@@ -323,6 +333,32 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         }
     }
 
+    /// <summary>
+    /// The entries that somebody merged with these, or with those, either way round. Also when that did nothing or was undone
+    /// </summary>
+    public async Task<HashSet<Guid>> GetEntriesMergedWith(IEnumerable<Guid> entryIds)
+    {
+        await using ICrdtDbContext dbContext = await dbContextFactory.CreateDbContextAsync();
+        var merges = (await dbContext.Set<ChangeEntity<IChange>>()
+                .Where(c => Sql.Expr<string>("json_extract({0}, '$.\"$type\"')", c.Change) == MergeChange<Entry>.TypeName)
+                .Select(c => c.Change)
+                .ToArrayAsyncLinqToDB())
+            .OfType<MergeChange<Entry>>()
+            .SelectMany(m => new[] { (From: m.EntityId, To: m.IntoId), (From: m.IntoId, To: m.EntityId) })
+            .ToLookup(m => m.From, m => m.To);
+        var ids = entryIds.ToHashSet();
+        var found = new HashSet<Guid>();
+        for (var next = new Stack<Guid>(ids); next.TryPop(out var id);)
+        {
+            foreach (var other in merges[id])
+            {
+                if (found.Add(other)) next.Push(other);
+            }
+        }
+        found.ExceptWith(ids);
+        return found;
+    }
+
     public async Task<ChangeContext> LoadChangeContext(Guid commitId, int changeIndex)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
@@ -357,7 +393,16 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         await Task.WhenAll(snapshotTask, previousSnapshotTask, currentSnapshotTask, affectedEntriesTask);
 
-        return new ChangeContext(change, await snapshotTask, await previousSnapshotTask, await affectedEntriesTask, await currentSnapshotTask);
+        var context = new ChangeContext(change, await snapshotTask, await previousSnapshotTask, await affectedEntriesTask, await currentSnapshotTask);
+        if (await MergeOutcomes.HadNoEffect(dataModel, change)) return context with { HadNoEffect = true };
+        var others = new List<ChangeContext>();
+        foreach (var id in await MergeOutcomes.GetOthers(dataModel, change))
+        {
+            var after = await ResolveSnapshot(async () => await dataModel.GetAtCommit<object>(commitId, id));
+            var entries = await OwningEntryId(after?.GetType(), id) is { } entryId ? new[] { await GetCurrentOrLatestEntry(entryId) } : [];
+            others.Add(new ChangeContext(change, after, await ResolveSnapshot(async () => await dataModel.GetBeforeCommit<object>(commitId, id)), entries));
+        }
+        return others.Count == 0 ? context : context with { Others = [.. others] };
     }
 
     // Some entity types like RemoteResource don't implement IObjectWithId, so cast safely.

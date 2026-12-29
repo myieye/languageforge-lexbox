@@ -69,4 +69,35 @@ public class MergedEntryNotificationTests : IAsyncLifetime
         published.DeletedEntryIds.Should().BeEmpty();
         published.ChangedEntryIds.Should().Contain([_source.Id, _target.Id]);
     }
+
+    /// <summary>Somebody else merged another entry into the one that went here. Nothing of the entry that stayed here arrives, but it loses what it got</summary>
+    [Fact]
+    public async Task AMergeThatTurnsOneOfThisDeviceIntoNothing_ChangesTheEntryThatStayedToo()
+    {
+        var third = await _other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _local.DataModel.SyncWith(OverOther());
+        await _other.Api.MergeEntries(third, _source, _source);
+        await _local.Api.MergeEntries(_source, _target, _target);
+        (await _local.Api.GetEntry(_target.Id))!.Senses.Should().ContainSingle();
+
+        var published = await PublishedBySync();
+
+        (await _local.Api.GetEntry(_target.Id))!.Senses.Should().BeEmpty();
+        published.DeletedEntryIds.Should().Equal(third.Id);
+        published.ChangedEntryIds.Should().Contain([_source.Id, _target.Id]);
+    }
+
+    /// <summary>The same when somebody deleted the entry that stayed here before it was merged</summary>
+    [Fact]
+    public async Task ADeleteFromBeforeAMergeOfThisDevice_BringsBackTheEntryThatWent()
+    {
+        await _other.Api.DeleteEntry(_target.Id);
+        await _local.Api.MergeEntries(_source, _target, _target);
+
+        var published = await PublishedBySync();
+
+        (await _local.Api.GetEntry(_source.Id))!.Senses.Should().ContainSingle();
+        published.DeletedEntryIds.Should().Equal(_target.Id);
+        published.ChangedEntryIds.Should().Contain(_source.Id).And.NotContain(_target.Id);
+    }
 }

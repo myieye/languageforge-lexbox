@@ -63,7 +63,7 @@
   const reorder = $derived(isReorder(change));
   const showNote = $derived(!since && !reorder);
   // Later changes describes the entity as it stands now, not what this change did to it
-  const ownBadge = $derived(anySnapshot && changeBadge(kind, {before, after, reorder}));
+  const ownBadge = $derived(anySnapshot && changeBadge(kind, {before, after, reorder, wasDeleted: !!context.previousSnapshot?.deletedAt}));
   const badge = $derived(since
     ? (since.status === 'deleted' ? 'deleted' : undefined)
     : ownBadge === 'deleted' && merged ? 'merged' : ownBadge);

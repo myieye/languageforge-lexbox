@@ -1,0 +1,71 @@
+using LcmCrdt.Changes.Merging;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+
+namespace LcmCrdt;
+
+/// <summary>
+/// What became of merges, their undos and deletes, for Activity and the history. That isn't in the change: when somebody else
+/// changed the same objects meanwhile, a merge can do nothing, and a delete can bring back what was merged into the deleted object.
+/// </summary>
+internal static class MergeOutcomes
+{
+    /// <summary>Whether this is a merge or undo that left everything as it was, although its author saw it work</summary>
+    public static async Task<bool> HadNoEffect(DataModel dataModel, ChangeEntity<IChange> change) => change.Change switch
+    {
+        MergeChange<Entry> merge => await WasNotMerged<Entry>(dataModel, change, merge.IntoId),
+        MergeChange<Sense> merge => await WasNotMerged<Sense>(dataModel, change, merge.IntoId),
+        UndoMergeChange<Entry> => await IsStillGone<Entry>(dataModel, change),
+        UndoMergeChange<Sense> => await IsStillGone<Sense>(dataModel, change),
+        _ => false
+    };
+
+    private static async Task<bool> WasNotMerged<T>(DataModel dataModel, ChangeEntity<IChange> change, Guid intoId) where T : class, IMergeable
+    {
+        // Nearly always, and it doesn't replay anything
+        if (await dataModel.GetLatest<T>(change.EntityId) is not { } latest || latest.Merged?.CommitId == change.CommitId) return false;
+        await using var model = await dataModel.OpenAtCommit(change.CommitId);
+        // The same when somebody else merged the two before, either way round
+        return await WentTo(change.EntityId) != await WentTo(intoId);
+
+        async Task<Guid> WentTo(Guid id)
+        {
+            while (await model.Get<T>(id) is { Merged: { } merged }) id = merged.IntoId;
+            return id;
+        }
+    }
+
+    private static async Task<bool> IsStillGone<T>(DataModel dataModel, ChangeEntity<IChange> change) where T : class, IMergeable
+    {
+        if (await dataModel.GetLatest<T>(change.EntityId) is not { DeletedAt: not null }) return false;
+        await using var model = await dataModel.OpenAtCommit(change.CommitId);
+        return await model.Get<T>(change.EntityId) is { DeletedAt: not null };
+    }
+
+    /// <summary>
+    /// What else the change did that a person should see with it: the object that stays of a merge, which got the chosen texts,
+    /// those that other senses became part of, and the entries that a delete brought back.
+    /// </summary>
+    public static async Task<Guid[]> GetOthers(DataModel dataModel, ChangeEntity<IChange> change) => change.Change switch
+    {
+        MergeChange<Entry> merge => [merge.IntoId, .. merge.CombinedSenses?.Select(c => c.IntoId).Distinct() ?? []],
+        MergeChange<Sense> merge => [merge.IntoId],
+        UndoMergeChange<Entry> { IntoId: { } intoId } => [intoId],
+        UndoMergeChange<Sense> { IntoId: { } intoId } => [intoId],
+        DeleteChange<Entry> => await BroughtBack(dataModel, change),
+        _ => []
+    };
+
+    private static async Task<Guid[]> BroughtBack(DataModel dataModel, ChangeEntity<IChange> change)
+    {
+        if (await dataModel.GetBeforeCommit<Entry>(change.CommitId, change.EntityId) is not { DeletedAt: null, MergedHere: { } merged }) return [];
+        await using var model = await dataModel.OpenAtCommit(change.CommitId);
+        List<Guid> back = [];
+        foreach (var id in merged)
+        {
+            if (await model.Get<Entry>(id) is { DeletedAt: null }) back.Add(id);
+        }
+        return [.. back];
+    }
+}
