@@ -94,6 +94,12 @@ export function senseText(sense: IActivitySenseName | undefined): string | undef
   return sense && formatSenseLabel(sense.number, sense.label);
 }
 
+/** A link to a sense that moved into the linking entry has the same entry at both ends */
+export function oncePerEntry<T extends {entryId: string}>(actions: (T | undefined)[]): T[] {
+  const present = actions.filter(a => !!a);
+  return present.filter((action, i) => present.findIndex(other => other.entryId === action.entryId) === i);
+}
+
 /**
  * The parents a change's header names before its identity. A sense's entry, an example's or comment's entry and
  * sense, a link's complex form or variant. Empty when the backend couldn't resolve them.

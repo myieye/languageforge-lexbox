@@ -488,7 +488,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     private async Task<Entry[]> GetAffectedEntries(IObjectWithId? current)
     {
         if (current is null) return [];
-        return await dataModel.GetEntryIds(current)
+        // A link to a sense that moved into the linking entry names it twice
+        return await dataModel.GetEntryIds(current).Distinct()
             .Select(async (Guid entryId, CancellationToken _) => await GetCurrentOrLatestEntry(entryId))
             .OfType<Entry>()
             .ToArrayAsync();
