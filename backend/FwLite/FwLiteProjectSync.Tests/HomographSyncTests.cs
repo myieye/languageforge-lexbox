@@ -212,6 +212,26 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
     }
 
     /// <summary>
+    /// Send/Receive can leave the same number on several words. Then FieldWorks doesn't say which comes first, but FW Lite still knows
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Integration")]
+    public async Task WhenFieldWorksHasTheSameNumberTwice_TheOrderStays(bool reverse)
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+        Guid[] order = reverse ? [c.Id, b.Id, a.Id] : [a.Id, b.Id, c.Id];
+        SetNumbersInFwData([.. order.Select((id, i) => (id, i + 1))]);
+        await SyncTwice(snapshot);
+        snapshot = await fixture.RegenerateAndGetSnapshot();
+        SetNumbersInFwData([.. order.Select((id, i) => (id, i == 2 ? 2 : 1))]);
+
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), order);
+        foreach (var (i, id) in order.Index()) (await NumberInCrdt(id)).Should().Be(i + 1);
+    }
+
+    /// <summary>
     /// A word deleted with an app from before leaves the others as they were, also after the upgrade. The next sync corrects this group,
     /// because FieldWorks doesn't accept such numbers
     /// </summary>
