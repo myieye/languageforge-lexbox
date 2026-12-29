@@ -230,6 +230,11 @@ export class WritingSystemService {
     return writingSystems.find(ws => ws.wsId === wsId);
   }
 
+  /** A recording counts too */
+  hasGlossOrDef(sense: ReadonlyDeep<ISense>): boolean {
+    return !!(this.first(sense.gloss, this.analysis) || this.first(sense.definition, this.analysis));
+  }
+
   firstGloss(sense: ReadonlyDeep<ISense>): string {
     return this.first(sense.gloss, this.analysisNoAudio) || '';
   }

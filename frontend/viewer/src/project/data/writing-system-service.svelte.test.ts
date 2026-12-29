@@ -248,6 +248,7 @@ describe('recordings', () => {
     expect(service.viewFirstGlossOrDef(sense, viewWith())).toBe('');
     expect(service.firstDefOrGlossVal(sense)).toBe('');
     expect(service.glosses({senses: [sense]} as unknown as IEntry)).toBe('');
+    expect(service.hasGlossOrDef(sense)).toBe(true);
   });
 
   it('shows the text that a view hides rather than the recording', () => {
