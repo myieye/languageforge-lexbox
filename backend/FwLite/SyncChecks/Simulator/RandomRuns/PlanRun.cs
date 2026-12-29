@@ -311,18 +311,27 @@ public sealed partial class PlanRun : IAsyncDisposable
             return new BetweenPosition(index == 0 ? null : Id(siblings[index - 1]), index == siblings.Count ? null : Id(siblings[index]));
         }
 
-        async Task<bool> CreateSense(Sense sense, string entry, BetweenPosition between)
+        async Task<bool> CreateSense(Sense sense, string entry, BetweenPosition between, bool again = false)
         {
             double position = 0;
-            return await Log(async () => position = (await device.User.Api.CreateSense(Id(entry), sense, between)).Order, () => SenseCreated(sense, LogName(entry), position));
+            return await Log(async () =>
+            {
+                if (again) await device.User.Api.SubmitCreateSense(Id(entry), sense, between);
+                else await device.User.Api.CreateSense(Id(entry), sense, between);
+                position = (await device.User.Api.GetSense(Id(entry), sense.Id))!.Order;
+            }, () => SenseCreated(sense, LogName(entry), position));
         }
 
-        async Task<bool> CreateExample(ExampleSentence example, string sense, BetweenPosition between)
+        async Task<bool> CreateExample(ExampleSentence example, string sense, BetweenPosition between, bool again = false)
         {
             var entry = device.Shown.Entries.Single(entry => entry.Senses.Any(s => s.Id == Id(sense)));
             double position = 0;
-            return await Log(async () => position = (await device.User.Api.CreateExampleSentence(entry.Id, Id(sense), example, between)).Order,
-                () => ExampleCreated(example, LogName(sense), position));
+            return await Log(async () =>
+            {
+                if (again) await device.User.Api.SubmitCreateExampleSentence(entry.Id, Id(sense), example, between);
+                else await device.User.Api.CreateExampleSentence(entry.Id, Id(sense), example, between);
+                position = (await device.User.Api.GetExampleSentence(entry.Id, Id(sense), example.Id))!.Order;
+            }, () => ExampleCreated(example, LogName(sense), position));
         }
 
         async Task<bool> Move(string moved, string owner, BetweenPosition between)
@@ -369,13 +378,13 @@ public sealed partial class PlanRun : IAsyncDisposable
             {
                 case Entry entry:
                     var copy = entry.Copy() with { Components = [], ComplexForms = [], PublishIn = [] };
-                    return await Log(() => device.User.Api.CreateEntry(copy, new CreateEntryOptions(false, false)), () => EntryCreated(copy));
+                    return await Log(() => device.User.Api.CreateEntry(copy, CreateEntryOptions.ForSync), () => EntryCreated(copy));
                 case Sense sense when Has(PlanName(LogName(EntryClass, sense.EntryId))):
                     var owner = PlanName(LogName(EntryClass, sense.EntryId));
-                    return await CreateSense(sense.Copy(), owner, PlaceIn(owner, PlanName(LogName(SenseClass, sense.Id)), [])!);
+                    return await CreateSense(sense.Copy(), owner, PlaceIn(owner, PlanName(LogName(SenseClass, sense.Id)), [])!, again: true);
                 case ExampleSentence example when Has(PlanName(LogName(SenseClass, example.SenseId))):
                     var parent = PlanName(LogName(SenseClass, example.SenseId));
-                    return await CreateExample(example.Copy(), parent, PlaceIn(parent, PlanName(LogName(ExampleClass, example.Id)), [])!);
+                    return await CreateExample(example.Copy(), parent, PlaceIn(parent, PlanName(LogName(ExampleClass, example.Id)), [])!, again: true);
                 default: return false;
             }
         }
