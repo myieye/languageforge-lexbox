@@ -106,9 +106,9 @@ function hasText(text: IRichString | undefined): text is IRichString {
  * A single text replaces the one in another writing system, and is filed under the one it starts in.
  */
 export function withText(field: Pick<CustomField, 'single'>, texts: IRichMultiString, wsId: string, text: IRichString | undefined): IRichMultiString {
-  if (field.single) {
-    const startsIn = text?.spans.find((span) => span.text)?.ws ?? wsId;
-    return hasText(text) ? {[startsIn]: text} : {};
+  if (field.single && hasText(text)) {
+    const startsIn = text.spans.find((span) => span.text)?.ws ?? wsId;
+    return {[startsIn]: text};
   }
   return Object.fromEntries(Object.entries({...texts, [wsId]: text}).filter(([, value]) => hasText(value))) as IRichMultiString;
 }

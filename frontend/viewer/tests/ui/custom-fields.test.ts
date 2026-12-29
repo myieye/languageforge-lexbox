@@ -219,6 +219,25 @@ test('a single text that arrives in another language while typing does not take 
   await expect(field(page, ids.remark)).toContainText('ambuka mine');
 });
 
+test('a single text that arrives in another language while one is being cleared stays', async ({page}) => {
+  await openAmbuk(page);
+  const note = field(page, ids.remark).getByRole('textbox');
+  await note.click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Backspace');
+  await page.evaluate(async ({ambukId, note}) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const before = (await demoApi.getEntry(ambukId))!;
+    const after = structuredClone(before);
+    after.senses[0].customFields!.texts[note] = {en: {spans: [{text: 'theirs', ws: 'en'}]}};
+    await demoApi.updateEntry(before, after);
+  }, {ambukId, note: ids.remark});
+  await page.waitForTimeout(500); // the editor gets the new entry
+  await page.keyboard.press('Tab');
+  await expect(field(page, ids.remark)).toContainText('theirs');
+  await expect.poll(() => savedRemark(page)).toEqual({en: 'theirs'});
+});
+
 test('a change that arrives after typing in the same text shows', async ({page}) => {
   await openAmbuk(page);
   const textbox = field(page, ids.region).getByRole('textbox').first();

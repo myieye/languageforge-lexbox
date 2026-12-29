@@ -58,6 +58,10 @@ describe('withText', () => {
     expect(withText(single, texts({seh: 'old'}), 'seh', {spans: [{text: '', ws: 'seh'}]})).toEqual({});
   });
 
+  it('clearing a single text keeps one that a sync put in its place in another writing system', () => {
+    expect(withText(single, texts({en: 'elsewhere'}), 'seh', {spans: []})).toEqual(texts({en: 'elsewhere'}));
+  });
+
   it('a single text is filed under the writing system it starts in, or the backend refuses it', () => {
     const mixed = {spans: [{text: '', ws: 'en'}, {text: 'deux', ws: 'fr'}, {text: 'two', ws: 'en'}]};
     expect(withText(single, texts({en: 'one'}), 'en', mixed)).toEqual({fr: mixed});
