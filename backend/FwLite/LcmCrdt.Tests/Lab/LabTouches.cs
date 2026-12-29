@@ -51,9 +51,13 @@ public static class LabTouches
         )
         """;
 
-    public static async Task<Touch[]> Of(MiniLcmApiFixture device, Guid entryId)
+    private static string ConnectionOf(MiniLcmApiFixture device) => device.DbContext.Database.GetConnectionString()!;
+
+    public static Task<Touch[]> Of(MiniLcmApiFixture device, Guid entryId) => Of(ConnectionOf(device), entryId);
+
+    public static async Task<Touch[]> Of(string project, Guid entryId)
     {
-        await using var connection = await Open(device);
+        await using var connection = await Open(project);
         await using var command = connection.CreateCommand();
         command.CommandText = $"{Touching} SELECT DISTINCT t.EntryId, c.Id, c.ClientId, c.DateTime, c.Counter FROM Touch t JOIN Commits c ON c.Id = t.CommitId WHERE t.EntryId = $id";
         command.Parameters.AddWithValue("$id", entryId.ToString().ToUpperInvariant());
@@ -65,9 +69,11 @@ public static class LabTouches
     }
 
     /// <summary>The marked words with a change that the mark doesn't name</summary>
-    public static async Task<List<Guid>> ChangedSinceMarked(MiniLcmApiFixture device)
+    public static Task<List<Guid>> ChangedSinceMarked(MiniLcmApiFixture device) => ChangedSinceMarked(ConnectionOf(device));
+
+    public static async Task<List<Guid>> ChangedSinceMarked(string project)
     {
-        await using var connection = await Open(device);
+        await using var connection = await Open(project);
         await using var command = connection.CreateCommand();
         command.CommandText =
             $"""
@@ -86,7 +92,7 @@ public static class LabTouches
 
     public static async Task<Dictionary<Guid, Guid[]>> OfAll(MiniLcmApiFixture device)
     {
-        await using var connection = await Open(device);
+        await using var connection = await Open(ConnectionOf(device));
         await using var command = connection.CreateCommand();
         command.CommandText = $"{Touching} SELECT DISTINCT EntryId, CommitId FROM Touch";
         var touches = new List<(Guid EntryId, Guid CommitId)>();
@@ -95,9 +101,9 @@ public static class LabTouches
         return touches.GroupBy(t => t.EntryId, t => t.CommitId).ToDictionary(g => g.Key, g => g.ToArray());
     }
 
-    private static async Task<SqliteConnection> Open(MiniLcmApiFixture device)
+    private static async Task<SqliteConnection> Open(string project)
     {
-        var connection = new SqliteConnection(device.DbContext.Database.GetConnectionString());
+        var connection = new SqliteConnection(project);
         await connection.OpenAsync();
         return connection;
     }
