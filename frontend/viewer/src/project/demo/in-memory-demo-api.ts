@@ -52,11 +52,10 @@ import type {IServerStatus} from '$lib/dotnet-types/generated-types/FwLiteShared
 import type {IFolderSyncSummary} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/IFolderSyncSummary';
 import type {IUpdateService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IUpdateService';
 import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-types/FwLiteShared/AppUpdate';
+import type {ICustomFieldsChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ICustomFieldsChangedEvent';
 import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
-import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
 import {ProjectDataFormat} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ProjectDataFormat';
-import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
@@ -176,7 +175,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           type: FwEventType.ProjectEvent,
           isGlobal: true,
           project: {name: inMemoryLexboxApi.projectName, dataFormat: ProjectDataFormat.Harmony},
-          event: {type: FwEventType.Sync, isGlobal: false, status: SyncStatus.Success} as ISyncEvent,
+          event: {type: FwEventType.CustomFieldsChanged, isGlobal: false} satisfies ICustomFieldsChangedEvent,
         } as IProjectEvent);
       },
       setProjectRole(role: UserProjectRole) {

@@ -23,7 +23,7 @@ export class CustomFieldService {
       this.#latestIds = definitions.map(({id}) => customFieldId(id));
       return definitions;
     });
-    $effect(() => eventBus.onProjectSync(projectContext.projectCode, () => void this.#definitions.refetch()));
+    $effect(() => eventBus.onCustomFieldsChanged(projectContext.projectCode, () => void this.#definitions.refetch()));
   }
 
   /** The text fields, by label */

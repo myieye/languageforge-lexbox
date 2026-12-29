@@ -77,10 +77,10 @@
   <Editor.Field.Title name={field.label} description={field.help} />
   <Editor.Field.Body subGrid>
     {#if writingSystems.listed.length}
-      <RichMultiWsInput value={draft} {readonly} writingSystems={writingSystems.listed} onchange={onTextChange} />
+      <RichMultiWsInput bind:value={() => draft, () => {}} {readonly} writingSystems={writingSystems.listed} onchange={onTextChange} />
     {/if}
     {#if unlisted.length}
-      <RichMultiWsInput value={draft} readonly writingSystems={unlisted} />
+      <RichMultiWsInput bind:value={() => draft, () => {}} readonly writingSystems={unlisted} />
       <p class="col-span-full text-sm text-muted-foreground">
         {$t`This text is in a writing system that the project doesn't list. It can be changed in FieldWorks.`}
       </p>

@@ -109,10 +109,10 @@ export class EventBus {
   }
 
   /** Not tied to a component's lifecycle: the caller must call the returned unsubscribe. */
-  public onProjectSync(projectCode: string, callback: (event: ISyncEvent) => void): () => void {
+  public onCustomFieldsChanged(projectCode: string, callback: () => void): () => void {
     return this.onEvent(event => {
-      if (isProjectEvent(event) && event.project.name === projectCode && isSyncEvent(event.event)) {
-        callback(event.event);
+      if (isProjectEvent(event) && event.project.name === projectCode && event.event.type === FwEventType.CustomFieldsChanged) {
+        callback();
       }
     });
   }

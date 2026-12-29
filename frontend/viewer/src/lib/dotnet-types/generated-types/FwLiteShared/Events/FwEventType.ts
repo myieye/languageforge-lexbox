@@ -6,6 +6,7 @@
 export enum FwEventType {
 	EntriesChanged = "EntriesChanged",
 	CommentsChanged = "CommentsChanged",
+	CustomFieldsChanged = "CustomFieldsChanged",
 	AuthenticationChanged = "AuthenticationChanged",
 	ProjectEvent = "ProjectEvent",
 	Sync = "Sync",
