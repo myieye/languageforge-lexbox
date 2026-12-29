@@ -80,6 +80,24 @@ public class LocalSyncHostTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ASenseMovedOnTheJoiner_AnnouncesItsComplexFormsOnTheHost()
+    {
+        var from = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "from" }, Senses = [new Sense { Id = Guid.NewGuid() }] });
+        var to = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "to" } });
+        var complexForm = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+        await _joiner.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, from, from.Senses[0].Id));
+        await _joiner.DataModel.SyncWith(HostWire());
+        await _joiner.Api.MoveSense(to.Id, from.Senses[0].Id, new MiniLcm.SyncHelpers.BetweenPosition(null, null), MoveKind.Reparent);
+
+        var announced = new List<Guid>();
+        using var subscription = _host.GetService<ProjectEventBus>().OnEntriesChanged(_host.GetService<CurrentProjectService>().Project)
+            .Subscribe(e => announced.AddRange(e.ChangedEntryIds));
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        announced.Should().Contain([from.Id, to.Id, complexForm.Id]);
+    }
+
+    [Fact]
     public async Task ASenseMovedOnTheJoiner_AnnouncesBothEntriesOnTheHost()
     {
         var senseId = Guid.NewGuid();

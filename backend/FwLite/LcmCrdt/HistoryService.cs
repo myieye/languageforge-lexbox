@@ -297,11 +297,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             from commit in dbContext.Commits.DefaultOrder()
             from snapshot in dbContext.Snapshots.LeftJoin(
                 s => s.CommitId == commit.Id && s.EntityId == entityId)
-            from change in changeEntities.LeftJoin(c =>
+            // not what only a change of something else did to it, e.g. a link whose sense moved
+            from change in changeEntities.InnerJoin(c =>
                 c.CommitId == commit.Id && c.EntityId == entityId)
-#pragma warning disable CS8073 // The result of the expression is always the same since a value of this type is never equal to 'null'
-            where snapshot.Id != null || change.EntityId != null
-#pragma warning restore CS8073 // The result of the expression is always the same since a value of this type is never equal to 'null'
             select new HistoryLineItem(commit,
                 entityId,
                 commit.HybridDateTime.DateTime,

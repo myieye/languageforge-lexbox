@@ -130,6 +130,9 @@ public class SyncResultsProcessor(
             {
                 case MoveSenseToEntryChange move:
                     yield return (await dataModel.GetBeforeCommit<Sense>(commit.Id, move.EntityId))?.EntryId;
+                    // The links to it went along, without a change of their own
+                    await foreach (var component in dataModel.QueryLatest<ComplexFormComponent>(q => q.Where(c => c.ComponentSenseId == move.EntityId)))
+                        yield return component.ComplexFormEntryId;
                     break;
                 case MoveExampleSentenceToSenseChange move:
                     var example = await dataModel.GetBeforeCommit<ExampleSentence>(commit.Id, move.EntityId);

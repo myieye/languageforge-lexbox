@@ -14,6 +14,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
         var existing = await repo.FindComplexFormComponent(complexFormComponent);
         if (existing is null)
         {
+            complexFormComponent = await WithEntryOfSense(repo, complexFormComponent);
             var betweenIds = between is null ? null : await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
             // Always generate a new entity ID — the caller's ID is never used.
             // This aligns with FwData (which ignores the ID entirely) and prevents
@@ -37,6 +38,15 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
         await SubmitCreateComplexFormComponent(complexFormComponent, between);
         await using var repo = await repoFactory.CreateRepoAsync();
         return await repo.FindComplexFormComponent(complexFormComponent) ?? throw NotFoundException.ForType<ComplexFormComponent>(complexFormComponent.ComplexFormEntryId);
+    }
+
+    /// <summary>A copy if the entry is another one: a sync still compares the caller's object with FieldWorks</summary>
+    private static async Task<ComplexFormComponent> WithEntryOfSense(MiniLcmRepository repo, ComplexFormComponent component)
+    {
+        if (component.ComponentSenseId is not { } senseId
+            || await repo.GetSenseEntryId(senseId) is not { } entryId
+            || entryId == component.ComponentEntryId) return component;
+        return component with { ComponentEntryId = entryId };
     }
 
     public async Task MoveComplexFormComponent(ComplexFormComponent component, BetweenPosition<ComplexFormComponent> between)

@@ -242,6 +242,13 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         await validators.ValidateAndThrow(entry);
+        // Left out, they are created later, when the senses they point at may have moved
+        if (options is null or { IncludeComplexFormsAndComponents: true })
+        {
+            ComplexFormComponent[] links = [..entry.Components, ..entry.ComplexForms];
+            await ThrowIfComponentSenseNotInEntry(entry, links);
+            await ThrowIfCreatesLoop(ToLinks(entry, links));
+        }
         return await _api.CreateEntry(entry, options);
     }
 
@@ -258,7 +265,69 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
     {
         await validators.ValidateAndThrow(after);
+        // Only new links: an existing one may point at a sense that has since moved to another entry.
+        var existing = before.Components.Concat(before.ComplexForms).Select(ComponentKey).ToHashSet();
+        ComplexFormComponent[] links = [..after.Components, ..after.ComplexForms];
+        ComplexFormComponent[] newLinks = [..links.Where(c => !existing.Contains(ComponentKey(c)))];
+        await ThrowIfComponentSenseNotInEntry(after, newLinks);
+        await ThrowIfCreatesLoop(ToLinks(after, newLinks),
+            removed: [..ToLinks(before, [..before.Components, ..before.ComplexForms]).Except(ToLinks(after, links))]);
         return await _api.UpdateEntry(before, after, api ?? this);
+    }
+
+    private static (Guid, Guid, Guid?) ComponentKey(ComplexFormComponent c) =>
+        (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId);
+
+    private async Task ThrowIfComponentSenseNotInEntry(Entry entry, IEnumerable<ComplexFormComponent> components)
+    {
+        foreach (var component in components)
+        {
+            if (component.ComponentSenseId is not { } senseId) continue;
+            var componentEntryId = component.ComponentEntryId == Guid.Empty ? entry.Id : component.ComponentEntryId;
+            var senseEntryId = entry.Senses.Any(s => s.Id == senseId)
+                ? entry.Id
+                : (await ReadApi.GetSense(senseId))?.EntryId;
+            ThrowIfSenseEntryMismatch(senseId, senseEntryId, componentEntryId);
+        }
+    }
+
+    private static void ThrowIfSenseEntryMismatch(Guid senseId, Guid? senseEntryId, Guid componentEntryId)
+    {
+        if (senseEntryId is not null && senseEntryId != componentEntryId)
+            throw new ValidationException(
+                $"Component sense {senseId} belongs to entry {senseEntryId}, not to component entry {componentEntryId}");
+    }
+
+    /// <summary>A new entry's links may leave out its own id</summary>
+    private static LinkGraph.Link[] ToLinks(Entry entry, ComplexFormComponent[] components)
+    {
+        return [..components.Select(ToLink).Select(l => l with
+        {
+            FromEntryId = l.FromEntryId == Guid.Empty ? entry.Id : l.FromEntryId,
+            ToEntryId = l.ToEntryId == Guid.Empty ? entry.Id : l.ToEntryId,
+        })];
+    }
+
+    private static LinkGraph.Link ToLink(ComplexFormComponent c) =>
+        new(c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId is not null);
+
+    private async Task ThrowIfCreatesLoop(LinkGraph.Link[] added, LinkGraph.Link[]? removed = null)
+    {
+        foreach (var link in added)
+        {
+            if (await LinkGraph.WouldCreateLoop(link, LinksFrom, throughSenses: true))
+                throw new ValidationException("This link would create a loop: an entry can't be a component of itself or of its own components.");
+        }
+
+        async IAsyncEnumerable<LinkGraph.Link> LinksFrom(Guid entryId)
+        {
+            foreach (var link in added.Where(l => l.FromEntryId == entryId)) yield return link;
+            foreach (var component in (await ReadApi.GetEntry(entryId))?.Components ?? [])
+            {
+                var link = ToLink(component);
+                if (removed?.Contains(link) is not true) yield return link;
+            }
+        }
     }
 
     public Task DeleteEntry(Guid id)
@@ -266,9 +335,12 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.DeleteEntry(id);
     }
 
-    public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
+    public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
     {
-        return _api.CreateComplexFormComponent(complexFormComponent, position);
+        if (complexFormComponent.ComponentSenseId is { } senseId)
+            ThrowIfSenseEntryMismatch(senseId, (await ReadApi.GetSense(senseId))?.EntryId, complexFormComponent.ComponentEntryId);
+        await ThrowIfCreatesLoop([ToLink(complexFormComponent)]);
+        return await _api.CreateComplexFormComponent(complexFormComponent, position);
     }
 
     public Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
