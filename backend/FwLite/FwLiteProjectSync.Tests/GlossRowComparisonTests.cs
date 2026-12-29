@@ -109,6 +109,7 @@ public class GlossRowComparisonTests : IAsyncLifetime
             new("Senses.SemanticDomains.Code=9.1", (_, s) => s?.SemanticDomains.Any(d => d.Code == "9.1") is true),
             new("Senses.SemanticDomains.Code^9.1", (_, s) => s?.SemanticDomains.Any(d => d.Code.StartsWith("9.1")) is true),
             new($"Senses.PartOfSpeechId={noun}", (_, s) => s?.PartOfSpeechId == noun),
+            new($"Senses.SemanticDomains.Id={_domains[2].Id}", (_, s) => s?.SemanticDomains.Any(d => d.Id == _domains[2].Id) is true),
             new($"PublishIn.Id={_otherPublication.Id}", (e, _) => e.PublishIn.Any(p => p.Id == _otherPublication.Id)),
             new("ComplexFormTypes=null", (e, _) => e.ComplexFormTypes.Count == 0),
             new("CommentThreads!=null", (_, _) => false),
@@ -123,6 +124,7 @@ public class GlossRowComparisonTests : IAsyncLifetime
             new("Senses.Definition[en]=", (_, s) => s is not null && Plain(s.Definition, "en") == ""),
             new("Senses.ExampleSentences.Sentence[sw]=", (_, s) => s?.ExampleSentences.Any(x => Plain(x.Sentence, "sw") == "") is true),
             new("Senses.ExampleSentences.Translations.Text[en]=", (_, s) => s?.ExampleSentences.Any(x => x.Translations.All(t => Plain(t.Text, "en") == "")) is true),
+            new("Senses.ExampleSentences.SentenceTranslation[en]=", (_, s) => s?.ExampleSentences.Any(x => x.Sentence.Values.Any(t => !string.IsNullOrEmpty(t.GetPlainText())) && x.Translations.All(t => Plain(t.Text, "en") == "")) is true),
         ];
         return
         [

@@ -52,17 +52,18 @@
   const partOfSpeechService = usePartsOfSpeech();
   const viewService = useViewService();
   const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossIn(entry?.senses?.[0], viewService.currentView));
-  const partOfSpeech = $derived(showsField(viewService.currentView, 'partOfSpeechId') ? entry?.senses?.[0]?.partOfSpeech : undefined);
 
   const rowSense = $derived(glossWs === undefined ? undefined : entry?.senses.find(sense => sense.id === senseId));
+  const shownSense = $derived(glossWs === undefined ? entry?.senses?.[0] : rowSense);
+  const partOfSpeech = $derived(showsField(viewService.currentView, 'partOfSpeechId') ? shownSense?.partOfSpeech : undefined);
   /** Without a gloss in the sort's language, what else tells the sense apart: a gloss in another one, or the definition. */
   const rowGloss = $derived.by(() => {
     if (!rowSense || !glossWs) return undefined;
-    const others = writingSystemService.analysisNoAudio.filter(ws => ws.wsId !== glossWs);
-    const other = others.find(ws => rowSense.gloss[ws.wsId]);
-    if (rowSense.gloss[glossWs]) return {text: rowSense.gloss[glossWs]};
-    if (other) return {text: rowSense.gloss[other.wsId], ws: other};
-    return {text: writingSystemService.firstDef(rowSense)};
+    if (rowSense.gloss[glossWs]) return {text: rowSense.gloss[glossWs], wsId: glossWs};
+    const other = writingSystemService.firstIn(rowSense.gloss, writingSystemService.analysisNoAudio);
+    if (other) return {text: other.value, wsId: other.ws.wsId, label: other.ws};
+    const definition = writingSystemService.firstIn(rowSense.definition, writingSystemService.analysisNoAudio);
+    return definition && {text: definition.value, wsId: definition.ws.wsId};
   });
 
   const matchFieldLabels: Record<MatchField, string> = $derived({
@@ -137,20 +138,27 @@
     <!-- display: contents keeps the layout as it was. The match line stays outside, or it would count as shown. -->
     <div class="contents" {@attach watchShownMatch}>
       {#if glossWs !== undefined}
-        <h2 class="font-medium text-2xl min-w-0 wrap-break-word">
-          {#if rowGloss?.ws}
-            <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={rowGloss.ws.name}>{rowGloss.ws.abbreviation || rowGloss.ws.wsId}</span>
-          {/if}
-          {#if rowGloss?.text}<bdi>{rowGloss.text}</bdi>{:else}<span class="text-muted-foreground font-normal" data-no-search-highlight>{$t`No gloss`}</span>{/if}
+        <h2 class="font-medium text-2xl flex min-w-0 justify-between items-center gap-2">
+          <span class="min-w-0 wrap-break-word">
+            {#if rowGloss?.label}
+              <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={rowGloss.label.name}>{rowGloss.label.abbreviation || rowGloss.label.wsId}</span>
+            {/if}
+            {#if rowGloss}
+              <bdi lang={rowGloss.wsId} data-ws={rowGloss.wsId}>{rowGloss.text}</bdi>
+            {:else}
+              <span class="text-muted-foreground font-normal" data-no-search-highlight>{isVariant(entry) ? $t`Variant of ${mainHeadwords(entry)}` : $t`No gloss`}</span>
+            {/if}
+          </span>
+          <VariantBadge {entry} />
         </h2>
-        {@const headword = writingSystemService.viewBestHeadword(entry, viewService.currentView, sortWs)}
+        {@const headword = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, sortWs)}
         <div class="flex justify-between items-end gap-2">
           <div class="min-w-0 text-base wrap-break-word">
-            {#if headword}<bdi>{headword}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
           </div>
-          {#if rowSense?.partOfSpeech}
+          {#if partOfSpeech}
             <Badge data-no-search-highlight>
-              {partOfSpeechService.getLabel(rowSense.partOfSpeech)}
+              {partOfSpeechService.getCurrentLabel(partOfSpeech)}
             </Badge>
           {/if}
         </div>

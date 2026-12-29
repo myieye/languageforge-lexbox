@@ -249,4 +249,36 @@ public abstract class GlossRowTestsBase : MiniLcmTestBase
                 GlossOf(rows[letter.Index]).Normalize(System.Text.NormalizationForm.FormD).Should().StartWithEquivalentOf(letter.Letter, because);
         }
     }
+
+    [Fact]
+    public async Task AfterAMerge_TheMeaningsAreRowsOfTheOtherWord()
+    {
+        await CreatePartsOfSpeech();
+        var source = await Word("nyumba", Meaning("house", Noun), Meaning("dwell", Verb));
+        var target = await Word("khomo", Meaning("home", Noun), Meaning("door", Noun));
+
+        var result = target.Copy();
+        result.Senses[0].Gloss["en"] = "home; house";
+        await Api.MergeEntries(source, target, result, new Dictionary<Guid, Guid> { [source.Senses[0].Id] = target.Senses[0].Id });
+
+        (await Rows()).Should().Equal("door/khomo", "dwell/khomo", "home; house/khomo");
+        (await Rows(options: Filtered($"Senses.PartOfSpeechId={Verb}"))).Should().Equal("dwell/khomo");
+        (await Rows("dwell")).Should().Equal("dwell/khomo");
+        (await Api.CountGlossRows()).Should().Be(new GlossRowCount(3, 3));
+        (await Api.GetGlossRowIndex(target.Id, source.Senses[1].Id)).Should().Be(1);
+        (await Api.GetGlossRowIndex(source.Id, source.Senses[1].Id)).Should().Be(-1);
+    }
+
+    [Fact]
+    public async Task TheSameGlossAndHeadword_IsSortedByHomographNumber()
+    {
+        var words = new[] { await Word("bank", Meaning("money")), await Word("bank", Meaning("money")), await Word("bank", Meaning("money")) };
+
+        (await Numbers()).Should().Equal((words[0].Id, 1), (words[1].Id, 2), (words[2].Id, 3));
+
+        await Api.DeleteEntry(words[0].Id);
+        (await Numbers()).Should().Equal((words[1].Id, 1), (words[2].Id, 2));
+
+        async Task<(Guid, int)[]> Numbers() => await Api.GetGlossRows().Select(r => (r.Entry.Id, r.Entry.HomographNumber)).ToArrayAsync();
+    }
 }

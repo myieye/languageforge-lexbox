@@ -2055,6 +2055,10 @@ msgstr ""
 msgid "custom fields"
 msgstr ""
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Custom fields stay as they are."
+msgstr ""
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom view"
@@ -7915,6 +7919,7 @@ msgstr ""
 
 #. Under a headword in the entry list, and the tooltip of the "Variant" badge. {0} = headword of the main entry
 #: src/lib/entry-editor/VariantBadge.svelte
+#: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryRow.svelte
 msgid "Variant of {0}"
 msgstr ""

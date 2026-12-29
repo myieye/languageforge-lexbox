@@ -643,4 +643,109 @@ public class VersionRestoreTests : IAsyncLifetime
 
         await restore.Should().ThrowAsync<ReadOnlyException>();
     }
+
+    [Fact]
+    public async Task CustomTextsAndVariants_StayAsTheyAre()
+    {
+        CustomFieldDefinition Field(string on) => new()
+        {
+            Id = CustomFieldDefinition.MakeId(on, CustomFieldType.PlainMultiText, "Speaker"), Class = on,
+            Type = CustomFieldType.PlainMultiText, Name = "Speaker", Label = "Speaker", WsSelector = -3, ValuesAreSynced = true,
+        };
+        var (onEntry, onSense, onExample) = (Field(CustomFieldClass.Entry), Field(CustomFieldClass.Sense), Field(CustomFieldClass.ExampleSentence));
+        foreach (var field in new[] { onEntry, onSense, onExample }) await Api.CreateCustomFieldDefinition(field);
+        var entry = await CreateFullEntry("old");
+        var (sense, example, main) = (entry.Senses[0], entry.Senses[0].ExampleSentences[0], await CreateFullEntry("main"));
+
+        await SetCustomTexts("one");
+        foreach (var id in new[] { entry.Id, sense.Id, example.Id })
+            (await Service.GetVersionRestores((await Commits(id))[^1], id)).Should().Be(new VersionRestores(null, null), "a custom text is all that changed");
+
+        var edited = await Edit(entry.Id, e =>
+        {
+            e.Note = Rich("new");
+            e.VariantOf = [new Variant { VariantEntryId = e.Id, MainEntryId = main.Id }];
+            e.Senses[0].Gloss["en"] = "new";
+            e.Senses[0].ExampleSentences[0].Sentence = Rich("new");
+        });
+        await SetCustomTexts("two");
+
+        foreach (var id in new[] { entry.Id, sense.Id, example.Id }) await Restore((await Commits(id))[0], id);
+
+        var restored = await Get(entry.Id);
+        restored.Note["en"].GetPlainText().Should().Be("old");
+        restored.Senses[0].Gloss["en"].Should().Be("old");
+        restored.Senses[0].ExampleSentences[0].Sentence["en"].GetPlainText().Should().Be("old");
+        restored.VariantOf.Should().BeEquivalentTo(edited.VariantOf).And.ContainSingle();
+        new IHasCustomFields[] { restored, restored.Senses[0], restored.Senses[0].ExampleSentences[0] }
+            .Select(o => o.CustomFields!.Texts.Values.Single()["en"].GetPlainText()).Should().Equal("two", "two", "two");
+
+        async Task SetCustomTexts(string text)
+        {
+            CustomFieldText[] Text(CustomFieldDefinition field) => [new(field.Id, "en", new RichString(text, "en"))];
+            await Api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, Text(onEntry));
+            await Api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, Text(onSense));
+            await Api.SetCustomFieldTexts<ExampleSentence>(entry.Id, example.Id, Text(onExample));
+        }
+    }
+
+    [Theory]
+    [InlineData("undo")]
+    [InlineData("restore")]
+    public async Task AfterAMerge_WhatItJoinedIsShownAsGoingAway_AndUndoingTheMergeBringsItBack(string way)
+    {
+        var target = await CreateFullEntry("old");
+        await Edit(target.Id, e => { e.Note = new(); e.Senses[0].Gloss = new() { ["en"] = "first" }; });
+        await Edit(target.Id, e => { e.Note = Rich("note of the target"); e.Senses[0].Gloss["en"] = "second"; });
+        var commits = await Commits(target.Id);
+        target = await Get(target.Id);
+        var source = await CreateFullEntry("source");
+        source = await Edit(source.Id, e => e.Note = Rich("note of the source"));
+        var result = target.Copy();
+        result.Note = Rich("note of the target; note of the source");
+        await Api.MergeEntries(source, target, result);
+
+        var shown = way == "undo" ? await Undo(commits[^1], target.Id) : await Restore(commits[^2], target.Id);
+
+        ((Entry)shown.Current).Note["en"].GetPlainText().Should().Be("note of the target; note of the source");
+        ((Entry)shown.Restored).Note.Should().BeEmpty();
+        var restored = await Get(target.Id);
+        restored.Note.Should().BeEmpty();
+        restored.Senses.Select(s => s.Id).Should().Equal(target.Senses[0].Id, source.Senses[0].Id);
+
+        await Api.UndoMergeEntries(source.Id);
+        (await Get(source.Id)).Should().BeEquivalentTo(source);
+        (await Get(target.Id)).Senses.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AMergedWordOrMeaning_OffersNothing()
+    {
+        var (source, target) = (await CreateFullEntry("source"), await CreateFullEntry("target"));
+        source = await Edit(source.Id, e => { e.Note = Rich("new"); e.Senses[0].Gloss["en"] = "new"; });
+        await Api.MergeEntries(source, target, target.Copy(), new Dictionary<Guid, Guid> { [source.Senses[0].Id] = target.Senses[0].Id });
+
+        foreach (var id in new[] { source.Id, source.Senses[0].Id })
+        foreach (var commit in await Commits(id))
+            (await Service.GetVersionRestores(commit, id)).Should().Be(new VersionRestores(null, null));
+    }
+
+    [Fact]
+    public async Task ARecordingComesBack()
+    {
+        const string audio = "en-Zxxx-x-audio";
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = audio, Name = "Audio", Abbreviation = "A", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = audio, Name = "Audio", Abbreviation = "A", Font = "Arial", Type = WritingSystemType.Analysis });
+        var entry = await CreateFullEntry("old");
+        var (first, second) = ($"sil-media://test/{Guid.NewGuid()}", $"sil-media://test/{Guid.NewGuid()}");
+        await Edit(entry.Id, e => { e.LexemeForm[audio] = first; e.Senses[0].Definition[audio] = new RichString(first, audio); });
+        await Edit(entry.Id, e => { e.LexemeForm[audio] = second; e.Senses[0].Definition.Remove(audio); });
+
+        await Undo((await Commits(entry.Id))[^1], entry.Id);
+        await Restore((await Commits(entry.Senses[0].Id))[^2], entry.Senses[0].Id);
+
+        var restored = await Get(entry.Id);
+        restored.LexemeForm.Values.Should().BeEquivalentTo(new Dictionary<WritingSystemId, string> { ["en"] = "old", [audio] = first });
+        restored.Senses[0].Definition[audio].GetPlainText().Should().Be(first);
+    }
 }
