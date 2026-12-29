@@ -52,17 +52,21 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
             for (var i = 0; i < Syncs; i++)
             {
                 var snapshot = await fixture.RegenerateAndGetSnapshot();
-                for (var edit = random.Next(6); edit > 0; edit--) log.Add("Lite " + await Edit(fixture.CrdtApi, random, withMerges));
+                List<Dictionary<Guid, string>> headwordsInLite = [];
+                for (var edit = random.Next(6); edit > 0; edit--)
+                {
+                    log.Add("Lite " + await Edit(fixture.CrdtApi, random, withMerges));
+                    headwordsInLite.Add(await HeadwordsInLite());
+                }
                 if (random.Next(3) == 0) log.Add("Lite restores " + await Restore(random));
                 for (var edit = random.Next(6); edit > 0; edit--) log.Add("FieldWorks " + (random.Next(5) == 0 ? Reorder(random) : someWithoutMorphType && random.Next(4) == 0 ? RemoveMorphType(random) : await Edit(fixture.FwDataApi, random, withMerges)));
-                var headwordsInLite = await HeadwordsInLite();
                 if (random.Next(3) == 0)
                 {
                     log.Add($"a sync stops after {await StopASyncHalfWay(snapshot, random)} writes");
                     if (random.Next(2) == 0) log.Add("Lite " + await Edit(fixture.CrdtApi, random, withMerges));
                 }
                 var order = LexEntries.AllInstances().OrderBy(e => e.HomographNumber).Select(e => (e.Guid, Group: Group(e))).ToArray();
-                var headwordsInLiteNow = await HeadwordsInLite();
+                headwordsInLite.Add(await HeadwordsInLite());
                 var addedInLite = await fixture.CrdtApi.GetAllEntries().Where(e => !LexEntries.TryGetObject(e.Id, out _)).OrderBy(e => e.HomographNumber).Select(e => e.Id).ToArrayAsync();
                 log.Add($"synced: {await Show(snapshot.Entries.ToAsyncEnumerable())}\nLite: {await Show(fixture.CrdtApi.GetAllEntries())}\nFieldWorks: {await Show(fixture.FwDataApi.GetAllEntries())}");
                 await fixture.SyncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
@@ -80,8 +84,8 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
                 void AssertOrderIsKept()
                 {
                     AssertLibLcmCorrectsNothing(numbers, because);
-                    // One that Lite renamed goes behind the others, also when the sync gives it its headword back
-                    foreach (var group in order.Where(e => new[] { headwordsInLite, headwordsInLiteNow }.All(h => h.GetValueOrDefault(e.Guid, e.Group.Form) == e.Group.Form) && LexEntries.TryGetObject(e.Guid, out var entry) && Group(entry) == e.Group && e.Group.Form != "???").GroupBy(e => e.Group))
+                    // One that Lite renamed goes behind the others, also when Lite or the sync gives it its headword back
+                    foreach (var group in order.Where(e => headwordsInLite.All(h => h.GetValueOrDefault(e.Guid, e.Group.Form) == e.Group.Form) && LexEntries.TryGetObject(e.Guid, out var entry) && Group(entry) == e.Group && e.Group.Form != "???").GroupBy(e => e.Group))
                         group.Select(e => numbers[e.Guid]).Should().BeInAscendingOrder("{0}", because);
 
                     foreach (var group in addedInLite.Where(numbers.ContainsKey).Select(id => LexEntries.GetObject(id)).Where(e => Group(e).Form != "???").GroupBy(Group))

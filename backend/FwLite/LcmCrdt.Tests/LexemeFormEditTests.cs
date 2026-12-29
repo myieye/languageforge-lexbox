@@ -226,6 +226,23 @@ public class LexemeFormEditTests : IAsyncLifetime
         stamp.Shown.Should().BeEquivalentTo(new Dictionary<Guid, LexemeFormEdit.Form> { [_entry.Id] = new(source.LexemeForm, MorphTypeKind.BoundStem) });
     }
 
+    /// <summary>The first merge chose the form of a word that is part of a third one by now</summary>
+    [Fact]
+    public async Task UndoingAMerge_WhenTheRemainingWordWasMergedItself()
+    {
+        var target = (await _api.GetEntry(_entry.Id))!;
+        var source = await _api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "song" } });
+        var third = await _api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "third" } });
+        var merged = await _api.MergeEntries(source, target, target with { LexemeForm = source.LexemeForm.Copy() });
+        await _api.MergeEntries(merged, third, third);
+
+        await _api.UndoMergeEntries(source.Id);
+
+        (await _api.GetEntry(source.Id)).Should().NotBeNull();
+        await _api.UndoMergeEntries(target.Id);
+        (await _api.GetEntry(target.Id))!.LexemeForm["en"].Should().Be("sing");
+    }
+
     [Fact]
     public async Task AFormChangedWhileSomeoneChoosesOneForAMerge_IsNotWhatWasShown()
     {

@@ -55,7 +55,7 @@ public class HistoryServiceRandomTests : HistoryServiceActivityTestsBase
         {
             var history = await Service.GetHistory(id);
             var links = history.Select(h => h.EntityId).Where(_links.ContainsKey).ToHashSet();
-            links.Should().Contain(_links.Keys.Where(l => linkedEntries[l].Now.Contains(id)));
+            _links.Keys.Where(l => linkedEntries[l].Now.Contains(id)).Except(links).Should().BeEmpty();
             links.Except([id]).Should().OnlyContain(l => linkedEntries[l].Ever.Contains(id));
             var expected =
                 from commit in ordered

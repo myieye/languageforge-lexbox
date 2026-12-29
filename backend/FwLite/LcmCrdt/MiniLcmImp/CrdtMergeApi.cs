@@ -50,7 +50,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         Dictionary<Guid, LexemeFormEdit.Form> forms = [];
         foreach (var id in editedIds)
         {
-            var entry = shown?.Id == id ? shown : await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
+            // It can be merged itself by now
+            var entry = shown?.Id == id ? shown : await dataModel.GetLatest<Entry>(id) ?? throw NotFoundException.ForType<Entry>(id);
             forms[id] = new(entry.LexemeForm, entry.MorphType);
         }
         await harmonyChangeWriter.AddCommit(changes, new LexemeFormEdit(await repo.GetNewestFieldWorksCommitId(), forms).AddTo);
