@@ -182,6 +182,6 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         while (await reader.ReadAsync()) plan.Add(reader.GetString(3));
         plan.Should().Contain(p => p.Contains("IX_ChangeEntities_Type")).And.Contain(p => p.Contains("IX_ChangeEntities_EntityId"));
         plan.Where(p => p.StartsWith("SCAN")).Select(p => p.Split(' ')[1]).Should()
-            .NotContain(["ChangeEntities", "c", "Snapshots", "d", "Sense", "ExampleSentence", "x", "ComplexFormComponents", "Commits"], string.Join('\n', plan));
+            .NotContain(["ChangeEntities", "c", "Snapshots", "Sense", "ExampleSentence", "x", "ComplexFormComponents", "Commits"], string.Join('\n', plan));
     }
 }

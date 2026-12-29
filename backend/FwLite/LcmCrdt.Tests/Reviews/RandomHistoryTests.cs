@@ -18,8 +18,8 @@ public class RandomHistoryTests(ITestOutputHelper output)
     private readonly Dictionary<Guid, Guid> _unmarks = [];
     private int _reviewed, _stale;
 
-    public static TheoryData<int> Many() => Environment.GetEnvironmentVariable("SEEDS")?.Split('-') is [var from, var to] ? [.. Enumerable.Range(int.Parse(from), int.Parse(to))] : [158, 1036];
-    [Theory, MemberData(nameof(Many))]
+    //158 and 1036 found faults
+    [Theory, InlineData(1), InlineData(3), InlineData(158), InlineData(1036)]
     public Task AReviewedWordLooksAsItWasSeen(int seed) => Run(seed);
 
     private async Task Run(int seed)
