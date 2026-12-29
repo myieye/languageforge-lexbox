@@ -1956,10 +1956,10 @@ public class FwDataMiniLcmApi(
                 "Revert merge",
                 async () =>
                 {
-                    LexEntryMerge.KeepGrammaticalInfoWithinEntry(sense.Entry);
+                    sense.Entry.KeepMsasWithinTheirEntries();
                     if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
                     // liblcm only takes it along when neither is a subsense
-                    LexEntryMerge.KeepGrammaticalInfoWithinEntry(into.Entry);
+                    into.Entry.KeepMsasWithinTheirEntries();
                     new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
                     WriteTexts(into, result);
                 });

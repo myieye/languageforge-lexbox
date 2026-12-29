@@ -4,7 +4,6 @@ using SIL.LCModel;
 using SIL.LCModel.Application;
 using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.Core.Text;
-using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Api;
@@ -24,8 +23,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     /// <param name="result">All texts, the morph type and the parts of speech as they should be. The rest of it isn't used</param>
     public void Merge(ILexEntry source, ILexEntry target, IReadOnlyDictionary<ILexSense, ILexSense> combinedSenses, Entry result)
     {
-        KeepGrammaticalInfoWithinEntry(source);
-        KeepGrammaticalInfoWithinEntry(target);
+        source.KeepMsasWithinTheirEntries();
+        target.KeepMsasWithinTheirEntries();
         JoinRepeatedVariantsOf(source, target);
         JoinRepeatedVariantLinks(source, target);
         if (IsHeadwordOfSource(source, target, result)) SwapLexemeForms(source, target);
@@ -66,22 +65,6 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         var linksFromTexts = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA == sense && b.MsaRA == grammaticalInfo).ToArray();
         into.MergeObject(sense, true);
         foreach (var link in linksFromTexts) link.MsaRA = into.MorphoSyntaxAnalysisRA;
-    }
-
-    /// <summary>
-    /// Projects can have senses with the grammatical info of another entry, because it stays there when some senses move. liblcm doesn't expect that:
-    /// it deletes such info when it is no longer used, but leaves it in the list of the other entry.
-    /// </summary>
-    public static void KeepGrammaticalInfoWithinEntry(ILexEntry entry)
-    {
-        var otherUsers = entry.MorphoSyntaxAnalysesOC.SelectMany(m => m.ReferringObjects.OfType<ILexSense>());
-        foreach (var sense in entry.AllSenses.Concat(otherUsers).Distinct().ToArray())
-        {
-            if (sense.MorphoSyntaxAnalysisRA is not { } info || info.Owner == sense.Entry) continue;
-            // Not used by a sense of its own entry
-            if (info.CanDelete) sense.Entry.MorphoSyntaxAnalysesOC.Add(info);
-            else sense.SandboxMSA = SandboxGenericMSA.Create(info);
-        }
     }
 
     /// <summary>A sense gets the subsenses of the one that is merged into it, so it can't be one of them</summary>
