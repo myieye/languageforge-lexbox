@@ -1260,7 +1260,7 @@ public class FwDataMiniLcmApi(
     private IEnumerable<(LexSenseRow Row, string? Gloss)> SortedGlossRows(string? query, GlossRowOptions options)
     {
         var glossWs = GetWritingSystemHandle(options.WritingSystem, WritingSystemType.Analysis);
-        var headwordWs = GetWritingSystemHandle(WritingSystemId.Default, WritingSystemType.Vernacular);
+        var headwordWs = GetWritingSystemHandle(options.HeadwordWritingSystem, WritingSystemType.Vernacular);
         var stemSecondaryOrder = MorphTypeRepository.GetObject(MoMorphTypeTags.kguidMorphStem).SecondaryOrder;
         // OrderBy is stable, so an entry's senses with the same gloss stay in their order
         return FilteredSenseRows(query, options)

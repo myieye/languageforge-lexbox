@@ -1,6 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 
 import type {IEntry, ISense} from '$lib/dotnet-types';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
 let projectPage: DemoProjectPage;
@@ -20,8 +21,8 @@ async function createWord(headword: string, glosses: Record<string, string>[]): 
     const id = crypto.randomUUID();
     const senses = glosses.map(gloss => ({
       id: crypto.randomUUID(), entryId: id, gloss, definition: {}, semanticDomains: [], exampleSentences: [], pictures: [],
-    }) as unknown as ISense);
-    await api.createEntry({...template, id, citationForm: {}, lexemeForm: {seh: headword}, homographNumber: 0, senses, components: [], complexForms: []} as IEntry, {} as never);
+    }));
+    await api.createEntry({...template, id, citationForm: {}, lexemeForm: {seh: headword}, homographNumber: 0, senses, components: [], complexForms: []}, {} as never);
     return id;
   }, {headword, glosses});
 }
@@ -64,6 +65,20 @@ test('selects one row, opens the word at that meaning, and steps from row to row
   await page.keyboard.press('Alt+PageUp');
   await page.keyboard.press('Alt+PageUp');
   await expect(selected()).toContainText('khomox');
+});
+
+test('focuses the meaning also in a view that hides its first fields', async () => {
+  await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
+    id: crypto.randomUUID(), name: 'No gloss field', base,
+    entryFields: [{fieldId: 'lexemeForm'}], senseFields: [{fieldId: 'definition'}], exampleFields: [],
+  }), ViewBase.FwLite);
+  await page.getByRole('button', {name: 'View options'}).first().click();
+  await page.getByRole('radio', {name: 'No gloss field (Lite)'}).click();
+  await page.keyboard.press('Escape');
+  await sortByGloss();
+  await row('_c family', 'nyumbax').click();
+
+  await expect(page.locator('[data-field-id="definition"]').nth(2).locator(':focus')).toHaveCount(1);
 });
 
 test('a reload keeps the order and the row', async () => {

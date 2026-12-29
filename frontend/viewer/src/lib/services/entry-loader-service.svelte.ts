@@ -64,7 +64,7 @@ function filterOptions(query: EntryQuery): IFilterQueryOptions {
 
 function glossOptions(query: EntryQuery, offset: number, count: number): IGlossRowOptions | undefined {
   if (query.sort?.field !== GLOSS_SORT) return undefined;
-  return {...filterOptions(query), writingSystem: query.sort.writingSystem ?? 'default', offset, count};
+  return {...filterOptions(query), writingSystem: query.sort.writingSystem ?? 'default', headwordWritingSystem: query.sort.headwordWs ?? 'default', offset, count};
 }
 
 /** How many rows a query has: entries, or in gloss order their senses. */

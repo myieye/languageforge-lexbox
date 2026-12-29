@@ -135,7 +135,7 @@
     return ws?.name || shownSortWs || '';
   });
   /** What the rows need to show, by the order they are in. */
-  const rowProps = $derived(glossOrder ? {glossWs: shownSortWs} : {sortWs: shownSortWs, previewDictionary});
+  const rowProps = $derived(glossOrder ? {glossWs: shownSortWs, sortWs: shownSort?.headwordWs} : {sortWs: shownSortWs, previewDictionary});
   const canCreateFromSearch = $derived(shownSearch.trim() && !disableNewEntry && features.write);
 
   // "Add to dictionary" is offered only for a word the dictionary doesn't have yet, so the row never sits
@@ -559,7 +559,7 @@
   });
 
   function currentFilters() {
-    return {publication, partOfSpeech, semanticDomain, sortWs: sort?.field === GLOSS_SORT ? undefined : sort?.writingSystem};
+    return {publication, partOfSpeech, semanticDomain, sortWs: sort?.field === GLOSS_SORT ? sort.headwordWs : sort?.writingSystem};
   }
   // The create row belongs to `results`, so it uses the filters they were loaded with: the live ones at the moment they land.
   let shownFilters = $state.raw(currentFilters());

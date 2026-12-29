@@ -542,7 +542,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     // sorted by headword first, which the stable sort keeps for the same gloss
     return this.getFilteredSortedEntries(query, options && {
       ...options,
-      order: {field: SortField.Headword, writingSystem: 'default', ascending: true},
+      order: {field: SortField.Headword, writingSystem: options.headwordWritingSystem, ascending: true},
     }).flatMap<IGlossRow & {gloss: string}>(entry => entry.senses.length
       ? entry.senses.map(sense => ({entry, senseId: sense.id, gloss: sense.gloss[ws] ?? ''}))
       : [{entry, gloss: ''}],

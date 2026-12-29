@@ -10,5 +10,6 @@ export interface IGlossRowOptions extends IFilterQueryOptions
 	writingSystem: string;
 	count: number;
 	offset: number;
+	headwordWritingSystem: string;
 }
 /* eslint-enable */

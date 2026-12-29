@@ -175,8 +175,9 @@
     if (!senseElement) entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
     // Pressed again, a Next button without the focus would type into the word instead
     if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) {
-      const field = senseElement ? senseElement.querySelector<HTMLElement>('[data-field-id]') : editorRef;
-      findFirstTabbable(field)?.focus({preventScroll: !!senseElement});
+      // by field, since a sense starts with buttons to move and delete it; the view can hide some fields
+      const fields = senseElement ? [...senseElement.querySelectorAll<HTMLElement>('[data-field-id]')] : [editorRef];
+      fields.map(field => findFirstTabbable(field)).find(field => !!field)?.focus({preventScroll: !!senseElement});
     }
   });
 </script>

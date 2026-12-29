@@ -88,6 +88,17 @@ public abstract class GlossRowTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task RowsWithTheSameGlossOrNone_AreSortedByTheChosenHeadwordWritingSystem()
+    {
+        await Api.CreateWritingSystem(AnalysisWs("fr") with { Type = WritingSystemType.Vernacular });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "a", ["fr"] = "z" }, Senses = [Meaning("dog"), Meaning(null)] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "b", ["fr"] = "y" }, Senses = [Meaning("dog"), Meaning(null)] });
+
+        (await Rows()).Should().Equal("dog/a", "dog/b", "/a", "/b");
+        (await Rows(null, new GlossRowOptions { HeadwordWritingSystem = "fr" })).Should().Equal("dog/b", "dog/a", "/b", "/a");
+    }
+
+    [Fact]
     public async Task SortsByTheChosenAnalysisWritingSystem_WithItsCollation()
     {
         await CreateWritingSystemWithCollation(AnalysisWs("cs") with { SystemCollationLocale = "cs" });

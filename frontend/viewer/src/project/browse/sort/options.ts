@@ -24,4 +24,6 @@ export interface SortConfig {
    * default vernacular — the historical behavior.
    */
   writingSystem?: string;
+  /** For glosses: the vernacular writing system to show, and to sort rows with the same gloss by. */
+  headwordWs?: string;
 }

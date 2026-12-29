@@ -455,7 +455,8 @@ public class MiniLcmRepository(
     private async Task<IQueryable<SenseRow>> SortedGlossRows(string? query, GlossRowOptions options)
     {
         var glossWs = (await GetGlossWritingSystem(options)).WsId;
-        var headwordWs = (await GetWritingSystem(default, WritingSystemType.Vernacular))!.WsId;
+        var headwordWs = (await GetWritingSystem(options.HeadwordWritingSystem, WritingSystemType.Vernacular))?.WsId
+            ?? throw NotFoundException.ForWs(options.HeadwordWritingSystem, WritingSystemType.Vernacular);
         return (await FilteredSenseRows(query, options)).ApplyGlossOrder(dbContext.GetTable<MorphType>(), glossWs, headwordWs);
     }
 

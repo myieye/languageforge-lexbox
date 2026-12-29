@@ -87,7 +87,7 @@
   const effectiveGlossWs = $derived((glossWritingSystems.find(ws => ws.wsId === query.glossWs) ?? glossWritingSystems[0])?.wsId);
   const sort = $derived<SortConfig>({
     ...query.sort ?? {field: autoSortField, dir: 'asc'},
-    writingSystem: glossOrder ? effectiveGlossWs : effectiveSortWs,
+    ...glossOrder ? {writingSystem: effectiveGlossWs, headwordWs: effectiveSortWs} : {writingSystem: effectiveSortWs},
   });
   const entryMode: EntryListViewMode = $derived(entryListViewMode.current === 'preview' ? 'preview' : 'simple');
 

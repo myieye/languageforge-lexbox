@@ -138,6 +138,8 @@ public record GlossRowOptions(
     bool MatchDiacritics = false) : FilterQueryOptions(null, Filter, MatchDiacritics)
 {
     public static new GlossRowOptions Default { get; } = new();
+    /// <summary>The vernacular writing system that sorts rows with the same gloss, or without one.</summary>
+    public WritingSystemId HeadwordWritingSystem { get; init; }
 
     public override GlossRowOptions Normalized(NormalizationForm form)
     {

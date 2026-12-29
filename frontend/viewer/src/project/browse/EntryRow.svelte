@@ -138,7 +138,7 @@
           {/if}
           {#if rowGloss?.text}<bdi>{rowGloss.text}</bdi>{:else}<span class="text-muted-foreground font-normal" data-no-search-highlight>{$t`No gloss`}</span>{/if}
         </h2>
-        {@const headword = writingSystemService.viewBestHeadword(entry, viewService.currentView)}
+        {@const headword = writingSystemService.viewBestHeadword(entry, viewService.currentView, sortWs)}
         <div class="flex justify-between items-end gap-2">
           <div class="min-w-0 text-base wrap-break-word">
             {#if headword}<bdi>{headword}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
