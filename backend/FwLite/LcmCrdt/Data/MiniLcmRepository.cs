@@ -51,8 +51,8 @@ public class MiniLcmRepository(
 {
     public EntrySearchService? SearchService { get; } = entrySearchService;
 
-    // Complex forms sort with the same collation as the entry list
-    private IComparer<string> ComplexFormComparer(WritingSystem? writingSystem) =>
+    // Complex forms and reversal indexes sort with the same collation as the entry list
+    internal IComparer<string> TextComparer(WritingSystem? writingSystem) =>
         writingSystem is null
             ? cultureProvider.GetCompareInfo(null).GetStringComparer(CompareOptions.IgnoreCase)
             : collatorProvider.GetCollator(writingSystem);
@@ -115,6 +115,12 @@ public class MiniLcmRepository(
         return await AsyncExtensions.FirstOrDefaultAsync(WritingSystemsOrdered, ws => ws.WsId == id && ws.Type == type);
     }
 
+    /// <summary>Analysis first, which is what most reversal indexes are for</summary>
+    public async Task<WritingSystem?> FindWritingSystem(WritingSystemId id)
+    {
+        return await GetWritingSystem(id, WritingSystemType.Analysis) ?? await GetWritingSystem(id, WritingSystemType.Vernacular);
+    }
+
     public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
         ComplexFormComponent complexFormComponent,
         BetweenPosition? between = null)
@@ -155,7 +161,7 @@ public class MiniLcmRepository(
         (queryable, options) = await FilterAndSortEntries(query, options ?? QueryOptions.Default);
 
         queryable = options.ApplyPaging(queryable);
-        var complexFormComparer = ComplexFormComparer(await GetWritingSystem(default, WritingSystemType.Vernacular));
+        var complexFormComparer = TextComparer(await GetWritingSystem(default, WritingSystemType.Vernacular));
         await EnsureConnectionOpen();//sometimes there can be a race condition where the collations arent setup
         //separate statements for the entries and their children, so one snapshot keeps the graph consistent for sync.
         //Held while the caller consumes the stream: in WAL mode that only delays checkpoints
@@ -282,7 +288,7 @@ public class MiniLcmRepository(
         if (entry is not null)
         {
             var sortWs = await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular);
-            var complexFormComparer = ComplexFormComparer(sortWs);
+            var complexFormComparer = TextComparer(sortWs);
             entry.Finalize(complexFormComparer);
         }
 
@@ -297,7 +303,7 @@ public class MiniLcmRepository(
             await LoadEntryChildren(loaded);
             return loaded;
         });
-        var complexFormComparer = ComplexFormComparer(await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular));
+        var complexFormComparer = TextComparer(await GetWritingSystem(WritingSystemId.Default, WritingSystemType.Vernacular));
         foreach (var entry in entries) entry.Finalize(complexFormComparer);
         return [..entries];
     }
