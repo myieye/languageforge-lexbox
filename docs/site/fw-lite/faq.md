@@ -106,6 +106,16 @@ The result is a new change in the history, so you can undo it the same way.
 
 If you opened a **FieldWorks project directly** on this computer, there is no history.
 
+## How do I change the language of the app?
+
+On the home screen, choose the button with the languages icon (文A) at the top right. Inside a
+project, open **Help & More** at the bottom of the sidebar; the language is the last item. Each
+language is listed under its own name. The app remembers your choice on that device.
+
+If you have never chosen a language, the app starts in the language of your device as soon as
+most of the app is translated into it. Until then it starts in English. You can always choose
+another language, even one that is only partly translated: the rest is shown in English.
+
 ## Is my work safe if my phone or computer breaks?
 
 Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,

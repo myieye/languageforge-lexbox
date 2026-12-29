@@ -93,6 +93,8 @@ The local API has no login, so FW Lite's web server decides by where a request c
 
 Source strings live in gettext catalogs; Crowdin holds the translations, but only for FW Lite's `en.po` and the Platform.Bible extension description (`crowdin.yml`). The Lexbox web app's JSON strings are not on Crowdin. Inbound, Crowdin opens a PR from `l10n_develop` on each sync. Updated source strings reach Crowdin by a separate upload, not from GitHub. All seven target locales are machine-translation covered, which is why brand names (`Lexbox`, `FieldWorks`, `SIL`) need glossary "Trademark" entries, because MT otherwise translates them literally.
 
+FieldWorks Lite starts in the first of the device's languages (`navigator.languages`) that is at least 90% translated, unless the user chose a language. The build counts this from the `.po` files (`frontend/viewer/vite-plugin-translated-locales.ts`) and prints the percentages, so a language switches itself on when its translations arrive, and off again if too many new strings are untranslated. It counts strings, not their quality.
+
 ## Observability: OpenTelemetry and Honeycomb
 
 The server-side services (lexbox-api, the UI, hgweb and FwHeadless) export OTEL traces to an otel-collector sidecar in the lexbox pod (gRPC 4317, HTTP 4318), which forwards to Honeycomb. The "Error code" shown at the bottom of an error message in the app is the trace ID, so support can find what went wrong.
