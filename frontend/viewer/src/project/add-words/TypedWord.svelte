@@ -59,7 +59,7 @@
 
   function save(typed: string): AddedWord {
     const match = findMorphType(typed, morphTypes.current);
-    return match.valid ? words.addText(stripMarkers(typed, match), match.kind) : words.addText(typed);
+    return match.valid ? words.addText(stripMarkers(typed, match), match.kind, typed) : words.addText(typed);
   }
 
   /** A new word is saved before its meaning is typed. One that exists already waits for the meaning. */
@@ -108,7 +108,13 @@
   function correct(added: AddedWord | undefined, typed: string): Looked | Promise<Looked> {
     if (!added || !words.words.includes(added)) return look(typed);
     const match = findMorphType(typed, morphTypes.current);
-    words.setWord(added, match.valid ? stripMarkers(typed, match) : typed, match.valid ? match.kind : undefined);
+    const kind = match.valid ? match.kind : undefined;
+    const {data} = added;
+    if (kind !== data.morphType && !data.recording && !data.photo) {
+      words.remove(added); // a saved stem can't become an affix
+      return look(typed);
+    }
+    words.setWord(added, match.valid ? stripMarkers(typed, match) : typed, kind, typed);
     return {typed, existing: [], added};
   }
 

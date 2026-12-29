@@ -20,6 +20,8 @@ export interface StoredWord {
   addedAt: number;
   word?: string;
   morphType?: MorphTypeKind;
+  /** The word with the markers of its morph type, for when the entry can't get that type any more */
+  marked?: string;
   gloss?: string;
   topic?: ISemanticDomain;
   recording?: StoredFile;

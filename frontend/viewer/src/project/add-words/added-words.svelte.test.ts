@@ -1,4 +1,5 @@
-import type {IEntry, IMiniLcmJsInvokable, IPicture} from '$lib/dotnet-types';
+import {morphTypeChangeProblem} from '$project/data/morph-type-change';
+import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture} from '$lib/dotnet-types';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {flushSync} from 'svelte';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
@@ -27,7 +28,10 @@ const api = {
     if (entries.has(entry.id)) throw new Error('exists');
     entries.set(entry.id, structuredClone(entry));
   }),
-  updateEntry: (_: IEntry, after: IEntry) => call('updateEntry', () => entries.set(after.id, structuredClone(after))),
+  updateEntry: (_: IEntry, after: IEntry) => call('updateEntry', () => {
+    if (morphTypeChangeProblem(entries.get(after.id)!, after.morphType)) throw new Error('Cannot change the morph type');
+    entries.set(after.id, structuredClone(after));
+  }),
   createPicture: (entryId: string, _: string, picture: IPicture) => call('createPicture', () => entries.get(entryId)!.senses[0].pictures.push(picture)),
   deleteEntry: (id: string) => Promise.resolve(void entries.delete(id)),
   saveFile: (_: Blob, {filename}: {filename: string}) => call('saveFile', () => {
@@ -299,6 +303,16 @@ describe('nothing is lost', () => {
     vi.restoreAllMocks();
     only();
   });
+});
+
+it('an affix for a photo keeps its marker, as the type of a saved word cannot change', async () => {
+  const words = open();
+  words.addPhoto(photo());
+  await settled(words);
+  const word = words.addText('anga', MorphTypeKind.Suffix, '-anga');
+  await settled(words);
+  expect(word.status).toBe('saved');
+  expect(only()).toMatchObject({lexemeForm: {seh: '-anga'}, morphType: MorphTypeKind.Stem});
 });
 
 describe('taking a word off', () => {

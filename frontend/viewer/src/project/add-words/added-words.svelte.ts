@@ -9,6 +9,7 @@ import {defaultEntry, defaultSense, randomId} from '$lib/utils';
 import {delay} from '$lib/utils/time';
 import {generatedMediaFilename} from '$lib/utils/media-filename';
 import {useWritingSystemService} from '$project/data';
+import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {useProjectContext} from '$project/project-context.svelte';
 import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
 
@@ -192,14 +193,14 @@ export class AddedWords {
     });
   }
 
-  addText(word: string, morphType?: MorphTypeKind): AddedWord {
+  addText(word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
     const target = this.#target(data => !data.word);
-    this.setWord(target, word, morphType);
+    this.setWord(target, word, morphType, marked);
     return target;
   }
 
-  setWord(target: AddedWord, word: string, morphType?: MorphTypeKind): void {
-    Object.assign(target.data, {word, morphType});
+  setWord(target: AddedWord, word: string, morphType?: MorphTypeKind, marked?: string): void {
+    Object.assign(target.data, {word, morphType, marked});
     this.#save(target);
   }
 
@@ -367,10 +368,10 @@ export class AddedWords {
         await unlessConnectionLost(() => api.createPicture(data.id, data.senseId, pictureOf(saving)));
       }
       const before = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? existing;
-      const after = this.#filled(saving, structuredClone(before));
+      const after = this.#filled(saving, structuredClone(before), true);
       if (JSON.stringify(before) !== JSON.stringify(after)) await unlessConnectionLost(() => api.updateEntry(before, after));
     } else {
-      await unlessConnectionLost(() => api.createEntry(this.#filled(saving, defaultEntry()), createEntryOptions.withMainPublication));
+      await unlessConnectionLost(() => api.createEntry(this.#filled(saving, defaultEntry(), false), createEntryOptions.withMainPublication));
     }
     data.saved = {word: saving.word, gloss: saving.gloss, recording: saving.recording?.mediaUri, photo: saving.photo?.mediaUri};
     return true;
@@ -383,12 +384,13 @@ export class AddedWords {
     return !!current && current !== saved?.[part];
   }
 
-  #filled(data: StoredWord, entry: IEntry): IEntry {
+  #filled(data: StoredWord, entry: IEntry, isSaved: boolean): IEntry {
     const languages = this.#options.languages();
     entry.id = data.id;
     if (this.#isNew(data, 'word') && languages.word) {
-      entry.lexemeForm[languages.word] = data.word!;
-      if (data.morphType) entry.morphType = data.morphType;
+      const keepsType = isSaved && !!data.morphType && !!morphTypeChangeProblem(entry, data.morphType);
+      entry.lexemeForm[languages.word] = keepsType && data.marked || data.word!;
+      if (data.morphType && !keepsType) entry.morphType = data.morphType;
     }
     if (this.#isNew(data, 'recording') && languages.recording) entry.lexemeForm[languages.recording] = data.recording!.mediaUri!;
     if (!this.#isNew(data, 'gloss') && !this.#isNew(data, 'photo') && (data.saved || !data.topic)) return entry;

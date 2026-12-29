@@ -267,6 +267,30 @@ test.describe('on a computer', () => {
     await expect.poll(() => typed(page)).toEqual([['zzkali', undefined], ['zzmwezi', undefined]]);
   });
 
+  test('a word corrected to a suffix is one', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.evaluate(() => {
+      // As in a real project
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const update = demoApi.updateEntry.bind(demoApi);
+      demoApi.updateEntry = async (before, after) => {
+        const current = await demoApi.getEntry(after.id);
+        if (current && current.morphType !== after.morphType) throw new Error('Cannot change the morph type');
+        return update(before, after);
+      };
+    });
+    for (const word of ['zzanga', '-zzanga']) {
+      await ui.word.fill(word);
+      await ui.word.press('Enter');
+      await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    }
+    await ui.gloss.fill('shine');
+    await ui.gloss.press('Enter');
+    await expect.poll(() => typed(page)).toEqual([['zzanga', 'shine']]);
+    const [entry] = await find(page, ({lexemeForm}) => lexemeForm.seh === 'zzanga');
+    expect(entry.morphType).toBe('Suffix');
+  });
+
   test('a removed word is gone once the page is left', async ({page}) => {
     const ui = await openPage(page, true);
     await ui.word.fill('zzkali');
