@@ -5,6 +5,7 @@ using LexBoxApi.GraphQL.CustomTypes;
 using LexBoxApi.Models.Project;
 using LexBoxApi.Services;
 using LexBoxApi.Services.Email;
+using LexBoxApi.Services.ProjectLinks;
 using LexCore;
 using LexCore.Analytics;
 using LexCore.Entities;
@@ -74,6 +75,7 @@ public class ProjectMutations
         LoggedInContext loggedInContext,
         AddProjectMemberInput input,
         LexBoxDbContext dbContext,
+        ProjectLinkService projectLinkService,
         IEmailService emailService)
     {
         await permissionService.AssertCanManageProject(input.ProjectId);
@@ -120,6 +122,7 @@ public class ProjectMutations
 
         user.AssertHasVerifiedEmailForRole(input.Role);
         user.UpdateCreateProjectsPermission(input.Role);
+        await projectLinkService.ForgetRemoval(input.ProjectId, user.Id);
         dbContext.ProjectUsers.Add(
             new ProjectUsers { Role = input.Role, ProjectId = input.ProjectId, UserId = user.Id });
         user.UpdateUpdatedDate();
@@ -141,6 +144,7 @@ public class ProjectMutations
         LoggedInContext loggedInContext,
         BulkAddProjectMembersInput input,
         LexBoxDbContext dbContext,
+        ProjectLinkService projectLinkService,
         ILexboxAnalyticsService analytics)
     {
         await permissionService.AssertCanCreateGuestUserInProject(input.ProjectId);
@@ -196,6 +200,7 @@ public class ProjectMutations
                 }
             }
         }
+        await projectLinkService.ForgetRemoval(input.ProjectId, [..existingUsers.Select(u => u.Id)]);
         await dbContext.SaveChangesAsync();
         foreach (var createdUserId in createdUserIds)
             _ = analytics.TrackAccountCreated(createdUserId, AccountCreatedVia.ProjectInvite);
@@ -480,11 +485,11 @@ public class ProjectMutations
     [UseProjection]
     public async Task<IQueryable<Project>> RemoveProjectMember(RemoveProjectMemberInput input,
         IPermissionService permissionService,
-        LexBoxDbContext dbContext)
+        LexBoxDbContext dbContext,
+        ProjectLinkService projectLinkService)
     {
         await permissionService.AssertCanManageProject(input.ProjectId);
-        await dbContext.ProjectUsers.Where(pu => pu.ProjectId == input.ProjectId && pu.UserId == input.UserId)
-            .ExecuteDeleteAsync();
+        await projectLinkService.RemoveMember(input.ProjectId, input.UserId);
         // Not doing .Include() above because we don't want the project or user removed, just the many-to-many table row
         var user = await dbContext.Users.FindAsync(input.UserId);
         if (user is not null) user.UpdateUpdatedDate();
