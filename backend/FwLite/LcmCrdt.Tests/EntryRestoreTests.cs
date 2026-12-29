@@ -158,6 +158,9 @@ public class EntryRestoreTests : IAsyncLifetime
                 }
             ],
         };
+        // The entry is their third homograph
+        await CreateEntry("citation");
+        await CreateEntry("citation");
         await Api.CreateEntry(new Entry
         {
             Id = id,

@@ -38,14 +38,29 @@ public class HistoryServiceRandomTests : HistoryServiceActivityTestsBase
         if (seed % 2 == 0) await DataModel.RegenerateSnapshots();
 
         var ordered = _commits.OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter).ThenBy(c => c.Id).ToArray();
+        // A link to a sense follows it to another entry. The states in between aren't all stored, so its history only has to name the entries it has now
+        Dictionary<Guid, (HashSet<Guid> Now, HashSet<Guid> Ever)> linkedEntries = [];
+        foreach (var linkId in _links.Keys)
+        {
+            HashSet<Guid> ever = [];
+            foreach (var commit in ordered.Where(c => c.ChangeEntities.Any(ce => ce.EntityId == linkId || ce.Change is MoveSenseToEntryChange)))
+            {
+                if (await DataModel.GetAtCommit<ComplexFormComponent>(commit.Id, linkId) is { } then) ever.UnionWith([then.ComplexFormEntryId, then.ComponentEntryId]);
+            }
+            var now = (await DataModel.GetLatest<ComplexFormComponent>(linkId))!;
+            linkedEntries[linkId] = ([now.ComplexFormEntryId, now.ComponentEntryId], ever);
+        }
         foreach (var id in _entries.Concat(_senses).Concat(_links.Keys))
         {
+            var history = await Service.GetHistory(id);
+            var links = history.Select(h => h.EntityId).Where(_links.ContainsKey).ToHashSet();
+            links.Should().Contain(_links.Keys.Where(l => linkedEntries[l].Now.Contains(id)));
+            links.Except([id]).Should().OnlyContain(l => linkedEntries[l].Ever.Contains(id));
             var expected =
                 from commit in ordered
                 from change in commit.ChangeEntities.OrderBy(c => c.Index)
-                where change.EntityId == id || (_links.TryGetValue(change.EntityId, out var link) && (link.ComplexFormEntryId == id || link.ComponentEntryId == id))
+                where change.EntityId == id || links.Contains(change.EntityId)
                 select (commit.Id, change.Index, change.EntityId);
-            var history = await Service.GetHistory(id);
             history.Select(h => (h.CommitId, h.changeIndex, h.EntityId)).Should().Equal(expected);
             history.Should().OnlyContain(h => h.Entity == null || h.Entity.Id == h.EntityId);
             history.Should().OnlyContain(h => !_links.ContainsKey(h.EntityId) || h.Info.Entry!.Id == _links[h.EntityId].ComplexFormEntryId);
@@ -56,7 +71,7 @@ public class HistoryServiceRandomTests : HistoryServiceActivityTestsBase
         {
             var context = await Service.LoadChangeContext(commitId, index);
             var link = _links[ordered.Single(c => c.Id == commitId).ChangeEntities.Single(c => c.Index == index).EntityId];
-            context.AffectedEntries.Select(e => e.Id).Should().Equal(link.ComplexFormEntryId, link.ComponentEntryId);
+            context.AffectedEntries.Select(e => e.Id).Should().BeEquivalentTo(linkedEntries[link.EntityId].Now);
         }
 
         await CheckActivity(random, ordered);
