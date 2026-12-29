@@ -33,6 +33,12 @@ public class LetterFinderTests
     [InlineData("th", "กา เกาะ แก ขา ไข่", "ก ข")]
     [InlineData("th", "เกาะ แก ไข่ โขน เ", "ก ข เ")]
     [InlineData("lo", "ເກົ່າ ແກະ ໄຂ່", "ກ ຂ")]
+    // the sort skips ฯ
+    [InlineData("th", "ลา ฯลฯ เสือ หมา", "ล ส ห")]
+    // the letter is without the tone, whichever word comes first
+    [InlineData("vi", "ậm ộc ợt", "â ô ơ")]
+    // these sort as "ae" and "oe"
+    [InlineData("fr", "ærien azur œuf olive zéro", "a o z")]
     public void FindLetters_FollowsTheLanguage(string locale, string words, string expected)
     {
         Letters(IcuCollator.FromLocale(locale), words).Should().Be(expected);
@@ -42,6 +48,7 @@ public class LetterFinderTests
     [Theory]
     [InlineData("&g < g'' <<< G'' < gh", "ga g'a gha ha g'o", "g g' gh h")]
     [InlineData("&z < ''", "'a zoo ba", "b z '")]
+    [InlineData("&[last secondary ignorable] <<< ʔ", "ʔaba aca ʔabo ba ʔ", "# a b")]
     [InlineData("&n < ng < ngg", "nab nga ngga ngo oa", "n ng ngg o")]
     // characters without a standard meaning, which some fonts use for letters
     [InlineData("", "zoo \uF25Aa", "z \uF25A")]
@@ -78,7 +85,11 @@ public class LetterFinderTests
     [InlineData("", "ሀገር ሁሉ ህዝብ ለሊት ልብ ቀን ቈላ", "ሀ ለ ቀ ቈ")]
     [InlineData("", "ሁሉ ህዝብ ልብ", "ሀ ለ")]
     // the project sorts one form elsewhere, so the consonant has words in two places
-    [InlineData("&ለ < ሁ", "ሀገር ሁሉ ህዝብ ለሊት ልብ", "ሀ ለ ሁ ል")]
+    [InlineData("&ለ < ሁ", "ሀገር ሁሉ ህዝብ ለሊት ልብ ሎሚ", "ሀ ለ ሁ ል")]
+    // letters with the same sound sort as one
+    [InlineData("&ሀ << ሐ << ኀ &ሁ << ሑ &ህ << ሕ &ሰ << ሠ &ሱ << ሡ", "ሑዳ ሀገር ሁሉ ኀይል ሕዝብ ህግ ሠላም ሰው ሡሳ ሱቅ", "ሀ ሰ")]
+    // letters of other languages than Amharic
+    [InlineData("", "ለሊት ⶀa መሬት ᎀa ᎁa ⶠa ⶡa ⶨa ሰው ꬁa ꬃa", "ለ መ ᎀ ሰ ꬁ ⶠ ⶨ")]
     public void FindLetters_OfEthiopic_AreItsConsonants(string rules, string words, string expected)
     {
         Letters(IcuCollator.FromRules(rules), words).Should().Be(expected);
@@ -87,6 +98,7 @@ public class LetterFinderTests
     [Theory]
     [InlineData("zh", "爱 八 丁 国 好 山 张 赵 中 abc 12", "# A B D G H S Z a")]
     [InlineData("zh-Hant", "一 丁 人 山 水 好 愛 abc", "1劃 2劃 3劃 4劃 6劃 13劃 a")]
+    [InlineData("zh", "爱 中 zoo", "A Z z")]
     [InlineData("zh-u-co-zhuyin", "八 丁 你 国 abc", "ㄅ ㄉ ㄋ ㄍ a")]
     [InlineData("zh-u-co-zhuyin", "八 国 ㄇㄚ", "ㄅ ㄍ ㄇ")]
     [InlineData("zh-Hant", "一 ㄅㄚ ㄇㄚ", "1劃 ㄅ ㄇ")]

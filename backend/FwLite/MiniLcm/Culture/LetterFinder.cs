@@ -31,24 +31,43 @@ public static class LetterFinder
         var count = headwords.Count;
         var sections = new List<(string Letter, int Start)>();
         var chineseGroups = ChineseGroups.Of(comparer);
-        string? current = null;
+        var ethiopicConsonants = new EthiopicConsonants(comparer);
+        // What the last section stands for. A Chinese group is not a letter that a word can start with.
+        string? current = null, chineseGroup = null, ethiopicConsonant = null;
         for (var i = 0; i < count; i++)
         {
             var word = headwords[ascending ? i : count - 1 - i];
-            var letter = string.IsNullOrEmpty(word) || (current is not null && IsInSection(word, current, comparer))
-                ? null
-                : chineseGroups?.Find(word) ?? LetterOf(word, comparer);
-            // Words without a letter come before the first one. Any others belong to the letter around them.
-            if (letter is null && i > 0) continue;
-            if (letter is not null && EthiopicConsonant(letter) is { } consonant)
+            if (string.IsNullOrEmpty(word))
             {
-                if (consonant == current) continue;
+                if (i == 0) sections.Add(("", 0));
+                continue;
+            }
+            if (chineseGroups?.Find(word) is { } group)
+            {
+                if (group == chineseGroup) continue;
+                (current, chineseGroup, ethiopicConsonant) = (null, group, null);
+                sections.Add((group, i));
+                continue;
+            }
+            if (current is not null && IsInSection(word, current, comparer)) continue;
+            var letter = LetterOf(word, comparer);
+            // Words without a letter come before the first one. Any others belong to the letter around them.
+            if (letter is null)
+            {
+                if (i == 0) sections.Add(("", 0));
+                continue;
+            }
+            var consonant = ethiopicConsonants.Of(letter);
+            if (consonant is not null)
+            {
+                if (consonant == ethiopicConsonant) continue;
                 // A project can sort some forms of a consonant elsewhere. Those keep their own letter.
                 if (sections.All(s => s.Letter != consonant)) letter = consonant;
             }
-            if (letter is not null && letter == current) continue;
-            current = letter;
-            sections.Add((letter ?? "", i));
+            // "æon" sorts as "aeon", so if it comes first, its letter is A once a word like "azure" follows
+            if (current is not null && IsInSection(current, letter, comparer)) sections[^1] = (letter, sections[^1].Start);
+            else sections.Add((letter, i));
+            (current, chineseGroup, ethiopicConsonant) = (letter, null, consonant);
         }
 
         if (ascending) return [..sections.Select(s => new EntryLetter(s.Letter, s.Start))];
@@ -62,24 +81,33 @@ public static class LetterFinder
     private static string? LetterOf(string word, IComparer<string?> comparer)
     {
         word = word.Normalize(NormalizationForm.FormD);
+        // The sort may skip the word's first characters, such as a hyphen or a glottal stop
+        while (word.Length > 0 && IsSkipped(word[..FirstRuneLength(word)], comparer)) word = word[FirstRuneLength(word)..];
         var beginning = ShortestSectionOf(word, comparer);
         if (beginning is null) return null;
         // Characters that aren't letters to Unicode can still be letters of an alphabet that sorts them like one.
-        if (IsLetter(word, 0) || comparer.Compare(beginning, "9" + Highest) > 0 || IsInPlainAlphabet(beginning, comparer))
-            return beginning.Normalize(NormalizationForm.FormC);
-
-        // The sort may skip the word's first characters, such as a hyphen. Then the word sits among the words without them.
-        var firstLetter = 0;
-        while (firstLetter < word.Length && !IsLetter(word, firstLetter))
-            firstLetter += Rune.GetRuneAt(word, firstLetter).Utf16SequenceLength;
-        if (firstLetter == word.Length) return null;
-        var letter = ShortestSectionOf(word[firstLetter..], comparer);
-        return letter is not null && IsInSection(word, letter, comparer) ? letter.Normalize(NormalizationForm.FormC) : null;
+        if (!IsLetter(word, 0) && comparer.Compare(beginning, "9" + Highest) <= 0 && !IsInPlainAlphabet(beginning, comparer))
+            return null;
+        return WithoutOtherMarks(beginning, comparer).Normalize(NormalizationForm.FormC);
     }
 
-    /// <summary>The first of the forms a consonant has with each vowel. Unicode has them in rows of eight.</summary>
-    private static string? EthiopicConsonant(string letter) =>
-        letter is [>= '\u1200' and <= '\u1357'] ? ((char)(letter[0] & ~7)).ToString() : null;
+    private static int FirstRuneLength(string text) => Rune.GetRuneAt(text, 0).Utf16SequenceLength;
+
+    /// <summary>Whether the text makes no difference in front of something else.</summary>
+    private static bool IsSkipped(string text, IComparer<string?> comparer) =>
+        comparer.Compare(text + Highest + Highest, $"{Highest}{Lowest}") > 0;
+
+    /// <summary>In "ậ" the dot, which isn't part of the letter, comes before the circumflex, which is.</summary>
+    private static string WithoutOtherMarks(string letter, IComparer<string?> comparer)
+    {
+        for (var i = letter.Length - 1; i > 0; i--)
+        {
+            if (char.GetUnicodeCategory(letter[i]) != UnicodeCategory.NonSpacingMark) continue;
+            var shorter = letter.Remove(i, 1);
+            if (IsInSection(letter, shorter, comparer)) letter = shorter;
+        }
+        return letter;
+    }
 
     /// <summary>Not for modifier letters, such as the stress mark in "ˈaba", which may or may not be letters of the alphabet.</summary>
     private static bool IsLetter(string word, int index)
@@ -114,6 +142,37 @@ public static class LetterFinder
         if (comparer.Compare(word, letter + Highest) >= 0) return false;
         // "a" sorts before "á" but belongs to its section: with something after both, only the primary weights count
         return comparer.Compare(word, letter) >= 0 || comparer.Compare(word + Highest, letter + Lowest) > 0;
+    }
+
+    /// <summary>
+    /// The first of the forms a consonant has with each vowel. Unicode has most of them in rows of eight.
+    /// Consonants that the project sorts as one, such as ሀ and ሐ in Amharic, are one letter.
+    /// </summary>
+    private sealed class EthiopicConsonants(IComparer<string?> comparer)
+    {
+        private const string OaForms = "ለመረሰሸበተቸነኘአዘደዸጀጠጨጰፐ";
+        private static readonly string[] Main = [..Enumerable.Range(0, 43).Select(row => $"{(char)(0x1200 + 8 * row)}")];
+        private readonly Dictionary<string, string> _known = [];
+
+        public string? Of(string letter)
+        {
+            if (letter is not [var syllable] || FirstForm(syllable) is not { } firstForm) return null;
+            var consonant = firstForm.ToString();
+            if (_known.TryGetValue(consonant, out var known)) return known;
+            return _known[consonant] = Main.Where(other => IsInSection(consonant, other, comparer)).Order(comparer).FirstOrDefault(consonant);
+        }
+
+        private static char? FirstForm(char syllable) => syllable switch
+        {
+            >= '\u1200' and <= '\u1357' or >= '\u2DA0' and <= '\u2DDE' or >= '\uAB20' and <= '\uAB2E' => (char)(syllable & ~7),
+            // the labialized forms of four consonants
+            >= '\u1380' and <= '\u138F' => (char)(syllable & ~3),
+            // one form each of nineteen consonants
+            >= '\u2D80' and <= '\u2D92' => OaForms[syllable - 0x2D80],
+            // these rows have no first form
+            >= '\uAB01' and <= '\uAB16' => (char)((syllable & ~7) + 1),
+            _ => null,
+        };
     }
 
     /// <summary>
