@@ -26,6 +26,14 @@ export function getReturnUrl({searchParams, origin}: URL): string {
   return parseReturnUrl(searchParams.get('ReturnUrl') ?? searchParams.get('returnTo'), origin);
 }
 
+/**
+ * The page to continue to after verifying an email address, which often happens in another browser.
+ * An app's login (`/api/oauth`) can't be resumed there.
+ */
+export function getContinueUrl(returnUrl: string): string | undefined {
+  return returnUrl && !isApiUrl(returnUrl) && !/^\/(home|user)?([?]|$)/.test(returnUrl) ? returnUrl : undefined;
+}
+
 /** Query string for links between the login and register pages, so that they keep the return url. */
 export function returnUrlQuery(returnUrl: string): `?ReturnUrl=${string}` | '' {
   return returnUrl ? `?ReturnUrl=${encodeURIComponent(returnUrl)}` : '';

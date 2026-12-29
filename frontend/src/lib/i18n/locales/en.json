@@ -101,6 +101,7 @@
       "change_success": "You've successfully updated your email address.",
       "verify_to_change": "You've requested to change your e-mail address to {requestedEmail}. The change will only come into effect when you verify the new address. You can do so using the link in the e-mail we just sent you.",
       "go_to_projects": "Go to my projects",
+      "continue": "Continue",
       "check_inbox": "Please check your inbox for the verification email we just sent.",
       "please_verify": "We sent you an email, so that you can verify your email address. Please do so as soon as possible.",
       "resend": "Resend verification email",
