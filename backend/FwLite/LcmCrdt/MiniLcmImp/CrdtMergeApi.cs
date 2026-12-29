@@ -143,19 +143,28 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         bool WasJoinedSince(CustomFieldText text) => CustomTextMerge.HasWords(into, merged, text) && !CustomTextMerge.HasWords(intoThen, merged, text);
     }
 
-    /// <summary>The edits of these entries that came with a merge or its undo. Leaves out those that did nothing, together with their merge, or what replaced them in the same commit</summary>
-    public async Task<ChangeEntity<IChange>[]> GetAppliedEdits(IReadOnlyCollection<Guid> entryIds)
+    /// <summary>
+    /// The merges of others into these entries, and the undos of those. Leaves out those whose edits of the entry did nothing, together with their merge
+    /// or because of another one, or that were replaced in the same commit
+    /// </summary>
+    public async Task<ChangeEntity<IChange>[]> GetAppliedMergesInto(IReadOnlyCollection<Guid> entryIds)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         List<ChangeEntity<IChange>> applied = [];
-        foreach (var edit in await repo.GetEditsOfMerges(entryIds.ToHashSet()))
+        foreach (var change in await repo.GetMergesInto(entryIds.ToHashSet()))
         {
-            if (edit.Change is not JsonPatchChange<Entry> { PatchDocument: var patch }) continue;
-            await using var model = await dataModel.OpenAtCommit(edit.CommitId);
-            if (await model.Get<Entry>(edit.EntityId) is not { } then) continue;
-            var edited = then.Copy();
-            patch.ApplyTo(edited);
-            if (EntrySync.EntryDiffToUpdate(then, edited) is null) applied.Add(edit);
+            await using var model = await dataModel.OpenAtCommit(change.CommitId);
+            // An undo without edits can still have undone it
+            if (change.Change is UndoMergeChange<Entry> undo && await model.Get<Entry>(undo.EntityId) is not { DeletedAt: null }) continue;
+            var edits = MiniLcmRepository.EditsOf(change.Change).Where(e => e.EntityId == change.EntityId).OfType<JsonPatchChange<Entry>>().ToArray();
+            if (edits.Length > 0)
+            {
+                if (await model.Get<Entry>(change.EntityId) is not { } then) continue;
+                var edited = then.Copy();
+                foreach (var edit in edits) edit.PatchDocument.ApplyTo(edited);
+                if (EntrySync.EntryDiffToUpdate(then, edited) is not null) continue;
+            }
+            applied.Add(change);
         }
         return [.. applied];
     }

@@ -460,9 +460,9 @@ public partial class CrdtMiniLcmApi(
     /// <inheritdoc cref="LcmCrdt.Data.MiniLcmRepository.GetCommits"/>
     public Task<Dictionary<Guid, Commit>> GetCommits(IEnumerable<Guid> ids) => entryApi.GetCommits(ids);
 
-    /// <summary>All changes of the entries themselves, without their senses, in the order in which they apply. Also what a merge of others into them changed</summary>
+    /// <summary>All changes of the entries themselves, without their senses, in the order in which they apply. Also merges of others into them, and their undos: the entry of such a change is the other one</summary>
     public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds) =>
-        await entryApi.GetEntryChanges(entryIds, await mergeApi.GetAppliedEdits(entryIds));
+        await entryApi.GetEntryChanges(entryIds, await mergeApi.GetAppliedMergesInto(entryIds));
 
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {

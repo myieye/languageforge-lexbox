@@ -339,10 +339,10 @@ public class CrdtEntryApi(
         return await repo.GetCommits(ids);
     }
 
-    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds, IEnumerable<ChangeEntity<IChange>> editsOfMerges)
+    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds, IEnumerable<ChangeEntity<IChange>> mergesInto)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        return await repo.GetEntryChanges(entryIds, editsOfMerges);
+        return await repo.GetEntryChanges(entryIds, mergesInto);
     }
 
     public async Task<Entry> UpdateEntry(Guid id,

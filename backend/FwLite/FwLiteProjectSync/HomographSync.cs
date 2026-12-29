@@ -32,7 +32,8 @@ internal static class HomographSync
         foreach (var homographs in crdt.GroupBy(GroupOf).Where(g => g.Key is not null))
         {
             var places = homographs.OrderBy(e => e.HomographNumber).Select(e => e.Id).ToArray();
-            Entry[] ordered = [.. inFwData[homographs.Key].Where(e => places.Contains(e.Id)).OrderBy(e => e.HomographNumber)];
+            // Send/Receive can leave the same number twice, which doesn't say which is the first
+            Entry[] ordered = [.. inFwData[homographs.Key].Where(e => places.Contains(e.Id)).OrderBy(e => e.HomographNumber).ThenBy(e => places.IndexOf(e.Id))];
             if (!ordered.Any(HasChanged)) continue;
             var next = new Queue<Guid>(ordered.Select(e => e.Id));
             var known = next.ToHashSet();
