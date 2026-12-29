@@ -79,6 +79,15 @@ public interface IMiniLcmWriteApi
     Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId);
     Task AddPublication(Guid entryId, Guid publicationId);
     Task RemovePublication(Guid entryId, Guid publicationId);
+    /// <summary>
+    /// Adds a form after the entry's other allomorphs.
+    /// </summary>
+    /// <param name="form">Without the markers of the morph type</param>
+    /// <param name="morphType">The one of <see cref="IMiniLcmReadApi.GetNewAllomorphType"/>; refused if that has changed</param>
+    Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        throw new NotSupportedException("Allomorphs are only supported by FieldWorks projects");
+    }
     #endregion
 
     #region Sense

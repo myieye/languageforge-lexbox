@@ -1,13 +1,13 @@
 ---
-title: See the allomorphs of an entry
+title: See and add allomorphs
 sidebar_position: 3
 ---
 
 import AppIcon from '@site/src/components/AppIcon';
 
 An allomorph is another form of the same word or affix, such as *im-* beside *in-*.
-FieldWorks Lite can show the allomorphs that an entry has in FieldWorks Classic. You can't
-change them in FieldWorks Lite.
+FieldWorks Lite can show the allomorphs that an entry has in FieldWorks Classic, and add new
+ones. You can't change or remove them in FieldWorks Lite.
 
 ## Where do I find them?
 
@@ -15,11 +15,10 @@ change them in FieldWorks Lite.
    FieldWorks Projects** on the home screen.
 2. Select <AppIcon name="layers" label="view options" /> above the word list, then under
    **View** choose **FieldWorks Classic**.
-3. Open an entry that has allomorphs. They are listed under **Allomorphs**.
+3. Open an entry. Its allomorphs are listed under **Allomorphs**.
 
 ## I don't see the field
 
-- The entry has no allomorphs.
 - You are using the **FieldWorks Lite** view.
 - You opened a project that you downloaded from Lexbox. Allomorphs aren't shown there yet, but they are
   safe in the FieldWorks project.
@@ -37,6 +36,35 @@ The allomorphs are in the same order as in FieldWorks Classic. Each line shows:
 A line that says **Affix process** is a rule that makes the form. A line that says **(no form)**
 has nothing filled in.
 
-## How do I change one?
+## Add an allomorph
 
-Change it in FieldWorks Classic, in the entry's **Allomorphs** section.
+1. Under **Allomorphs**, choose **Allomorph**.
+2. Type the form. You can type an affix with or without its hyphen.
+3. Choose **Add Allomorph**.
+
+The new allomorph goes to the end of the list, with the same morph type as the lexeme form.
+
+:::warning[You can't undo this in FieldWorks Lite]
+Check the form before you add it. Afterwards you can only change or remove it in FieldWorks
+Classic.
+:::
+
+A new allomorph has no environment, so the FieldWorks parser may use it anywhere. If it is
+only used in certain places, open the entry in FieldWorks Classic and set its environment
+there.
+
+### When is it not possible?
+
+Some allomorphs have to be added in FieldWorks Classic, and FieldWorks Lite then says so:
+
+- **The lexeme form is only used in certain environments.** The FieldWorks parser could prefer
+  the new allomorph, and then no longer recognize words that use the lexeme form.
+- **The morph type needs more than a form.** An infix, for example, needs a position. This is
+  also true for circumfixes and some rare types.
+- **The form is a pattern,** such as `[C][V]`.
+
+Fill in the lexeme form first, in every writing system that you want to use for the allomorph.
+
+## How do I change or remove one?
+
+Do that in FieldWorks Classic, in the entry's **Allomorphs** section.

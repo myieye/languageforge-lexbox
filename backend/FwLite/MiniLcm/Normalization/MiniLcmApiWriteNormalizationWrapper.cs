@@ -370,6 +370,11 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         };
     }
 
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        return _api.AddAllomorph(entryId, id, StringNormalizer.Normalize(form), morphType);
+    }
+
     #endregion
 
     #region Sense

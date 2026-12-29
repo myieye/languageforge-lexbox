@@ -99,6 +99,7 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(Picture),
                 typeof(Allomorph),
                 typeof(AllomorphEnvironment),
+                typeof(NewAllomorphType),
                 typeof(MediaFile),
                 typeof(LcmFileMetadata),
                 typeof(ViewField),
@@ -166,6 +167,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<ProjectRole>().UseString();
         builder.ExportAsEnum<MorphTypeKind>().UseString();
         builder.ExportAsEnum<AllomorphKind>().UseString();
+        builder.ExportAsEnum<NewAllomorphProblem>().UseString();
         builder.ExportAsEnum<SyncStatus>().UseString();
         builder.ExportAsEnum<LoginResult>().UseString();
         builder.ExportAsEnum<DownloadProjectByCodeResult>().UseString();

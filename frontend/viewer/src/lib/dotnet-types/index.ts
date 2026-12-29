@@ -11,6 +11,8 @@ export * from './generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 export * from './generated-types/MiniLcm/Models/AllomorphKind';
 export * from './generated-types/MiniLcm/Models/IAllomorph';
 export * from './generated-types/MiniLcm/Models/IAllomorphEnvironment';
+export * from './generated-types/MiniLcm/Models/INewAllomorphType';
+export * from './generated-types/MiniLcm/Models/NewAllomorphProblem';
 export * from './generated-types/MiniLcm/Models/IComplexFormComponent';
 export * from './generated-types/MiniLcm/Models/IComplexFormType';
 export * from './generated-types/MiniLcm/Models/IEntry';

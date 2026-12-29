@@ -159,6 +159,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<NewAllomorphType> GetNewAllomorphType(Guid entryId)
+    {
+        return _wrappedApi.GetNewAllomorphType(entryId);
+    }
+
+    [JSInvokable]
     public Task<Sense?> GetSense(Guid entryId, Guid id)
     {
         return _wrappedApi.GetSense(entryId, id);
@@ -448,6 +454,14 @@ public class MiniLcmJsInvokable(
     public async Task<Entry> UpdateEntry(Entry before, Entry after)
     {
         var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
+        OnDataChanged();
+        return result;
+    }
+
+    [JSInvokable]
+    public async Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        var result = await Task.Run(async () => await _wrappedApi.AddAllomorph(entryId, id, form, morphType));
         OnDataChanged();
         return result;
     }

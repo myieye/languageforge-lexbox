@@ -57,6 +57,10 @@ public interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Allomorphs are only supported by FieldWorks projects");
     }
+    Task<NewAllomorphType> GetNewAllomorphType(Guid entryId)
+    {
+        throw new NotSupportedException("Allomorphs are only supported by FieldWorks projects");
+    }
     IAsyncEnumerable<CustomView> GetCustomViews()
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
