@@ -112,7 +112,7 @@ same merge. If they were changed differently, the analysis one wins. A new writi
 
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
-are two-phase for the same reason: links between entries come last, and removed links go before new ones. Before the diff, component links whose sense was moved on another device are put on the sense's current entry, so that deleting the old entry doesn't take them along. A variant link to a sense stores only the sense, so it needs no such step. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
+are two-phase for the same reason: links between entries come last, and removed links go before new ones. A link to a sense follows the sense to another entry by itself, in FieldWorks and in FieldWorks Lite, so a moved sense needs no change to its links. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
 **Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and
@@ -132,9 +132,12 @@ FieldWorks, comments and new senses in FieldWorks Lite.
 
 - From FieldWorks Lite, step 2 starts with FieldWorks's own merge. The values that were chosen in FieldWorks Lite are written after it.
 - FieldWorks keeps no record of a merge. An entry that is gone counts as merged when all of its senses that still exist are
-  in one other entry, and a sense when its examples and pictures are in one other sense.
+  in one other entry that has its whole headword as a form, and a sense when its examples and pictures are in one other sense.
+  When the headword is an allomorph of an entry with another headword, which only a merge does, the entry counts as merged into
+  that one also if somebody moved, edited or deleted some of its senses before the sync.
 - When both merged the same two in opposite directions, the entry that FieldWorks Lite kept stays.
 - When FieldWorks deleted an entry or sense that something was merged into in FieldWorks Lite, it is kept and created again in FieldWorks.
+  If that merge only arrives after the delete was synced, it is undone instead: the entry or sense stays deleted, and the one that was merged into it is there as before.
 - When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes
   the place of the old one in the remaining entry or sense, or comes after its text. A changed headword or citation form isn't carried over.
 - When one side merged into an entry or sense without such a text, and somebody wrote one there on the other side meanwhile, both are kept.
@@ -142,6 +145,14 @@ FieldWorks, comments and new senses in FieldWorks Lite.
   In a field with room for one text (`String`), a text replaces a recording. The recording's file stays.
   A merge made in FieldWorks itself leaves out the merged one's custom texts of the type `MultiString`.
 - When FieldWorks can't make a merge, the senses still move. The rest of the entry stays in FieldWorks and comes back in FieldWorks Lite.
+
+### Homograph numbers
+
+Both sides number homographs themselves, by the same rules, so the entry diffs leave the numbers out. After each diff the merge compares them for each
+group of homographs, and usually has nothing to write.
+
+- An order that somebody chose in FieldWorks goes to FieldWorks Lite. Entries that FieldWorks doesn't have yet keep their places among them, so a restored entry can be the first one again.
+- FieldWorks has the last word. It can number by another writing system than the default vernacular one, and its numbers then go to FieldWorks Lite in the same merge.
 
 ### Variants
 
@@ -160,7 +171,8 @@ choice and comment. So:
 - When a type is deleted in FieldWorks Lite, its sub-types stay. A type FieldWorks protects comes back with the next merge.
 
 FieldWorks Lite doesn't read the glosses, features and slots of irregularly inflected forms, how types are nested,
-references without a main entry, a variant of one of its own senses, loops of entries, or the order of references. The merge leaves them as they are.
+references without a main entry, a variant or component link from an entry to one of its own senses, loops of entries, or the
+order of references. The merge leaves them as they are.
 
 ### Reversal entries
 

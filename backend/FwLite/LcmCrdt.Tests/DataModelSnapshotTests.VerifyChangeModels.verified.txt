@@ -120,10 +120,6 @@
     TypeDiscriminator: AddVariantTypeChange
   },
   {
-    DerivedType: MoveComponentWithSenseChange,
-    TypeDiscriminator: MoveComponentWithSenseChange
-  },
-  {
     DerivedType: RemoveComplexFormTypeChange,
     TypeDiscriminator: RemoveComplexFormTypeChange
   },
@@ -154,10 +150,6 @@
   {
     DerivedType: UpdateTranslationChange,
     TypeDiscriminator: UpdateTranslationChange
-  },
-  {
-    DerivedType: GiveBackMergedChange,
-    TypeDiscriminator: GiveBackMergedChange
   },
   {
     DerivedType: JsonPatchChange<ComplexFormType>,
@@ -204,12 +196,28 @@
     TypeDiscriminator: jsonPatch:WritingSystem
   },
   {
+    DerivedType: DeleteWithMergedChange<Entry>,
+    TypeDiscriminator: DeleteWithMerged:Entry
+  },
+  {
+    DerivedType: DeleteWithMergedChange<Sense>,
+    TypeDiscriminator: DeleteWithMerged:Sense
+  },
+  {
     DerivedType: MergeChange<Entry>,
     TypeDiscriminator: Merge:Entry
   },
   {
     DerivedType: MergeChange<Sense>,
     TypeDiscriminator: Merge:Sense
+  },
+  {
+    DerivedType: UndoMergeChange<Entry>,
+    TypeDiscriminator: UndoMerge:Entry
+  },
+  {
+    DerivedType: UndoMergeChange<Sense>,
+    TypeDiscriminator: UndoMerge:Sense
   },
   {
     DerivedType: MoveExampleSentenceToSenseChange,
@@ -238,26 +246,6 @@
   {
     DerivedType: ReplaceSemanticDomainChange,
     TypeDiscriminator: ReplaceSemanticDomainChange
-  },
-  {
-    DerivedType: RepointChange<CommentThread>,
-    TypeDiscriminator: Repoint:CommentThread
-  },
-  {
-    DerivedType: RepointChange<ComplexFormComponent>,
-    TypeDiscriminator: Repoint:ComplexFormComponent
-  },
-  {
-    DerivedType: RepointChange<ExampleSentence>,
-    TypeDiscriminator: Repoint:ExampleSentence
-  },
-  {
-    DerivedType: RepointChange<Sense>,
-    TypeDiscriminator: Repoint:Sense
-  },
-  {
-    DerivedType: RepointChange<Variant>,
-    TypeDiscriminator: Repoint:Variant
   },
   {
     DerivedType: SetCustomFieldTextChange<Entry>,
@@ -302,18 +290,6 @@
   {
     DerivedType: SetReversalEntryParentChange,
     TypeDiscriminator: SetParentChange:ReversalEntry
-  },
-  {
-    DerivedType: TakeMergedChange<Entry>,
-    TypeDiscriminator: TakeMerged:Entry
-  },
-  {
-    DerivedType: TakeMergedChange<Sense>,
-    TypeDiscriminator: TakeMerged:Sense
-  },
-  {
-    DerivedType: UndoSenseMergeChange,
-    TypeDiscriminator: UndoSenseMergeChange
   },
   {
     DerivedType: UpdateSensePictureChange,
