@@ -1568,8 +1568,10 @@ public class FwDataMiniLcmApi(
             else
             {
                 var owner = previousSense.Owner;
-                // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense
-                while (owner is ILexSense parent && parent.Guid != separatedParent && previousSense == parent.SensesOS.LastOrDefault())
+                var currentOwner = lexSense.IsValidObject ? lexSense.Owner : null;
+                // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense,
+                // but not out of its own parent: there it only became the last subsense
+                while (owner is ILexSense parent && parent.Guid != separatedParent && parent != currentOwner && previousSense == parent.SensesOS.LastOrDefault())
                 {
                     owner = parent.Owner;
                     previousSense = parent;
