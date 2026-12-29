@@ -8,7 +8,8 @@ namespace LexBoxApi.Services.ProjectLinks;
 
 /// <summary>
 /// The key in a project link: the link's id and a signature of it. It can be made again from the id,
-/// so the database holds nothing that opens a project. Changing the server's secret ends all links.
+/// so the database holds nothing that opens a project. Changing the server's secret ends all keys, but
+/// someone who opened a link before can still join until the link ends.
 /// </summary>
 public class ProjectLinkKeys(IOptions<JwtOptions> jwtOptions)
 {

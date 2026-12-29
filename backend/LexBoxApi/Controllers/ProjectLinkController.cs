@@ -32,7 +32,7 @@ public class ProjectLinkController(
     }
 
     public record JoinResult(ProjectLinkAnswer Answer);
-    public record TurnInput([property: System.Text.Json.Serialization.JsonRequired] bool On);
+    public record TurnInput([property: System.Text.Json.Serialization.JsonRequired] Guid LinkId, [property: System.Text.Json.Serialization.JsonRequired] bool On);
 
     [HttpPost("open")]
     [AllowAnonymous]
@@ -76,7 +76,7 @@ public class ProjectLinkController(
     [HttpPut("project/{projectId:guid}/on")]
     public async Task<ActionResult<ManagedProjectLink>> Turn(Guid projectId, TurnInput input)
     {
-        return await projectLinks.TurnLink(projectId, loggedInContext.User.Id, input.On);
+        return await projectLinks.TurnLink(projectId, loggedInContext.User.Id, input.LinkId, input.On);
     }
 
     [HttpGet("project/{projectId:guid}/waiting")]
