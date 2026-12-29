@@ -31,8 +31,9 @@
   const player = new Audio();
   let playing = $state(false);
   player.onended = player.onpause = () => (playing = false);
+  let left = false;
   function play(word: AddedWord) {
-    if (!word.soundUrl) return;
+    if (!word.soundUrl || left || document.hidden) return; // not into a phone call
     player.src = word.soundUrl;
     playing = true;
     player.play().catch(() => (playing = false));
@@ -44,14 +45,33 @@
     play(word);
     announcement = $t`Recording saved`;
   });
+  const busy = $derived(recorder.state !== 'idle');
   // A recording that starts a new word isn't on the card yet
-  const cardWord = $derived(recorder.state !== 'idle' && words.current?.soundUrl ? undefined : words.current);
-  const needsSound = $derived(canRecord && recorder.state === 'idle' && !!words.current?.photoUrl && !words.current.soundUrl);
+  const cardWord = $derived(busy && words.current?.soundUrl ? undefined : words.current);
+  const needsSound = $derived(canRecord && !busy && !!words.current?.photoUrl && !words.current.soundUrl);
 
   function toggleRecording() {
     player.pause(); // or it would be on the next recording
     announcement = '';
     recorder.toggle();
+  }
+
+  // Works as in the apps for voice messages too: hold it, speak, let go
+  const HOLD_MS = 800;
+  let pressedAt: number | undefined;
+  function press(event: PointerEvent) {
+    pressedAt = undefined;
+    if (event.button || recorder.state !== 'idle') return;
+    pressedAt = Date.now();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    toggleRecording();
+  }
+  function letGo() {
+    if (pressedAt && Date.now() - pressedAt >= HOLD_MS) recorder.stop();
+  }
+  function click() {
+    if (!pressedAt) toggleRecording();
+    pressedAt = undefined;
   }
 
   let fileInput = $state<HTMLInputElement>();
@@ -80,19 +100,21 @@
   }
 
   onDestroy(() => {
+    left = true;
     player.pause();
     words.commitRemoval();
   });
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-  <header class="flex items-center gap-2 p-2">
+  <!-- While recording there is only one thing to press -->
+  <header class="flex items-center gap-2 p-2" inert={busy}>
     <SidebarTrigger icon="i-mdi-menu" class="aspect-square shrink-0 p-0" />
     <h1 class="sr-only">{$t`Add words`}</h1>
     <TopicBar {words} />
   </header>
 
-  <div class="min-h-0 grow overflow-y-auto px-4">
+  <div class="min-h-0 grow overflow-y-auto px-4" inert={busy}>
     <div class="mx-auto flex max-w-xl flex-col gap-4 pb-4">
       {#if showsTyping}
         <TypedWord {words} focusAtOnce={typing} />
@@ -110,7 +132,7 @@
           <li>
             <button type="button" class="bg-card flex h-16 min-w-16 items-center gap-2 rounded-lg border p-1 pe-3" data-status={word.status}
               aria-label={word.word || (word.soundUrl ? $t`Recorded word` : $t`Photo without a word`)}
-              onclick={() => { if (recorder.state === 'idle') { words.current = word; play(word); } }}>
+              onclick={() => { words.current = word; play(word); }}>
               {#if word.photoUrl}<img src={word.photoUrl} alt="" class="size-14 rounded object-cover" />{/if}
               {#if word.soundUrl}<Icon icon="i-mdi-volume-high" class="ms-1 size-7" />{/if}
               {#if word.word}<span class="ms-1 text-lg" dir="auto">{word.word}</span>{/if}
@@ -126,7 +148,7 @@
     <div class="flex items-center justify-center gap-8">
       <Button variant="secondary" size="icon" class={cn('max-h-none max-w-none size-16 rounded-full', platform.features.hasHardwareKeyboard && 'invisible')}
         icon="i-mdi-keyboard" iconProps={{class: 'size-8'}} title={$t`Type a word`} aria-pressed={typing}
-        disabled={recorder.state !== 'idle'} onclick={() => (typing = !typing)} />
+        disabled={busy} onclick={() => (typing = !typing)} />
 
       {#if canRecord}
         <div class="relative grid size-24 place-items-center">
@@ -139,20 +161,20 @@
           {:else if needsSound}
             <span class="bg-destructive/30 absolute inset-0 rounded-full motion-safe:animate-ping" aria-hidden="true"></span>
           {/if}
-          <button type="button" onclick={toggleRecording} aria-busy={recorder.state === 'starting'}
+          <button type="button" onpointerdown={press} onpointerup={letGo} onclick={click} oncontextmenu={event => event.preventDefault()} aria-busy={recorder.state === 'starting'}
             aria-label={recorder.state === 'recording' ? $t`Stop recording` : $t`Record a word`}
-            class={cn('relative grid size-20 place-items-center rounded-full text-white', recorder.blocked ? 'bg-muted-foreground' : 'bg-destructive', recorder.state === 'starting' && 'opacity-60')}>
+            class={cn('relative grid size-20 touch-none place-items-center rounded-full text-white select-none', recorder.blocked ? 'bg-muted-foreground' : 'bg-destructive', recorder.state === 'starting' && 'opacity-60')}>
             <Icon icon={recorder.state === 'recording' ? 'i-mdi-stop' : recorder.blocked ? 'i-mdi-microphone-off' : 'i-mdi-microphone'} class="size-11" />
           </button>
         </div>
       {/if}
 
       <Button variant="secondary" size="icon" class="max-h-none max-w-none size-16 rounded-full" icon="i-mdi-camera" iconProps={{class: 'size-8'}}
-        title={$t`Add a photo`} disabled={openingCamera || recorder.state !== 'idle'} onclick={() => takePhoto()} />
+        title={$t`Add a photo`} disabled={openingCamera || busy} onclick={() => takePhoto()} />
     </div>
     {#if recorder.blocked}
       <p class="text-muted-foreground text-center text-sm">{$t`FieldWorks Lite may not use the microphone. Allow it in the settings of your device.`}</p>
-    {:else if !canRecord}
+    {:else if Recorder.recordingSupported && !writingSystems.recordingWs}
       <TurnOnAudioButton />
     {/if}
     <p class="sr-only" role="status">{announcement}</p>

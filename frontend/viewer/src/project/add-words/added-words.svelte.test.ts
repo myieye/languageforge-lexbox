@@ -1,5 +1,6 @@
 import type {IEntry, IMiniLcmJsInvokable, IPicture} from '$lib/dotnet-types';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
+import {flushSync} from 'svelte';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {AddedWords} from './added-words.svelte';
 import type {StoredWord, WordStore} from './word-store';
@@ -8,6 +9,7 @@ let entries: Map<string, IEntry>;
 let stored: Map<string, StoredWord>;
 let failNext: Record<string, 'before' | 'after' | undefined>;
 let files: string[];
+let conversionFails: boolean;
 
 function call<T>(name: string, action: () => T): Promise<T> {
   const fail = failNext[name];
@@ -39,19 +41,38 @@ const store: WordStore = {
 };
 
 function open(project = 'crdt:demo') {
+  return openAndClose(project).words;
+}
+
+function openAndClose(project = 'crdt:demo') {
   let words!: AddedWords;
-  $effect.root(() => void (words = create(project)));
-  return words;
+  const close = $effect.root(() => void (words = create(project)));
+  flushSync();
+  return {words, close};
+}
+
+/** Web Locks, which the unit tests don't have */
+function fakeLocks() {
+  const held = new Map<string, Promise<unknown>>();
+  return {
+    request: async (name: string, options: {ifAvailable?: boolean} | (() => unknown), callback = options as (lock: unknown) => unknown): Promise<unknown> => {
+      if (typeof options === 'object' && options.ifAvailable && held.has(name)) return callback(null);
+      const result = Promise.resolve(held.get(name)).then(() => callback({name}));
+      held.set(name, result);
+      return result.finally(() => { if (held.get(name) === result) held.delete(name); });
+    },
+  };
 }
 
 function create(project: string) {
   return new AddedWords({
     api: () => api,
-    project: () => project,
+    project,
     languages: () => ({word: 'seh', gloss: 'en', recording: 'seh-Zxxx-x-audio'}),
     store,
     saveHandler: new SaveHandler(),
-    toFlac: file => Promise.resolve(new File([file], file.name.replace('webm', 'flac'), {type: 'audio/flac'})),
+    toFlac: file => conversionFails ? Promise.reject(new Error('no memory'))
+      : Promise.resolve(new File([file], file.name.replace('webm', 'flac'), {type: 'audio/flac'})),
   });
 }
 
@@ -75,6 +96,7 @@ beforeEach(() => {
   stored = new Map();
   failNext = {};
   files = [];
+  conversionFails = false;
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   URL.createObjectURL = () => 'blob:test';
   URL.revokeObjectURL = () => {};
@@ -187,6 +209,45 @@ describe('nothing is lost', () => {
     await other.start();
     expect(other.words).toEqual([]);
     expect(stored.size).toBe(1);
+  });
+
+  it('a word that another window works on is taken over when that window closes', async () => {
+    vi.stubGlobal('navigator', {locks: fakeLocks()});
+    const {words, close} = openAndClose();
+    await words.start();
+    failNext.saveFile = 'before';
+    record(words);
+    await settled(words);
+
+    const next = open();
+    await next.start();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(next.words).toEqual([]);
+    close();
+    await vi.waitFor(() => expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy(), {timeout: 3000});
+    await settled(next);
+    expect(next.words).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('a photo added later leaves the text that was corrected elsewhere', async () => {
+    const words = open();
+    const word = words.addText('nyumab');
+    words.setGloss(word, 'huose');
+    await settled(words);
+    only().lexemeForm.seh = 'nyumba';
+    only().senses[0].gloss.en = 'house';
+    words.addPhoto(photo());
+    await settled(words);
+    expect(only()).toMatchObject({lexemeForm: {seh: 'nyumba'}, senses: [{gloss: {en: 'house'}, pictures: [{}]}]});
+  });
+
+  it('a recording that cannot be converted is saved as it is', async () => {
+    const words = open();
+    conversionFails = true;
+    record(words);
+    await settled(words);
+    expect(only().lexemeForm['seh-Zxxx-x-audio']).toMatch(/\.webm$/);
   });
 
   it('a full device still saves to the project', async () => {

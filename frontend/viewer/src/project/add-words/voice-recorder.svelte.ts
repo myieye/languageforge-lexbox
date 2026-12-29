@@ -49,7 +49,17 @@ export class VoiceRecorder {
       this.state = 'idle';
       return;
     }
+    try {
+      this.#record(stream, release);
+    } catch (error) {
+      release();
+      this.#recorder = undefined;
+      this.state = 'idle';
+      throw error;
+    }
+  }
 
+  #record(stream: MediaStream, release: () => void): void {
     const recorder = this.#recorder = new MediaRecorder(stream);
     const context = new AudioContext();
     const analyser = context.createAnalyser();

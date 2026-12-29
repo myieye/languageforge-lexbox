@@ -13,7 +13,9 @@
   import {PersistedState} from 'runed';
   import {onMount} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
+  import {unlessConnectionLost} from '$lib/services/backend-connection';
   import type {AddedWord, AddedWords} from './added-words.svelte';
+  import type {StoredWord} from './word-store';
 
   /** Word, Enter, meaning, Enter. */
   const {words, focusAtOnce}: {words: AddedWords; focusAtOnce: boolean} = $props();
@@ -25,7 +27,8 @@
   const glossWs = $derived(writingSystems.analysisNoAudio[0]);
 
   // Not a session draft: half-typed text also survives closing the app
-  const draft = new PersistedState(`add-words-draft:${project.projectType}:${project.projectCode}`, {word: '', gloss: ''});
+  const draft = new PersistedState<{word: string; gloss: string; added?: StoredWord}>(
+    `add-words-draft:${project.projectType}:${project.projectCode}`, {word: '', gloss: ''}, {syncTabs: false});
   let wordInput = $state<HTMLElement | null>(null);
   let glossInput = $state<HTMLElement | null>(null);
   let known = $state.raw<{word: string; gloss: string; meanings: string}>();
@@ -44,6 +47,15 @@
   interface Looked {typed: string; existing: IEntry[]; added?: AddedWord}
   let looked: Promise<Looked> | undefined;
   let lookedFor = '';
+  if (draft.current.added) {
+    lookedFor = draft.current.added.word ?? '';
+    looked = resume($state.snapshot(draft.current.added), lookedFor);
+  }
+
+  async function resume(data: StoredWord, typed: string): Promise<Looked> {
+    const added = await words.resume(data).catch(logError);
+    return added ? {typed, existing: [], added} : look(typed);
+  }
 
   function save(typed: string): AddedWord {
     const match = findMorphType(typed, morphTypes.current);
@@ -56,7 +68,7 @@
     let existing: IEntry[] = [];
     try {
       const queries = getDuplicateCheckQueries({lexemeForm: {[wordWs.wsId]: typed}, citationForm: {}}, undefined, writingSystems);
-      existing = classifyDuplicateCheckResults(await api.searchEntries(typed), queries, writingSystems)
+      existing = classifyDuplicateCheckResults(await unlessConnectionLost(() => api.searchEntries(typed)), queries, writingSystems)
         .filter(({kind}) => kind === 'same-word').map(({entry}) => entry);
     } catch (error) {
       logError(error); // better a word twice than not at all
@@ -72,13 +84,29 @@
       const before = looked;
       looked = before ? before.then(({added}) => correct(added, typed)) : look(typed);
       lookedFor = typed;
+      const mine = looked;
+      void mine.then(({added}) => {
+        if (looked === mine) draft.current.added = added && textsOf(added);
+      });
     }
     glossInput?.focus();
   }
 
+  function textsOf({data}: AddedWord): StoredWord {
+    return {...data, recording: undefined, photo: undefined, saved: undefined};
+  }
+
+  /** An emptied field starts another word. Otherwise the next text would replace the one that is saved already. */
+  function forgetWhenEmptied() {
+    if (draft.current.word) return;
+    looked = undefined;
+    lookedFor = '';
+    draft.current.added = undefined;
+  }
+
   /** The word was changed before its meaning was entered */
   function correct(added: AddedWord | undefined, typed: string): Looked | Promise<Looked> {
-    if (!added) return look(typed);
+    if (!added || !words.words.includes(added)) return look(typed);
     const match = findMorphType(typed, morphTypes.current);
     words.setWord(added, match.valid ? stripMarkers(typed, match) : typed, match.valid ? match.kind : undefined);
     return {typed, existing: [], added};
@@ -97,6 +125,7 @@
   }
 
   function finish({typed, existing, added}: Looked, gloss: string) {
+    if (added && !words.words.includes(added)) added = save(typed); // removed before its meaning was there
     if (added) {
       if (gloss) words.setGloss(added, gloss);
       return;
@@ -132,7 +161,7 @@
   <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
     <div class="flex flex-col gap-1">
       <Label for="add-word">{$t`Word`} <span class="text-muted-foreground font-normal">{wordWs.name}</span></Label>
-      <Input id="add-word" bind:ref={wordInput} bind:value={draft.current.word} {onkeydown} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
+      <Input id="add-word" bind:ref={wordInput} bind:value={draft.current.word} {onkeydown} oninput={forgetWhenEmptied} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck={false} class="h-12 text-lg md:text-lg" />
     </div>
     <div class="flex flex-col gap-1">

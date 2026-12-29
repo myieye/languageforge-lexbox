@@ -6,8 +6,33 @@ const phone = {width: 390, height: 780};
 const redDot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');
 
 /** A microphone that hums, because the test browsers have none */
-async function openPage(page: Page, hasKeyboard = false) {
-  await page.addInitScript(() => {
+async function openPage(page: Page, hasKeyboard = false, canRecord = true) {
+  await page.addInitScript((canRecord) => {
+    if (!canRecord) Object.defineProperty(window, 'MediaRecorder', {value: undefined});
+    // WebKit on Linux has no recorder, unlike the one on phones. This one hands over a second of silence.
+    else window.MediaRecorder ??= class {
+      state = 'inactive';
+      mimeType = 'audio/wav';
+      onstart?: () => void;
+      onstop?: () => void;
+      ondataavailable?: (event: {data: Blob}) => void;
+      start() {
+        this.state = 'recording';
+        setTimeout(() => this.onstart?.());
+      }
+      stop() {
+        this.state = 'inactive';
+        const wav = new DataView(new ArrayBuffer(16044));
+        [0x52494646, 0, 0x57415645, 0x666d7420, 0, 0, 0, 0, 0, 0x64617461].forEach((value, i) => wav.setUint32(i * 4, value));
+        const sizes = [[4, 16036], [16, 16], [24, 8000], [28, 16000], [40, 16000]];
+        sizes.forEach(([at, value]) => wav.setUint32(at, value, true));
+        [[20, 1], [22, 1], [32, 2], [34, 16]].forEach(([at, value]) => wav.setUint16(at, value, true));
+        setTimeout(() => {
+          this.ondataavailable?.({data: new Blob([wav], {type: this.mimeType})});
+          this.onstop?.();
+        });
+      }
+    } as unknown as typeof MediaRecorder;
     navigator.mediaDevices.getUserMedia = () => {
       const context = new AudioContext();
       const tone = context.createOscillator();
@@ -16,7 +41,7 @@ async function openPage(page: Page, hasKeyboard = false) {
       tone.start();
       return Promise.resolve(output.stream);
     };
-  });
+  }, canRecord);
   const project = new DemoProjectPage(page);
   await project.goto();
   await page.goto('/testing/project-view/add-words');
@@ -58,6 +83,26 @@ test.describe('on a phone', () => {
     await expect(ui.card).toHaveAttribute('data-status', 'saved', {timeout: 30_000});
     await expect(ui.list.getByRole('button')).toHaveAttribute('data-status', 'saved');
     expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.countEntries())).toBe(before + 2);
+  });
+
+  test('holding the button records until it is let go', async ({page}) => {
+    const ui = await openPage(page);
+    await ui.record.hover();
+    await page.mouse.down();
+    await expect(ui.stop).toBeVisible();
+    await page.waitForTimeout(1000);
+    await page.mouse.move(10, 300); // the finger slips off
+    await page.mouse.up();
+    await expect(ui.record).toBeVisible();
+    await expect(ui.card.getByRole('button', {name: 'Pause'})).toBeVisible();
+    await expect(ui.card).toHaveAttribute('data-status', 'saved', {timeout: 30_000});
+  });
+
+  test('a device that cannot record is not asked to turn on audio', async ({page}) => {
+    const ui = await openPage(page, false, false);
+    await expect(page.getByRole('button', {name: 'Add a photo'})).toBeVisible();
+    await expect(ui.record).toBeHidden();
+    await expect(page.getByRole('button', {name: /audio/i})).toBeHidden();
   });
 
   test('a photo and then its word are one word', async ({page}) => {
@@ -151,5 +196,78 @@ test.describe('on a computer', () => {
     await ui.word.fill('zzha');
     await page.reload();
     await expect(ui.word).toHaveValue('zzha');
+  });
+
+  test('nothing else can be pressed while recording, and the page can be left', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.getByTestId('photo-file').setInputFiles({name: 'goat.png', mimeType: 'image/png', buffer: redDot});
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    await ui.record.click();
+    await expect(ui.stop).toBeVisible();
+    await expect(page.locator('[inert]', {has: ui.card})).toBeVisible();
+    await page.waitForTimeout(700);
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await expect(ui.stop).toBeHidden();
+    await expect.poll(async () => (await find(page, ({lexemeForm, senses}) => !!lexemeForm['seh-Zxxx-x-audio'] && !!senses[0]?.pictures.length)).length,
+      {timeout: 30_000}).toBe(1);
+  });
+
+  const typed = async (page: Page) => (await find(page, ({lexemeForm}) => !!lexemeForm.seh?.startsWith('zz')))
+    .map(({lexemeForm, senses}) => [lexemeForm.seh, senses[0]?.gloss.en]).sort();
+
+  for (const reload of [false, true]) {
+    test(`a meaning typed after ${reload ? 'the app was closed' : 'the page was left'} still goes to its word`, async ({page}) => {
+      const ui = await openPage(page, true);
+      await ui.word.fill('zzkali');
+      await ui.word.press('Enter');
+      await expect(ui.card).toHaveAttribute('data-status', 'saved');
+      if (reload) {
+        // The demo forgets its words, so the dictionary gets this one back
+        const [entry] = await find(page, ({lexemeForm}) => lexemeForm.seh === 'zzkali');
+        await page.reload();
+        await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+        await page.evaluate((value) => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(value, {includeComplexFormsAndComponents: true, autoAddMainPublication: false}), entry);
+      } else {
+        await page.getByRole('button', {name: 'Browse'}).click();
+        await expect(ui.word).toBeHidden();
+        await page.getByRole('button', {name: 'Add words'}).click();
+      }
+      await expect(ui.word).toHaveValue('zzkali');
+      await ui.gloss.fill('fierce');
+      await ui.gloss.press('Enter');
+      await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
+    });
+  }
+
+  test('an emptied field starts another word, and corrected text does not', async ({page}) => {
+    const ui = await openPage(page, true);
+    for (const word of ['zzkal', 'zzkali', '', 'zzmwezi']) {
+      await ui.word.fill(word);
+      await ui.word.press('Enter');
+    }
+    await expect.poll(() => typed(page)).toEqual([['zzkali', undefined], ['zzmwezi', undefined]]);
+  });
+
+  test('a word removed before its meaning is typed is added again with it', async ({page}) => {
+    const ui = await openPage(page, true);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await ui.card.getByRole('button', {name: 'Remove this word'}).click();
+    await ui.gloss.fill('fierce');
+    await ui.gloss.press('Enter');
+    await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
+  });
+
+  test('a lost connection while looking for the word keeps it', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await ui.gloss.fill('fierce');
+    await ui.gloss.press('Enter');
+    await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
+    await expect(ui.card).toHaveAttribute('data-status', 'failed');
+    await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
+    await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
   });
 });

@@ -24,8 +24,15 @@ export interface StoredWord {
   topic?: ISemanticDomain;
   recording?: StoredFile;
   photo?: StoredFile;
-  /** The word exists in the project. If it's gone later, somebody deleted it. */
-  created?: boolean;
+  /** What the project has got. If the word is gone later, somebody deleted it. */
+  saved?: SavedParts;
+}
+
+export interface SavedParts {
+  word?: string;
+  gloss?: string;
+  recording?: string;
+  photo?: string;
 }
 
 export interface WordStore {
@@ -49,28 +56,42 @@ export class IndexedDbWordStore implements WordStore {
   #database: Promise<IDBDatabase> | undefined;
 
   #open(): Promise<IDBDatabase> {
-    this.#database ??= (() => {
+    if (!this.#database) {
       const request = indexedDB.open(DATABASE, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(TABLE, {keyPath: 'id'});
-      return asPromise(request);
-    })();
+      this.#database = asPromise(request);
+      this.#database.catch(() => (this.#database = undefined));
+    }
     return this.#database;
   }
 
-  async #table(mode: IDBTransactionMode): Promise<IDBObjectStore> {
-    return (await this.#open()).transaction(TABLE, mode).objectStore(TABLE);
+  async #run<T>(mode: IDBTransactionMode, action: (table: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    let transaction: IDBTransaction;
+    try {
+      transaction = (await this.#open()).transaction(TABLE, mode);
+    } catch {
+      this.#database = undefined; // iOS drops the connection while the app is in the background
+      transaction = (await this.#open()).transaction(TABLE, mode);
+    }
+    // A full device shows only when the transaction ends
+    const ended = new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB failed'));
+    });
+    const [result] = await Promise.all([asPromise(action(transaction.objectStore(TABLE))), ended]);
+    return result;
   }
 
   async all(project: string): Promise<StoredWord[]> {
-    const words = await asPromise((await this.#table('readonly')).getAll() as IDBRequest<StoredWord[]>);
+    const words = await this.#run('readonly', table => table.getAll() as IDBRequest<StoredWord[]>);
     return words.filter(word => word.project === project).sort((a, b) => a.addedAt - b.addedAt);
   }
 
   async put(word: StoredWord): Promise<void> {
-    await asPromise((await this.#table('readwrite')).put(word));
+    await this.#run('readwrite', table => table.put(word));
   }
 
   async delete(id: string): Promise<void> {
-    await asPromise((await this.#table('readwrite')).delete(id));
+    await this.#run('readwrite', table => table.delete(id));
   }
 }

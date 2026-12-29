@@ -6,10 +6,11 @@ import {logError} from '$lib/errors/global-errors';
 import {onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
 import {useSaveHandler, type SaveHandler} from '$lib/services/save-event-service.svelte';
 import {defaultEntry, defaultSense, randomId} from '$lib/utils';
+import {delay} from '$lib/utils/time';
 import {generatedMediaFilename} from '$lib/utils/media-filename';
 import {useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
-import {IndexedDbWordStore, type StoredFile, type StoredWord, type WordStore} from './word-store';
+import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
 
 export interface WordLanguages {
   word?: string;
@@ -19,7 +20,7 @@ export interface WordLanguages {
 
 interface Options {
   api: () => IMiniLcmJsInvokable;
-  project: () => string;
+  project: string;
   languages: () => WordLanguages;
   store: WordStore;
   saveHandler: SaveHandler;
@@ -28,6 +29,7 @@ interface Options {
 
 /** A shorter recording is a slip of the finger */
 const MIN_RECORDING_MS = 400;
+const CLOSING_MS = 1000;
 
 /** A word added on this device in this visit. What isn't saved yet is also in the store. */
 export class AddedWord {
@@ -83,7 +85,7 @@ export function useAddedWords(): AddedWords {
   return project.getOrAdd(symbol, () => new AddedWords({
     api: () => project.api,
     // The type too: a FieldWorks project and its copy share their code and ids.
-    project: () => `${project.projectType}:${project.projectCode}`,
+    project: `${project.projectType}:${project.projectCode}`,
     languages: () => ({
       word: writingSystems.vernacularNoAudio[0]?.wsId,
       gloss: writingSystems.analysisNoAudio[0]?.wsId,
@@ -106,32 +108,67 @@ export class AddedWords {
   /** Taken off the list, but still in the project until something else is done */
   removed = $state.raw<AddedWord>();
   topic = $state.raw<ISemanticDomain>();
-  #started = false;
+  readonly #project: string;
+  #release!: () => void;
+  readonly #closed = new Promise<void>(resolve => (this.#release = resolve));
+  readonly #abort = new AbortController();
+  #started: Promise<void> | undefined;
   #converting: Promise<unknown> = Promise.resolve();
 
   constructor(options: Options) {
     this.#options = options;
+    this.#project = options.project;
     onConnectionRestored(() => this.retryAll());
+    $effect(() => () => void this.#close());
   }
 
-  /** Call when the project is open: saves what was left when the app closed. */
-  async start(): Promise<void> {
-    if (this.#started) return;
-    this.#started = true;
-    // Held until this window closes, so that another window leaves its words alone
-    if (navigator.locks) void navigator.locks.request(lockName(this.#session), () => new Promise(() => {}));
+  /** Call when the project is open: saves what was left when the app or the project was closed. */
+  start(): Promise<void> {
+    return this.#started ??= this.#start();
+  }
+
+  async #start(): Promise<void> {
+    if (navigator.locks) void navigator.locks.request(lockName(this.#session), () => this.#closed);
     try {
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only a lookup
-      const held = new Set((await navigator.locks?.query())?.held?.map(lock => lock.name));
-      for (const data of await this.#options.store.all(this.#options.project())) {
-        if (held.has(lockName(data.session)) || this.words.some(word => word.id === data.id)) continue;
+      const sessions = (await this.#stored()).map(({session}) => session).filter(session => session !== this.#session);
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only to have each once
+      await Promise.all([...new Set(sessions)].map(session => this.#takeOver(session)));
+    } catch (error) {
+      logError(error);
+    }
+  }
+
+  /** At once if nobody works on those words. Otherwise when the window or project that does is closed, without waiting here. */
+  async #takeOver(session: string): Promise<void> {
+    const adopt = async () => {
+      for (const data of await this.#stored()) {
+        if (data.session !== session || this.words.some(word => word.id === data.id)) continue;
         const word = new AddedWord({...data, session: this.#session});
         this.words = [word, ...this.words];
         this.#save(word);
       }
-    } catch (error) {
-      logError(error);
+    };
+    if (!navigator.locks) return adopt();
+    const isFree = await navigator.locks.request(lockName(session), {ifAvailable: true}, async (lock) => {
+      if (lock) await adopt();
+      return !!lock;
+    });
+    if (!isFree) {
+      void navigator.locks.request(lockName(session), {signal: this.#abort.signal}, adopt)
+        .catch(error => this.#abort.signal.aborted || logError(error));
     }
+  }
+
+  #stored(): Promise<StoredWord[]> {
+    return this.#options.store.all(this.#project);
+  }
+
+  /** The project closes: what is still being saved is finished or stays in the store, and then somebody else may take it. */
+  async #close(): Promise<void> {
+    this.#abort.abort();
+    await delay(CLOSING_MS); // a recording that was interrupted arrives a moment later
+    for (let running; (running = this.words.find(word => word.running)?.running);) await running;
+    this.#release();
   }
 
   #target(isFree: (word: StoredWord) => boolean): AddedWord {
@@ -148,7 +185,7 @@ export class AddedWords {
       id: randomId(),
       senseId: randomId(),
       pictureId: randomId(),
-      project: this.#options.project(),
+      project: this.#project,
       session: this.#session,
       addedAt: Date.now(),
       topic: this.topic,
@@ -205,6 +242,17 @@ export class AddedWords {
         return word;
       },
     };
+  }
+
+  /** Goes on with a word of which only the texts are known, after the page was left or the app closed */
+  async resume(data: StoredWord): Promise<AddedWord | undefined> {
+    await this.#started;
+    const known = this.words.find(({id}) => id === data.id);
+    if (known || !(await unlessConnectionLost(() => this.#options.api().getEntry(data.id)))) return known;
+    const word = new AddedWord({...data, session: this.#session, saved: {word: data.word}});
+    this.words = [word, ...this.words];
+    this.current = word;
+    return word;
   }
 
   retry(word: AddedWord): void {
@@ -273,7 +321,10 @@ export class AddedWords {
     word.show();
     word.dirty = true;
     word.status = 'saving';
-    word.running ??= this.#run(word).finally(() => (word.running = undefined));
+    word.running ??= this.#run(word).finally(() => {
+      word.running = undefined;
+      if (word.dirty) this.#save(word);
+    });
   }
 
   async #run(word: AddedWord): Promise<void> {
@@ -306,40 +357,48 @@ export class AddedWords {
     if (data.photo && !data.photo.mediaUri) data.photo.mediaUri = await this.#upload(data.photo, false);
     await this.#store({...data});
 
+    // More can arrive while this is saved
+    const saving = {...data, recording: data.recording?.mediaUri ? data.recording : undefined, photo: data.photo?.mediaUri ? data.photo : undefined};
     const existing = await unlessConnectionLost(() => api.getEntry(data.id));
-    if (!existing) {
-      if (data.created) return false;
-      await unlessConnectionLost(() => api.createEntry(this.#filled(data, defaultEntry()), createEntryOptions.withMainPublication));
-      data.created = true;
-      return true;
+    if (!existing && data.saved) return false;
+    if (existing) {
+      const sense = existing.senses.find(({id}) => id === data.senseId);
+      if (sense && this.#isNew(saving, 'photo') && !sense.pictures.some(({id}) => id === data.pictureId)) {
+        await unlessConnectionLost(() => api.createPicture(data.id, data.senseId, pictureOf(saving)));
+      }
+      const before = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? existing;
+      const after = this.#filled(saving, structuredClone(before));
+      if (JSON.stringify(before) !== JSON.stringify(after)) await unlessConnectionLost(() => api.updateEntry(before, after));
+    } else {
+      await unlessConnectionLost(() => api.createEntry(this.#filled(saving, defaultEntry()), createEntryOptions.withMainPublication));
     }
-    data.created = true;
-    const sense = existing.senses.find(({id}) => id === data.senseId);
-    if (sense && data.photo && !sense.pictures.some(({id}) => id === data.pictureId)) {
-      await unlessConnectionLost(() => api.createPicture(data.id, data.senseId, pictureOf(data)));
-    }
-    const before = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? existing;
-    const after = this.#filled(data, structuredClone(before));
-    if (JSON.stringify(before) !== JSON.stringify(after)) await unlessConnectionLost(() => api.updateEntry(before, after));
+    data.saved = {word: saving.word, gloss: saving.gloss, recording: saving.recording?.mediaUri, photo: saving.photo?.mediaUri};
     return true;
+  }
+
+  /** What was saved before may have been corrected elsewhere since */
+  #isNew({saved, ...data}: StoredWord, part: keyof SavedParts): boolean {
+    const value = data[part];
+    const current = typeof value === 'object' ? value.mediaUri : value;
+    return !!current && current !== saved?.[part];
   }
 
   #filled(data: StoredWord, entry: IEntry): IEntry {
     const languages = this.#options.languages();
     entry.id = data.id;
-    if (data.word && languages.word) {
-      entry.lexemeForm[languages.word] = data.word;
+    if (this.#isNew(data, 'word') && languages.word) {
+      entry.lexemeForm[languages.word] = data.word!;
       if (data.morphType) entry.morphType = data.morphType;
     }
-    if (data.recording?.mediaUri && languages.recording) entry.lexemeForm[languages.recording] = data.recording.mediaUri;
-    if (!data.gloss && !data.topic && !data.photo) return entry;
+    if (this.#isNew(data, 'recording') && languages.recording) entry.lexemeForm[languages.recording] = data.recording!.mediaUri!;
+    if (!this.#isNew(data, 'gloss') && !this.#isNew(data, 'photo') && (data.saved || !data.topic)) return entry;
     let sense = entry.senses.find(({id}) => id === data.senseId);
     if (!sense) {
       sense = {...defaultSense(entry.id), id: data.senseId, semanticDomains: data.topic ? [data.topic] : []};
-      if (data.photo) sense.pictures = [pictureOf(data)];
+      if (this.#isNew(data, 'photo')) sense.pictures = [pictureOf(data)];
       entry.senses.push(sense);
     }
-    if (data.gloss && languages.gloss) sense.gloss[languages.gloss] = data.gloss;
+    if (this.#isNew(data, 'gloss') && languages.gloss) sense.gloss[languages.gloss] = data.gloss!;
     return entry;
   }
 
@@ -353,8 +412,11 @@ export class AddedWords {
 
   /** One at a time, as they share the converter */
   #toFlac(file: File): Promise<File> {
-    const conversion = this.#converting.then(() => (this.#options.toFlac ?? convertToFlac)(file));
-    this.#converting = conversion.catch(() => undefined);
+    const conversion = this.#converting.then(() => (this.#options.toFlac ?? convertToFlac)(file)).catch((error) => {
+      logError(error);
+      return file; // FieldWorks may not play it, but nobody has to say the word again
+    });
+    this.#converting = conversion;
     return conversion;
   }
 }
