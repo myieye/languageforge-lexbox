@@ -11,7 +11,7 @@ declare global {
     __PLAYWRIGHT_UTILS__: {
       demoApi: IMiniLcmJsInvokable & {
         /** Gives the demo project reversal entries, by the index's writing system, and announces them like a sync does. */
-        setReversalIndexes: (indexes: Record<string, DemoReversalEntry[]>) => void;
+        setReversalIndexes: (indexes: Record<string, DemoReversalEntry[]>, from?: 'lexbox' | 'another device') => void;
       };
       /** Toggle demo write feature and refetch project features. */
       setWrite: (write: boolean) => Promise<void>;
