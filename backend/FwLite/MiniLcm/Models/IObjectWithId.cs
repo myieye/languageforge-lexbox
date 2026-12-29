@@ -15,6 +15,7 @@ namespace MiniLcm.Models;
 [JsonDerivedType(typeof(CustomView), nameof(CustomView))]
 [JsonDerivedType(typeof(Plugin), nameof(Plugin))]
 [JsonDerivedType(typeof(CommentThread), nameof(CommentThread))]
+[JsonDerivedType(typeof(ReviewMark), nameof(ReviewMark))]
 [JsonDerivedType(typeof(UserComment), nameof(UserComment))]
 [JsonDerivedType(typeof(MorphType), nameof(MorphType))]
 public interface IObjectWithId

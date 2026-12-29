@@ -2442,5 +2442,13 @@
   {
     "$type": "delete:Plugin",
     "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
+  },
+  {
+    "$type": "SetReviewMarkChange",
+    "EntryId": "306ca151-94e9-0e11-714d-d3436d73d565",
+    "Seen": [
+      "a617ab60-11b5-d51d-40c6-4b109a3dafde"
+    ],
+    "EntityId": "f19a9639-18d5-3e8d-da29-4a34e689e72d"
   }
 ]

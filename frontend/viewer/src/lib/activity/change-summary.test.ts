@@ -246,6 +246,13 @@ describe('describeChange', () => {
       .toEqual([{kind: 'comment', action: 'add', text: 'looks wrong'}]);
   });
 
+  it('describes the reviewed mark', () => {
+    expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', Seen: [], EntityId: 'm'})))
+      .toEqual([{kind: 'reviewMark', action: 'set'}]);
+    expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', Seen: null, EntityId: 'm'})))
+      .toEqual([{kind: 'reviewMark', action: 'remove'}]);
+  });
+
   it('describes comment edits and deletions', () => {
     expect(describeChange(changeEntity({'$type': 'EditUserCommentChange', Text: 'fixed now', EntityId: 'c'})))
       .toEqual([{kind: 'comment', action: 'edit', text: 'fixed now'}]);

@@ -200,6 +200,10 @@
     TypeDiscriminator: SetPartOfSpeechChange
   },
   {
+    DerivedType: SetReviewMarkChange,
+    TypeDiscriminator: SetReviewMarkChange
+  },
+  {
     DerivedType: UpdateSensePictureChange,
     TypeDiscriminator: UpdateSensePictureChange
   },

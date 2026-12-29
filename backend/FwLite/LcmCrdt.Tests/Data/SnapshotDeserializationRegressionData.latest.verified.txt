@@ -8126,5 +8126,21 @@
         "Money Market Account"
       ]
     }
+  },
+  {
+    "$type": "MiniLcmCrdtAdapter",
+    "Obj": {
+      "$type": "ReviewMark",
+      "Id": "176699b2-fc8c-acfc-5ef0-70ee1e3c6e13",
+      "DeletedAt": null,
+      "EntryId": "b087ce19-3a92-2ba7-f7ca-1fbc9944c6a3",
+      "Seen": [
+        "c0c8b3cf-04ba-363b-7234-0e01a20fd58d"
+      ],
+      "CommitId": "e11de8d2-b4ab-99c8-3cae-f99096bafa5c",
+      "ReviewedAt": "2026-12-29T15:50:03.549041+01:00",
+      "AuthorId": "RAM",
+      "AuthorName": "Sleek Granite Shirt"
+    }
   }
 ]

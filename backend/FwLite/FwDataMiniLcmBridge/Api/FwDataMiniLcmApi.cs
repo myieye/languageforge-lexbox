@@ -1017,6 +1017,7 @@ public class FwDataMiniLcmApi(
     public IEnumerable<ILexEntry> GetLexEntries(
         Func<ILexEntry, bool>? predicate, FilterQueryOptions? options = null)
     {
+        if (options?.NeedsReview == true) throw new NotSupportedException("Reviews are only supported by CRDT projects");
         var entries = EntriesRepository.AllInstances();
 
         options ??= FilterQueryOptions.Default;

@@ -16,6 +16,7 @@ export interface IHistoryServiceJsInvokable
 {
 	getObject(commitId: string, entityId: string) : Promise<IObjectWithId>;
 	projectActivity(skip: number, take: number, authorFilterKeys?: string[], changeTypeKeys?: string[], sort?: ActivitySort) : Promise<IProjectActivity[]>;
+	changesSinceReview(entryId: string) : Promise<IProjectActivity[]>;
 	listActivityAuthors() : Promise<IActivityAuthor[]>;
 	listActivityChangeTypes() : Promise<IActivityChangeType[]>;
 	getSnapshot(snapshotId: string) : Promise<IObjectSnapshot | undefined>;

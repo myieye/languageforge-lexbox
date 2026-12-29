@@ -26,6 +26,12 @@ public class HistoryServiceJsInvokable(HistoryService historyService)
     }
 
     [JSInvokable]
+    public Task<ProjectActivity[]> ChangesSinceReview(Guid entryId)
+    {
+        return Task.Run(() => historyService.ChangesSinceReview(entryId));
+    }
+
+    [JSInvokable]
     public Task<ActivityAuthor[]> ListActivityAuthors()
     {
         return Task.Run(historyService.ListActivityAuthors);

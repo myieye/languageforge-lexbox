@@ -5,6 +5,8 @@ using LcmCrdt.Data;
 using LcmCrdt.FullTextSearch;
 using SIL.Harmony;
 using SIL.Harmony.Db;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Options;
@@ -34,6 +36,7 @@ public class LcmCrdtDbContext(
     public IQueryable<Plugin> Plugins => Set<Plugin>().AsNoTracking();
     public IQueryable<CommentThread> CommentThreads => Set<CommentThread>().AsNoTracking();
     public IQueryable<UserComment> UserComments => Set<UserComment>().AsNoTracking();
+    public IQueryable<ReviewMark> ReviewMarks => Set<ReviewMark>().AsNoTracking();
     public DbSet<UnreadComment> UnreadComments => Set<UnreadComment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -55,6 +58,10 @@ public class LcmCrdtDbContext(
         var unreadCommentModel = modelBuilder.Entity<UnreadComment>();
         unreadCommentModel.HasKey(c => c.CommentId);
         unreadCommentModel.HasIndex(c => c.CommentThreadId);
+
+        //ReviewQueries looks changes up by what they changed, and deleted senses, examples and components by their entry
+        modelBuilder.Entity<ChangeEntity<IChange>>().HasIndex(c => c.EntityId);
+        modelBuilder.Entity<ObjectSnapshot>().HasIndex(s => s.TypeName).HasFilter("EntityIsDeleted");
 
         var senseModel = modelBuilder.Entity<Sense>();
         senseModel.Property(s => s.Pictures).HasColumnType("jsonb").HasDefaultValueSql("'[]'");

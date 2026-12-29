@@ -93,36 +93,50 @@ public interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
+    /// <summary>The entry, whether it is reviewed, and what to hand back when somebody marks it as they see it now.</summary>
+    Task<EntryWithReview?> GetEntryWithReview(Guid id)
+    {
+        throw new NotSupportedException("Reviews are only supported by CRDT projects");
+    }
+    Task<EntryReview[]> GetEntryReviews(IReadOnlyCollection<Guid> entryIds)
+    {
+        throw new NotSupportedException("Reviews are only supported by CRDT projects");
+    }
 }
 
 public record IndexQueryOptions(
     SortOptions? Order = null,
     ExemplarOptions? Exemplar = null,
     EntryFilter? Filter = null,
-    bool MatchDiacritics = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics)
+    bool MatchDiacritics = false,
+    bool NeedsReview = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics, NeedsReview)
 {
     public static new IndexQueryOptions Default { get; } = new();
     public SortOptions Order { get; init; } = Order ?? SortOptions.Default;
 
     public override IndexQueryOptions Normalized(NormalizationForm form)
     {
-        return new(Order, Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics);
+        return new(Order, Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics, NeedsReview);
     }
 }
 
 /// <param name="MatchDiacritics">
 /// When false, diacritics are ignored ("a" finds "á" and "á" finds "a").
 /// </param>
+/// <param name="NeedsReview">
+/// Only words that nobody reviewed, or that changed since. Only supported by CRDT projects.
+/// </param>
 public record FilterQueryOptions(
     ExemplarOptions? Exemplar = null,
     EntryFilter? Filter = null,
-    bool MatchDiacritics = false)
+    bool MatchDiacritics = false,
+    bool NeedsReview = false)
 {
     public static FilterQueryOptions Default { get; } = new();
-    public bool HasFilter => Filter is { GridifyFilter.Length: > 0 } || Exemplar is { Value.Length: > 0 };
+    public bool HasFilter => Filter is { GridifyFilter.Length: > 0 } || Exemplar is { Value.Length: > 0 } || NeedsReview;
     public virtual FilterQueryOptions Normalized(NormalizationForm form)
     {
-        return new(Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics);
+        return new(Exemplar?.Normalized(form), Filter?.Normalized(form), MatchDiacritics, NeedsReview);
     }
 }
 
@@ -132,7 +146,8 @@ public record QueryOptions(
     int Count = QueryOptions.DefaultCount,
     int Offset = 0,
     EntryFilter? Filter = null,
-    bool MatchDiacritics = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics)
+    bool MatchDiacritics = false,
+    bool NeedsReview = false) : FilterQueryOptions(Exemplar, Filter, MatchDiacritics, NeedsReview)
 {
     public static new QueryOptions Default { get; } = new();
     public const int QueryAll = -1;
@@ -141,7 +156,7 @@ public record QueryOptions(
 
     public override QueryOptions Normalized(NormalizationForm form)
     {
-        return new(Order, Exemplar?.Normalized(form), Count, Offset, Filter?.Normalized(form), MatchDiacritics);
+        return new(Order, Exemplar?.Normalized(form), Count, Offset, Filter?.Normalized(form), MatchDiacritics, NeedsReview);
     }
 
     public IEnumerable<T> ApplyPaging<T>(IEnumerable<T> enumerable)
