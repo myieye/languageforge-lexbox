@@ -31,7 +31,7 @@ public class DeleteProjectTests : IDisposable
             oAuthClientFactory: null!, folderProjectOpener: null!, keepAwake: null!,
             new ProjectEventBus(_globalBus, NullLogger<ProjectEventBus>.Instance),
             new StartupProjectWarmup(_services, _crdtProjects, NullLogger<StartupProjectWarmup>.Instance),
-            cache: null!, new ProjectSaveQueue(),
+            cache: null!, new ProjectSaveQueue(NullLogger<ProjectSaveQueue>.Instance),
             new BackgroundSyncService(_crdtProjects, NullLogger<BackgroundSyncService>.Instance, _services), _services);
     }
 

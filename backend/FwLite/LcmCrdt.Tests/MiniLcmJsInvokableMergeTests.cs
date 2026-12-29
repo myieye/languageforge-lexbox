@@ -33,7 +33,7 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
         NullLogger<MiniLcmJsInvokable>.Instance,
         new MiniLcmApiNotifyWrapperFactory(new ProjectEventBus(_globalBus, NullLogger<ProjectEventBus>.Instance)),
         TestMiniLcmWrappers.CreateUserFacingWrappers(),
-        new ProjectSaveQueue(),
+        new ProjectSaveQueue(NullLogger<ProjectSaveQueue>.Instance),
         _fixture.GetService<CurrentAuthorService>(),
         Options.Create(new FwLiteConfig { OfferMergingInCrdtProjects = offerMerging }));
 

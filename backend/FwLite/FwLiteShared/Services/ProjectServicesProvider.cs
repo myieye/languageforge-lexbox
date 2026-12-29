@@ -31,10 +31,8 @@ public class ProjectServicesProvider(
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var projectScope in _projectScopes.Values)
-        {
-            await projectScope.CleanupAsync();
-        }
+        // Side by side, so a project whose saves have to wait doesn't keep the others open
+        await Task.WhenAll(_projectScopes.Values.Select(projectScope => projectScope.CleanupAsync().AsTask()));
     }
 
     [JSInvokable]
@@ -59,7 +57,7 @@ public class ProjectServicesProvider(
             await startupProjectWarmup.WaitFor(code);
             var project = crdtProjectsService.GetProject(code);
             if (project is null) return null;
-            await saveQueue.WaitForRunningSaves(project);
+            await saveQueue.WaitBrieflyForSentSaves(project);
             var serviceScope = serviceProvider.CreateAsyncScope();
             ProjectScope? scope = null;
             try
@@ -101,7 +99,7 @@ public class ProjectServicesProvider(
                                   throw new InvalidOperationException("FwData Project provider is not available");
             var project = projectProvider.GetProject(projectName);
             if (project is null) return null;
-            await saveQueue.WaitForRunningSaves(project);
+            await saveQueue.WaitBrieflyForSentSaves(project);
             var serviceScope = serviceProvider.CreateAsyncScope();
             ProjectScope? scope = null;
             IMiniLcmApi? api = null;
@@ -181,7 +179,7 @@ public class ProjectScope
             SyncService?.Dispose();
             MediaFilesService?.Dispose();
 
-            await miniLcm.WaitForRunningSaves();
+            await miniLcm.WaitForSentSaves();
             // An error must not skip the rest of this cleanup, or the other scopes' cleanup on shutdown
             try
             {

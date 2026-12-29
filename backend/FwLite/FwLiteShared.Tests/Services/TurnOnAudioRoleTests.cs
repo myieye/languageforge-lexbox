@@ -56,7 +56,7 @@ public class TurnOnAudioRoleTests : IDisposable
         var bus = new ProjectEventBus(new GlobalEventBus(NullLogger<GlobalEventBus>.Instance), NullLogger<ProjectEventBus>.Instance);
         using var jsApi = new MiniLcmJsInvokable(api, Mock.Of<IBackgroundSyncService>(), project, NullLogger<MiniLcmJsInvokable>.Instance,
             new MiniLcmApiNotifyWrapperFactory(bus), scope.ServiceProvider.GetRequiredService<MiniLcmApiUserFacingWrappers>(),
-            new ProjectSaveQueue(), scope.ServiceProvider.GetRequiredService<CurrentAuthorService>(),
+            new ProjectSaveQueue(NullLogger<ProjectSaveQueue>.Instance), scope.ServiceProvider.GetRequiredService<CurrentAuthorService>(),
             Options.Create(new FwLiteConfig()));
         var audio = (await jsApi.GetMissingAudioWritingSystems()).Single();
 

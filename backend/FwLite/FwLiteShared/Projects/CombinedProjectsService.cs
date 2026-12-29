@@ -296,7 +296,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         {
             await startupProjectWarmup.WaitUntilDone();
             // A save that runs later would bring back an empty database file
-            if (crdtProjectsService.GetProject(code) is { } project) await saveQueue.WaitForRunningSaves(project);
+            if (crdtProjectsService.GetProject(code) is { } project) await saveQueue.WaitForSentSaves(project);
             await backgroundSyncService.RunBetweenSyncs(() => crdtProjectsService.DeleteProject(code,
                 deleted => projectEventBus.PublishEvent(deleted, new ProjectDeletedEvent())));
         });
