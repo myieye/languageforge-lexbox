@@ -201,11 +201,12 @@ export function traceEventAttributes(span: Span, event: RequestEvent | Navigatio
     traceBrowserAttributes(span, window);
   } else {
     const {route, url} = event;
+    const query = isRequestEvent(event) ? url.search : '';
     span.setAttribute(SemanticAttributes.HTTP_ROUTE, route.id);
-    span.setAttribute(SemanticAttributes.HTTP_URL, url.href);
+    span.setAttribute(SemanticAttributes.HTTP_URL, `${pageAddress(url)}${query}`);
     span.setAttribute(
         SemanticAttributes.HTTP_TARGET,
-        `${url.pathname}${url.search ?? ''}`,
+        `${url.pathname}${query}`,
         // In some cases the server throws an error when trying to access url.hash: (and we don't use it anyway)
         // `${url.pathname}${url.hash ?? ''}${url.search ?? ''}`,
         // "Cannot access event.url.hash. Consider using `$page.url.hash` inside a component instead"
@@ -231,15 +232,18 @@ export function traceEventAttributes(span: Span, event: RequestEvent | Navigatio
   }
 }
 
+/** The address of a page without its query and hash. */
+function pageAddress({origin, pathname}: URL | Location): string {
+  return `${origin}${pathname}`;
+}
+
 function traceBrowserAttributes(span: Span, window: Window): void {
   span.setAttributes({
     ['window.location.hostname']: window.location.hostname,
     ['window.location.scheme']: window.location.protocol,
-    ['window.location.href']: window.location.href,
+    ['window.location.href']: pageAddress(window.location),
     ['window.location.port']: window.location.port,
     ['window.location.path']: window.location.pathname,
-    ['window.location.query']: window.location.search,
-    ['window.location.hash']: window.location.hash,
     ['window.location.origin']: window.location.origin,
     ['window.navigator.user_agent']: window.navigator.userAgent,
     ['window.navigator.language']: window.navigator.language,
