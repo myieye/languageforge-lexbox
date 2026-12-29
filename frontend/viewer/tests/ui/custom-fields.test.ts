@@ -258,6 +258,33 @@ test('a view with only a custom field of the meaning still shows the meanings', 
   await expect(field(page, ids.plural)).toBeVisible();
 });
 
+test('a meaning can be added with only a custom field, where the view shows nothing else', async ({page}) => {
+  await openAmbuk(page);
+  await addView(page, 'Plurals', {senseFields: [custom(ids.plural)]});
+  await selectView(page, 'Plurals');
+  await page.getByRole('button', {name: 'Add Meaning'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Add Meaning'});
+  await dialog.getByRole('button', {name: 'Add Meaning'}).click();
+  await expect(dialog.getByText('Fill in at least one field')).toBeVisible();
+  await field(dialog, ids.plural).getByRole('textbox').first().fill('zambuk');
+  await dialog.getByRole('button', {name: 'Add Meaning'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(async () => plain((await getAmbuk(page)).senses[1]?.customFields?.texts[ids.plural])).toEqual({seh: 'zambuk'});
+});
+
+test('a word whose custom texts are not known shows no empty fields', async ({page}) => {
+  await openAmbuk(page);
+  await selectView(page, 'FieldWorks Classic');
+  await expect(field(page, ids.praiseName)).toBeVisible();
+  await page.evaluate(async (ambukId) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const before = (await demoApi.getEntry(ambukId))!;
+    await demoApi.updateEntry(before, {...before, customFields: undefined});
+  }, ambukId);
+  await expect(field(page, ids.praiseName)).toHaveCount(0);
+  await expect(field(page, ids.remark)).toBeVisible();
+});
+
 test.describe('in the view form', () => {
   async function openForm(page: Page, view: string): Promise<Locator> {
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
