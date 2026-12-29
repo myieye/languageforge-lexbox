@@ -123,21 +123,57 @@ public class ReviewMarkCriticTests(ITestOutputHelper output)
         marks.Single().ReviewedAt.Should().Be(last.DateTime, "the same list again is a new mark");
     }
 
-    /// <summary>One takes the mark away because something is wrong. The other, who doesn't know that, marks the word later</summary>
+    /// <summary>
+    /// One takes the mark away because something is wrong. The other, who doesn't know that, marks the word later and wins.
+    /// An app can only tell if marks also name the commits that took a mark away. What it then shows can be decided later
+    /// </summary>
     [Theory, InlineData(true), InlineData(false)]
     public async Task AMarkByAPersonWhoDidNotKnowItWasTakenAway(bool order)
     {
         var (devices, entry) = await Start();
         await using var _ = devices;
-        await Mark(devices.First, entry.Id);
+        var id = ReviewMark.IdFor(entry.Id);
+        async Task MarkWide(MiniLcmApiFixture d) =>
+            await d.Add(new SetReviewMarkChange(id, entry.Id, [.. await Seen(d, entry.Id), .. await TakenAway(d, id)]));
+        async Task<string> KnewAll(MiniLcmApiFixture d) =>
+            (await TakenAway(d, id)).Except((await d.DbContext.Set<ReviewMark>().AsNoTracking().SingleAsync()).Seen!).Any() ? "taken away unseen" : "knew all";
+        await MarkWide(devices.First);
         await devices.Sync();
-        await devices.First.Add(new SetReviewMarkChange(ReviewMark.IdFor(entry.Id), entry.Id, null));
-        await Mark(devices.Second, entry.Id);
+        await devices.First.Add(new SetReviewMarkChange(id, entry.Id, null));
+        await MarkWide(devices.Second);
         await devices.Sync(order);
-        await devices.ShouldBothHave(d => State(d, entry.Id), "changed since");
-        await Mark(devices.Second, entry.Id);
+        await devices.ShouldBothHave(KnewAll, "taken away unseen");
+        await MarkWide(devices.Second);
         await devices.Sync(order);
+        await devices.ShouldBothHave(KnewAll, "knew all");
         await devices.ShouldBothHave(d => State(d, entry.Id), "reviewed");
+    }
+
+    private static async Task<Guid[]> TakenAway(MiniLcmApiFixture d, Guid markId)
+    {
+        await using var db = await d.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var commits = await ((ICrdtDbContext)db).Commits.AsNoTracking().Include(c => c.ChangeEntities).ToArrayAsync();
+        return [.. commits.Where(c => c.ChangeEntities.Any(e => e.EntityId == markId && e.Change is SetReviewMarkChange { Seen: null })).Select(c => c.Id)];
+    }
+
+    /// <summary>Two app versions side by side, one counts homograph numbers and one doesn't: a hash of the ids never agrees, the list does</summary>
+    [Fact]
+    public async Task AHashOfTheIds_NeedsTheSameRuleInEveryApp()
+    {
+        var (devices, entry) = await Start();
+        await using var _ = devices;
+        var d = devices.First;
+        await d.Add(new JsonPatchChange<Entry>(entry.Id, new() { Operations = { new("replace", "/HomographNumber", null, 1) } }));
+        var narrow = await Seen(d, entry.Id);
+        await using var db = await d.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var parts = new[] { entry.Id, entry.Senses[0].Id };
+        var wide = (await ((ICrdtDbContext)db).Commits.AsNoTracking().Include(c => c.ChangeEntities).ToArrayAsync())
+            .Where(c => c.ChangeEntities.Any(e => parts.Contains(e.EntityId))).Select(c => c.Id).ToArray();
+        Hash(narrow).Should().NotBe(Hash(wide));
+        narrow.Except(wide).Should().BeEmpty();
+
+        static string Hash(Guid[] ids) =>
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(ids.Order())));
     }
 
     /// <summary>The next change on a device that got it is later still: Harmony's clock never goes back</summary>
