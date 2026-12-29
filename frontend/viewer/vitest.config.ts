@@ -33,6 +33,7 @@ export default defineConfig({
       {
         plugins: [
           svelte(),
+          lingui(),
         ],
         test: {
           name: 'unit',

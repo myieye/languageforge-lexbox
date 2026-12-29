@@ -2,7 +2,7 @@ import '../src/app.css';
 import FWLiteDecorator, {initSvelteStoryContext} from './decorators/FWLiteDecorator.svelte';
 
 import type {Preview} from '@storybook/svelte-vite';
-import {setLanguage} from '$lib/i18n';
+import {startLanguage} from '$lib/i18n';
 
 const demoIcons = [
   // realistic
@@ -30,7 +30,8 @@ const preview: Preview = {
     }
   ],
   // The app does this in main.ts before mounting; without it the language picker shows "Unknown: default".
-  loaders: [async () => { await setLanguage('default'); return {}; }],
+  // No translated locales, so stories are in English on every device.
+  loaders: [async () => { await startLanguage([]); return {}; }],
   parameters: {
     controls: {
       matchers: {
