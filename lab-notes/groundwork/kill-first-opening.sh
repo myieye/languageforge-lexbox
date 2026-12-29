@@ -1,7 +1,7 @@
 #!/bin/bash
 # kill-first-opening.sh <folder of builds.sh with 1-old.*> <times>: kill -9 while this build opens develop's database for the first time (migration, repair, rebuild), then open it
 [ -d /root/.dotnet ] && export PATH=/root/.dotnet:$PATH DOTNET_ROOT=/root/.dotnet
-export TZ=Europe/Vienna MODE=open SEED=1; NEW=${NEW:-/home/user/wt-ground}; base=$1; bad=0
+export TZ=Europe/Vienna MODE=open SEED=1; NEW=${NEW:-/home/user/wt/groundwork}; base=$1; bad=0
 T="timeout 300 dotnet test --no-build $NEW/backend/FwLite/LcmCrdt.Tests/LcmCrdt.Tests.csproj --filter FullyQualifiedName~OtherBuildTests --logger console;verbosity=detailed"
 cd $NEW
 for i in $(seq 1 $2); do

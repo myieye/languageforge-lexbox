@@ -1,6 +1,7 @@
 #pragma warning disable
 using System.Text.Json;
 using LcmCrdt.Changes;
+using LcmCrdt.FullTextSearch;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ namespace LcmCrdt.Tests;
 /// </summary>
 public class OtherBuildTests(ITestOutputHelper output)
 {
-    private static readonly bool Bias = true;
+    private static readonly bool Bias = Environment.GetEnvironmentVariable("BIAS") != "0"; // many merged entries, so few are left
     private static readonly string Folder = Environment.GetEnvironmentVariable("DBDIR") ?? "";
     private static readonly int Seed = int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "1");
     private static readonly int Ops = int.Parse(Environment.GetEnvironmentVariable("OPS") ?? "300");
@@ -85,6 +86,23 @@ public class OtherBuildTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>records of the search table that differ from a freshly built one; the rebuild is rolled back</summary>
+    private static async Task<string> WrongSearchRecords(IServiceProvider app)
+    {
+        await using var db = await app.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        static string Sorted(string s) => string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal));
+        async Task<string[]> Read() => [.. (await db.Set<EntrySearchRecord>().AsNoTracking().ToArrayAsync())
+            .Select(r => $"{r.Id}|{Sorted(r.Headword)}|{Sorted(r.LexemeForm)}|{Sorted(r.CitationForm)}|{Sorted(r.Definition)}|{Sorted(r.Gloss)}").Order(StringComparer.Ordinal)];
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var stored = await Read();
+        await EntrySearchService.RegenerateEntrySearchTable(db);
+        var fresh = await Read();
+        await transaction.RollbackAsync();
+        // as lists, so that a doubled record counts too
+        var wrong = Math.Max(stored.Length - stored.Intersect(fresh).Count(), fresh.Length - stored.Intersect(fresh).Count());
+        return $"{wrong} of {fresh.Length} wrong, {stored.Length} stored";
+    }
+
     // what the tables hold, without which snapshot a row came from
     private static async Task<string> Tables(string path)
     {
@@ -142,6 +160,14 @@ public class OtherBuildTests(ITestOutputHelper output)
             var damaged = await State(c.GetService<IServiceProvider>());
             output.WriteLine($"DAMAGED on a new device: {damaged != after}");
             await using (var copy = new SqliteConnection($"Data Source={file};Pooling=False")) { await copy.OpenAsync(); ((SqliteConnection)a.DbContext.Database.GetDbConnection()).Open(); ((SqliteConnection)a.DbContext.Database.GetDbConnection()).BackupDatabase(copy); }
+            // STALE=1: a search table as older apps can leave it: outdated text, a record too many and one too few
+            if (Environment.GetEnvironmentVariable("STALE") == "1")
+            {
+                await using var stale = new SqliteConnection($"Data Source={file};Pooling=False"); await stale.OpenAsync();
+                await using var cmd = stale.CreateCommand();
+                cmd.CommandText = "UPDATE EntrySearchRecord SET Gloss = 'outdated' WHERE rowid % 3 = 0; DELETE FROM EntrySearchRecord WHERE rowid = (SELECT max(rowid) FROM EntrySearchRecord); INSERT INTO EntrySearchRecord SELECT * FROM EntrySearchRecord LIMIT 1;";
+                output.WriteLine($"STALE rows {await cmd.ExecuteNonQueryAsync()}");
+            }
             File.WriteAllText(Path.Combine(Folder, $"{name}.tables"), await Tables(file));
             return;
         }
@@ -152,11 +178,13 @@ public class OtherBuildTests(ITestOutputHelper output)
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var api = (CrdtMiniLcmApi)await app.OpenCrdtProject(new CrdtProject("shared", file));
             output.WriteLine($"OPENED in {watch.ElapsedMilliseconds} ms");
+            output.WriteLine($"SEARCH opened: {await WrongSearchRecords(app)}");
             File.WriteAllText(Path.Combine(Folder, $"{name}.state"), await State(app));
             File.WriteAllText(Path.Combine(Folder, $"{name}.tables"), await Tables(file));
             if (Environment.GetEnvironmentVariable("EDIT") == "1")
             {
                 await Edit(api, r, 100000 + Seed, 60);
+                output.WriteLine($"SEARCH edited: {await WrongSearchRecords(app)}");
                 var before = await State(app);
                 await app.GetRequiredService<DataModel>().RegenerateSnapshots();
                 var after = await State(app);

@@ -13,5 +13,5 @@ P
 done
 sync; python3 $L/lexbox.py 5099 $D/lexbox > $D/lexbox.log 2>&1 & lp=$!
 sleep 1; echo "-- $1" >> $D/log.txt
-export PROJECTS="${ids# }" PORT=5099 NEW=${NEW:-/home/user/wt-ground} GC=1 LIMIT=${LIMIT:-2400} TIME=600 TAIL=0
+export PROJECTS="${ids# }" PORT=5099 NEW=${NEW:-/home/user/wt/groundwork} GC=1 LIMIT=${LIMIT:-2400} TIME=600 TAIL=0
 bash $L/large.sh new $D ${PHASE:-all}; kill $lp; sed -n "/^-- $1\$/,\$p" $D/log.txt | cut -c1-330

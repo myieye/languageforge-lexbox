@@ -206,6 +206,29 @@ public class LargeProjectTests(ITestOutputHelper output)
         }
     }
 
+    private async Task<string> InCrdt(Guid id, Func<IServiceProvider, IMiniLcmApi, Task<string>> action)
+    {
+        await using var server = Server();
+        await using var scope = server.CreateAsyncScope();
+        return await action(scope.ServiceProvider, await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", Crdt(server, id))));
+    }
+
+    /// <summary>compares the search table with a freshly built one; the rebuild is rolled back</summary>
+    private static async Task<string> WrongSearchRecords(IServiceProvider services, IMiniLcmApi _)
+    {
+        await using var db = await services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        static string Sorted(string s) => string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal));
+        async Task<HashSet<string>> Read() => [.. (await db.Set<LcmCrdt.FullTextSearch.EntrySearchRecord>().AsNoTracking().ToArrayAsync())
+            .Select(r => $"{r.Id}|{Sorted(r.Headword)}|{Sorted(r.LexemeForm)}|{Sorted(r.CitationForm)}|{Sorted(r.Definition)}|{Sorted(r.Gloss)}")];
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var count = await db.Set<LcmCrdt.FullTextSearch.EntrySearchRecord>().CountAsync();
+        var stored = await Read();
+        await LcmCrdt.FullTextSearch.EntrySearchService.RegenerateEntrySearchTable(db);
+        var fresh = await Read();
+        await transaction.RollbackAsync();
+        return $"{count} records, {stored.Except(fresh).Count()} outdated, {fresh.Except(stored).Count()} missing, {await db.Set<Entry>().CountAsync()} words";
+    }
+
     private async Task Counts(Guid id)
     {
         await using var server = Server();
@@ -263,6 +286,26 @@ public class LargeProjectTests(ITestOutputHelper output)
                     break;
                 }
                 case "counts": await Counts(first); continue;
+                case "search": result = await InCrdt(first, WrongSearchRecords); break;
+                case "delpos": // the part of speech that most senses have
+                    result = await InCrdt(first, async (_, api) =>
+                    {
+                        var most = (await api.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Senses).GroupBy(s => s.PartOfSpeechId).Where(g => g.Key is not null).MaxBy(g => g.Count())!;
+                        var delete = Stopwatch.StartNew();
+                        await api.DeletePartOfSpeech(most.Key!.Value);
+                        return $"used {most.Count()} times, the deletion alone {delete.Elapsed.TotalSeconds:0.0} s";
+                    });
+                    break;
+                case "ws": // a new writing system that no text has, and one letter case of a word
+                    result = await InCrdt(first, async (_, api) =>
+                    {
+                        var add = Stopwatch.StartNew();
+                        await api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "de", Name = "German", Abbreviation = "de", Font = "Arial" });
+                        var added = add.Elapsed.TotalSeconds; add.Restart();
+                        var entry = await api.GetAllEntries().FirstAsync(); var after = entry.Copy(); after.LexemeForm["en"] = "renamed"; await api.UpdateEntry(entry, after);
+                        return $"writing system {added:0.00} s, one word {add.Elapsed.TotalSeconds:0.00} s";
+                    });
+                    break;
                 default: throw new NotSupportedException(phase);
             }
             watch.Stop(); stop.Cancel(); await sampler;

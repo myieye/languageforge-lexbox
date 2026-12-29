@@ -61,6 +61,7 @@ public class CrossBuildTests(ITestOutputHelper output)
         public HashSet<Guid> OnlyFieldWorks { get; set; } = [];
         public HashSet<Guid> Deleted { get; set; } = [];
         public int N { get; set; }
+        public HashSet<Guid> Items { get; set; } = []; // deleted publications and complex form types
     }
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web) { WriteIndented = false };
     private Ledger _l = null!;
@@ -205,7 +206,7 @@ public class CrossBuildTests(ITestOutputHelper output)
             {
                 var sense = Pick(senses);
                 _l.Senses[sense].Gloss = $"g{n}";
-                _lexbox.Receive(Current + (future ? 1 : 0), $$"""{"$type":"jsonPatch:Sense","patchDocument":[{"op":"add","path":"/gloss/en","value":"g{{n}}"}],"entityId":"{{sense}}"}""");
+                _lexbox.Receive(Current + (future ? 1 : 0), $$"""{"$type":"jsonPatch:Sense","patchDocument":[{"op":"add","path":"/Gloss/en","value":"g{{n}}"}],"entityId":"{{sense}}"}""");
                 Log($"  app edits {sense} to g{n}");
                 break;
             }
@@ -233,6 +234,21 @@ public class CrossBuildTests(ITestOutputHelper output)
                 break;
             }
         }
+        SaveLedger();
+    }
+
+    /// <summary>a publication and a complex form type that a word gets and that are deleted before the next sync</summary>
+    private void ListItem()
+    {
+        var n = _l.N++;
+        var word = Pick(_l.Entries.Keys.Except(_l.OnlyFieldWorks).ToArray());
+        var publication = new Publication { Id = Guid.NewGuid(), Name = { ["en"] = $"pub{n}" } };
+        var type = new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = $"type{n}" } };
+        _lexbox.Receive(Current, new CreatePublicationChange(publication.Id, publication.Name), new CreateComplexFormType(type.Id, type.Name));
+        _lexbox.Receive(Current, new AddPublicationChange(word, publication), new AddComplexFormTypeChange(word, type));
+        _lexbox.Receive(Current, $$"""{"$type":"delete:Publication","entityId":"{{publication.Id}}"}""", $$"""{"$type":"delete:ComplexFormType","entityId":"{{type.Id}}"}""");
+        _l.Items.Add(publication.Id); _l.Items.Add(type.Id);
+        Log($"  app adds and deletes two list items on {word}");
         SaveLedger();
     }
 
@@ -325,6 +341,11 @@ public class CrossBuildTests(ITestOutputHelper output)
                 }
                 case "app": App(false); break;
                 case "future": App(true); break;
+                case "listitem": ListItem(); break;
+                case "syncfails": (await Sync()).Status.Should().NotBe(SyncJobStatusEnum.Success); break;
+                case "noitems":
+                    (await CrdtEntries()).Should().AllSatisfy(e => { e.ComplexFormTypes.Should().BeEmpty(); e.PublishIn.Select(p => p.Id).Should().NotIntersectWith(_l.Items); });
+                    break;
                 case "fw": await FieldWorks(); break;
                 case "fwnewest": await FieldWorks(true); break;
                 case "harmony": await Sync(true); break;

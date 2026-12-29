@@ -3,7 +3,7 @@
 # LIMIT=2400 (MB) and GC=1 (server GC) run it like FwHeadless in its container. Needs lexbox.py <PORT> <folder>/lexbox
 [ -d /root/.dotnet ] && export PATH=/root/.dotnet:$PATH DOTNET_ROOT=/root/.dotnet
 export TZ=Europe/Vienna BUILD=$1 DIR=$2 PHASES="$3" DOTNET_gcServer=${GC:-0}
-[ $1 = old ] && cd ${OLD:-/home/user/wt-ground-old} || cd ${NEW:-/home/user/wt-ground}
+[ $1 = old ] && cd ${OLD:-/home/user/wt/groundwork-old} || cd ${NEW:-/home/user/wt/groundwork}
 if [ -n "$LIMIT" ]; then
   c=/sys/fs/cgroup/memory/fwhtest; mkdir -p $c; echo $((LIMIT << 20)) > $c/memory.limit_in_bytes; echo 0 > $c/memory.max_usage_in_bytes 2>/dev/null
   wrap="env DOTNET_GCHeapHardLimit=$(printf %x $(((LIMIT << 20) * 3 / 4)))"
