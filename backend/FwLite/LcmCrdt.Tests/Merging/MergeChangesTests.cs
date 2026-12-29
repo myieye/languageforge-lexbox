@@ -674,6 +674,32 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be("B(b1#ta:ea:eb+pa+pb) D() D~b1");
     }
 
+    /// <summary>Ben deletes B, so A comes back, but not the meaning of A that he deleted as well</summary>
+    [Fact]
+    public async Task AMeaningAndTheWordItWentToAreDeleted_BySomebodyWhoDoesntKnowThat()
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("a1"), Id("b1")));
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Sense>(Id("a1")));
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Entry>(Id("B")));
+        (await Result()).Should().Be("A#t() C(c1) D() C>A");
+    }
+
+    /// <summary>Here Ben deletes the meaning itself too</summary>
+    [Fact]
+    public async Task AMeaningAndTheWordsItWentToAreDeleted_BySomebodyWhoDoesntKnowThat()
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("a1"), Id("b1")));
+        await devices.Ann.Commit(devices.Now(), new MergeChange<Sense>(Id("b1"), Id("c1"), included: [Id("a1")]));
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Sense>(Id("a1")));
+        foreach (var name in new[] { "B", "C" }) await devices.Ben.Commit(devices.Now(), new DeleteChange<Entry>(Id(name)));
+        (await Result()).Should().Be("A#t() D()");
+    }
+
     /// <summary>Ben deletes B, so A isn't in it any more. That a meaning of D is part of a1 has nothing to do with B</summary>
     [Fact]
     public async Task TheRemainingWordIsDeleted_AfterAMeaningWasCombinedInTheOther()
