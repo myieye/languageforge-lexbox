@@ -167,7 +167,7 @@ export class AddedWords {
   async #close(): Promise<void> {
     this.#abort.abort();
     await delay(CLOSING_MS); // a recording that was interrupted arrives a moment later
-    for (let running; (running = this.words.find(word => word.running)?.running);) await running;
+    while (this.words.some(({status}) => status === 'saving')) await delay(100);
     this.#release();
   }
 

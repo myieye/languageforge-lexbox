@@ -208,7 +208,7 @@ test.describe('on a computer', () => {
     await page.waitForTimeout(700);
     await page.getByRole('button', {name: 'Browse'}).click();
     await expect(ui.stop).toBeHidden();
-    await expect.poll(async () => (await find(page, ({lexemeForm, senses}) => !!lexemeForm['seh-Zxxx-x-audio'] && !!senses[0]?.pictures.length)).length,
+    await expect.poll(async () => (await find(page, ({lexemeForm, senses}) => !!lexemeForm['seh-Zxxx-x-audio'] && !!senses[0]?.pictures?.length)).length,
       {timeout: 30_000}).toBe(1);
   });
 
