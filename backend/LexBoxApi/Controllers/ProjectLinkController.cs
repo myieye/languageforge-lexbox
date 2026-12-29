@@ -85,13 +85,14 @@ public class ProjectLinkController(
         return await projectLinks.GetWaitingPeople(projectId, loggedInContext.User.Id);
     }
 
-    [HttpPost("project/{projectId:guid}/waiting/{userId:guid}/approve")]
+    [HttpPost("project/{projectId:guid}/{linkId:guid}/waiting/{userId:guid}/approve")]
     public async Task<ActionResult<JoinResult>> Approve(Guid projectId,
+        Guid linkId,
         Guid userId,
         [FromServices] LexBoxDbContext dbContext,
         [FromServices] IEmailService emailService)
     {
-        var answer = await projectLinks.Approve(projectId, loggedInContext.User.Id, userId);
+        var answer = await projectLinks.Approve(projectId, loggedInContext.User.Id, linkId, userId);
         if (answer == ProjectLinkAnswer.Joined)
         {
             var user = await dbContext.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
@@ -102,10 +103,10 @@ public class ProjectLinkController(
         return new JoinResult(answer);
     }
 
-    [HttpPost("project/{projectId:guid}/waiting/{userId:guid}/decline")]
-    public async Task<ActionResult> Decline(Guid projectId, Guid userId)
+    [HttpPost("project/{projectId:guid}/{linkId:guid}/waiting/{userId:guid}/decline")]
+    public async Task<ActionResult> Decline(Guid projectId, Guid linkId, Guid userId)
     {
-        await projectLinks.Decline(projectId, loggedInContext.User.Id, userId);
+        await projectLinks.Decline(projectId, loggedInContext.User.Id, linkId, userId);
         return NoContent();
     }
 

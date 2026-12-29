@@ -187,26 +187,28 @@ public class ProjectLinkService(
 
     /// <summary>
     /// Lets someone in who waits, if they could still join now. Otherwise answers why they can't.
+    /// Names the link, because they may wait for a newer one by now, which gives another role than the one the manager saw.
     /// </summary>
-    public async Task<ProjectLinkAnswer> Approve(Guid projectId, Guid managerId, Guid userId)
+    public async Task<ProjectLinkAnswer> Approve(Guid projectId, Guid managerId, Guid linkId, Guid userId)
     {
         AssertEnabled();
         await using var transaction = await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
         await AssertCanManage(projectId, managerId);
-        var link = await FindCurrentLink(projectId) ?? throw NotFoundException.ForType<ProjectLink>();
+        var link = await FindLink(linkId);
+        if (link?.ProjectId != projectId) return ProjectLinkAnswer.LinkNotFound;
         var answer = await Check(link, userId);
         // approval is the last thing that is checked, so nothing else stops them
         return answer == ProjectLinkAnswer.Waiting ? await AddMember(link, userId, transaction) : answer;
     }
 
-    public async Task Decline(Guid projectId, Guid managerId, Guid userId)
+    public async Task Decline(Guid projectId, Guid managerId, Guid linkId, Guid userId)
     {
         AssertEnabled();
         await using var transaction = await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
         await AssertCanManage(projectId, managerId);
-        var link = await FindCurrentLink(projectId) ?? throw NotFoundException.ForType<ProjectLink>();
         var now = DateTimeOffset.UtcNow;
-        await WaitingUses(projectId).Where(u => u.LinkId == link.Id && u.UserId == userId)
+        await WaitingUses(projectId).Where(u => u.LinkId == linkId && u.UserId == userId
+                && dbContext.ProjectLinks.Any(l => l.Id == linkId && l.ProjectId == projectId))
             .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, ProjectLinkUseStatus.Declined).SetProperty(x => x.UpdatedDate, now));
         await transaction.CommitAsync();
     }

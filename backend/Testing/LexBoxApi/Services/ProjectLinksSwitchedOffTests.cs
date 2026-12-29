@@ -30,8 +30,8 @@ public class ProjectLinksSwitchedOffTests
         await _service.Invoking(s => s.CreateLink(Guid.NewGuid(), Guid.NewGuid(), new())).Should().ThrowAsync<NotFoundException>();
         await _service.Invoking(s => s.TurnLink(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), true)).Should().ThrowAsync<NotFoundException>();
         await _service.Invoking(s => s.GetWaitingPeople(Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
-        await _service.Invoking(s => s.Approve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
-        await _service.Invoking(s => s.Decline(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
+        await _service.Invoking(s => s.Approve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
+        await _service.Invoking(s => s.Decline(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
     }
 
     [Fact]
