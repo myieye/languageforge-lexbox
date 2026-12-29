@@ -7,6 +7,7 @@
   import type {Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {senseNumbers} from '$lib/entry-editor/sense-numbers';
   let {
     entry,
     showLinks = false,
@@ -49,6 +50,7 @@
   );
 
   let senses = $derived(entry.senses.map(getRenderedContent));
+  const numbers = $derived(senseNumbers(entry.senses));
 
   /**
    * Returns the rendered content for a sense.
@@ -99,10 +101,10 @@
           'group-hover/sense:opacity-100 group-hover/sense:visible transition-all',
           'size-4 align-sub',
         )}
-      /><span class="ml-[2px]" data-no-search-highlight>{index + 1}</span>
+      /><span class="ml-[2px]" data-no-search-highlight>{numbers[index]}</span>
     </a>
   {:else}
-    <span class="font-bold" data-no-search-highlight>{index + 1}</span>
+    <span class="font-bold" data-no-search-highlight>{numbers[index]}</span>
   {/if}
   <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it preserves whitespace -->
   {' · '}

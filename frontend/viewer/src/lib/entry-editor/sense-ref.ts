@@ -5,28 +5,29 @@ import type {ReadonlyDeep} from 'type-fest';
 import {gt} from 'svelte-i18n-lingui';
 import {pt} from '$lib/views/view-text';
 import {subscribeLanguageChange} from '$lib/i18n';
+import {senseNumbers, type NumberedSense} from './sense-numbers';
 
 /**
- * A sense of an entry, with its number among the entry's senses (only when it has several).
+ * A sense of an entry, with its number like 2 or 1.2 (only when the entry has several).
  * 'deleted' when the entry is live but no longer has the sense; undefined when there's no sense id or the
  * entry is gone (a deleted entry's snapshot has no senses).
  */
-export function senseInEntry<S extends {id: string}>(
+export function senseInEntry<S extends NumberedSense>(
   entry: {deletedAt?: string; senses?: readonly S[]} | undefined,
   senseId: string | undefined,
-): {sense: S; number?: number} | 'deleted' | undefined {
+): {sense: S; number?: string} | 'deleted' | undefined {
   if (!senseId || !entry || entry.deletedAt) return undefined;
   const senses = entry.senses ?? [];
   const index = senses.findIndex(s => s.id === senseId);
   if (index < 0) return 'deleted';
-  return {sense: senses[index], number: senses.length > 1 ? index + 1 : undefined};
+  return {sense: senses[index], number: senses.length > 1 ? senseNumbers(senses)[index] : undefined};
 }
 
 /**
  * How a sense is named everywhere: "2 · house", just "house" for an entry's only sense, just "2" without text.
  * The dot keeps the number apart from a gloss that starts with a digit ("2 · 2SG").
  */
-export function formatSenseLabel(number: number | undefined, text: string | undefined): string | undefined {
+export function formatSenseLabel(number: string | undefined, text: string | undefined): string | undefined {
   return [number, text].filter(Boolean).join(' · ') || undefined;
 }
 
@@ -34,7 +35,7 @@ export function formatSenseLabel(number: number | undefined, text: string | unde
 export function senseLabel(
   writingSystemService: WritingSystemService,
   view: View,
-  {sense, number}: {sense: ReadonlyDeep<ISense>; number?: number},
+  {sense, number}: {sense: ReadonlyDeep<ISense>; number?: string},
 ): string | undefined {
   const text = writingSystemService.viewFirstGlossOrDef(sense, view);
   return formatSenseLabel(number, text);
@@ -66,7 +67,7 @@ export function senseDialogDescription(
   subscribeLanguageChange();
   const index = entry.senses.findIndex(s => s.id === senseId);
   if (index < 0) return undefined;
-  const n = index + 1;
+  const n = senseNumbers(entry.senses)[index];
   const gloss = writingSystemService.viewFirstGlossOrDef(entry.senses[index], view);
   return gloss
     ? pt(gt`Sense ${n}: ${gloss}`, gt`Meaning ${n}: ${gloss}`, view)

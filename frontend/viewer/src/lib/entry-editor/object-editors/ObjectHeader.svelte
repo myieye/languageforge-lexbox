@@ -8,7 +8,8 @@
 
   type Props = {
     type: 'sense' | 'example';
-    index?: number;
+    /** a sense's number can be like 1.2 */
+    index?: number | string;
     children?: Snippet;
   } & HTMLAttributes<HTMLDivElement>;
 

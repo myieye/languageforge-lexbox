@@ -9,7 +9,11 @@ describe('senseInEntry', () => {
   const b = {id: 'b'};
 
   it('numbers the sense when the entry has several', () => {
-    expect(senseInEntry({senses: [a, b]}, 'b')).toEqual({sense: b, number: 2});
+    expect(senseInEntry({senses: [a, b]}, 'b')).toEqual({sense: b, number: '2'});
+  });
+
+  it('numbers a subsense below its parent', () => {
+    expect(senseInEntry({senses: [a, {id: 'c', parentSenseId: 'a'}]}, 'c')).toMatchObject({number: '1.1'});
   });
 
   it('leaves out the number for a lone sense', () => {
@@ -36,7 +40,7 @@ describe('senseLabel', () => {
   }
 
   it("leads with the number, then the view's gloss or definition", () => {
-    expect(senseLabel(serviceShowing('house'), view, {sense, number: 2})).toBe('2 · house');
+    expect(senseLabel(serviceShowing('house'), view, {sense, number: '2'})).toBe('2 · house');
     expect(senseLabel(serviceShowing('house'), view, {sense})).toBe('house');
   });
 
@@ -45,8 +49,8 @@ describe('senseLabel', () => {
   });
 
   it('keeps the number apart from a gloss that starts with a digit', () => {
-    expect(senseLabel(serviceShowing('2SG'), view, {sense, number: 2})).toBe('2 · 2SG');
-    expect(senseLabel(serviceShowing(''), view, {sense, number: 2})).toBe('2');
+    expect(senseLabel(serviceShowing('2SG'), view, {sense, number: '2'})).toBe('2 · 2SG');
+    expect(senseLabel(serviceShowing(''), view, {sense, number: '2'})).toBe('2');
   });
 });
 

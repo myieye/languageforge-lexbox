@@ -1,0 +1,70 @@
+import {expect, test, type Page} from '@playwright/test';
+import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import {DemoProjectPage} from './demo-project.page';
+
+// FieldWorks' tree: move(run(flee),walk),stay
+async function seed(page: Page): Promise<{id: string; headword: string}> {
+  return page.evaluate(async ({morphType}) => {
+    const id = crypto.randomUUID();
+    const headword = `subsenses${id.slice(0, 6)}`;
+    const [move, run, flee, walk, stay] = Array.from({length: 5}, () => crypto.randomUUID());
+    function sense(senseId: string, gloss: string, parentSenseId?: string) {
+      return {
+        id: senseId, entryId: id, parentSenseId, gloss: {en: gloss}, definition: {}, partOfSpeechId: undefined,
+        semanticDomains: [], exampleSentences: [], pictures: [],
+      };
+    }
+    await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
+      id, lexemeForm: {seh: headword}, citationForm: {}, note: {}, literalMeaning: {}, morphType,
+      components: [], complexForms: [], complexFormTypes: [], publishIn: [], homographNumber: 0,
+      senses: [sense(move, 'move'), sense(run, 'run', move), sense(flee, 'flee', run), sense(walk, 'walk', move), sense(stay, 'stay')],
+    }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    return {id, headword};
+  }, {morphType: MorphTypeKind.Stem});
+}
+
+async function open(page: Page) {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {headword} = await seed(page);
+  await projectPage.selectEntryByFilter(headword);
+  await expect(headings(page)).toHaveCount(5);
+}
+
+function headings(page: Page) {
+  return page.getByRole('heading', {level: 2, name: /^Meaning \d/});
+}
+
+async function lefts(page: Page): Promise<number[]> {
+  const boxes = await Promise.all((await headings(page).all()).map(h => h.boundingBox()));
+  return boxes.map(b => Math.round(b!.x));
+}
+
+test.describe('Subsenses', () => {
+  test('are numbered and indented under their meaning', async ({page}) => {
+    await open(page);
+
+    await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 1.1', 'Meaning 1.1.1', 'Meaning 1.2', 'Meaning 2'], {useInnerText: true});
+    const [move, run, flee, walk, stay] = await lefts(page);
+    expect(run).toBeGreaterThan(move);
+    expect(flee).toBeGreaterThan(run);
+    expect([walk, stay]).toEqual([run, move]);
+  });
+
+  test('are only numbered on a phone', async ({page}) => {
+    await page.setViewportSize({width: 375, height: 667});
+    await open(page);
+
+    await expect(headings(page).nth(2)).toHaveText('Meaning 1.1.1', {useInnerText: true});
+    expect(new Set(await lefts(page)).size).toBe(1);
+  });
+
+  test('stay when their meaning is deleted', async ({page}) => {
+    await open(page);
+
+    await headings(page).first().locator('..').getByRole('button').last().click();
+    await page.getByRole('alertdialog').getByRole('button', {name: /Delete/}).click();
+
+    await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 1.1', 'Meaning 2', 'Meaning 3'], {useInnerText: true});
+  });
+});

@@ -38,7 +38,7 @@ const SHOWN_OUTSIDE_VIEW: Partial<Record<EntityType, string[]>> = {
 const NOT_VISIBLE: Record<'entry' | 'sense' | 'example', string[]> = {
   entry: ['id', 'deletedAt', 'senses', ...NOT_DIFFED.entry ?? []],
   // partOfSpeechId is the source of truth
-  sense: ['id', 'deletedAt', 'entryId', 'partOfSpeech', 'exampleSentences'],
+  sense: ['id', 'deletedAt', 'entryId', 'parentSenseId', 'partOfSpeech', 'exampleSentences'],
   example: ['id', 'deletedAt', 'senseId'],
 };
 
