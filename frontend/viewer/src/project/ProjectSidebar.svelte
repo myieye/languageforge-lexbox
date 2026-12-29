@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type View = 'add-words' | 'dashboard' | 'browse' | 'tasks' | 'duplicates' | 'activity' | 'plugins' | 'media-manager';
+  export type View = 'add-words' | 'dashboard' | 'browse' | 'reversal' | 'tasks' | 'duplicates' | 'activity' | 'plugins' | 'media-manager';
 </script>
 
 <script lang="ts">
@@ -22,6 +22,9 @@
   import SyncStatusDot from './sync/SyncStatusDot.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectStats} from '$project/data';
+  import {useReversalIndexes} from '$project/reversal/reversal-indexes';
+  import {useViewService} from '$lib/views/view-service.svelte';
+  import {pt} from '$lib/views/view-text';
   import {formatNumber} from '$lib/components/ui/format';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
@@ -40,10 +43,14 @@
   const stats = useProjectStats();
   const projectEventBus = useProjectEventBus();
   let syncStatus = $state<SyncStatus>();
+  const viewService = useViewService();
+  const reversalIndexes = useReversalIndexes();
   let syncCount = $state(0);
   projectEventBus.onSync(e => {
     syncStatus = e.status;
     syncCount++;
+    // the first reversal entries can come with any sync
+    if (e.status === SyncStatus.Success) void reversalIndexes.refetch();
   });
   // An edit starts a sync, so counting after each sync is usually enough, and the dot doesn't flash on every edit
   const unsent = resource([() => projectContext.syncService, () => syncCount], async ([service], _prev, {signal}) => {
@@ -71,6 +78,9 @@
       ? $plural(unsentCount, {one: "# change on this device hasn't been sent yet.", other: "# changes on this device haven't been sent yet."})
       : $t`Synced`;
   });
+
+  // a sync with another device or a folder only tells that entries changed
+  projectEventBus.onEntriesChanged(() => void reversalIndexes.refetch());
 
   async function handleProjectSelect(selectedProject: IProjectModel) {
     if (!await confirmLeave()) return;
@@ -134,6 +144,9 @@
           {/if}
           {@render ViewButton('dashboard', 'i-mdi-view-dashboard', $t`Dashboard`)}
           {@render ViewButton('browse', 'i-mdi-book-alphabet', $t`Browse`, formatNumber(stats.current?.totalEntryCount))}
+          {#if reversalIndexes.current.length}
+            {@render ViewButton('reversal', 'i-mdi-book-arrow-left-outline', pt($t`Reversal index`, $t`Meaning index`, viewService.currentView))}
+          {/if}
           {#if !projectContext.featuresLoaded || features.write}
             {@render ViewButton('tasks', 'i-mdi-checkbox-marked', $t`Tasks`)}
           {/if}

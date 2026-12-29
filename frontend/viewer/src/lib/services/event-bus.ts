@@ -9,9 +9,9 @@ import type {IPartsOfSpeechChangedEvent} from '$lib/dotnet-types/generated-types
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import {onDestroy} from 'svelte';
+import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 import {delay} from '$lib/utils/time';
 import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
-import type {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 import type {IProjectRoleChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectRoleChangedEvent';
 
 declare global {
@@ -202,6 +202,16 @@ export class ProjectEventBus {
 
   public notifyWritingSystemsChanged() {
     this.notifyProjectEvent({type: FwEventType.WritingSystemsChanged, isGlobal: false});
+  }
+
+  /** For the demo: other devices changed something that belongs to entries, such as the reversal index */
+  public notifyEntriesChanged() {
+    this.notifyProjectEvent({changedEntryIds: [], deletedEntryIds: [], type: FwEventType.EntriesChanged, isGlobal: false} satisfies IEntriesChangedEvent);
+  }
+
+  /** For the demo, which has no server to sync with */
+  public notifySynced() {
+    this.notifyProjectEvent({status: SyncStatus.Success, type: FwEventType.Sync, isGlobal: false} satisfies ISyncEvent);
   }
 
   private notifyProjectEvent<T extends IFwEvent>(event: T) {

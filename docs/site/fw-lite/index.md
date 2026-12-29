@@ -44,6 +44,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   FieldWorks Classic.
 - [Review words](/fw-lite/review-words): mark the words you have checked, and see which ones
   still need checking.
+- [Find a word by its meaning](/fw-lite/meaning-index): look up the words for something you
+  know in English or another language.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

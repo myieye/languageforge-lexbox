@@ -177,7 +177,7 @@ order of references. The merge leaves them as they are.
 ### Reversal entries
 
 Reversal entries are the exception to the rules above: they only go from FieldWorks to Harmony, because FieldWorks Lite
-can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
+shows them but can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
 says. Reversal indexes with the same writing system count as one, and an index that can't be read, for example because
 its writing system code isn't valid, is logged and left as it is in Harmony.
 

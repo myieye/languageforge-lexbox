@@ -92,6 +92,19 @@ public partial interface IMiniLcmReadApi
     /// Empty if there is no such sense.
     /// </summary>
     IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId);
+    /// <summary>
+    /// The reversal indexes that have entries, ordered by writing system code. Leaves out a FieldWorks index that can't be read.
+    /// </summary>
+    Task<ReversalIndex[]> GetReversalIndexes();
+    /// <summary>
+    /// The ids of an index's top-level entries, in the order of a list. With a query only those whose text, or the
+    /// text of one of their subentries, contains it, best match first. Get the content with <see cref="GetReversalIndexRows"/>.
+    /// </summary>
+    Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string? query = null, bool matchDiacritics = false);
+    /// <summary>
+    /// What to show for these entries of an index, with their subentries and words, in the order of the ids. Unknown ids are skipped.
+    /// </summary>
+    Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids);
     IAsyncEnumerable<CustomView> GetCustomViews()
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");

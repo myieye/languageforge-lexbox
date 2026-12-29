@@ -58,8 +58,8 @@ public class MiniLcmRepository(
 {
     public EntrySearchService? SearchService { get; } = entrySearchService;
 
-    // The same collation as the entry list
-    private IComparer<string> TextComparer(WritingSystem? writingSystem) =>
+    // Complex forms and reversal indexes sort with the same collation as the entry list
+    internal IComparer<string> TextComparer(WritingSystem? writingSystem) =>
         writingSystem is null
             ? cultureProvider.GetCompareInfo(null).GetStringComparer(CompareOptions.IgnoreCase)
             : collatorProvider.GetCollator(writingSystem);
@@ -151,6 +151,12 @@ public class MiniLcmRepository(
         string BestName(MultiString name) => analysis
             .Select(ws => name.Values.TryGetValue(ws.WsId, out var text) ? text : null)
             .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? string.Empty;
+    }
+
+    /// <summary>Analysis first, which is what most reversal indexes are for</summary>
+    public async Task<WritingSystem?> FindWritingSystem(WritingSystemId id)
+    {
+        return await GetWritingSystem(id, WritingSystemType.Analysis) ?? await GetWritingSystem(id, WritingSystemType.Vernacular);
     }
 
     public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(

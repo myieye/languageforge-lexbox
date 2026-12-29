@@ -43,6 +43,7 @@ export class ProjectStorage {
   readonly searchMatchDiacritics: ProjectStorageProp;
   readonly searchMoreFields: ProjectStorageProp;
   readonly audioOfferHidden: ProjectStorageProp;
+  readonly reversalWritingSystem: ProjectStorageProp;
 
   constructor(private readonly projectCode: string, private readonly backend: IPreferencesService) {
     this.currentView = new ProjectStorageProp(projectCode, 'currentView', backend);
@@ -53,6 +54,7 @@ export class ProjectStorage {
     this.searchMatchDiacritics = new ProjectStorageProp(projectCode, 'searchMatchDiacritics', backend);
     this.searchMoreFields = new ProjectStorageProp(projectCode, 'searchMoreFields', backend);
     this.audioOfferHidden = new ProjectStorageProp(projectCode, 'audioOfferHidden', backend);
+    this.reversalWritingSystem = new ProjectStorageProp(projectCode, 'reversalWritingSystem', backend);
   }
 
   /** Only read when somebody looks for duplicates */

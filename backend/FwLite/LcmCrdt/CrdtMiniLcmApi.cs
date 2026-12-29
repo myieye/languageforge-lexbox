@@ -785,6 +785,21 @@ public partial class CrdtMiniLcmApi(
         return reversalEntryApi.GetReversalEntriesForSense(senseId);
     }
 
+    public Task<ReversalIndex[]> GetReversalIndexes()
+    {
+        return reversalEntryApi.GetReversalIndexes();
+    }
+
+    public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string? query = null, bool matchDiacritics = false)
+    {
+        return reversalEntryApi.FindReversalEntries(writingSystem, query, matchDiacritics);
+    }
+
+    public Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids)
+    {
+        return reversalEntryApi.GetReversalIndexRows(writingSystem, ids);
+    }
+
     public async Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
     {
         await reversalEntryApi.CreateReversalEntries(reversalEntries);

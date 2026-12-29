@@ -1,6 +1,7 @@
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {InMemoryDemoApi} from '$project/demo/in-memory-demo-api';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
+import type {DemoReversalEntry} from '$project/demo/in-memory-demo-api';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {DemoSyncState} from '$project/demo/demo-sync-state';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
@@ -12,7 +13,10 @@ declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/naming-convention
     __PLAYWRIGHT_UTILS__: {
-      demoApi: IMiniLcmJsInvokable & Pick<InMemoryDemoApi, 'reviews' | 'receiveChange' | 'receiveMarks'>;
+      demoApi: IMiniLcmJsInvokable & Pick<InMemoryDemoApi, 'reviews' | 'receiveChange' | 'receiveMarks'> & {
+        /** Gives the demo project reversal entries, by the index's writing system, and announces them like a sync does. */
+        setReversalIndexes: (indexes: Record<string, DemoReversalEntry[]>, from?: 'lexbox' | 'another device') => void;
+      };
       /** Toggle demo write feature and refetch project features. */
       setWrite: (write: boolean) => Promise<void>;
       /** Turns comments on (they are off by default) and signs a user in to write them. */

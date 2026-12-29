@@ -212,6 +212,24 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<ReversalIndex[]> GetReversalIndexes()
+    {
+        return Task.Run(() => _wrappedApi.GetReversalIndexes());
+    }
+
+    [JSInvokable]
+    public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string query, bool matchDiacritics)
+    {
+        return Task.Run(() => _wrappedApi.FindReversalEntries(writingSystem, query, matchDiacritics));
+    }
+
+    [JSInvokable]
+    public Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, Guid[] ids)
+    {
+        return Task.Run(() => _wrappedApi.GetReversalIndexRows(writingSystem, ids));
+    }
+
+    [JSInvokable]
     public Task<Sense?> GetSense(Guid entryId, Guid id)
     {
         return _wrappedApi.GetSense(entryId, id);

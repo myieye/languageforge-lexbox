@@ -181681,6 +181681,8 @@
       "Label": "Plural",
       "Help": null,
       "WsSelector": -2,
+      "DestinationClass": null,
+      "ListId": null,
       "ValuesAreSynced": true
     },
     {
@@ -181692,6 +181694,8 @@
       "Label": "Singular",
       "Help": "There are a number of words which have no singular or the singular is rare.",
       "WsSelector": -1,
+      "DestinationClass": null,
+      "ListId": null,
       "ValuesAreSynced": true
     },
     {
@@ -181703,6 +181707,8 @@
       "Label": "Parsing Note",
       "Help": null,
       "WsSelector": -1,
+      "DestinationClass": null,
+      "ListId": null,
       "ValuesAreSynced": true
     }
   ],
