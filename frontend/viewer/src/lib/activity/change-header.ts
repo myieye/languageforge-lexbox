@@ -5,7 +5,7 @@ import type {AnchorText} from '$lib/entry-editor/diff-view/anchor-text';
 import {isCommentType, isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 
 /** How the activity preview names a change: each kind gets its own header. */
-export type ChangeKind = 'entry' | 'sense' | 'example' | 'complexFormComponent' | 'variant' | 'object' | 'comment' | 'unknown';
+export type ChangeKind = 'entry' | 'sense' | 'example' | 'complexFormComponent' | 'variant' | 'object' | 'comment' | 'reviewMark' | 'unknown';
 
 export function changeKind(entityType: string): ChangeKind {
   switch (entityType) {
@@ -14,6 +14,7 @@ export function changeKind(entityType: string): ChangeKind {
     case 'ExampleSentence': return 'example';
     case 'ComplexFormComponent': return 'complexFormComponent';
     case 'Variant': return 'variant';
+    case 'ReviewMark': return 'reviewMark';
     default:
       if (isObjectType(entityType)) return 'object';
       return isCommentType(entityType) ? 'comment' : 'unknown';
@@ -72,7 +73,7 @@ export type ChangeBadge = 'added' | 'restored' | 'deleted' | 'merged' | 'removed
  * no after means it deleted it. Deleting a link removes it.
  */
 export function changeBadge(kind: ChangeKind, {before, after, reorder, wasDeleted = false}: {before?: object; after?: object; reorder: boolean; wasDeleted?: boolean}): ChangeBadge | undefined {
-  if (kind === 'unknown') return undefined;
+  if (kind === 'unknown' || kind === 'reviewMark') return undefined;
   if (reorder) return 'moved';
   if (!before && after) return wasDeleted ? 'restored' : 'added';
   if (before && !after) return isLink(kind) ? 'removed' : 'deleted';

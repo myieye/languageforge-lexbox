@@ -17,6 +17,7 @@ describe('changeKind', () => {
     expect(changeKind('WritingSystem')).toBe('object');
     expect(changeKind('UserComment')).toBe('comment');
     expect(changeKind('CommentThread')).toBe('comment');
+    expect(changeKind('ReviewMark')).toBe('reviewMark');
     expect(changeKind('Unknown')).toBe('unknown');
     expect(changeKind('RemoteResource')).toBe('unknown');
   });
