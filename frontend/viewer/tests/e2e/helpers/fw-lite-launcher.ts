@@ -9,6 +9,8 @@ export interface LaunchConfig {
   port?: number;
   timeout?: number;
   logFile?: string;
+  /** Where the projects and the login are kept. The working directory if omitted. */
+  dataDir?: string;
 }
 
 const DEFAULT_LAUNCH_TIMEOUT_MS = 30_000;
@@ -90,7 +92,9 @@ export class FwLiteLauncher {
       '--environment', 'Development',
       // Serve the published viewer assets, not vite-served ones.
       '--FwLite:UseDevAssets', 'false',
+      '--FwLite:OfferMergingInCrdtProjects', 'true',
     ];
+    if (config.dataDir) args.push('--FwLiteWeb:BaseDataDir', config.dataDir);
     if (config.logFile) args.push('--FwLiteWeb:LogFileName', config.logFile);
 
     return new Promise((resolve, reject) => {
