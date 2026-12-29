@@ -2,6 +2,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -23,6 +24,7 @@
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import * as Alert from '$lib/components/ui/alert';
   import {pt} from '$lib/views/view-text';
+  import {formatNumber} from '$lib/components/ui/format';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
@@ -46,11 +48,14 @@
     onClose,
     showClose = false,
     showComments = $bindable(false),
+    step = undefined,
   }: {
     entryId: string;
     onClose?: () => void;
     showClose?: boolean;
     showComments?: boolean;
+    /** Previous and next in the word list. Left out when there is no list to step through. */
+    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean, place: () => {number: number, count: number} | undefined};
   } = $props();
 
   // Reactive firewall:
@@ -124,6 +129,7 @@
   const sticky = $derived(dictionaryPreview === 'sticky');
 
   let deleted = $state(false);
+  const commentDrafts = new SvelteMap<string, string>();
   const showCommentDialog = $derived(showComments && features.comments);
 
   const entryUnreadResource = resource(
@@ -158,9 +164,11 @@
   const loadedEntryId = $derived(entry?.id);
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
+  let stepButtons = $state<HTMLElement>();
   watch([() => [loadedEntryId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
-    if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
+    // Pressed again, a Next button without the focus would type into the word instead
+    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) findFirstTabbable(editorRef)?.focus();
   });
 </script>
 
@@ -192,6 +200,25 @@
         </h2>
         <div class="flex shrink-0">
           <ReadonlyChip />
+          {#if step}
+            {@const previous = pt($t`Previous entry`, $t`Previous word`, viewService.currentView)}
+            {@const next = pt($t`Next entry`, $t`Next word`, viewService.currentView)}
+            <!-- Up and down, as in the list, so there is nothing to mirror in a right-to-left interface.
+                 aria-disabled keeps the focus on the button at the end of the list. -->
+            {@const place = step.place()}
+            <div class="flex items-center max-md:flex-col-reverse">
+              <!-- Read out after a step. Under the buttons on a phone, where the title needs the width. -->
+              <span class="px-1 text-xs text-muted-foreground tabular-nums whitespace-nowrap max-md:min-h-4" aria-live="polite" data-testid="place-in-list">
+                {#if place}{$t`${formatNumber(place.number)} of ${formatNumber(place.count)}`}{/if}
+              </span>
+              <div class="flex" bind:this={stepButtons}>
+                <Button variant="ghost" size="icon" icon="i-mdi-chevron-up" title={previous} aria-label={previous} aria-keyshortcuts="Alt+PageUp"
+                  aria-disabled={!step.can(-1)} class="aria-disabled:opacity-50" onclick={() => step.to(-1)} />
+                <Button variant="ghost" size="icon" icon="i-mdi-chevron-down" title={next} aria-label={next} aria-keyshortcuts="Alt+PageDown"
+                  aria-disabled={!step.can(1)} class="aria-disabled:opacity-50" onclick={() => step.to(1)} />
+              </div>
+            </div>
+          {/if}
           {#if features.comments}
             <div class="relative">
               <Button
@@ -283,14 +310,19 @@
           minSize={20}
           class="flex min-h-0 min-w-0 flex-col"
         >
-          <CommentDialog
-            bind:open={() => showCommentDialog, (v) => showComments = v}
-            subjectType={SubjectType.Entry}
-            subjectId={entry.id}
-            unreadComments={entryUnreadResource.current}
-            onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
-            class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
-          />
+          <!-- Another word, another panel: a comment started for one word must not end up on the next. -->
+          {#key entry.id}
+            {@const draftId = entry.id}
+            <CommentDialog
+              bind:open={() => showCommentDialog, (v) => showComments = v}
+              subjectType={SubjectType.Entry}
+              subjectId={entry.id}
+              unreadComments={entryUnreadResource.current}
+              bind:newThreadText={() => commentDrafts.get(draftId) ?? '', (text) => commentDrafts.set(draftId, text)}
+              onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+              class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
+            />
+          {/key}
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>

@@ -2,26 +2,27 @@
   import * as Select from '$lib/components/ui/select';
   import {useWritingSystemService, type WritingSystemSelection} from '$project/data';
   import {t} from 'svelte-i18n-lingui';
-  import {watch} from 'runed';
 
   const wsService = useWritingSystemService();
 
-  let {value = $bindable(), wsType}: { value: string[], wsType: WritingSystemSelection | undefined } = $props();
-  let writingSystems = $derived(wsType ? wsService.pickWritingSystems(wsType) : []);
-  watch(() => writingSystems, () => {
-    value = writingSystems.map(ws => ws.wsId);
-  });
+  /** Undefined means all of them. */
+  let {value = $bindable(), wsType}: { value: string[] | undefined, wsType: WritingSystemSelection } = $props();
+  const writingSystems = $derived(wsService.pickWritingSystems(wsType));
+  const selected = $derived(value ?? writingSystems.map(ws => ws.wsId));
+  function select(wsIds: string[]) {
+    value = wsIds.length === writingSystems.length ? undefined : wsIds;
+  }
 </script>
-<Select.Root disabled={!wsType} type="multiple" bind:value>
+<Select.Root type="multiple" bind:value={() => selected, select}>
   <Select.Trigger multiple class="flex-1">
-    {#if value.length === 0}
+    {#if selected.length === 0}
       <span class="text-muted-foreground">{$t`Writing System`}</span>
-    {:else if value.length === writingSystems.length}
+    {:else if selected.length === writingSystems.length}
       <span class="text-muted-foreground">
         {$t`Any Ws`}
       </span>
     {:else}
-      {writingSystems.filter(w => value.includes(w.wsId)).map(w => w.abbreviation).join(', ')}
+      {writingSystems.filter(w => selected.includes(w.wsId)).map(w => w.abbreviation).join(', ')}
     {/if}
   </Select.Trigger>
   <Select.Content>

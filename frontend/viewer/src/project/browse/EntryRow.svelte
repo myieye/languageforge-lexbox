@@ -9,6 +9,12 @@
   import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {entityConfig} from '$lib/views/entity-config';
+  import {pt, tvt} from '$lib/views/view-text';
+  import {findEntryMatchLine, type MatchField} from './entry-match-line';
+  import {findSearchMatchRanges} from '$lib/utils/search-highlight';
+  import type {TextMatchOptions} from '$lib/utils/text-match';
+  import type {Attachment} from 'svelte/attachments';
 
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;
@@ -16,6 +22,11 @@
     previewDictionary?: boolean;
     /** Writing system being sorted by; the shown headword prefers it. Undefined = default vernacular. */
     sortWs?: string;
+    /**
+     * The search that found this entry. When the row shows no match itself (it matched in the gloss of a later
+     * sense, another writing system, an example, ...), it adds one line with the text that matched.
+     */
+    searchMatch?: TextMatchOptions & {query: string};
   };
 
   let {
@@ -24,6 +35,7 @@
     badge,
     previewDictionary = false,
     sortWs,
+    searchMatch,
     ...rest
   }: Props = $props();
 
@@ -32,6 +44,45 @@
   const viewService = useViewService();
   const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossVal(entry?.senses?.[0], viewService.currentView));
   const partOfSpeech = $derived(entry?.senses?.[0]?.partOfSpeech);
+
+  const matchFieldLabels: Record<MatchField, string> = $derived({
+    lexemeForm: pt($tvt(entityConfig.entry.lexemeForm.label), viewService.currentView),
+    citationForm: pt($tvt(entityConfig.entry.citationForm.label), viewService.currentView),
+    gloss: $t`Gloss`,
+    definition: $t`Definition`,
+    example: $t`Example`,
+    translation: $t`Translation`,
+  });
+  // Whether the row shows a match is read off its rendered text, the way the highlighter finds matches.
+  // So it holds for both list modes and any view, without repeating what they render. Undefined: not looked yet.
+  let showsMatch = $state<boolean>();
+  function watchShownMatch(element: Element): ReturnType<Attachment> {
+    const query = searchMatch?.query.trim();
+    if (!query) return;
+    const options = {matchDiacritics: searchMatch?.matchDiacritics};
+    function update() {
+      showsMatch = findSearchMatchRanges(element, query!, options).length > 0;
+    }
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(element, {childList: true, subtree: true, characterData: true});
+    return () => {
+      observer.disconnect();
+      showsMatch = undefined;
+    };
+  }
+  const matchLine = $derived.by(() => {
+    if (!entry || !searchMatch || showsMatch !== false) return undefined;
+    const line = findEntryMatchLine(entry, {
+      ...searchMatch,
+      vernacular: writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
+      analysis: writingSystemService.analysisNoAudio.map(ws => ws.wsId),
+      displayLexemeForm: wsId => writingSystemService.headword({...entry, citationForm: {}}, wsId),
+    });
+    if (!line) return undefined;
+    const ws = [...writingSystemService.vernacularNoAudio, ...writingSystemService.analysisNoAudio].find(w => w.wsId === line.wsId);
+    return {...line, label: matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
+  });
 
   // Generate random widths for skeleton UI elements
   function randomWidth(min: number, max: number): string {
@@ -60,31 +111,44 @@
       <div class="h-4 my-0.5 motion-safe:animate-pulse bg-muted-foreground/20 rounded" style="width: {definitionWidth}; animation-delay: {animationDelay}"></div>
       <div class="h-5.5 w-12 shrink-0 motion-safe:animate-pulse bg-muted-foreground/20 rounded-full" style="animation-delay: {animationDelay}"></div>
     </div>
-  {:else if previewDictionary}
-    <DictionaryEntry {entry}/>
   {:else}
-    <!-- Show the WS abbreviation if the headword we display does not match what the user is expecting -->
-    {@const best = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, defaultWs)}
-    {@const fallbackWs = best && best.ws.wsId !== defaultWs ? best.ws : undefined}
-    <h2 class="font-medium text-2xl flex min-w-0 justify-between items-center gap-2">
-      <span class="min-w-0 wrap-break-word">
-        {#if fallbackWs}
-          <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
+    <!-- display: contents keeps the layout as it was. The match line stays outside, or it would count as shown. -->
+    <div class="contents" {@attach watchShownMatch}>
+      {#if previewDictionary}
+        <DictionaryEntry {entry}/>
+      {:else}
+        <!-- Show the WS abbreviation if the headword we display does not match what the user is expecting -->
+        {@const best = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, defaultWs)}
+        {@const fallbackWs = best && best.ws.wsId !== defaultWs ? best.ws : undefined}
+        <h2 class="font-medium text-2xl flex min-w-0 justify-between items-center gap-2">
+          <span class="min-w-0 wrap-break-word">
+            {#if fallbackWs}
+              <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
+            {/if}
+            {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+          </span>
+          {@render badge?.()}
+        </h2>
+        {#if entry.senses.length}
+          <div class="flex justify-between items-end">
+            <div class="text-sm text-muted-foreground">
+              {sensePreview}
+            </div>
+            {#if partOfSpeech}
+              <Badge data-no-search-highlight>
+                {partOfSpeechService.getLabel(partOfSpeech)}
+              </Badge>
+            {/if}
+          </div>
         {/if}
-        {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
-      </span>
-      {@render badge?.()}
-    </h2>
-    {#if entry.senses.length}
-      <div class="flex justify-between items-end">
-        <div class="text-sm text-muted-foreground">
-          {sensePreview}
-        </div>
-        {#if partOfSpeech}
-          <Badge data-no-search-highlight>
-            {partOfSpeechService.getLabel(partOfSpeech)}
-          </Badge>
-        {/if}
+      {/if}
+    </div>
+    {#if matchLine}
+      <!-- The label is inline and the text flows on from it, so the text wraps to the full width of the row. -->
+      <div class="mt-1 text-sm line-clamp-2 wrap-break-word" data-testid="match-line">
+        <span class="me-1 text-xs text-muted-foreground" data-no-search-highlight>{matchLine.label} · {matchLine.wsLabel}</span>
+        <!-- isolated, so right-to-left text keeps its order next to the label -->
+        <bdi>{matchLine.text}</bdi>
       </div>
     {/if}
   {/if}
