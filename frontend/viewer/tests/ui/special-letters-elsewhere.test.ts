@@ -10,12 +10,8 @@ const letter = (page: Page, name: string) => row(page).getByRole('button', {name
 async function start(page: Page): Promise<DemoProjectPage> {
   const project = new DemoProjectPage(page);
   await project.goto();
-  await createWords(project);
-  return project;
-}
-
-async function createWords(project: DemoProjectPage) {
   for (const word of ['zŋa', 'zŋu', 'zɓa', 'zɓu']) await project.api.createEntryWithForms({seh: word});
+  return project;
 }
 
 async function selectView(page: Page, name: string) {
@@ -26,24 +22,21 @@ async function selectView(page: Page, name: string) {
 
 test('the page for adding words: type a word with a button, then its meaning', async ({page}) => {
   await page.setViewportSize({width: 390, height: 600});
-  const project = new DemoProjectPage(page);
-  await project.goto();
   await page.goto('/testing/project-view/add-words');
   await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
-  await createWords(project);
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHasHardwareKeyboard(false));
   await page.getByRole('button', {name: 'Type a word'}).click();
 
   const word = page.getByLabel(/^Word /);
   await word.click();
   await word.fill('ka');
-  await letter(page, 'ŋ').click();
+  await letter(page, 'á').click(); // the demo project's only one
   await expect(word).toBeFocused();
-  await expect(word).toHaveValue('kaŋ');
+  await expect(word).toHaveValue('kaá');
   await word.press('Enter');
   await expect(page.getByLabel(/^Meaning /)).toBeFocused();
   await expect(row(page)).toBeHidden();
-  await expect(page.getByTestId('word-card')).toContainText('kaŋ');
+  await expect(page.getByTestId('word-card')).toContainText('kaá');
 });
 
 test('picking a word to merge with', async ({page}) => {
