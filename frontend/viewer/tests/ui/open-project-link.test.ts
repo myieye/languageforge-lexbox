@@ -52,6 +52,8 @@ async function fakeApp(page: Page) {
     provider.setService('CombinedProjectsService', {
       localProjects: () => { fake.calls.push('home'); return Promise.resolve([]); },
       remoteProjects: () => Promise.resolve([]),
+      searchLanguages: () => Promise.resolve([]),
+      knownLexboxAccount: () => Promise.resolve(undefined),
       downloadProject: () => { fake.calls.push('download'); return new Promise<void>(resolve => fake.finishDownload = resolve); },
     });
   }, SERVER);
@@ -130,7 +132,7 @@ test.describe('a link to a project', () => {
 
   test('keeps a new word that is being typed', async ({page}) => {
     await page.getByRole('button', {name: /^New/}).first().click();
-    const newEntry = page.getByRole('dialog', {name: /^New (Entry|Word)/});
+    const newEntry = page.getByRole('dialog', {name: /^New (entry|word)/});
     const input = newEntry.getByRole('textbox').first();
     await input.fill('half a wo');
 
@@ -261,8 +263,8 @@ test.describe('a link to a project', () => {
   test('asks on the home page too when a dialog is open there', async ({page}) => {
     await goHome(page);
     await page.evaluate(() => (window as unknown as {enableDevMode: () => void}).enableDevMode());
-    await page.getByRole('row', {name: /New Project \(Local only\)/}).click();
-    const input = page.getByRole('dialog').getByRole('textbox').first();
+    await page.getByRole('button', {name: /New dictionary/}).click();
+    const input = page.locator('#new-dictionary-name');
     await input.fill('My new dict');
     await followLink(page, ON_THIS_DEVICE);
     const dialog = page.getByRole('dialog', {name: 'Open project'});
