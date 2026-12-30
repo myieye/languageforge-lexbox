@@ -7,6 +7,7 @@ import {pt, tvt} from '$lib/views/view-text';
 import {gPlural, gt} from 'svelte-i18n-lingui';
 import {get} from 'svelte/store';
 import {isAudioWs} from '$lib/utils/media-filename';
+import {directionFor, type TextDirection} from '$lib/writing-system/text-direction';
 import type {Keep, MergeConflict} from './merge-plan';
 
 /** The writing system of one of the two values */
@@ -58,6 +59,9 @@ export function useMergeLabels() {
       if (!wsId) return '';
       const ws = writingSystemService.allWritingSystems().find(other => other.wsId === wsId);
       return ws?.name || ws?.abbreviation || wsId;
+    },
+    direction(wsId: string | undefined): TextDirection {
+      return directionFor(writingSystemService.allWritingSystems().find(ws => ws.wsId === wsId));
     },
     value(conflict: MergeConflict, side: 'target' | 'source'): string {
       const value = conflict[side];

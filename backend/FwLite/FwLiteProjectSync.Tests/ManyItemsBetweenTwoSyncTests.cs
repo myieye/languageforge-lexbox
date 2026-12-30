@@ -109,6 +109,30 @@ public class ManyItemsBetweenTwoSyncTests : IAsyncLifetime
         (await Order(Crdt, "pictures")).Should().Equal(order);
     }
 
+    /// <summary>What FieldWorks put them next to is gone in FW Lite. FieldWorks keeps the order that somebody chose there.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PicturesPutBeforeOneThatWasDeletedInTheCrdt_KeepTheirOrder(bool atTheStart)
+    {
+        await FwData.CreateEntry(new Entry { Id = _entryId, LexemeForm = { ["en"] = "word" }, Senses = [new() { Id = _senseId, Gloss = { ["en"] = "sense" } }] });
+        List<Guid> pictures = [await AddPicture(_senseId, new BetweenPosition(null, null))];
+        while (pictures.Count < 5) pictures.Add(await AddPicture(_senseId, new BetweenPosition(pictures[^1], null)));
+        await _fixture.SyncService.Import(Crdt, FwData);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var (before, gone) = atTheStart ? ((Guid?)null, pictures[0]) : (pictures[0], pictures[1]);
+
+        await Crdt.DeletePicture(_entryId, _senseId, gone);
+        var added = await AddPicture(_senseId, new BetweenPosition(before, gone));
+        await FwData.MovePicture(_entryId, _senseId, pictures[4], new BetweenPosition(added, gone));
+        var order = (await Order(FwData, "pictures")).Where(id => id != gone).ToArray();
+
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        (await Order(FwData, "pictures")).Should().Equal(order);
+        (await Order(Crdt, "pictures")).Should().Equal(order);
+    }
+
     [Fact]
     public async Task WritingSystemsAdded_KeepTheirOrder()
     {

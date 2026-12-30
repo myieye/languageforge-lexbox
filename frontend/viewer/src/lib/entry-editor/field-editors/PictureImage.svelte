@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {IPicture} from '$lib/dotnet-types';
   import {useWritingSystemService} from '$project/data';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import {t} from 'svelte-i18n-lingui';
   import {watch} from 'runed';
   import PictureActionsMenu from './PictureActionsMenu.svelte';
@@ -161,7 +162,7 @@
   {#if showCaption && caption}
     <!-- `w-0 min-w-full` pins the caption to the image's width (the box above), so its `max-width`
          is the picture width; line-clamp-2 caps it at two lines with an ellipsis. -->
-    <figcaption class="text-muted-foreground line-clamp-2 w-0 min-w-full wrap-break-word text-center text-sm" dir="auto" data-ws={captionIn?.ws.wsId}>
+    <figcaption class="text-muted-foreground line-clamp-2 w-0 min-w-full wrap-break-word text-center text-sm" dir={directionFor(captionIn?.ws)} data-ws={captionIn?.ws.wsId}>
       {caption}
     </figcaption>
   {/if}

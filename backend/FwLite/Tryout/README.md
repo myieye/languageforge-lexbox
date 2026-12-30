@@ -21,3 +21,7 @@ Only generated projects and sena-3. Switch analytics off before starting the app
 `scripts/t25`: `new.sh up` makes a project with develop's build (a second worktree with `old-build.patch`), `app.sh A old|new up` starts a device, `Tryout.dll serve` stands in for Lexbox's commits (a jsonb column in Postgres). `u0.mjs` to `u5.mjs` are the scenes; `soak.mjs <seed> <rounds>` edits at random on both and in FieldWorks, and updates the old one on the way. `jdiff.py` compares what the two stored.
 
 `Tryout.dll linguist keep|all <seed> <count>` (`LinguistLab.cs`): variants, components, merges, undo, older versions and restores, with FieldWorks beside them.
+
+## Two people by hand
+
+`scripts/t27`: `repl.mjs` keeps two browsers open on two running apps, and `p.sh` sends it code (`A` and `B` are the pages, `x('A','B')` exchanges, `lab('sync')` syncs with FieldWorks). It needs t25's `lib.mjs` with the ports of `app.sh`. `wl.txt` works through a word list at random and kills the app, `m5.txt` and `u5.txt` merge and undo with edits made offline.

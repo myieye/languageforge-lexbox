@@ -1,0 +1,23 @@
+let seed=+SEED; const R=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+const N=9, pre='q'+SEED+'x'; const led={}; const list=[...Array(N)].map((_,i)=>`${pre} m${i}`);
+await g[D].goto('/project/lab/add-words');await sleep(4000); await btn(g[D],/^Word list$/).click().catch(()=>{}); await sleep(600);
+if(!await g[D].locator('#word-list-text').count()){await g[D].locator('header button').nth(1).click().catch(()=>{});await sleep(500);if(!await g[D].locator('#word-list-text').count()){await btn(g[D],/list/i).click().catch(()=>{});await sleep(500)}}
+if(!await g[D].locator('#word-list-text').count()){log('no dialog');await shot(g[D],'wl0');return}
+await g[D].locator('#word-list-text').fill(list.join('\n'));await btn(g[D],/^Start with/).click();await sleep(1000);
+const end=Date.now()+105000; let n=0,ev=[];
+while(Date.now()<end){const p=g[D]; const m=await prompt(p); if(m==='END'||!list.includes(m)){ev.push('END:'+m);break}
+ led[m]??={w:[],P:0,R:0}; const k=1+Math.floor(R()*2);
+ for(let i=0;i<k;i++){const a=['T','T','P','R'][Math.floor(R()*4)];
+  try{ if(a==='T'){const t=pre+'w'+(++n);let f=p.getByRole('textbox').first();if(!await f.isVisible().catch(()=>false)){await btn(p,/^Type a word/).click();await sleep(250)}await f.click({timeout:4000});await p.keyboard.type(t);await p.keyboard.press('Enter');led[m].w.push(t);await sleep(R()*500)}
+   else if(a==='P'){await p.getByTestId('photo-file').setInputFiles(`${T}/media/photo${1+n%4}.png`.replace('photo1.','photo.'));led[m].P++;await sleep(250+R()*400)}
+   else {await btn(p,/^Record a word/).click({timeout:4000});await sleep(900+R()*500);await btn(p,/^Stop recording/).click({timeout:4000});led[m].R++;await sleep(150+R()*600)} }catch(e){ev.push(a+' failed '+m+' '+e.message.slice(0,60))}}
+ const r=R(); ev.push(m.slice(-2)+JSON.stringify(led[m]));
+ if(r<.15){dn(D);await sleep(300+R()*1500);upp(D);await sleep(2500);ev.push('KILL')}
+ else if(r<.3){dn(D);await g[D].close().catch(()=>{});await go(D);upp(D);await g[D].goto('/project/lab/add-words');await sleep(4500);ev.push('KILL+CLOSE')}
+ else if(r<.45){await g[D].goto('/project/lab/browse');await sleep(1500);await g[D].goto('/project/lab/add-words');await sleep(3500);ev.push('LEAVE')}
+ else if(r<.55){await g[D].reload();await sleep(4000);ev.push('RELOAD')}
+ const m2=await prompt(g[D]); if(m2!==m){ev.push(`PLACE ${m}->${m2}`)} if(m2===m){await btn(g[D],/^Next$/).click({timeout:5000}).catch(e=>ev.push('next failed'));await sleep(200+R()*300)}
+}
+log(ev); await g[D].goto('/project/lab/add-words').catch(()=>{});await sleep(9000);
+const es=await words(D); let bad=0; for(const m of Object.keys(led)){const here=es.filter(e=>e.senses.some(s=>s.gloss.en===m)); const L=led[m]; const ws=here.map(e=>e.lexemeForm.seh).filter(Boolean).sort(),P=here.reduce((a,e)=>a+e.senses.reduce((q,s)=>q+s.pictures.length,0),0),RR=here.filter(e=>e.lexemeForm['seh-Zxxx-x-audio']).length;
+ if(JSON.stringify(ws)!==JSON.stringify([...L.w].sort())||P!==L.P||RR!==L.R){bad++;log('DIFF',m,L,{ws,P,RR})}} log(D,'prompts',Object.keys(led).length,'bad',bad,'left',await g[D].getByTestId('added-words').innerText().catch(()=>'')); 

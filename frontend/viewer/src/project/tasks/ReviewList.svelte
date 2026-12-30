@@ -6,6 +6,7 @@
   import {useWritingSystemService} from '$project/data';
   import {t} from 'svelte-i18n-lingui';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
 
   const writingSystemService = useWritingSystemService();
@@ -29,7 +30,7 @@
   {#each subjects as subject (subject)}
     <ListItem class="my-2" onclick={() => editSubject(subject)} icon="i-mdi-book-open-page-variant">
       {@const headword = writingSystemService.viewBestHeadwordIn(subject.entry, viewService.currentView)}
-      <p dir="auto" data-ws={headword?.ws.wsId}>{headword?.value}<HomographNumber homographNumber={subject.entry.homographNumber} /></p>
+      <p dir={directionFor(headword?.ws)} data-ws={headword?.ws.wsId}>{headword?.value}<HomographNumber homographNumber={subject.entry.homographNumber} /></p>
       <p>{subject.subject}</p>
     </ListItem>
   {/each}
