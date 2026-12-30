@@ -90,13 +90,11 @@ test('after an update a row waits in the sidebar until it is opened', async ({pa
   await expect(row(page)).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
   await expect(menuButtonWithDot(page)).toHaveCount(0); // the sidebar is open
-  await assertScreenshotInBothColorSchemes(page, 'whats-new-sidebar');
 
   await restart(page);
   await row(page).click();
   await expect(headlines(page, 'New for you').first()).toBeVisible();
   await expect(dialog(page).getByRole('heading', {name: 'Earlier'})).toHaveCount(0);
-  await assertScreenshotInBothColorSchemes(page, 'whats-new-dialog');
 
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
@@ -110,6 +108,22 @@ test('after an update a row waits in the sidebar until it is opened', async ({pa
 
   await restart(page);
   await expect(row(page)).toHaveCount(0);
+});
+
+test('how it draws attention', async ({page}) => {
+  await updated(page);
+  await new DemoProjectPage(page).goto();
+  await expect(row(page)).toBeVisible();
+  // the row in the sidebar on a computer, and the dot on a phone
+  await assertScreenshotInBothColorSchemes(page, 'whats-new-sidebar');
+});
+
+test('how the list looks', async ({page}) => {
+  await updated(page);
+  await new DemoProjectPage(page).goto();
+  await row(page).click();
+  await expect(headlines(page, 'New for you').first()).toBeVisible();
+  await assertScreenshotInBothColorSchemes(page, 'whats-new-dialog');
 });
 
 test('someone who skipped versions sees all that is new to them, above the rest', async ({page}) => {
@@ -186,7 +200,6 @@ test.describe('on a phone', () => {
     await updated(page);
     await new DemoProjectPage(page).goto();
     await expect(menuButtonWithDot(page)).toBeVisible();
-    await assertScreenshotInBothColorSchemes(page, 'whats-new-phone');
     await menuButton(page).click();
     await row(page).click();
     await expect(headlines(page, 'New for you').first()).toBeVisible();
