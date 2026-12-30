@@ -1,4 +1,6 @@
 import type {ISemanticDomain} from '$lib/dotnet-types';
+import type {OptionTree} from '$lib/components/ui/select/option-tree';
+import {findDomainParents} from '$lib/semantic-domains/domain-tree';
 import {SemanticDomainSearch} from '$lib/semantic-domains/semantic-domain-search';
 import type {ReadonlyDeep} from 'type-fest';
 import {useSemanticDomains} from './semantic-domains';
@@ -46,6 +48,12 @@ export function useSemanticDomainSearch(importWords = importExampleWords) {
     ),
   );
 
+  const parents = $derived(findDomainParents<Domain>(semanticDomains.current));
+  const tree: OptionTree<Domain> = {
+    parent: (domain) => parents.get(domain.id),
+    pathName: (domain) => name(domain) || domain.code,
+  };
+
   function search(filter: string) {
     // Half a megabyte, so only once somebody searches; the results refresh when it's there.
     if (usesEnglish) loading ??= loadExampleWords();
@@ -55,5 +63,6 @@ export function useSemanticDomainSearch(importWords = importExampleWords) {
   return {
     label: (domain: Domain) => `${domain.code} ${name(domain)}`,
     search,
+    tree,
   };
 }

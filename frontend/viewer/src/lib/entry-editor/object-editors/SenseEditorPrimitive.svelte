@@ -109,6 +109,7 @@
           options={semanticDomains.current}
           labelSelector={domainSearch.label}
           search={domainSearch.search}
+          tree={domainSearch.tree}
           idSelector="id"
           sortValuesBy="optionOrder"
           {readonly} />
