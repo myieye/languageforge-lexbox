@@ -107,6 +107,64 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
     }
 
     [Fact]
+    public async Task RemovingASemanticDomain_LeavesTheOthers()
+    {
+        var entry = await CreateWord();
+        var (kept, removed) = (await CreateDomain("4.1"), await CreateDomain("4.2"));
+        await Receive(new AddSemanticDomainChange(kept, entry.Senses[0].Id), new AddSemanticDomainChange(removed, entry.Senses[0].Id));
+
+        await Receive(new RemoveSemanticDomainChange(removed.Id, entry.Senses[0].Id));
+
+        (await GetSense(entry)).SemanticDomains.Should().ContainSingle().Which.Id.Should().Be(kept.Id);
+    }
+
+    [Fact]
+    public async Task AMovedSenseOrExample_GetsItsPlace()
+    {
+        var (from, example) = await CreateExample();
+        var to = await CreateWord();
+        var last = await Api.CreateSense(to.Id, new Sense { Id = Guid.NewGuid(), Order = 9 });
+        var lastExample = await Api.CreateExampleSentence(to.Id, last.Id, new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("last", "en") } });
+
+        await Receive(new MoveExampleSentenceToSenseChange(example.Id, last.Id, lastExample.Order - 0.5), new MoveSenseToEntryChange(from.Senses[0].Id, to.Id, last.Order - 0.5));
+
+        var senses = (await Api.GetEntry(to.Id))!.Senses;
+        senses.Select(s => s.Id).Should().Equal(to.Senses[0].Id, from.Senses[0].Id, last.Id);
+        senses[2].ExampleSentences.Select(e => e.Id).Should().Equal(example.Id, lastExample.Id);
+    }
+
+    /// <summary>It would be nowhere to be seen, and FieldWorks couldn't take it</summary>
+    [Fact]
+    public async Task ASenseOrExampleThatIsMovedIntoSomethingDeleted_IsDeletedToo()
+    {
+        var (from, example) = await CreateExample();
+        var deleted = await CreateWord();
+        await Api.DeleteEntry(deleted.Id);
+
+        await Receive(new MoveExampleSentenceToSenseChange(example.Id, deleted.Senses[0].Id, 1), new MoveSenseToEntryChange(from.Senses[0].Id, deleted.Id, 1));
+
+        (await fixture.DataModel.GetLatest<ExampleSentence>(example.Id))!.DeletedAt.Should().NotBeNull();
+        (await fixture.DataModel.GetLatest<Sense>(from.Senses[0].Id))!.DeletedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task RemovingAPublicationOrType_LeavesTheOthers()
+    {
+        var entry = await CreateWord();
+        var (kept, removed) = (await CreatePublication("Pocket 2"), await CreatePublication("School 2"));
+        var (keptType, removedType) = (await Type("Compound 2"), await Type("Idiom 2"));
+        await Receive(new AddPublicationChange(entry.Id, kept), new AddPublicationChange(entry.Id, removed), new AddComplexFormTypeChange(entry.Id, keptType), new AddComplexFormTypeChange(entry.Id, removedType));
+
+        await Receive(new RemovePublicationChange(entry.Id, removed.Id), new RemoveComplexFormTypeChange(entry.Id, removedType.Id));
+
+        var after = (await Api.GetEntry(entry.Id))!;
+        after.PublishIn.Select(p => p.Id).Should().Contain(kept.Id).And.NotContain(removed.Id);
+        after.ComplexFormTypes.Select(t => t.Id).Should().Equal(keptType.Id);
+
+        Task<ComplexFormType> Type(string name) => Api.CreateComplexFormType(new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = name } });
+    }
+
+    [Fact]
     public async Task APartOfSpeechThatWasDeletedMeanwhile_LeavesTheSenseWithoutOne()
     {
         var entry = await CreateWord();
@@ -290,4 +348,72 @@ public class ChangesFromTwoDevicesTests(MiniLcmApiFixture fixture) : IClassFixtu
 
     private async Task<string[]> GetCaptions(Entry entry) =>
         [.. (await GetSense(entry)).Pictures.Select(p => p.Caption["en"].GetPlainText())];
+
+    /// <summary>An unknown one is for example from a newer version, with a change that this one can't read</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ALinkWithAnEntryThatIsDeletedOrUnknown_IsDeleted(bool isTheOtherOne, bool isKnown)
+    {
+        var (entry, gone) = (await CreateWord(), isKnown ? (await CreateWord()).Id : Guid.NewGuid());
+        if (isKnown) await Api.DeleteEntry(gone);
+        var (from, to) = isTheOtherOne ? (entry.Id, gone) : (gone, entry.Id);
+        var component = Guid.NewGuid();
+
+        await Receive(new AddEntryComponentChange(component, 1, from, to));
+
+        (await fixture.DataModel.GetLatest<ComplexFormComponent>(component))!.DeletedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ALinkToASenseThatWasDeletedMeanwhile_IsDeleted()
+    {
+        var (entry, other) = (await CreateWord(), await CreateWord());
+        var senseId = other.Senses[0].Id;
+        await Api.DeleteSense(other.Id, senseId);
+        var component = Guid.NewGuid();
+
+        await Receive(new AddEntryComponentChange(component, 1, entry.Id, other.Id, senseId));
+
+        (await fixture.DataModel.GetLatest<ComplexFormComponent>(component))!.DeletedAt.Should().NotBeNull();
+    }
+
+    /// <summary>FieldWorks can't have an object twice, so the sync would stop there</summary>
+    [Fact]
+    public async Task APictureThatBothAdded_IsThereOnce()
+    {
+        var entry = await CreateWord();
+        var picture = new Picture { Id = Guid.NewGuid(), MediaUri = MediaUri.NotFound };
+
+        await Receive(new CreateSensePictureChange(picture, entry.Senses[0].Id));
+        await Receive(new CreateSensePictureChange(picture, entry.Senses[0].Id));
+
+        (await GetSense(entry)).Pictures.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task PicturesWithoutAnId_GetOneEach()
+    {
+        var entry = await CreateWord();
+
+        await Receive(Picture("one"), Picture("two"));
+
+        (await GetSense(entry)).Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("one", "two");
+
+        CreateSensePictureChange Picture(string caption) => new(new Picture { MediaUri = MediaUri.NotFound, Caption = { ["en"] = new RichString(caption, "en") } }, entry.Senses[0].Id);
+    }
+
+    [Fact]
+    public async Task APictureWhoseOrderWasPatched_IsMoved()
+    {
+        var entry = await CreateWord();
+        var (senseId, first, second) = (entry.Senses[0].Id, Guid.NewGuid(), Guid.NewGuid());
+        await Receive(new CreateSensePictureChange(new Picture { Id = first, MediaUri = MediaUri.NotFound }, senseId), new CreateSensePictureChange(new Picture { Id = second, MediaUri = MediaUri.NotFound }, senseId));
+
+        await Receive(new UpdateSensePictureChange(first, senseId, new JsonPatchDocument<Picture>().Replace(p => p.Order, 100)));
+
+        (await GetSense(entry)).Pictures.Select(p => p.Id).Should().Equal(second, first);
+    }
 }
