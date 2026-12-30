@@ -610,6 +610,201 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         return bundle;
     }
 
+    /// <summary>
+    /// LibLCM joins grammatical info that differs only in its stratum, also when both belong to the entry that stays.
+    /// Which of the two it deletes depends on their random ids, so this has several pairs.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinksFromTextsWithoutASense_KeepTheirGrammaticalInfo(bool bothInTheTarget)
+    {
+        const int pairs = 8;
+        var senses = new List<Sense>();
+        for (var i = 0; i < pairs; i++)
+        {
+            senses.Add(await Api.CreateSense(Target.Id, Sense($"kept {i}")));
+            senses.Add(await Api.CreateSense(bothInTheTarget ? Target.Id : Source.Id, Sense($"other {i}")));
+        }
+        var bundles = new List<(IWfiMorphBundle Bundle, Sense Sense)>();
+        FwDataApi.Do(() =>
+        {
+            var stratum = Create<IMoStratumFactory>().Create();
+            Cache.LangProject.MorphologicalDataOA.StrataOS.Add(stratum);
+            foreach (var pair in senses.Chunk(2))
+            {
+                var partOfSpeech = Create<IPartOfSpeechFactory>().Create();
+                Cache.LangProject.PartsOfSpeechOA.PossibilitiesOS.Add(partOfSpeech);
+                foreach (var sense in pair)
+                {
+                    var info = Create<IMoStemMsaFactory>().Create();
+                    Lex(sense).Entry.MorphoSyntaxAnalysesOC.Add(info);
+                    info.PartOfSpeechRA = partOfSpeech;
+                    if (sense == pair[0]) info.StratumRA = stratum;
+                    Lex(sense).MorphoSyntaxAnalysisRA = info;
+                    var word = Create<IWfiWordformFactory>().Create();
+                    var analysis = Create<IWfiAnalysisFactory>().Create();
+                    word.AnalysesOC.Add(analysis);
+                    var bundle = Create<IWfiMorphBundleFactory>().Create();
+                    analysis.MorphBundlesOS.Add(bundle);
+                    bundle.MsaRA = info;
+                    bundles.Add((bundle, sense));
+                }
+            }
+        });
+
+        await Merge();
+
+        bundles.Should().AllSatisfy(b => b.Bundle.MsaRA.Should().NotBeNull().And.Be(Lex(b.Sense).MorphoSyntaxAnalysisRA));
+    }
+
+    public enum NamedInfo { OfNoSense, OfASenseToo, OfAnotherSense }
+
+    /// <summary>LibLCM deletes repeated info once no sense uses it. When no sense did, only the first word that names it is taken along</summary>
+    [Theory]
+    [InlineData(NamedInfo.OfNoSense, false)]
+    [InlineData(NamedInfo.OfNoSense, true)]
+    [InlineData(NamedInfo.OfASenseToo, false)]
+    [InlineData(NamedInfo.OfASenseToo, true)]
+    [InlineData(NamedInfo.OfAnotherSense, false)]
+    [InlineData(NamedInfo.OfAnotherSense, true)]
+    public async Task AllWordsKeepTheirGrammaticalInfo_WhenRepeatedInfoIsJoined(NamedInfo kind, bool isAffix)
+    {
+        const int entries = 2, pairs = 4, words = 3;
+        var bundles = new List<(IWfiMorphBundle Bundle, ILexSense? Sense, IPartOfSpeech PartOfSpeech, bool HasException)>();
+        ICmPossibility exception = null!;
+        FwDataApi.Do(() =>
+        {
+            var morphology = Cache.LangProject.MorphologicalDataOA;
+            morphology.ProdRestrictOA ??= Create<ICmPossibilityListFactory>().Create();
+            morphology.ProdRestrictOA.PossibilitiesOS.Add(exception = Create<ICmPossibilityFactory>().Create());
+            for (var pair = 0; pair < pairs; pair++)
+            {
+                var partOfSpeech = Create<IPartOfSpeechFactory>().Create();
+                Cache.LangProject.PartsOfSpeechOA.PossibilitiesOS.Add(partOfSpeech);
+                var slot = Create<IMoInflAffixSlotFactory>().Create();
+                partOfSpeech.AffixSlotsOC.Add(slot);
+                // The last pair differs, so both have to stay
+                for (var i = 0; i < entries; i++)
+                {
+                    var entry = Lex(i == 0 ? Target : Source);
+                    var hasException = pair == pairs - 1 && i == 0;
+                    var info = AddInfo(entry, partOfSpeech, slot, hasException ? exception : null);
+                    if (kind == NamedInfo.OfASenseToo)
+                    {
+                        var sense = Create<ILexSenseFactory>().Create();
+                        entry.SensesOS.Add(sense);
+                        sense.MorphoSyntaxAnalysisRA = info;
+                    }
+                    for (var word = 0; word < words; word++)
+                    {
+                        var bundle = CreateBundle(info);
+                        if (kind == NamedInfo.OfAnotherSense) bundle.SenseRA = entry.SensesOS[0];
+                        bundles.Add((bundle, bundle.SenseRA, partOfSpeech, hasException));
+                    }
+                }
+            }
+        });
+
+        await Merge();
+
+        bundles.Should().AllSatisfy(b =>
+        {
+            b.Bundle.MsaRA.Should().NotBeNull();
+            b.Bundle.MsaRA!.Owner.Should().Be(Lex(Target));
+            b.Bundle.MsaRA.GetPartOfSpeech().Should().Be(b.PartOfSpeech);
+            b.Bundle.SenseRA.Should().Be(b.Sense);
+            var exceptions = isAffix ? ((IMoInflAffMsa)b.Bundle.MsaRA).FromProdRestrictRC : ((IMoStemMsa)b.Bundle.MsaRA).ProdRestrictRC;
+            exceptions.Should().Equal(b.HasException ? [exception] : []);
+        });
+        bundles.Select(b => b.Bundle.MsaRA).Distinct().Should().HaveCount(pairs + 1);
+
+        IMoMorphSynAnalysis AddInfo(ILexEntry entry, IPartOfSpeech partOfSpeech, IMoInflAffixSlot slot, ICmPossibility? exceptionFeature)
+        {
+            if (isAffix)
+            {
+                var affix = Create<IMoInflAffMsaFactory>().Create();
+                entry.MorphoSyntaxAnalysesOC.Add(affix);
+                affix.PartOfSpeechRA = partOfSpeech;
+                affix.SlotsRC.Add(slot);
+                if (exceptionFeature is not null) affix.FromProdRestrictRC.Add(exceptionFeature);
+                return affix;
+            }
+            var stem = Create<IMoStemMsaFactory>().Create();
+            entry.MorphoSyntaxAnalysesOC.Add(stem);
+            stem.PartOfSpeechRA = partOfSpeech;
+            if (exceptionFeature is not null) stem.ProdRestrictRC.Add(exceptionFeature);
+            return stem;
+        }
+    }
+
+    /// <summary>The two meanings are one now, so a word that names only the grammatical info of either has that of the one that stays</summary>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public async Task CombiningMeanings_KeepsTheGrammaticalInfoOfWordsWithoutASense(bool withinOneEntry, bool different, bool chooseThatOfTheOther)
+    {
+        var into = await Api.CreateSense(Target.Id, Sense("into", Noun));
+        var from = await Api.CreateSense(withinOneEntry ? Target.Id : Source.Id, Sense("from", different ? Verb : Noun));
+        var other = await Api.CreateSense(Target.Id, Sense("other", Verb));
+        await Reload();
+        var words = new List<IWfiMorphBundle>();
+        var wordOfOther = null as IWfiMorphBundle;
+        FwDataApi.Do(() =>
+        {
+            // Exception features tell their info apart from that of the other senses
+            var exceptions = Cache.LangProject.MorphologicalDataOA.ProdRestrictOA ??= Create<ICmPossibilityListFactory>().Create();
+            var ofOther = Create<ICmPossibilityFactory>().Create();
+            var ofBoth = Create<ICmPossibilityFactory>().Create();
+            exceptions.PossibilitiesOS.Add(ofOther);
+            exceptions.PossibilitiesOS.Add(ofBoth);
+            foreach (var sense in new[] { into, from, other })
+            {
+                var info = Create<IMoStemMsaFactory>().Create();
+                Lex(sense).Entry.MorphoSyntaxAnalysesOC.Add(info);
+                info.PartOfSpeechRA = Lex(sense).MorphoSyntaxAnalysisRA.GetPartOfSpeech();
+                info.ProdRestrictRC.Add(sense == other ? ofOther : ofBoth);
+                Lex(sense).MorphoSyntaxAnalysisRA = info;
+                if (sense == other) wordOfOther = CreateBundle(info);
+                else words.AddRange([CreateBundle(info), CreateBundle(info)]);
+            }
+        });
+        await Reload();
+        var chosen = Target.Senses.Single(s => s.Id == into.Id).Copy();
+        if (chooseThatOfTheOther) (chosen.PartOfSpeech, chosen.PartOfSpeechId) = (Verb, Verb.Id);
+
+        if (withinOneEntry) await FwDataApi.CombineSenses(from.Id, into.Id, chosen);
+        else await Merge(result => result.Senses[result.Senses.FindIndex(s => s.Id == into.Id)] = chosen, (from, into));
+
+        var kept = Lex(into).MorphoSyntaxAnalysisRA;
+        kept.GetPartOfSpeechId().Should().Be(chooseThatOfTheOther ? Verb.Id : Noun.Id);
+        words.Should().AllSatisfy(w => w.MsaRA.Should().Be(kept));
+        wordOfOther!.MsaRA.Should().Be(Lex(other).MorphoSyntaxAnalysisRA);
+    }
+
+    [Fact]
+    public async Task CombiningMeanings_LeavesGrammaticalInfoThatAnotherSenseHas()
+    {
+        var into = await Api.CreateSense(Target.Id, Sense("into", Noun));
+        var from = await Api.CreateSense(Target.Id, Sense("from", Verb));
+        var other = await Api.CreateSense(Target.Id, Sense("other", Verb));
+        IWfiMorphBundle word = null!;
+        FwDataApi.Do(() =>
+        {
+            Lex(from).MorphoSyntaxAnalysisRA = Lex(other).MorphoSyntaxAnalysisRA;
+            word = CreateBundle(Lex(other).MorphoSyntaxAnalysisRA);
+        });
+
+        await FwDataApi.CombineSenses(from.Id, into.Id, into);
+
+        word.MsaRA.Should().Be(Lex(other).MorphoSyntaxAnalysisRA);
+        word.MsaRA.GetPartOfSpeechId().Should().Be(Verb.Id);
+    }
+
     [Fact]
     public async Task HomographNumbers_AreRightAfterTheHeadwordIsSwapped()
     {
