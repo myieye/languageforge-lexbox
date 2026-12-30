@@ -3,6 +3,7 @@
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import EntryView from './EntryView.svelte';
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import SearchFilter from './SearchFilter.svelte';
   import EntriesList from './EntriesList.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -131,6 +132,7 @@
                      {semanticDomain}
                      onSelectEntry={(e) => select(e?.id ?? '')}
                      previewDictionary={entryMode === 'preview'}/>
+        <SpecialLetterRow class="md:mr-3" />
       </div>
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}

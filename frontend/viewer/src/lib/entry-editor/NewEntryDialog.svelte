@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {ViewBase, type IEntry, type ISense, type MorphTypeKind} from '$lib/dotnet-types';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {tick, untrack} from 'svelte';
@@ -287,6 +288,7 @@
       </OverrideFields>
       <DuplicateCheckSection entry={storedEntry} {sense}
         onNavigateToEntry={() => open = false} />
+      <SpecialLetterRow class="sticky bottom-0" />
     </div>
     {#if errors.length}
       <div class="text-end space-y-2">
