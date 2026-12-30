@@ -364,7 +364,9 @@ export class AddedWords {
     for (const word of this.words) if (word !== target && word.text === text) await word.running;
     await this.#options.languagesReady();
     await this.#started;
-    await this.#deleting; // the same word may just have been removed
+    // The same word may just have been removed, or is about to be
+    if (this.removed !== target && this.removed?.text === text) this.commitRemoval();
+    await this.#deleting;
     let existing: IEntry[] = [];
     try {
       existing = (await this.#options.find(text)).filter(({id}) => id !== target.id);
@@ -591,13 +593,9 @@ export class AddedWords {
       const entry = await unlessConnectionLost(() => this.#options.api().getEntry(word.id));
       if (entry && hasMoreThanAdded(word.data, entry)) {
         word.data.removed = undefined;
-        word.removalFailed = false;
         this.words = [word, ...this.words];
-        if (this.#isUnsaved(word.data)) this.retry(word);
-        else {
-          await this.#forget(word);
-          word.status = 'saved';
-        }
+        if (word.status === 'saved') await this.#forget(word);
+        else this.retry(word); // a part of it isn't saved yet
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
       }
@@ -763,11 +761,6 @@ export class AddedWords {
     const value = part === 'word' ? data.marked ?? data.word : data[part];
     const current = typeof value === 'object' ? value.mediaUri : value;
     return !!current && current !== saved?.[part];
-  }
-
-  #isUnsaved(data: StoredWord): boolean {
-    return [data.recording, data.photo].some(file => file && !file.mediaUri)
-      || (['word', 'gloss', 'recording', 'photo'] as const).some(part => this.#isNew(data, part));
   }
 
   #filled(data: StoredWord, entry: IEntry, isSaved: boolean): IEntry {
