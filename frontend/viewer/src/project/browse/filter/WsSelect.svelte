@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as Select from '$lib/components/ui/select';
   import {useWritingSystemService, type WritingSystemSelection} from '$project/data';
+  import {shortLabel} from '$lib/writing-system/short-label';
   import {t} from 'svelte-i18n-lingui';
 
   const wsService = useWritingSystemService();
@@ -18,11 +19,11 @@
     {#if selected.length === 0}
       <span class="text-muted-foreground">{$t`Writing system`}</span>
     {:else if selected.length === writingSystems.length}
-      <span class="text-muted-foreground">
-        {$t`Any Ws`}
+      <span class="text-muted-foreground truncate">
+        {$t`Any writing system`}
       </span>
     {:else}
-      {writingSystems.filter(w => selected.includes(w.wsId)).map(w => w.abbreviation).join(', ')}
+      {writingSystems.filter(w => selected.includes(w.wsId)).map(w => shortLabel(w, writingSystems)).join(', ')}
     {/if}
   </Select.Trigger>
   <Select.Content>

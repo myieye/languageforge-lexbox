@@ -1,5 +1,6 @@
 <script lang="ts">
   import {AppNotification} from './notifications';
+  import {notificationOffset} from './notification-offset.svelte';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IAppUpdateEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IAppUpdateEvent';
   import type {IUserNotificationEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IUserNotificationEvent';
@@ -86,7 +87,8 @@ which are at its bottom and top right. Phones show them in full width, so there 
 -->
 <Toaster
   position={isDialogOpen() ? 'top-left' : 'bottom-right'}
-  mobileOffset={isDialogOpen() ? {top: '4rem'} : undefined}
+  offset={{bottom: 24 + notificationOffset.bottom}}
+  mobileOffset={isDialogOpen() ? {top: '4rem'} : {bottom: 16 + notificationOffset.bottom}}
   class="pointer-events-auto"
   onpointerdown={e => {e.stopPropagation();}}
 />

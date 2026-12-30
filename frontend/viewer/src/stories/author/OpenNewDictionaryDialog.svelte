@@ -14,6 +14,7 @@
       return {displayName, loggedIn: true, loggedInAs: userName, server: {id: `lexbox-${i}`, displayName, authority: `https://lexbox-${i}.example`}};
     })),
     signInWebView: () => Promise.resolve(LoginResult.Success),
+    signInWithAnotherAccount: () => Promise.resolve(LoginResult.Success),
     useSystemWebView: () => Promise.resolve(true),
     logout: () => Promise.resolve(),
   });

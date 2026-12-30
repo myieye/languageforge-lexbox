@@ -82,6 +82,6 @@ test('Custom fields and history: texts from two devices, a restored one and Fiel
   const after = await fieldWorks.getEntry(id);
   for (const text of ['plural from FieldWorks', 'singular, edited again', 'northern']) expect(after).toContain(`>${text}<`);
 
-  expect(await syncWithFieldWorks(manager.page, manager.lexbox, projectCode)).toEqual({fwdataChanges: 0, crdtChanges: 0});
+  expect(await syncWithFieldWorks(manager.page, manager.lexbox, projectCode)).toEqual({fwdataChanges: 0, crdtChanges: 0, refusedMerges: 0});
   await expectSameEntry(id, manager, editor);
 });

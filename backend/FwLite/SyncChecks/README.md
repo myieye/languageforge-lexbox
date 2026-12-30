@@ -78,13 +78,14 @@ The other checks compare with rules and values that we wrote. Here code from Fie
 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj                                       # what CI runs
 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName~Footprint" # one part
 SYNC_CHECKS_FULL_HISTORY=1 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj            # every commit, takes hours
-SYNC_CHECKS_FULL_HISTORY=1 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "DisplayName~<commit>"
+SYNC_CHECKS_FULL_HISTORY=1 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter 'DisplayName~after: "<commit>'
 backend/FwLite/SyncChecks/Exam/run-exam.sh                                                    # put the past bugs back
 ```
 
 Add `--logger "console;verbosity=detailed"` to see what each commit applied and left behind, and what each edit and its sync changed. `SYNC_CHECKS_SHOW_TEXT=1` also shows the values. They quote the project, so don't do that in CI.
 
 - The first run downloads 750 MB and keeps about 20 MB of it, in `SyncChecks/cache` in the temp folder or in `SYNC_CHECKS_CACHE`.
+- `SYNC_CHECKS_SHOW_OBJECTS=1` prints for each finding of a replay the object, and the ids or the number that the property had before, in FLEx's version and after the sync.
 - `SYNC_CHECKS_KEEP_WORKSPACES=1` keeps the projects of each scenario in `SyncChecks/workspaces` in the temp folder, to look into a finding.
 - The bundled Mercurial needs Python 3.12 or older as `python3`.
 
@@ -114,6 +115,6 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put these lines above i
 - Texts that both the import and sync read from FLEx in the same wrong way, in a property that replay doesn't see change
 - Fonts of writing systems: a change that stays behind counts as backlog
 - Whether results change without a network connection. liblcm looks up new writing systems online.
-- Commits without a known failure list: only the 25 of a normal run and 7 that used to be in it have been through it, so a full run will report bugs that are known under other commits
+- Commits that nobody has replayed yet, about 370 of 520, so a full run will report bugs that are known under other commits. `lab-notes/replays.md` lists the ones that have been.
 - Full isolation from the user's shared writing systems on Windows. Each workspace has its own, but liblcm still looks at the user's while it opens a project, and only on Linux and macOS can a process choose that folder.
 - FLEx's screens, its parser and its dictionary export, which need Windows. What a finding means for them comes from reading their code.

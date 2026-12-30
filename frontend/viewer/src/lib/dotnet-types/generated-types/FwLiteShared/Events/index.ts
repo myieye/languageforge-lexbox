@@ -8,6 +8,7 @@ export * from './ICustomFieldsChangedEvent';
 export * from './IEntriesChangedEvent';
 export * from './IFwEvent';
 export * from './IJsEventListener';
+export * from './IOpenProjectRequestedEvent';
 export * from './IPartsOfSpeechChangedEvent';
 export * from './IProjectDeletedEvent';
 export * from './IProjectEvent';

@@ -54,12 +54,12 @@ test.describe('New entry fields', () => {
   test('the built-in views show the short set of fields', async ({page}) => {
     await new DemoProjectPage(page).goto();
     const dialog = await openNewEntryDialog(page);
-    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'citationForm', 'gloss', 'definition', 'partOfSpeechId']);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss', 'definition', 'partOfSpeechId', 'citationForm']);
     await page.keyboard.press('Escape');
 
     await useView(page, 'FieldWorks Classic');
     await openNewEntryDialog(page);
-    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'morphType', 'citationForm', 'gloss', 'definition', 'partOfSpeechId']);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'morphType', 'gloss', 'definition', 'partOfSpeechId', 'citationForm']);
   });
 
   test('a custom view hides its hidden fields', async ({page}) => {
@@ -148,7 +148,7 @@ test.describe('New entry fields', () => {
     await projectPage.goto();
     await useCustomView(page, {entry: ['citationForm'], sense: ['gloss'], vernacular: [{wsId: 'seh-Zxxx-x-audio'}]});
     const dialog = await addSearchedWord(projectPage, 'zedsearch');
-    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'citationForm', 'gloss']);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss', 'citationForm']);
     await expect(dialog.locator('[data-field-id="lexemeForm"] input')).toHaveValue('zedsearch');
     // Only the field with the text gets the extra language
     await expect(dialog.locator('[data-field-id="citationForm"] input')).toHaveCount(0);

@@ -12,7 +12,8 @@ test('a word that changed since it was reviewed', async ({page}) => {
   const rows = page.getByRole('row').filter({hasText: 'ambuk'});
   await expect(rows.first()).toBeVisible();
   await page.evaluate(async () => {
-    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const {demoApi, setHistoryService} = window.__PLAYWRIGHT_UTILS__;
+    setHistoryService(demoApi.reviews.history);
     const words = await demoApi.searchEntries('ambuk');
     demoApi.receiveMarks(words.slice(0, 3).map(word => word.id), 'Alma', new Date('2026-05-04T12:00:00'));
     demoApi.receiveChange(words[0].id, word => word.note = {en: {spans: [{text: 'also of animals', ws: 'en'}]}}, 'Ben', new Date('2026-06-02T09:30:00'));

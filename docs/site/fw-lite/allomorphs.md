@@ -12,7 +12,7 @@ ones. You can't change or remove them in FieldWorks Lite.
 ## Where do I find them?
 
 1. Open a FieldWorks project that is on your computer. It is listed under **Classic
-   FieldWorks Projects** on the home screen.
+   FieldWorks projects** on the home screen.
 2. Select <AppIcon name="layers" label="view options" /> above the word list, then under
    **View** choose **FieldWorks Classic**.
 3. Open an entry. Its allomorphs are listed under **Allomorphs**.

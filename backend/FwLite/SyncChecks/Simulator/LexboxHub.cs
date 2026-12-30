@@ -1,8 +1,14 @@
+using FwHeadless;
+using FwHeadless.Controllers;
+using FwHeadless.Media;
 using LexCore.Auth;
+using LexData;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using SIL.Harmony.Core;
 
 namespace SyncChecks.Simulator;
@@ -40,6 +46,26 @@ public sealed class LexboxHub : IAsyncDisposable
             if (fault != Fault.UploadLost) Add(projectId, added);
             if (fault != Fault.None) context.Abort();
         });
+        // Lexbox passes these on to FwHeadless
+        _app.MapGet("/api/media/metadata/{fileId:guid}", (Guid fileId) =>
+            InFwHeadless<IResult>(async services => await MediaFileMetadataController.GetFileMetadata(fileId, services.GetRequiredService<LexBoxDbContext>())));
+        _app.MapGet("/api/media/{fileId:guid}", (Guid fileId) => InFwHeadless<IResult>(async services => await MediaFileController.GetFile(fileId,
+            services.GetRequiredService<IOptions<FwHeadlessConfig>>(), services.GetRequiredService<LexBoxDbContext>(), services.GetRequiredService<MediaFileService>())));
+        _app.MapPost("/api/media", async (Guid projectId, HttpContext context) =>
+        {
+            var form = await context.Request.ReadFormAsync();
+            return await InFwHeadless<IResult>(async services => await MediaFileController.PostFile(projectId, Guid.Parse(form["fileId"].Single()!), form["filename"], form.Files.Single(), null, context,
+                services.GetRequiredService<IOptions<FwHeadlessConfig>>(), services.GetRequiredService<MediaFileService>(), services.GetRequiredService<LexBoxDbContext>()));
+        });
+    }
+
+    /// <summary>The services of the server that has the files</summary>
+    public IServiceProvider? FwHeadless { get; set; }
+
+    private async Task<T> InFwHeadless<T>(Func<IServiceProvider, Task<T>> handle)
+    {
+        await using var scope = FwHeadless!.CreateAsyncScope();
+        return await handle(scope.ServiceProvider);
     }
 
     public enum Fault { None, UploadLost, AnswerLost }

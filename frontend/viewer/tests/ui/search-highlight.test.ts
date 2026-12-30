@@ -49,6 +49,7 @@ test('Search matches are highlighted in the entry list', async ({page}) => {
   await test.step('A morph token is highlighted in the headword it decorates', async () => {
     await page.getByRole('button', {name: 'Toggle filters'}).click();
     await page.getByRole('switch', {name: 'Match diacritics exactly'}).click();
+    await page.getByRole('button', {name: 'Show all'}).last().click(); // the Lite view hides affixes
     await page.keyboard.press('Escape');
     await projectPage.api.createEntryWithForms({seh: 'bana'}, MorphTypeKind.Suffix);
     await searchInput.fill('-bana');

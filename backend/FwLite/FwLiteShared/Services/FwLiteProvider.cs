@@ -39,6 +39,7 @@ public class FwLiteProvider(
         DotnetService.PreferencesService,
         DotnetService.PlatformFeaturesService,
         DotnetService.AnalyticsService,
+        DotnetService.OpenProjectService,
     ];
 
     public static Type GetServiceType(DotnetService service) => service switch
@@ -62,6 +63,7 @@ public class FwLiteProvider(
         DotnetService.PreferencesService => typeof(IPreferencesService),
         DotnetService.PlatformFeaturesService => typeof(IPlatformFeaturesService),
         DotnetService.AnalyticsService => typeof(IAnalyticsService),
+        DotnetService.OpenProjectService => typeof(OpenProjectService),
         _ => throw new ArgumentOutOfRangeException(nameof(service), service, null)
     };
 
@@ -118,4 +120,5 @@ public enum DotnetService
     PreferencesService,
     PlatformFeaturesService,
     AnalyticsService,
+    OpenProjectService,
 }

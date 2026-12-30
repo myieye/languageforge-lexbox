@@ -6,7 +6,7 @@ sidebar_position: 5
 You can add and edit words in FieldWorks Lite without a mouse. On a Mac, use **⌘** where this
 page says **Ctrl**.
 
-The app has this list too: press **Ctrl+/**, or choose **Help & More** and then
+The app has this list too: press **Ctrl+/**, or choose **Help & more** and then
 **Keyboard shortcuts**. If your keyboard types **/** with **Shift**, press that as well.
 
 ## Find a word or add one

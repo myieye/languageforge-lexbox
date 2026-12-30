@@ -125,7 +125,7 @@ test('a filter goes by the meaning, says how many it hides, and clearing it keep
   both.senses[0].semanticDomains = [{id: 'd', code: '9.9', name: {en: 'Test'}, abbreviation: {}, predefined: false}] as unknown as ISense['semanticDomains'];
   await openInGlossOrder(page, [both]);
   await page.getByRole('button', {name: 'Toggle filters'}).click();
-  await page.getByRole('button', {name: 'Entries missing...'}).click();
+  await page.getByRole('button', {name: 'Words missing...'}).click();
   await page.getByRole('option', {name: 'Semantic domain'}).click();
   await page.keyboard.press('Escape');
 

@@ -82,12 +82,13 @@ public class OAuthClient
         _application = builder.Build();
     }
 
-    //test seam — skips persistent cache wiring; SignIn isn't safe to exercise via this ctor, and CreateHttpClient needs the handler factory.
+    //test seam — skips persistent cache wiring; without the optional services only GetAuth/Logout are safe to exercise via this ctor.
     internal OAuthClient(IPublicClientApplication application,
         LexboxServer lexboxServer,
         ILogger<OAuthClient> logger,
         GlobalEventBus globalEventBus,
-        IHttpMessageHandlerFactory? httpMessageHandlerFactory = null)
+        IHttpMessageHandlerFactory? httpMessageHandlerFactory = null,
+        OAuthService? oAuthService = null)
     {
         _application = application;
         _lexboxServer = lexboxServer;
@@ -97,7 +98,7 @@ public class OAuthClient
 
         _httpMessageHandlerFactory = httpMessageHandlerFactory!;
         _options = null!;
-        _oAuthService = null!;
+        _oAuthService = oAuthService!;
     }
 
     public static readonly KeyValuePair<string, string> LinuxKeyRingAttr1 = new("Version", "1");
@@ -204,6 +205,32 @@ public class OAuthClient
     {
         await ConfigureCache();
         return await _oAuthService.SubmitLoginRequest(_application, returnUrl, _lexboxServer, cancellation);
+    }
+
+    /// <summary>
+    /// Asks for a login even if the browser is still logged in. The account in use stays until the new login has worked.
+    /// </summary>
+    public async Task SignInWithAnotherAccount(CancellationToken cancellation = default)
+    {
+        await ConfigureCache();
+        await _oAuthService.LogInAgain(_application, _lexboxServer, UseOnly, cancellation);
+    }
+
+    private async Task UseOnly(AuthenticationResult login)
+    {
+        await _authSemaphore.WaitAsync();
+        try
+        {
+            foreach (var account in await _application.GetAccountsAsync())
+            {
+                if (account.HomeAccountId?.Identifier != login.Account.HomeAccountId?.Identifier) await _application.RemoveAsync(account);
+            }
+            _authResult = login;
+        }
+        finally
+        {
+            _authSemaphore.Release();
+        }
     }
 
     public async Task Logout()

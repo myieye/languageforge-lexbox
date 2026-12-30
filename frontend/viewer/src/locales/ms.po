@@ -50,6 +50,10 @@ msgstr ""
 msgid "“{0}” changed an entry"
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is already being downloaded."
+msgstr ""
+
 #: src/project/add-words/TypedWord.svelte
 msgid "\"{0}\" is already in the dictionary."
 msgstr ""
@@ -60,6 +64,18 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 msgid "“{0}” is in the list now, and “{1}” was not added."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is not yet set up for FieldWorks Lite."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is on this device."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" isn't on this device yet."
 msgstr ""
 
 #: src/lib/plugins/PluginSandbox.svelte
@@ -222,6 +238,10 @@ msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} can't be added: this device already has a different project with the same code, {1}."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "{0} can't open this project on {1}. You may need a different account, or a manager may still need to add you."
 msgstr ""
 
 #. Status text above the word list, next to a "Clear filters" link. {0} = number of entries/words the user's filters leave out
@@ -633,6 +653,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "A project manager can add plugins for the team."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "A project with the same code is on this device, but it can't be read. It may be the same project, so don't delete it. Restart the app and try again."
 msgstr ""
 
 #. Relevant view: Classic
@@ -1286,6 +1310,10 @@ msgstr ""
 msgid "Another FieldWorks Lite window is already sharing a project. Stop sharing it there first."
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Another project on this device uses the same code, so \"{0}\" can't be downloaded."
+msgstr ""
+
 #. Button that shows the place in the list (e.g. 12 / 300), and the title of the dialog it opens. The new list replaces the old one
 #: src/project/add-words/WordListBar.svelte
 #: src/project/add-words/WordListBar.svelte
@@ -1326,12 +1354,10 @@ msgstr "Sebarang penerbitan"
 msgid "Any semantic domain"
 msgstr "Mana-mana domain semantik"
 
-#. Filter dropdown option
-#. Clears writing system filter; "Ws" = writing system abbreviation
-#. Writing system = script/language variant
+#. Filters of the word list: the text can be in any of the writing systems. Has little room
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Any Ws"
-msgstr "Mana-mana Ws"
+msgid "Any writing system"
+msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Apply change"
@@ -1379,6 +1405,7 @@ msgstr ""
 #. Also in the Tasks list: group heading and screen-reader label (on a microphone icon) for tasks on recorded audio languages. Opposite of "Written".
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
+#: src/project/dashboard/DashboardView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
 #: src/project/tasks/WritingSystemName.svelte
@@ -1621,6 +1648,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddObjectDialog.svelte
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergeView.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/restore/RestoreVersion.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -1888,6 +1916,7 @@ msgstr ""
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateSummaryPill.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "Close"
@@ -2755,6 +2784,10 @@ msgstr ""
 msgid "Discard"
 msgstr "Buang"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Discard and open"
+msgstr ""
+
 #. Title of a question, when someone leaves the dialog for recording or choosing audio before saving it
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "Discard this audio?"
@@ -2815,6 +2848,7 @@ msgstr ""
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "Download"
 msgstr "Muat turun"
@@ -2833,6 +2867,10 @@ msgstr "Halaman muat turun"
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Download picture"
 msgstr "Muat turun gambar"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Download project"
+msgstr ""
 
 #. Dialog description
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
@@ -2859,12 +2897,12 @@ msgid "Download update"
 msgstr "Muat Turun Kemas Kini"
 
 #. Success notification with project name
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Downloaded {0}"
 msgstr "Telah memuat turun {0}"
 
 #. Progress message
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Downloading {0}..."
 msgstr "Memuat turun {0}..."
 
@@ -3390,7 +3428,7 @@ msgid "Failed to copy to clipboard"
 msgstr "Gagal menyalin ke papan keratan"
 
 #. Error notification
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Failed to download {0}"
 msgstr "Gagal memuat turun {0}"
 
@@ -3942,6 +3980,7 @@ msgstr ""
 #: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Grammatical info."
 msgstr "Maklumat tatabahasa."
 
@@ -4120,6 +4159,10 @@ msgstr ""
 msgid "If you add it"
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "If you change the account, the projects on this device will sync with the new one."
+msgstr ""
+
 #. Hint in the Sync Changes dialog, below "You don't have access to this project on {0}"
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "If you have more than one Lexbox account, check that you are logged in with the right one."
@@ -4176,6 +4219,11 @@ msgstr "Sertakan subdomain"
 #: src/project/browse/SearchFilter.svelte
 msgid "Incomplete entries"
 msgstr "Entri tidak lengkap"
+
+#. Filters of the word list: heading above the choice of what a word lacks. Lite view; the Classic view says 'Incomplete entries'
+#: src/project/browse/SearchFilter.svelte
+msgid "Incomplete words"
+msgstr ""
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -4280,6 +4328,7 @@ msgstr "sekarang juga"
 msgid "Keep both"
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/LeaveDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
 msgid "Keep editing"
@@ -4304,6 +4353,10 @@ msgstr ""
 
 #: src/lib/merge/MergeResult.svelte
 msgid "Keep the other word"
+msgstr ""
+
+#: src/lib/merge/MergeChoice.svelte
+msgid "Kept as an allomorph"
 msgstr ""
 
 #: src/lib/merge/MergeResult.svelte
@@ -4612,9 +4665,14 @@ msgid "Local only"
 msgstr "Tempatan sahaja"
 
 #. Button, a verb: starts logging in to Lexbox
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Log in"
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Log in to {0} to see this project."
 msgstr ""
 
 #: src/home/Server.svelte
@@ -4631,13 +4689,22 @@ msgstr ""
 msgid "Log out"
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Logged in as {0}"
+msgstr ""
+
 #. Toast shown when the user closes or cancels the login dialog before signing in.
 #: src/lib/auth/LoginButton.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 msgid "Login cancelled."
 msgstr "Log masuk dibatalkan."
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Logs and settings"
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Looking for the project..."
 msgstr ""
 
 #. Merge page (two dictionary words become one). Suggests to combine two meanings. {0} = the other meaning, e.g. "Meaning 3: home"
@@ -4810,6 +4877,7 @@ msgstr ""
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/merge/MergeResult.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Meanings"
 msgstr ""
 
@@ -5168,17 +5236,11 @@ msgstr ""
 #. Button that opens the form for a new entry, and the title of that dialog
 #: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "New entry"
-msgstr "Entri Baru"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "New Word"
-#. Dialog title for creating new entry
-#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
-msgid "New Entry"
 msgstr "Entri Baru"
 
 #. Heading over the headlines that the user has not seen yet, in the "What's new" list.
@@ -5200,17 +5262,11 @@ msgstr ""
 #. Button that opens the form for a new word, and the title of that dialog
 #: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "New word"
-msgstr "Perkataan Baru"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "New Entry"
-#. Dialog title for creating new word
-#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
-msgid "New Word"
 msgstr "Perkataan Baru"
 
 #. Sort option in activity view — most recent commit first.
@@ -5425,7 +5481,6 @@ msgstr "Tiada data baru"
 msgid "No one has joined yet."
 msgstr ""
 
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "Tiada perbualan terbuka"
@@ -5892,7 +5947,7 @@ msgid "Only this change goes back. Newer changes in other fields stay."
 msgstr ""
 
 #. Button to open downloaded project
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open"
 msgstr "Buka"
@@ -5929,6 +5984,11 @@ msgstr "Buka dalam Tetingkap baharu"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open log file"
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Open project"
 msgstr ""
 
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
@@ -6333,6 +6393,10 @@ msgstr "Projek {0} pada {1} belum disediakan untuk FieldWorks Lite"
 
 #: src/project/browse/ViewPicker.svelte
 msgid "Project default"
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Project not available"
 msgstr ""
 
 #: src/DotnetProjectView.svelte
@@ -7765,6 +7829,10 @@ msgstr ""
 msgid "Something went wrong"
 msgstr "Sesuatu telah berlaku dengan salah"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Something went wrong on {0}. Please try again later."
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Sort language"
 msgstr ""
@@ -7814,7 +7882,6 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -8558,6 +8625,10 @@ msgstr ""
 msgid "This project isn't on Lexbox. If this is the only copy, all its words will be lost."
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "This project isn't on this device. Connect to the internet to download it."
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
 msgstr ""
@@ -8782,6 +8853,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/lib/merge/DuplicatesView.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/views/custom/DefaultViewSelect.svelte
 #: src/project/add-words/WordCard.svelte
 #: src/project/browse/EntriesList.svelte
@@ -9184,6 +9256,10 @@ msgstr ""
 msgid "Use {0}"
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Use a different account"
+msgstr ""
+
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Use the internet"
@@ -9534,6 +9610,11 @@ msgstr ""
 msgid "Words and phrases"
 msgstr ""
 
+#. Filters of the word list: nothing chosen yet; the choices are for example 'Pictures' or 'Meanings'. Lite view; the Classic view says 'Entries missing...'
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Words missing..."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Entries with the same headword are often different words."
 #. List of possible duplicates: warning below the heading of words that have the same spelling, but no gloss in common
@@ -9636,6 +9717,10 @@ msgstr ""
 msgid "You are running the latest version."
 msgstr "Anda sedang menggunakan versi terkini."
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
+msgstr ""
+
 #. Under the message "Merged {0} into {1}". "History" is an item in a word's menu
 #: src/lib/merge/merge-undo.svelte.ts
 msgid "You can also undo it later in the history of the word that stayed."
@@ -9685,6 +9770,10 @@ msgstr "Anda tidak mempunyai kebenaran untuk memuat turun projek {0} daripada {1
 #: src/home/Server.svelte
 msgid "You have already downloaded the {0} project"
 msgstr "Anda telah pun memuat turun projek {0}"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "You have something open that may have unsaved text. If you open \"{0}\" now, that text is lost."
+msgstr ""
 
 #. Follows "You don't have access to this project on {0}". The app doesn't know which of the reasons it is, so keep it uncertain.
 #. "Left" and "removed" are about the user's membership in the project; "deleted" is about the project on the server

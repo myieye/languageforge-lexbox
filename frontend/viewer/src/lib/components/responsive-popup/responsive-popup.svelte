@@ -68,12 +68,13 @@
           {@render titleActions()}
         </div>
       {/if}
+      {#if title}
+        <!-- Doesn't scroll, or the content would show through behind the buttons -->
+        <Drawer.Header class="shrink-0">
+          <Drawer.Title class="text-center">{title}</Drawer.Title>
+        </Drawer.Header>
+      {/if}
       <div class="mx-auto w-full max-w-sm p-4 overflow-auto overscroll-contain">
-        {#if title}
-          <Drawer.Header>
-            <Drawer.Title class="text-center">{title}</Drawer.Title>
-          </Drawer.Header>
-        {/if}
         {#if children}
           {@render children()}
         {/if}
