@@ -39,7 +39,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MergeAllomorphIntoHeadword(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
         RemoveLinksThatCloseALoop(source, target);
-        target.MergeObject(source, true);
+        KeepInfoOfWords([.. source.MorphoSyntaxAnalysesOC, .. target.MorphoSyntaxAnalysesOC], () => target.MergeObject(source, true));
         // MergeObject deletes a ref without components, and its types with it
         foreach (var type in complexFormTypes.Except(target.ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS)))
             api.AddComplexFormType(target, type.Guid);
@@ -60,17 +60,48 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MoveCustomFields(sense, into);
         MoveOutOf(sense, into);
         RemoveRefusedLinks(sense, into);
-        // Inflection class and the like come with the part of speech
-        if (partOfSpeechId is not null && sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() == partOfSpeechId
-            && into.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() != partOfSpeechId)
-            into.MorphoSyntaxAnalysisRA = sense.MorphoSyntaxAnalysisRA;
-        // Texts name both a sense and its grammatical info, which MergeObject deletes when no other sense has it
-        var grammaticalInfo = sense.MorphoSyntaxAnalysisRA;
-        var linksFromTexts = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA == sense && b.MsaRA == grammaticalInfo).ToArray();
         if (result is not null) TakeChosenRecordings(sense.Definition, into.Definition, result.Definition);
         RemoveSecondRecordings(sense, into);
-        into.MergeObject(sense, true);
-        foreach (var link in linksFromTexts) link.MsaRA = into.MorphoSyntaxAnalysisRA;
+        KeepInfoOfWords([.. into.Entry.MorphoSyntaxAnalysesOC], () =>
+        {
+            // Inflection class and the like come with the part of speech
+            if (partOfSpeechId is not null && sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() == partOfSpeechId
+                && into.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() != partOfSpeechId)
+                into.MorphoSyntaxAnalysisRA = sense.MorphoSyntaxAnalysisRA;
+            into.MergeObject(sense, true);
+        }, sense, into);
+    }
+
+    /// <summary>
+    /// LibLCM deletes grammatical info that is repeated or that no sense has any more, and most words in texts that name it lose it then.
+    /// Here a word that has the info of its sense follows that sense. Any other word keeps its own as long as it is there,
+    /// then gets the one that LibLCM took for the same, and otherwise that of its sense or of the combined one.
+    /// </summary>
+    private static void KeepInfoOfWords(IMoMorphSynAnalysis[] infos, Action merge, ILexSense? combined = null, ILexSense? into = null)
+    {
+        var words = infos.SelectMany(info => info.ReferringObjects.OfType<IWfiMorphBundle>().Select(word =>
+            (Word: word, Sense: word.SenseRA, HasThatOfItsSense: word.SenseRA?.MorphoSyntaxAnalysisRA == info, Same: infos.Where(other => IsSame(info, other)).ToArray()))).ToArray();
+        // It would give these the info of their sense, delete their own, and then throw when it compares that
+        foreach (var (word, _, hasThatOfItsSense, _) in words) if (!hasThatOfItsSense) word.SenseRA = null;
+        merge();
+        foreach (var (word, sense, hasThatOfItsSense, _) in words)
+        {
+            var now = SenseNow(sense);
+            if (!hasThatOfItsSense) word.SenseRA = now;
+            // Not a word that it cleared altogether
+            else if (word.SenseRA == now) word.MsaRA = now?.MorphoSyntaxAnalysisRA;
+        }
+        // Only now, because LibLCM can delete info as soon as one word gets another
+        foreach (var (word, sense, _, same) in words)
+        {
+            var now = SenseNow(sense);
+            if (word.SenseRA == now) word.MsaRA ??= same.FirstOrDefault(info => info.IsValidObject) ?? now?.MorphoSyntaxAnalysisRA ?? into?.MorphoSyntaxAnalysisRA;
+        }
+
+        ILexSense? SenseNow(ILexSense? sense) => sense is not null && sense == combined ? into : sense;
+
+        // LibLCM throws when it compares a derivation step
+        static bool IsSame(IMoMorphSynAnalysis info, IMoMorphSynAnalysis other) => info == other || (info is not IMoDerivStepMsa && info.EqualsMsa(other));
     }
 
     /// <summary>One without a file on this computer can't be written afterwards, so its name has to come from the one that goes</summary>
