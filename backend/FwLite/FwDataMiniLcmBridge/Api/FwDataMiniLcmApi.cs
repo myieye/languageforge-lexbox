@@ -1553,9 +1553,24 @@ public class FwDataMiniLcmApi(
 
     private ILexSense? TakeAbsentSubsenseParent(Guid senseId, ILexEntry lexEntry)
     {
-        return _absentSubsenseParents.Remove(senseId, out var parentId) && SenseRepository.TryGetObject(parentId, out var parent) && parent.Entry == lexEntry
-            ? parent
-            : null;
+        if (!_absentSubsenseParents.TryGetValue(senseId, out var parentId)) return null;
+        // the parent can still move here
+        if (!SenseRepository.TryGetObject(parentId, out var parent) || parent.Entry != lexEntry) return null;
+        _absentSubsenseParents.Remove(senseId);
+        return parent;
+    }
+
+    /// <summary>A new entry gets its new senses before the ones that move into it, so a subsense can be there before its parent.</summary>
+    private void TakeSubsensesThatCameFirst(ILexEntry lexEntry, ILexSense parent)
+    {
+        var subsenses = lexEntry.AllSenses.SkipWhile(s => s != parent)
+            .Where(s => s.Owner == lexEntry && _absentSubsenseParents.TryGetValue(s.Guid, out var parentId) && parentId == parent.Guid)
+            .ToArray();
+        foreach (var subsense in subsenses)
+        {
+            _absentSubsenseParents.Remove(subsense.Guid);
+            InsertSense(lexEntry, subsense, parent);
+        }
     }
 
     /// <summary>For the sync, before it writes FW Lite's changes: they are ordered for the tree that this leaves.</summary>
@@ -1732,13 +1747,14 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                var parent = lexSense.Owner as ILexSense;
-                if (lexSense.Entry != lexEntry)
+                if (lexSense.Entry == lexEntry)
                 {
-                    SeparateSubsenses(lexSense);
-                    parent = TakeAbsentSubsenseParent(lexSense.Guid, lexEntry);
+                    InsertSense(lexEntry, lexSense, lexSense.Owner as ILexSense, between);
+                    return;
                 }
-                InsertSense(lexEntry, lexSense, parent, between);
+                SeparateSubsenses(lexSense);
+                InsertSense(lexEntry, lexSense, TakeAbsentSubsenseParent(lexSense.Guid, lexEntry), between);
+                TakeSubsensesThatCameFirst(lexEntry, lexSense);
             });
         return Task.CompletedTask;
     }
