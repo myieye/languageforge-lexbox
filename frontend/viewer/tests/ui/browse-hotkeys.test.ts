@@ -4,11 +4,11 @@ import {DemoProjectPage} from './demo-project.page';
 
 /** Demo project uses dictionary terminology ("New word"); entry view would say "New entry". */
 function newEntryDialog(page: Page): Locator {
-  return page.getByRole('dialog').filter({has: page.getByRole('heading', {name: /New (Entry|Word)/})});
+  return page.getByRole('dialog').filter({has: page.getByRole('heading', {name: /New (entry|word)/})});
 }
 
 function newEntryButton(page: Page): Locator {
-  return page.getByRole('button', {name: /New (Entry|Word)/});
+  return page.getByRole('button', {name: /New (entry|word)/});
 }
 
 /** bits-ui keeps closed tooltip content mounted, so match on state rather than presence. */
@@ -72,7 +72,7 @@ test.describe('Browse hotkeys', () => {
       await page.evaluate(async () => {
         await window.__PLAYWRIGHT_UTILS__.setWrite(false);
       });
-      await expect(page.getByRole('button', {name: /New (Entry|Word)/})).toHaveCount(0);
+      await expect(page.getByRole('button', {name: /New (entry|word)/})).toHaveCount(0);
 
       await page.keyboard.press('ControlOrMeta+e');
       await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -398,7 +398,7 @@ test.describe('in the view form', () => {
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
     await page.getByRole('button', {name: 'Manage custom views'}).click();
     await page.getByRole('button', {name: /create|new/i}).filter({visible: true}).last().click();
-    const form = page.getByRole('dialog', {name: 'Create custom view'});
+    const form = page.getByRole('dialog', {name: 'New custom view'});
     await form.getByRole('checkbox', {name: 'Region'}).click();
     await form.getByRole('radio', {name: 'FieldWorks Classic'}).click();
     await expect(form.getByRole('checkbox', {name: 'Praise name'})).toBeChecked();

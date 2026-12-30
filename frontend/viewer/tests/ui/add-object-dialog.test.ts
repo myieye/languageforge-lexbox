@@ -111,7 +111,7 @@ test.describe('Add sense/example dialog', () => {
     await useViewWithSenseFields('Pictures only', 'pictures');
     await page.setViewportSize({width: 390, height: 800});
 
-    const addSenseFab = page.getByRole('button', {name: /^(sense|meaning)$/i});
+    const addSenseFab = page.getByRole('button', {name: /^add (sense|meaning)$/i});
     await addSenseFab.click();
     await addSenseFab.click();
     await projectPage.entryView.waitForEntrySaved();

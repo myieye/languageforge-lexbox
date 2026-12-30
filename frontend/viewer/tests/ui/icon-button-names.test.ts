@@ -66,7 +66,7 @@ for (const viewport of [undefined, {width: 360, height: 740}]) {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
 
-    await page.getByRole('button', {name: /^New( Word)?$/}).first().click();
+    await page.getByRole('button', {name: /^New( word)?$/}).first().click();
     await expect(page.getByRole('button', {name: 'Remove meaning'})).toBeVisible();
     await expectNoUnnamedControls(page);
     await page.keyboard.press('Escape');

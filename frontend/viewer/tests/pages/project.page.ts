@@ -42,7 +42,7 @@ export class ProjectPage {
     const dialog = this.page.getByRole('dialog');
     await dialog.locator('[data-field-id="lexemeForm"] input').first().fill(lexeme);
     await dialog.locator('[data-field-id="gloss"] input').first().fill(gloss);
-    await dialog.getByRole('button', {name: /create entry|add word/i}).click();
+    await dialog.getByRole('button', {name: /add (entry|word)/i}).click();
     await expect(dialog).toBeHidden();
   }
 

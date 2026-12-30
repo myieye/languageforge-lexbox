@@ -163,7 +163,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await openHome(page, {remote});
       await expect(downloadRow(page, 'Sena 3')).toBeVisible();
       await lexboxSection(page).getByRole('button', {name: 'pat@example.com'}).click();
-      await page.getByRole('menuitem', {name: 'Logout'}).or(page.getByRole('button', {name: 'Logout'})).click();
+      await page.getByRole('menuitem', {name: 'Log out'}).or(page.getByRole('button', {name: 'Log out'})).click();
       await expect(downloadRow(page, 'Sena 3')).toHaveCount(0);
       await change(page, {hold: ['serverProjects'], remote: {lexbox: [training]}});
       await lexboxSection(page).getByRole('button', {name: 'Log in to see projects'}).click();

@@ -390,7 +390,7 @@ describe('SyncDialog', () => {
     await openDialog(syncService);
     await chooseMethod('USB drive / folder');
 
-    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    await vi.waitFor(() => getButton(/Sync with a folder/).click());
     const input = await vi.waitFor(() => {
       const input = document.querySelector<HTMLInputElement>('#folder-picker-path');
       expect(input).toBeTruthy();
@@ -429,7 +429,7 @@ describe('SyncDialog', () => {
     await openDialog(syncService);
     await chooseMethod('USB drive / folder');
 
-    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    await vi.waitFor(() => getButton(/Sync with a folder/).click());
     await vi.waitFor(() => expect(syncService.syncWithFolder).toHaveBeenCalledWith(String.raw`E:\test-project`));
     await vi.waitFor(() => expect(getButton(/Sync with E:/).title).toBe(String.raw`E:\test-project`));
     expect(document.body.textContent).toContain('Sync with another folder');
@@ -448,7 +448,7 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledOnce());
     back();
     await chooseMethod('USB drive / folder');
-    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    await vi.waitFor(() => getButton(/Sync with a folder/).click());
     await vi.waitFor(() => expect(syncService.syncWithFolder).toHaveBeenCalled());
     await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledTimes(2));
   }, 60_000);
@@ -463,7 +463,7 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain(`haven't been sent to Lexbox`));
     back();
     await chooseMethod('USB drive / folder');
-    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    await vi.waitFor(() => getButton(/Sync with a folder/).click());
     // The upload after the folder sync fails too, and counts again
     await vi.waitFor(() => expect(syncService.executeSync).toHaveBeenCalledTimes(2));
     back();
@@ -510,7 +510,7 @@ describe('SyncDialog', () => {
     await openDialog(syncService);
     await chooseMethod('USB drive / folder');
 
-    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
+    await vi.waitFor(() => getButton(/Sync with a folder/).click());
     const input = await vi.waitFor(() => {
       const input = document.querySelector<HTMLInputElement>('#author-name');
       expect(input).toBeTruthy();
@@ -534,8 +534,8 @@ describe('SyncDialog', () => {
     await openDialog(syncService);
     await chooseMethod('USB drive / folder');
 
-    await vi.waitFor(() => getButton(/Sync with a folder\.\.\./).click());
-    await vi.waitFor(() => expect(getButton(/Sync with a folder\.\.\./).disabled).toBe(false));
+    await vi.waitFor(() => getButton(/Sync with a folder/).click());
+    await vi.waitFor(() => expect(getButton(/Sync with a folder/).disabled).toBe(false));
     expect(syncService.syncWithFolder).not.toHaveBeenCalled();
   }, 60_000);
 

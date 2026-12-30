@@ -22,7 +22,7 @@ test('someone without an account is asked for a name once, can comment, and can 
   // the initials on the conversation, its comment and the box for a reply
   await expect(page.getByText('AN', {exact: true})).toHaveCount(3);
 
-  await page.getByPlaceholder('Reply…').fill('answer');
+  await page.getByPlaceholder('Reply...').fill('answer');
   await page.getByRole('button', {name: 'Reply', exact: true}).click();
   await expect(page.getByText('answer')).toBeVisible();
   await expect(name).toBeHidden();
@@ -43,7 +43,7 @@ test('a reply is kept when no name is given', async ({page}) => {
   await projectPage.selectEntryByFilter(headword);
   await page.getByRole('button', {name: /^Comments/}).click();
   await page.getByRole('button', {name: /theirs/}).click();
-  const reply = page.getByPlaceholder('Reply…');
+  const reply = page.getByPlaceholder('Reply...');
   await reply.fill('a reply');
   await reply.press('Control+Enter');
   const name = page.getByRole('dialog', {name: 'Your name'});
