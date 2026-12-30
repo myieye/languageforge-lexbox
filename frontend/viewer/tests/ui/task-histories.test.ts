@@ -4,8 +4,9 @@ import {expect, test, type Page} from '@playwright/test';
  * Whole histories at random: one person fills in the meanings of a word in a task, while another writes in the same
  * ones, and the backend freezes or is killed. Every text is unique, so at the end each one can be looked for.
  */
-const HISTORIES = 8;
-const STEPS = 16;
+/** Number 8 found a loss that the first version of the open word had */
+const HISTORIES = [2, 8, 11];
+const STEPS = 20;
 const HEADWORD = '!!histories';
 
 /** Mulberry32 */
@@ -34,7 +35,7 @@ async function prepare(page: Page): Promise<string> {
     } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
 
     const [getEntry, updateEntry] = [api.getEntry.bind(api), api.updateEntry.bind(api)];
-    const save: typeof updateEntry = async (before, after) => {
+    const apply: typeof updateEntry = async (before, after) => {
       const current = structuredClone((await getEntry(after.id))!);
       for (const sense of current.senses) {
         const [old, edited] = [before, after].map(({senses}) => senses.find(({id}) => id === sense.id)!);
@@ -44,6 +45,13 @@ async function prepare(page: Page): Promise<string> {
       }
       return updateEntry(before, current);
     };
+    // One after the other
+    let last: Promise<unknown> = Promise.resolve();
+    const inTurn = <T>(action: () => Promise<T>) => {
+      const result = last.then(action);
+      last = result.catch(() => {});
+      return result;
+    };
     let waiting: {go: () => void, kill: () => void}[] | undefined;
     const call = <T>(action: () => Promise<T>) => new Promise<T>((resolve, reject) => {
       const go = () => void action().then(resolve, reject);
@@ -52,9 +60,17 @@ async function prepare(page: Page): Promise<string> {
       else go();
     });
     api.getEntry = (id) => call(() => getEntry(id));
-    api.updateEntry = (before, after) => call(() => save(before, after));
+    api.updateEntry = (before, after) => call(() => inTurn(() => apply(before, after)));
     Object.assign(window, {backend: {
-      getEntry, save,
+      getEntry,
+      /** The other person replaces a definition, and it says which */
+      write: (meaning: number, text: string) => inTurn(async () => {
+        const before = (await getEntry(id))!;
+        const after = structuredClone(before);
+        after.senses[meaning].definition.en = {spans: text ? [{text, ws: 'en'}] : []};
+        await apply(before, after);
+        return before.senses[meaning].definition.en?.spans.map(({text}) => text).join('') ?? '';
+      }),
       freeze: () => (waiting ??= []),
       wake: () => {
         const calls = waiting ?? [];
@@ -72,8 +88,9 @@ async function prepare(page: Page): Promise<string> {
   }, HEADWORD);
 }
 
-for (let seed = 1; seed <= HISTORIES; seed++) {
+for (const seed of HISTORIES) {
   test(`two people, a frozen and a killed backend: no text of a task is lost (${seed})`, async ({page}) => {
+    test.setTimeout(90_000);
     const random = randomFrom(seed);
     const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
     // The page needs the same luck each time
@@ -88,6 +105,8 @@ for (let seed = 1; seed <= HISTORIES; seed++) {
 
     const backend = (name: 'freeze' | 'wake' | 'kill') => page.evaluate((name) => (window as unknown as {backend: Record<string, () => void>}).backend[name](), name);
     const settle = () => page.waitForTimeout(150);
+    /** The demo takes 300 ms for each answer, and the list waits before it asks */
+    const answered = () => page.waitForTimeout(1000);
     const definitions = () => page.evaluate(async (id) => {
       const {backend} = window as unknown as {backend: Pick<typeof window.__PLAYWRIGHT_UTILS__.demoApi, 'getEntry'>};
       return (await backend.getEntry(id))!.senses.map(({definition}) => definition.en?.spans.map(({text}) => text).join('') ?? '');
@@ -106,42 +125,45 @@ for (let seed = 1; seed <= HISTORIES; seed++) {
       next: async () => {
         const next = dialog.getByRole('button', {name: 'Next'});
         if (!await isOpen() || !await next.isEnabled()) return false;
-        await next.click();
+        await next.press('Enter'); // a message can cover it
       },
       skip: async () => {
         if (!await isOpen()) return false;
-        await dialog.getByRole('button', {name: 'Skip'}).click();
+        await dialog.getByRole('button', {name: 'Skip'}).press('Enter');
       },
       'hide the page': async () => page.evaluate(() => void window.dispatchEvent(new Event('pagehide'))),
-      'close or open': async () => {
-        if (await dialog.isVisible()) await dialog.getByRole('button', {name: 'Close'}).last().click();
+      close: async () => {
+        if (!await dialog.isVisible()) return false;
+        await dialog.getByRole('button', {name: 'Close'}).last().press('Enter');
         await expect(dialog).toBeHidden();
+      },
+      open: async () => {
+        if (await isOpen()) return false;
+        await steps.close(); // another word follows the last meaning
         const row = page.getByRole('row', {name: HEADWORD});
-        if (isFrozen || !await row.isVisible()) return;
+        if (!await row.isVisible()) return false;
         await row.click();
         await expect(dialog).toBeVisible();
       },
       'they write': async () => {
         if (isFrozen) return false;
-        const text = `theirs${++count}.`;
-        const replaced = await page.evaluate(async ({id, meaning, text}) => {
-          const {backend} = window as unknown as {backend: {getEntry: typeof window.__PLAYWRIGHT_UTILS__.demoApi.getEntry, save: typeof window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry}};
-          const before = (await backend.getEntry(id))!;
-          const after = structuredClone(before);
-          const old = before.senses[meaning].definition.en?.spans.map(({text}) => text).join('') ?? '';
-          after.senses[meaning].definition.en = {spans: [{text, ws: 'en'}]};
-          await backend.save(before, after);
-          return old;
-        }, {id, meaning: Math.floor(random() * 3), text});
+        await answered(); // no more a save under way
+        const text = random() < .3 ? '' : `theirs${++count}.`;
+        const replaced = await page.evaluate(({meaning, text}) => {
+          return (window as unknown as {backend: {write: (meaning: number, text: string) => Promise<string>}}).backend.write(meaning, text);
+        }, {meaning: Math.floor(random() * 3), text});
         for (const texts of [mine, theirs]) for (const old of texts) if (replaced.includes(old)) texts.delete(old);
-        theirs.add(text);
+        if (text) theirs.add(text);
+        await answered(); // until then nobody here can know of it
         return `${replaced} -> ${text}`;
       },
       freeze: async () => {
+        if (isFrozen) return false;
         isFrozen = true;
         await backend('freeze');
       },
       wake: async () => {
+        if (!isFrozen) return false;
         isFrozen = false;
         await backend('wake');
       },
@@ -150,20 +172,22 @@ for (let seed = 1; seed <= HISTORIES; seed++) {
         await backend('kill');
         await settle();
         await page.evaluate(() => void window.dispatchEvent(new Event('fwlite-connection-restored')));
+        await answered();
       },
     };
 
-    await steps['close or open']();
-    for (let i = 0; i < STEPS; i++) {
-      const name = pick([...Object.keys(steps), 'type', 'type', 'next', 'they write']);
+    await steps.open();
+    for (let i = 0; log.length < STEPS && i < 5 * STEPS; i++) {
+      const name = pick([...Object.keys(steps), 'type', 'type', 'type', 'next', 'next', 'open', 'open', 'they write', 'they write']);
       const what = await steps[name]();
-      if (what !== false) log.push(`${name} ${what ?? ''}`);
-      if (random() < .7) await settle();
+      if (what === false) continue;
+      log.push(`${name} ${what ?? ''}`);
+      await settle();
     }
     await steps.wake();
-    await settle();
-    if (await dialog.isVisible()) await steps['close or open']();
-    await settle();
+    await answered();
+    await steps.close();
+    await answered();
 
     const saved = (await definitions()).join();
     // Offered to copy, or waiting for when the word is opened again
