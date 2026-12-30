@@ -1620,6 +1620,13 @@ public partial class FwDataMiniLcmApi(
             || customFields?.Match(entry, senses, query!, matchDiacritics) == true;
     }
 
+    /// <summary>All senses below this one, at any depth</summary>
+    public IReadOnlySet<Guid> GetSubsenseIds(Guid senseId) =>
+        SenseRepository.TryGetObject(senseId, out var sense) ? sense.AllSenses.Where(s => s != sense).Select(s => s.Guid).ToHashSet() : new HashSet<Guid>();
+
+    public Guid[] GetSenseIds(Guid entryId) =>
+        EntriesRepository.TryGetObject(entryId, out var entry) ? [.. entry.AllSenses.Select(s => s.Guid)] : [];
+
     /// <summary>The headword form and all allomorphs of an entry</summary>
     public MultiString[] GetForms(Guid entryId)
     {

@@ -277,6 +277,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         // While FwData still has the links of what it deletes or merges next
         var reversalLinks = new ReversalLinks(crdt, fwdata, currentFwDataEntries, crdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
+        (merged, var movedSubsenses) = await mergeSync.PlaceSubsensesOfMerged(syncedEntries, currentFwDataEntries, merged);
+        crdtChanges += movedSubsenses;
         fwdataChanges += merged.Changes;
         UnresolvedMedia.UseFwDataValues(merged.Crdt, merged.FwData, fwdata);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back

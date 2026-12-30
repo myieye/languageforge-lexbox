@@ -40,6 +40,13 @@ public static class MorphoSyntaxExtensions
         MergeIntoEqualMsa(sense);
     }
 
+    /// <summary>For before a delete or merge in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
+    public static void KeepMsasWithinTheirEntries(this ILexEntry entry)
+    {
+        var used = entry.AllSenses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>();
+        foreach (var msa in entry.MorphoSyntaxAnalysesOC.Union(used).ToArray()) KeepMsaWithinItsEntry(msa);
+    }
+
     /// <summary>
     /// Gives a new sense what FLEx's "&lt;Not Sure&gt;" stands for. FLEx's parser only knows entries with an MSA.
     /// Not for old senses without one: the next sync would then change all of them.
