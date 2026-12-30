@@ -99,6 +99,7 @@ public class UnreadableObjectTests : IAsyncLifetime
 
     [Theory]
     [InlineData("""<Comment><AStr ws="en"><Run ws="not a tag">text</Run></AStr></Comment>""")]
+    [InlineData("""<Comment><AStr ws="en"><Run>text</Run></AStr></Comment>""")]
     [InlineData("""<Comment><AStr ws="en"><Run ws="en" newProperty="1">text</Run></AStr></Comment>""")]
     [InlineData("""<Comment><AStr ws="en"><Run ws="en" bold="yes">text</Run></AStr></Comment>""")]
     [InlineData("""<DoNotPublishIn><objsur guid="no guid" t="r" /></DoNotPublishIn>""")]
@@ -114,7 +115,9 @@ public class UnreadableObjectTests : IAsyncLifetime
 
         var read = () => Api.ReadWholeLexicon();
 
-        read.Should().Throw<UnreadableFwDataException>().WithMessage($"*LexEntry {_entry.Id}*has to be repaired*");
+        var error = read.Should().Throw<UnreadableFwDataException>().WithMessage($"*LexEntry {_entry.Id}*has to be repaired*").Which;
+        // Error reports include all of it
+        error.ToString().Should().NotContain("<rt").And.NotContain("Run text").And.NotContain("text</Run>");
         await Factory.CloseProjectAsync(_project);
     }
 

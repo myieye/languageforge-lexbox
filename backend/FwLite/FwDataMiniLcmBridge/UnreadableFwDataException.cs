@@ -7,10 +7,11 @@ namespace FwDataMiniLcmBridge;
 /// <summary>
 /// liblcm couldn't load all of an object in the project file, for example because it has a text of a custom field that isn't defined.
 /// What is missing must not be taken for something that was deleted in FieldWorks.
+/// It has no inner exception, because liblcm's has the whole record in its message, and error reports include that.
 /// </summary>
 public partial class UnreadableFwDataException(Exception error) : Exception(
-    $"The FieldWorks project has a record that can't be read completely, so nothing was synced or saved. {Record(error.Message)}{(error.InnerException ?? error).Message}\n" +
-    $"{HowToRepair(error.InnerException)} Then use Send/Receive in FieldWorks and sync again.", error)
+    $"The FieldWorks project has a record that can't be read completely, so nothing was synced or saved. {Record(error.Message)}{Reason(error.InnerException ?? error)}\n" +
+    $"{HowToRepair(error.InnerException)} Then use Send/Receive in FieldWorks and sync again.")
 {
     /// <summary>
     /// FW Lite doesn't read these, and they don't refer to anything it can change, so liblcm never writes them because of FW Lite.
@@ -32,9 +33,11 @@ public partial class UnreadableFwDataException(Exception error) : Exception(
 
     public static bool IsOutsideLexicon(Exception error) => Attribute(error.Message, "class") is { } name && ClassesOutsideLexicon.Contains(name);
 
-    /// <summary>liblcm's message has the whole record in it, and that doesn't belong in a message</summary>
     private static string Record(string message) =>
         Attribute(message, "class") is { } name ? $"{name} {Attribute(message, "guid")}: " : "";
+
+    /// <summary>One of liblcm's reasons ends with the text itself</summary>
+    private static string Reason(Exception reason) => reason.Message.Split(" Run text:")[0];
 
     private static string? Attribute(string message, string name) =>
         Regex.Match(RecordStart().Match(message).Value, $"\\b{name}=\"([^\"]*)\"") is { Success: true } match ? match.Groups[1].Value : null;
