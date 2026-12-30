@@ -12,6 +12,7 @@ namespace FwLiteMaui;
 
 //ConfigurationChanges deliberately leaves out Keyboard/KeyboardHidden: the recreation on keyboard attach/detach
 //is what keeps IPlatformFeaturesService.HasHardwareKeyboard fresh.
+//FontScale too: the recreated web view takes over the new text size of the phone. Setting TextZoom would stop that.
 [Activity(Theme = "@style/Maui.SplashTheme",
     MainLauncher = true,
     LaunchMode = LaunchMode.SingleTop,
