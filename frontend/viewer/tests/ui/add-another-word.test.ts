@@ -100,6 +100,24 @@ test.describe('Adding one word after another', () => {
     await expect(dialog(page).getByText('Added "')).toHaveCount(0);
   });
 
+  test('a word that could not be saved is offered again when the next one was started', async ({page}) => {
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.demoApi.createEntry = () =>
+        new Promise((_, reject) => setTimeout(() => reject(new Error('disk full')), 1500));
+    });
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzlost');
+    await gloss(page).fill('kept');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(word(page)).toHaveValue('');
+    await page.keyboard.type('zznext');
+    await expect(dialog(page).getByText('Unfinished word: zzlost')).toBeVisible();
+    await expect(word(page)).toHaveValue('zznext');
+    await dialog(page).getByRole('button', {name: 'Continue'}).click();
+    await expect(word(page)).toHaveValue('zzlost');
+    await expect(gloss(page)).toHaveValue('kept');
+  });
+
   test('a word that is missing stops it, and is asked for', async ({page}) => {
     await page.keyboard.press('ControlOrMeta+e');
     await gloss(page).fill('only a gloss');
