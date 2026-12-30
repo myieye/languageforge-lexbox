@@ -593,6 +593,28 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     expect(words.words).toEqual([before]);
   });
 
+  const inDictionary = (text: string) => () => Promise.resolve([...entries.values()].filter(({lexemeForm}) => lexemeForm.seh === text));
+
+  it('the same text while the first one is being saved is one word', async () => {
+    const words = open();
+    const first = words.addPhoto(photo());
+    words.setWord(first, 'moto');
+    words.current = undefined;
+    const second = words.begin(undefined, inDictionary('moto'), 'moto');
+    await second.answer;
+    await settled(words);
+    expect(second.existing).toHaveLength(1);
+    expect(only().id).toBe(first.id);
+  });
+
+  it('the same text twice before anything is answered is one word', async () => {
+    const words = open();
+    const [, second] = ['moto', 'moto'].map(text => words.begin(undefined, inDictionary(text), text));
+    await second.answer;
+    await settled(words);
+    expect(entries.size).toBe(1);
+  });
+
   it('the word before does not come back when this one was done already', async () => {
     const words = open();
     const before = words.addText(undefined, 'moto');
@@ -757,6 +779,17 @@ describe('goes on with a word after the app was closed', () => {
     words.addPhoto(photo());
     await settled(words);
     expect(only().senses[0].pictures).toHaveLength(2);
+  });
+
+  it('a word whose photo is still on the device keeps it', async () => {
+    const data = await saveAndClose();
+    stored.set(data.id, {...data, photo: {pieces: [photo()], type: 'image/jpeg', name: 'photo.jpg'}, saved: {word: 'moto'}});
+    const words = open();
+    void words.start();
+    const word = await words.resume(data);
+    await settled(words);
+    expect(words.words).toEqual([word]);
+    expect(only().senses[0].pictures).toHaveLength(1);
   });
 
   it('a corrected text is saved', async () => {
