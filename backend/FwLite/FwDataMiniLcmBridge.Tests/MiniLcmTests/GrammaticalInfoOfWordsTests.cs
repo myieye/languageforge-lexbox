@@ -17,7 +17,7 @@ public class GrammaticalInfoOfWordsTests(ProjectLoaderFixture fixture) : IAsyncL
     /// <summary>Who has the same info as the meaning that changes</summary>
     [Flags]
     public enum SharedWith { Nobody = 0, MeaningOfTheEntry = 1, MeaningOfAnotherEntry = 2 }
-    public enum NewPartOfSpeech { New, ThatOfAnotherMeaning, None }
+    public enum NewPartOfSpeech { New, ThatOfAnotherMeaning, ThatOfTheWords, None }
     /// <summary>The meanings of the words that name info that no meaning uses</summary>
     [Flags]
     public enum Words { None = 0, TheMeaning = 1, MeaningOfTheEntry = 2, MeaningOfAnotherEntry = 4, NoMeaning = 8, All = 15 }
@@ -45,19 +45,23 @@ public class GrammaticalInfoOfWordsTests(ProjectLoaderFixture fixture) : IAsyncL
     [Theory]
     [InlineData(SharedWith.Nobody, NewPartOfSpeech.New)]
     [InlineData(SharedWith.Nobody, NewPartOfSpeech.ThatOfAnotherMeaning)]
+    [InlineData(SharedWith.Nobody, NewPartOfSpeech.ThatOfTheWords)]
     [InlineData(SharedWith.Nobody, NewPartOfSpeech.None)]
     [InlineData(SharedWith.MeaningOfTheEntry, NewPartOfSpeech.New)]
     [InlineData(SharedWith.MeaningOfTheEntry, NewPartOfSpeech.ThatOfAnotherMeaning)]
+    [InlineData(SharedWith.MeaningOfTheEntry, NewPartOfSpeech.ThatOfTheWords)]
     [InlineData(SharedWith.MeaningOfTheEntry, NewPartOfSpeech.None)]
     [InlineData(SharedWith.MeaningOfAnotherEntry, NewPartOfSpeech.New)]
     [InlineData(SharedWith.MeaningOfAnotherEntry, NewPartOfSpeech.ThatOfAnotherMeaning)]
+    [InlineData(SharedWith.MeaningOfAnotherEntry, NewPartOfSpeech.ThatOfTheWords)]
     [InlineData(SharedWith.MeaningOfAnotherEntry, NewPartOfSpeech.None)]
     [InlineData(SharedWith.MeaningOfTheEntry | SharedWith.MeaningOfAnotherEntry, NewPartOfSpeech.New)]
     [InlineData(SharedWith.MeaningOfTheEntry | SharedWith.MeaningOfAnotherEntry, NewPartOfSpeech.ThatOfAnotherMeaning)]
+    [InlineData(SharedWith.MeaningOfTheEntry | SharedWith.MeaningOfAnotherEntry, NewPartOfSpeech.ThatOfTheWords)]
     [InlineData(SharedWith.MeaningOfTheEntry | SharedWith.MeaningOfAnotherEntry, NewPartOfSpeech.None)]
     public async Task WordsLoseNoMoreThanInFieldWorks(SharedWith sharedWith, NewPartOfSpeech newPos)
     {
-        var pos = newPos switch { NewPartOfSpeech.New => 3, NewPartOfSpeech.ThatOfAnotherMeaning => 1, _ => (int?)null };
+        var pos = newPos switch { NewPartOfSpeech.New => 3, NewPartOfSpeech.ThatOfAnotherMeaning => 1, NewPartOfSpeech.ThatOfTheWords => 2, _ => (int?)null };
         using var scope = new AssertionScope();
         for (var words = Words.None; words <= Words.All; words++)
         {
