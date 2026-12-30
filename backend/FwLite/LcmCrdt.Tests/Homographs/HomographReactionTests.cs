@@ -29,7 +29,7 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
     private Guid Id(string name) => _ids.TryGetValue(name, out var id) ? id : _ids[name] = Guid.NewGuid();
     private string Form(string form) => form.Length == 0 ? "" : _prefix + form;
 
-    private IChange Create(string name, string form = "x", MorphTypeKind type = MorphTypeKind.Stem, string? citation = null, int? number = null) =>
+    private IChange Create(string name, string form = "x", MorphTypeKind type = MorphTypeKind.Stem, string? citation = null, int number = 0) =>
         new CreateEntryChange(new Entry
         {
             Id = Id(name),
@@ -59,11 +59,16 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
         return ((ISyncable)devices.Server.Fixture.DataModel).AddRangeFromSync([commit]);
     }
 
-    /// <summary>What an older app has in its database: it can't store that there is no number, and keeps what it doesn't know</summary>
+    /// <summary>
+    /// What an older app has in its database. It stores a missing number as 0, and those before December 2026 lose every member they don't know.
+    /// </summary>
     private static IChange StoredByOldApp(IChange change)
     {
+        string[] known = ["$type", nameof(CreateEntryChange.LexemeForm), nameof(CreateEntryChange.CitationForm), nameof(CreateEntryChange.LiteralMeaning),
+            nameof(CreateEntryChange.Note), nameof(CreateEntryChange.MorphType), nameof(CreateEntryChange.HomographNumber), nameof(CreateEntryChange.EntityId)];
         var options = TestJsonOptions.Harmony();
         var json = JsonSerializer.SerializeToNode(change, options)!.AsObject();
+        foreach (var unknown in json.Select(p => p.Key).Except(known).ToArray()) json.Remove(unknown);
         json.TryAdd(nameof(CreateEntryChange.HomographNumber), 0);
         return json.Deserialize<IChange>(options)!;
     }
@@ -85,14 +90,6 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
         await Write(StoredByOldApp(Create("a")));
         await Write(StoredByOldApp(Create("b")));
         await ShouldBe("a1 b2");
-    }
-
-    [Fact]
-    public async Task AWrongNumberFromAnImportStaysInAnOlderApp()
-    {
-        await Write(Create("a", number: 0));
-        await Write(StoredByOldApp(Create("b", number: 0)));
-        await ShouldBe("a0 b0");
     }
 
     [Fact]
@@ -300,14 +297,17 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
     [Fact]
     public async Task ImportedNumbersStay()
     {
-        await Write(Create("a", number: 0), Create("b", number: 0), Create("c", "y", number: 4), Create("d", "z", number: 2), Create("e", "z", number: 2));
+        await Write(Create("a"), Create("b"), Create("c", "y", number: 4), Create("d", "z", number: 2), Create("e", "z", number: 2));
+        await ShouldBe("a1 b2 c4 d2 e2");
+        // What an import adds when a 0 in FieldWorks is wrong, see BulkCreateEntries
+        await Write(Number("a", 0), Number("b", 0));
         await ShouldBe("a0 b0 c4 d2 e2");
     }
 
     [Fact]
     public async Task WrongNumbersAreCorrectedWhenTheGroupChanges()
     {
-        await Write(Create("a", number: 0), Create("b", number: 7), Create("c", number: 7));
+        await Write(Create("a"), Create("b", number: 7), Create("c", number: 7));
         await Write(Create("d"));
         await ShouldBe(_ids["b"] < _ids["c"] ? "a1 b3 c4 d2" : "a1 b4 c3 d2");
     }
@@ -316,7 +316,7 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
     [Fact]
     public async Task WhatOldAppsDidStaysAsItWas()
     {
-        await WriteWithOldApp(Create("a", number: 0), Create("b", number: 2), Number("a", 1), Create("c", number: 3));
+        await WriteWithOldApp(Create("a"), Create("b", number: 2), Number("a", 1), Create("c", number: 3));
         await WriteWithOldApp(Delete("a"));
         await ShouldBe("b2 c3");
         await WriteWithOldApp(Rename("c", "y"));

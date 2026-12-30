@@ -28,6 +28,10 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <!-- Runs inside a checkout of an older build, see README.md there -->
+    <Compile Remove="OldBuild/OldBuild.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
     <Using Include="MiniLcm.Models" />

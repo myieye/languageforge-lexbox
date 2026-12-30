@@ -37,6 +37,17 @@ public class HomographNumberTests : HomographNumberTestsBase
     }
 
     [Fact]
+    public async Task BulkCreateEntries_AfterAnImportThatStoppedHalfWay_KeepsTheNumbersOfFieldWorks()
+    {
+        Entry[] entries = [.. Enumerable.Range(0, 2).Select(_ => new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "resumed" } } })];
+        await Api.BulkCreateEntries(entries[..1].ToAsyncEnumerable());
+
+        await Api.BulkCreateEntries(entries[1..].ToAsyncEnumerable());
+
+        foreach (var entry in entries) (await Api.GetEntry(entry.Id))!.HomographNumber.Should().Be(0);
+    }
+
+    [Fact]
     public async Task UpdateEntry_RespectsExplicitHomographNumber()
     {
         var before = await Api.CreateEntry(new() { LexemeForm = { { "en", "u" } }, HomographNumber = 1 });
