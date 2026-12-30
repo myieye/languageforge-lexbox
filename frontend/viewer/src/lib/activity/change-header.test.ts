@@ -14,6 +14,7 @@ describe('changeKind', () => {
     expect(changeKind('ComplexFormComponent')).toBe('complexFormComponent');
     expect(changeKind('PartOfSpeech')).toBe('object');
     expect(changeKind('WritingSystem')).toBe('object');
+    expect(changeKind('ReviewMark')).toBe('reviewMark');
     expect(changeKind('Unknown')).toBe('unknown');
     expect(changeKind('RemoteResource')).toBe('unknown');
   });

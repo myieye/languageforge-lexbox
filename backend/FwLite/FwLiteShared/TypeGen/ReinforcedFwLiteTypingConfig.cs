@@ -135,6 +135,8 @@ public static class ReinforcedFwLiteTypingConfig
             .WithPublicProperties()
             .WithPublicMethods(b => b.AlwaysReturnPromise().OnlyJsInvokable());
         builder.ExportAsEnum<SortField>().UseString();
+        builder.ExportAsEnum<ExtraSearchFields>();
+        builder.ExportAsClasses([typeof(SearchQuery)], exportBuilder => exportBuilder.WithPublicFields());
         builder.ExportAsInterfaces([
                 typeof(QueryOptions),
                 typeof(FilterQueryOptions),
@@ -149,7 +151,7 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
-            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.NeedsReview))
+            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.NeedsReview) or nameof(FilterQueryOptions.SearchFields))
                 propExportBuilder.ForceNullable();
         }));
     }

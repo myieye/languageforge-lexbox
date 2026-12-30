@@ -212,3 +212,23 @@
     </Router>
   {/snippet}
 </Story>
+
+<Story name="Marked as reviewed"
+  play={async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Marked as reviewed')).toBeVisible();
+    await expect(canvas.getByText('Removed the reviewed mark')).toBeVisible();
+    await expect(canvasElement).not.toHaveTextContent('entryId');
+  }}>
+  {#snippet template()}
+    {@const {affectedEntries} = context(examples[indexOf('Component added, sense-specific')])}
+    <Router>
+      {#each [[], undefined] as seen (seen)}
+        {@const mark = {id: 'mark', entryId: affectedEntries[0].id, seen, commitId: 'commit', reviewedAt: '2026-05-04T12:00:00Z'} as IObjectWithId}
+        <div class="max-w-3xl border rounded p-4">
+          <ActivityItemChangePreview context={{...context(examples[0]), entityType: 'ReviewMark', changeName: 'Reviewed mark', affectedEntries: affectedEntries.slice(0, 1), snapshot: mark, previousSnapshot: undefined}} />
+        </div>
+      {/each}
+    </Router>
+  {/snippet}
+</Story>

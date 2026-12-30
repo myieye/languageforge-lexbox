@@ -4,7 +4,7 @@ import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt
 import {isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 
 /** How the activity preview names a change: each kind gets its own header. */
-export type ChangeKind = 'entry' | 'sense' | 'example' | 'complexFormComponent' | 'object' | 'unknown';
+export type ChangeKind = 'entry' | 'sense' | 'example' | 'complexFormComponent' | 'object' | 'reviewMark' | 'unknown';
 
 export function changeKind(entityType: string): ChangeKind {
   switch (entityType) {
@@ -12,6 +12,7 @@ export function changeKind(entityType: string): ChangeKind {
     case 'Sense': return 'sense';
     case 'ExampleSentence': return 'example';
     case 'ComplexFormComponent': return 'complexFormComponent';
+    case 'ReviewMark': return 'reviewMark';
     default: return isObjectType(entityType) ? 'object' : 'unknown';
   }
 }
@@ -34,7 +35,7 @@ export type ChangeBadge = 'added' | 'deleted' | 'removed' | 'moved';
  * no after means it deleted it. A complex form component is a link, so deleting one removes the link.
  */
 export function changeBadge(kind: ChangeKind, {before, after, reorder}: {before?: object; after?: object; reorder: boolean}): ChangeBadge | undefined {
-  if (kind === 'unknown') return undefined;
+  if (kind === 'unknown' || kind === 'reviewMark') return undefined;
   if (reorder) return 'moved';
   if (!before && after) return 'added';
   if (before && !after) return kind === 'complexFormComponent' ? 'removed' : 'deleted';

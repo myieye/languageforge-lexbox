@@ -18,7 +18,8 @@ in with their own accounts. Teams should not share one login.
 Commenter and Viewer are **FieldWorks Lite only** roles. They're offered only on projects
 that use FieldWorks Lite, and people with them can't Send/Receive from FieldWorks. A
 Commenter can start comments, reply, and change or delete their own comments. Resolving
-or reopening a comment needs an Editor or Manager.
+or reopening a comment needs an Editor or Manager, and so does
+[marking a word as reviewed](/fw-lite/review-words).
 
 ## Add people
 

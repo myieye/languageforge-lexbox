@@ -94,6 +94,7 @@ export interface IMiniLcmJsInvokable
 	markAllCommentsRead() : Promise<void>;
 	getEntryWithReview(id: string) : Promise<IEntryWithReview | undefined>;
 	getEntryReviews(entryIds: string[]) : Promise<IEntryReview[]>;
+	hasReviewMarks() : Promise<boolean>;
 	markReviewed(entries: ICheckedEntry[]) : Promise<number>;
 	removeReviewMark(entryId: string) : Promise<void>;
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;

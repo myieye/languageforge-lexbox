@@ -25,6 +25,12 @@ public class CrdtReviewApi(
         return await reviewQueries.GetReviews(dbContext, entryIds);
     }
 
+    public async Task<bool> HasReviewMarks()
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        return await dbContext.ReviewMarks.AnyAsync(m => m.Seen != null);
+    }
+
     public async Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
     {
         //a mark without the list would ask for another check at once
