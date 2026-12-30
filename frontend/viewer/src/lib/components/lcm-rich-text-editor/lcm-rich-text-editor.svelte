@@ -86,6 +86,7 @@
         ...(ariaLabelledby ? {'aria-labelledby': ariaLabelledby} : {}),
         ...(ariaLabel ? {'aria-label': ariaLabel} : {}),
         role: 'textbox',
+        dir: 'auto', // as in stomp-safe-input
         ...(autocapitalize ? {autocapitalize} : {}),
         spellcheck: 'false',
         ...(enterkeyhint ? {enterkeyhint} : {}),

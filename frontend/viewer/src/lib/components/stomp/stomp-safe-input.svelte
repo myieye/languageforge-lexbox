@@ -28,7 +28,9 @@
   });
 </script>
 
+<!-- Else the full stop of an Arabic or Hebrew text stands at its beginning -->
 <Input
+  dir="auto"
   bind:value={guard.value}
   {...mergeProps(
     {
