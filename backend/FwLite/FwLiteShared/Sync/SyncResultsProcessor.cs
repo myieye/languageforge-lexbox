@@ -122,7 +122,6 @@ public class SyncResultsProcessor(
         return (commentIds, threadIds);
     }
 
-    // A snapshot only names the new parent, so a moved sense or example's old entry is read from before the move.
     /// <summary>
     /// What this device changed later than everything that arrived for it. Those commits have no snapshot of it, but it did change.
     /// </summary>
@@ -136,6 +135,7 @@ public class SyncResultsProcessor(
         }
     }
 
+    // A snapshot only names the new parent, so a moved sense or example's old entry is read from before the move.
     private async IAsyncEnumerable<Guid?> MovedFromEntryIds(Commit commit)
     {
         foreach (var change in commit.ChangeEntities.Select(c => c.Change))
