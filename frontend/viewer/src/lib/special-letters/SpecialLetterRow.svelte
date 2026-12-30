@@ -129,8 +129,7 @@
   function onInput(event: Event) {
     if (inserting || !(event instanceof InputEvent)) return;
     if (event.inputType !== 'insertText' && event.inputType !== 'insertCompositionText') return;
-    const typedIn = wsOf(event.target);
-    if (typedIn !== undefined) service.onTyped(typedIn, textBefore, textOf(event.target));
+    if (wsOf(event.target) !== undefined) service.onTyped(textBefore, textOf(event.target));
   }
 
   function insert(letter: string) {

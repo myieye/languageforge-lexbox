@@ -40,8 +40,10 @@ export function pickSpecialLetters(used: Iterable<ILetterUse>): string[] {
     if (letter === base) {
       if (SUPPORTED_LETTER.test(letter) || SHARED_LETTER.test(letter)) found.push([letter, wordCount]);
     } else if (LATIN_OR_CYRILLIC.test(base)) {
-      const mark = letter.slice(base.length);
+      const mark = [...letter].at(-1)!;
       marks.set(mark, [...(marks.get(mark) ?? []), [letter, wordCount]]);
+    } else if (SUPPORTED_LETTER.test(base) && [...letter.normalize('NFC')].length === 1) {
+      found.push([letter, wordCount]); // an Arabic letter such as ۂ
     }
   }
   for (const [mark, letters] of marks) {

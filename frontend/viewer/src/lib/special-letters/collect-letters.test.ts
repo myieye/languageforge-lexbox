@@ -27,6 +27,10 @@ describe('collectLetters', () => {
     expect(collectLetters(['e\u0329bi', 'ile\u0329', 'n\u0304a', 'n\u0304u'])).toEqual(['e\u0329', 'n\u0304']);
   });
 
+  it('makes it possible to type a letter with two marks', () => {
+    expect(collectLetters(['cấp', 'bấc', 'bân', 'cân', 'bán', 'cán'])).toEqual(['á', 'â', 'ấ']);
+  });
+
   it('leaves out a letter that one word has with two different marks', () => {
     expect(collectLetters(['kɔ́dɔ̀', 'ba'])).toEqual([]);
   });
@@ -48,6 +52,7 @@ describe('collectLetters', () => {
   it('knows what Russian and Arabic keyboards have', () => {
     expect(collectLetters(['мой', 'твой', 'ёлка', 'ёж', 'өй', 'өнүм', 'үч'])).toEqual(['ө', 'ү']);
     expect(collectLetters(['أب', 'أخ', 'كتاب', 'كلب', 'ڭا', 'ڭو', '۱۲', '۱۲'])).toEqual(['ڭ']);
+    expect(collectLetters(['بۂ', 'تۂ', 'أب', 'أخ'])).toEqual(['ہ', 'ۂ']);
   });
 
   it('offers nothing for scripts that need a keyboard of their own', () => {

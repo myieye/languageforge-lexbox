@@ -47,7 +47,9 @@ public class LetterCounter
         {
             if (IsMark(rune))
             {
-                if (letter is not null) _inWord.Add(letter + rune);
+                if (letter is null) continue;
+                letter += rune;
+                _inWord.Add(letter);
                 continue;
             }
             letter = IsLetter(rune) ? rune.ToString() : null;

@@ -273,74 +273,77 @@
       {/if}
     </div>
 
-    <Dialog.Footer class="sticky bottom-0 -mx-6 gap-0 flex-col! flex-nowrap! items-stretch! bg-background border-t overflow-x-hidden h-fit">
-      <SpecialLetterRow class="border-t-0 border-b px-2" />
-      {#if !onlyEntries && selectedEntry}
-        {@const disabledEntry = disableEntry?.(selectedEntry)}
-        <div class="pointer-events-auto px-6 pt-2 max-w-full max-h-[min(calc(100cqh-13rem),20rem)] overflow-y-auto overscroll-contain">
-          <Collapsible.Root bind:open={isEntryOrSenseOpen}>
-            <Collapsible.Trigger class={cn(buttonVariants({variant: 'ghost', size: 'sm'}), 'w-full justify-between text-muted-foreground')}>
-              <span class="flex items-center gap-1.5 min-w-0">
-                <span class="shrink-0">{pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}</span>
-                <span class="text-foreground min-w-0">
-                  {#if collapsedSelectionPreview}<LinkLabel parts={collapsedSelectionPreview} />{/if}
+    <div class="sticky bottom-0 -mx-6 min-w-0">
+      <!-- Not in the footer, which would cut it off where it moves above a phone keyboard -->
+      <SpecialLetterRow class="px-6 max-md:px-6" />
+      <Dialog.Footer class="gap-0 flex-col! items-stretch! bg-background border-t overflow-x-hidden h-fit">
+        {#if !onlyEntries && selectedEntry}
+          {@const disabledEntry = disableEntry?.(selectedEntry)}
+          <div class="pointer-events-auto px-6 pt-2 max-w-full max-h-[min(calc(100cqh-13rem),20rem)] overflow-y-auto overscroll-contain">
+            <Collapsible.Root bind:open={isEntryOrSenseOpen}>
+              <Collapsible.Trigger class={cn(buttonVariants({variant: 'ghost', size: 'sm'}), 'w-full justify-between text-muted-foreground')}>
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="shrink-0">{pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}</span>
+                  <span class="text-foreground min-w-0">
+                    {#if collapsedSelectionPreview}<LinkLabel parts={collapsedSelectionPreview} />{/if}
+                  </span>
                 </span>
-              </span>
-              <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
-            </Collapsible.Trigger>
-            <Collapsible.Content class="space-y-2 py-2.5">
-              <ListItem
-                class="flex-row justify-between"
-                disabled={!!disableEntry?.(selectedEntry)}
-                selected={!selectedSense}
-                onclick={() => select(selectedEntry, undefined)}>
-                <p class="font-medium">{pt($t`Entry Only`, $t`Word only`, viewService.currentView)}</p>
-                {#if disabledEntry}
-                  <Badge variant="outline" class="border-destructive text-destructive">
-                    {disabledEntry.reason}
-                  </Badge>
-                {/if}
-              </ListItem>
-              {@const numbers = senseNumbers(selectedEntry.senses)}
-              {#each selectedEntry.senses as sense, i (sense.id)}
-                {@const disabledSense = disableSense?.(sense, selectedEntry)}
-                <SenseRow
-                  {sense}
-                  number={selectedEntry.senses.length > 1 ? numbers[i] : undefined}
-                  selected={selectedSense?.id === sense.id}
-                  disabled={!!disabledSense}
-                  onclick={() => select(selectedEntry, sense)}>
-                  {#snippet badge()}
-                    {#if disabledSense}
-                      <Badge variant="outline" class="border-destructive text-destructive">
-                        {disabledSense}
-                      </Badge>
-                    {/if}
-                  {/snippet}
-                </SenseRow>
-              {/each}
-            </Collapsible.Content>
-          </Collapsible.Root>
-<!--          disabled for now because this didn't prompt the user to define the sense, it just created it with no data-->
-<!--          <button
-            class="w-full flex-1 flex items-center text-left max-w-full overflow-hidden hover:bg-accent p-2 pl-4 rounded"
-            onclick={() => onClickAddSense(selectedEntry)}>
-            <Icon icon="i-mdi-plus"/>
-            <p class="font-medium text-xl">Add sense...</p>
-          </button>-->
-        </div>
-      {/if}
-      {#if refusal}
-        <p role="alert" class="px-4 pt-4 text-sm text-destructive wrap-break-word">{refusal}</p>
-      {/if}
-      <SubmitOrCancel
-        canSubmit={!checking && !refusal && !!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
-        onCancel={() => open = false}
-        onSubmit={onPick}
-        submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}
-        class="px-6 py-4"
-      />
+                <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
+              </Collapsible.Trigger>
+              <Collapsible.Content class="space-y-2 py-2.5">
+                <ListItem
+                  class="flex-row justify-between"
+                  disabled={!!disableEntry?.(selectedEntry)}
+                  selected={!selectedSense}
+                  onclick={() => select(selectedEntry, undefined)}>
+                  <p class="font-medium">{pt($t`Entry Only`, $t`Word only`, viewService.currentView)}</p>
+                  {#if disabledEntry}
+                    <Badge variant="outline" class="border-destructive text-destructive">
+                      {disabledEntry.reason}
+                    </Badge>
+                  {/if}
+                </ListItem>
+                {@const numbers = senseNumbers(selectedEntry.senses)}
+                {#each selectedEntry.senses as sense, i (sense.id)}
+                  {@const disabledSense = disableSense?.(sense, selectedEntry)}
+                  <SenseRow
+                    {sense}
+                    number={selectedEntry.senses.length > 1 ? numbers[i] : undefined}
+                    selected={selectedSense?.id === sense.id}
+                    disabled={!!disabledSense}
+                    onclick={() => select(selectedEntry, sense)}>
+                    {#snippet badge()}
+                      {#if disabledSense}
+                        <Badge variant="outline" class="border-destructive text-destructive">
+                          {disabledSense}
+                        </Badge>
+                      {/if}
+                    {/snippet}
+                  </SenseRow>
+                {/each}
+              </Collapsible.Content>
+            </Collapsible.Root>
+  <!--          disabled for now because this didn't prompt the user to define the sense, it just created it with no data-->
+  <!--          <button
+              class="w-full flex-1 flex items-center text-left max-w-full overflow-hidden hover:bg-accent p-2 pl-4 rounded"
+              onclick={() => onClickAddSense(selectedEntry)}>
+              <Icon icon="i-mdi-plus"/>
+              <p class="font-medium text-xl">Add sense...</p>
+            </button>-->
+          </div>
+        {/if}
+        {#if refusal}
+          <p role="alert" class="px-4 pt-4 text-sm text-destructive wrap-break-word">{refusal}</p>
+        {/if}
+        <SubmitOrCancel
+          canSubmit={!checking && !refusal && !!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
+          onCancel={() => open = false}
+          onSubmit={onPick}
+          submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}
+          class="px-6 py-4"
+        />
 
-    </Dialog.Footer>
+      </Dialog.Footer>
+    </div>
   </Dialog.Content>
 </Dialog.Root>

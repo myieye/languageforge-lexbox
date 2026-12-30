@@ -17,7 +17,7 @@ public class LetterCounterTests
         // open o with an acute, a grave, and with a tilde and an acute
         Count("Ɔ\u0301ɔ\u0300", "ɔ\u0303\u0301").Should().BeEquivalentTo(new Dictionary<string, int>
         {
-            ["ɔ"] = 2, ["ɔ\u0301"] = 2, ["ɔ\u0300"] = 1, ["ɔ\u0303"] = 1,
+            ["ɔ"] = 2, ["ɔ\u0301"] = 1, ["ɔ\u0300"] = 1, ["ɔ\u0303"] = 1, ["ɔ\u0303\u0301"] = 1,
         });
     }
 
