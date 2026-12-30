@@ -34,11 +34,17 @@
     notes?: Partial<Record<string, WsInputNote>>;
     /** Shows at the first text that it could be recorded when the project has no audio */
     offerAudio?: boolean;
+    /** The texts can be written although the view makes the field read-only. A recording stays as it is. */
+    fillable?: boolean;
   } = $props();
 
-  const {writingSystems, onchange, autofocus, notes, offerAudio = false} = $derived(constProps);
-  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const {writingSystems, onchange, autofocus, notes, offerAudio = false, fillable = false} = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(
+    () => constProps.readonly,
+    () => fillable,
+  );
   const readonly = $derived(fieldReadonly.current);
+  const audioReadonly = $derived(readonly || !!fieldBodyProps?.readonlyInView);
   let visibleWritingSystems = $derived(supportsAudio ? writingSystems : writingSystems.filter((ws) => !ws.isAudio));
 
   const rows = $derived(joinAudio(visibleWritingSystems));
@@ -46,7 +52,7 @@
   const addAudio = useFieldAudio({
     field: fieldBodyProps,
     get readonly() {
-      return readonly;
+      return audioReadonly;
     },
     onSubmit: (wsId, audioId) => {
       value[wsId] = audioId;
@@ -63,7 +69,7 @@
     {@const audio = row.audio}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
-    {@const offersAudio = offerAudio && !readonly && i === 0}
+    {@const offersAudio = offerAudio && !audioReadonly && i === 0}
     {@const note = notes?.[ws.wsId]}
     {@const noteId = `${inputId}-note`}
     <div
@@ -96,7 +102,7 @@
             onrecord={(getFocusTarget) => addAudio(audio, getFocusTarget)}
             wsLabel={audioLabel(audio)}
             shared={audio.writtenAs.length > 1}
-            {readonly}
+            readonly={audioReadonly}
             compact
           />
         {:else if offersAudio}
@@ -108,7 +114,7 @@
           onchange={() => onchange?.(audio.ws.wsId, value[audio.ws.wsId], value)}
           onrecord={(getFocusTarget) => addAudio(audio, getFocusTarget)}
           wsLabel={audioLabel(audio)}
-          {readonly}
+          readonly={audioReadonly}
         />
       {/if}
       {#if note}
