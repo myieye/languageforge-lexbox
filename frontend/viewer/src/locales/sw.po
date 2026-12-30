@@ -4687,7 +4687,7 @@ msgid "Logs and settings"
 msgstr ""
 
 #: src/lib/open-project/OpenProjectDialog.svelte
-msgid "Looking for the project…"
+msgid "Looking for the project..."
 msgstr ""
 
 #. Merge page (two dictionary words become one). Suggests to combine two meanings. {0} = the other meaning, e.g. "Meaning 3: home"
