@@ -95,7 +95,9 @@ export interface IMiniLcmJsInvokable
 	markAllCommentsRead() : Promise<void>;
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
+	updateEntryIfUnchanged(before: IEntry, after: IEntry) : Promise<IEntry | undefined>;
 	deleteEntry(id: string) : Promise<void>;
+	deleteEntryIfUnchanged(seen: IEntry) : Promise<boolean>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;
 	deleteComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<void>;
 	addComplexFormType(entryId: string, complexFormTypeId: string) : Promise<void>;
