@@ -223,7 +223,7 @@
             <PublicationSelect bind:value={filters.publication} />
           </div>
           <div class="flex flex-col">
-            <Label class="p-2">{$t`Incomplete entries`}</Label>
+            <Label class="p-2">{pt($t`Incomplete entries`, $t`Incomplete words`, viewService.currentView)}</Label>
             <MissingSelect bind:value={filters.missing} />
           </div>
           {#if features.comments}

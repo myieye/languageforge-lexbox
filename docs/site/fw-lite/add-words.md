@@ -3,8 +3,12 @@ title: Add many words
 sidebar_position: 2
 ---
 
+import Screenshot from '@site/src/components/Screenshot';
+
 **Add words** in the side menu is the quickest way to collect words. You can say them, take photos
 or type them. It works without reading, and without internet.
+
+<Screenshot name="add-words" width={320} alt="Add words on a phone: topics and the word list at the top, the last word with the bin and the green check mark, and the keyboard, microphone and camera at the bottom" />
 
 ## Say a word
 
@@ -45,14 +49,13 @@ If you have a list of meanings, such as *water, father, moon*, FieldWorks Lite c
 You say or type your word for each.
 
 1. Press the list button at the top right.
-2. Paste the list, one meaning per line, or press **Choose a file**. Text and CSV files work. An Excel list
-   does too if you copy its cells and paste them.
+2. Paste the list, one meaning per line, or press **Choose a file**. Text and CSV files work,
+   and you can paste what is in them too. For an Excel list, copy its cells and paste them.
    If letters look wrong in the box, open the file in the program it comes from, copy the meanings and paste them.
 3. If the list has several columns, choose the **Column** to show. Check the **Language of the list**.
-4. Press **Start**.
+4. Press the **Start** button at the bottom. It says how many meanings the list has, for example **Start with 300 meanings**.
 
-Before you use somebody's list, check that you may. This page brings no list of its own. If you see
-**Plugins** in the side menu, the **Wordlist** example there has the two Swadesh lists, but with it you can only type.
+Before you use somebody's list, check that you may. FieldWorks Lite brings no list of its own.
 
 **For each meaning:** press the microphone and say the word, or type it and press Enter. Then press the arrow for
 the next one. If there is a second word for the same meaning, add it before you press the arrow.
@@ -74,8 +77,8 @@ to the project first. Don't choose another one, or the meanings end up in the wr
 **Working as a team:** the list and your place in it stay on your device. Others don't see them and need the list too.
 If you open the list in two windows, both go through it from there on their own.
 Words that others added for a meaning count for you once they are synced. If two people are offline with the same
-list, both add a word for the same meaning, so give each person a part of the list. **Possible duplicates** in the side
-menu helps to find what was added twice.
+list, both add a word for the same meaning, so give each person a part of the list. To find what was added twice,
+[sort the word list by gloss](/fw-lite/getting-started#work-through-the-list).
 
 ## Choose a topic
 

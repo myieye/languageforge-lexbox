@@ -38,15 +38,13 @@ it has changed since.
 
 ## When a word changes after it was reviewed
 
-The word says **Changed since**, with who reviewed it and when. Press **What changed** to see
-the changes and who made them. When it's fine, press **Mark reviewed** again.
+The word says who reviewed it and when, for example **Changed since Alma reviewed it, May 4,
+2026**. Press **What changed** to see the changes and who made them. When it's fine, press **Mark reviewed** again.
 
 <Screenshot name="word-changed-since" alt="A word that has changed since it was reviewed, with the list of changes open and the Mark reviewed button" />
 
 - Any change to the word counts, also in its meanings and examples, and also if somebody
   changed it back. Comments don't count.
-- Merging two words, and undoing that, counts for both. It also counts for their variants and complex
-  forms, because these then link to another word.
 - A change that was made in FieldWorks Classic counts too, once someone presses **Sync**.
 - If a word changes while you have it open, FieldWorks Lite tells you. Look at it again before you
   mark it. A change that you haven't seen yet never counts as reviewed, even if it
@@ -62,4 +60,4 @@ can't mark words in a FieldWorks project that you open directly on your computer
 ### What if two people review the same word?
 
 The word shows the last mark. If one of them hadn't received a change yet that the other one had
-seen, the word can say **Changed since**, and someone should look once more.
+seen, the word can say that it changed since, and someone should look once more.

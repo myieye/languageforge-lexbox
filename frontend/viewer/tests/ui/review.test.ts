@@ -508,3 +508,13 @@ test('fits on a phone and goes on there too', async () => {
   await expect(signs()).toHaveCount(0);
   await expect(pill()).toHaveText('1 to review');
 });
+
+test('the view options stay beside the order of the list when words are to be reviewed', async () => {
+  await openReviewedProject();
+  await expect(pill()).toBeVisible();
+  const options = (await page.getByRole('button', {name: 'View options'}).first().boundingBox())!;
+  const row = (await page.getByRole('button', {name: /Best match|Headword|Word/}).first().boundingBox())!;
+  const list = (await projectPage.entriesList.searchInput.boundingBox())!;
+  expect(options.y).toBeLessThan(row.y + row.height);
+  expect(options.x + options.width).toBeGreaterThan(list.x + list.width - 10);
+});

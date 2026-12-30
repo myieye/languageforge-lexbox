@@ -18,8 +18,8 @@
     {#if selected.length === 0}
       <span class="text-muted-foreground">{$t`Writing system`}</span>
     {:else if selected.length === writingSystems.length}
-      <span class="text-muted-foreground">
-        {$t`Any Ws`}
+      <span class="text-muted-foreground truncate">
+        {$t`Any writing system`}
       </span>
     {:else}
       {writingSystems.filter(w => selected.includes(w.wsId)).map(w => w.abbreviation).join(', ')}

@@ -877,7 +877,6 @@ msgstr "Add many words quickly: say them, take photos or type"
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add meaning"
@@ -932,7 +931,6 @@ msgstr "Add semantic domain"
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add sense"
@@ -1005,6 +1003,11 @@ msgstr "Add your first entry to start building your dictionary."
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Add your first entry."
 msgstr "Add your first entry."
+
+#. Dashboard of a dictionary without any words. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Add your first word to start building your dictionary."
+msgstr "Add your first word to start building your dictionary."
 
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Add your first word."
@@ -1318,12 +1321,10 @@ msgstr "Any publication"
 msgid "Any semantic domain"
 msgstr "Any semantic domain"
 
-#. Filter dropdown option
-#. Clears writing system filter; "Ws" = writing system abbreviation
-#. Writing system = script/language variant
+#. Filters of the word list: the text can be in any of the writing systems. Has little room
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Any Ws"
-msgstr "Any Ws"
+msgid "Any writing system"
+msgstr "Any writing system"
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Apply change"
@@ -1371,6 +1372,7 @@ msgstr "audio"
 #. Also in the Tasks list: group heading and screen-reader label (on a microphone icon) for tasks on recorded audio languages. Opposite of "Written".
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
+#: src/project/dashboard/DashboardView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
 #: src/project/tasks/WritingSystemName.svelte
@@ -1562,7 +1564,9 @@ msgstr "Can only be changed in FieldWorks Classic"
 msgid "Can use the internet"
 msgstr "Can use the internet"
 
+#. Merge with another word: heading above similar words that can't be merged with this one, each with its reason
 #. Merge page (two dictionary words become one). Beside the disabled button; the reason is at the top of the page
+#: src/lib/merge/MergePicker.svelte
 #: src/lib/merge/MergeView.svelte
 msgid "Can't be merged"
 msgstr "Can't be merged"
@@ -1828,7 +1832,6 @@ msgstr "Circumflex"
 #. Field label: form for citing in dictionary
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Citation form"
 msgstr "Citation form"
 
@@ -3163,10 +3166,6 @@ msgid "Entries that nobody has reviewed, or that changed since."
 msgstr "Entries that nobody has reviewed, or that changed since."
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
-msgstr "Entries with a part of speech"
-
-#: src/project/dashboard/DashboardView.svelte
 msgid "Entries with examples"
 msgstr "Entries with examples"
 
@@ -3934,6 +3933,7 @@ msgstr "Got it"
 #: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Grammatical info."
 msgstr "Grammatical info."
 
@@ -4158,6 +4158,11 @@ msgstr "Include subdomains"
 #: src/project/browse/SearchFilter.svelte
 msgid "Incomplete entries"
 msgstr "Incomplete entries"
+
+#. Filters of the word list: heading above the choice of what a word lacks. Lite view; the Classic view says 'Incomplete entries'
+#: src/project/browse/SearchFilter.svelte
+msgid "Incomplete words"
+msgstr "Incomplete words"
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -4399,7 +4404,6 @@ msgstr "Letters"
 #. Field label: the main headword/base form
 #: src/lib/views/entity-config.ts
 #: src/project/browse/StartViewCard.svelte
-#: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Lexeme form"
 
@@ -4792,6 +4796,7 @@ msgstr "meanings"
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/merge/MergeResult.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Meanings"
 msgstr "Meanings"
 
@@ -5154,18 +5159,12 @@ msgstr "New dictionary"
 #. Button that opens the form for a new entry, and the title of that dialog
 #: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "New entry"
 msgstr "New entry"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "New Word"
-#. Dialog title for creating new entry
-#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
-msgid "New Entry"
-msgstr "New Entry"
 
 #. Heading over the headlines that the user has not seen yet, in the "What's new" list.
 #: src/lib/whats-new/WhatsNewDialog.svelte
@@ -5186,18 +5185,12 @@ msgstr "New version"
 #. Button that opens the form for a new word, and the title of that dialog
 #: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "New word"
 msgstr "New word"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "New Entry"
-#. Dialog title for creating new word
-#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
-msgid "New Word"
-msgstr "New Word"
 
 #. Sort option in activity view — most recent commit first.
 #: src/lib/activity/ActivityFilter.svelte
@@ -5406,7 +5399,6 @@ msgstr "No new data"
 msgid "No one has joined yet."
 msgstr "No one has joined yet."
 
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "No open conversations"
@@ -7788,7 +7780,6 @@ msgstr "Start"
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "Start a conversation"
 
@@ -8677,6 +8668,13 @@ msgstr "Topics the sense belongs to"
 msgid "Total entries"
 msgstr "Total entries"
 
+#. Dashboard, below the number of words in the dictionary. Lite view; the Classic view says 'Total entries'
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+msgid "Total words"
+msgstr "Total words"
+
 #. Task instruction. The sentence to translate is highlighted in the entry shown above it.
 #: src/project/tasks/tasks-service.ts
 msgid "Translate the Example sentence"
@@ -9478,6 +9476,11 @@ msgstr "Words"
 msgid "Words and phrases"
 msgstr "Words and phrases"
 
+#. Filters of the word list: nothing chosen yet; the choices are for example 'Pictures' or 'Meanings'. Lite view; the Classic view says 'Entries missing...'
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Words missing..."
+msgstr "Words missing..."
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Entries with the same headword are often different words."
 #. List of possible duplicates: warning below the heading of words that have the same spelling, but no gloss in common
@@ -9489,6 +9492,26 @@ msgstr "Words that are spelled the same are often different words."
 #: src/project/browse/SearchFilter.svelte
 msgid "Words that nobody has reviewed, or that changed since."
 msgstr "Words that nobody has reviewed, or that changed since."
+
+#. Title of a card on the dashboard: how many words have a part of speech. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with a part of speech"
+msgstr "Words with a part of speech"
+
+#. Title of a card on the dashboard: how many words have at least one example sentence. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with examples"
+msgstr "Words with examples"
+
+#. Title of a card on the dashboard: how many words have at least one meaning. Lite view; the Classic view says 'Entries with senses'
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with meanings"
+msgstr "Words with meanings"
+
+#. Title of a card on the dashboard: how many words have at least one semantic domain. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with semantic domains"
+msgstr "Words with semantic domains"
 
 #: src/project/add-words/AddWordsView.svelte
 msgid "Words you added"
