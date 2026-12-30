@@ -246,7 +246,7 @@
           <EntryRow skeleton/>
           <EntryRow skeleton/>
         {:else}
-          <div class="p-4 text-center opacity-75 flex justify-center items-center gap-2">
+          <div class="p-4 text-center opacity-75 flex flex-wrap justify-center items-center gap-2">
             {#if search}
               {pt($t`No entries found`, $t`No words found`, viewService.currentView)}
               <Icon icon="i-mdi-magnify-remove-outline"/>

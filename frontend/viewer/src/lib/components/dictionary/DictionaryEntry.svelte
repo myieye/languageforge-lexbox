@@ -23,6 +23,7 @@
     highlightSenseId = undefined,
     highlightExampleId = undefined,
     hideExamples = false,
+    showSemanticDomains = false,
     inline = false,
     respectView = true,
     ...restProps
@@ -35,6 +36,8 @@
     highlightSenseId?: string;
     highlightExampleId?: string;
     hideExamples?: boolean;
+    /** For where the preview is the word itself. In lists and pickers they would be clutter. */
+    showSemanticDomains?: boolean;
     /** Render senses as one flowing line (no line break per sense) — for compact previews */
     inline?: boolean;
     /** false shows every field and writing system, not just the current view's */
@@ -61,7 +64,8 @@
     return !inView || showsField(viewService.currentView, fieldId);
   }
   const showSenses = $derived(
-    (['partOfSpeechId', 'gloss', 'definition', 'sentence', 'translations'] as const).some((field) => shows(field)),
+    (['partOfSpeechId', 'gloss', 'definition', 'sentence', 'translations'] as const).some((field) => shows(field)) ||
+      (showSemanticDomains && shows('semanticDomains')),
   );
 
   const numbered = $derived(entry.senses.length > 1);
@@ -74,8 +78,18 @@
       : [],
   );
 
-  function isBlank({partOfSpeech, glossesAndDefs, exampleSentences}: ReturnType<typeof getRenderedContent>): boolean {
-    return !partOfSpeech && !glossesAndDefs.length && !exampleSentences.some(({sentences}) => sentences.length);
+  function isBlank({
+    partOfSpeech,
+    glossesAndDefs,
+    exampleSentences,
+    semanticDomains,
+  }: ReturnType<typeof getRenderedContent>): boolean {
+    return (
+      !partOfSpeech &&
+      !glossesAndDefs.length &&
+      !exampleSentences.some(({sentences}) => sentences.length) &&
+      !semanticDomains.length
+    );
   }
 
   /**
@@ -120,6 +134,13 @@
           })),
         ].filter(({text}) => !!text),
       })),
+      semanticDomains:
+        showSemanticDomains && shows('semanticDomains', inView)
+          ? sense.semanticDomains.map(({id, code, name}) => ({
+              id,
+              label: [code, wsService.pickBestAlternative(name, 'analysis')].filter(Boolean).join(' - '),
+            }))
+          : [],
     };
   }
 
@@ -206,6 +227,14 @@
             {/each}
           </span>
         {/each}
+      {/if}
+      {#if sense.semanticDomains.length}
+        <!-- As in FieldWorks: (sem. domains: 1.6.1.2 - Bird, 5.2 - Food.) -->
+        <span class="text-muted-foreground" data-no-search-highlight data-testid="preview-semantic-domains"
+          >({$t`sem. domains:`}
+          {#each sense.semanticDomains as domain, j (domain.id)}{j > 0 ? ', ' : ''}<bdi>{domain.label}</bdi
+            >{/each}.)</span
+        >
       {/if}
     </span>
   {/each}

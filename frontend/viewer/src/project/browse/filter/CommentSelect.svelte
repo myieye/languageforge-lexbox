@@ -25,7 +25,7 @@
     {#if selected}
       {$t(selected.label)}
     {:else}
-      <span class="text-muted-foreground">{$t`With or without comments`}</span>
+      <span class="truncate text-muted-foreground">{$t`With or without comments`}</span>
     {/if}
   </Select.Trigger>
   <Select.Content>
