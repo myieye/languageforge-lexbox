@@ -258,6 +258,7 @@
                     bind:value={filters.fieldText}
                     placeholder={$t`Filter for...`}
                     autocorrect="off"
+                    dir="auto"
                     class="flex-1"
                   />
                 {/if}

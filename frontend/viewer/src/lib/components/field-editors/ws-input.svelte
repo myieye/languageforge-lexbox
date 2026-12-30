@@ -5,6 +5,7 @@
   import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   const fieldBodyProps = tryUseFieldBody();
   const labelledBy = fieldBodyProps?.labelId;
@@ -31,6 +32,7 @@
   {...lettersAttribute(ws, readonly)}
   bind:value
   lang={ws.wsId}
+  dir={directionFor(ws)}
   data-ws={ws.wsId}
   title={`${ws.name} (${ws.wsId})`}
   placeholder={ws.abbreviation}

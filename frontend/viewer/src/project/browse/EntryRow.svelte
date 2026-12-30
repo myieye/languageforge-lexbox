@@ -165,7 +165,7 @@
         {@const headword = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, sortWs)}
         <div class="flex justify-between items-end gap-2">
           <div class="min-w-0 text-base wrap-break-word">
-            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
+            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></bdi>{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
           </div>
           {#if partOfSpeech}
             <Badge data-no-search-highlight>
@@ -185,7 +185,7 @@
             {#if fallbackWs}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
             {/if}
-            {#if best?.value}<span lang={best.ws.wsId} data-ws={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
+            {#if best?.value}<span lang={best.ws.wsId} dir="auto" data-ws={best.ws.wsId}>{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
           </span>
           <span class="flex shrink-0 items-center gap-1">
             <VariantBadge {entry} />
@@ -199,7 +199,7 @@
               <!-- Usually has no meaning of its own, or an empty one, so the row would look like an empty entry -->
               <div class="min-w-0 text-sm text-muted-foreground wrap-break-word" data-no-search-highlight>{$t`Variant of ${mainHeadwords(entry)}`}</div>
             {:else}
-              <div class="min-w-0 text-sm text-muted-foreground line-clamp-3 wrap-break-word" data-clamped lang={sensePreview?.ws.wsId} data-ws={sensePreview?.ws.wsId}>
+              <div class="min-w-0 text-start text-sm text-muted-foreground line-clamp-3 wrap-break-word" data-clamped lang={sensePreview?.ws.wsId} dir="auto" data-ws={sensePreview?.ws.wsId}>
                 {sensePreview?.value}
               </div>
             {/if}

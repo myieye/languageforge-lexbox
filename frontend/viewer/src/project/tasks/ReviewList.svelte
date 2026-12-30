@@ -29,7 +29,7 @@
   {#each subjects as subject (subject)}
     <ListItem class="my-2" onclick={() => editSubject(subject)} icon="i-mdi-book-open-page-variant">
       {@const headword = writingSystemService.viewBestHeadwordIn(subject.entry, viewService.currentView)}
-      <p data-ws={headword?.ws.wsId}>{headword?.value}<HomographNumber homographNumber={subject.entry.homographNumber} /></p>
+      <p dir="auto" data-ws={headword?.ws.wsId}>{headword?.value}<HomographNumber homographNumber={subject.entry.homographNumber} /></p>
       <p>{subject.subject}</p>
     </ListItem>
   {/each}

@@ -167,17 +167,18 @@
         {@render senseNumber(sense)}
       {/if}
       {#if sense.partOfSpeech}
-        <i data-no-search-highlight>{sense.partOfSpeech}</i>
+        <i data-no-search-highlight dir="auto">{sense.partOfSpeech}</i>
       {/if}
       <span>
         {#each sense.glossesAndDefs as glossAndDef (glossAndDef.wsId)}
           <sub class="-mr-0.5" data-no-search-highlight>{glossAndDef.wsAbbr}</sub>
           {#if glossAndDef.gloss}
-            <span class={glossAndDef.color} lang={glossAndDef.wsId} data-ws={glossAndDef.wsId}>{glossAndDef.gloss}</span
+            <span class={glossAndDef.color} lang={glossAndDef.wsId} dir="auto" data-ws={glossAndDef.wsId}
+              >{glossAndDef.gloss}</span
             >{#if glossAndDef.definition};{/if}
           {/if}
           {#if glossAndDef.definition}
-            <span class={glossAndDef.color} lang={glossAndDef.wsId} data-ws={glossAndDef.wsId}
+            <span class={glossAndDef.color} lang={glossAndDef.wsId} dir="auto" data-ws={glossAndDef.wsId}
               >{glossAndDef.definition}</span
             >
           {/if}
@@ -192,7 +193,7 @@
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
               {#if j > 0};{/if}
-              {#if first}[{/if}<span class={sentence.color} lang={sentence.wsId} data-ws={sentence.wsId}
+              {#if first}[{/if}<span class={sentence.color} lang={sentence.wsId} dir="auto" data-ws={sentence.wsId}
                 >{sentence.text}</span
               >{#if last}]{/if}
             {/each}

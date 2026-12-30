@@ -152,6 +152,13 @@ shape for a letter, FieldWorks Lite uses its own font or one from the device ins
 phones and tablets don't have special fonts, so text there can look different than on your
 computer.
 
+## My language is written from right to left. Does that work?
+
+Yes. FieldWorks Lite writes Arabic, Hebrew and other right-to-left scripts from right to
+left. It takes the direction from the code of the writing system, not from the
+right-to-left setting in FieldWorks Classic. If the code doesn't name a script, the first
+letter you type decides. The menus and buttons stay as they are.
+
 ## How do I remove a project from my device?
 
 In the project list, right-click the project (on a phone or tablet, press and hold it) and
