@@ -277,13 +277,12 @@ class History {
 
   /** One that is possible at this moment */
   async step() {
-    while (!await this.#try());
+    const names = Object.entries(this.#steps).flatMap(([name, [weight]]) => Array<string>(weight).fill(name));
+    while (!await this.try(this.#pick(names)));
   }
 
-  async #try(): Promise<boolean> {
-    const names = Object.entries(this.#steps).flatMap(([name, [weight]]) => Array<string>(weight).fill(name));
+  async try(name: string): Promise<boolean> {
     const page = this.#pick(this.windows);
-    const name = this.#pick(names);
     const number = this.windows.indexOf(page) + 1;
     const result = await this.#steps[name][1](page);
     if (result === false || result === '') return false;
@@ -346,6 +345,7 @@ for (let seed = FIRST; seed < FIRST + COUNT; seed++) {
     await context.route(({pathname, search}) => pathname.endsWith('.wasm') && !search, route => route.abort()); // the sounds aren't real
     try {
       await history.open();
+      for (const name of ['keyboard', 'open the list, or another one']) await history.try(name); // where most can go wrong
       for (let i = 0; i < STEPS; i++) await history.step();
       await history.check();
       if (process.env.SHOW_HISTORIES) console.log(`Passed ${seed}:\n${history.log.join('\n')}`);
