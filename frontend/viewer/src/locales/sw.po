@@ -154,6 +154,11 @@ msgstr "{0} (FieldWorks Lite)"
 msgid "{0} (FieldWorks)"
 msgstr "{0} (FieldWorks)"
 
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "{0} (read-only)"
+msgstr ""
+
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "{0} activity types"
 msgstr "{0} aina za shughuli"
@@ -290,6 +295,18 @@ msgstr ""
 #. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
 #: src/lib/restore/deleted-notice.ts
 msgid "{0} was restored"
+msgstr ""
+
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "{0}: can be edited"
+msgstr ""
+
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "{0}: read-only"
+msgstr ""
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "{0}: read-only in this view"
 msgstr ""
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
@@ -1209,6 +1226,11 @@ msgstr "Mifumo ya uandishi wa uchambuzi"
 msgid "Analytics are turned off."
 msgstr "Uchanganuzi umezimwa."
 
+#. Activity list, after "Edited custom view NAME": that edit also changed which of the view's fields are read-only.
+#: src/lib/activity/ChangeSummary.svelte
+msgid "and which fields are read-only"
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Another FieldWorks Lite window is already sharing a project. Stop sharing it there first."
 msgstr ""
@@ -1400,6 +1422,7 @@ msgstr ""
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskView.svelte
+#: src/project/tasks/TaskView.svelte
 #: src/project/tasks/TasksView.svelte
 msgid "Back to tasks"
 msgstr "Rudi kwenye kazi"
@@ -1461,6 +1484,12 @@ msgstr "Kamera"
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Can access the internet (and could send dictionary data there)"
+msgstr ""
+
+#. Button behind a field in the form for a custom view. Pressing it changes it to "Read-only".
+#: src/lib/views/custom/CustomViewForm.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "Can be edited"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
@@ -3307,6 +3336,10 @@ msgstr "Sehemu"
 #: src/lib/views/custom/CustomViewForm.svelte
 msgid "Fields"
 msgstr "Maeneo"
+
+#: src/project/tasks/TaskList.svelte
+msgid "Fields that are read-only in the view \"{0}\" have no tasks here."
+msgstr ""
 
 #: src/project/SyncDialog.svelte
 msgid "FieldWorks Classic (in Lexbox)"
@@ -5989,13 +6022,20 @@ msgstr ""
 msgid "Read this project's dictionary"
 msgstr ""
 
+#: src/lib/components/editor/field/field-title.svelte
 #: src/lib/plugins/PluginsView.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/browse/ReadonlyChip.svelte
 #: src/project/browse/ReadonlyChip.svelte
 msgid "Read-only"
 msgstr "Soma tu"
+
+#. Tooltip of the lock behind a field's name in the word editor.
+#: src/lib/components/editor/field/field-title.svelte
+msgid "Read-only in this view"
+msgstr ""
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Read-only: cannot change your dictionary"
@@ -6795,6 +6835,10 @@ msgstr ""
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "See your account, other projects or the rest of the app"
+msgstr ""
+
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Select \"{0}\" behind a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
 msgstr ""
 
 #. Dialog title with field name
@@ -7655,6 +7699,14 @@ msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
+msgstr ""
+
+#: src/project/tasks/TaskView.svelte
+msgid "The view \"{0}\" doesn't let you change this field. To do this task, choose another view."
+msgstr ""
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "The view \"{0}\" shows this field, but doesn't let you change it. To change it, choose another view."
 msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte

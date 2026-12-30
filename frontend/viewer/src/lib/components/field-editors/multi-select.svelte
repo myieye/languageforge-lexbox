@@ -25,7 +25,7 @@
   import TreeExpander from '../ui/select/tree-expander.svelte';
   import {ancestorsOf, groupByParent, visibleRows, type OptionTree, type TreeRow} from '../ui/select/option-tree';
   import ReadonlyField from './readonly-field.svelte';
-  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
+  import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
   import {useKeepHighlight, watchLateResults} from '../ui/select/keep-highlight.svelte';
@@ -75,7 +75,6 @@
     options,
     search,
     tree,
-    readonly = false,
     idSelector,
     labelSelector,
     placeholder,
@@ -86,6 +85,8 @@
     showSelectedGroup = true,
     onchange,
   } = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const readonly = $derived(fieldReadonly.current);
 
   function getId(value: Value): Primitive {
     if (typeof idSelector === 'function') return idSelector(value);

@@ -30,7 +30,7 @@ export function isCustomView(view: View): view is CustomView {
   return 'custom' in view;
 }
 
-export type Overrides = Pick<Partial<View>, 'vernacular' | 'analysis' | 'senseFields'>;
+export type Overrides = Pick<Partial<View>, 'vernacular' | 'analysis' | 'senseFields' | 'exampleFields'>;
 
 /** Convert a field array to a record keyed by fieldId, for template lookups. */
 export function fieldRecord<T extends FieldId>(fields: TypedViewField<T>[]): Partial<Record<T, TypedViewField<T>>> {
@@ -40,6 +40,28 @@ export function fieldRecord<T extends FieldId>(fields: TypedViewField<T>[]): Par
 export function showsField(view: View, fieldId: FieldId): boolean {
   const fields: TypedViewField<FieldId>[] = [...view.entryFields, ...view.senseFields, ...view.exampleFields];
   return fields.some(f => f.fieldId === fieldId && f.show);
+}
+
+/** The view shows the field without letting it be edited. It guides people, it isn't a permission */
+export function isReadOnlyIn(view: View, fieldId: FieldId | undefined): boolean {
+  const fields: TypedViewField<FieldId>[] = [...view.entryFields, ...view.senseFields, ...view.exampleFields];
+  return fields.some(f => f.fieldId === fieldId && f.isReadOnly);
+}
+
+/** Then adding, moving and deleting what has these fields isn't offered either */
+export function isAllReadOnly(fields: TypedViewField<FieldId>[]): boolean {
+  const shown = fields.filter(f => f.show);
+  return shown.length > 0 && shown.every(f => f.isReadOnly);
+}
+
+/** For something new: read-only fields protect what is there, and a new object may need them */
+export function withoutReadOnly<T extends FieldId>(fields: TypedViewField<T>[]): TypedViewField<T>[] {
+  return fields.map(f => ({...f, isReadOnly: false}));
+}
+
+/** The fields, read-only where the others are */
+export function withReadOnlyOf<T extends FieldId>(fields: TypedViewField<T>[], others: TypedViewField<T>[]): TypedViewField<T>[] {
+  return fields.map(f => ({...f, isReadOnly: others.some(o => o.fieldId === f.fieldId && o.isReadOnly)}));
 }
 
 interface BuiltInFieldView {

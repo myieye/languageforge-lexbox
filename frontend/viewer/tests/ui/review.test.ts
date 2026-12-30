@@ -66,6 +66,21 @@ async function openWord(text: string): Promise<void> {
   await page.waitForTimeout(LOOKED);
 }
 
+test('a word can be marked in a view that makes its fields read-only', async () => {
+  const [id] = await openReviewedProject(1);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.addCustomView({
+    id: crypto.randomUUID(), name: 'Reviewers', base: 'FwLite' as never,
+    entryFields: [{fieldId: 'lexemeForm', isReadOnly: true}], senseFields: [{fieldId: 'gloss', isReadOnly: true}], exampleFields: [],
+  }));
+  await page.locator('button:has(.i-mdi-layers)').first().click();
+  await page.getByRole('radio', {name: 'Reviewers'}).click();
+  await page.keyboard.press('Escape');
+  await openWord('qrev1');
+  await expect(page.locator('[data-field-id="lexemeForm"] button:has(.i-mdi-lock-outline)')).toBeVisible();
+  await markButton().click();
+  await expect.poll(() => storedState(id)).toBe('Reviewed');
+});
+
 test.describe('A project that doesn\'t review', () => {
   test('shows nothing of it but a menu item, and the first mark brings the rest', async () => {
     const [id] = await createWords('qrev', 1);

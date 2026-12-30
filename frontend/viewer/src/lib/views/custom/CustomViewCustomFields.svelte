@@ -8,6 +8,7 @@
   import {untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {fieldHint, type CustomField} from '../custom-fields';
+  import ReadOnlyToggle from './ReadOnlyToggle.svelte';
   import {moveTicked, rowsInOrder, tickedInOrder} from './custom-field-order';
 
   interface Props {
@@ -73,6 +74,7 @@
             />
           </div>
           {#if isTicked(field)}
+            <ReadOnlyToggle fieldId={field.fieldId} label={field.label} bind:items />
             <Reorderer
               direction="vertical"
               item={field.fieldId}

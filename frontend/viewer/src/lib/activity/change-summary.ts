@@ -74,7 +74,7 @@ export type ChangeFact =
   // The project's default view. Without a `viewId` it was taken away.
   | {kind: 'setDefaultView'; viewId?: string}
   | {kind: 'createObject'; object: ObjectKind; label?: string}
-  | {kind: 'editObject'; object: ObjectKind; label?: string}
+  | {kind: 'editObject'; object: ObjectKind; label?: string; readOnlyFields?: boolean}
   // A decoded field edit on a vocab object. `field` is the property name from the patch path.
   | {kind: 'editObjectField'; object: ObjectKind; field: string; ws?: string; value?: string; cleared?: boolean}
   | {kind: 'deleteObject'; object: ObjectKind}
@@ -250,6 +250,8 @@ export function isClosingThread(change: unknown): boolean {
   return status === 'Closed' || status === 1;
 }
 
+const READ_ONLY_LISTS = ['readOnlyEntryFields', 'readOnlySenseFields', 'readOnlyExampleFields'];
+
 /** Handlers for non-prefixed change types, keyed by `$type`. */
 const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateEntryChange: (c) => [{kind: 'create', entity: 'entry', label: firstAlternative(prop(c, 'lexemeForm')) ?? firstAlternative(prop(c, 'citationForm'))}],
@@ -315,7 +317,11 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   RemoveReversalSenseChange: () => [{kind: 'editObject', object: 'reversalEntry'}],
   'SetParentChange:ReversalEntry': () => [{kind: 'editObject', object: 'reversalEntry'}],
   CreateCustomViewChange: (c) => [{kind: 'createObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
-  EditCustomViewChange: (c) => [{kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
+  // The marks are left out of an edit that doesn't touch them
+  EditCustomViewChange: (c) => [{
+    kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name')),
+    ...(READ_ONLY_LISTS.some((list) => prop(c, list)) && {readOnlyFields: true}),
+  }],
   CreateCustomFieldDefinitionChange: (c) => [{kind: 'createObject', object: 'customFieldDefinition', label: displayValue(prop(c, 'label'))}],
   EditCustomFieldDefinitionChange: (c) => [{kind: 'editObject', object: 'customFieldDefinition', label: displayValue(prop(c, 'label'))}],
   'SetCustomFieldText:Entry': customFieldTextFact,

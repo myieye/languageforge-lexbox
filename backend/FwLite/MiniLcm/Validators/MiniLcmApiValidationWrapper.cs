@@ -801,9 +801,9 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.CreateCustomView(customView);
     }
 
-    public Task<CustomView> UpdateCustomView(CustomView customView)
+    public Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
-        return _api.UpdateCustomView(customView);
+        return _api.UpdateCustomView(customView, before);
     }
 
     public Task DeleteCustomView(Guid id)

@@ -272,6 +272,12 @@ describe('describeChange', () => {
       .toEqual([{kind: 'editObject', object: 'customView', label: 'Example sentences (pt)'}]);
   });
 
+  it.each([['ReadOnlyEntryFields', ['note']], ['readOnlySenseFields', []], ['readOnlyExampleFields', ['sentence']]])(
+    'says that an edit of a custom view changed %s', (list, fieldIds) => {
+      expect(describeChange(changeEntity({'$type': 'EditCustomViewChange', Name: 'Mine', EntityId: 'v', [list]: fieldIds})))
+        .toEqual([{kind: 'editObject', object: 'customView', label: 'Mine', readOnlyFields: true}]);
+    });
+
   // Handlers whose whole job is picking the right payload property — table-pinned so a wrong-property
   // regression (e.g. reading `publication` where the wire has `newPublication`) can't hide behind the
   // routing-only exhaustiveness test below.

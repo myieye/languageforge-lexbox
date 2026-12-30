@@ -1,7 +1,8 @@
 import {describe, it, expect} from 'vitest';
 import {type IEntry, type IExampleSentence, type ISemanticDomain, type ISense, type IWritingSystem, ViewBase, WritingSystemType} from '$lib/dotnet-types';
 import {defaultEntry, defaultExampleSentence, defaultSense} from '$lib/utils';
-import {TasksService} from './tasks-service';
+import {canDoTask, TasksService} from './tasks-service';
+import {FW_LITE_VIEW} from '$lib/views/view-data';
 import type {WritingSystemService} from '$project/data';
 import {pt, type ViewText} from '$lib/views/view-text';
 
@@ -55,6 +56,30 @@ function ws(type: WritingSystemType): IWritingSystem {
 function semanticDomain(code: string): ISemanticDomain {
   return {code} as ISemanticDomain;
 }
+
+describe('canDoTask', () => {
+  function readOnly(...ids: string[]) {
+    const mark = <T extends {fieldId: string}>(fields: T[]) => fields.map(f => ({...f, show: true, isReadOnly: ids.includes(f.fieldId)}));
+    const {entryFields, senseFields, exampleFields} = FW_LITE_VIEW;
+    return {...FW_LITE_VIEW, entryFields: mark(entryFields), senseFields: mark(senseFields), exampleFields: mark(exampleFields)};
+  }
+
+  it('leaves out only the tasks of the read-only field', () => {
+    const tasks = [headwordTask, lexemeFormTask, citationFormTask, senseTask, semanticDomainTask, exampleTask, translationTask];
+    expect(tasks.filter(t => !canDoTask(t, readOnly('gloss')))).toEqual([senseTask]);
+    expect(tasks.filter(t => !canDoTask(t, readOnly('semanticDomains', 'translations')))).toEqual([semanticDomainTask, translationTask]);
+    expect(tasks.filter(t => !canDoTask(t, readOnly()))).toEqual([]);
+  });
+
+  it('offers Headword as long as one of its two fields can be filled in', () => {
+    expect(canDoTask(headwordTask, readOnly('lexemeForm'))).toBe(true);
+    expect(canDoTask(headwordTask, readOnly('lexemeForm', 'citationForm'))).toBe(false);
+  });
+
+  it('still offers a task for a field that the view hides', () => {
+    expect(canDoTask(senseTask, {...readOnly(), senseFields: []})).toBe(true);
+  });
+});
 
 const vernacularWs = ws(WritingSystemType.Vernacular);
 const analysisWs = ws(WritingSystemType.Analysis);
