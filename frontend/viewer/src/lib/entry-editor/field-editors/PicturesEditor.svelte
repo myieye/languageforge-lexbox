@@ -13,7 +13,7 @@
     pictureExtension,
     uniqueUploadFilename,
   } from './picture-formats';
-  import {downloadPictureFile, mergePicture} from './picture-actions';
+  import {downloadPictureFile, mergePicture, notifyMeaningDeleted} from './picture-actions';
   import {useDrafts} from '../drafts.svelte';
   import {useImageService} from './image-service.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -236,6 +236,13 @@
     }
   }
 
+  // A picture that was just taken may exist nowhere else, so don't let it go without a word
+  async function onDialogRemoved(texts: string[]): Promise<void> {
+    const entry = await api.getEntry(entryId);
+    if (entry?.senses.some((s) => s.id === senseId)) return;
+    notifyMeaningDeleted(texts);
+  }
+
   function deleteEditingPicture(): Promise<void> {
     return editingPicture ? deletePicture(editingPicture.id) : Promise.resolve();
   }
@@ -366,6 +373,7 @@
     onUploadReplacement={(file) => (draftPicture ? Promise.resolve(replaceDraftFile(file)) : uploadReplacement(file))}
     onSubmit={(after) => (draftPicture ? submitNewPicture(after) : submitEdits(after))}
     onDelete={() => (draftPicture ? Promise.resolve() : deleteEditingPicture())}
+    onRemoved={(texts) => void onDialogRemoved(texts)}
   />
 {/if}
 

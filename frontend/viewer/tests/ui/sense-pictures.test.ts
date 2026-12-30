@@ -721,6 +721,28 @@ test.describe('Sense pictures', () => {
     await expect(dialog.locator('.ProseMirror').first()).toHaveText('late caption');
   });
 
+  test('says so when the meaning is deleted elsewhere while a new picture is open, and shows the caption to copy', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    const picturesField = page.locator('[data-field-id="pictures"]').first();
+    await picturesField.locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: TEST_PNG});
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.type('typed caption');
+
+    await page.evaluate(async () => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const [entry] = await demoApi.searchEntries('ambuka');
+      await demoApi.deleteSense(entry.id, entry.senses[0].id);
+    });
+
+    await expect(dialog).toHaveCount(0);
+    const toast = page.locator('[data-sonner-toast]');
+    await expect(toast).toContainText('The picture was not saved, because its meaning was deleted');
+    await expect(toast).toContainText('typed caption');
+  });
+
   test('Cancel also discards a caption that was kept before the new picture was replaced', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
