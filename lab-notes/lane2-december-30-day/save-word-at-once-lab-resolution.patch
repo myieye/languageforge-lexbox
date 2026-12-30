@@ -1,0 +1,162 @@
+diff --git a/backend/FwLite/LcmCrdt/Harmony/HarmonyChangeWriter.cs b/backend/FwLite/LcmCrdt/Harmony/HarmonyChangeWriter.cs
+index d84a8813c..818e0a050 100644
+--- a/backend/FwLite/LcmCrdt/Harmony/HarmonyChangeWriter.cs
++++ b/backend/FwLite/LcmCrdt/Harmony/HarmonyChangeWriter.cs
+@@ -1,4 +1,5 @@
+ using System.Data;
++using LcmCrdt.Data;
+ using Microsoft.Extensions.Options;
+ using SIL.Harmony;
+ using SIL.Harmony.Changes;
+@@ -11,7 +12,8 @@ public class HarmonyChangeWriter(
+     CommitMetadataInterceptor commitMetadataInterceptor,
+     IOptions<LcmCrdtConfig> config,
+     CurrentProjectService projectService,
+-    CurrentAuthorService currentAuthorService
++    CurrentAuthorService currentAuthorService,
++    LcmCrdtDbContextFactory dbContextFactory
+ )
+ {
+     // read on use, not at construction, so services that inject this writer can be built before the project context is set
+@@ -63,6 +65,22 @@ public class HarmonyChangeWriter(
+         await dataModel.AddChanges(ClientId, changes, metadata);
+     }
+ 
++    /// <summary>
++    /// For an edit that takes several writes: either all of them are saved, or none, also if the app is killed.
++    /// Nobody else sees or syncs any of it before that. They stay commits of their own.
++    /// </summary>
++    public async Task SaveTogether(Func<Task> write)
++    {
++        if (dbContextFactory.IsInTransaction)
++        {
++            await write();
++            return;
++        }
++        // everything that writes waits for this lock first. SQLite's own would block the thread, and give up after 30 seconds
++        using var locked = await dataModel.LockForTransaction();
++        await dbContextFactory.InTransaction(write);
++    }
++
+     /// <summary>
+     /// For comment changes, which roles that can't edit the project (Commenter) may still make.
+     /// </summary>
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
+index 4922b41b0..fa2a9b22f 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtEntryApi.cs
+@@ -381,7 +381,7 @@ public class CrdtEntryApi(
+     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api)
+     {
+         _shown.Value = before;
+-        await EntrySync.SyncFull(before, after, api);
++        await harmonyChangeWriter.SaveTogether(() => EntrySync.SyncFull(before, after, api));
+         var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
+         return updatedEntry;
+     }
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtExampleSentenceApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtExampleSentenceApi.cs
+index c5e8ded2a..be86bce83 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtExampleSentenceApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtExampleSentenceApi.cs
+@@ -80,7 +80,7 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
+         ExampleSentence after,
+         IMiniLcmApi api)
+     {
+-        await ExampleSentenceSync.Sync(entryId, senseId, before, after, api);
++        await harmonyChangeWriter.SaveTogether(() => ExampleSentenceSync.Sync(entryId, senseId, before, after, api));
+         return await GetExampleSentence(entryId, senseId, after.Id) ?? throw NotFoundException.ForType<ExampleSentence>(after.Id);
+     }
+ 
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtSenseApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtSenseApi.cs
+index 3688628e3..a259e97dd 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtSenseApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtSenseApi.cs
+@@ -107,8 +107,8 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
+ 
+     public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after, IMiniLcmApi api)
+     {
+-        await SenseSync.Sync(entryId, before, after, api,
+-            SyncContext.For(before, after, deferDeletes: false));
++        await harmonyChangeWriter.SaveTogether(() => SenseSync.Sync(entryId, before, after, api,
++            SyncContext.For(before, after, deferDeletes: false)));
+         return await GetSense(entryId, after.Id) ?? throw NotFoundException.ForType<Sense>(after.Id);
+     }
+ 
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtVariantApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtVariantApi.cs
+index 4f1944799..b4870c1e9 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtVariantApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtVariantApi.cs
+@@ -41,7 +41,7 @@ public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
+ 
+     public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi api)
+     {
+-        await VariantSync.Sync(before, after, api);
++        await harmonyChangeWriter.SaveTogether(() => VariantSync.Sync(before, after, api));
+         await using var repo = await repoFactory.CreateRepoAsync();
+         return await repo.FindVariant(after) ?? throw NotFoundException.ForType<Variant>(after.VariantEntryId);
+     }
+diff --git a/backend/harmony/src/SIL.Harmony/DataModel.cs b/backend/harmony/src/SIL.Harmony/DataModel.cs
+index 3819c2ece..8b9d22a3a 100644
+--- a/backend/harmony/src/SIL.Harmony/DataModel.cs
++++ b/backend/harmony/src/SIL.Harmony/DataModel.cs
+@@ -45,6 +45,18 @@ public class DataModel : ISyncable, IAsyncDisposable
+     }
+ 
+ 
++    /// <summary>
++    /// For an app that stores several calls to <see cref="AddChange"/>, <see cref="AddChanges"/> or <see cref="AddManyChanges"/>
++    /// together or not at all. It takes this lock, opens a transaction, makes the calls with contexts that use that transaction,
++    /// commits, and then releases the lock. Other writes and syncs wait meanwhile.
++    /// When one of the calls throws, the app must roll back: what the call wrote before that is still in the transaction.
++    /// </summary>
++    public async Task<IDisposable> LockForTransaction()
++    {
++        await using var repo = await _crdtRepositoryFactory.CreateRepository();
++        return await repo.Lock();
++    }
++
+     /// <summary>
+     /// add a change to the model, snapshots will be updated
+     /// </summary>
+@@ -78,12 +90,12 @@ public class DataModel : ISyncable, IAsyncDisposable
+         using var locked = await repo.Lock();
+         repo.ClearChangeTracker();
+ 
+-        await using var transaction = await repo.BeginTransactionAsync();
++        await using var transaction = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();
+         await TakeStoredTime(repo);
+         var commits = chunks.Select(chunk => NewCommit(clientId, chunk.Metadata, chunk.Changes)).ToArray();
+         var replayWindow = await repo.AddCommits(commits);
+         await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor(commits));
+-        await transaction.CommitAsync();
++        if (transaction is not null) await transaction.CommitAsync();
+     }
+ 
+     /// <inheritdoc cref="AddChange"/>
+diff --git a/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs b/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs
+index 2b7b22c1a..112f01aa9 100644
+--- a/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs
++++ b/backend/harmony/src/SIL.Harmony/Db/CrdtRepository.cs
+@@ -95,11 +95,22 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
+     /// <param name="Commits">empty means there is nothing to replay, whatever <paramref name="ResumeFrom"/> says</param>
+     internal readonly record struct ReplayWindow(CheckpointCommit? ResumeFrom, SortedSet<Commit> Commits);
+ 
++    /// <remarks>
++    /// Does nothing in a transaction that the app opened, because the app has the lock then, see <see cref="DataModel.LockForTransaction"/>.
++    /// </remarks>
+     public AwaitableDisposable<IDisposable> Lock()
+     {
++        if (IsInTransaction) return new(Task.FromResult<IDisposable>(new HeldByApp()));
+         return _lock.LockAsync();
+     }
+ 
++    private sealed class HeldByApp : IDisposable
++    {
++        public void Dispose()
++        {
++        }
++    }
++
+     /// <summary>
+     /// used to ensure that multiple instances of the same database don't try to access the same lock
+     /// may be the connection string so it could contain sensitive information

@@ -1,0 +1,168 @@
+using System.Text;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+using Xunit.Abstractions;
+
+namespace FwLiteProjectSync.Tests;
+
+public class ProbeTable(ITestOutputHelper output) : IAsyncLifetime
+{
+    private readonly SyncFixture _f = SyncFixture.Create("probe-" + Guid.NewGuid().ToString("N")[..8], nameof(ProbeTable));
+    private CrdtMiniLcmApi Lite => _f.CrdtApi;
+    private FwDataMiniLcmApi Fw => _f.FwDataApi;
+    private LcmCache Cache => Fw.Cache;
+    private ProjectSnapshot _snap = null!;
+    public async Task InitializeAsync() => await _f.InitializeAsync();
+    public async Task DisposeAsync() { _f.DeleteSyncSnapshot(); await _f.DisposeAsync(); }
+    private void Edit(Action a) => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("t", "u", Cache.ServiceLocator.ActionHandler, a);
+    private T Get<T>(Guid id) where T : class, ICmObject => (T)Cache.ServiceLocator.GetInstance<ICmObjectRepository>().GetObject(id);
+    private bool Has(Guid id) => Cache.ServiceLocator.GetInstance<ICmObjectRepository>().IsValidObjectId(id);
+
+    public enum Act { None, Unlink, Reorder, AddFirst, DeleteE2, Rename, MoveE2BelowE3, MergeE2IntoE3, MergeE3IntoE2, DeleteIndex, DeleteWord2, MergeAIntoB, UnlinkC, SwapParent, UnlinkB }
+    public enum When { BeforeUnsynced, AfterDelete, WithRestore }
+
+    private class Lane
+    {
+        public required string Name; public required Act Act; public required When When; public bool ByLite, WholeWord, Twin;
+        public Entry W1 = null!, W2 = null!; public Guid Index, E1, E2, E3, S;
+        public Guid A => W1.Senses[0].Id; public Guid C => W1.Senses[1].Id; public Guid B => W2.Senses[0].Id;
+        public string Letter(Guid g) => g == A ? "A" : g == B ? "B" : g == C ? "C" : "?";
+    }
+
+    private async Task<Lane> Make(Lane l)
+    {
+        l.W1 = await Fw.CreateEntry(new() { LexemeForm = { { "en", l.Name + "1" } }, Senses = [new() { Gloss = { { "en", "a" } } }, new() { Gloss = { { "en", "c" } } }] });
+        l.W2 = await Fw.CreateEntry(new() { LexemeForm = { { "en", l.Name + "2" } }, Senses = [new() { Gloss = { { "en", "b" } } }] });
+        Edit(() =>
+        {
+            var ix = Cache.ServiceLocator.GetInstance<IReversalIndexFactory>().Create();
+            Cache.LangProject.LexDbOA.ReversalIndexesOC.Add(ix); ix.WritingSystem = "en"; l.Index = ix.Guid;
+            l.E1 = New(ix.EntriesOC.Add, "E1", l.B, l.A, l.C); l.E2 = New(ix.EntriesOC.Add, "E2", l.A); l.E3 = New(ix.EntriesOC.Add, "E3", l.B);
+            l.S = New(Get<IReversalIndexEntry>(l.E3).SubentriesOS.Add, "S", l.C, l.A);
+        });
+        return l;
+        Guid New(Action<IReversalIndexEntry> add, string form, params Guid[] ss)
+        {
+            var e = Cache.ServiceLocator.GetInstance<IReversalIndexEntryFactory>().Create(); add(e);
+            e.ReversalForm.set_String(Cache.DefaultAnalWs, form);
+            foreach (var s in ss) e.SensesRS.Add(Get<ILexSense>(s));
+            return e.Guid;
+        }
+    }
+
+    private void Do(Lane l)
+    {
+        Edit(() =>
+        {
+            IReversalIndexEntry E(Guid id) => Get<IReversalIndexEntry>(id);
+            switch (l.Act)
+            {
+                case Act.Unlink: E(l.E1).SensesRS.Remove(Get<ILexSense>(l.A)); break;
+                case Act.UnlinkC: E(l.S).SensesRS.Remove(Get<ILexSense>(l.C)); break;
+                case Act.UnlinkB: E(l.E1).SensesRS.Remove(Get<ILexSense>(l.B)); break;
+                case Act.Reorder: { var b = Get<ILexSense>(l.B); E(l.E1).SensesRS.Remove(b); E(l.E1).SensesRS.Add(b); break; }
+                case Act.AddFirst: E(l.S).SensesRS.Insert(0, Get<ILexSense>(l.B)); break;
+                case Act.DeleteE2: Get<IReversalIndex>(l.Index).EntriesOC.Remove(E(l.E2)); break;
+                case Act.Rename: E(l.E2).ReversalForm.set_String(Cache.DefaultAnalWs, "E2x"); break;
+                case Act.MoveE2BelowE3: E(l.E3).SubentriesOS.Insert(0, E(l.E2)); break;
+                case Act.MergeE2IntoE3: E(l.E3).MergeObject(E(l.E2), true); break;
+                case Act.MergeE3IntoE2: E(l.E2).MergeObject(E(l.E3), true); break;
+                case Act.DeleteIndex: Cache.LangProject.LexDbOA.ReversalIndexesOC.Remove(Get<IReversalIndex>(l.Index)); break;
+                case Act.DeleteWord2: Get<ILexEntry>(l.W2.Id).Delete(); break;
+                case Act.MergeAIntoB: Get<ILexSense>(l.B).MergeObject(Get<ILexSense>(l.A), true); break;
+                case Act.SwapParent: { var s = E(l.S); Get<IReversalIndex>(l.Index).EntriesOC.Add(s); s.SubentriesOS.Add(E(l.E3)); break; }
+            }
+        });
+    }
+
+    private string FwLinks(Lane l) => !Has(l.Index) ? "-" : string.Join(" ", Get<IReversalIndex>(l.Index).AllEntries.OrderBy(e => e.LongName, StringComparer.Ordinal)
+        .Select(e => $"{e.LongName}[{string.Concat(e.SensesRS.Select(s => l.Letter(s.Guid)))}]"));
+    private string LiteLinks(Lane l, ReversalEntry[] all) => string.Join(" ", all.Where(e => new[] { l.E1, l.E2, l.E3, l.S }.Contains(e.Id)).OrderBy(e => e.Form["en"], StringComparer.Ordinal)
+        .Select(e => $"{e.Form["en"]}[{string.Concat(e.SenseIds.Select(l.Letter))}]"));
+
+    /// kill: 0 none, 1 before FwData is saved, 2 after FwData is saved but before the snapshot
+    private async Task Sync(int kill = 0)
+    {
+        Fw.Save();
+        var path = Fw.Project.FilePath; var bak = path + ".probe";
+        if (kill == 1) File.Copy(path, bak, true);
+        await _f.SyncService.Sync(Lite, Fw, _snap);
+        if (kill == 1)
+        {
+            var factory = _f.Services.GetRequiredService<FwDataFactory>(); var p = Fw.Project;
+            await factory.CloseProjectAsync(p);
+            File.Copy(bak, path, true);
+            _f.FwDataApi = factory.GetFwDataMiniLcmApi(p, false);
+        }
+        if (kill != 0) await _f.SyncService.Sync(Lite, Fw, _snap);
+        _snap = await _f.RegenerateAndGetSnapshot();
+        var again = await _f.SyncService.SyncDryRun(Lite, Fw, _snap);
+        if (again.CrdtChanges + again.FwdataChanges > 0)
+        {
+            output.WriteLine($"!!! SECOND SYNC CHANGES {again.CrdtChanges} {again.FwdataChanges}");
+            foreach (var r in again.CrdtDryRunRecords.Concat(again.FwDataDryRunRecords)) output.WriteLine("    " + r);
+        }
+    }
+
+    [Theory] [InlineData(0)] [InlineData(1)] [InlineData(2)]
+    public async Task Table(int kill)
+    {
+        List<Lane> lanes = [], twins = [];
+        var n = 0;
+        foreach (var when in Enum.GetValues<When>()) foreach (var act in Enum.GetValues<Act>()) foreach (var byLite in new[] { true, false }) foreach (var whole in new[] { true, false })
+        {
+            if (when != When.BeforeUnsynced && act is Act.Unlink or Act.MergeAIntoB && when != When.BeforeUnsynced) continue;
+            if (when != When.BeforeUnsynced && whole && act is Act.UnlinkC) continue;
+            if (act is Act.MergeAIntoB && !byLite) continue;
+            var name = "l" + n++;
+            lanes.Add(await Make(new() { Name = name, Act = act, When = when, ByLite = byLite, WholeWord = whole }));
+            twins.Add(await Make(new() { Name = name + "t", Act = act, When = when, Twin = true }));
+        }
+        await _f.SyncService.Import(Lite, Fw);
+        _snap = await _f.RegenerateAndGetSnapshot();
+        async Task Phase(When w) { foreach (var l in lanes.Concat(twins).Where(l => l.When == w && l.Act != Act.None)) try { Do(l); } catch (Exception e) { output.WriteLine($"ACT FAILED {l.Act} {l.When} twin={l.Twin}: {e.Message}"); } await Task.CompletedTask; }
+        async Task Restore(Lane l)
+        {
+            if (l.WholeWord) await Lite.CreateEntry(l.W1.Copy());
+            else await Lite.SubmitCreateSense(l.W1.Id, l.W1.Senses[0].Copy(), new BetweenPosition(null, l.C));
+        }
+        async Task Report(string title)
+        {
+            var all = await Lite.GetReversalEntries().ToArrayAsync();
+            output.WriteLine($"=== {title}, kill {kill}");
+            foreach (var (l, t) in lanes.Zip(twins))
+            {
+                var (fw, lite, control) = (FwLinks(l), LiteLinks(l, all), FwLinks(t));
+                var liteShort = string.Join(" ", fw.Split(' ').Select(x => x)); _ = liteShort;
+                string Flat(string s) => s == "-" ? "" : string.Join(" ", s.Split(' ').Select(x => x.Contains(':') ? x[(x.LastIndexOf(':') + 1)..] : x).Where(x => x.Contains('[')).Order(StringComparer.Ordinal));
+                var bad = (fw != control ? "DIFFERS " : "") + (Flat(fw) != Flat(lite) ? "SIDES " : "");
+                output.WriteLine($"{(bad == "" ? "ok" : "** " + bad),-18}{l.When} {l.Act} {(l.ByLite ? "Lite" : "FW")} {(l.WholeWord ? "word" : "meaning")}" + (bad == "" ? "" : $"\n      fw   {fw}\n      lite {lite}\n      ctrl {control}"));
+            }
+        }
+        await Phase(When.BeforeUnsynced);
+        foreach (var l in lanes)
+        {
+            IMiniLcmApi api = l.ByLite ? Lite : Fw;
+            if (l.WholeWord) await api.DeleteEntry(l.W1.Id); else await api.DeleteSense(l.W1.Id, l.A);
+        }
+        await Sync(kill);
+        await Phase(When.AfterDelete);
+        await Sync(kill);
+        await Phase(When.WithRestore);
+        foreach (var l in lanes) await Restore(l);
+        await Sync(kill);
+        await Report("first restore");
+        foreach (var l in lanes) if (l.WholeWord) await Lite.DeleteEntry(l.W1.Id); else await Lite.DeleteSense(l.W1.Id, l.A);
+        await Sync(kill);
+        foreach (var l in lanes) await Restore(l);
+        await Sync(kill);
+        await Report("second restore");
+    }
+}

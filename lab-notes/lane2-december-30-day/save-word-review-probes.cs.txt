@@ -1,0 +1,231 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using FwLiteShared.Events;
+using FwLiteShared.Services;
+using LcmCrdt.Data;
+using LcmCrdt.FullTextSearch;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using MiniLcm.Project;
+using SIL.Harmony.Core;
+using Xunit.Abstractions;
+
+namespace LcmCrdt.Tests.SaveAtOnce;
+
+public class ReviewProbes(ITestOutputHelper output) : IAsyncLifetime
+{
+    private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create(fileBacked: true);
+    private CrdtMiniLcmApi Api => _fixture.Api;
+    public Task InitializeAsync() => _fixture.InitializeAsync();
+    public Task DisposeAsync() => _fixture.DisposeAsync();
+
+    private static Entry Big(int senses, string name) => new()
+    {
+        Id = Guid.NewGuid(), LexemeForm = { ["en"] = name },
+        Senses = [.. Enumerable.Range(0, senses).Select(i => new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = $"{name} {i}" },
+            ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("x", "en") } }] })],
+    };
+    private static Entry EditAll(Entry before, string text)
+    {
+        var after = before.Copy();
+        after.LexemeForm["en"] = text;
+        foreach (var s in after.Senses) s.Gloss["en"] = text;
+        return after;
+    }
+
+    [Theory, InlineData(1), InlineData(30)]
+    public async Task Speed(int senses)
+    {
+        for (var i = 0; i < 300; i++) await Api.CreateEntry(Big(2, "filler" + i));
+        var entry = await Api.CreateEntry(Big(senses, "word"));
+        var times = new List<double>();
+        for (var i = 0; i < 12; i++)
+        {
+            var after = senses == 1 ? entry.Copy() : EditAll(entry, "edit " + i);
+            if (senses == 1) after.LexemeForm["en"] = "edit " + i;
+            var sw = Stopwatch.StartNew();
+            entry = await Api.UpdateEntry(entry, after);
+            times.Add(sw.Elapsed.TotalMilliseconds);
+        }
+        times.RemoveRange(0, 2); times.Sort();
+        Out($"SPEED senses={senses} median={times[5]:F0} min={times[0]:F0} max={times[^1]:F0}");
+    }
+    private void Out(string s) { output.WriteLine(s); File.AppendAllText(Environment.GetEnvironmentVariable("S") + "/swr/probe.txt", s + "\n"); }
+
+    // other=true: a different connection string for the same file, so another lock of Harmony's, like another process
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task Stress(bool otherProcess)
+    {
+        var words = new List<Entry>();
+        for (var i = 0; i < 6; i++) words.Add(await Api.CreateEntry(Big(8, "w" + i)));
+        var path = _fixture.DbPath!;
+        await using var other = await SecondWindow.Open(otherProcess ? Path.Combine(Path.GetDirectoryName(path)!, ".", "..", Path.GetFileName(Path.GetDirectoryName(path)!), "test.sqlite") : path);
+        await using var remote = MiniLcmApiFixture.Create(fileBacked: true);
+        await remote.InitializeAsync();
+        await _fixture.DataModel.SyncWith(remote.DataModel);
+        var errors = new ConcurrentBag<Exception>();
+        var stop = DateTime.UtcNow.AddSeconds(20);
+        var counts = new ConcurrentDictionary<string, (int n, double max)>();
+        Task Loop(string name, Func<int, Task> act, int pause = 0) => Task.Run(async () =>
+        {
+            for (var i = 0; DateTime.UtcNow < stop; i++)
+            {
+                var sw = Stopwatch.StartNew();
+                try { await act(i); } catch (Exception e) { errors.Add(new Exception(name, e)); }
+                var ms = sw.Elapsed.TotalMilliseconds;
+                counts.AddOrUpdate(name, (1, ms), (_, c) => (c.n + 1, Math.Max(c.max, ms)));
+                if (pause > 0) await Task.Delay(pause);
+            }
+        });
+        Func<int, Task> Edit(CrdtMiniLcmApi api, int w, bool fail = false) => async i =>
+        {
+            var before = (await api.GetEntry(words[w].Id))!;
+            var after = EditAll(before, $"{w}-{i}");
+            if (!fail) { await api.UpdateEntry(before, after); return; }
+            var n = 0;
+            try
+            {
+                await api.UpdateEntry(before, after, InterceptedApi.Create(api, m => { if (m.StartsWith("Submit") && ++n == 5) throw new TimeoutException("planned"); }));
+                throw new Exception("should have failed");
+            }
+            catch (Exception e) when (e.ToString().Contains("planned")) { }
+        };
+        var projects = _fixture.GetService<CurrentProjectService>();
+        var read = _fixture.GetService<LocalCommentReadStatusService>();
+        var syncRepo = _fixture.GetService<SyncRepository>();
+        var id = Guid.NewGuid();
+        await Task.WhenAll(
+            Loop("edit A1", Edit(Api, 0)), Loop("edit A2", Edit(Api, 1)), Loop("edit A fail", Edit(Api, 2, true)),
+            Loop("edit B1", Edit(other.Api, 3)), Loop("edit B fail", Edit(other.Api, 4, true)),
+            Loop("remote edit", i => Edit(remote.Api, 5)(i), 50),
+            Loop("sync A", async _ => await _fixture.DataModel.SyncWith(remote.DataModel), 100),
+            Loop("sync B", async _ => await other.DataModel.SyncWith(remote.DataModel), 130),
+            Loop("role", async i => await projects.UpdateUserRole(i % 2 == 0 ? UserProjectRole.Editor : UserProjectRole.Manager), 20),
+            Loop("read marks", async i => { await read.MarkCommentsUnread([(id, id)]); await read.MarkCommentRead(id); }, 20),
+            Loop("sync date", async i => await syncRepo.UpdateSyncDate(DateTimeOffset.UtcNow), 60),
+            Loop("list", async _ => await Api.GetEntries().ToArrayAsync(), 30),
+            Loop("search regen", async _ =>
+            {
+                await using var db = await _fixture.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+                await EntrySearchService.RegenerateEntrySearchTable(db);
+            }, 300));
+        foreach (var (k, v) in counts.OrderBy(c => c.Key)) Out($"STRESS other={otherProcess} {k}: {v.n}x max {v.max:F0} ms");
+        foreach (var g in errors.GroupBy(e => e.Message + ": " + e.InnerException!.GetBaseException().Message)) Out($"STRESS ERROR {g.Count()}x {g.Key}");
+        for (var i = 0; i < 3; i++) await _fixture.DataModel.SyncWith(remote.DataModel);
+        await using var ctx = await _fixture.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var commits = await ctx.Set<Commit>().AsNoTracking().ToArrayAsync();
+        Out($"STRESS commits {commits.Length}, same time+counter {commits.GroupBy(c => (c.HybridDateTime.DateTime, c.HybridDateTime.Counter)).Count(g => g.Count() > 1)}");
+        var a = await Api.GetAllEntries().ToArrayAsync();
+        await _fixture.DataModel.RegenerateSnapshots();
+        (await Api.GetAllEntries().ToArrayAsync()).Should().BeEquivalentTo(a);
+        (await remote.Api.GetAllEntries().ToArrayAsync()).Should().BeEquivalentTo(a);
+        foreach (var e in a) (await Api.SearchEntries(e.LexemeForm["en"]).ToArrayAsync()).Should().Contain(x => x.Id == e.Id);
+        errors.Should().BeEmpty();
+    }
+
+    /// everything on one thread, like the UI thread of the desktop app
+    [Fact]
+    public void OneThread()
+    {
+        var word = Api.CreateEntry(Big(10, "w")).GetAwaiter().GetResult();
+        var read = _fixture.GetService<LocalCommentReadStatusService>();
+        var id = Guid.NewGuid();
+        var sw = Stopwatch.StartNew();
+        OneThreadContext.Run(async () =>
+        {
+            await Task.WhenAll(
+                Api.UpdateEntry(word, EditAll(word, "b")),
+                Mark(), Api.CreateEntry(Big(1, "c")), Mark());
+            async Task Mark() { for (var i = 0; i < 20; i++) { await Task.Yield(); await read.MarkCommentsUnread([(Guid.NewGuid(), id)]); } }
+        });
+        Out($"ONETHREAD {sw.ElapsedMilliseconds} ms");
+        sw.ElapsedMilliseconds.Should().BeLessThan(10000);
+    }
+
+    [Fact]
+    public async Task AWaitingWriter_IsStillSentToAServerThatComparesTimes()
+    {
+        var word = await Api.CreateEntry(Big(10, "w"));
+        await using var other = await SecondWindow.Open(_fixture.DbPath!);
+        Task? waiting = null;
+        await Api.UpdateEntry(word, EditAll(word, "b"), InterceptedApi.Create(Api, m =>
+        {
+            if (waiting is not null) return;
+            waiting = Task.Run(() => other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "waited" } }));
+            Thread.Sleep(300);
+        }));
+        await waiting!;
+        await using var ctx = await _fixture.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var last = (await ctx.Set<Commit>().AsNoTracking().OrderBy(c => c.HybridDateTime.DateTime).Include(c => c.ChangeEntities).ToArrayAsync()).Last();
+        Out("ORDER waited is last: " + last.ChangeEntities.Any(c => c.Change is LcmCrdt.Changes.CreateEntryChange));
+        last.ChangeEntities.Should().Contain(c => c.Change is LcmCrdt.Changes.CreateEntryChange);
+    }
+
+    private (IMiniLcmApi, List<EntriesChangedEvent>) Notifying()
+    {
+        var bus = new ProjectEventBus(new GlobalEventBus(NullLogger<GlobalEventBus>.Instance), NullLogger<ProjectEventBus>.Instance);
+        var project = new CrdtProject("sena-3", _fixture.DbPath!);
+        var events = new List<EntriesChangedEvent>();
+        bus.OnEntriesChanged(project).Subscribe(e => { lock (events) events.Add(e); });
+        return (new MiniLcmApiNotifyWrapperFactory(bus).Create(Api, project), events);
+    }
+
+    [Fact]
+    public async Task AfterAFailedSave_TheViewerIsToldNothing()
+    {
+        var word = await Api.CreateEntry(Big(2, "w"));
+        var part = await Api.CreateEntry(Big(1, "part"));
+        var (api, events) = Notifying();
+        var after = EditAll(word, "typed");
+        after.Senses.RemoveAt(1);
+        after.PublishIn.Add(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "gone" } });
+        await ((Func<Task>)(() => api.UpdateEntry(word, after))).Should().ThrowAsync<Exception>();
+        Out("NOTIFY after failure: " + events.Count);
+        events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TwoSavesAtOnce_AreToldAfterEachIsSaved()
+    {
+        var (api, events) = Notifying();
+        var a = await Api.CreateEntry(Big(1, "a"));
+        var b = await Api.CreateEntry(Big(1, "b"));
+        var part = await Api.CreateEntry(Big(1, "part"));
+        var afterB = b.Copy();
+        afterB.Components = [ComplexFormComponent.FromEntries(afterB, part)];
+        afterB.LexemeForm["en"] = "b2";
+        // b starts while a is running and ends after it
+        var bInside = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var goOn = new SemaphoreSlim(0);
+        var first = true; Task? saveB = null;
+        var unwrapped = Api;
+        var saveA = api.UpdateEntry(a, EditAll(a, "a2"), InterceptedApi.Create(api, m =>
+        {
+            if (!first) return; first = false;
+            saveB = Task.Run(() => api.UpdateEntry(b, afterB, InterceptedApi.Create(api, m2 => { })));
+            Thread.Sleep(200);
+        }));
+        await saveA; await saveB!;
+        var told = events.Where(e => e.ChangedEntryIds.Contains(part.Id)).ToArray();
+        Out($"TWO events {events.Count}, about part {told.Length}");
+        told.Should().NotBeEmpty();
+    }
+}
+
+internal sealed class OneThreadContext : SynchronizationContext
+{
+    private readonly BlockingCollection<(SendOrPostCallback, object?)> _queue = new();
+    public override void Post(SendOrPostCallback d, object? state) => _queue.Add((d, state));
+    public static void Run(Func<Task> action)
+    {
+        var old = Current; var context = new OneThreadContext(); SetSynchronizationContext(context);
+        try
+        {
+            var task = action();
+            while (!task.IsCompleted) if (context._queue.TryTake(out var i, 50)) i.Item1(i.Item2);
+            task.GetAwaiter().GetResult();
+        }
+        finally { SetSynchronizationContext(old); }
+    }
+}
