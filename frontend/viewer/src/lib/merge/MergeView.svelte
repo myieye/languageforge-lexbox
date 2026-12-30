@@ -13,6 +13,7 @@
   import {cameFromDuplicates, entryBrowseParams, MergeParam} from '$lib/utils/search-params';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
+  import {useWritingSystemService} from '$project/data';
   import {watch} from 'runed';
   import {onDestroy, tick} from 'svelte';
   import {navigate, useLocation, useRouter} from 'svelte-routing';
@@ -31,6 +32,7 @@
   const viewService = useViewService();
   const labels = useMergeLabels();
   const mergeUndo = useMergeUndo();
+  const writingSystemService = useWritingSystemService();
   const location = useLocation();
   const {base} = useRouter();
   const view = $derived(viewService.currentView);
@@ -69,7 +71,8 @@
     await saveHandler.settled();
     const entries = await read(ids);
     if (!isCurrent() || !entries) return;
-    merge = new MergeState(entries[0], entries[1]);
+    // FieldWorks itself merges the words of a project that can't undo it
+    merge = new MergeState(entries[0], entries[1], features.undoMergeEntries ? undefined : writingSystemService.defaultVernacular?.wsId);
     void checkLinks();
     await tick();
     heading?.focus();

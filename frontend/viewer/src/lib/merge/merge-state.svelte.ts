@@ -8,10 +8,11 @@ export class MergeState {
   #firstStays = $state(true);
   #choices = $state.raw<MergeChoices>({});
   #groups = $state.raw<string[][]>([]);
+  #headwordWsId = $state.raw<string>();
 
   target = $derived(this.#firstStays ? this.#first : this.#second);
   source = $derived(this.#firstStays ? this.#second : this.#first);
-  plan = $derived(planMerge(this.target, this.source, {choices: this.#choices, groups: this.#groups}));
+  plan = $derived(planMerge(this.target, this.source, {choices: this.#choices, groups: this.#groups, headwordWsId: this.#headwordWsId}));
 
   /** Pairs that look like the same meaning and aren't combined, as [stays, goes] */
   alike = $derived.by(() => {
@@ -21,7 +22,8 @@ export class MergeState {
       senses.filter(({id}) => !own.includes(id)).filter(b => looksLikeSameMeaning(a, b)).map(b => [a.id, b.id] as const));
   });
 
-  constructor(first: IEntry, second: IEntry) {
+  constructor(first: IEntry, second: IEntry, headwordWsId?: string) {
+    this.#headwordWsId = headwordWsId;
     this.#first = first;
     this.#second = second;
     this.#firstStays = shouldStay(first, second);

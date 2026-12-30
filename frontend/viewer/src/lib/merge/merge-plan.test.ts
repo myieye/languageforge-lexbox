@@ -42,6 +42,24 @@ describe('planMerge', () => {
     expect(chosen.result.lexemeForm).toEqual({seh: 'Nyumba'});
   });
 
+  it('knows which lexeme form FieldWorks keeps as an allomorph', () => {
+    const target = entry('a', {lexemeForm: {seh: 'nyumba', ny: 'nyumba'}, citationForm: {seh: 'nyumba'}});
+    const source = entry('b', {lexemeForm: {seh: 'khumbi', ny: 'khumbi'}, citationForm: {seh: 'khumbi'}});
+    const keysOf = (headwordWsId: string | undefined, choices: MergeChoices = {}) => {
+      const {keptAsAllomorph, dropped} = planMerge(target, source, {choices, headwordWsId});
+      return [keptAsAllomorph, dropped].map(conflicts => conflicts.map(({key}) => key.replace('entry|', '')));
+    };
+    expect(keysOf(undefined)).toEqual([[], ['lexemeForm|seh', 'lexemeForm|ny', 'citationForm|seh']]);
+    expect(keysOf('seh')).toEqual([['lexemeForm|seh', 'lexemeForm|ny'], ['citationForm|seh']]);
+    const both: MergeChoices = {'entry|lexemeForm|seh': 'source', 'entry|lexemeForm|ny': 'source'};
+    expect(keysOf('seh', both)).toEqual([['lexemeForm|seh', 'lexemeForm|ny'], ['citationForm|seh']]);
+    // What is chosen from the other form is written over a text of the headword
+    expect(keysOf('seh', {'entry|lexemeForm|ny': 'source'})).toEqual([['lexemeForm|seh'], ['lexemeForm|ny', 'citationForm|seh']]);
+    // The same headword, so there is only one form afterwards
+    const same = planMerge(target, entry('b', {lexemeForm: {seh: 'nyumba', ny: 'khumbi'}}), {headwordWsId: 'seh'});
+    expect([same.keptAsAllomorph.length, same.dropped.length]).toEqual([0, 1]);
+  });
+
   it('never changes the headword by filling in a citation form', () => {
     const source = entry('b', {citationForm: {seh: 'nyumba zikulu'}});
     const plan = planMerge(entry('a'), source);

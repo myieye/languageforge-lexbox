@@ -48,6 +48,8 @@ export interface MergeOptions {
   choices?: MergeChoices;
   /** Meanings to combine, by id. The first of each group is the one that stays. */
   groups?: ReadonlyDeep<string[][]>;
+  /** The writing system that FieldWorks compares lexeme forms in. Only for projects where it merges the words: there the other form becomes an allomorph. */
+  headwordWsId?: string;
 }
 
 export interface MergePlan {
@@ -56,6 +58,8 @@ export interface MergePlan {
   conflicts: MergeConflict[];
   /** Conflicts in which one of the values is lost */
   dropped: MergeConflict[];
+  /** Conflicts in which the other lexeme form stays as an allomorph */
+  keptAsAllomorph: MergeConflict[];
   lostFormatting: LostFormatting[];
   /** For each remaining meaning, the ids that are combined into it, itself first */
   groups: Map<string, string[]>;
@@ -290,7 +294,7 @@ function normalizeGroups(groups: ReadonlyDeep<string[][]>, exists: (id: string) 
  */
 export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEntry>, options: MergeOptions = {}): MergePlan {
   if (target.id === source.id) throw new Error('An entry can not be merged into itself');
-  const {choices = {}, groups = []} = options;
+  const {choices = {}, groups = [], headwordWsId} = options;
   const merger = new Merger(choices);
   const result = copy(target) as IEntry;
   const added: MergeCounts = {components: 0, complexForms: 0, variantOf: 0, variants: 0, publications: 0};
@@ -330,10 +334,16 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
   result.complexForms = unique(result.complexForms.map(link => ({...link, componentSenseId: followSense(link.componentSenseId)})), complexFormKey);
   result.variants = unique(result.variants.map(link => ({...link, mainSenseId: followSense(link.mainSenseId)})), variantKey);
 
+  const notChosen = merger.conflicts.filter(({keep, target: own, source: other}) => (keep === 'target' && other) || (keep === 'source' && own));
+  // FieldWorks keeps the one form object as it is, and writes all that was chosen into the other
+  const headword = merger.conflicts.find(({field, wsId}) => field === 'lexemeForm' && wsId === headwordWsId);
+  const staysAsAllomorph = ({field, keep}: MergeConflict) => field === 'lexemeForm' && keep === headword?.keep;
+
   return {
     result,
     conflicts: merger.conflicts,
-    dropped: merger.conflicts.filter(({keep, target: own, source: other}) => (keep === 'target' && other) || (keep === 'source' && own)),
+    dropped: notChosen.filter(conflict => !staysAsAllomorph(conflict)),
+    keptAsAllomorph: notChosen.filter(staysAsAllomorph),
     lostFormatting: merger.lostFormatting,
     groups: remaining,
     linksBetween,

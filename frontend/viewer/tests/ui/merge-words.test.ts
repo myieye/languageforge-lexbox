@@ -150,6 +150,41 @@ test('lists what is lost, and swaps the two', async ({page}) => {
   expect((await getEntry(page, GOES))!.senses).toHaveLength(3);
 });
 
+test('in a FieldWorks project, the other lexeme form is kept as an allomorph', async ({page}) => {
+  const [stays, goes] = words();
+  await start(page, [stays, {...goes, lexemeForm: {seh: 'karumba'}}]);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setMerging(true, false));
+  await openEntry(page, STAYS);
+  await openPicker(page);
+  await page.getByRole('dialog').getByRole('textbox').fill('karumba');
+  await candidates(page).filter({hasText: 'karumba'}).click();
+
+  await expect(page.getByTestId('merge-allomorph')).toHaveText('Kept as an allomorph: karumba');
+  await expect(summary(page)).toContainText('Everything is kept');
+  await expect(page.getByTestId('merge-lost')).toBeHidden();
+  const choice = page.locator('[data-merge-choice^="entry|lexemeForm"]');
+  await expect(choice).toContainText('Kept as an allomorph');
+  await expect(choice).not.toContainText('Will be lost');
+  await expect(choice.locator('.line-through')).toHaveCount(0);
+  await choice.getByRole('radio', {name: 'karumba'}).click();
+  await expect(page.getByTestId('merge-allomorph')).toHaveText('Kept as an allomorph: kalumba');
+});
+
+test('in a project that FieldWorks Lite merges itself, the other lexeme form is lost', async ({page}) => {
+  const [stays, goes] = words();
+  await start(page, [stays, {...goes, lexemeForm: {seh: 'karumba'}}]);
+  await openEntry(page, STAYS);
+  await openPicker(page);
+  await page.getByRole('dialog').getByRole('textbox').fill('karumba');
+  await candidates(page).filter({hasText: 'karumba'}).click();
+
+  const choice = page.locator('[data-merge-choice^="entry|lexemeForm"]');
+  await expect(choice).toContainText('Will be lost');
+  await expect(choice.locator('.line-through')).toHaveText('karumba');
+  await expect(page.getByTestId('merge-lost')).toContainText('karumba');
+  await expect(page.getByTestId('merge-allomorph')).toBeHidden();
+});
+
 test('lists formatting that is lost although the text is kept', async ({page}) => {
   const [stays, goes] = words();
   const note = (format: object) => ({note: {en: {spans: [{ws: 'en', text: 'Check the tone.', ...format}]}}});

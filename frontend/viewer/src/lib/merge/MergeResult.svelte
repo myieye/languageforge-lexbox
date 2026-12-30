@@ -118,7 +118,7 @@
     <section aria-labelledby="merge-choices" class="space-y-4">
       <h2 id="merge-choices" class="text-lg font-semibold">{$t`Different in the two`}</h2>
       {#each wordConflicts as conflict (conflict.key)}
-        <MergeChoice {conflict} {targetName} {sourceName} onchoose={(key, keep) => merge.choose(key, keep)} />
+        <MergeChoice {conflict} {targetName} {sourceName} keptAsAllomorph={plan.keptAsAllomorph.includes(conflict)} onchoose={(key, keep) => merge.choose(key, keep)} />
       {/each}
     </section>
   {/if}
@@ -206,6 +206,10 @@
     </Collapsible.Root>
   {/if}
 
+  {#if plan.keptAsAllomorph.length}
+    <p class="text-sm text-muted-foreground wrap-anywhere" data-testid="merge-allomorph">{$t`Kept as an allomorph: ${plan.keptAsAllomorph.map(conflict => labels.notChosen(conflict)).join(' / ')}`}</p>
+  {/if}
+
   {#if plan.dropped.length || plan.lostFormatting.length || plan.linksBetween}
     <section aria-labelledby="merge-lost">
       <h2 id="merge-lost" tabindex="-1" class="mb-2 rounded text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{$t`Will be lost`}</h2>
@@ -214,7 +218,7 @@
           <li class="flex items-center gap-2 px-3 py-2">
             <span class="min-w-0 grow wrap-anywhere">
               <span class="text-muted-foreground">{[labels.field(conflict), labels.writingSystem(conflict.wsId)].filter(Boolean).join(' · ')}</span>
-              <span class="line-through decoration-destructive" lang={conflict.wsId} data-ws={conflict.wsId}>{labels.lost(conflict)}</span>
+              <span class="line-through decoration-destructive" lang={conflict.wsId} data-ws={conflict.wsId}>{labels.notChosen(conflict)}</span>
             </span>
             <Button variant="ghost" size="sm" class="max-md:min-h-11" onclick={() => showChoice(conflict.key)} aria-label={$t`Change ${labels.field(conflict)}`}>{$t`Change`}</Button>
           </li>

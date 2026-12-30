@@ -2989,6 +2989,14 @@ msgstr "Keep the other entry"
 msgid "Keep the other word"
 msgstr "Keep the other word"
 
+#: src/lib/merge/MergeChoice.svelte
+msgid "Kept as an allomorph"
+msgstr "Kept as an allomorph"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Kept as an allomorph: {0}"
+msgstr "Kept as an allomorph: {0}"
+
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
