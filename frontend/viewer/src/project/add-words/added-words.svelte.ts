@@ -234,12 +234,14 @@ export class AddedWords {
     return !!this.#open(data => !data.word);
   }
 
-  #target(isFree: (word: StoredWord) => boolean): AddedWord {
+  /** The prompt may have changed since the text or photo was begun. Then the word isn't the one to add a sound to. */
+  #target(isFree: (word: StoredWord) => boolean, prompt: ListPrompt | undefined): AddedWord {
     this.commitRemoval();
-    const open = this.#open(isFree);
+    const isCurrent = prompt === this.prompt;
+    const open = isCurrent && this.#open(isFree);
     if (open) return open;
-    const word = this.#new(this.prompt);
-    this.current = word;
+    const word = this.#new(prompt);
+    if (isCurrent) this.current = word;
     this.words = [word, ...this.words];
     return word;
   }
@@ -256,11 +258,8 @@ export class AddedWords {
     });
   }
 
-  /** The prompt may have changed since the word was typed. Then the word isn't the one to add a sound to. */
   addText(prompt: ListPrompt | undefined, word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
-    let target: AddedWord;
-    if (prompt === this.prompt) target = this.#target(data => !data.word);
-    else this.words = [target = this.#new(prompt), ...this.words];
+    const target = this.#target(data => !data.word, prompt);
     this.setWord(target, word, morphType, marked);
     return target;
   }
@@ -282,8 +281,8 @@ export class AddedWords {
     this.#save(target);
   }
 
-  addPhoto(file: File): AddedWord {
-    const target = this.#target(data => !data.photo);
+  addPhoto(file: File, prompt?: ListPrompt): AddedWord {
+    const target = this.#target(data => !data.photo, prompt);
     target.data.photo = {pieces: [file], type: file.type, name: file.name};
     this.#save(target);
     return target;

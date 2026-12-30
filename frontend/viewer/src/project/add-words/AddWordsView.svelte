@@ -12,7 +12,7 @@
   import {cn} from '$lib/utils';
   import {t} from 'svelte-i18n-lingui';
   import {onDestroy} from 'svelte';
-  import {useAddedWords, type AddedWord} from './added-words.svelte';
+  import {useAddedWords, type AddedWord, type ListPrompt} from './added-words.svelte';
   import {MAX_SECONDS, VoiceRecorder} from './voice-recorder.svelte';
   import {prepareWordPhoto} from './word-photo';
   import TopicBar from './TopicBar.svelte';
@@ -87,15 +87,16 @@
   async function takePhoto() {
     if (!platform.features.supportsImageCapture) return fileInput?.click();
     openingCamera = true;
+    const {prompt} = words; // the arrow can be pressed until the camera covers it
     try {
       const result = await platform.service.captureImage();
-      if (result) await addPhoto(new File([await result.image.arrayBuffer()], result.fileName ?? 'photo.jpg', {type: result.contentType}));
+      if (result) await addPhoto(new File([await result.image.arrayBuffer()], result.fileName ?? 'photo.jpg', {type: result.contentType}), prompt);
     } finally {
       openingCamera = false;
     }
   }
 
-  async function addPhoto(file: File) {
+  async function addPhoto(file: File, prompt: ListPrompt | undefined) {
     let photo: File;
     preparingPhoto = true;
     try {
@@ -106,7 +107,7 @@
     } finally {
       preparingPhoto = false;
     }
-    words.addPhoto(photo);
+    words.addPhoto(photo, prompt);
     announcement = $t`Photo saved`;
   }
 
@@ -224,7 +225,7 @@
     <p class="sr-only" role="status">{announcement}</p>
   </footer>
   <input bind:this={fileInput} type="file" accept={ACCEPTED_PICTURE_TYPES} capture="environment" class="hidden" data-testid="photo-file"
-    onchange={({currentTarget}) => { const file = currentTarget.files?.[0]; currentTarget.value = ''; if (file) void addPhoto(file); }} />
+    onchange={({currentTarget}) => { const file = currentTarget.files?.[0]; currentTarget.value = ''; if (file) void addPhoto(file, words.prompt); }} />
 </div>
 
 {#if choosingList}

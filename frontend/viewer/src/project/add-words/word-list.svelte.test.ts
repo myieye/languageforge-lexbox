@@ -141,6 +141,16 @@ it('adds a word that comes late to its own prompt, and it gets nothing from the 
   expect(saved()).toEqual(expect.arrayContaining([['a', [{en: 'water'}]], [undefined, [{en: 'moon'}]]]));
 });
 
+it('gives a photo the meaning that was there when the camera was opened', async () => {
+  const {words, list} = await start(['water', 'moon']);
+  const {prompt} = words;
+  list.next();
+  words.addPhoto(new File(['photo'], 'photo.jpg', {type: 'image/jpeg'}), prompt);
+  expect(words.current).toBeUndefined();
+  await settled(words);
+  expect(saved()).toEqual([[undefined, [{en: 'water'}]]]);
+});
+
 it('keeps the meaning of a recording when the app is killed', async () => {
   const {words} = await start(['water', 'moon']);
   words.beginRecording('audio/webm').add(new Blob(['sound']));
@@ -299,7 +309,7 @@ it('asks again for a meaning that has only a photo', async () => {
   expect(at(list)).toBe('water');
   expect(list.existing).toHaveLength(1);
   list.next();
-  const word = words.addPhoto(new File(['photo'], 'photo.jpg', {type: 'image/jpeg'}));
+  const word = words.addPhoto(new File(['photo'], 'photo.jpg', {type: 'image/jpeg'}), words.prompt);
   expect(list.answered).toBe(false);
   expect(list.unanswered).toBe(2);
   say(words);
@@ -360,7 +370,7 @@ it('looks for the words of the new list also when it is chosen while the diction
 
 it('gives a sound to no word with the same meaning in another language', async () => {
   const {words, list} = await start(['sol'], 'es');
-  const word = words.addPhoto(new File(['photo'], 'photo.jpg', {type: 'image/jpeg'}));
+  const word = words.addPhoto(new File(['photo'], 'photo.jpg', {type: 'image/jpeg'}), words.prompt);
   await list.replace({prompts: ['sol'], language: 'pt'});
   words.current = word;
   expect(say(words)).not.toBe(word);
