@@ -2,6 +2,7 @@ using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
 using MiniLcm.Models;
 using SIL.LCModel;
 using SIL.LCModel.Core.Text;
