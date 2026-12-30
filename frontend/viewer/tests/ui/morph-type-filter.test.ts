@@ -21,7 +21,7 @@ test('Lite morph type preset follows the view and Reset', async ({page}) => {
   });
 
   await test.step('Show all clears it, Reset brings it back', async () => {
-    await page.getByRole('button', {name: 'Show all'}).click();
+    await page.getByRole('button', {name: 'Show all'}).last().click();
     await expect(morphTypeTrigger('Any morph type')).toBeVisible();
     await expect(hint).toBeHidden();
     await expect(morphTypeTrigger('Any morph type')).toBeFocused();
@@ -33,7 +33,7 @@ test('Lite morph type preset follows the view and Reset', async ({page}) => {
   });
 
   await test.step('Picking a kind or a group header updates the selection', async () => {
-    await page.getByRole('button', {name: 'Show all'}).click();
+    await page.getByRole('button', {name: 'Show all'}).last().click();
     await morphTypeTrigger('Any morph type').click();
     // Each kind shows how many entries use it; the demo project's entries are mostly stems
     const stemOption = page.getByRole('option', {name: /^stem \(\d+\)$/});
