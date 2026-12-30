@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using LcmCrdt.Changes;
 using MiniLcm.SyncHelpers;
 
@@ -86,5 +87,25 @@ public class SenseParentTests : IAsyncLifetime
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetSenseParentChange(_subsense, _parent));
 
         (await _fixture.Api.GetEntry(_entryId))!.Senses.Should().BeEmpty();
+    }
+
+    /// <summary>An older app stores the parents of FieldWorks as they came, and can't apply them</summary>
+    [Theory, InlineData(2), InlineData(LcmCrdtKernel.SubsensesModelVersion - 1)]
+    public async Task ParentsStoredByAnOlderApp_AreThereAfterTheUpgrade(int version)
+    {
+        await _fixture.Api.UpdateSense(_entryId, _subsense, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited"));
+        var expected = (await _fixture.Api.GetEntry(_entryId))!.Senses;
+
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"UPDATE Sense SET ParentSenseId = NULL");
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"UPDATE Snapshots SET Entity = json_remove(Entity, '$.Obj.ParentSenseId') WHERE TypeName = 'Sense'");
+        (await OlderApp.StoreChanges(_fixture, version)).Should().BeEquivalentTo(nameof(SetSenseParentChange));
+        await OlderApp.StoreModelVersion(_fixture.DataModel, version);
+        (await _fixture.Api.GetSense(_entryId, _subsense))!.ParentSenseId.Should().BeNull();
+
+        (await _fixture.DataModel.ReconcileModelVersions()).StoredVersion.Should().Be(version);
+
+        var senses = (await _fixture.Api.GetEntry(_entryId))!.Senses;
+        senses.Should().BeEquivalentTo(expected, options => options.WithStrictOrdering());
+        senses.Select(s => (s.ParentSenseId, s.Gloss["en"])).Should().Equal((null, "parent"), (_parent, "edited"));
     }
 }
