@@ -1291,6 +1291,10 @@ msgstr "Couldn't get the FieldWorks Classic status from Lexbox."
 msgid "Couldn't load results for this search. Showing the previous results."
 msgstr "Couldn't load results for this search. Showing the previous results."
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Couldn't load the allomorphs."
+msgstr "Couldn't load the allomorphs."
+
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Couldn't load the plugin file."
 msgstr "Couldn't load the plugin file."
@@ -5165,6 +5169,7 @@ msgstr "Trusted"
 msgid "Try {0}"
 msgstr "Try {0}"
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte

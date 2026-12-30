@@ -9,8 +9,12 @@ export type AlternateForms = {
   readonly current: IAllomorph[];
   /** Undefined until it is loaded */
   readonly newType: INewAllomorphType | undefined;
+  /** The last try to load them failed, so {@link current} can be empty or outdated */
+  readonly failed: boolean;
   refresh(): Promise<void>;
 };
+
+type Loaded = {id: string, allomorphs: IAllomorph[], newType?: INewAllomorphType, failed: boolean};
 
 /**
  * The entry's forms apart from its lexeme form. Loaded beside the entry, so they can't enter its update diff.
@@ -23,11 +27,17 @@ export function useAlternateForms(getEntry: () => ReadonlyDeep<IEntry> | undefin
 
   const loaded = resource(
     () => entryId,
-    async (id, _previousId, {signal}) => {
+    async (id, _previousId, {signal, data}: {signal: AbortSignal, data?: Loaded}): Promise<Loaded | undefined> => {
       if (!id) return undefined;
-      const [allomorphs, newType] = await Promise.all([api.getAllomorphs(id), api.getNewAllomorphType(id)]);
-      signal.throwIfAborted();
-      return {id, allomorphs, newType};
+      try {
+        const [allomorphs, newType] = await Promise.all([api.getAllomorphs(id), api.getNewAllomorphType(id)]);
+        signal.throwIfAborted();
+        return {id, allomorphs, newType, failed: false};
+      } catch (error) {
+        signal.throwIfAborted();
+        console.error('Failed to load allomorphs', error);
+        return data?.id === id ? {...data, failed: true} : {id, allomorphs: [], failed: true};
+      }
     },
   );
 
@@ -46,6 +56,9 @@ export function useAlternateForms(getEntry: () => ReadonlyDeep<IEntry> | undefin
     },
     get newType() {
       return current?.newType;
+    },
+    get failed() {
+      return !!current?.failed;
     },
     refresh,
   };
