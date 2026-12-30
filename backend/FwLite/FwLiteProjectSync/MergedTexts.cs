@@ -219,18 +219,20 @@ internal static class MergedTexts
     private static bool IsJoinOf(string now, string before, string added, string[] gone)
     {
         // FieldWorks leaves a text that is the same in both. And one that had none can have got its first text from anybody
-        return added != "" && added != before
-            && now.StartsWith(before + Separator, StringComparison.Ordinal) && IsMadeOf(now[(before + Separator).Length..], gone, isAddedIn: false);
+        if (added == "" || added == before || !now.StartsWith(before + Separator, StringComparison.Ordinal)) return false;
+        var rest = now[(before + Separator).Length..];
+        // If the others can make the same text without this one, nothing tells whether it was merged
+        return IsMadeOf(rest, gone) && !IsMadeOf(rest, Without(gone, added));
 
-        // In any order: one can have been merged into another one first. If the same text is left over, nothing tells which of the two was merged
-        bool IsMadeOf(string text, string[] parts, bool isAddedIn) => parts.Index().Any(part =>
+        // In any order: one can have been merged into another one first
+        static bool IsMadeOf(string text, string[] parts) => parts.Distinct().Any(part =>
+            part != "" && (text == part || (text.StartsWith(part + Separator, StringComparison.Ordinal) && IsMadeOf(text[(part + Separator).Length..], Without(parts, part)))));
+
+        static string[] Without(string[] parts, string part)
         {
-            string[] others = [.. parts.Where((_, i) => i != part.Index)];
-            var isIn = isAddedIn || part.Item == added;
-            return part.Item != "" && (text == part.Item
-                ? isIn && !others.Contains(added)
-                : text.StartsWith(part.Item + Separator, StringComparison.Ordinal) && IsMadeOf(text[(part.Item + Separator).Length..], others, isIn));
-        });
+            var index = Array.IndexOf(parts, part);
+            return [.. parts[..index], .. parts[(index + 1)..]];
+        }
     }
 
     private static string Text(MultiString texts, WritingSystemId ws) => texts.Values.TryGetValue(ws, out var text) ? text ?? "" : "";
