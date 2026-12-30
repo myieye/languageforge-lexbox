@@ -4,7 +4,7 @@ import {defaultSense} from '$lib/utils';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {ConnectionLostError} from '$lib/services/backend-connection';
 import {flushSync} from 'svelte';
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {AddedWords, type AddedWord} from './added-words.svelte';
 import type {StoredWord, WordStore} from './word-store';
 
@@ -40,7 +40,7 @@ const api = {
   }),
   createPicture: (entryId: string, _: string, picture: IPicture) => call('createPicture', () => entries.get(entryId)!.senses[0].pictures.push(picture)),
   addSemanticDomainToSense: (senseId: string, {id}: ISemanticDomain) => call('addSemanticDomainToSense', () => topics.push([senseId, id])),
-  deleteEntry: (id: string) => Promise.resolve(void entries.delete(id)),
+  deleteEntry: (id: string) => call('deleteEntry', () => void entries.delete(id)),
   saveFile: (_: Blob, {filename}: {filename: string}) => call('saveFile', () => {
     files.push(filename);
     return {result: 'SavedLocally', mediaUri: `media/${filename}`};
@@ -402,6 +402,126 @@ describe('taking a word off', () => {
     words.commitRemoval();
     await vi.waitFor(() => expect(entries.size).toBe(0));
     expect(words.words).toEqual([]);
+  });
+
+  describe('and then the app is closed', () => {
+    beforeEach(() => void vi.stubGlobal('navigator', {locks: fakeLocks()}));
+    afterEach(() => void vi.unstubAllGlobals());
+
+    /** Killed: nothing is finished, and somebody else gets the lock at once */
+    const restart = async () => {
+      vi.stubGlobal('navigator', {locks: fakeLocks()});
+      const words = open();
+      await words.start();
+      return words;
+    };
+    async function removed(change?: (words: AddedWords) => void) {
+      const words = open();
+      await words.start();
+      const word = words.addText('nyumba');
+      words.setGloss(word, 'house');
+      record(words);
+      await settled(words);
+      words.remove(word);
+      change?.(words);
+      only();
+      return words;
+    }
+
+    it('it is deleted at the next start', async () => {
+      await removed();
+      const words = await restart();
+      await vi.waitFor(() => expect(entries.size + stored.size).toBe(0));
+      expect(words.words).toEqual([]);
+    });
+
+    it('it stays when it was put back', async () => {
+      await removed(words => words.putBack());
+      expect(stored.size).toBe(0);
+      const words = await restart();
+      await settled(words);
+      only();
+    });
+
+    it('it stays when somebody else wrote more in it', async () => {
+      await removed();
+      only().lexemeForm.seh = 'nyumba yanga';
+      const words = await restart();
+      await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'saved', word: 'nyumba'}]));
+      only();
+      expect(stored.size).toBe(0);
+    });
+
+    it('it is deleted when it was still being saved', async () => {
+      const words = open();
+      const word = words.addPhoto(photo());
+      words.remove(word);
+      await word.running;
+      only();
+      expect(stored.get(word.id)).toMatchObject({removed: true, saved: {photo: 'media/photo.jpg'}});
+      await restart();
+      await vi.waitFor(() => expect(entries.size + stored.size).toBe(0));
+    });
+
+    it('one that was not saved yet is saved when it was put back', async () => {
+      failNext.createEntry = 'before';
+      const words = open();
+      const word = words.addPhoto(photo());
+      await settled(words);
+      failNext.createEntry = 'before';
+      words.remove(word);
+      words.putBack();
+      await settled(words);
+      expect(entries.size).toBe(0);
+      await settled(await restart());
+      await vi.waitFor(() => expect(only().senses[0].pictures).toHaveLength(1));
+    });
+
+    it('it is deleted when that failed before', async () => {
+      const words = await removed();
+      failNext.deleteEntry = 'before';
+      words.commitRemoval();
+      await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed'}]));
+      await restart();
+      await vi.waitFor(() => expect(entries.size + stored.size).toBe(0));
+    });
+
+    it('it stays when trying again was pressed after that failed', async () => {
+      const words = await removed();
+      failNext.deleteEntry = 'before';
+      words.commitRemoval();
+      await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed'}]));
+      words.retryAll();
+      await settled(words);
+      await settled(await restart());
+      only();
+    });
+
+    it('the field for the next word does not bring it back', async () => {
+      const first = open();
+      const word = first.addText('nyumba');
+      await settled(first);
+      const inTheField = {...word.data, saved: undefined};
+      first.remove(word);
+      vi.stubGlobal('navigator', {locks: fakeLocks()});
+      const words = open();
+      void words.start();
+      const resumed = await words.resume(inTheField);
+      await resumed.answer;
+      expect(resumed.existing).toEqual([]);
+      await vi.waitFor(() => expect(entries.size + stored.size).toBe(0));
+      expect(words.words).toEqual([]);
+    });
+
+    it('another window leaves it alone as long as it can be put back here', async () => {
+      const words = await removed();
+      const other = open();
+      await other.start();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      only();
+      words.putBack();
+      expect(other.words).toEqual([]);
+    });
   });
 
   it('a word that somebody else deleted does not come back', async () => {
