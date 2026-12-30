@@ -47,9 +47,7 @@ export class NewEntryMorphType {
 
   readonly showPicker = $derived.by(() => this.#deps.alwaysShowPicker() || this.#unusual);
 
-  readonly checks: Record<string, LexemeFormCheck> = $derived.by(() => Object.fromEntries(this.#deps.vernacularWsIds()
-    .filter(wsId => this.#entry.lexemeForm[wsId]?.trim())
-    .map(wsId => [wsId, checkLexemeForm(this.#entry.lexemeForm[wsId], this.#entry.morphType, this.#deps.morphTypes.current)])));
+  readonly checks: Record<string, LexemeFormCheck> = $derived.by(() => this.#check(this.#entry));
 
   readonly blocked = $derived.by(() => Object.values(this.checks).some(check => check.problem && check.problem.kind !== 'leftoverMarker'));
 
@@ -62,11 +60,7 @@ export class NewEntryMorphType {
     .filter(([wsId]) => this.#settledProblems.current[wsId])));
 
   /** The lexeme form as it will be stored: markers stripped */
-  readonly storedLexemeForm = $derived.by(() => {
-    const lexemeForm = {...this.#entry.lexemeForm};
-    for (const [wsId, check] of Object.entries(this.checks)) lexemeForm[wsId] = check.stored;
-    return lexemeForm;
-  });
+  readonly storedLexemeForm = $derived.by(() => this.toStored(this.#entry));
 
   constructor(deps: NewEntryMorphTypeDeps) {
     this.#deps = deps;
@@ -94,6 +88,18 @@ export class NewEntryMorphType {
       this.#unusual = true;
       this.announced = untrack(() => this.#entry.morphType);
     });
+  }
+
+  #check({lexemeForm, morphType}: IEntry): Record<string, LexemeFormCheck> {
+    return Object.fromEntries(this.#deps.vernacularWsIds()
+      .filter(wsId => lexemeForm[wsId]?.trim())
+      .map(wsId => [wsId, checkLexemeForm(lexemeForm[wsId], morphType, this.#deps.morphTypes.current)]));
+  }
+
+  toStored(entry: IEntry): IEntry['lexemeForm'] {
+    const lexemeForm = {...entry.lexemeForm};
+    for (const [wsId, check] of Object.entries(this.#check(entry))) lexemeForm[wsId] = check.stored;
+    return lexemeForm;
   }
 
   /** The user picked a type: hold it and rewrite the markers to match */

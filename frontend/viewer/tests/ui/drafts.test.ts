@@ -313,6 +313,19 @@ test.describe('A half-filled new word', () => {
     await expect(form).toBeVisible();
   }
 
+  /** Adding a word takes until 'test-create'. */
+  function holdNextWord(page: Page) {
+    return page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createEntry = api.createEntry.bind(api);
+      api.createEntry = async (...args) => {
+        document.body.dataset.creating = 'true';
+        await new Promise<void>((resolve) => window.addEventListener('test-create', () => resolve(), {once: true}));
+        return createEntry(...args);
+      };
+    });
+  }
+
   for (const [way, leave] of Object.entries(waysOut)) {
     test(`is there again after ${way}`, async () => {
       await openDialog();
@@ -490,14 +503,7 @@ test.describe('A half-filled new word', () => {
   });
 
   test('opened again while it is being added is not closed or lost by that', async ({page}) => {
-    await page.evaluate(() => {
-      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      const createEntry = api.createEntry.bind(api);
-      api.createEntry = async (...args) => {
-        await new Promise<void>((resolve) => window.addEventListener('test-create', () => resolve(), {once: true}));
-        return createEntry(...args);
-      };
-    });
+    await holdNextWord(page);
     await openDialog();
     await form.fill('zzslow');
     await dialog.getByRole('button', {name: /add word|create entry/i}).click();
@@ -515,14 +521,7 @@ test.describe('A half-filled new word', () => {
 
   for (const isClosed of [false, true]) {
     test(`gets what was typed while it was being added${isClosed ? ' before closing' : ''}`, async ({page}) => {
-      await page.evaluate(() => {
-        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-        const createEntry = api.createEntry.bind(api);
-        api.createEntry = async (...args) => {
-          await new Promise<void>((resolve) => window.addEventListener('test-create', () => resolve(), {once: true}));
-          return createEntry(...args);
-        };
-      });
+      await holdNextWord(page);
       await openDialog();
       await form.fill('zzslow');
       await page.keyboard.press('Enter');
@@ -540,6 +539,34 @@ test.describe('A half-filled new word', () => {
         return words.map((w) => [w.lexemeForm.seh, w.senses.map((s) => s.gloss.en)]);
       }).toEqual([['zzslow', ['typed meanwhile']]]);
     });
+  }
+
+  for (const isClosed of [false, true]) {
+    for (const [change, typed, later, stored] of [
+      ['a longer suffix', '-zzed', '-zzeds', ['zzeds', 'Suffix']],
+      ['a word that became a suffix', 'zzed', '-zzed', ['zzed', 'Suffix']],
+      ['no word anymore', '-zzed', '', ['zzed', 'Suffix']],
+    ] as const) {
+      test(`that was changed while it was being added to ${change} is stored right${isClosed ? ' after closing' : ''}`, async ({page}) => {
+        await holdNextWord(page);
+        await openDialog();
+        await form.fill(typed);
+        const isCreating = page.locator('body[data-creating]');
+        await expect(async () => { // the first time only shows the morph type of a suffix
+          await form.press('Enter');
+          await expect(isCreating).toBeAttached({timeout: 500});
+        }).toPass();
+        await form.fill(later);
+        await gloss.fill('typed meanwhile');
+        if (isClosed) await page.keyboard.press('Escape');
+        await page.evaluate(() => window.dispatchEvent(new Event('test-create')));
+        await expect(dialog).toBeHidden();
+        await expect.poll(async () => {
+          const words = await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzed'));
+          return words.map((w) => [w.lexemeForm.seh, w.morphType, w.senses.map((s) => s.gloss.en)]);
+        }).toEqual([[...stored, ['typed meanwhile']]]);
+      });
+    }
   }
 
   test('only opened with a search text is not kept', async ({page}) => {

@@ -35,7 +35,7 @@
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
   import {useDrafts} from './drafts.svelte';
   import {useEntryAutosave} from './entry-autosave.svelte';
-  import {changedTexts, mergeEdit, same} from './merge-edit';
+  import {changedTexts, same} from './merge-edit';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
 
@@ -152,12 +152,11 @@
         return;
       }
 
-      const typed = $state.snapshot(entry);
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
       creatingId = entrySnapshot.id;
       await saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(entrySnapshot)));
-      const added = saveTypedSince(typed, entrySnapshot);
+      const added = saveTypedSince(entrySnapshot);
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
       resolve(added);
@@ -173,16 +172,20 @@
   }
 
   /** What was typed while the word was being added, also if the dialog was closed after that */
-  function saveTypedSince(before: IEntry, added: IEntry): IEntry {
+  function saveTypedSince(added: IEntry): IEntry {
     if (entry.id === added.id) {
       editor?.commitFields();
       storeDraft(added);
     }
     const draft = drafts.get(added.id);
     if (!draft) return added; // discarded
-    const {merged} = mergeEdit<IEntry>(before, {...draft.entry, senses: draft.sense ? [draft.sense] : []}, added);
-    if (!same(added, merged)) autosave.save(added, merged);
-    return merged;
+    const typed = {...draft.entry, lexemeForm: morphType.toStored(draft.entry), senses: draft.sense ? [draft.sense] : []};
+    if (!hasHeadword(typed)) { // a word can't do without
+      const {lexemeForm, citationForm, morphType} = added;
+      Object.assign(typed, {lexemeForm, citationForm, morphType});
+    }
+    autosave.save(added, typed);
+    return typed;
   }
 
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
@@ -198,12 +201,16 @@
   /** The word that is being added, also after the dialog closed */
   let creatingId: string | undefined;
 
+  /** Only an audio lexeme form or citation form is enough */
+  function hasHeadword({lexemeForm, citationForm}: IEntry): boolean {
+    return !!(writingSystemService.first(lexemeForm) ?? writingSystemService.first(citationForm));
+  }
+
   let errors: string[] = $state([]);
   function validateEntry(): boolean {
     errors = [];
     if (morphType.blocked) return false; // shown under the lexeme form
-    // Allow entries with only an audio lexeme-form or citation-form to be created
-    if (!(writingSystemService.first(storedEntry.lexemeForm) ?? writingSystemService.first(entry.citationForm))) {
+    if (!hasHeadword(storedEntry)) {
       errors.push(pt($t`Lexeme form or Citation form is required`, $t`Word or Display as is required`, viewService.currentView));
     }
     return errors.length === 0;
