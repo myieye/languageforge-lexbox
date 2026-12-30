@@ -61,10 +61,10 @@ export class EntryApiHelper {
   }
 
   async getEntryIndex(entryId: string): Promise<number> {
-    return this.page.evaluate(async ({id, filter}) => {
+    return this.page.evaluate(async ({id, order, filter}) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      return api.getEntryIndex(id, undefined, {filter});
-    }, {id: entryId, filter: LISTED});
+      return api.getEntryIndex(id, undefined, {order, filter});
+    }, {id: entryId, order: DEFAULT_ORDER, filter: LISTED});
   }
 
   async createEntryAtIndex(targetIndex: number): Promise<{id: string; headword: string}> {
