@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type {IEntry, IExampleSentence, ISense} from '$lib/dotnet-types';
+  import type {SubjectComments} from '../comments/SubjectCommentsButton.svelte';
 
   export type Props = {
     entry: IEntry;
@@ -15,6 +16,8 @@
     senseIdToShow?: string;
     /** Without an element when the view hides it */
     onsenseshown?: (element?: Element) => void;
+    /** Left out where there is no place to show comments. */
+    comments?: SubjectComments;
   };
 </script>
 <script lang="ts">
@@ -24,6 +27,7 @@
   import {cn, defaultExampleSentence, defaultSense} from '$lib/utils';
   import {asString, useWritingSystemService} from '$project/data';
   import EntityListItemActions from '../EntityListItemActions.svelte';
+  import SubjectCommentsButton from '../comments/SubjectCommentsButton.svelte';
   import AddSenseFab from './AddSenseFab.svelte';
   import ExampleEditorPrimitive from './ExampleEditorPrimitive.svelte';
   import SenseEditorPrimitive from './SenseEditorPrimitive.svelte';
@@ -33,12 +37,15 @@
   import {pt} from '$lib/views/view-text';
   import {Button} from '$lib/components/ui/button';
   import {watch} from 'runed';
+  import {tick} from 'svelte';
+  import {prefersReducedMotion} from 'svelte/motion';
   import FabContainer from '$lib/components/fab/fab-container.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import DevContent from '$lib/layout/DevContent.svelte';
   import ObjectHeader from './ObjectHeader.svelte';
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
+  import {isAllReadOnly, withoutReadOnly} from '$lib/views/view-data';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
   import {useDrafts} from '../drafts.svelte';
   import {useNotifyNotSaved} from '../entry-autosave.svelte';
@@ -47,7 +54,7 @@
   import {isCustomFieldId, type WithCustomFields} from '$lib/views/custom-fields';
   import type {FieldId} from '$lib/views/entity-config';
   import type {TypedViewField} from '$lib/views/view-data';
-  import {senseDepth, senseNumbers} from '../sense-numbers';
+  import {moveSenseTo, senseDepth, senseNumbers, senseSiblings} from '../sense-numbers';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -62,6 +69,7 @@
     ondelete,
     senseIdToShow,
     onsenseshown,
+    comments,
   }: Props = $props();
 
   const dialogService = useDialogsService();
@@ -105,7 +113,7 @@
   }
 
   // Pictures are saved straight to the API against an existing sense, so they can only be added once it exists
-  const draftSenseFields = $derived(viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures'));
+  const draftSenseFields = $derived(withoutReadOnly(viewService.currentView.senseFields).filter(f => f.fieldId !== 'pictures'));
 
   function addSense() {
     // e.g. a pictures-only view: the dialog would be empty
@@ -197,21 +205,34 @@
     return [];
   }
 
+  // Called when the object is gone already, so the next one has its number
+  function focusTarget(headingId: string, addButton: string): HTMLElement | null | undefined {
+    return editorElem?.querySelector(`#${headingId}`)?.parentElement?.querySelector<HTMLElement>('h2, h3')
+      ?? editorElem?.querySelector<HTMLElement>(addButton);
+  }
+
   async function deleteSense(sense: ISense) {
+    const number = entry.senses.indexOf(sense) + 1;
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
-    if (!await dialogService.promptDelete(pt($t`sense`, $t`meaning`, viewService.currentView), label, {warning: deleteWarning(entry, sense.id)})) return;
+    if (!await dialogService.promptDelete(pt($t`sense`, $t`meaning`, viewService.currentView), label, {
+      warning: deleteWarning(entry, sense.id),
+      focusAfterDelete: () => focusTarget(`sense${number}`, '[data-add-sense]'),
+    })) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
-  function moveSense(sense: ISense, i: number) {
-    entry.senses.splice(entry.senses.indexOf(sense), 1);
-    entry.senses.splice(i, 0, sense);
+  function moveSense(sense: ISense, siblingIndex: number) {
+    entry.senses = moveSenseTo(entry.senses, sense, siblingIndex);
     onSenseChange(sense);
     highlighted = { entity: sense };
   }
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
-    if (!await dialogService.promptDelete($t`example`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
+    const senseNumber = entry.senses.indexOf(sense) + 1;
+    const number = sense.exampleSentences.indexOf(example) + 1;
+    if (!await dialogService.promptDelete($t`example`, `#${number}`, {
+      focusAfterDelete: () => focusTarget(`example${senseNumber}-${number}`, `[data-add-example="${senseNumber}"]`),
+    })) return;
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
     entry = entry; // examples are not updated without this
@@ -286,6 +307,26 @@
     if (senseToShow) highlighted = {entity: senseToShow};
   });
 
+  /** Brings a sense or example into view and highlights it. False if the view hides it. */
+  export function show(id: string): boolean {
+    const entity = findShown(id);
+    if (!entity) return false;
+    highlighted = {entity};
+    void tick().then(() => editorElem?.querySelector('.highlight')
+      ?.scrollIntoView({block: 'start', behavior: prefersReducedMotion.current ? 'auto' : 'smooth'}));
+    return true;
+  }
+
+  export function canShow(id: string): boolean {
+    return !!findShown(id);
+  }
+
+  function findShown(id: string): ISense | IExampleSentence | undefined {
+    if (!showSenses) return undefined;
+    return entry.senses.find(s => s.id === id)
+      ?? (showExamples ? entry.senses.flatMap(s => s.exampleSentences).find(e => e.id === id) : undefined);
+  }
+
   function isBottomInView(element: Element): boolean {
     const elementRect = element.getBoundingClientRect();
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
@@ -299,6 +340,13 @@
     return elementRect.top <= viewportHeight;
   }
 
+  // A meaning without fields of its own is only there for its examples and complex forms
+  const sensesReadonly = $derived.by(() => {
+    const {entryFields, senseFields, exampleFields} = viewService.currentView;
+    return readonly || isAllReadOnly(hasVisibleFields(senseFields) ? senseFields
+      : [...exampleFields, ...entryFields.filter(f => f.fieldId === 'complexForms')]);
+  });
+  const examplesReadonly = $derived(readonly || isAllReadOnly(viewService.currentView.exampleFields));
   const showExamples = $derived(hasVisibleFields(viewService.currentView.exampleFields));
   const showSenses = $derived(showExamples || hasVisibleFields(viewService.currentView.senseFields)
     || (!modalMode && showsSenseComplexForms(viewService.currentView)));
@@ -311,6 +359,7 @@
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
+        {@const siblings = senseSiblings(entry.senses, sense)}
         {@const senseNumber = numbers[i]}
         {@const senseSubject = pt($t`Sense ${senseNumber}`, $t`Meaning ${senseNumber}`, viewService.currentView)}
         <Editor.SubGrid class={cn(senseIndent(numbers[i]), sense.id === highlighted?.entity.id && 'highlight')}>
@@ -318,14 +367,18 @@
 
           <ObjectHeader type="sense" index={numbers[i]} class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
-            <EntityListItemActions {i}
+            <EntityListItemActions i={siblings.indexOf(sense)}
                 subject={senseSubject}
-                items={entry.senses}
+                items={siblings}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
-                getNumbers={senseNumbers}
-                {readonly}
+                getNumbers={() => siblings.map(s => numbers[entry.senses.indexOf(s)])}
+                readonly={sensesReadonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
-                ondelete={() => deleteSense(sense)} id={sense.id} />
+                ondelete={() => deleteSense(sense)} id={sense.id}>
+              {#if comments}
+                <SubjectCommentsButton {comments} subjectId={sense.id} type="sense" number={senseNumber} />
+              {/if}
+            </EntityListItemActions>
           </ObjectHeader>
 
           <SenseEditorPrimitive bind:sense={() => sense, replaceSense} bind:entry {readonly} {modalMode} onchange={() => onSenseChange(sense)}/>
@@ -334,16 +387,20 @@
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
               {#each sense.exampleSentences as example, j (example.id)}
                 {@const exampleNumber = j + 1}
-                <Editor.SubGrid class={cn(example.id === highlighted?.entity.id && 'highlight')}>
+                <Editor.SubGrid class={cn('scroll-mt-16', example.id === highlighted?.entity.id && 'highlight')}>
                   <div id="example{i + 1}-{j + 1}"></div> <!-- shouldn't be in the sticky header -->
                   <ObjectHeader type="example" index={j + 1}>
-                    <EntityListItemActions i={j} {readonly}
+                    <EntityListItemActions i={j} readonly={examplesReadonly}
                                            subject={`${$t`Example ${exampleNumber}`}, ${senseSubject}`}
                                            items={sense.exampleSentences}
                                            getDisplayName={example => writingSystemService.firstSentenceOrTranslationVal(example)}
                                            onmove={(newIndex) => moveExample(sense, example, newIndex)}
                                            ondelete={() => deleteExample(sense, example)}
-                                           id={example.id}/>
+                                           id={example.id}>
+                      {#if comments}
+                        <SubjectCommentsButton {comments} subjectId={example.id} type="example" number={j + 1} />
+                      {/if}
+                    </EntityListItemActions>
                   </ObjectHeader>
 
                   <ExampleEditorPrimitive
@@ -355,9 +412,9 @@
               {/each}
             </Editor.SubGrid>
           {/if}
-          {#if showExamples && !readonly && canAddExample}
+          {#if showExamples && !examplesReadonly && canAddExample}
             <div class="col-span-full flex justify-end mt-4">
-              <Button onclick={() => addExample(sense)} icon="i-mdi-plus" size="xs">
+              <Button onclick={() => addExample(sense)} data-add-example={i + 1} icon="i-mdi-plus" size="xs">
                 {$t`Add example`}
               </Button>
             </div>
@@ -365,7 +422,7 @@
         </Editor.SubGrid>
       {/each}
     {/if}
-    {#if showSenses && !readonly && canAddSense}
+    {#if showSenses && !sensesReadonly && canAddSense}
       <hr class="col-span-full grow border-t-4">
       {#if IsMobile.value && !modalMode}
         <FabContainer class="sticky col-span-full mt-2">
@@ -419,7 +476,9 @@
     onkeep={() => draftExample && keepDraft(draftExample.senseId, draftExample)}
     ondiscard={() => draftExample && drafts.delete(draftExample.senseId)}>
     {#if draftExample}
-      <ExampleEditorPrimitive bind:example={draftExample} />
+      <OverrideFields overrides={{exampleFields: withoutReadOnly(viewService.currentView.exampleFields)}}>
+        <ExampleEditorPrimitive bind:example={draftExample} />
+      </OverrideFields>
     {/if}
   </AddObjectDialog>
 {/if}

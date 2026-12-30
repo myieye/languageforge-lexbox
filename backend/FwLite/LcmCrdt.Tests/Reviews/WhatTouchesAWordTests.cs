@@ -327,7 +327,7 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         string[] changesAWordOrAPartOfItInPlace =
         [
             "jsonPatch:Entry", "jsonPatch:Sense", "jsonPatch:ExampleSentence", "delete:Entry", "delete:Sense", "delete:ExampleSentence", "delete:ComplexFormComponent",
-            nameof(SetSenseParentChange), "SetOrderChange:Sense", "SetOrderChange:ExampleSentence", "SetOrderChange:ComplexFormComponent",
+            SetSenseParentChange.TypeName, "SetOrderChange:Sense", "SetOrderChange:ExampleSentence", "SetOrderChange:ComplexFormComponent",
             nameof(CreateEntryChange), nameof(AddEntryComponentChange),
             nameof(SetPartOfSpeechChange), nameof(AddSemanticDomainChange), nameof(RemoveSemanticDomainChange), nameof(ReplaceSemanticDomainChange),
             nameof(AddTranslationChange), nameof(RemoveTranslationChange), nameof(UpdateTranslationChange), nameof(SetFirstTranslationIdChange),
@@ -341,7 +341,7 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         string[] typesThatAreNotPartOfAWord =
         [
             nameof(WritingSystem), nameof(PartOfSpeech), nameof(SemanticDomain), nameof(ComplexFormType), nameof(MorphType), nameof(Publication),
-            nameof(CustomView), nameof(Plugin), nameof(CommentThread), nameof(UserComment), nameof(ReviewMark), "RemoteResource`1",
+            nameof(CustomView), nameof(ViewAssignment), nameof(Plugin), nameof(CommentThread), nameof(UserComment), nameof(ReviewMark), "RemoteResource`1",
             nameof(VariantType), nameof(CustomFieldDefinition), nameof(ReversalEntry)
         ];
         LcmCrdtKernel.AllRegisteredChanges()

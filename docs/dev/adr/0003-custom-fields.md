@@ -15,7 +15,7 @@ There were two unreleased designs. This one was made for text that people see an
 3. **The id is made from class, type and name** (`MakeId`): the same on every device, and in FieldWorks projects opened directly. The name is normalized to NFC for that. The spelling of the types ("RA", "GenDate") and the normalization are part of every stored id and can never change.
 4. **A definition says everything that FieldWorks needs to make the field again,** including the class of its values and their list (table below). Both are in the create **and** the edit change, because a field that is deleted and made again with another list keeps its id, and a second create of a record that exists does nothing. A field remade with another type is another field.
 5. **A new kind of value is only ever added beside the texts:** a new nullable member of `CustomFieldValues` + a new change type + a model version that lists it. Nothing is added to the meaning of `Texts` or of the text change. A member that is missing means "not known", never "no values", as `CustomFields` itself already does.
-6. **A new property of a definition** goes into both changes, and needs a model version that lists both: an older app applied them without it, and has to do that again after its upgrade.
+6. **A new property of a definition** goes into both changes, and needs a model version that lists both: an older app applied them without it, and has to do that again after its upgrade. In the edit it must be able to be missing, which means unchanged, and is not the same as null (`Optional`): else every edit by an older app would empty it.
 
 ### What FieldWorks keeps about a field
 

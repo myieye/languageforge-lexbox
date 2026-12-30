@@ -12,6 +12,11 @@ it('moves ticked rows among themselves', () => {
   expect(moveTicked([d, a, b, c], ['custom-b', 'custom-d'])).toEqual([b, a, d, c]);
 });
 
+it('keeps what the view says about a field', () => {
+  const items = [{fieldId: 'custom-a', isReadOnly: true}, {fieldId: 'custom-b'}, {fieldId: 'custom-c', isReadOnly: true}];
+  expect(tickedInOrder(items, [d, b, a, c], (row) => row !== c)).toEqual([{fieldId: 'custom-d'}, {fieldId: 'custom-b'}, {fieldId: 'custom-a', isReadOnly: true}]);
+});
+
 it('keeps ids it has no row for', () => {
   const items = [{fieldId: 'gloss'}, {fieldId: 'custom-b'}, {fieldId: 'custom-gone'}, {fieldId: 'fromTheFuture'}];
   expect(tickedInOrder(items, [a, b, c], (row) => row !== c).map(({fieldId}) => fieldId))

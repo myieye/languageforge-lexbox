@@ -134,6 +134,59 @@ public class SameListEditTests(ITestOutputHelper output) : SameEditComparison(ou
         });
     }
 
+    /// <summary>One below another item is renamed, and another one, which a word uses, is deleted. FwLite shows these lists flat.</summary>
+    [Fact]
+    [Compares(nameof(IMiniLcmApi.UpdatePartOfSpeech), nameof(IMiniLcmApi.UpdateSemanticDomain), nameof(IMiniLcmApi.UpdateComplexFormType), nameof(IMiniLcmApi.UpdateVariantType),
+        nameof(IMiniLcmApi.DeletePartOfSpeech), nameof(IMiniLcmApi.DeleteSemanticDomain), nameof(IMiniLcmApi.DeleteComplexFormType), nameof(IMiniLcmApi.DeleteVariantType))]
+    public Task NestedListItems_RenamedAndDeleted()
+    {
+        Guid[] renamed = [], deleted = [];
+        return Check(SyncedProject.Untidy, (flex, files) =>
+        {
+            var ws = files.Analysis[0];
+            foreach (var id in renamed) flex.Set(flex.Get<ICmObject>($"{id}"), "Name", (ws, "renamed"));
+            foreach (var id in deleted) flex.Get<ICmObject>($"{id}").Delete();
+            return async api =>
+            {
+                await Edit(await api.GetPartsOfSpeech().FirstAsync(p => p.Id == renamed[0]), p => p.Copy(), p => p.Name[ws] = "renamed", api.UpdatePartOfSpeech);
+                await Edit((await api.GetSemanticDomain(renamed[1]))!, d => d.Copy(), d => d.Name[ws] = "renamed", api.UpdateSemanticDomain);
+                await Edit(await api.GetComplexFormTypes().FirstAsync(t => t.Id == renamed[2]), t => t.Copy(), t => t.Name[ws] = "renamed", api.UpdateComplexFormType);
+                await Edit(await api.GetVariantTypes().FirstAsync(t => t.Id == renamed[3]), t => t.Copy(), t => t.Name[ws] = "renamed", api.UpdateVariantType);
+                await api.DeletePartOfSpeech(deleted[0]);
+                await api.DeleteSemanticDomain(deleted[1]);
+                await api.DeleteComplexFormType(deleted[2]);
+                await api.DeleteVariantType(deleted[3]);
+            };
+        }, first: flex =>
+        {
+            var (project, lexDb) = (flex.Cache.LangProject, flex.Cache.LangProject.LexDbOA);
+            var ws = project.DefaultAnalysisWritingSystem.Id;
+            (ICmPossibilityList List, int ClassId)[] lists =
+            [
+                (project.PartsOfSpeechOA, PartOfSpeechTags.kClassId),
+                (project.SemanticDomainListOA, CmSemanticDomainTags.kClassId),
+                (lexDb.ComplexEntryTypesOA, LexEntryTypeTags.kClassId),
+                (lexDb.VariantEntryTypesOA, LexEntryTypeTags.kClassId),
+            ];
+            var parents = lists.Select((l, i) => flex.Get<ICmPossibility>($"{Insert(flex, l.List, l.ClassId, ws, "parent", abbreviation: $"9.{i}")}")).ToArray();
+            Guid[] InsertBelow(string name) => [.. lists.Zip(parents, (l, parent) =>
+            {
+                var item = flex.Create(parent, CmPossibilityTags.kflidSubPossibilities, l.ClassId);
+                flex.Set(item, "Name", (ws, name));
+                flex.Set(item, "Abbreviation", (ws, $"9.9.{name}"));
+                return item.Guid;
+            })];
+            (renamed, deleted) = (InsertBelow("renamed later"), InsertBelow("deleted later"));
+            var entries = lexDb.Entries.Where(e => e.SensesOS.Count > 0 && e.EntryRefsOS.Count == 0).OrderBy(e => e.Guid).Take(3).ToArray();
+            entries[0].SensesOS[0].SandboxMSA = SandboxGenericMSA.Create(MsaType.kStem, flex.Get<IPartOfSpeech>($"{deleted[0]}"));
+            entries[0].SensesOS[0].SemanticDomainsRC.Add(flex.Get<ICmSemanticDomain>($"{deleted[1]}"));
+            entries[1].AddComponent(entries[0]);
+            entries[1].EntryRefsOS[0].ComplexEntryTypesRS.Add(flex.Get<ILexEntryType>($"{deleted[2]}"));
+            entries[2].MakeVariantOf(entries[0], flex.Get<ILexEntryType>($"{deleted[3]}"));
+            entries[2].EntryRefsOS[0].VariantEntryTypesRS.Add((ILexEntryType)lexDb.VariantEntryTypesOA.PossibilitiesOS[0]);
+        });
+    }
+
     [Fact]
     [Compares(nameof(IMiniLcmApi.CreateWritingSystem), nameof(IMiniLcmApi.UpdateWritingSystem), nameof(IMiniLcmApi.MoveWritingSystem))]
     public Task WritingSystems_Edited() => Check(SyncedProject.Untidy, (flex, files) =>

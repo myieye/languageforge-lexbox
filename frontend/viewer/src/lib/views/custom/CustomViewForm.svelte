@@ -48,6 +48,9 @@
     };
   }
 
+  // The words on the button in ReadOnlyToggle
+  const canBeEdited = $derived($t`Can be edited`);
+
   let saving = $state(false);
   let error = $state<string | undefined>(undefined);
 
@@ -109,26 +112,31 @@
 
     <div class="flex flex-col gap-2">
       <div class="text-sm font-medium">{$t`Fields`}</div>
-      <div class="grid gap-3 md:grid-cols-3">
+      <p class="text-sm text-muted-foreground">
+        {$t`Select "${canBeEdited}" next to a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there.`}
+      </p>
+      <div class="grid items-start gap-3 md:grid-cols-2">
         <CustomViewEntityFields
           entityType="entry"
           baseView={value.base}
           bind:items={value.entryFields}
           onchange={() => (fieldSelectionDirty = true)}
         />
-        <CustomViewEntityFields
-          entityType="sense"
-          baseView={value.base}
-          bind:items={value.senseFields}
-          entryItems={value.entryFields}
-          onchange={() => (fieldSelectionDirty = true)}
-        />
-        <CustomViewEntityFields
-          entityType="example"
-          baseView={value.base}
-          bind:items={value.exampleFields}
-          onchange={() => (fieldSelectionDirty = true)}
-        />
+        <div class="grid gap-3">
+          <CustomViewEntityFields
+            entityType="sense"
+            baseView={value.base}
+            bind:items={value.senseFields}
+            entryItems={value.entryFields}
+            onchange={() => (fieldSelectionDirty = true)}
+          />
+          <CustomViewEntityFields
+            entityType="example"
+            baseView={value.base}
+            bind:items={value.exampleFields}
+            onchange={() => (fieldSelectionDirty = true)}
+          />
+        </div>
       </div>
     </div>
 

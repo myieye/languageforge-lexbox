@@ -50,6 +50,10 @@ with the **Editor** role for people who will edit. Then send them
 downloading the project. For team members without an email address, see
 [People without an email address](/lexbox/manage-members#people-without-an-email-address).
 
+The first time they open a project, FieldWorks Lite asks how the dictionary should look
+([the two choices](/fw-lite/getting-started#choose-your-view)). The choice decides what the
+fields are called, so if your instructions name fields, tell your team which one to choose.
+
 ## Keep the two sides in step
 
 FieldWorks Lite users don't need to do anything. If some of the team still uses FieldWorks,

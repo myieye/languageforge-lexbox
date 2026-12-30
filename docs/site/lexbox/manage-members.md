@@ -45,7 +45,8 @@ role and choose **Add Member**.
 
 Each member's menu lets you **Change Role** or **Remove** them. Anyone can leave a project
 themselves (**Leave Project**, under **More settings**), except the last manager, who must
-first hand the project to someone else.
+first hand the project to someone else. In FieldWorks Lite the project stays on that person's
+device, and the app tells them that it no longer syncs.
 
 ## Confidential projects
 

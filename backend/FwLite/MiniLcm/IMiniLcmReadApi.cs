@@ -75,6 +75,10 @@ public partial interface IMiniLcmReadApi
     Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null);
     /// <summary>The letters the glosses start with. Rows without a gloss belong to none.</summary>
     Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null);
+    /// <summary>
+    /// The letters in the lexeme and citation forms of all entries, for each writing system that has any.
+    /// </summary>
+    Task<WordLetters[]> GetWordLetters();
 
     Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {
@@ -125,6 +129,11 @@ public partial interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
     }
+    /// <summary>The view for people who haven't chosen one, see <see cref="ViewAssignment.ViewId"/>: it may not exist any more</summary>
+    Task<string?> GetDefaultView()
+    {
+        throw new NotSupportedException("Custom views are only supported by CRDT projects");
+    }
     IAsyncEnumerable<Plugin> GetPlugins()
     {
         throw new NotSupportedException("Plugins are only supported by CRDT projects");
@@ -134,6 +143,11 @@ public partial interface IMiniLcmReadApi
         throw new NotSupportedException("Plugins are only supported by CRDT projects");
     }
     IAsyncEnumerable<CommentThread> GetCommentThreads(SubjectType subjectType, Guid subjectId, bool includeComments = false)
+    {
+        throw new NotSupportedException("Comments are only supported by CRDT projects");
+    }
+    /// <summary>Everything said about an entry, its senses and its examples, also about those that were deleted.</summary>
+    Task<EntryComments> GetEntryComments(Guid entryId)
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
@@ -157,6 +171,12 @@ public partial interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
+    /// <summary>The unread ones of <see cref="GetEntryComments"/>.</summary>
+    IAsyncEnumerable<UserComment> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        throw new NotSupportedException("Comments are only supported by CRDT projects");
+    }
+    /// <summary>Without a thread, those that <see cref="GetUnreadCommentsForEntry"/> finds in some entry: not those of deleted entries.</summary>
     Task<int> CountUnreadComments(Guid? threadId = null)
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");

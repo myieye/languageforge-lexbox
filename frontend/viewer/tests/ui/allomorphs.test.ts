@@ -4,6 +4,7 @@ import type {IAllomorph} from '$lib/dotnet-types/generated-types/MiniLcm/Models/
 import type {INewAllomorphType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/INewAllomorphType';
 import {NewAllomorphProblem} from '$lib/dotnet-types/generated-types/MiniLcm/Models/NewAllomorphProblem';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
 const entryId = '00000000-0000-0000-0000-00000000a110';
@@ -232,6 +233,22 @@ test.describe('Adding an allomorph', () => {
     await expect(field(page).locator('[data-added]')).toHaveCount(1);
     await expect(addButton(page)).toBeFocused();
     expect(await saved(page)).toEqual([{form: {seh: 'im'}, morphType: MorphTypeKind.Prefix}]);
+  });
+
+  test('is not offered in a view whose fields of the word are all read-only', async ({page}) => {
+    await open(page, [allomorph('im')]);
+    await page.evaluate(async (base) => {
+      const {addCustomView} = window.__PLAYWRIGHT_UTILS__;
+      for (const [name, readOnly] of [['All locked', ['lexemeForm', 'citationForm']], ['One locked', ['lexemeForm']]] as const) {
+        const entryFields = ['lexemeForm', 'citationForm'].map(fieldId => ({fieldId, isReadOnly: readOnly.some(id => id === fieldId)}));
+        await addCustomView({id: crypto.randomUUID(), name, base, entryFields, senseFields: [], exampleFields: []});
+      }
+    }, ViewBase.FieldWorks);
+    await selectView(page, /One locked/);
+    await expect(addButton(page)).toBeVisible();
+    await selectView(page, /All locked/);
+    await expect(field(page).getByRole('listitem')).toHaveCount(1);
+    await expect(addButton(page)).toHaveCount(0);
   });
 
   for (const [text, message] of [

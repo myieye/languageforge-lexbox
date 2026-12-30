@@ -116,6 +116,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<string?> GetDefaultView()
+    {
+        return _wrappedApi.GetDefaultView();
+    }
+
+    [JSInvokable]
     public Task<ComplexFormType?> GetComplexFormType(Guid id)
     {
         return _wrappedApi.GetComplexFormType(id);
@@ -179,6 +185,12 @@ public class MiniLcmJsInvokable(
     public Task<EntryLetter[]> GetEntryLetters(string? query, IndexQueryOptions? options)
     {
         return Task.Run(() => _wrappedApi.GetEntryLetters(query, options));
+    }
+
+    [JSInvokable]
+    public Task<WordLetters[]> GetWordLetters()
+    {
+        return Task.Run(() => _wrappedApi.GetWordLetters());
     }
 
     [JSInvokable]
@@ -385,9 +397,9 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before)
     {
-        var updatedCustomView = await _wrappedApi.UpdateCustomView(customView);
+        var updatedCustomView = await _wrappedApi.UpdateCustomView(customView, before);
         OnDataChanged();
         return updatedCustomView;
     }
@@ -396,6 +408,13 @@ public class MiniLcmJsInvokable(
     public async Task DeleteCustomView(Guid id)
     {
         await _wrappedApi.DeleteCustomView(id);
+        OnDataChanged();
+    }
+
+    [JSInvokable]
+    public async Task SetDefaultView(string? viewId)
+    {
+        await _wrappedApi.SetDefaultView(viewId);
         OnDataChanged();
     }
 
@@ -442,6 +461,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<EntryComments> GetEntryComments(Guid entryId)
+    {
+        return _wrappedApi.GetEntryComments(entryId);
+    }
+
+    [JSInvokable]
     public Task<CommentThread?> GetCommentThread(Guid id)
     {
         return _wrappedApi.GetCommentThread(id);
@@ -469,6 +494,12 @@ public class MiniLcmJsInvokable(
     public ValueTask<UserComment[]> GetUnreadCommentsForSubject(SubjectType subjectType, Guid subjectId)
     {
         return _wrappedApi.GetUnreadCommentsForSubject(subjectType, subjectId).ToArrayAsync();
+    }
+
+    [JSInvokable]
+    public ValueTask<UserComment[]> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        return _wrappedApi.GetUnreadCommentsForEntry(entryId).ToArrayAsync();
     }
 
     [JSInvokable]

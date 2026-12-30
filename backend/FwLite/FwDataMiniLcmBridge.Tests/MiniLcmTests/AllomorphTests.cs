@@ -200,8 +200,6 @@ public class AllomorphTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     public async Task ListsBothHalvesOfACircumfix()
     {
         var entry = await NewEntry("ge...t", MorphTypeKind.Circumfix);
-        AddAffix(entry, "ge", MorphTypeKind.Prefix);
-        AddAffix(entry, "t", MorphTypeKind.Suffix);
 
         var allomorphs = await Read(entry);
 

@@ -1,0 +1,618 @@
+﻿{
+  AddComplexFormTypeChange: {
+    $type: needed (JsonException),
+    ComplexFormType: null,
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  AddEntryComponentChange: {
+    $type: needed (JsonException),
+    ComplexFormEntryId: "00000000-0000-0000-0000-000000000000",
+    ComponentEntryId: "00000000-0000-0000-0000-000000000000",
+    ComponentSenseId: null,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0
+  },
+  AddPublicationChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Publication: null
+  },
+  AddReversalSenseChange: {
+    $type: needed (JsonException),
+    AfterSenseId: null,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    SenseId: "00000000-0000-0000-0000-000000000000"
+  },
+  AddSemanticDomainChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    SemanticDomain: null
+  },
+  AddTranslationChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Translation: null
+  },
+  AddVariantChange: {
+    $type: needed (JsonException),
+    Comment: {},
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    HideMinorEntry: false,
+    MainEntryId: "00000000-0000-0000-0000-000000000000",
+    MainSenseId: null,
+    Types: [],
+    VariantEntryId: "00000000-0000-0000-0000-000000000000"
+  },
+  AddVariantTypeChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    VariantTypeId: "00000000-0000-0000-0000-000000000000"
+  },
+  CreateCommentThreadChange: {
+    $type: needed (JsonException),
+    AuthorId: null,
+    AuthorName: null,
+    CreatedAt: "0001-01-01T00:00:00\u002B00:00",
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Status: "Open",
+    SubjectId: "00000000-0000-0000-0000-000000000000",
+    SubjectType: "Unknown",
+    UpdatedAt: "0001-01-01T00:00:00\u002B00:00"
+  },
+  CreateComplexFormType: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Name: null
+  },
+  CreateCustomFieldDefinitionChange: {
+    $type: needed (JsonException),
+    Class: null,
+    DestinationClass: null,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Help: null,
+    Label: null,
+    ListId: null,
+    Name: null,
+    Type: null,
+    ValuesAreSynced: false,
+    WsSelector: 0
+  },
+  CreateCustomViewChange: {
+    $type: needed (JsonException),
+    Analysis: null,
+    Base: "FwLite",
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    EntryFields: [],
+    ExampleFields: [],
+    Name: "",
+    ReadOnlyEntryFields: left out again,
+    ReadOnlyExampleFields: left out again,
+    ReadOnlySenseFields: left out again,
+    SenseFields: [],
+    Vernacular: null
+  },
+  CreateEntryChange: {
+    $type: needed (JsonException),
+    CitationForm: null,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    HomographNumber: left out again,
+    LexemeForm: null,
+    LiteralMeaning: null,
+    MorphType: null,
+    Note: null
+  },
+  CreateExampleSentenceChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0,
+    Reference: null,
+    SenseId: "00000000-0000-0000-0000-000000000000",
+    Sentence: null,
+    Translation: left out again,
+    Translations: null
+  },
+  CreateMorphTypeChange: {
+    $type: needed (JsonException),
+    Abbreviation: needed (unreadable),
+    Description: needed (unreadable),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Kind: needed (unreadable),
+    Name: needed (unreadable),
+    Postfix: null,
+    Prefix: null,
+    SecondaryOrder: 0
+  },
+  CreatePartOfSpeechChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Name: null,
+    Predefined: false
+  },
+  CreatePluginChange: {
+    $type: needed (JsonException),
+    Contexts: [],
+    Description: null,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    FileSize: 0,
+    MediaUri: "sil-media://not-found/00000000-0000-0000-0000-000000000000",
+    Name: "",
+    Permissions: [],
+    Requires: []
+  },
+  CreatePublicationChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    IsMain: false,
+    Name: null
+  },
+  CreateReversalEntryChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Form: null,
+    Order: 0,
+    ParentId: null,
+    PartOfSpeechId: null,
+    SenseIds: null,
+    WritingSystem: "default"
+  },
+  CreateSemanticDomainChange: {
+    $type: needed (JsonException),
+    Abbreviation: {},
+    Code: "",
+    Description: {},
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    LouwNidaCodes: null,
+    Name: {},
+    OcmCodes: null,
+    Predefined: false
+  },
+  CreateSenseChange: {
+    $type: needed (JsonException),
+    Definition: null,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    EntryId: "00000000-0000-0000-0000-000000000000",
+    Gloss: null,
+    Order: 0,
+    PartOfSpeechId: null,
+    Pictures: null,
+    SemanticDomains: null
+  },
+  CreateSensePictureChange: {
+    $type: needed (JsonException),
+    Between: null,
+    Caption: null,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    MediaUri: "sil-media:///00000000-0000-0000-0000-000000000000",
+    Order: 0,
+    PictureId: "00000000-0000-0000-0000-000000000000"
+  },
+  CreateUserCommentChange: {
+    $type: needed (JsonException),
+    AuthorId: null,
+    AuthorName: null,
+    CommentThreadId: "00000000-0000-0000-0000-000000000000",
+    CreatedAt: "0001-01-01T00:00:00\u002B00:00",
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PreviousCommentId: null,
+    Text: null,
+    UpdatedAt: "0001-01-01T00:00:00\u002B00:00"
+  },
+  CreateVariantTypeChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Name: null
+  },
+  CreateWritingSystemChange: {
+    $type: needed (JsonException),
+    Abbreviation: needed (unreadable),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Exemplars: needed (unreadable),
+    Font: needed (unreadable),
+    IcuCollationRules: null,
+    Name: needed (unreadable),
+    Order: needed (unreadable),
+    SystemCollationLocale: null,
+    Type: needed (unreadable),
+    WsId: needed (unreadable)
+  },
+  DeleteWithMerged:Entry: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Included: null
+  },
+  DeleteWithMerged:Sense: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Included: null
+  },
+  EditCustomFieldDefinitionChange: {
+    $type: needed (JsonException),
+    DestinationClass: left out again,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Help: left out again,
+    Label: left out again,
+    ListId: left out again,
+    ValuesAreSynced: left out again,
+    WsSelector: left out again
+  },
+  EditCustomViewChange: {
+    $type: needed (JsonException),
+    Analysis: null,
+    Base: needed (unreadable),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    EntryFields: needed (unreadable),
+    ExampleFields: needed (unreadable),
+    Name: needed (unreadable),
+    ReadOnlyEntryFields: left out again,
+    ReadOnlyExampleFields: left out again,
+    ReadOnlySenseFields: left out again,
+    SenseFields: needed (unreadable),
+    Vernacular: null
+  },
+  EditPluginChange: {
+    $type: needed (JsonException),
+    Contexts: [],
+    Description: null,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    FileSize: 0,
+    MediaUri: needed (unreadable),
+    Name: needed (unreadable),
+    Permissions: [],
+    Requires: []
+  },
+  EditUserCommentChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Text: null,
+    UpdatedAt: "0001-01-01T00:00:00\u002B00:00"
+  },
+  Merge:Entry: {
+    $type: needed (JsonException),
+    CombinedSenses: left out again,
+    Edits: left out again,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Included: left out again,
+    IntoId: "00000000-0000-0000-0000-000000000000"
+  },
+  Merge:Sense: {
+    $type: needed (JsonException),
+    CombinedSenses: left out again,
+    Edits: left out again,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Included: left out again,
+    IntoId: "00000000-0000-0000-0000-000000000000"
+  },
+  MoveExampleSentenceToSenseChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0,
+    SenseId: "00000000-0000-0000-0000-000000000000"
+  },
+  MoveSenseToEntryChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    EntryId: "00000000-0000-0000-0000-000000000000",
+    Order: 0
+  },
+  RemoveComplexFormTypeChange: {
+    $type: needed (JsonException),
+    ComplexFormTypeId: "00000000-0000-0000-0000-000000000000",
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  RemovePublicationChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PublicationId: "00000000-0000-0000-0000-000000000000"
+  },
+  RemoveReversalSenseChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    SenseId: "00000000-0000-0000-0000-000000000000"
+  },
+  RemoveSemanticDomainChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    SemanticDomainId: "00000000-0000-0000-0000-000000000000"
+  },
+  RemoveSensePictureChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PictureId: "00000000-0000-0000-0000-000000000000"
+  },
+  RemoveTranslationChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    TranslationId: "00000000-0000-0000-0000-000000000000"
+  },
+  RemoveVariantTypeChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    VariantTypeId: "00000000-0000-0000-0000-000000000000"
+  },
+  ReorderSensePictureChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0,
+    PictureId: "00000000-0000-0000-0000-000000000000"
+  },
+  ReplacePublicationChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    NewPublication: null,
+    OldPublicationId: "00000000-0000-0000-0000-000000000000"
+  },
+  ReplaceSemanticDomainChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    OldSemanticDomainId: "00000000-0000-0000-0000-000000000000",
+    SemanticDomain: null
+  },
+  SetCommentThreadStatusChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Status: "Open",
+    UpdatedAt: "0001-01-01T00:00:00\u002B00:00"
+  },
+  SetCustomFieldText:Entry: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    FieldId: "00000000-0000-0000-0000-000000000000",
+    Text: null,
+    Ws: "default"
+  },
+  SetCustomFieldText:ExampleSentence: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    FieldId: "00000000-0000-0000-0000-000000000000",
+    Text: null,
+    Ws: "default"
+  },
+  SetCustomFieldText:Sense: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    FieldId: "00000000-0000-0000-0000-000000000000",
+    Text: null,
+    Ws: "default"
+  },
+  SetFirstTranslationIdChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    TranslationId: needed (unreadable)
+  },
+  SetMainPublicationChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  SetOrderChange:ComplexFormComponent: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0
+  },
+  SetOrderChange:ExampleSentence: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0
+  },
+  SetOrderChange:ReversalEntry: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0
+  },
+  SetOrderChange:Sense: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0
+  },
+  SetOrderChange:WritingSystem: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Order: 0
+  },
+  SetParentChange:ReversalEntry: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    ParentId: null
+  },
+  SetParentChange:Sense: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    ParentId: null
+  },
+  SetPartOfSpeechChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PartOfSpeechId: null
+  },
+  SetReviewMarkChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    EntryId: "00000000-0000-0000-0000-000000000000",
+    Removed: left out again,
+    Seen: left out again
+  },
+  SetViewAssignmentChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    ViewId: null
+  },
+  UndoMerge:Entry: {
+    $type: needed (JsonException),
+    Edits: left out again,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Included: left out again,
+    IntoId: left out again
+  },
+  UndoMerge:Sense: {
+    $type: needed (JsonException),
+    Edits: left out again,
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Included: left out again,
+    IntoId: left out again
+  },
+  UpdateSensePictureChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Patch: [],
+    PictureId: "00000000-0000-0000-0000-000000000000"
+  },
+  UpdateTranslationChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Patch: needed (unreadable),
+    TranslationId: "00000000-0000-0000-0000-000000000000"
+  },
+  create:pendingUpload: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Metadata: null
+  },
+  create:remote-resource: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Metadata: null,
+    RemoteId: null
+  },
+  delete:CommentThread: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:ComplexFormComponent: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:ComplexFormType: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:CustomFieldDefinition: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:CustomView: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:Entry: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:ExampleSentence: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:PartOfSpeech: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:Plugin: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:Publication: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:RemoteResource: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:ReversalEntry: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:SemanticDomain: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:Sense: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:UserComment: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:Variant: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:VariantType: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  delete:WritingSystem: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000"
+  },
+  jsonPatch:ComplexFormType: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:Entry: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:ExampleSentence: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:MorphType: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:PartOfSpeech: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:Publication: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:ReversalEntry: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:SemanticDomain: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:Sense: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:Variant: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:VariantType: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  jsonPatch:WritingSystem: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    PatchDocument: needed (unreadable)
+  },
+  set:remote-resource-metadata: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Metadata: null
+  },
+  uploaded:RemoteResource: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    Metadata: null,
+    RemoteId: null
+  }
+}

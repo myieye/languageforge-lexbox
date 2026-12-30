@@ -255,11 +255,17 @@ public partial interface IMiniLcmWriteApi
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
     }
-    Task<CustomView> UpdateCustomView(CustomView customView)
+    /// <param name="before">The view as the user opened it. Read-only marks that the user left alone are then not stored, even if other ones have arrived since</param>
+    Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
     }
     Task DeleteCustomView(Guid id)
+    {
+        throw new NotSupportedException("Custom views are only supported by CRDT projects");
+    }
+    /// <param name="viewId"><see cref="ViewAssignment.ViewId"/></param>
+    Task SetDefaultView(string? viewId)
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
     }

@@ -42,7 +42,7 @@ public class MoveSubsenseSyncTests : IAsyncLifetime
         var ids = entry.Senses.Select(s => s.Id).ToArray();
 
         await CrdtApi.MoveSense(entry.Id, ids[0], new BetweenPosition(ids[1], ids[2]));
-        await SyncUntilQuiet(snapshot);
+        await SyncOnce(snapshot);
 
         (await CrdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(ids);
         FwDataApi.EntriesRepository.GetObject(entry.Id).SensesOS.Should().ContainSingle()
@@ -60,7 +60,7 @@ public class MoveSubsenseSyncTests : IAsyncLifetime
 
         await CrdtApi.MoveSense(entry.Id, ids[3], new BetweenPosition(ids[1], ids[2]));
         await CrdtApi.DeleteSense(entry.Id, ids[0]);
-        await SyncUntilQuiet(snapshot);
+        await SyncOnce(snapshot);
 
         Guid[] expected = [ids[1], ids[3], ids[2]];
         (await CrdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(expected);
@@ -83,7 +83,7 @@ public class MoveSubsenseSyncTests : IAsyncLifetime
             for (var i = 0; i < 4; i++) await MoveRandomSense(random, entries[seed].Id, senses);
         }
 
-        await SyncUntilQuiet(snapshot);
+        await SyncOnce(snapshot);
 
         for (var seed = 0; seed < entries.Count; seed++)
         {
@@ -177,7 +177,7 @@ public class MoveSubsenseSyncTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Everything but moves within an entry by FW Lite: there, FieldWorks' tree can win and correct FW Lite's order.
+    /// The order can differ from what FW Lite had, because its moves can go between a sense and its subsenses. Senses with the same parent keep theirs.
     /// </summary>
     [Theory]
     [Trait("Category", "Integration")]
@@ -217,9 +217,18 @@ public class MoveSubsenseSyncTests : IAsyncLifetime
             var treeBefore = GetTree();
             snapshot = await SyncOnce(snapshot);
 
-            (await GetSenses(CrdtApi)).Should().BeEquivalentTo(expected, $"round {round}");
-            (await GetSenses(FwDataApi)).Should().BeEquivalentTo(expected, $"round {round}");
+            var actual = await GetSenses(CrdtApi);
+            (await GetSenses(FwDataApi)).Should().BeEquivalentTo(actual, $"round {round}");
+            actual.ToDictionary(e => e.Key, e => e.Value.Split('\n').Order()).Should().BeEquivalentTo(expected.ToDictionary(e => e.Key, e => e.Value.Split('\n').Order()), $"round {round}");
             var tree = GetTree();
+            foreach (var (id, senses) in expected)
+            {
+                var expectedIds = senses.Split('\n').Where(l => l.Length > 0 && !l.StartsWith("component", StringComparison.Ordinal)).Select(l => Guid.Parse(l[..36]));
+                foreach (var siblings in expectedIds.GroupBy(s => tree[s].Owner))
+                {
+                    tree.Where(s => s.Value.Owner == siblings.Key).Select(s => s.Key).Should().Equal(siblings, $"round {round}");
+                }
+            }
             foreach (var (sense, (entry, owner)) in treeBefore)
             {
                 // only what FW Lite separated may lose its place in the tree
@@ -309,17 +318,6 @@ public class MoveSubsenseSyncTests : IAsyncLifetime
         snapshot = await _fixture.RegenerateAndGetSnapshot();
         (await Sync(snapshot)).Should().Be(new SyncResult(0, 0));
         return snapshot;
-    }
-
-    /// <summary>
-    /// Within an entry, FieldWorks keeps subsenses with their parent, so the first sync can leave the two sides in a different order.
-    /// The second one brings FieldWorks' order to the CRDT side and the third has nothing left to do.
-    /// </summary>
-    private async Task SyncUntilQuiet(ProjectSnapshot snapshot)
-    {
-        await Sync(snapshot);
-        (await Sync(await _fixture.RegenerateAndGetSnapshot())).FwdataChanges.Should().Be(0);
-        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 
     // a sense inside itself makes LCM loop forever without ever awaiting, so xunit's own timeout wouldn't fire

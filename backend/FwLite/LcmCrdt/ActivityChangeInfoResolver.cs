@@ -75,6 +75,7 @@ internal static class ActivityChangeInfoResolver
                 case MergeChange<Sense> m: senseIds.Add(m.IntoId); break;
                 case UndoMergeChange<Entry> { IntoId: { } intoId }: entryIds.Add(intoId); break;
                 case UndoMergeChange<Sense> { IntoId: { } intoId }: senseIds.Add(intoId); break;
+                case SetViewAssignmentChange { ViewId: { } viewId } when Guid.TryParse(viewId, out var id): customViewIds.Add(id); break;
                 case AddEntryComponentChange a:
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
@@ -290,6 +291,8 @@ internal static class ActivityChangeInfoResolver
             AddVariantTypeChange a when variantTypes.TryGetValue(a.VariantTypeId, out var type) => Label(type.Name),
             RemoveVariantTypeChange r when variantTypes.TryGetValue(r.VariantTypeId, out var type) => Label(type.Name),
             ISetCustomFieldTextChange s when customFields.TryGetValue(s.FieldId, out var customField) => CustomFieldLabel(customField),
+            // A view that comes with the app is named by the viewer, which translates it.
+            SetViewAssignmentChange { ViewId: { } viewId } when Guid.TryParse(viewId, out var id) && customViews.TryGetValue(id, out var view) => NullIfEmpty(view.Name),
             // Sense create/delete pair with the ResolveSubject override above: subject is the parent entry
             // headword, target names the sense ("gwa₁ · Added sense senseN").
             CreateSenseChange or DeleteChange<Sense> when senses.TryGetValue(change.EntityId, out var sense) => SenseLabel(sense),
@@ -388,7 +391,7 @@ internal static class ActivityChangeInfoResolver
 
     // Bulk loads snapshots for things not available in the projected tables (because they're deleted),
     // but that we still want to give a name to.
-    private static async Task RecoverDeleted<T>(ICrdtDbContext db, HashSet<Guid> ids, Dictionary<Guid, T> loaded)
+    internal static async Task RecoverDeleted<T>(ICrdtDbContext db, HashSet<Guid> ids, Dictionary<Guid, T> loaded)
         where T : class, IObjectWithId
     {
         var missingIds = ids.Where(id => !loaded.ContainsKey(id)).ToHashSet();

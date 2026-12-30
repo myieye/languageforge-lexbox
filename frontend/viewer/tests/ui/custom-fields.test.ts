@@ -368,7 +368,7 @@ test.describe('in the view form', () => {
   async function openForm(page: Page, view: string): Promise<Locator> {
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
-    await page.getByRole('button', {name: 'Manage custom views'}).click();
+    await page.getByRole('button', {name: 'Manage views'}).click();
     await page.getByRole('button', {name: `Edit ${view}`}).click();
     return page.getByRole('dialog', {name: 'Edit custom view'});
   }
@@ -392,11 +392,34 @@ test.describe('in the view form', () => {
     expect(saved.entryFields).toEqual([{fieldId: 'lexemeForm'}, custom('deleted'), custom(ids.praiseName), custom(ids.region)]);
   });
 
+  test('a field can be made read-only, and keeps that when it is moved', async ({page}) => {
+    await openAmbuk(page);
+    await addView(page, 'Fields', {entryFields: [{fieldId: 'lexemeForm'}, custom(ids.praiseName), {...custom(ids.region), isReadOnly: true}]});
+    const form = await openForm(page, 'Fields');
+    await form.getByRole('button', {name: 'Praise name: can be edited'}).click();
+    await form.getByRole('checkbox', {name: 'Plural'}).click();
+    await form.getByRole('button', {name: 'Move Region'}).focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', {name: /1:/}).click();
+    await form.getByRole('button', {name: 'Save View'}).click();
+    await expect(form).toHaveCount(0);
+    const saved = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getCustomViews()).find(v => v.name === 'Fields')!);
+    expect(saved.entryFields.filter(f => f.isReadOnly).map(f => f.fieldId)).toEqual([custom(ids.region).fieldId, custom(ids.praiseName).fieldId]);
+
+    await page.keyboard.press('Escape');
+    await selectView(page, 'Fields');
+    const region = field(page, ids.region);
+    await expect(region).toContainText('Along the river');
+    await expect(region.getByRole('button', {name: 'Region: read-only in this view'})).toBeVisible();
+    await expect(region.locator('[contenteditable=true]')).toHaveCount(0);
+    await expect(page.locator('[data-field-id="lexemeForm"] input:not([readonly])').first()).toBeVisible();
+  });
+
   test('another base for the view leaves the custom fields as they are', async ({page}) => {
     await openAmbuk(page);
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
-    await page.getByRole('button', {name: 'Manage custom views'}).click();
+    await page.getByRole('button', {name: 'Manage views'}).click();
     await page.getByRole('button', {name: /create|new/i}).filter({visible: true}).last().click();
     const form = page.getByRole('dialog', {name: 'New custom view'});
     await form.getByRole('checkbox', {name: 'Region'}).click();

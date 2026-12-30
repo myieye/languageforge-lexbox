@@ -35,13 +35,13 @@ public class CrdtCustomViewApi(
         return await GetCustomView(customView.Id) ?? throw NotFoundException.ForType<CustomView>(customView.Id);
     }
 
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
         AssertManagerRoleForCustomViewWrite();
         await using var repo = await repoFactory.CreateRepoAsync();
         var id = customView.Id;
-        var _ = await repo.GetCustomView(id) ?? throw NotFoundException.ForType<CustomView>(id);
-        await harmonyChangeWriter.AddChange(new EditCustomViewChange(id, customView));
+        var current = await repo.GetCustomView(id) ?? throw NotFoundException.ForType<CustomView>(id);
+        await harmonyChangeWriter.AddChange(new EditCustomViewChange(id, customView, before ?? current));
         return await repo.GetCustomView(id) ?? throw NotFoundException.ForType<CustomView>(id);
     }
 
@@ -51,6 +51,28 @@ public class CrdtCustomViewApi(
         await using var repo = await repoFactory.CreateRepoAsync();
         _ = await repo.GetCustomView(id) ?? throw NotFoundException.ForType<CustomView>(id);
         await harmonyChangeWriter.AddChange(new DeleteChange<CustomView>(id));
+    }
+
+    public async Task<string?> GetDefaultView()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return (await AsyncExtensions.SingleOrDefaultAsync(repo.ViewAssignments, a => a.Id == ViewAssignment.EveryoneId))?.ViewId;
+    }
+
+    public async Task SetDefaultView(string? viewId)
+    {
+        AssertManagerRoleForCustomViewWrite();
+        if (viewId is not null) viewId = await KnownViewId(viewId);
+        if (viewId == await GetDefaultView()) return;
+        await harmonyChangeWriter.AddChange(new SetViewAssignmentChange(ViewAssignment.EveryoneId, viewId));
+    }
+
+    /// <returns>the id spelled as it is stored</returns>
+    private async Task<string> KnownViewId(string viewId)
+    {
+        if (Enum.GetNames<ViewBase>().Contains(viewId)) return viewId;
+        if (Guid.TryParse(viewId, out var id) && await GetCustomView(id) is { } view) return view.Id.ToString();
+        throw NotFoundException.ForType<CustomView>(viewId);
     }
 
     private void AssertManagerRoleForCustomViewWrite()

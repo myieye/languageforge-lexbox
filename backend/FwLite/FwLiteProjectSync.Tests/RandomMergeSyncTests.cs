@@ -27,11 +27,8 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     [InlineData(3)]
     public Task NothingIsLost(int seed) => Run(seed, withKills: false, withDeletes: false);
 
-    // Here a killed sync leaves FieldWorks saved and the old snapshot, and the next sync just runs. No product does that: FwHeadless finishes
-    // or forgets a stopped sync first, and RandomMergeRecoveryTests runs the same kind of histories that way.
-    // Known failures, with MERGE_SYNC_HISTORIES=20: seed 4 history 13, seed 5 history 7, and before custom fields (#256) seed 314 history 6.
-    // The next sync takes what the killed one saved to FieldWorks for edits made there. If Lite has undone a merge since, the word is deleted
-    // again, with what the merge had left out or combined. A picture added to a word that the killed sync created is lost.
+    // Until December 30 the snapshot stayed old after a sync that had saved FieldWorks, and the next sync took what was saved for edits made there.
+    // Seed 5 history 7 lost 3 meanings then, whose merge Lite had undone since. See KilledSync for why no program gets there.
     [Theory]
     [InlineData(4)]
     [InlineData(5)]
@@ -52,7 +49,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     private static readonly int Histories = int.TryParse(Environment.GetEnvironmentVariable("MERGE_SYNC_HISTORIES"), out var count) ? count : 4;
     private const int Rounds = 5;
 
-    protected Random Random { get; private set; } = null!;
+    protected Random Random { get; set; } = null!;
     private int _count;
     private readonly List<string> _log = [];
     private readonly HashSet<string> _undoable = [];
@@ -85,8 +82,11 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         failures.Should().BeEmpty();
     }
 
-    /// <summary>Otherwise the next sync takes what a killed one has saved to FieldWorks for a newer edit</summary>
+    /// <summary>Whether every round has syncs that are killed, and the program itself recovers from them</summary>
     protected virtual bool RecoversKilledSyncs => false;
+
+    /// <summary>Lite has a part of a merge that FieldWorks doesn't have. The next sync can take that for newer edits.</summary>
+    private bool _isKilledHalfway;
 
     /// <summary>A merge has read what FieldWorks users did, and Lite doesn't have it yet</summary>
     protected virtual bool MergeIsUnderWay => false;
@@ -114,8 +114,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 if (Random.Next(2) == 0) await LiteDoesSomething(withDeletes);
                 else await FieldWorksDoesSomething(withDeletes);
             }
-            var isKilled = withKills && (RecoversKilledSyncs || Random.Next(2) == 0);
-            if (isKilled) await KilledSync(withDeletes);
+            _isKilledHalfway = false;
+            if (withKills && (RecoversKilledSyncs || Random.Next(2) == 0)) await KilledSync(withDeletes);
             if (withKills && Random.Next(3) == 0)
             {
                 await LiteDoesSomething(withDeletes);
@@ -127,7 +127,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
             await Sync();
             Log("  " + await ShouldBeInSync());
             if (!withDeletes) await ShouldHaveEverything();
-            if (!isKilled || RecoversKilledSyncs) await ShouldHaveNewestEdits();
+            if (!_isKilledHalfway) await ShouldHaveNewestEdits();
             _edits.Clear();
             _mergedSinceLastRound.Clear();
             await Synced();
@@ -376,8 +376,14 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     }
 
     /// <summary>
-    /// Stops at a random write to either side. FieldWorks wasn't saved then, so it is as before. Or after saving it, before the snapshot is.
+    /// Stops at a random write to either side. FieldWorks wasn't saved then, so it is as before. Or after saving it.
     /// </summary>
+    /// <remarks>
+    /// After saving, the snapshot is saved here too. Only FwHeadless syncs a project with FieldWorks, and it records a merge with its snapshot
+    /// before it saves FieldWorks, and finishes a recorded merge before it does anything else. So no sync ever starts with a merge in FieldWorks
+    /// that the snapshot lacks (OrderOfWritesTests, NoAppSyncsWithFieldWorks). RandomMergeRecoveryTests kills the real thing at every step.
+    /// Halfway, this is harsher than FwHeadless: that merges in a copy, so nothing of such a merge stays in Lite.
+    /// </remarks>
     protected virtual async Task KilledSync(bool withDeletes)
     {
         var undo = FwData.Cache.ActionHandlerAccessor;
@@ -393,11 +399,14 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         try
         {
             await sync.Sync(Crdt, FwData, await SavedSnapshot());
-            Log("sync, killed before the snapshot");
+            await Fixture.RegenerateAndGetSnapshot();
+            await Synced();
+            Log("sync, killed after saving FieldWorks, and finished");
         }
         catch (Exception e) when (e is KilledException or { InnerException: KilledException } or { InnerException.InnerException: KilledException })
         {
             while (undo.UndoableSequenceCount > before) undo.Undo();
+            _isKilledHalfway = true;
             Log("sync, killed halfway");
         }
     }

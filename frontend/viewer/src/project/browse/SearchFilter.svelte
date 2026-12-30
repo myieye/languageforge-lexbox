@@ -9,6 +9,7 @@
 
 <script lang="ts">
   import * as Sidebar from '$lib/components/ui/sidebar';
+  import {ALL_VERNACULAR, LETTERS_ATTRIBUTE} from '$lib/special-letters/special-letters-service.svelte';
   import {ComposableInput} from '$lib/components/ui/input';
   import {t} from 'svelte-i18n-lingui';
   import {useCustomFieldService, useProjectStats} from '$project/data';
@@ -55,10 +56,13 @@
     matchDiacritics = $bindable(false),
     moreFieldsMode = $bindable('off'),
     filtersActive,
+    onArrowDown,
   }: {
     matchDiacritics?: boolean;
     moreFieldsMode?: SearchMoreFieldsMode;
     filtersActive: boolean;
+    /** Down in the search box, where it does nothing by itself */
+    onArrowDown?: (searchBox: Element) => void;
   } = $props();
 
   const browseState = useBrowseState();
@@ -76,6 +80,14 @@
   function focusSearch() {
     inputRef?.focus();
     inputRef?.select();
+  }
+
+  function onSearchKeydown(event: KeyboardEvent) {
+    // Older Safari reports a composition only as keyCode 229
+    if (event.key !== 'ArrowDown' || event.isComposing || event.keyCode === 229) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !inputRef) return;
+    event.preventDefault();
+    onArrowDown?.(inputRef);
   }
 
   const viewBase = $derived(viewService.currentView.base);
@@ -109,7 +121,9 @@
 <Hotkey key="f" onHotkey={focusSearch} />
 
 {#snippet placeholder()}
-  {#if stats.current?.totalEntryCount !== undefined}
+  {#if !viewService.ready}
+    <!-- says "words" or "entries", depending on the view -->
+  {:else if stats.current?.totalEntryCount !== undefined}
     <ViewT view={viewService.currentView} classic={$t`Filter # entries`} lite={$t`Filter # words`}>
       <span class="font-bold">
         {formatNumber(stats.current.totalEntryCount)}
@@ -122,7 +136,7 @@
 
 <div class="flex items-center gap-0.5">
   <Sidebar.Trigger icon="i-mdi-menu" class="aspect-square p-0" />
-  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter` }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
+  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter`, [LETTERS_ATTRIBUTE]: ALL_VERNACULAR, onkeydown: onSearchKeydown }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
     {#snippet after()}
       {#if query.search}
         <XButton onclick={() => query.search = ''} class="bg-transparent"/>

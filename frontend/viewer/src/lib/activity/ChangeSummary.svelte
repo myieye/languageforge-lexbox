@@ -2,6 +2,7 @@
   import {T, t} from 'svelte-i18n-lingui';
   import {Icon} from '$lib/components/ui/icon';
   import {findField} from '$lib/views/entity-config';
+  import {BUILT_IN_VIEWS} from '$lib/views/view-data';
   import {pt, tvt, type ViewText} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
@@ -115,6 +116,7 @@
       reversalEntry: $t`reversal entry`,
       customView: $t`custom view`,
       customFieldDefinition: $t`custom field`,
+      viewAssignment: $t`view assignment`,
     };
     return nouns[object];
   }
@@ -252,7 +254,7 @@
   {$t`Created ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}
 {:else if fact.kind === 'editObject'}
   {@const name = info?.objectName ?? fact.label}
-  {$t`Edited ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}
+  {$t`Edited ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}{#if fact.readOnlyFields}{$t`and which fields are read-only`}{/if}
 {:else if fact.kind === 'editObjectField'}
   {@const objectType = capitalize(objectNoun(fact.object))}
   {@const field = $t(objectFieldLabel(fact.object, fact.field) ?? fact.field)}
@@ -263,6 +265,9 @@
   {#if fact.action === 'add'}{$t`Added picture`}{:else if fact.action === 'remove'}{$t`Removed picture`}{:else if fact.action === 'update'}{$t`Updated picture`}{:else}{$t`Reordered pictures`}{/if}
 {:else if fact.kind === 'setMainPublication'}
   {$t`Set as the main publication`}
+{:else if fact.kind === 'setDefaultView'}
+  {@const name = target?.text ?? BUILT_IN_VIEWS.find((view) => view.id === fact.viewId)?.name}
+  {#if !fact.viewId}{$t`Removed the default view`}{:else}{$t`Set the default view`}{#if name}:{@render chip(name)}{/if}{/if}
 {:else if fact.kind === 'bulkCreate'}
   {$t`Created ${fact.count} ${bulkNoun(fact.noun)}`}
 {:else if fact.kind === 'mediaResource'}

@@ -1760,5 +1760,14 @@
       "ListId": "2a1a1123-deaa-8209-d5f5-9243cf3475c9",
       "ValuesAreSynced": true
     }
+  },
+  {
+    "$type": "MiniLcmCrdtAdapter",
+    "Obj": {
+      "$type": "ViewAssignment",
+      "Id": "f84a6315-6422-c091-c776-240a43938df5",
+      "DeletedAt": null,
+      "ViewId": "XML"
+    }
   }
 ]

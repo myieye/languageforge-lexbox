@@ -21,6 +21,7 @@
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {delay} from '$lib/utils/time';
   import type {SyncTarget} from './sync-target';
+  import NoAccessMessage from './NoAccessMessage.svelte';
 
   let {
     syncStatus,
@@ -176,7 +177,9 @@
     </Popover.Content>
   </Popover.Root>
 </p>
-{#if remote.error}
+{#if syncStatus === SyncStatus.NoAccess}
+  <div class="mb-4 border rounded p-4"><NoAccessMessage serverName={server?.displayName} /></div>
+{:else if remote.error}
   <p class="mb-4 text-center text-sm text-destructive">{$t`Couldn't get the FieldWorks Classic status from Lexbox.`}</p>
 {/if}
 {#if hasUnsentChanges}
@@ -200,7 +203,7 @@
     </span>
   </div>
   <div class="flex flex-col items-center justify-center gap-2">
-    {#if syncStatus === SyncStatus.Offline}
+    {#if syncStatus === SyncStatus.Offline || syncStatus === SyncStatus.NoAccess}
       <Icon icon="i-mdi-cloud-off-outline" class="size-10 m-4" />
     {:else if syncStatus === SyncStatus.NotLoggedIn && server}
       <LoginButton
