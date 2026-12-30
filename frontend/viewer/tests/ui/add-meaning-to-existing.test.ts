@@ -114,12 +114,14 @@ test('what is typed while the dialog closes is not added to anything', async ({p
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const createSense = api.createSense.bind(api);
     api.createSense = async (...args) => {
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise(resolve => window.addEventListener('test-answer', resolve, {once: true}));
       return createSense(...args);
     };
   });
   await addButton(page).click();
   await dialog.locator('[data-field-id="definition"] .ProseMirror').first().click();
+  await page.keyboard.type('some ');
+  await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
   const shown = page.locator('.highlight');
   while (await dialog.isVisible() || !await shown.isVisible()) await page.keyboard.type('letters ');
   await page.keyboard.type('and more of them', {delay: 30});
