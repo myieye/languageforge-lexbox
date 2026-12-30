@@ -192,6 +192,73 @@ public class RestoreEntrySyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReorderedInFieldWorksWhileDeletedInLite_IsRestoredInTheNewOrder()
+    {
+        var id = await CreateSyncedEntry();
+        var first = (await FwData.GetEntry(id))!.Senses[0];
+        var second = await FwData.CreateSense(id, new Sense { Gloss = { ["en"] = "second" } });
+        var example = await FwData.CreateExampleSentence(id, first.Id, new ExampleSentence { Sentence = { ["en"] = new RichString("example 2", "en") } });
+        await Sync();
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await Crdt.DeleteEntry(id);
+        await FwData.MoveSense(id, first.Id, new(second.Id, null));
+        await FwData.MoveExampleSentence(id, first.Id, first.ExampleSentences[0].Id, new(example.Id, null));
+        var edited = (await FwData.GetEntry(id))!;
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Restore(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        foreach (var restored in new[] { await Crdt.GetEntry(id), await FwData.GetEntry(id) })
+        {
+            restored!.Senses.Select(s => s.Id).Should().Equal(second.Id, first.Id);
+            restored.Senses[1].ExampleSentences.Select(e => e.Id).Should().Equal(edited.Senses[1].ExampleSentences.Select(e => e.Id));
+        }
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    // The deleted entry has components and is one itself: in both lists FieldWorks adds a component or moves one
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ComponentsChangedInFieldWorksWhileDeletedInLite_AreRestoredInTheirPlace(bool add, bool toItsOwn)
+    {
+        var words = new List<Entry>();
+        foreach (var form in new[] { "a", "b", "c", "new" }) words.Add(await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = form } }));
+        var id = Guid.NewGuid();
+        await FwData.CreateEntry(new Entry { Id = id, LexemeForm = { ["en"] = "deleted" }, Components = [.. words.Take(3).Select(w => Link(id, w.Id))] });
+        var complexFormId = Guid.NewGuid();
+        await FwData.CreateEntry(new Entry
+        {
+            Id = complexFormId,
+            LexemeForm = { ["en"] = "complex form" },
+            Components = [Link(complexFormId, words[0].Id), Link(complexFormId, id), Link(complexFormId, words[2].Id)],
+        });
+        await _fixture.SyncService.Import(Crdt, FwData);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await Crdt.DeleteEntry(id);
+        var changedId = toItsOwn ? id : complexFormId;
+        var components = (await FwData.GetEntry(changedId))!.Components;
+        if (add) await FwData.CreateComplexFormComponent(Link(changedId, words[3].Id), new(components[1], components[2]));
+        else await FwData.MoveComplexFormComponent(components[0], new(components[1], components[2]));
+        var expected = (await FwData.GetEntry(changedId))!.Components.Select(c => c.ComponentEntryId).ToArray();
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Restore(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        foreach (var restored in new[] { await Crdt.GetEntry(changedId), await FwData.GetEntry(changedId) })
+            restored!.Components.Select(c => c.ComponentEntryId).Should().Equal(expected);
+        (await Sync()).Should().Be((0, 0));
+
+        static ComplexFormComponent Link(Guid complexFormId, Guid componentId) => new() { ComplexFormEntryId = complexFormId, ComponentEntryId = componentId };
+    }
+
+    [Fact]
     public async Task LinkedSenseMovedInFieldWorksWhileDeletedInLite_DoesNotBlockTheSync()
     {
         var target = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "target" } });
