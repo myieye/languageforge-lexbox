@@ -1,11 +1,13 @@
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
+using LcmCrdt.Changes;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
