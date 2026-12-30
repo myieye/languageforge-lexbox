@@ -342,7 +342,7 @@
                   variant="outline"
                   size="sm"
                   icon="i-mdi-play-outline"
-                  aria-label={$t`Try ${example.name}`}
+                  aria-label={$t`Try it: ${example.name}`}
                   onclick={() => tryExample(example)}
                 >
                   {$t`Try it`}

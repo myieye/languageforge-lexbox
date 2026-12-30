@@ -58,7 +58,7 @@ const menuButton = (page: Page) => page.locator('header button').filter({has: pa
 
 async function openPicker(page: Page) {
   await menuButton(page).click();
-  await page.getByRole('menuitem', {name: 'Merge with...'}).or(page.getByRole('button', {name: 'Merge with...'})).click();
+  await page.getByRole('menuitem', {name: 'Merge with another word'}).or(page.getByRole('button', {name: 'Merge with another word'})).click();
 }
 
 async function openMerge(page: Page) {
@@ -158,7 +158,7 @@ test('works with the keyboard only', async ({page}) => {
   await openEntry(page, GOES);
   await menuButton(page).focus();
   await page.keyboard.press('Enter');
-  const item = page.getByRole('menuitem', {name: 'Merge with...'});
+  const item = page.getByRole('menuitem', {name: 'Merge with another word'});
   await expect(item).toBeVisible();
   // The menu moves the focus a moment after the key
   await expect(async () => {
@@ -600,7 +600,7 @@ test('is not offered when it is switched off or the project is read-only', async
     await page.evaluate(off);
     await menuButton(page).click();
     await expect(page.getByRole('menuitem').first()).toBeVisible();
-    await expect(page.getByRole('menuitem', {name: 'Merge with...'})).toBeHidden();
+    await expect(page.getByRole('menuitem', {name: 'Merge with another word'})).toBeHidden();
     await page.keyboard.press('Escape');
     await goToMerge(page, GOES, STAYS);
     await expect(page.getByText('Unknown route')).toBeVisible();

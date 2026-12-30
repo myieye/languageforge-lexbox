@@ -25,8 +25,9 @@ msgstr ""
 msgid "– ({0} changes)"
 msgstr "– ({0} các thay đổi)"
 
+#. Last line of a list that was cut off
 #: src/lib/plugins/plugin-api-adapter.ts
-msgid "…and {0} more changes"
+msgid "...and {0} more changes"
 msgstr ""
 
 #: src/project/add-words/TypedWord.svelte
@@ -424,7 +425,7 @@ msgstr "{num, plural, one {Còn # từ} other {Còn # từ}}"
 msgid "{num, plural, one {# word} other {# words}}"
 msgstr ""
 
-#. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
+#. Button revealing the rest of a truncated possible-duplicates list in the New entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {Xem thêm #...} other {Xem thêm #...}}"
@@ -573,14 +574,14 @@ msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "A similar word already exists"
-#. Warning banner in the New Entry dialog when exactly one possible duplicate was found (none an exact headword match)
+#. Warning banner in the New entry dialog when exactly one possible duplicate was found (none an exact headword match)
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "A similar entry already exists"
 msgstr "Đã có một mục tương tự rồi"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "A similar entry already exists"
-#. Warning banner in the New Word dialog when exactly one possible duplicate was found (none spelled exactly the same)
+#. Warning banner in the New word dialog when exactly one possible duplicate was found (none spelled exactly the same)
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "A similar word already exists"
 msgstr "Đã có một từ tương tự rồi"
@@ -1527,14 +1528,14 @@ msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Checking for similar words..."
-#. Status line in the New Entry dialog while searching for possible duplicate entries
+#. Status line in the New entry dialog while searching for possible duplicate entries
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Checking for similar entries..."
 msgstr "Kiểm tra các mục tương tự..."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Checking for similar entries..."
-#. Status line in the New Word dialog while searching for possible duplicate words
+#. Status line in the New word dialog while searching for possible duplicate words
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Checking for similar words..."
 msgstr "Kiểm tra các từ tương tự..."
@@ -1543,11 +1544,6 @@ msgstr "Kiểm tra các từ tương tự..."
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Checking for updates..."
 msgstr "Đang kiểm tra cập nhật..."
-
-#: src/project/add-words/TopicBar.svelte
-#: src/project/add-words/TopicBar.svelte
-msgid "Choose a topic"
-msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -1805,14 +1801,14 @@ msgstr "Sao chép phiên bản"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Could not check for similar words"
-#. Status line in the New Entry dialog when the background duplicate search failed (e.g. connection lost); typing again retries
+#. Status line in the New entry dialog when the background duplicate search failed (e.g. connection lost); typing again retries
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Could not check for similar entries"
 msgstr "Không thể kiểm tra xem có mục tương tự nào không"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Could not check for similar entries"
-#. Status line in the New Word dialog when the background duplicate search failed (e.g. connection lost); typing again retries
+#. Status line in the New word dialog when the background duplicate search failed (e.g. connection lost); typing again retries
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Could not check for similar words"
 msgstr "Không thể kiểm tra các từ tương tự"
@@ -1892,7 +1888,7 @@ msgstr ""
 msgid "Create"
 msgstr "Tạo"
 
-#. Subtitle on the dev-only New Project button; the new project is a blank, local-only FieldWorks Lite project.
+#. Subtitle on the dev-only New project button; the new project is a blank, local-only FieldWorks Lite project.
 #: src/home/HomeView.svelte
 msgid "Create a new FieldWorks Lite project"
 msgstr "Tạo một dự án FieldWorks Lite mới"
@@ -3365,7 +3361,7 @@ msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Go to word"
-#. Tooltip on a possible-duplicate result in the New Entry dialog; clicking closes the dialog and opens that entry
+#. Tooltip on a possible-duplicate result in the New entry dialog; clicking closes the dialog and opens that entry
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -3413,7 +3409,7 @@ msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Go to entry"
-#. Tooltip on a possible-duplicate result in the New Word dialog; clicking closes the dialog and opens that word
+#. Tooltip on a possible-duplicate result in the New word dialog; clicking closes the dialog and opens that word
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -3485,7 +3481,7 @@ msgstr ""
 msgid "Help & more"
 msgstr "Trợ giúp & Thêm thông tin"
 
-#. Radio button option to hide the Dictionary Preview panel in the entry editor. Paired with "Show" and "Pinned".
+#. Radio button option to hide the Dictionary preview panel in the entry editor. Paired with "Show" and "Pinned".
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
 msgstr "Ẩn"
@@ -3678,6 +3674,20 @@ msgstr ""
 msgid "Join them"
 msgstr ""
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Join with another sense"
+#. Merge page. Button under a meaning: opens a list of the other meanings, and the selected one becomes one meaning with it
+#: src/lib/merge/MergeResult.svelte
+msgid "Join with another meaning"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Join with another meaning"
+#. Merge page. Button under a sense: opens a list of the other senses, and the selected one becomes one sense with it
+#: src/lib/merge/MergeResult.svelte
+msgid "Join with another sense"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Joined"
 msgstr ""
@@ -3809,7 +3819,7 @@ msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or Display as is required"
-#. Validation error in the New Entry dialog when neither the Lexeme form nor Citation form field has a value.
+#. Validation error in the New entry dialog when neither the Lexeme form nor Citation form field has a value.
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Lexeme form or Citation form is required"
@@ -4041,7 +4051,7 @@ msgstr ""
 msgid "Main word"
 msgstr ""
 
-#. Button label in the Feedback & Support dialog. Opens an external link to submit a feature suggestion.
+#. Button label in the Feedback & support dialog. Opens an external link to submit a feature suggestion.
 #: src/lib/about/FeedbackDialog.svelte
 msgid "Make a suggestion"
 msgstr "Gợi ý"
@@ -4110,13 +4120,13 @@ msgstr "Ý nghĩa"
 msgid "Meaning"
 msgstr "Ý nghĩa"
 
-#. Subtitle of the Add Example and Add complex form dialogs when the meaning has no gloss or definition. {0} is its number.
+#. Subtitle of the dialog "Add example" when the meaning has no gloss or definition. {0} is its number.
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}"
 msgstr ""
 
-#. Subtitle of the Add Example and Add complex form dialogs naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
+#. Subtitle of the dialog "Add example" naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}: {1}"
 msgstr ""
@@ -4154,9 +4164,23 @@ msgstr "Chi tiết tệp phương tiện"
 msgid "Media manager"
 msgstr "Trình quản lý phương tiện"
 
-#. Title of the dialog for choosing the other word. {0} = a word
+#. Button on the page of possible duplicates, under a group of words: opens the page on which they are merged
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Merge"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Merge {0} with another word"
+#. Title of the dialog in which the other entry is selected. {0} = headword of the open entry
 #: src/lib/merge/MergePicker.svelte
-msgid "Merge {0} with..."
+msgid "Merge {0} with another entry"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Merge {0} with another entry"
+#. Title of the dialog in which the other word is selected. {0} = headword of the open word
+#: src/lib/merge/MergePicker.svelte
+msgid "Merge {0} with another word"
 msgstr ""
 
 #: src/lib/activity/change-labels.ts
@@ -4178,20 +4202,24 @@ msgstr ""
 msgid "Merge senses"
 msgstr ""
 
-#. In a word's menu: choose another word to make one of the two
+#. Relevant view: Classic
+#. Lite view equivalent: "Merge with another word"
+#. Menu item of an entry: opens a dialog to select the other entry
 #: src/project/browse/EntryMenu.svelte
-msgid "Merge with..."
+msgid "Merge with another entry"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Merge with another entry"
+#. Menu item of a word: opens a dialog to select the other word
+#: src/project/browse/EntryMenu.svelte
+msgid "Merge with another word"
 msgstr ""
 
 #: src/lib/activity/change-labels.ts
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergeView.svelte
 msgid "Merge words"
-msgstr ""
-
-#. List of possible duplicates (words that look alike): button on a set; opens the page for merging two words
-#: src/lib/merge/DuplicateSetCard.svelte
-msgid "Merge..."
 msgstr ""
 
 #: src/lib/activity/ActivityChangeHeader.svelte
@@ -4694,7 +4722,7 @@ msgstr "Chưa cấu hình máy chủ"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "No similar words found"
-#. Status line in the New Entry dialog: the duplicate check found no existing entries like the one being typed
+#. Status line in the New entry dialog: the duplicate check found no existing entries like the one being typed
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "No similar entries found"
 msgstr "Không tìm thấy mục nào tương tự"
@@ -4706,7 +4734,7 @@ msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "No similar entries found"
-#. Status line in the New Word dialog: the duplicate check found no existing words like the one being typed
+#. Status line in the New word dialog: the duplicate check found no existing words like the one being typed
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "No similar words found"
 msgstr "Không tìm thấy từ nào tương tự"
@@ -5271,22 +5299,6 @@ msgstr ""
 msgid "Photo without a word"
 msgstr ""
 
-#: src/project/tasks/tasks-service.ts
-msgid "Pick a Part of speech"
-msgstr "Chọn một loại từ"
-
-#: src/lib/plugins/studio/StudioPreview.svelte
-msgid "Pick an entry"
-msgstr ""
-
-#: src/project/tasks/tasks-service.ts
-msgid "Pick Grammatical info."
-msgstr "Chọn “Thông tin ngữ pháp”."
-
-#: src/project/tasks/tasks-service.ts
-msgid "Pick one or more Semantic domains"
-msgstr "Chọn một hoặc nhiều miền ngữ nghĩa"
-
 #. Placeholder beside the Tasks list until the user picks a field. Some fields then show their languages here, others start straight away.
 #: src/project/tasks/TaskList.svelte
 msgid "Pick what's missing to get started."
@@ -5807,7 +5819,7 @@ msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Remove sense"
-#. Tooltip on a trash-can button in the New Word dialog: removes the meaning from the word being created
+#. Tooltip on a trash-can button in the New word dialog: removes the meaning from the word being created
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Remove meaning"
 msgstr ""
@@ -5828,7 +5840,7 @@ msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Remove meaning"
-#. Tooltip on a trash-can button in the New Entry dialog: removes the sense from the entry being created
+#. Tooltip on a trash-can button in the New entry dialog: removes the sense from the entry being created
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Remove sense"
 msgstr ""
@@ -6197,7 +6209,7 @@ msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Same word"
-#. Badge on a possible-duplicate result: its headword is identical to the one being typed in the New Entry dialog
+#. Badge on a possible-duplicate result: its headword is identical to the one being typed in the New entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/merge/DuplicatesView.svelte
 #: src/lib/merge/MergePicker.svelte
@@ -6222,10 +6234,6 @@ msgstr "Cùng hình thức lexeme"
 msgid "Same meaning"
 msgstr ""
 
-#: src/lib/merge/MergeResult.svelte
-msgid "Same meaning as..."
-msgstr ""
-
 #. Relevant view: Lite
 #. Classic view equivalent: "Same gloss, but different grammatical info"
 #. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
@@ -6233,13 +6241,9 @@ msgstr ""
 msgid "Same meaning, but another part of speech"
 msgstr ""
 
-#: src/lib/merge/MergeResult.svelte
-msgid "Same sense as..."
-msgstr ""
-
 #. Relevant view: Lite
 #. Classic view equivalent: "Same headword"
-#. Badge on a possible-duplicate result: it is spelled exactly like the word being typed in the New Word dialog
+#. Badge on a possible-duplicate result: it is spelled exactly like the word being typed in the New word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/merge/MergePicker.svelte
@@ -6344,6 +6348,24 @@ msgstr ""
 msgid "Select a folder"
 msgstr ""
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Select Grammatical info."
+#. Task: what to do for each meaning. "Part of speech" is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select a Part of speech"
+msgstr ""
+
+#. Button and title of the dialog with topics like "Body" or "Animals", for words that are added next
+#: src/project/add-words/TopicBar.svelte
+#: src/project/add-words/TopicBar.svelte
+msgid "Select a topic"
+msgstr ""
+
+#. Button in the plugin preview, while no entry is selected yet
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Select an entry"
+msgstr ""
+
 #. Validation error when no analysis writing systems are selected in custom view form.
 #: src/lib/views/custom/validation.ts
 msgid "Select at least one analysis writing system"
@@ -6367,11 +6389,23 @@ msgstr ""
 msgid "Select file"
 msgstr "Chọn tệp"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Select a Part of speech"
+#. Task: what to do for each sense. "Grammatical info." is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select Grammatical info."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Select sense"
 #. Button that confirms the meaning chosen in a dialog
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Select meaning"
+msgstr ""
+
+#. Task: what to do for each meaning. "Semantic domains" is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select one or more Semantic domains"
 msgstr ""
 
 #. Relevant view: Classic
@@ -6467,13 +6501,13 @@ msgstr "Ý nghĩa (sense)"
 msgid "Sense"
 msgstr "Ý nghĩa (sense)"
 
-#. Subtitle of the Add Example and Add complex form dialogs when the sense has no gloss or definition. {0} is its number.
+#. Subtitle of the dialog "Add example" when the sense has no gloss or definition. {0} is its number.
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}"
 msgstr ""
 
-#. Subtitle of the Add Example and Add complex form dialogs naming the sense the new item belongs to. {0} is its number, {1} its gloss or definition.
+#. Subtitle of the dialog "Add example" naming the sense the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}: {1}"
 msgstr ""
@@ -6664,14 +6698,14 @@ msgstr "Vui lòng đăng nhập để thêm bình luận."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Similar words already exist"
-#. Warning banner in the New Entry dialog; expands to a list of possible duplicate entries
+#. Warning banner in the New entry dialog; expands to a list of possible duplicate entries
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Similar entries already exist"
 msgstr "Đã có các mục tương tự"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Similar meaning"
-#. Badge on a possible-duplicate result: one of its glosses matches the gloss being typed in the New Entry dialog
+#. Badge on a possible-duplicate result: one of its glosses matches the gloss being typed in the New entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Similar gloss"
@@ -6679,7 +6713,7 @@ msgstr "Ghi chú tương tự"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Similar word"
-#. Badge on a possible-duplicate result: its headword partly matches the one being typed in the New Entry dialog
+#. Badge on a possible-duplicate result: its headword partly matches the one being typed in the New entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Similar headword"
@@ -6692,7 +6726,7 @@ msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Similar gloss"
-#. Badge on a possible-duplicate result: one of its meanings matches the meaning being typed in the New Word dialog
+#. Badge on a possible-duplicate result: one of its meanings matches the meaning being typed in the New word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Similar meaning"
@@ -6700,7 +6734,7 @@ msgstr "Ý nghĩa tương tự"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Similar headword"
-#. Badge on a possible-duplicate result: it is spelled almost like the word being typed in the New Word dialog
+#. Badge on a possible-duplicate result: it is spelled almost like the word being typed in the New word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Similar word"
@@ -6713,7 +6747,7 @@ msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Similar entries already exist"
-#. Warning banner in the New Word dialog; expands to a list of possible duplicate words
+#. Warning banner in the New word dialog; expands to a list of possible duplicate words
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Similar words already exist"
 msgstr "Đã có những từ tương tự rồi"
@@ -7017,7 +7051,7 @@ msgstr "Không thể hiển thị chế độ xem tác vụ"
 msgid "Tasks"
 msgstr "Nhiệm vụ"
 
-#. Short description under the "Report a technical problem" button in the Feedback & Support dialog.
+#. Short description under the "Report a technical problem" button in the Feedback & support dialog.
 #: src/lib/about/FeedbackDialog.svelte
 msgid "Tell us about a bug or issue you’ve encountered."
 msgstr "Hãy cho chúng tôi biết về lỗi hoặc vấn đề bạn gặp phải."
@@ -7326,7 +7360,7 @@ msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "This word may already exist"
-#. Warning banner in the New Entry dialog when an entry with the exact same headword exists; expands to a list of possible duplicates
+#. Warning banner in the New entry dialog when an entry with the exact same headword exists; expands to a list of possible duplicates
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This entry may already exist"
 msgstr "Mục này có thể đã tồn tại"
@@ -7511,7 +7545,7 @@ msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
-#. Warning banner in the New Word dialog when a word with the exact same spelling exists; expands to a list of possible duplicates
+#. Warning banner in the New word dialog when a word with the exact same spelling exists; expands to a list of possible duplicates
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Từ này có thể đã tồn tại rồi"
@@ -7624,10 +7658,6 @@ msgstr "Khắc phục sự cố"
 msgid "Trusted"
 msgstr ""
 
-#: src/lib/plugins/PluginsView.svelte
-msgid "Try {0}"
-msgstr ""
-
 #: src/home/HomeView.svelte
 #: src/home/RetryMessage.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
@@ -7643,6 +7673,11 @@ msgstr "Hãy thử lại"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Try it"
+msgstr ""
+
+#. Screen reader text of the button "Try it" on an example plugin. {0} = name of the plugin
+#: src/lib/plugins/PluginsView.svelte
+msgid "Try it: {0}"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -8290,7 +8325,7 @@ msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Lexeme form or Citation form is required"
-#. Validation error in the New Word dialog when neither the Word (Lexeme form) nor Display as (Citation form) field has a value.
+#. Validation error in the New word dialog when neither the Word (Lexeme form) nor Display as (Citation form) field has a value.
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Word or Display as is required"
@@ -8531,11 +8566,11 @@ msgid "Your name"
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Your new entry was already added the first time, so nothing was added to {0}. Choose \"Create Entry\" to open it."
+msgid "Your new entry was already added the first time, so nothing was added to {0}. Choose \"Add entry\" to open it."
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Your new word was already added the first time, so nothing was added to {0}. Choose \"Add Word\" to open it."
+msgid "Your new word was already added the first time, so nothing was added to {0}. Choose \"Add word\" to open it."
 msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte

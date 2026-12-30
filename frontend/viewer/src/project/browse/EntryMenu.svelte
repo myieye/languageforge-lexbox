@@ -97,7 +97,7 @@
     {/if}
     {#if features.mergeEntries}
       <ResponsiveMenu.Item icon="i-mdi-call-merge" onSelect={() => showMergePicker = mergePickerUsed = true}>
-        {$t`Merge with...`}
+        {pt($t`Merge with another entry`, $t`Merge with another word`, viewService.currentView)}
       </ResponsiveMenu.Item>
     {/if}
     {#if features.history}

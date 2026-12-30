@@ -217,8 +217,8 @@
         return;
       }
       if (drafts.get(id)?.sent && (await unlessConnectionLost(() => api.getEntriesByIds([id]))).length) {
-        errors = [pt($t`Your new entry was already added the first time, so nothing was added to ${labels.word(target)}. Choose "Create Entry" to open it.`,
-          $t`Your new word was already added the first time, so nothing was added to ${labels.word(target)}. Choose "Add Word" to open it.`, viewService.currentView)];
+        errors = [pt($t`Your new entry was already added the first time, so nothing was added to ${labels.word(target)}. Choose "Add entry" to open it.`,
+          $t`Your new word was already added the first time, so nothing was added to ${labels.word(target)}. Choose "Add word" to open it.`, viewService.currentView)];
         return;
       }
       const typed = $state.snapshot(sense);

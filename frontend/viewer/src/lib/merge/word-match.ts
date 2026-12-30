@@ -4,7 +4,7 @@ import {AFFIXES} from '$project/data/morph-type-groups';
 import type {ReadonlyDeep} from 'type-fest';
 
 /**
- * The rules for what makes two words look like the same one. The picker of "Merge with..." and the list of possible
+ * The rules for what makes two words look like the same one. The picker of "Merge with another word" and the list of possible
  * duplicates both use them. None of them proves anything: homographs are often different words.
  */
 
