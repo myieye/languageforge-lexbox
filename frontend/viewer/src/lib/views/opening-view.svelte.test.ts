@@ -24,6 +24,7 @@ class TestProject {
   defaultView: string | null = null;
   stored = new Map<string, string>();
   hasCustomViews = true;
+  projectType?: 'crdt' | 'fwdata';
   wait: (load: Loads) => Promise<void> = () => Promise.resolve();
   getDefaultView = vi.fn(async () => {
     await this.wait('default');
@@ -65,7 +66,7 @@ class TestProject {
     let views!: ViewService;
     let customViews!: CustomViewService;
     this.#close = $effect.root(() => {
-      const context = new ProjectContext({api: this.api, projectName: 'test', projectCode: 'test'});
+      const context = new ProjectContext({api: this.api, projectName: 'test', projectCode: 'test', projectType: this.projectType});
       customViews = new CustomViewService(context);
       views = new ViewService(customViews, new ProjectStorage('test', this.preferences));
       $effect.pre(() => views.openWhenLoaded());
@@ -91,7 +92,7 @@ async function settle() {
 }
 
 let project: TestProject;
-function setup(values: Partial<Pick<TestProject, 'customViews' | 'defaultView' | 'hasCustomViews'>> & {choice?: string} = {}) {
+function setup(values: Partial<Pick<TestProject, 'customViews' | 'defaultView' | 'hasCustomViews' | 'projectType'>> & {choice?: string} = {}) {
   project = new TestProject();
   const {choice, ...rest} = values;
   Object.assign(project, rest);
@@ -163,6 +164,13 @@ describe('opening a project', () => {
     await settle();
     expect(project.choice).toBe(LITE);
     expect(project.getDefaultView).not.toHaveBeenCalled();
+  });
+
+  it.each([['crdt', CLASSIC], ['fwdata', LITE]] as const)('knows the view of a %s project without waiting for its features', async (projectType, expected) => {
+    setup({projectType, defaultView: CLASSIC});
+    project.wait = (load) => (load === 'features' ? new Promise(() => {}) : Promise.resolve());
+    expect((await project.open()).currentView.id).toBe(expected);
+    expect(project.getDefaultView).toHaveBeenCalledTimes(projectType === 'crdt' ? 1 : 0);
   });
 });
 
