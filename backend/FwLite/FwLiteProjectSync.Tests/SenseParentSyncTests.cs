@@ -195,7 +195,7 @@ public class SenseParentSyncTests : IAsyncLifetime
         await Sync(await _fixture.RegenerateAndGetSnapshot());
 
         var snapshot = await _fixture.RegenerateAndGetSnapshot();
-        await CrdtApi.CreateSense(entryId, senses[index], new BetweenPosition(senses[index - 1].Id, senses.ElementAtOrDefault(index + 1)?.Id));
+        await _fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(), new CreateSenseChange(senses[index], entryId));
         await Sync(snapshot);
 
         (await FwTree(entryId)).Should().Be(expected);
@@ -253,7 +253,7 @@ public class SenseParentSyncTests : IAsyncLifetime
     }
 
     [Theory, InlineData(false), InlineData(true)]
-    public async Task ARestoredWord_GetsItsTreeFromTheNextSync(bool deletedInFieldWorksToo)
+    public async Task ARestoredWord_HasItsTreeAgain(bool deletedInFieldWorksToo)
     {
         var entryId = await CreateEntry("p(a(b),c),x");
         await _fixture.SyncService.Import(CrdtApi, FwDataApi);
@@ -268,10 +268,9 @@ public class SenseParentSyncTests : IAsyncLifetime
         await _fixture.Services.GetRequiredService<EntryRestoreService>().RestoreEntry(entryId);
         await Sync(snapshot);
 
-        // FieldWorks deleted its tree with the word
-        var expected = deletedInFieldWorksToo ? "p,a,b,c,x" : "p(a(b),c),x";
-        (await CrdtTree(entryId)).Should().Be(expected);
-        (await FwTree(entryId)).Should().Be(expected);
+        // FieldWorks deletes its tree with the word, but FW Lite still has the parents
+        (await CrdtTree(entryId)).Should().Be("p(a(b),c),x");
+        (await FwTree(entryId)).Should().Be("p(a(b),c),x");
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 

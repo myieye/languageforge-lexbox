@@ -19,7 +19,7 @@ async function openEntry(page: Page) {
     });
     await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
       id, lexemeForm: {seh: headword}, citationForm: {}, note: {}, literalMeaning: {}, morphType, senses,
-      components: [], complexForms: [], complexFormTypes: [], publishIn: [], homographNumber: 0,
+      components: [], complexForms: [], variantOf: [], variants: [], complexFormTypes: [], publishIn: [], homographNumber: 0,
     }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
     return headword;
   }, MorphTypeKind.Stem);
