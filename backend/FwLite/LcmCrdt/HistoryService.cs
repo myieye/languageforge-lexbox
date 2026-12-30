@@ -1,4 +1,5 @@
 using Humanizer;
+using LcmCrdt.Changes;
 using Microsoft.Extensions.Options;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -259,6 +260,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         };
     }
 
+    // This version only writes assignments for everyone
+    private const string SetDefaultView = "Set default view";
+
     public static string ChangeTypeLabel(Type changeType)
     {
         if (changeType.IsGenericType && changeType.Name.Contains("JsonPatch", StringComparison.Ordinal))
@@ -267,6 +271,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             return $"Delete{changeType.GetGenericArguments()[0].Name}".Humanize();
         if (changeType.IsGenericType && changeType.Name.StartsWith("SetOrderChange", StringComparison.Ordinal))
             return $"Reorder{changeType.GetGenericArguments()[0].Name}".Humanize();
+        if (changeType == typeof(SetViewAssignmentChange)) return SetDefaultView;
         var changeName = changeType.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }
@@ -453,6 +458,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();
         else if (type.Name.StartsWith("DeleteChange`")) return $"Delete{change.EntityType?.Name}".Humanize();
         else if (type.Name.StartsWith("SetOrderChange`")) return $"Reorder{change.EntityType?.Name}".Humanize();
+        else if (change is SetViewAssignmentChange && change.EntityId == ViewAssignment.EveryoneId) return SetDefaultView;
         var changeName = type.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }

@@ -270,6 +270,8 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
         await DataModel.AddChange(ClientId, new CreateCustomViewChange(id, new CustomView { Id = id, Name = "My View" }), Meta());
         await DataModel.AddChange(ClientId, new SetViewAssignmentChange(ViewAssignment.EveryoneId, id.ToString()), Meta());
         (await Target()).Should().Be("My View");
+        (await Service.ProjectActivity(0, 1, new ActivityQuery())).Single().ChangeName.Should().Be("Set default view");
+        (await Service.ListActivityChangeTypes()).Should().Contain(t => t.Label == "Set default view");
 
         await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<CustomView>(id), Meta());
         (await Target()).Should().Be("My View");
