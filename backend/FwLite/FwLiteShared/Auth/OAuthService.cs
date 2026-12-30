@@ -46,14 +46,28 @@ public class OAuthService(
         return new(uri, false);
     }
 
+    /// <param name="onLoggedIn">Runs before anyone hears about the login</param>
+    public async Task LogInAgain(IPublicClientApplication application,
+        LexboxServer lexboxServer,
+        Func<AuthenticationResult, Task> onLoggedIn,
+        CancellationToken cancellation)
+    {
+        if (!options.Value.SystemWebViewLogin) throw new InvalidOperationException("Only supported with the system web view");
+        await onLoggedIn(await HandleSystemWebViewLogin(application, lexboxServer, cancellation, Prompt.ForceLogin));
+        globalEventBus.PublishEvent(new AuthenticationChangedEvent(lexboxServer, AuthenticationChangeCause.Login));
+    }
+
     private int _pendingSystemWebViewLogins;
 
-    private async Task HandleSystemWebViewLogin(IPublicClientApplication application,
+    //virtual so tests can mock it
+    internal virtual async Task<AuthenticationResult> HandleSystemWebViewLogin(IPublicClientApplication application,
         LexboxServer lexboxServer,
-        CancellationToken cancellation)
+        CancellationToken cancellation,
+        Prompt? prompt = null)
     {
         var request = application.AcquireTokenInteractive(OAuthClient.DefaultScopes)
             .WithParentActivityOrWindow(options.Value.GetParentActivityOrWindow?.Invoke());
+        if (prompt is not null) request = request.WithPrompt(prompt.Value);
         if (options.Value.CustomWebUiFactory is { } customWebUiFactory)
         {
             request = request.WithCustomWebUi(customWebUiFactory());
@@ -80,7 +94,7 @@ public class OAuthService(
         Interlocked.Increment(ref _pendingSystemWebViewLogins);
         try
         {
-            await request.ExecuteAsync(cancellation);
+            return await request.ExecuteAsync(cancellation);
         }
         finally
         {

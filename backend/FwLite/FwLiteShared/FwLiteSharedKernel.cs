@@ -118,6 +118,8 @@ public static class FwLiteSharedKernel
         services.AddSingleton<LexboxProjectService>();
         services.AddSingleton<LanguageCatalog>();
         services.AddSingleton<CombinedProjectsService>();
+        services.AddSingleton<ProjectDownloads>();
+        services.AddSingleton<OpenProjectService>();
         services.AddSingleton<GlobalEventBus>();
         services.AddSingleton<ProjectEventBus>();
         services.AddSingleton<MiniLcmApiNotifyWrapperFactory>();

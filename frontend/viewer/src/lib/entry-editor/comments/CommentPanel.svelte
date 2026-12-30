@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {reportUnsavedText} from '$lib/open-project/unsaved-text';
   import {Button, XButton} from '$lib/components/ui/button';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import {Icon} from '$lib/components/ui/icon';
@@ -85,6 +86,8 @@
 
   const commentAuthor = useCommentAuthor();
   const drafts = useCommentDrafts();
+
+  reportUnsavedText(() => !!newThreadText.trim());
 
   const openThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Open));
   const resolvedThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Closed));
@@ -320,18 +323,7 @@
           <p class="pt-8 text-center text-[13px] text-muted-foreground">{$t`Loading comments...`}</p>
         {:else}
           {#if openThreads.length === 0}
-            {#if canComment}
-              <div class="pt-8 text-center text-[13px] leading-relaxed text-muted-foreground">
-                <p>{$t`No open conversations`}</p>
-                <Button size="xs" icon="i-mdi-plus" class="h-7 px-2.5 text-xs" onclick={startAdding}>
-                  {$t`Start a conversation`}
-                </Button>
-              </div>
-            {:else}
-              <p class="pt-8 text-center text-[13px] text-muted-foreground">
-                {$t`No open conversations`}
-              </p>
-            {/if}
+            <p class="pt-8 text-center text-[13px] text-muted-foreground">{$t`No open conversations`}</p>
           {:else}
             {#each groups as {subject, threads} (subject.id)}
               {#if showSubjects}

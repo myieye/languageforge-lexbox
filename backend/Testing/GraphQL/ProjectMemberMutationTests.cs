@@ -97,6 +97,7 @@ public class ProjectMemberMutationTests(TestingServicesFixture testing) : IAsync
             });
             services.AddSingleton(Options.Create(new ProjectLinksConfig { Enabled = linksEnabled }));
             services.AddSingleton(new ProjectLinkKeys(Options.Create(JwtOptions.TestingOptions)));
+            services.AddSingleton<ProjectLinkLimits>();
             services.AddScoped<ProjectLinkService>();
             services.AddScoped<LoggedInContext>();
             services.AddSingleton(Mock.Of<IPermissionService>());

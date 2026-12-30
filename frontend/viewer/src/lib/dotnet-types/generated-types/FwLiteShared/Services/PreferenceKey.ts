@@ -11,6 +11,8 @@ export enum PreferenceKey {
 	LocalAuthorId = "LocalAuthorId",
 	LocalAuthorName = "LocalAuthorName",
 	SidebarOpen = "SidebarOpen",
-	StartView = "StartView"
+	StartView = "StartView",
+	PendingOpenProject = "PendingOpenProject",
+	InstallReferrerReadFor = "InstallReferrerReadFor"
 }
 /* eslint-enable */

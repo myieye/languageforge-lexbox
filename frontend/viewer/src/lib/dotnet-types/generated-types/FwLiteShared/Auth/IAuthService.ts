@@ -11,6 +11,7 @@ export interface IAuthService
 {
 	servers() : Promise<IServerStatus[]>;
 	signInWebView(server: ILexboxServer) : Promise<LoginResult>;
+	signInWithAnotherAccount(server: ILexboxServer) : Promise<LoginResult>;
 	useSystemWebView() : Promise<boolean>;
 	logout(server: ILexboxServer) : Promise<void>;
 }

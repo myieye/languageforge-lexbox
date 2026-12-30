@@ -70,6 +70,24 @@ test('the focus goes to the next example, then to the add button', async ({page}
   await expect(page.getByRole('button', {name: 'Add Example'}).first()).toBeFocused();
 });
 
+test('an example is deleted although the word changed elsewhere while the question was open', async ({page}) => {
+  await openEntry(page);
+  await promptDelete(page, 'Example 1');
+  await page.evaluate(async () => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const headword = document.querySelector('[data-field-id="lexemeForm"] input') as HTMLInputElement;
+    const entry = (await demoApi.searchEntries(headword.value))[0];
+    await demoApi.updateEntry(entry, {...entry, citationForm: {seh: 'changed elsewhere'}});
+  });
+  await expect(page.locator('[data-field-id="citationForm"] input').first()).toHaveValue('changed elsewhere');
+
+  await confirmDelete(page);
+  await expect(heading(page, 'Example 2')).toHaveCount(1); // the one of the other meaning
+  const saved = () => page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('changed elsewhere'))
+    .map(({senses}) => senses.map(({exampleSentences}) => exampleSentences.length)));
+  await expect.poll(saved).toEqual([[1, 2]]);
+});
+
 test('the focus stays on the delete button when nothing is deleted', async ({page}) => {
   await openEntry(page);
 

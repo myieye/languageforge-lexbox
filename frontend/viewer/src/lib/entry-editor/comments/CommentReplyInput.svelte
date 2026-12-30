@@ -1,6 +1,7 @@
 <script lang="ts">
   import {Button} from '$lib/components/ui/button';
   import {Textarea} from '$lib/components/ui/textarea';
+  import {reportUnsavedText} from '$lib/open-project/unsaved-text';
   import {useCommentAuthor} from '$project/data';
   import {t} from 'svelte-i18n-lingui';
   import CommentAuthorAvatar from './CommentAuthorAvatar.svelte';
@@ -30,6 +31,7 @@
 
   const replyPlaceholder = $derived(placeholder ?? $t`Reply...`);
   const showActions = $derived(focused || value.trim().length > 0);
+  reportUnsavedText(() => !!value.trim());
   const canSend = $derived(Boolean(value.trim()) && !saving);
 
   async function submit(): Promise<void> {
