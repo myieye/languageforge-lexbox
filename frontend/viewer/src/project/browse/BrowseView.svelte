@@ -222,21 +222,24 @@
         <div class="relative flex min-h-0 flex-1 flex-col p-2 md:p-4 md:pr-0">
           <div class="md:mr-3" bind:this={listHeader}>
             <SearchFilter bind:this={searchFilter} onArrowDown={(from) => entriesList?.enter(from)} onEnter={() => !!entriesList?.openOnceEntered()} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
-            <div class="my-2 flex flex-wrap items-center gap-2">
-              <SortMenu bind:choice={query.sort} autoField={autoSortField} />
-              {#if glossOrder}
-                <SortWritingSystemMenu writingSystems={glossWritingSystems} bind:value={() => effectiveGlossWs, (v) => query.glossWs = v} />
-              {:else}
-                <SortWritingSystemMenu writingSystems={writingSystemService.viewVernacularNoAudio(viewService.currentView)} bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
-              {/if}
-              {#if features.comments}
-                <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
-              {/if}
-              {#if features.reviews && (reviewsInUse.current || needsReview)}
-                <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
-                  search={query.search} {gridifyFilter} {matchDiacritics} />
-              {/if}
-              <div class="ms-auto" bind:this={viewOptions}>
+            <!-- The view options keep their corner when the rest needs a second line -->
+            <div class="my-2 flex items-start gap-2">
+              <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <SortMenu bind:choice={query.sort} autoField={autoSortField} />
+                {#if glossOrder}
+                  <SortWritingSystemMenu writingSystems={glossWritingSystems} bind:value={() => effectiveGlossWs, (v) => query.glossWs = v} />
+                {:else}
+                  <SortWritingSystemMenu writingSystems={writingSystemService.viewVernacularNoAudio(viewService.currentView)} bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
+                {/if}
+                {#if features.comments}
+                  <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
+                {/if}
+                {#if features.reviews && (reviewsInUse.current || needsReview)}
+                  <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
+                    search={query.search} {gridifyFilter} {matchDiacritics} />
+                {/if}
+              </div>
+              <div class="shrink-0" bind:this={viewOptions}>
                 <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
               </div>
             </div>
