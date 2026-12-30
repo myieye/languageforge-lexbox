@@ -92,7 +92,7 @@
     $type: needed (JsonException),
     CitationForm: null,
     EntityId: "00000000-0000-0000-0000-000000000000",
-    HomographNumber: null,
+    HomographNumber: left out again,
     LexemeForm: null,
     LiteralMeaning: null,
     MorphType: null,
@@ -105,7 +105,7 @@
     Reference: null,
     SenseId: "00000000-0000-0000-0000-000000000000",
     Sentence: null,
-    Translation: null,
+    Translation: left out again,
     Translations: null
   },
   CreateMorphTypeChange: {
@@ -224,13 +224,13 @@
   },
   EditCustomFieldDefinitionChange: {
     $type: needed (JsonException),
-    DestinationClass: null,
+    DestinationClass: left out again,
     EntityId: "00000000-0000-0000-0000-000000000000",
-    Help: null,
-    Label: null,
-    ListId: null,
-    ValuesAreSynced: false,
-    WsSelector: 0
+    Help: left out again,
+    Label: left out again,
+    ListId: left out again,
+    ValuesAreSynced: left out again,
+    WsSelector: left out again
   },
   EditCustomViewChange: {
     $type: needed (JsonException),
@@ -262,18 +262,18 @@
   },
   Merge:Entry: {
     $type: needed (JsonException),
-    CombinedSenses: null,
-    Edits: null,
+    CombinedSenses: left out again,
+    Edits: left out again,
     EntityId: "00000000-0000-0000-0000-000000000000",
-    Included: null,
+    Included: left out again,
     IntoId: "00000000-0000-0000-0000-000000000000"
   },
   Merge:Sense: {
     $type: needed (JsonException),
-    CombinedSenses: null,
-    Edits: null,
+    CombinedSenses: left out again,
+    Edits: left out again,
     EntityId: "00000000-0000-0000-0000-000000000000",
-    Included: null,
+    Included: left out again,
     IntoId: "00000000-0000-0000-0000-000000000000"
   },
   MoveExampleSentenceToSenseChange: {
@@ -407,6 +407,11 @@
     EntityId: "00000000-0000-0000-0000-000000000000",
     ParentId: null
   },
+  SetParentChange:Sense: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    ParentId: null
+  },
   SetPartOfSpeechChange: {
     $type: needed (JsonException),
     EntityId: "00000000-0000-0000-0000-000000000000",
@@ -416,26 +421,22 @@
     $type: needed (JsonException),
     EntityId: "00000000-0000-0000-0000-000000000000",
     EntryId: "00000000-0000-0000-0000-000000000000",
-    Seen: null
-  },
-  SetSenseParentChange: {
-    $type: needed (JsonException),
-    EntityId: "00000000-0000-0000-0000-000000000000",
-    ParentSenseId: null
+    Removed: left out again,
+    Seen: left out again
   },
   UndoMerge:Entry: {
     $type: needed (JsonException),
-    Edits: null,
+    Edits: left out again,
     EntityId: "00000000-0000-0000-0000-000000000000",
-    Included: null,
-    IntoId: null
+    Included: left out again,
+    IntoId: left out again
   },
   UndoMerge:Sense: {
     $type: needed (JsonException),
-    Edits: null,
+    Edits: left out again,
     EntityId: "00000000-0000-0000-0000-000000000000",
-    Included: null,
-    IntoId: null
+    Included: left out again,
+    IntoId: left out again
   },
   UpdateSensePictureChange: {
     $type: needed (JsonException),
