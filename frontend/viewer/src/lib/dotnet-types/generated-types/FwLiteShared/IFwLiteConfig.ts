@@ -11,6 +11,7 @@ export interface IFwLiteConfig
 	devAssetsPort: number;
 	appVersion: string;
 	os: FwLitePlatform;
+	uiLanguage?: string;
 	feedbackUrl: string;
 	overrideUpdateUrl?: string;
 	edition: number;
