@@ -39,7 +39,7 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     async function filterBy(page: Page, field: string, op: string, text?: string) {
       await openFilters(page);
       // Affixes too: what the view hides is not the subject here
-      await page.getByRole('button', {name: 'Show all', exact: true}).click();
+      await page.getByRole('button', {name: 'Show all', exact: true}).last().click();
       await pick(page, FIELD, field);
       if (op !== 'Contains') await pick(page, OP, op);
       if (text) await page.getByPlaceholder('Filter for...').fill(text);
