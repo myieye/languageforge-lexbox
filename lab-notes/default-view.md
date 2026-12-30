@@ -139,7 +139,7 @@ The harm is small: anyone can pick another view, a manager can set it back, and 
 
 **Activity:** "Set the default view: ‹name›", and "Removed the default view" for null. Built-in views by their translated name, a deleted view by its last name.
 
-Docs: a section "Choose the default view" on the page about views, and the old button name everywhere.
+Docs: the user guide has no page about views yet, only mentions on other pages (such as custom fields, on their branches). Add a short one that covers the default, and fix the old button name where it occurs.
 
 ## 5. Risks
 
