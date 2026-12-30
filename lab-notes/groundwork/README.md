@@ -31,7 +31,7 @@ The differences between the first three columns are chance: the code that fails 
 - **Full disk** (`disk.sh`, develop's six projects, first sync here with 1 and 6 MB free): all 12 fail with SQLite's or the system's message, and all 12 sync completely once there is room, nothing lost.
 - **Develop's six projects opened by this build at once,** each needing migration and rebuild: 4 processes, 24 syncs and 6 new projects, none failed, every word there on both sides.
 - **By reading:** the deployment replaces FwHeadless instead of running two side by side, so two versions never share a project folder.
-- **Three planted mistakes** (the error kept for the whole process, #164's two calls in `ProjectLoader` left out): built, tests not run yet.
+- **Three planted mistakes, all caught,** each by another test: the error kept for the whole process instead of one loaded project (11 tests of `UnreadableObjectTests`), and each of #164's two calls in `ProjectLoader` left out (`LcmStaticCachesTests`, `SharedWritingSystemStoreTests`).
 
 ## December 30: with #324 at 0894786f8
 A sync now stops and names the record when liblcm could read a dictionary record only in part.
