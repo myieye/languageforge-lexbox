@@ -3270,10 +3270,6 @@ msgstr "None"
 msgid "Not allowed to use the internet"
 msgstr "Not allowed to use the internet"
 
-#: src/lib/views/custom/DefaultViewSelect.svelte
-msgid "Not available ({0})"
-msgstr "Not available ({0})"
-
 #. Filter operator
 #. Search operator: exclude entries matching the search term (inverse of "Equals")
 #. Related operators: "Equals", "Contains", "Starts with"
@@ -3301,8 +3297,8 @@ msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
 
 #: src/lib/views/custom/DefaultViewSelect.svelte
-msgid "Not set ({0})"
-msgstr "Not set ({0})"
+msgid "Not set"
+msgstr "Not set"
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
@@ -3568,8 +3564,8 @@ msgid "Pending"
 msgstr "Pending"
 
 #: src/lib/views/custom/DefaultViewSelect.svelte
-msgid "People see this view until they choose another one on their device."
-msgstr "People see this view until they choose another one on their device."
+msgid "People see {0} until they choose another view on their device."
+msgstr "People see {0} until they choose another view on their device."
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Permissions"
@@ -5477,6 +5473,10 @@ msgstr "View {0}"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "view assignment"
 msgstr "view assignment"
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "View not available"
+msgstr "View not available"
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte

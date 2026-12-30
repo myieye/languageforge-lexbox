@@ -3275,10 +3275,6 @@ msgstr "없음"
 msgid "Not allowed to use the internet"
 msgstr ""
 
-#: src/lib/views/custom/DefaultViewSelect.svelte
-msgid "Not available ({0})"
-msgstr ""
-
 #. Filter operator
 #. Search operator: exclude entries matching the search term (inverse of "Equals")
 #. Related operators: "Equals", "Contains", "Starts with"
@@ -3306,7 +3302,7 @@ msgid "Not logged in, unable to open file"
 msgstr ""
 
 #: src/lib/views/custom/DefaultViewSelect.svelte
-msgid "Not set ({0})"
+msgid "Not set"
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -3573,7 +3569,7 @@ msgid "Pending"
 msgstr "보류 중"
 
 #: src/lib/views/custom/DefaultViewSelect.svelte
-msgid "People see this view until they choose another one on their device."
+msgid "People see {0} until they choose another view on their device."
 msgstr ""
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -5481,6 +5477,10 @@ msgstr ""
 
 #: src/lib/activity/ChangeSummary.svelte
 msgid "view assignment"
+msgstr ""
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "View not available"
 msgstr ""
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
