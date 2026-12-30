@@ -80,7 +80,8 @@ public static class ReplayKnownFailures
             (WrongValue, "PartOfSpeech.Abbreviation", [("2612c66affb0", 1), ("e1173e162cf7", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx added a subsense, or moved a sense between being a subsense and a sense of the entry. FwLite has only one level, so the sense keeps its old owner or gets the wrong one.",
+            "FLEx added a subsense, or moved a sense between being a subsense and a sense of the entry. FwLite edits only one level, so the sense keeps its old owner or gets the wrong one. On the way back sync then gives FwLite's copy of the tree the owner that the sense has in that FLEx project.",
+            (Echo, "Backward, SetSenseParentChange", [("46de7b5cf060", 10), ("594857a4001e", 3)]),
             (Damaged, "LexEntry.Senses", [("46de7b5cf060", 1), ("594857a4001e", 1)]),
             (WrongValue, "LexEntry.Senses", [("46de7b5cf060", 9), ("594857a4001e", 2)]),
             (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 10), ("594857a4001e", 3)])),
