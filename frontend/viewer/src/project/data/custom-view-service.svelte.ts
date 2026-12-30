@@ -91,8 +91,9 @@ export class CustomViewService {
     return created;
   }
 
-  async update(customView: ICustomView): Promise<ICustomView> {
-    const updated = await this.#projectContext.api.updateCustomView(customView);
+  /** @param before what the user started from, so that marks they left alone don't undo those that arrived meanwhile */
+  async update(customView: ICustomView, before?: ICustomView): Promise<ICustomView> {
+    const updated = await this.#projectContext.api.updateCustomView(customView, before);
     await this.#customViewsResource.refetch();
     return updated;
   }

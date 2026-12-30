@@ -48,6 +48,7 @@ namespace LcmCrdt;
 public static class LcmCrdtKernel
 {
     public const int ViewAssignmentsModelVersion = 4;
+    public const int ReadOnlyViewFieldsModelVersion = 5;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -474,7 +475,11 @@ public static class LcmCrdtKernel
             .AddMajor(3, "Rebuild")
             // the number is provisional: whichever branch is released first takes 4
             .Add(ViewAssignmentsModelVersion, "View assignments", v => v
-                .Change<SetViewAssignmentChange>());
+                .Change<SetViewAssignmentChange>())
+            // no new types: these got the read-only fields, which an older app keeps but doesn't apply. Provisional too
+            .Add(ReadOnlyViewFieldsModelVersion, "Read-only fields in views", v => v
+                .Change<CreateCustomViewChange>()
+                .Change<EditCustomViewChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
