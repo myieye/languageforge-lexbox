@@ -125,13 +125,22 @@ public class OrderPickerTests : IAsyncLifetime
         result.Should().Be(expected, name);
     }
 
-    /// <summary>Not for lists, because what is picked there while changes are replayed has to stay the same in every version</summary>
+    /// <summary>Lists aren't here, because what is picked there while changes are replayed has to stay the same in every version</summary>
     [Theory]
     [InlineData(new double[] { 2, 3 }, 1)]
+    [InlineData(new double[] { 1, 1 }, 0)]
+    [InlineData(new double[] { 3, -1.5, 0 }, -2.5)]
     [InlineData(new double[] { }, 1)]
     public async Task PickOrder_StaysFirst_WhenTheNextOneIsGone(double[] orders, double expected)
     {
         (await OrderPicker.PickOrder(await SeedAndQuery(orders), Between(next: Missing))).Should().Be(expected);
+    }
+
+    /// <summary>Its own order doesn't count, so the same move again changes nothing</summary>
+    [Fact]
+    public async Task PickOrder_KeepsTheFirstOneWhereItIs_WhenTheNextOneIsGone()
+    {
+        (await OrderPicker.PickOrder(await SeedAndQuery([2, 1, 3]), Between(next: Missing), ItemId(1))).Should().Be(1);
     }
 
     [Theory]
