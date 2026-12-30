@@ -46,12 +46,13 @@
   /**
    * For the row of a text input that is followed by a compact AudioInput. That puts its buttons in the grid cell
    * of the text (below the label in a narrow editor, beside it in a wide one), and the text stops before them.
+   * `pr`, not `pe`: a right-to-left text has them at its start.
    */
   export const rowWithAudioClass = [
     '[&>:is(input,div:has(.ProseMirror))]:row-start-2 @lg/editor:[&>:is(input,div:has(.ProseMirror))]:row-start-1',
     '[&>:is(input,div:has(.ProseMirror))]:col-start-1 @lg/editor:[&>:is(input,div:has(.ProseMirror))]:col-start-2',
-    '[&:has(>[data-audio-buttons="1"])_:is(input,.ProseMirror)]:pe-11',
-    '[&:has(>[data-audio-buttons="2"])_:is(input,.ProseMirror)]:pe-19',
+    '[&:has(>[data-audio-buttons="1"])_:is(input,.ProseMirror)]:pr-11',
+    '[&:has(>[data-audio-buttons="2"])_:is(input,.ProseMirror)]:pr-19',
   ].join(' ');
 </script>
 
