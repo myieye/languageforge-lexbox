@@ -34,7 +34,7 @@ describe('DotnetProjectView', () => {
   it.each([['crdt', 'openCrdtProject'], ['fwdata', 'openFwDataProject']] as const)(
     'asks .NET to open a %s project before the project view renders, and for nothing else first', async (type, open) => {
       const calls: string[] = [];
-      projectView.mockImplementation(() => void calls.push('render'));
+      projectView.mockImplementationOnce(() => void calls.push('render'));
       setupServiceProvider();
       setupBrowserAppServices();
       window.lexbox.ServiceProvider.setService(DotnetService.ProjectServicesProvider, new Proxy({}, {
