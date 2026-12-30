@@ -189,6 +189,30 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
     }
 
     [Fact]
+    public async Task ALinkToAMeaningThatLiteMovedElsewhereStays()
+    {
+        await CreateEntry(FwData, "D");
+        await Component(FwData, "D", "A", "a2");
+        await VariantLink(FwData, "D", "A", "a2");
+        await Sync();
+        await Move("a2", "C");
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea) C(c1 a2) D() D>a2 D~a2");
+    }
+
+    /// <summary>B's meaning would go with A otherwise</summary>
+    [Fact]
+    public async Task AMeaningMovedFromTheOneThatStays()
+    {
+        await Move("b1", "A");
+        await SetText(Crdt, "C", Field.Note, "typed");
+        MergeInFieldWorks("A", "B");
+
+        (await SyncTwice()).Should().Be("B(a1:ea a2 b1:eb) C(c1)");
+    }
+
+    [Fact]
     public async Task TwoWordsMergedIntoOne()
     {
         await SetText(Crdt, "A", Field.Note, "from A");
