@@ -72,7 +72,8 @@
 <Story name="Nothing filled in" play={async () => {
   await screen.findByLabelText('Your name');
   await create();
-  await expect(await screen.findByText('Choose the language of the words')).toBeVisible();
+  // the dialog may still be fading in
+  await waitFor(() => expect(screen.getByText('Choose the language of the words')).toBeVisible());
   await expect(screen.getByText('Enter a name for the dictionary')).toBeVisible();
   await expect(screen.getByRole('combobox', {name: 'Language of the words'})).toHaveFocus();
   await expect(createProject).not.toHaveBeenCalled();
