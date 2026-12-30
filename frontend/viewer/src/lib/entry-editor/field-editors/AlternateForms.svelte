@@ -87,7 +87,7 @@
   {/if}
   {#if newType?.morphType}
     <div class="text-right">
-      <Button icon="i-mdi-plus" size="xs" onclick={() => adding = true}>{$t`Allomorph`}</Button>
+      <Button icon="i-mdi-plus" size="xs" onclick={() => adding = true}>{$t`Add allomorph`}</Button>
     </div>
     <AddAllomorphDialog bind:open={adding} {entry} morphType={newType.morphType} alternateForms={alternateForms.current} {onadded} />
   {:else if newType}

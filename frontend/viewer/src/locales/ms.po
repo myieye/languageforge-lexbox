@@ -708,6 +708,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 msgid "Add allomorph"
 msgstr ""
 
@@ -1102,7 +1103,6 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
-#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 msgid "Allomorph"
 msgstr ""
 
