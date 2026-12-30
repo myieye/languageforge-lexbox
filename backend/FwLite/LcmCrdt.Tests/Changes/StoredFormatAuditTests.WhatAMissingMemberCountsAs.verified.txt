@@ -96,6 +96,7 @@
     CitationForm: null,
     EntityId: "00000000-0000-0000-0000-000000000000",
     HomographNumber: left out again,
+    IsNumberedInReplay: left out again,
     LexemeForm: null,
     LiteralMeaning: null,
     MorphType: null,

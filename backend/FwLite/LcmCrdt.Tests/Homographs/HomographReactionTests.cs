@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Merging;
@@ -57,6 +59,15 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
         return ((ISyncable)devices.Server.Fixture.DataModel).AddRangeFromSync([commit]);
     }
 
+    /// <summary>What an older app has in its database: it can't store that there is no number, and keeps what it doesn't know</summary>
+    private static IChange StoredByOldApp(IChange change)
+    {
+        var options = TestJsonOptions.Harmony();
+        var json = JsonSerializer.SerializeToNode(change, options)!.AsObject();
+        json.TryAdd(nameof(CreateEntryChange.HomographNumber), 0);
+        return json.Deserialize<IChange>(options)!;
+    }
+
     private async Task ShouldBe(string expected)
     {
         await devices.SyncAll();
@@ -66,6 +77,22 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
             foreach (var id in _ids.Values.Where(numbers.ContainsKey)) ((Entry)(await device.Latest(id))!).HomographNumber.Should().Be(numbers[id]);
             return string.Join(' ', _ids.Where(i => numbers.ContainsKey(i.Value)).OrderBy(i => i.Key, StringComparer.Ordinal).Select(i => i.Key + numbers[i.Value]));
         })).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task AWordThatAnOlderAppReceivedIsNumberedAfterItsUpdate()
+    {
+        await Write(StoredByOldApp(Create("a")));
+        await Write(StoredByOldApp(Create("b")));
+        await ShouldBe("a1 b2");
+    }
+
+    [Fact]
+    public async Task AWrongNumberFromAnImportStaysInAnOlderApp()
+    {
+        await Write(Create("a", number: 0));
+        await Write(StoredByOldApp(Create("b", number: 0)));
+        await ShouldBe("a0 b0");
     }
 
     [Fact]
