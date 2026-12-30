@@ -59,6 +59,8 @@
   const isUsingKeyboard = new IsUsingKeyboard();
   // isUsingKeyboard.current isn't entirely reliable on mobile due to virtual keyboards
   let pointerDown = false;
+  let isTouch = false;
+  let lastMouseDown = 0;
 
   onMount(() => {
     // docs https://prosemirror.net/docs/
@@ -131,10 +133,12 @@
         return true;
       },
       handleDOMEvents: {
-        pointerdown() {
+        pointerdown(_view, event) {
+          isTouch = event.pointerType === 'touch';
           pointerDown = true;
           setTimeout(() => (pointerDown = false), 100); // yes, apparently we need a decently high timeout value
         },
+        mousedown: onMouseDown,
         focus(editor) {
           onfocus(editor, !pointerDown);
         },
@@ -155,6 +159,21 @@
       elementRef?.closest('label') ?? (id ? document.querySelector<HTMLLabelElement>(`label[for="${id}"]`) : undefined);
     if (relatedLabel) return on(relatedLabel, 'click', onFocusTargetClick);
   });
+
+  /**
+   * ProseMirror counts clicks itself: it waits 500 ms for the next one, whatever the system is set to, and the
+   * fourth starts over, so it would take the selection away. Three also only select a single span.
+   */
+  function onMouseDown(view: EditorView, event: MouseEvent): boolean {
+    const isSlow = event.timeStamp - lastMouseDown >= 500;
+    lastMouseDown = event.timeStamp;
+    if (isTouch || event.button !== 0 || event.shiftKey || event.detail < 2) return false;
+    if (event.detail === 2) return isSlow; // then the browser selects the word
+    view.focus();
+    selectAll(view);
+    event.preventDefault();
+    return true;
+  }
 
   let prevSelection: Selection | undefined;
   function onfocus(editor: EditorView, viaKeyboard: boolean) {
