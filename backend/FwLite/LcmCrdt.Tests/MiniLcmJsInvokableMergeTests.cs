@@ -64,6 +64,34 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
     }
 
     [Fact]
+    public void OnlyFieldWorksProjects_OfferAllomorphs()
+    {
+        Create().SupportedFeatures().Allomorphs.Should().BeFalse();
+        Create(api: Mock.Of<IMiniLcmApi>(), project: new FwDataProject("sena-3", ProjectDataFormat.FwData)).SupportedFeatures().Allomorphs.Should().BeTrue();
+    }
+
+    /// <summary>Like every save, so that quitting or closing the project waits for it too</summary>
+    [Fact]
+    public async Task AnAllomorph_IsSavedAfterTheSavesBeforeIt()
+    {
+        var firstSave = new TaskCompletionSource();
+        var api = new Mock<IMiniLcmApi>();
+        api.Setup(a => a.DeleteEntry(It.IsAny<Guid>())).Returns(firstSave.Task);
+        var js = Create(api: api.Object, project: new FwDataProject("sena-3", ProjectDataFormat.FwData));
+        var before = js.DeleteEntry(Guid.NewGuid());
+
+        var allomorph = js.AddAllomorph(Guid.NewGuid(), Guid.NewGuid(), new() { ["en"] = "form" }, MorphTypeKind.Stem);
+        var allSaved = js.WaitForSentSaves();
+
+        await Task.Delay(200);
+        allomorph.IsCompleted.Should().BeFalse();
+        allSaved.IsCompleted.Should().BeFalse();
+        firstSave.SetResult();
+        await Task.WhenAll(before, allomorph, allSaved).WaitAsync(TimeSpan.FromSeconds(10));
+        api.Verify(a => a.AddAllomorph(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<MultiString>(), MorphTypeKind.Stem), Times.Once);
+    }
+
+    [Fact]
     public async Task MergesWithoutTheSwitch_KnowsWhereTheEntryWent_AndUndoes()
     {
         var js = Create(offerMerging: false);

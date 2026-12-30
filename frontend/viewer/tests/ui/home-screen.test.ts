@@ -253,6 +253,17 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(page.getByText('Sena 3')).toHaveCount(0);
     });
 
+    test('says what is lost when a project is deleted that is only on this device', async ({page}) => {
+      await openHome(page, {local: [sena, fakeProject('Own Dictionary', {server: undefined, lexbox: false})]});
+      for (const [name, says] of [['Sena 3', 'Make sure your changes are synced'], ['Own Dictionary', 'all its words will be lost']]) {
+        await localRow(page, name).click({button: 'right'});
+        await page.getByRole('menuitem', {name: 'Delete'}).click();
+        await expect(page.getByRole('alertdialog')).toContainText(says);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      }
+    });
+
     test('a project stays busy while another one is deleted or its deletion is cancelled', async ({page}) => {
       await openHome(page, {local: [sena, training], hold: ['deleteProject']});
       const busyRow = (name: string) => page.getByRole('button', {name: new RegExp(`${name}.*Deleting`)});
