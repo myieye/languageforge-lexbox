@@ -421,6 +421,12 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.GetEntry(id);
     }
 
+    /// <inheritdoc cref="Data.MovedIntoDeleted.Find"/>
+    public Task<HashSet<Guid>> FindMovedIntoDeleted(IEnumerable<(Guid Id, Guid ParentId)> parts)
+    {
+        return entryApi.FindMovedIntoDeleted(parts);
+    }
+
     public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
     {
         return await entryApi.GetEntriesByIds(ids);

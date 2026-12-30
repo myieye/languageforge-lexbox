@@ -59,7 +59,10 @@ public class WordJudge(WordState before, Author[] authors, WordState result, Rul
         // It goes with whatever it was in or added to
         if (fate == "gone" || result[obj] is null && authors.Any(author => author.After.OwnersOf(obj).Any(owner => _deletedAndEdited.GetValueOrDefault(owner) == "gone")))
         {
-            if (fate is null && key == obj && now is null && authors.Any(a => a.After[obj] is not null)) _findings.Add($"WENT {obj}, which was in or added to something deleted");
+            if (fate is not null || key != obj || now is not null || authors.All(a => a.After[obj] is null)) return;
+            _findings.Add($"WENT {obj}, which was in or added to something deleted");
+            // FieldWorks still had it in its old place. The other way round, a move in FieldWorks doesn't save it from a delete in FwLite.
+            if (old is not null && !authors.Any(a => Deleted(a, obj)) && authors.Any(a => !a.InFlex && a.After[$"{obj}@"] != before[$"{obj}@"])) _findings.Add($"NOBODY DELETED {obj}, it was only moved");
             return;
         }
         // If it is back, only those who didn't delete it count
