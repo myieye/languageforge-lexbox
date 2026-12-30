@@ -51,9 +51,15 @@ switch (args[0])
     case "dump-crdt": await DumpCrdt(args[1], args[2], args[3]); break;
     case "dump-fw": await DumpFw(args[1], args[2]); break;
     case "seed": Seed(args[1]); break;
+    case "http": await Http(args[1], args[2], args[3]); break;       // crdtDir code url
+    case "join": await Join(args[1], args[2], args[3]); break;       // new dir, dir of the server, code
+    case "serve": await LabServer.Serve(args[1], args[2]); break;    // url, Postgres
     case "bulk": await Bulk(args[1], args[2], int.Parse(args[3])); break;
     case "fwedit": FwEdit(args[1], args[2], args[3..]); break;
     case "lab": await Scenarios.Run(args[1..], root, Services, () => Seed("lab")); break;
+    case "linguist": // linguist keep|all <first seed> <count>
+        for (var i = 0; i < int.Parse(args[3]); i++) { var seed = int.Parse(args[2]) + i; await new LinguistLab(new World(root, "L" + seed, Services), seed, args[1] == "keep").Run(() => Seed("lab")); }
+        break;
     case "world": await WorldCli.Run(args[1], args[2], args[3..], new World(root, args[1], Services), () => Seed("lab")); break;
     default: throw new ArgumentException(args[0]);
 }
@@ -81,6 +87,25 @@ async Task Sync(string crdtDir, string code, string fwName)
     fw.Dispose();
     await factory.CloseSavedProjectAsync(fwProject);
     Console.WriteLine($"{(snapshot is null ? "IMPORT" : "SYNC")} crdt={result.CrdtChanges} fwdata={result.FwdataChanges}");
+}
+
+async Task Http(string dir, string code, string url)
+{
+    await using var sp = Services(dir); await using var scope = sp.CreateAsyncScope(); var s = scope.ServiceProvider;
+    await s.OpenCrdtProject(sp.GetRequiredService<CrdtProjectsService>().GetProject(code)!);
+    using var client = new HttpClient { BaseAddress = new Uri(url) };
+    var remote = await s.GetRequiredService<LcmCrdt.RemoteSync.CrdtHttpSyncService>().CreateProjectSyncable(await s.GetRequiredService<CurrentProjectService>().GetProjectData(), client);
+    var r = await s.GetRequiredService<DataModel>().SyncWith(remote);
+    Console.WriteLine($"HTTP got={r.MissingFromLocal.Length} sent={r.MissingFromRemote.Length} synced={r.IsSynced}");
+}
+async Task Join(string dir, string from, string code)
+{
+    Guid id; 
+    { await using var sp0 = Services(from); await using var sc = sp0.CreateAsyncScope(); await sc.ServiceProvider.OpenCrdtProject(sp0.GetRequiredService<CrdtProjectsService>().GetProject(code)!); var d = await sc.ServiceProvider.GetRequiredService<CurrentProjectService>().GetProjectData(); id = d.Id; }
+    Directory.CreateDirectory(dir);
+    await using var sp = Services(dir);
+    await sp.GetRequiredService<CrdtProjectsService>().CreateProject(new(code, code, Id: id, Role: UserProjectRole.Manager));
+    Console.WriteLine("joined " + id);
 }
 
 async Task CrdtSync(string dirA, string codeA, string dirB, string codeB)

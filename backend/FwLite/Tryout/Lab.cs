@@ -30,7 +30,7 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
     public string FwFile => Path.Combine(FwDir, Code, Code + ".fwdata");
     private FwDataProject Project => new(Code, FwDir);
     private string Template => Path.Combine(root, "worlds", "_template");
-    public static readonly string[] Devices = ["A", "B"];
+    public static readonly string[] Devices = (Environment.GetEnvironmentVariable("TRYOUT_DEVICES") ?? "A,B").Split(',', StringSplitOptions.RemoveEmptyEntries);
 
     public async Task Create(Action seed)
     {
@@ -73,7 +73,7 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
         await Exchange();
     }
 
-    private static void LabSeed(LcmCache c)
+    public static void LabSeed(LcmCache c)
     {
         var en = c.DefaultAnalWs;
         var aud = c.WritingSystemFactory.GetWsFromStr("seh-Zxxx-x-audio");
@@ -111,6 +111,7 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
 
     public async Task<string> Replayed(string device)
     {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         var dir = Path.Combine(_dir, "replay"); if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.CreateDirectory(dir);
         foreach (var f in Directory.GetFiles(Path.Combine(_dir, device))) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)));
         await Lite("replay", async (_, sp) => { await sp.GetRequiredService<DataModel>().RegenerateSnapshots(); return 0; });
