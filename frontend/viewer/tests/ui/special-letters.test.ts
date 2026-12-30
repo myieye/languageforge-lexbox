@@ -143,7 +143,7 @@ test.describe('Special letters', () => {
     await otherField().click();
     await expect(row(page)).toBeHidden();
 
-    await projectPage.goto();
+    await page.goto('/testing/project-view');
     await projectPage.entriesList.entryRows.first().click();
     await (await projectPage.entryView.getLexemeInput()).click();
     await page.waitForTimeout(500);
