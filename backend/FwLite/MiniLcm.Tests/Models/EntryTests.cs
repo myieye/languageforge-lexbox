@@ -48,4 +48,14 @@ public class EntryTests
         };
         entry.Headword().Should().Be(Entry.UnknownHeadword);
     }
+
+    [Fact]
+    public void Headword_IsTheNextTypedForm_WhenTheFirstOneWasEmptied()
+    {
+        var entry = new Entry
+        {
+            CitationForm = new MultiString { { "en", " " }, { "seh", "test" } }
+        };
+        entry.Headword().Should().Be("test");
+    }
 }
