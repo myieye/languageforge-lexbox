@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LcmCrdt.Changes;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Changes;
@@ -33,6 +34,10 @@ public class CustomFieldUpgradeTests : IAsyncLifetime
         var text = new RichString("text", "en");
         await Apply(onEntry, onSense, onExample, deleted,
             new EditCustomFieldDefinitionChange(onEntry.EntityId, "label", null, -3, true),
+            // The old app keeps them unread, and with it whether a member is missing or null
+            Edit(onEntry.EntityId, "\"Help\":\"help\","),
+            Edit(onExample.EntityId, "\"Help\":\"help\","),
+            Edit(onExample.EntityId, "\"Help\":null,"),
             new SetCustomFieldTextChange<Entry>(entry.Id, onEntry.EntityId, "en", text),
             new SetCustomFieldTextChange<Sense>(sense.Id, onSense.EntityId, "en", text),
             new SetCustomFieldTextChange<Sense>(sense.Id, deleted.EntityId, "en", text),
@@ -64,10 +69,16 @@ public class CustomFieldUpgradeTests : IAsyncLifetime
         upgraded.Senses[0].CustomFields!.Texts.Keys.Should().Equal(onSense.EntityId);
         upgraded.Senses[0].ExampleSentences[0].CustomFields!.Texts.Keys.Should().Equal(onExample.EntityId);
         upgraded.Senses[0].Gloss["en"].Should().Be("edited");
+        var definitions = await _fixture.Api.GetCustomFieldDefinitions().ToDictionaryAsync(f => f.Id);
+        definitions[onEntry.EntityId].Should().Match<CustomFieldDefinition>(f => f.Label == "label" && f.Help == "help" && f.ValuesAreSynced);
+        definitions[onExample.EntityId].Should().Match<CustomFieldDefinition>(f => f.Label == "a" && f.Help == null && f.ValuesAreSynced);
         (await Stored()).Should().BeEquivalentTo(expected);
         await _fixture.DataModel.RegenerateSnapshots();
         (await Stored()).Should().BeEquivalentTo(expected);
     }
+
+    private static IChange Edit(Guid id, string members) =>
+        JsonSerializer.Deserialize<IChange>($$"""{"$type":"EditCustomFieldDefinitionChange",{{members}}"EntityId":"{{id}}"}""", TestJsonOptions.Harmony())!;
 
     private async Task Apply(params IChange[] changes)
     {
