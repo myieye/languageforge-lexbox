@@ -9,6 +9,6 @@
   const viewService = useViewService();
 </script>
 
-<Button {...restProps} icon="i-mdi-plus" size="xs" title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}>
+<Button {...restProps} data-add-sense icon="i-mdi-plus" size="xs" title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}>
   {pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
 </Button>

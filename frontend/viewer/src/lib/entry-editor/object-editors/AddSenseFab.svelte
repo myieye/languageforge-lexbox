@@ -11,6 +11,6 @@
   const viewService = useViewService();
 </script>
 
-<Button {onclick} variant="default" size="extended-fab" class="font-semibold" icon="i-mdi-plus-thick">
+<Button {onclick} data-add-sense variant="default" size="extended-fab" class="font-semibold" icon="i-mdi-plus-thick">
   {pt($t`Sense`, $t`Meaning`, viewService.currentView)}
 </Button>
