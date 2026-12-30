@@ -379,7 +379,7 @@ describe('taking a word off', () => {
     ['a caption', entry => { entry.senses[0].pictures[0].caption.en = {spans: [{text: 'our house', ws: 'en'}]}; }],
   ])('a word that got %s in the dictionary stays', async (_, change) => {
     const words = open();
-    const word = words.addText(undefined, 'nyumba');
+    const word = words.addText('nyumba');
     words.setGloss(word, 'house');
     words.addPhoto(photo());
     record(words);
@@ -395,7 +395,7 @@ describe('taking a word off', () => {
   it('a word with everything that this page can add is deleted', async () => {
     const words = open();
     words.topic = {id: 'topic', code: '6.5', name: {en: 'Working with buildings'}, abbreviation: {}, description: {}, predefined: true};
-    const word = words.addText(undefined, 'nyumba');
+    const word = words.addText('nyumba');
     words.setGloss(word, 'house');
     words.addPhoto(photo());
     record(words);
