@@ -3,6 +3,8 @@
   import ProjectSidebar from './project/ProjectSidebar.svelte';
   import BrowseView from './project/browse/BrowseView.svelte';
   import TasksView from './project/tasks/TasksView.svelte';
+  import AddWordsView from './project/add-words/AddWordsView.svelte';
+  import {useAddedWords} from './project/add-words/added-words.svelte';
   import DashboardView from './project/dashboard/DashboardView.svelte';
   import {initViewService} from '$lib/views/view-service.svelte';
   import {initEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
@@ -18,7 +20,7 @@
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectContext} from '$project/project-context.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
-  import {onMount} from 'svelte';
+  import {onMount, untrack} from 'svelte';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useAudioSetupService} from '$project/data';
@@ -34,6 +36,10 @@
   initEntryAutosave();
   const features = useFeatures();
   const projectContext = useProjectContext();
+  const addedWords = useAddedWords();
+  $effect(() => {
+    if (projectContext.maybeApi) untrack(() => void addedWords.start());
+  });
 
   // Load idle service into component context for inputs to use
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -76,6 +82,13 @@
       <Route path="/tasks">
         {#if features.write}
           <TasksView/>
+        {:else if projectContext.featuresLoaded}
+          {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
+        {/if}
+      </Route>
+      <Route path="/add-words">
+        {#if features.write}
+          <AddWordsView/>
         {:else if projectContext.featuresLoaded}
           {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
         {/if}

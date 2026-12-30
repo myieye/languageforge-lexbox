@@ -1,0 +1,16 @@
+import type {IEntry, IWritingSystem} from '$lib/dotnet-types';
+import type {ReadonlyDeep} from 'type-fest';
+
+type Word = ReadonlyDeep<Pick<IEntry, 'lexemeForm' | 'citationForm' | 'senses'>>;
+type Vernacular = readonly Pick<IWritingSystem, 'wsId' | 'isAudio'>[];
+
+export function recordingsOf(entry: Word, vernacular: Vernacular): string[] {
+  const audio = vernacular.filter((ws) => ws.isAudio);
+  return [...new Set(audio.flatMap((ws) => [entry.citationForm[ws.wsId], entry.lexemeForm[ws.wsId]]))].filter(Boolean);
+}
+
+/** What a word without any text has instead. A recording says more than a photo. */
+export function unwrittenKind(entry: Word, vernacular: Vernacular): 'recording' | 'photo' | undefined {
+  if (recordingsOf(entry, vernacular).length) return 'recording';
+  return entry.senses.some((sense) => sense.pictures?.length) ? 'photo' : undefined;
+}

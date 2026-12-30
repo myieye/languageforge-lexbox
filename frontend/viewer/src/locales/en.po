@@ -24,6 +24,10 @@ msgstr "– ({0} changes)"
 msgid "…and {0} more changes"
 msgstr "…and {0} more changes"
 
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" ({1}) is already in the dictionary."
+msgstr "\"{0}\" ({1}) is already in the dictionary."
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” added an entry"
 msgstr "“{0}” added an entry"
@@ -35,6 +39,10 @@ msgstr "“{0}” can now make changes without asking. You can change this from 
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” changed an entry"
 msgstr "“{0}” changed an entry"
+
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" is already in the dictionary."
+msgstr "\"{0}\" is already in the dictionary."
 
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
@@ -407,10 +415,18 @@ msgstr "Activity"
 msgid "Activity view failed"
 msgstr "Activity view failed"
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Add a photo"
+msgstr "Add a photo"
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
 msgstr "Add and change entries"
+
+#: src/project/add-words/TypedWord.svelte
+msgid "Add anyway"
+msgstr "Add anyway"
 
 #. Button to add audio file to entry
 #. Appears in dialog/toolbar to attach audio file to a word or example sentence
@@ -419,8 +435,13 @@ msgstr "Add and change entries"
 #: src/lib/components/audio/TurnOnAudioDialog.svelte
 #: src/lib/components/audio/TurnOnAudioFieldButton.svelte
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
 msgstr "Add audio"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Add audio ({0})"
+msgstr "Add audio ({0})"
 
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Add audio for another language"
@@ -512,6 +533,10 @@ msgstr "Add some entries first."
 msgid "Add some words first."
 msgstr "Add some words first."
 
+#: src/project/add-words/TypedWord.svelte
+msgid "Add this word"
+msgstr "Add this word"
+
 #. Subtitle of a placeholder row shown at the end of the entry list while searching (also in the no-results state)
 #. The search text is displayed above it as a headword; clicking opens the new-entry dialog pre-filled with that text
 #: src/project/browse/EntriesList.svelte
@@ -527,6 +552,11 @@ msgstr "Add to project"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Add Word"
 msgstr "Add Word"
+
+#: src/project/ProjectSidebar.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Add words"
+msgstr "Add words"
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Add your first entry to start building your dictionary."
@@ -630,6 +660,10 @@ msgstr "All morph types"
 #: src/project/tasks/TaskList.svelte
 msgid "All tasks"
 msgstr "All tasks"
+
+#: src/project/add-words/TopicBar.svelte
+msgid "All topics"
+msgstr "All topics"
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Allow and run it"
@@ -777,6 +811,17 @@ msgstr "Audio is on for {0}"
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Audio isn't turned on for this project. Ask a project manager to turn it on."
 msgstr "Audio isn't turned on for this project. Ask a project manager to turn it on."
+
+#. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Audio options"
+msgstr "Audio options"
+
+#. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
+#. {0} is the field label and writing system, e.g. "Word: seh"
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Audio options ({0})"
+msgstr "Audio options ({0})"
 
 #. Noun for a media resource that is an audio recording, e.g. "Added audio recording" in the activity log
 #: src/lib/activity/ChangeSummary.svelte
@@ -966,6 +1011,10 @@ msgstr "Change entry “{0}”"
 msgid "Change it before adding"
 msgstr "Change it before adding"
 
+#: src/project/add-words/TopicBar.svelte
+msgid "Change the topic"
+msgstr "Change the topic"
+
 #. Activity-log line. {0} = field label (e.g. "Part of speech") or singular list-item noun (e.g. "complex form type"). Used when the new value is unknown or not displayed.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -1020,6 +1069,11 @@ msgstr "Checking for updates..."
 msgid "Choose a folder"
 msgstr "Choose a folder"
 
+#: src/project/add-words/TopicBar.svelte
+#: src/project/add-words/TopicBar.svelte
+msgid "Choose a topic"
+msgstr "Choose a topic"
+
 #. Button label
 #: src/lib/components/ThemePicker.svelte
 msgid "Choose theme"
@@ -1061,6 +1115,9 @@ msgid "Clitics"
 msgstr "Clitics"
 
 #. Button to close popup
+#: src/lib/components/responsive-dialog/responsive-dialog.svelte
+#: src/lib/components/responsive-menu/responsive-menu-content.svelte
+#: src/lib/components/responsive-popup/responsive-popup.svelte
 #: src/lib/components/ui/button/x-button.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateSummaryPill.svelte
@@ -1382,6 +1439,10 @@ msgstr "Current Entry"
 msgid "Current version"
 msgstr "Current version"
 
+#: src/project/add-words/WordCard.svelte
+msgid "Current word"
+msgstr "Current word"
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Current Entry"
 #. Label in picker: marks the word that is currently being edited
@@ -1455,6 +1516,7 @@ msgstr "Delete"
 #. Dialog title with item name
 #: src/lib/entry-editor/DeleteDialog.svelte
 #: src/lib/entry-editor/DeleteDialog.svelte
+#: src/lib/entry-editor/EntityListItemActions.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Delete {0}"
@@ -1949,6 +2011,11 @@ msgstr "example"
 msgid "Example"
 msgstr "Example"
 
+#. Names a numbered example sentence of a sense, inserted into button tooltips like "Delete {0}". {0} is the number
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Example {0}"
+msgstr "Example {0}"
+
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Example fields"
@@ -2108,6 +2175,10 @@ msgstr "FieldWorks Lite isn't open on it"
 msgid "FieldWorks Lite logo"
 msgstr "FieldWorks Lite logo"
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "FieldWorks Lite may not use the microphone. Allow it in the settings of your device."
+msgstr "FieldWorks Lite may not use the microphone. Allow it in the settings of your device."
+
 #. Explanatory text in a popover on the sync panel. "FieldWorks Lite" and "FieldWorks Classic" are product names — do not translate.
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "FieldWorks Lite users will automatically receive changes that were made in FieldWorks Classic. FieldWorks Classic users will see changes that were made in FieldWorks Lite after they do Send/Receive."
@@ -2241,6 +2312,11 @@ msgstr "Filter..."
 #: src/project/browse/SearchFilter.svelte
 msgid "Filters"
 msgstr "Filters"
+
+#: src/project/add-words/TopicBar.svelte
+#: src/project/add-words/TopicBar.svelte
+msgid "Find a topic"
+msgstr "Find a topic"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
@@ -2427,6 +2503,11 @@ msgstr "Hasn't asked to join"
 msgid "Headword"
 msgstr "Headword"
 
+#. Tooltip on a small question-mark icon next to a field label; opens that field's help page
+#: src/lib/entry-editor/FieldHelpIcon.svelte
+msgid "Help"
+msgstr "Help"
+
 #: src/project/ProjectSidebar.svelte
 msgid "Help & More"
 msgstr "Help & More"
@@ -2435,6 +2516,11 @@ msgstr "Help & More"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
 msgstr "Hide"
+
+#. Menu item, opposite of "Show player"
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Hide player"
+msgstr "Hide player"
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -2450,6 +2536,12 @@ msgstr "history"
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
 msgstr "History"
+
+#. Tooltip on a button that opens the change history of one item in the entry editor
+#. {0} is the item, e.g. "Sense 2" or "Example 1"
+#: src/lib/entry-editor/EntityListItemActions.svelte
+msgid "History of {0}"
+msgstr "History of {0}"
 
 #. Instructions show above audio record button.
 #. The '#' character will be replace with a line break.
@@ -2701,6 +2793,17 @@ msgstr "Loaded file"
 msgid "Loading activity"
 msgstr "Loading activity"
 
+#. Tooltip and screen-reader name for the audio play button while the recording is still loading.
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Loading audio"
+msgstr "Loading audio"
+
+#. Tooltip and screen-reader name for the audio play button while the recording is still loading.
+#. {0} is the field label and writing system, e.g. "Word: seh"
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Loading audio ({0})"
+msgstr "Loading audio ({0})"
+
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Loading comments..."
 msgstr "Loading comments..."
@@ -2841,10 +2944,12 @@ msgstr "meaning"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/views/entity-config.ts
+#: src/project/add-words/TypedWord.svelte
 msgid "Meaning"
 msgstr "Meaning"
 
 #. Subtitle of the Add Example and Add complex form dialogs when the meaning has no gloss or definition. {0} is its number.
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}"
 msgstr "Meaning {0}"
@@ -2950,6 +3055,7 @@ msgstr "More"
 
 #. Accessible name of the arrow button that opens more actions for an entry in the activity change preview
 #: src/lib/activity/EntryActionsButton.svelte
+#: src/lib/components/responsive-menu/responsive-menu-trigger.svelte
 msgid "More options"
 msgstr "More options"
 
@@ -2978,9 +3084,26 @@ msgid "morph types"
 msgstr "morph types"
 
 #. Drag-handle or button tooltip to reorder an item in a list (e.g., senses or examples within an entry).
+#: src/lib/components/reorderer/reorderer-trigger.svelte
 #: src/lib/entry-editor/ItemListItem.svelte
 msgid "Move"
 msgstr "Move"
+
+#. Tooltip on a button that opens a menu to move an item to another position in its list
+#. {0} is the item, e.g. "Sense 2" or "Example 1"
+#: src/lib/entry-editor/EntityListItemActions.svelte
+msgid "Move {0}"
+msgstr "Move {0}"
+
+#. Tooltip on a small arrow button on the divider between two side-by-side panels: shrinks or hides the left panel
+#: src/lib/components/ui/resizable/resizable-handle.svelte
+msgid "Move divider left"
+msgstr "Move divider left"
+
+#. Tooltip on a small arrow button on the divider between two side-by-side panels: shrinks or hides the right panel
+#: src/lib/components/ui/resizable/resizable-handle.svelte
+msgid "Move divider right"
+msgstr "Move divider right"
 
 #. Badge or screen-reader marker in the activity change preview: this change only moved the item to another place in its list (e.g. reordered senses)
 #: src/lib/activity/ActivityChangeHeader.svelte
@@ -3102,6 +3225,10 @@ msgstr "Next milestone: {0}. {1} to go."
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Next picture"
 msgstr "Next picture"
+
+#: src/project/add-words/TopicBar.svelte
+msgid "Next topic: {0}"
+msgstr "Next topic: {0}"
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
@@ -3241,6 +3368,10 @@ msgstr "No similar entries found"
 msgid "No similar words found"
 msgstr "No similar words found"
 
+#: src/project/add-words/TopicBar.svelte
+msgid "No topic"
+msgstr "No topic"
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
 msgstr "No vernacular writing systems configured."
@@ -3299,6 +3430,14 @@ msgstr "Not logged in, unable to open file"
 #: src/lib/components/audio/TurnOnAudioDialog.svelte
 msgid "Not now"
 msgstr "Not now"
+
+#: src/project/add-words/WordCard.svelte
+msgid "Not saved"
+msgstr "Not saved"
+
+#: src/project/browse/EntryView.svelte
+msgid "Not saved yet: your last changes will be saved when the connection is back."
+msgstr "Not saved yet: your last changes will be saved when the connection is back."
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
@@ -3392,6 +3531,12 @@ msgstr "On large projects this may take a while. Do not close the app until it f
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
+
+#. In the recording dialog and the menu of a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
+#: src/lib/components/audio/FieldAudioDialog.svelte
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "One recording for: {0}"
+msgstr "One recording for: {0}"
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
@@ -3561,6 +3706,23 @@ msgstr "Paste the AI's reply or the plugin's HTML here"
 msgid "Paste the settings support sent you. Saving replaces the whole file and applies it right away. Save it empty to go back to the defaults. Changes to log file size or count need a restart."
 msgstr "Paste the settings support sent you. Saving replaces the whole file and applies it right away. Save it empty to go back to the defaults. Changes to log file size or count need a restart."
 
+#. Button tooltip in the audio recording dialog: pause the recording
+#: src/lib/components/audio/audio-editor.svelte
+#: src/project/add-words/WordCard.svelte
+msgid "Pause"
+msgstr "Pause"
+
+#. Tooltip and screen-reader name for the button that pauses a field's audio recording.
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Pause audio"
+msgstr "Pause audio"
+
+#. Tooltip and screen-reader name for the button that pauses a field's audio recording.
+#. {0} is the field label and writing system, e.g. "Word: seh"
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Pause audio ({0})"
+msgstr "Pause audio ({0})"
+
 #. Sync status
 #. Status badge: Changes exist locally but haven't been synced yet
 #: src/project/sync/FwLiteSyncView.svelte
@@ -3574,6 +3736,19 @@ msgstr "Permissions"
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Phone width"
 msgstr "Phone width"
+
+#: src/project/add-words/WordCard.svelte
+msgid "Photo of the word"
+msgstr "Photo of the word"
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Photo saved"
+msgstr "Photo saved"
+
+#: src/lib/components/dictionary/UnwrittenWord.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Photo without a word"
+msgstr "Photo without a word"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Pick a Part of speech"
@@ -3636,9 +3811,26 @@ msgstr "Pinned"
 msgid "Platform"
 msgstr "Platform"
 
+#. Button tooltip in the audio recording dialog: play the recording
+#: src/lib/components/audio/audio-editor.svelte
+#: src/project/add-words/WordCard.svelte
+msgid "Play"
+msgstr "Play"
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Play & learn"
 msgstr "Play & learn"
+
+#. Tooltip and screen-reader name for the button that plays a field's audio recording.
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Play audio"
+msgstr "Play audio"
+
+#. Tooltip and screen-reader name for the button that plays a field's audio recording.
+#. {0} is the field label and writing system, e.g. "Word: seh"
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Play audio ({0})"
+msgstr "Play audio ({0})"
 
 #: src/lib/activity/ChangeSummary.svelte
 msgid "plugin"
@@ -3836,6 +4028,10 @@ msgstr "Publish in"
 msgid "Publish Word in"
 msgstr "Publish Word in"
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Put the word back"
+msgstr "Put the word back"
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Read this project's dictionary"
@@ -3920,6 +4116,10 @@ msgstr "Record a Lexeme form or Citation form"
 msgid "Record a Translation of the Example sentence"
 msgstr "Record a Translation of the Example sentence"
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Record a word"
+msgstr "Record a word"
+
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Word"
 msgstr "Record a Word"
@@ -3937,9 +4137,18 @@ msgstr "Record Display as"
 msgid "Record Word or Display as"
 msgstr "Record Word or Display as"
 
+#: src/lib/components/dictionary/UnwrittenWord.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Recorded word"
+msgstr "Recorded word"
+
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
 msgstr "Recording isn't available on this device."
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Recording saved"
+msgstr "Recording saved"
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "Records from the microphone"
@@ -4009,9 +4218,27 @@ msgstr "Remove audio"
 msgid "Remove from project"
 msgstr "Remove from project"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Remove sense"
+#. Tooltip on a trash-can button in the New Word dialog: removes the meaning from the word being created
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Remove meaning"
+msgstr "Remove meaning"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Remove meaning"
+#. Tooltip on a trash-can button in the New Entry dialog: removes the sense from the entry being created
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Remove sense"
+msgstr "Remove sense"
+
 #: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
 msgid "Remove the components first"
 msgstr "Remove the components first"
+
+#: src/project/add-words/WordCard.svelte
+msgid "Remove this word"
+msgstr "Remove this word"
 
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -4235,6 +4462,10 @@ msgstr "Save View"
 msgid "Saved for the team."
 msgstr "Saved for the team."
 
+#: src/project/add-words/WordCard.svelte
+msgid "Saving"
+msgstr "Saving"
+
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "Saving turns off \"Always allow\" on this device, so the new version asks before its first change."
 msgstr "Saving turns off \"Always allow\" on this device, so the new version asks before its first change."
@@ -4351,6 +4582,7 @@ msgid "Sense"
 msgstr "Sense"
 
 #. Subtitle of the Add Example and Add complex form dialogs when the sense has no gloss or definition. {0} is its number.
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}"
 msgstr "Sense {0}"
@@ -4479,6 +4711,11 @@ msgstr "Show fewer examples"
 msgid "Show or hide captions"
 msgstr "Show or hide captions"
 
+#. Menu item that shows a time slider below the text field, to jump within a recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Show player"
+msgstr "Show player"
+
 #. Floating button over the entries list, shown when the selected entry is off screen. Scrolls back to it.
 #: src/project/browse/ShowSelectedButton.svelte
 msgid "Show selected"
@@ -4562,6 +4799,10 @@ msgstr "Small custom apps that work with this project's dictionary — shared wi
 msgid "Snapshots rebuilt"
 msgstr "Snapshots rebuilt"
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Some of your last changes to \"{0}\" were not saved"
+msgstr "Some of your last changes to \"{0}\" were not saved"
+
 #. Info popover on the sync dialog, for users whose role can't sync with FieldWorks Classic
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Some people may work on this project in FieldWorks Classic. Changes only move between FieldWorks Lite and FieldWorks Classic when someone with permission syncs them."
@@ -4625,6 +4866,10 @@ msgstr "Still opening the project..."
 #: src/lib/components/ThemePicker.svelte
 msgid "stone"
 msgstr "stone"
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Stop recording"
+msgstr "Stop recording"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Stop sharing"
@@ -4918,6 +5163,10 @@ msgstr "These guide how the AI writes the plugin. They don't restrict what the f
 msgid "This {0} was deleted"
 msgstr "This {0} was deleted"
 
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
+msgstr "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
+
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
 msgid "This change"
@@ -4958,6 +5207,10 @@ msgstr "This entry may already exist"
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "This example doesn't exist."
 msgstr "This example doesn't exist."
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "This file can't be used as a photo"
+msgstr "This file can't be used as a photo"
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
@@ -5065,6 +5318,10 @@ msgstr "This view shows only whole words and phrases."
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 
+#: src/project/add-words/WordCard.svelte
+msgid "This word is done"
+msgstr "This word is done"
+
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
 #. Warning banner in the New Word dialog when a word with the exact same spelling exists; expands to a list of possible duplicates
@@ -5144,6 +5401,7 @@ msgstr "Try {0}"
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/add-words/WordCard.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5197,6 +5455,10 @@ msgstr "Type a Lexeme form"
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Lexeme form or Citation form"
 msgstr "Type a Lexeme form or Citation form"
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Type a word"
+msgstr "Type a word"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Word"
@@ -5479,6 +5741,9 @@ msgstr "View {0}"
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
+#: src/project/browse/EditorViewOptions.svelte
+#: src/project/browse/EntryListViewOptions.svelte
+#: src/project/browse/EntryListViewOptions.svelte
 msgid "View options"
 msgstr "View options"
 
@@ -5591,6 +5856,7 @@ msgstr "word"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
+#: src/project/add-words/TypedWord.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Word"
@@ -5628,6 +5894,10 @@ msgstr "words"
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
 msgstr "Words and phrases"
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Words you added"
+msgstr "Words you added"
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"
@@ -5765,6 +6035,10 @@ msgstr "Your changes will show the name #."
 msgid "Your dictionary starts here"
 msgstr "Your dictionary starts here"
 
+#: src/project/browse/EntryView.svelte
+msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
+msgstr "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
+
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
 #: src/home/HomeView.svelte
@@ -5784,139 +6058,3 @@ msgstr "Your real dictionary. Changes it tries are shown, not saved."
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Your version, not added yet"
 msgstr "Your version, not added yet"
-
-#: src/project/browse/EntryView.svelte
-msgid "Not saved yet: your last changes will be saved when the connection is back."
-msgstr "Not saved yet: your last changes will be saved when the connection is back."
-
-#: src/lib/entry-editor/entry-autosave.svelte.ts
-msgid "Some of your last changes to \"{0}\" were not saved"
-msgstr "Some of your last changes to \"{0}\" were not saved"
-
-#: src/project/browse/EntryView.svelte
-msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
-msgstr "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
-
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Add audio ({0})"
-msgstr "Add audio ({0})"
-
-#. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Audio options"
-msgstr "Audio options"
-
-#. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
-#. {0} is the field label and writing system, e.g. "Word: seh"
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Audio options ({0})"
-msgstr "Audio options ({0})"
-
-#. Names a numbered example sentence of a sense, inserted into button tooltips like "Delete {0}". {0} is the number
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Example {0}"
-msgstr "Example {0}"
-
-#. Tooltip on a small question-mark icon next to a field label; opens that field's help page
-#: src/lib/entry-editor/FieldHelpIcon.svelte
-msgid "Help"
-msgstr "Help"
-
-#. Menu item, opposite of "Show player"
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Hide player"
-msgstr "Hide player"
-
-#. Tooltip on a button that opens the change history of one item in the entry editor
-#. {0} is the item, e.g. "Sense 2" or "Example 1"
-#: src/lib/entry-editor/EntityListItemActions.svelte
-msgid "History of {0}"
-msgstr "History of {0}"
-
-#. Tooltip and screen-reader name for the audio play button while the recording is still loading.
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Loading audio"
-msgstr "Loading audio"
-
-#. Tooltip and screen-reader name for the audio play button while the recording is still loading.
-#. {0} is the field label and writing system, e.g. "Word: seh"
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Loading audio ({0})"
-msgstr "Loading audio ({0})"
-
-#. Tooltip on a button that opens a menu to move an item to another position in its list
-#. {0} is the item, e.g. "Sense 2" or "Example 1"
-#: src/lib/entry-editor/EntityListItemActions.svelte
-msgid "Move {0}"
-msgstr "Move {0}"
-
-#. Tooltip on a small arrow button on the divider between two side-by-side panels: shrinks or hides the left panel
-#: src/lib/components/ui/resizable/resizable-handle.svelte
-msgid "Move divider left"
-msgstr "Move divider left"
-
-#. Tooltip on a small arrow button on the divider between two side-by-side panels: shrinks or hides the right panel
-#: src/lib/components/ui/resizable/resizable-handle.svelte
-msgid "Move divider right"
-msgstr "Move divider right"
-
-#. In the recording dialog and the menu of a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
-#: src/lib/components/audio/FieldAudioDialog.svelte
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "One recording for: {0}"
-msgstr "One recording for: {0}"
-
-#. Button tooltip in the audio recording dialog: pause the recording
-#: src/lib/components/audio/audio-editor.svelte
-msgid "Pause"
-msgstr "Pause"
-
-#. Tooltip and screen-reader name for the button that pauses a field's audio recording.
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Pause audio"
-msgstr "Pause audio"
-
-#. Tooltip and screen-reader name for the button that pauses a field's audio recording.
-#. {0} is the field label and writing system, e.g. "Word: seh"
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Pause audio ({0})"
-msgstr "Pause audio ({0})"
-
-#. Button tooltip in the audio recording dialog: play the recording
-#: src/lib/components/audio/audio-editor.svelte
-msgid "Play"
-msgstr "Play"
-
-#. Tooltip and screen-reader name for the button that plays a field's audio recording.
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Play audio"
-msgstr "Play audio"
-
-#. Tooltip and screen-reader name for the button that plays a field's audio recording.
-#. {0} is the field label and writing system, e.g. "Word: seh"
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Play audio ({0})"
-msgstr "Play audio ({0})"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Remove sense"
-#. Tooltip on a trash-can button in the New Word dialog: removes the meaning from the word being created
-#: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Remove meaning"
-msgstr "Remove meaning"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Remove meaning"
-#. Tooltip on a trash-can button in the New Entry dialog: removes the sense from the entry being created
-#: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Remove sense"
-msgstr "Remove sense"
-
-#. Menu item that shows a time slider below the text field, to jump within a recording
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Show player"
-msgstr "Show player"
-
-#: src/lib/components/audio/AudioDialog.svelte
-msgid "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
-msgstr "This can't be changed any more, so the audio can't be saved here. Download it to keep it."

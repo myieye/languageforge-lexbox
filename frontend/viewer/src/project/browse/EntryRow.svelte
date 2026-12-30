@@ -1,6 +1,7 @@
 <script lang="ts">
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
+  import UnwrittenWord from '$lib/components/dictionary/UnwrittenWord.svelte';
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
   import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {IEntry} from '$lib/dotnet-types';
@@ -71,7 +72,7 @@
         {#if fallbackWs}
           <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
         {/if}
-        {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+        {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
       </span>
       {@render badge?.()}
     </h2>
