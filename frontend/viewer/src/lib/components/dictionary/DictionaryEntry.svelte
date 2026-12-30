@@ -7,6 +7,8 @@
   import type {Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {showsField} from '$lib/views/view-data';
+  import type {FieldId} from '$lib/views/entity-config';
   let {
     entry,
     showLinks = false,
@@ -31,41 +33,60 @@
     hideExamples?: boolean;
     /** Render senses as one flowing line (no line break per sense) — for compact previews */
     inline?: boolean;
-    /** false shows every writing system, not just the current view's */
+    /** false shows every field and writing system, not just the current view's */
     respectView?: boolean;
   } = $props();
 
   $effect(() => {
-    lines = entry.senses.length > 1 ? entry.senses.length + 1 : 1;
+    lines = numbered ? senses.length + 1 : 1;
   });
 
   const wsService = useWritingSystemService();
   const viewService = useViewService();
-  const vernacularWs = $derived(
-    respectView ? wsService.viewVernacularNoAudio(viewService.currentView) : wsService.vernacularNoAudio,
-  );
-  const analysisWs = $derived(
-    (respectView ? wsService.viewAnalysis(viewService.currentView) : wsService.analysis).filter((ws) => !ws.isAudio),
+
+  function shows(fieldId: FieldId, inView = respectView): boolean {
+    return !inView || showsField(viewService.currentView, fieldId);
+  }
+  const showSenses = $derived(
+    (['partOfSpeechId', 'gloss', 'definition', 'sentence', 'translations'] as const).some((field) => shows(field)),
   );
 
-  let senses = $derived(entry.senses.map(getRenderedContent));
+  const numbered = $derived(entry.senses.length > 1);
+  // A meaning keeps its number when the view hides another one
+  const senses = $derived(
+    showSenses
+      ? entry.senses
+          .map((sense, i) => ({...getRenderedContent(sense), number: i + 1}))
+          // Leave out what the view hides, but not a meaning that is empty in every view
+          .filter((rendered, i) => !isBlank(rendered) || isBlank(getRenderedContent(entry.senses[i], false)))
+      : [],
+  );
+
+  function isBlank({partOfSpeech, glossesAndDefs, exampleSentences}: ReturnType<typeof getRenderedContent>): boolean {
+    return !partOfSpeech && !glossesAndDefs.length && !exampleSentences.some(({sentences}) => sentences.length);
+  }
 
   /**
    * Returns the rendered content for a sense.
    * Primary purpose is to filter out list items that won't be rendered,
    * so we can easily/reliably determine if an item is the last that will be rendered.
    * @param sense
+   * @param inView false gives what a view that shows everything would render
    */
-  function getRenderedContent(sense: ISense) {
+  function getRenderedContent(sense: ISense, inView = respectView) {
+    const view = viewService.currentView;
+    const vernacularWs = inView ? wsService.viewVernacularNoAudio(view) : wsService.vernacularNoAudio;
+    const analysisWs = (inView ? wsService.viewAnalysis(view) : wsService.analysis).filter((ws) => !ws.isAudio);
     return {
       id: sense.id,
-      partOfSpeech: partsOfSpeech.current.find((pos) => pos.id === sense.partOfSpeechId)?.label,
+      partOfSpeech:
+        shows('partOfSpeechId', inView) && partsOfSpeech.current.find((pos) => pos.id === sense.partOfSpeechId)?.label,
       glossesAndDefs: analysisWs
         .map((ws) => ({
           wsId: ws.wsId,
           wsAbbr: ws.abbreviation,
-          gloss: sense.gloss[ws.wsId],
-          definition: asString(sense.definition[ws.wsId]),
+          gloss: shows('gloss', inView) && sense.gloss[ws.wsId],
+          definition: shows('definition', inView) && asString(sense.definition[ws.wsId]),
           color: wsService.wsColor(ws.wsId, 'analysis'),
         }))
         .filter(({gloss, definition}) => gloss || definition),
@@ -73,11 +94,11 @@
         id: example.id,
         sentences: [
           ...vernacularWs.map((ws) => ({
-            text: asString(example.sentence[ws.wsId]),
+            text: shows('sentence', inView) && asString(example.sentence[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'vernacular'),
           })),
           ...analysisWs.map((ws) => ({
-            text: asString(example.translations[0]?.text?.[ws.wsId]),
+            text: shows('translations', inView) && asString(example.translations[0]?.text?.[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'analysis'),
           })),
         ].filter(({text}) => !!text),
@@ -88,10 +109,10 @@
   const partsOfSpeech = usePartsOfSpeech();
 </script>
 
-{#snippet senseNumber(index: number)}
+{#snippet senseNumber(number: number)}
   {#if showLinks}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-    <a href={`${location.href.replace(location.hash, '')}#sense${index + 1}`} class="font-bold group/sense underline">
+    <a href={`${location.href.replace(location.hash, '')}#sense${number}`} class="font-bold group/sense underline">
       <Icon
         icon="i-mdi-link"
         class={cn(
@@ -99,10 +120,10 @@
           'group-hover/sense:opacity-100 group-hover/sense:visible transition-all',
           'size-4 align-sub',
         )}
-      /><span class="ml-[2px]" data-no-search-highlight>{index + 1}</span>
+      /><span class="ml-[2px]" data-no-search-highlight>{number}</span>
     </a>
   {:else}
-    <span class="font-bold" data-no-search-highlight>{index + 1}</span>
+    <span class="font-bold" data-no-search-highlight>{number}</span>
   {/if}
   <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it preserves whitespace -->
   {' · '}
@@ -113,8 +134,8 @@
     {@render actions?.()}
   </div>
   <Headwords {entry} {respectView} class={cn('mr-1', headwordClass)} />
-  {#each senses as sense, i (sense.id)}
-    {#if senses.length > 1}
+  {#each senses as sense (sense.id)}
+    {#if numbered}
       {#if inline}
         <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it preserves whitespace -->
         {' '}
@@ -123,8 +144,8 @@
       {/if}
     {/if}
     <span class={cn(highlightSenseId === sense.id && 'rounded bg-secondary')}>
-      {#if senses.length > 1}
-        {@render senseNumber(i)}
+      {#if numbered}
+        {@render senseNumber(sense.number)}
       {/if}
       {#if sense.partOfSpeech}
         <i data-no-search-highlight>{sense.partOfSpeech}</i>
