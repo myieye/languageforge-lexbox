@@ -37,6 +37,7 @@ public class SwapSyncFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        _fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = true;
         await _fixture.InitializeAsync();
         await _fixture.Services.GetRequiredService<CurrentProjectService>().ChangeClientId(CommitHelpers.FieldWorksClientId);
         await FieldWorks.CreateWritingSystem(new WritingSystem
