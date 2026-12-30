@@ -293,7 +293,7 @@ To debug a sync bug: reproduce it in `FwLiteProjectSync.Tests/`, then run a dry-
 
 ### One edit is saved whole or not at all
 
-An `Update*(before, after)` writes a commit per step. Wrap such a method in `HarmonyChangeWriter.SaveTogether`, or an error, a kill or a sync between two steps leaves half of the edit. Inside it every `LcmCrdtDbContext` shares one connection, so later steps see earlier ones; don't run steps in parallel and don't catch a failed write. Use `SavedTogether` for it in `MiniLcmApiNotifyWrapper` too, or a failed save makes the viewer load the word again and what was typed is gone.
+An `Update*(before, after)` writes a commit per step. Wrap such a method in `HarmonyChangeWriter.SaveTogether`, or an error, a kill or a sync between two steps leaves half of the edit. Inside it every `LcmCrdtDbContext` shares one connection, so later steps see earlier ones; don't run steps in parallel and don't catch a failed write. Read what the method returns inside it too, so that a method that throws has saved nothing. Use `SavedTogether` for it in `MiniLcmApiNotifyWrapper` too, or a failed save makes the viewer load the word again and what was typed is gone.
 
 ---
 

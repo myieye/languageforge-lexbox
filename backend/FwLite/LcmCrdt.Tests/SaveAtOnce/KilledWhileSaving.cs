@@ -15,6 +15,7 @@ public static class KilledWhileSaving
 
     public static async Task<int> Main(string[] args)
     {
+        if (args is [var other, var path, var otherPath, var name, var seed]) return await OtherProcess.Main(other, path, otherPath, name, int.Parse(seed));
         var (action, dbPath, id) = (args[0], args[1], Guid.Parse(args[2]));
         await using var window = await SecondWindow.Open(dbPath,
             services => services.AddScoped<IProjectedEntityInterceptor>(_ => new KillAfterWrite(action == Create)));

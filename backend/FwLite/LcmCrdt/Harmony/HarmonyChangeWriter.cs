@@ -69,16 +69,12 @@ public class HarmonyChangeWriter(
     /// For an edit that takes several writes: either all of them are saved, or none, also if the app is killed.
     /// Nobody else sees or syncs any of it before that. They stay commits of their own.
     /// </summary>
-    public async Task SaveTogether(Func<Task> write)
+    public async Task<T> SaveTogether<T>(Func<Task<T>> write)
     {
-        if (dbContextFactory.IsInTransaction)
-        {
-            await write();
-            return;
-        }
+        if (dbContextFactory.IsInTransaction) return await write();
         // everything that writes waits for this lock first. SQLite's own would block the thread, and give up after 30 seconds
         using var locked = await dataModel.LockForTransaction();
-        await dbContextFactory.InTransaction(write);
+        return await dbContextFactory.InTransaction(write);
     }
 
     /// <summary>

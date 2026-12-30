@@ -15,7 +15,7 @@ public class SaveAtOnceTests : IAsyncLifetime
     /// <summary>The last call that <see cref="Edited(Entry)"/> leads to</summary>
     public const string LastStep = nameof(IMiniLcmApi.AddPublication);
 
-    private static readonly Publication Main = new() { Id = new("0b7a2c55-2f9e-4d0c-8d6c-6f2f0f8c9a01"), Name = { ["en"] = "Main" } };
+    public static readonly Publication Main = new() { Id = new("0b7a2c55-2f9e-4d0c-8d6c-6f2f0f8c9a01"), Name = { ["en"] = "Main" } };
 
     private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create(fileBacked: true);
     private Entry _entry = null!;
@@ -149,6 +149,34 @@ public class SaveAtOnceTests : IAsyncLifetime
         var saved = await Api.UpdateVariant(before, after);
         saved.Comment["en"].GetPlainText().Should().Be("typed");
         saved.Types.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task UpdateVariant_ThatIsDeletedByNow_SavesNothing()
+    {
+        var other = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        var before = await Api.CreateVariant(Variant.FromEntries(other, _entry));
+        var after = before.Copy();
+        after.Comment["en"] = new RichString("typed", "en");
+        await Api.DeleteVariant(before);
+
+        await ShouldSaveNothing(() => Api.UpdateVariant(before, after));
+    }
+
+    [Fact]
+    public async Task UpdateOfSomethingThatIsDeletedByNow_SavesNothing()
+    {
+        var sense = _entry.Senses[0];
+        var example = sense.ExampleSentences[0];
+
+        await Api.DeleteExampleSentence(_entry.Id, sense.Id, example.Id);
+        await ShouldSaveNothing(() => Api.UpdateExampleSentence(_entry.Id, sense.Id, example, Edited(example)));
+
+        await Api.DeleteSense(_entry.Id, sense.Id);
+        await ShouldSaveNothing(() => Api.UpdateSense(_entry.Id, sense, Edited(sense)));
+
+        await Api.DeleteEntry(_entry.Id);
+        await ShouldSaveNothing(() => Api.UpdateEntry(_entry, Edited(_entry)));
     }
 
     [Fact]

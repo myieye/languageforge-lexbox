@@ -107,14 +107,12 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after, IMiniLcmApi api)
     {
-        Sense? updated = null;
-        await harmonyChangeWriter.SaveTogether(async () =>
+        return await harmonyChangeWriter.SaveTogether(async () =>
         {
             await SenseSync.Sync(entryId, before, after, api, SyncContext.For(before, after, deferDeletes: false));
-            // throws when the sense is in another entry by now, and then nothing may be saved
-            updated = await GetSense(entryId, after.Id);
+            // throws when the sense is deleted or in another entry by now, and then nothing may be saved
+            return await GetSense(entryId, after.Id) ?? throw NotFoundException.ForType<Sense>(after.Id);
         });
-        return updated ?? throw NotFoundException.ForType<Sense>(after.Id);
     }
 
     public async Task MoveSense(Guid entryId, Guid senseId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)

@@ -1949,6 +1949,36 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task AnEntryThatWasSavedAtOnceInCrdt_SyncsToFwData()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var before = (await crdtApi.GetEntry(_testEntry.Id))!;
+        var after = before.Copy();
+        after.LexemeForm["en"] = "changed";
+        after.Senses.Insert(0, new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "first" } } });
+        after.Senses.Add(new Sense
+        {
+            Id = Guid.NewGuid(),
+            Gloss = { { "en", "last" } },
+            ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = { { "en", new RichString("example", "en") } } }],
+        });
+        await crdtApi.UpdateEntry(before, after);
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        var synced = (await fwdataApi.GetEntry(_testEntry.Id))!;
+        synced.LexemeForm["en"].Should().Be("changed");
+        synced.Senses.Select(s => s.Id).Should().Equal(after.Senses.Select(s => s.Id));
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+        var again = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (again.CrdtChanges, again.FwdataChanges).Should().Be((0, 0));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task AddingASenseToAnEntryInEachProjectSyncsAcrossBoth()
     {
         var crdtApi = _fixture.CrdtApi;

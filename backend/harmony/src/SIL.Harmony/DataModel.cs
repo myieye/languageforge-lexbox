@@ -130,6 +130,10 @@ public class DataModel : ISyncable, IAsyncDisposable
         if (await repo.GetLatestDateTimeAsync() is { } latest) _timeProvider.TakeLatestTime([latest]);
     }
 
+    /// <summary>
+    /// Only with the lock and in a transaction, so that commits are stored in the order of their times.
+    /// A sync takes a commit that is stored later, but has an earlier time than one the remote has, for one the remote has too.
+    /// </summary>
     private Commit NewCommit(Guid clientId, CommitMetadata? commitMetadata, IEnumerable<IChange> changes)
     {
         var commit = new Commit
@@ -167,11 +171,13 @@ public class DataModel : ISyncable, IAsyncDisposable
             using var locked = await repo.Lock();
             repo.ClearChangeTracker();
             _timeProvider.TakeLatestTime(commits.Select(c => c.HybridDateTime));
-            var (oldestChange, newCommits) = await repo.FilterExistingCommits(commits);
-            if (oldestChange is null || newCommits is []) return [];
+            Commit[] newCommits;
             CrdtRepository.ReplayWindow replayWindow;
             await using (var transaction = await repo.BeginTransactionAsync())
             {
+                //in the transaction, or another process can store the same commits after the check
+                (var oldestChange, newCommits) = await repo.FilterExistingCommits(commits);
+                if (oldestChange is null || newCommits is []) return [];
                 replayWindow = await repo.AddCommits(newCommits);
                 await UpdateSnapshots(repo, replayWindow, ReplayPolicy.Lenient);
                 await transaction.CommitAsync();
