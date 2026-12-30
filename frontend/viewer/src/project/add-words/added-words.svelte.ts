@@ -364,7 +364,9 @@ export class AddedWords {
     for (const word of this.words) if (word !== target && word.text === text) await word.running;
     await this.#options.languagesReady();
     await this.#started;
-    await this.#deleting; // the same word may just have been removed
+    // The same word may just have been removed, or is about to be
+    if (this.removed !== target && this.removed?.text === text) this.commitRemoval();
+    await this.#deleting;
     let existing: IEntry[] = [];
     try {
       existing = (await this.#options.find(text)).filter(({id}) => id !== target.id);
