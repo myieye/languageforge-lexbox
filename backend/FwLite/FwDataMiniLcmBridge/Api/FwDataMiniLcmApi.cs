@@ -2116,10 +2116,9 @@ public partial class FwDataMiniLcmApi(
             lexComponent = entry;
         }
 
-        foreach (var entryRef in lexEntry.ComplexFormEntryRefs.Where(r => r.ComponentLexemesRS.Contains(lexComponent)).ToArray())
+        foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
         {
             RemoveAll(entryRef.ComponentLexemesRS, lexComponent);
-            DeleteIfNothingIsLeft(entryRef);
         }
         //not throwing to match CRDT behavior
     }
@@ -2239,7 +2238,8 @@ public partial class FwDataMiniLcmApi(
     private static void DeleteIfNothingIsLeft(ILexEntryRef entryRef)
     {
         if (!entryRef.IsValidObject || entryRef.VariantEntryTypesRS.Count > 0 || entryRef.ComplexEntryTypesRS.Count > 0) return;
-        if (entryRef.HideMinorEntry != 0 || entryRef.Summary.StringCount > 0) return;
+        // A cleared comment still counts in StringCount
+        if (entryRef.HideMinorEntry != 0 || entryRef.Summary.AvailableWritingSystemIds.Any(ws => entryRef.Summary.get_String(ws).Length > 0)) return;
         DeleteIfEmpty(entryRef);
     }
 
@@ -2324,12 +2324,11 @@ public partial class FwDataMiniLcmApi(
 
     internal void RemoveComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)
     {
-        foreach (var entryRef in lexEntry.ComplexFormEntryRefs.ToArray())
+        foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
         {
             var lexEntryType = entryRef.ComplexEntryTypesRS.SingleOrDefault(c => c.Guid == complexFormTypeId);
             if (lexEntryType is null) continue;
             entryRef.ComplexEntryTypesRS.Remove(lexEntryType);
-            DeleteIfNothingIsLeft(entryRef);
         }
     }
 

@@ -252,10 +252,12 @@ public class EveryEdit
         await _api.DeleteEntry(complexForms[1].Id);
         await ClearTypes(complexForms[0]);
 
-        // Without its main entry, and a link that goes by itself
+        // A link that goes by itself, one that is all its reference has, and one that goes with its main entry
         var variants = (await Entries()).SelectMany(e => e.VariantOf).ToArray();
         await _api.DeleteVariant(variants[0]);
-        await _api.DeleteEntry(variants.First(v => v.MainEntryId != variants[0].MainEntryId).MainEntryId);
+        var onlyLink = (await Entries()).First(e => e.VariantOf.Count == 1).VariantOf[0];
+        await _api.DeleteVariant(onlyLink);
+        await _api.DeleteEntry(variants.First(v => v.MainEntryId != variants[0].MainEntryId && v.VariantEntryId != onlyLink.VariantEntryId).MainEntryId);
         await _api.DeleteEntry((await Entries()).First(e => e.MorphType == MorphTypeKind.Suffix).Id);
         foreach (var homographs in (await Entries()).GroupBy(e => e.LexemeForm[_vernacular]).Where(g => g.Key != "" && g.Count() > 1).Take(3).ToArray())
             await _api.DeleteEntry(homographs.First().Id);
