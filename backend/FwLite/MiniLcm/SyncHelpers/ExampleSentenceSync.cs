@@ -98,7 +98,7 @@ public static class ExampleSentenceSync
 
         public async Task<int> Add(ExampleSentence example, BetweenPosition<ExampleSentence> between)
         {
-            var position = new BetweenPosition(between.Previous?.Id, between.Next?.Id);
+            var position = new BetweenPosition(between.Previous?.Id, between.Next?.Id) { MoreToCome = between.MoreToCome };
             // a known id arriving here is a move; its new parent's Add owns it, then a three-way sync applies edits
             if (context.ExistedBefore(example) is { } before)
             {
@@ -112,7 +112,7 @@ public static class ExampleSentenceSync
         public async Task<int> Move(ExampleSentence example, BetweenPosition<ExampleSentence> between)
         {
             // tolerant: the example may have been deleted on the side we're applying to, making the reorder moot
-            await api.SubmitMoveExampleSentence(entryId, senseId, example.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id));
+            await api.SubmitMoveExampleSentence(entryId, senseId, example.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id) { MoreToCome = between.MoreToCome });
             return 1;
         }
 

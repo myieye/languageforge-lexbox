@@ -119,7 +119,7 @@ public class DiffCollectionTests
             OldValues = [_1, _2, _3, _4, _5, _6],
             NewValues = [_2, _3, _1, _6, _4, _5],
             ExpectedOperations = [ // When 6+, moving the 2 outsides to middle is represented as such:
-                Move(_1, Between(_3, _4)),
+                Move(_1, Between(_3, _4, moreToCome: 1)),
                 Move(_6, Between(_1, _4)),
             ],
         }];
@@ -134,12 +134,29 @@ public class DiffCollectionTests
                 Remove(_5),
                 Remove(_3),
                 Remove(_1),
-                Add(_6, Between(null, _4)), // (not next: _8, because _8 is not "stable")
+                Add(_6, Between(null, _4, moreToCome: 1)), // (not next: _8, because _8 is not "stable")
                 Add(_8, Between(_6, _4)),
                 Move(_2, Between(_4, null)),
                 Add(_7, Between(_2, null)),
             ],
         }];
+    }
+
+    [Fact]
+    public async Task ItemsBetweenTwo_SayHowManyMoreCome()
+    {
+        var items = Enumerable.Range(0, 8).Select(i => new TestOrderable(i, Guid.NewGuid())).ToArray();
+
+        var (_, diffOperations, _) = await Diff([items[2], items[6]], items);
+
+        diffOperations.Should().BeEquivalentTo([
+            Add(items[0], Between(null, items[2], moreToCome: 1)),
+            Add(items[1], Between(items[0], items[2])),
+            Add(items[3], Between(items[2], items[6], moreToCome: 2)),
+            Add(items[4], Between(items[3], items[6], moreToCome: 1)),
+            Add(items[5], Between(items[4], items[6])),
+            Add(items[7], Between(items[6], null)),
+        ], options => options.WithStrictOrdering());
     }
 
     [Theory]
@@ -169,9 +186,9 @@ public class DiffCollectionTests
         return (changeCount, diffApi.DiffOperations, diffApi.Replacements);
     }
 
-    private static BetweenPosition<TestOrderable> Between(TestOrderable? previous, TestOrderable? next)
+    private static BetweenPosition<TestOrderable> Between(TestOrderable? previous, TestOrderable? next, int moreToCome = 0)
     {
-        return new BetweenPosition<TestOrderable>(previous, next);
+        return new BetweenPosition<TestOrderable>(previous, next) { MoreToCome = moreToCome };
     }
 
     private static CollectionDiffOperation Move(TestOrderable value, BetweenPosition<TestOrderable> between)
