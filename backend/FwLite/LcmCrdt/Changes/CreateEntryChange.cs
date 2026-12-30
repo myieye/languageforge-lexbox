@@ -43,9 +43,16 @@ public class CreateEntryChange : CreateChange<Entry>, ISelfNamedType<CreateEntry
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? HomographNumber { get; set; }
 
+    /// <summary>
+    /// An app from before <see cref="LcmCrdtKernel.HomographsModelVersion"/> stores a missing number as 0, and still has that 0 after its update.
+    /// It keeps this member, which it doesn't know.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsNumberedInReplay { get => field || HomographNumber is null; set; }
+
     public override ValueTask<Entry> NewEntity(Commit commit, IChangeContext context)
     {
-        if (HomographNumber is null && context.AuthoredModelVersion() >= LcmCrdtKernel.HomographsModelVersion)
+        if (IsNumberedInReplay && context.AuthoredModelVersion() >= LcmCrdtKernel.HomographsModelVersion)
             context.Emit(new NumberHomographChange(EntityId));
         return new(new Entry
         {
