@@ -4,8 +4,8 @@ import {expect, test, type Page} from '@playwright/test';
  * Whole histories at random: one person fills in the meanings of a word in a task, while another writes in the same
  * ones, and the backend freezes or is killed. Every text is unique, so at the end each one can be looked for.
  */
-/** Number 8 found a loss that the first version of the open word had */
-const HISTORIES = [2, 8, 11];
+/** Of the first 16, a word that compared only on the screen lost text in 3, 7, 8, 9 and 11 */
+const HISTORIES = [3, 8, 11];
 const STEPS = 20;
 const HEADWORD = '!!histories';
 
@@ -70,18 +70,34 @@ async function prepare(page: Page): Promise<string> {
       else go();
     });
     api.getEntry = (id) => call(() => getEntry(id));
-    api.updateEntry = (before, after) => call(() => inTurn(() => apply(before, after)));
-    api.updateEntryIfUnchanged = (before, after) => call(() => inTurn(() => applyIfUnchanged(before, after)));
+    const writeNow = async (meaning: number, text: string) => {
+      const before = (await getEntry(id))!;
+      const after = structuredClone(before);
+      after.senses[meaning].definition.en = {spans: text ? [{text, ws: 'en'}] : []};
+      await apply(before, after);
+      return before.senses[meaning].definition.en?.spans.map(({text}) => text).join('') ?? '';
+    };
+    /** The worst moment: the other person writes the same text just before it is saved */
+    const justBefore: {replaced: string, text: string}[] = [];
+    const meddle = async (before: Parameters<typeof updateEntry>[0], after: typeof before) => {
+      const meaning = after.senses.findIndex(({definition}, i) => JSON.stringify(definition) !== JSON.stringify(before.senses[i]?.definition));
+      if (meaning < 0 || Math.random() > .3) return;
+      const text = `theirs${justBefore.length}-just-before.`;
+      justBefore.push({replaced: await writeNow(meaning, text), text});
+    };
+    api.updateEntry = (before, after) => call(() => inTurn(async () => {
+      await meddle(before, after);
+      return apply(before, after);
+    }));
+    api.updateEntryIfUnchanged = (before, after) => call(() => inTurn(async () => {
+      await meddle(before, after);
+      return applyIfUnchanged(before, after);
+    }));
     Object.assign(window, {backend: {
       getEntry,
       /** The other person replaces a definition, and it says which */
-      write: (meaning: number, text: string) => inTurn(async () => {
-        const before = (await getEntry(id))!;
-        const after = structuredClone(before);
-        after.senses[meaning].definition.en = {spans: text ? [{text, ws: 'en'}] : []};
-        await apply(before, after);
-        return before.senses[meaning].definition.en?.spans.map(({text}) => text).join('') ?? '';
-      }),
+      write: (meaning: number, text: string) => inTurn(() => writeNow(meaning, text)),
+      justBefore,
       freeze: () => (waiting ??= []),
       wake: () => {
         const calls = waiting ?? [];
@@ -124,6 +140,14 @@ for (const seed of HISTORIES) {
     }, id);
     const isOpen = () => dialog.getByText(HEADWORD).isVisible();
 
+    const replacedLater: string[] = [];
+    /** They know what they replace */
+    const theyWrote = (replaced: string, text: string) => {
+      replacedLater.push(...replaced.match(/theirs\d+-just-before\./g) ?? []);
+      for (const texts of [mine, theirs]) for (const old of texts) if (replaced.includes(old)) texts.delete(old);
+      if (text) theirs.add(text);
+    };
+
     const steps: Record<string, () => Promise<string | false | void>> = {
       type: async () => {
         if (!await isOpen()) return false;
@@ -162,8 +186,7 @@ for (const seed of HISTORIES) {
         const replaced = await page.evaluate(({meaning, text}) => {
           return (window as unknown as {backend: {write: (meaning: number, text: string) => Promise<string>}}).backend.write(meaning, text);
         }, {meaning: Math.floor(random() * 3), text});
-        for (const texts of [mine, theirs]) for (const old of texts) if (replaced.includes(old)) texts.delete(old);
-        if (text) theirs.add(text);
+        theyWrote(replaced, text);
         return `${replaced} -> ${text}`;
       },
       freeze: async () => {
@@ -197,6 +220,12 @@ for (const seed of HISTORIES) {
     await answered();
     await steps.close();
     await answered();
+
+    const justBefore = await page.evaluate(() => (window as unknown as {backend: {justBefore: {replaced: string, text: string}[]}}).backend.justBefore);
+    for (const {text} of justBefore) theyWrote('', text);
+    for (const {replaced} of justBefore) theyWrote(replaced, '');
+    for (const text of replacedLater) theirs.delete(text);
+    log.push(`just before a save: ${JSON.stringify(justBefore)}`);
 
     const saved = (await definitions()).join();
     // Offered to copy, or waiting for when the word is opened again
