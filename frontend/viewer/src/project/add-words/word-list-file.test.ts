@@ -31,6 +31,18 @@ describe('reading a word list', () => {
     expect(prompts('water\teau\nmoon\tlune')).toEqual([['water', 'moon'], ['eau', 'lune']]);
   });
 
+  it.each([';', ','])('splits a pasted list at %j when every line has it like a file does', (separator) => {
+    expect(prompts(`water${separator}1\nto cut wood${separator}2\nmoon${separator}\n`)).toEqual([['water', 'to cut wood', 'moon']]);
+    expect(readColumns(`English${separator}French\nwater${separator}eau`, false, languages)).toEqual([
+      {prompts: ['water'], language: 'en'}, {prompts: ['eau'], language: 'fr'}]);
+  });
+
+  it('leaves a pasted list alone when a semicolon can belong to the meaning', () => {
+    expect(prompts('to cut; to slice\nto run; to jog')).toEqual([['to cut; to slice', 'to run; to jog']]);
+    expect(prompts('water;1\nmoon')).toEqual([['water;1', 'moon']]);
+    expect(prompts('water;1')).toEqual([['water;1']]);
+  });
+
   it('reads quoted cells, also with line breaks', () => {
     expect(prompts('"mother, older",mère\n"the ""real"" one",vrai\n"two\nlines",deux', true))
       .toEqual([['mother, older', 'the "real" one', 'two lines'], ['mère', 'vrai', 'deux']]);

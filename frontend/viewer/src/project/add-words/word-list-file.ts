@@ -37,8 +37,9 @@ function encodingOf(bytes: Uint8Array): string {
   }
 }
 
-/** One prompt a line. Tabs separate columns, and so do commas or semicolons in a CSV file. */
+/** One prompt a line. Tabs separate columns, and so do commas or semicolons in a CSV file, or in text that was clearly copied from one. */
 export function readColumns(text: string, isCsv: boolean, languages: Language[]): ListColumn[] {
+  isCsv ||= looksLikeCsv(text);
   const rows = splitRows(text, isCsv).map(row => row.map(cleanCell)).filter(row => row.some(cell => cell));
   if (!rows.length) return [];
   const headings = rows[0].map(heading => languages.find(({name, wsId}) =>
@@ -63,11 +64,29 @@ function cleanCell(cell: string): string {
   return cell.replace(/[\s\p{Cc}\uFEFF]+/gu, ' ').trim();
 }
 
+/** Equally many separators in every line, and never a space behind one, as people write it: "to cut; to slice" is one meaning. */
+function looksLikeCsv(text: string): boolean {
+  const lines = bareLines(text);
+  if (lines.length < 2 || text.includes('\t')) return false;
+  return [';', ','].some(separator => {
+    const count = lines[0].split(separator).length;
+    return count > 1 && lines.every(line => line.split(separator).length === count && !line.includes(`${separator} `));
+  });
+}
+
+function nonEmptyLines(text: string): string[] {
+  return text.split(/\r\n|\r|\n/).filter(line => line.trim());
+}
+
+/** Without what is inside quoted cells */
+function bareLines(text: string): string[] {
+  return nonEmptyLines(text).map(line => line.replace(/"[^"]*"/g, ''));
+}
+
 function splitRows(text: string, isCsv: boolean): string[][] {
-  const lines = text.split(/\r\n|\r|\n/).filter(line => line.trim());
+  const lines = nonEmptyLines(text);
   const separators = isCsv ? ['\t', ';', ','] : ['\t'];
-  // Not those inside quoted cells
-  const bare = isCsv ? lines.map(line => line.replace(/"[^"]*"/g, '')) : lines;
+  const bare = isCsv ? bareLines(text) : lines;
   const usedIn = separators.map(separator => bare.filter(line => line.includes(separator)).length);
   const most = Math.max(...usedIn);
   // A few commas are part of the text
