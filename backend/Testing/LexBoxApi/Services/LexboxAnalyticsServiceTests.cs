@@ -78,6 +78,37 @@ public class LexboxAnalyticsServiceTests
         handler.LastBody.Should().Contain("\"product\":\"lexbox\"");
     }
 
+    [Theory]
+    [InlineData("v2026-12-26-0123abcd", "v2026-12-26-0123abcd")]
+    [InlineData(null, "unknown")] // apps from before the header
+    [InlineData(" ", "unknown")]
+    public async Task TrackFwLiteSync_CarriesTheAppsVersionInsteadOfLexboxs(string? sent, string expected)
+    {
+        var handler = new CaptureHandler();
+        var service = CreateService(handler, userId: Guid.NewGuid(), fwLiteVersion: sent);
+
+        await service.TrackFwLiteSync(Guid.NewGuid());
+
+        AppVersionOf(handler).Should().Be(expected).And.NotBe(AppVersionService.Version);
+    }
+
+    [Fact]
+    public async Task TrackFwLiteSync_CutsALongVersion()
+    {
+        var handler = new CaptureHandler();
+        var service = CreateService(handler, userId: Guid.NewGuid(), fwLiteVersion: new string('v', 5000));
+
+        await service.TrackFwLiteSync(Guid.NewGuid());
+
+        AppVersionOf(handler).Should().Be(new string('v', 100));
+    }
+
+    private static string? AppVersionOf(CaptureHandler handler)
+    {
+        using var body = JsonDocument.Parse(handler.LastBody);
+        return body.RootElement[0].GetProperty("properties").GetProperty("$app_version_string").GetString();
+    }
+
     [Fact]
     public async Task TrackFwLiteSync_SkipsWhenUserOptedOut()
     {
@@ -211,7 +242,8 @@ public class LexboxAnalyticsServiceTests
         bool isDevelopment = true,
         string? productionToken = null,
         bool optedOutOfAnalytics = false,
-        string? clientIp = null)
+        string? clientIp = null,
+        string? fwLiteVersion = null)
     {
         var factory = new Mock<IHttpClientFactory>();
         factory.Setup(f => f.CreateClient(MixpanelClient.HttpClientName))
@@ -228,6 +260,8 @@ public class LexboxAnalyticsServiceTests
         };
 
         var accessor = BuildHttpContextAccessor(userId, optedOutOfAnalytics, clientIp);
+        if (fwLiteVersion is not null)
+            accessor.HttpContext!.Request.Headers["FwLite-App-Version"] = fwLiteVersion;
         var loggedInContext = new LoggedInContext(accessor, NullLogger<LoggedInContext>.Instance);
 
         return new LexboxAnalyticsService(

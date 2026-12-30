@@ -93,6 +93,9 @@ public class ResumableTests : IAsyncLifetime
         };
         mockFrom.Setup(f => f.GetSemanticDomains())
             .Returns(MockAsyncEnumerable([expectedSemanticDomain]));
+        var expectedReversalEntries = Enumerable.Range(1, 50)
+            .Select(i => new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", Form = { ["en"] = $"reversal{i}" } }).ToList();
+        mockFrom.Setup(f => f.GetReversalEntries(null)).Returns(MockAsyncEnumerable(expectedReversalEntries));
 
         var import = new MiniLcmImport(
             logger: NullLogger<MiniLcmImport>.Instance,
@@ -109,12 +112,12 @@ public class ResumableTests : IAsyncLifetime
             try
             {
                 await import.ImportProject(mockTo, mockFrom.Object, expectedEntries.Count);
+                break;
             }
             catch (SimulatedException)
             {
                 // Suppress, simulate server crash.
             }
-            if (await mockTo.CountEntries() == expectedEntries.Count) break;
         }
 
         var createdEntries = await mockTo.GetAllEntries().ToArrayAsync();
@@ -132,6 +135,7 @@ public class ResumableTests : IAsyncLifetime
         var createdSemanticDomain = createdSemanticDomains.Should().ContainSingle(sd => sd.Id == expectedSemanticDomain.Id).Subject;
         createdSemanticDomain.Code.Should().Be("TSD");
         createdSemanticDomain.Abbreviation["en"].Should().Be("TSD");
+        (await mockTo.GetReversalEntries().ToArrayAsync()).Should().BeEquivalentTo(expectedReversalEntries);
     }
 
 
@@ -188,6 +192,15 @@ internal partial class UnreliableApi(IMiniLcmApi api, Random random) : IMiniLcmA
             ResumableTests.MaybeThrowRandom(random, 0.02);
             return entry;
         }));
+    }
+
+    async Task IMiniLcmWriteApi.CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        foreach (var batch in reversalEntries.Chunk(10))
+        {
+            ResumableTests.MaybeThrowRandom(random, 0.2);
+            await _api.CreateReversalEntries(batch);
+        }
     }
 
     Task<ComplexFormComponent> IMiniLcmWriteApi.CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position)

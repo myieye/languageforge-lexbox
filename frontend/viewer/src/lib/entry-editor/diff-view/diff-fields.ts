@@ -6,6 +6,7 @@ import type {
   IPartOfSpeech,
   IPlugin,
   IPublication,
+  IReversalEntry,
   ISemanticDomain,
   IWritingSystem,
 } from '$lib/dotnet-types';
@@ -37,6 +38,7 @@ export const objectDiffRows: {
   ComplexFormType: DiffRows<IComplexFormType>;
   MorphType: DiffRows<IMorphType>;
   WritingSystem: DiffRows<IWritingSystem>;
+  ReversalEntry: DiffRows<IReversalEntry>;
   CustomView: DiffRows<ICustomView>;
   Plugin: DiffRows<IPlugin>;
 } = {
@@ -76,6 +78,16 @@ export const objectDiffRows: {
     exemplars: {label: msg`Exemplars`, kind: 'stringList'},
     systemCollationLocale: {label: msg`Sort language`, kind: 'text'},
     icuCollationRules: {label: msg`Sort rules`, kind: 'text'},
+    id: null,
+    deletedAt: null,
+  },
+  ReversalEntry: {
+    form: {label: msg`Form`, kind: 'multiString'},
+    writingSystem: {label: msg`Writing system code`, kind: 'text'},
+    // Only ids, which say nothing to a reader
+    parentId: null,
+    partOfSpeechId: null,
+    senseIds: null,
     id: null,
     deletedAt: null,
   },

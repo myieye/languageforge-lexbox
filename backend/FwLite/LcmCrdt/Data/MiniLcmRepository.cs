@@ -90,6 +90,8 @@ public class MiniLcmRepository(
     public IQueryable<Publication> Publications => dbContext.Publications;
     public IQueryable<CustomView> CustomViews => dbContext.CustomViews;
     public IQueryable<Plugin> Plugins => dbContext.Plugins;
+    public IQueryable<ReversalEntry> ReversalEntries => dbContext.ReversalEntries;
+    public IQueryable<ReversalEntrySense> ReversalEntrySenses => dbContext.ReversalEntrySenses;
     public IQueryable<CommentThread> CommentThreads => dbContext.CommentThreads;
     public IQueryable<UserComment> UserComments => dbContext.UserComments;
 

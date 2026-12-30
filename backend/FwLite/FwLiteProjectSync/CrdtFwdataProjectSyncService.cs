@@ -104,7 +104,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata);
 
         if (!dryRun)
         {
@@ -124,7 +124,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -152,7 +152,14 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        var currentCrdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        var reversalLinks = new ReversalLinks(crdt, fwdata, currentFwDataEntries, currentCrdtEntries);
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, currentCrdtEntries, fwdataApi);
+
+        // Last and one way, FieldWorks to FW Lite, except for the links of restored senses
+        var (fwDataReversalEntries, unreadIds, relinked) = await reversalLinks.Restore(currentCrdtEntries, fwdataApi as RecordingMiniLcmApi);
+        fwdataChanges += relinked;
+        crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries, unreadIds, crdtApi, reversalLinks.ReadCrdt);
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

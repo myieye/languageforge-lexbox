@@ -258,6 +258,18 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var createcomponentEntryChange = new CreateEntryChange(componentEntry);
         yield return new ChangeWithDependencies(createcomponentEntryChange);
 
+        var reversalParent = new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", Form = { { "en", "fruit" } } };
+        var createReversalParentChange = new CreateReversalEntryChange(reversalParent);
+        yield return new ChangeWithDependencies(createReversalParentChange);
+        var reversalEntry = new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", Form = { { "en", "apple" } } };
+        var createReversalEntryChange = new CreateReversalEntryChange(reversalEntry);
+        yield return new ChangeWithDependencies(createReversalEntryChange);
+        yield return new ChangeWithDependencies(new SetReversalEntryParentChange(reversalEntry.Id, reversalParent.Id), [createReversalParentChange, createReversalEntryChange]);
+        yield return new ChangeWithDependencies(new LcmCrdt.Changes.SetOrderChange<ReversalEntry>(reversalEntry.Id, 10), [createReversalEntryChange]);
+        var addReversalSenseChange = new AddReversalSenseChange(reversalEntry.Id, sense.Id, null);
+        yield return new ChangeWithDependencies(addReversalSenseChange, [createReversalEntryChange, createSenseChange]);
+        yield return new ChangeWithDependencies(new RemoveReversalSenseChange(reversalEntry.Id, sense.Id), [addReversalSenseChange]);
+
         var setSenseOrderChange = new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 10);
         yield return new ChangeWithDependencies(setSenseOrderChange, [createSenseChange]);
 

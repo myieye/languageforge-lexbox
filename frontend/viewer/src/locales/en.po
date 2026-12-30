@@ -2272,6 +2272,10 @@ msgstr "For any other inquiries, feel free to send us an email."
 msgid "For morph type {0}, type \"{1}\"."
 msgstr "For morph type {0}, type \"{1}\"."
 
+#: src/lib/entry-editor/diff-view/diff-fields.ts
+msgid "Form"
+msgstr "Form"
+
 #: src/home/OpenFromFolderItem.svelte
 msgid "From a USB drive or shared folder"
 msgstr "From a USB drive or shared folder"
@@ -4095,6 +4099,14 @@ msgstr "Restart"
 msgid "Restore"
 msgstr "Restore"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "reversal entries"
+msgstr "reversal entries"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "reversal entry"
+msgstr "reversal entry"
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr "Review & history"
@@ -5581,6 +5593,7 @@ msgid "Writing System"
 msgstr "Writing System"
 
 #. Field label in the activity change-preview diff for a writing system. "Writing system code" is the technical identifier (e.g. "en", "fr-Latn"), distinct from its display name.
+#: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Writing system code"
 msgstr "Writing system code"
