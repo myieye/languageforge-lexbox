@@ -58,6 +58,7 @@
             disabled={isBorrowedField(entityType, fieldId)}
             onCheckedChange={(checked) => toggle(fieldId, !!checked)}
             label={field}
+            wrap
             hint={isBorrowedField(entityType, fieldId) ? $t`Same as ${entryEntity} › ${field}` : undefined}
           />
         </div>

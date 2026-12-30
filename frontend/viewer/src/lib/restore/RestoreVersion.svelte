@@ -74,7 +74,17 @@
   {#if shown}
     <p class="text-sm text-muted-foreground">{$t`Green text comes back. Red, crossed-out text goes away.`}</p>
     <p class="text-sm text-muted-foreground">
-      {plan.undo ? $t`Only this change goes back. Newer changes in other fields stay.` : $t`All fields go back to how they were then.`}
+      {#if plan.undo}
+        {$t`Only this change goes back. Newer changes in other fields stay.`}
+      {:else if kind === 'entry'}
+        {pt($t`The entry's own fields go back to how they were then. Its senses, example sentences and links to other entries stay as they are now.`,
+            $t`The word's own fields go back to how they were then. Its meanings, example sentences and links to other words stay as they are now.`, viewService.currentView)}
+      {:else if kind === 'sense'}
+        {pt($t`The sense's own fields go back to how they were then. Its example sentences stay as they are now.`,
+            $t`The meaning's own fields go back to how they were then. Its example sentences stay as they are now.`, viewService.currentView)}
+      {:else}
+        {$t`All fields go back to how they were then.`}
+      {/if}
     </p>
     <Editor.Root>
       <Editor.Grid>
@@ -96,13 +106,6 @@
           {/each}
         </ul>
       </div>
-    {/if}
-    {#if !plan.undo && kind === 'entry'}
-      <p class="text-sm text-muted-foreground">
-        {pt($t`Senses, example sentences and links to other entries stay as they are.`, $t`Meanings, example sentences and links to other words stay as they are.`, viewService.currentView)}
-      </p>
-    {:else if !plan.undo && kind === 'sense'}
-      <p class="text-sm text-muted-foreground">{$t`Example sentences stay as they are.`}</p>
     {/if}
   {:else}
     <p>{$t`There is nothing left to restore.`}</p>

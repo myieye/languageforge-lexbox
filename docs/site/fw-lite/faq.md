@@ -89,8 +89,8 @@ that back, use a FieldWorks backup from before the deletion.
 
 Yes, if you can edit the project:
 
-1. Open the word, open its menu and choose **History**. Meanings and example sentences have a history of
-   their own: choose the clock button beside the meaning or example sentence.
+1. Open the word, open its menu and choose **History**. For a text of a meaning or example sentence, select
+   **See history of meanings and examples** there.
 2. Choose the change that took the text away. It is red and crossed out there.
 3. Choose **Undo this change**. FieldWorks Lite shows what will change. Nothing has changed yet.
 4. Choose **Undo this change** again.
