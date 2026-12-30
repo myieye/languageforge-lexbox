@@ -524,8 +524,8 @@
       <DuplicateCheckSection entry={storedEntry} {sense}
         onNavigateToEntry={close}
         onAddMeaning={features.write && fields.some(id => id === 'gloss' || id === 'definition') ? addMeaningTo : undefined} busy={loading} />
-      <SpecialLetterRow class="sticky -bottom-6" />
     </div>
+    <SpecialLetterRow />
     {#if errors.length}
       <div class="text-end space-y-2" role="alert">
         {#each errors as error (error)}
