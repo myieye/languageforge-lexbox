@@ -95,11 +95,12 @@ Only what that change did goes back. Newer changes in other fields stay.
 
 To go back further, choose the change after which everything was right, and then **Restore this version**.
 All fields of the word, meaning or example sentence go back to how they were then, so check whether you want
-to lose a newer text in another field.
+to lose a newer text in another field. That includes the text in [custom fields](/fw-lite/custom-fields). Only one
+that your project didn't have at that time keeps its text.
 
 Neither of them changes other parts: a word's meanings, example sentences and links to other words have to be
-restored on their own. Custom fields stay as they are, because FieldWorks Lite doesn't show them yet. Removed pictures and translations come back, but none is deleted: delete those that you
-don't want yourself. If something that should come back no longer exists, such as a deleted publication,
+restored on their own. Removed pictures and translations come back, but none is deleted: delete those that you
+don't want yourself. If something that should come back no longer exists, such as a deleted publication or custom field,
 FieldWorks Lite lists it.
 
 The result is a new change in the history, so you can undo it the same way.

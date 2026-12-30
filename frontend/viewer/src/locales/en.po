@@ -2094,6 +2094,7 @@ msgstr "custom field"
 
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/merge/merge-labels.ts
+#: src/lib/restore/left-out.ts
 msgid "Custom field"
 msgstr "Custom field"
 
@@ -2105,10 +2106,6 @@ msgstr "custom fields"
 #: src/lib/views/custom/CustomViewCustomFields.svelte
 msgid "Custom fields"
 msgstr "Custom fields"
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Custom fields stay as they are."
-msgstr "Custom fields stay as they are."
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte

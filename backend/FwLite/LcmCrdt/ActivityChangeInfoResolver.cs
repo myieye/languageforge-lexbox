@@ -333,7 +333,6 @@ internal static class ActivityChangeInfoResolver
         string? SenseLabel(Sense sense) =>
             Label(sense.Gloss) ?? BestAlternative(sense.Definition, writingSystemOrder, d => Truncate(d?.GetPlainText(), TextSnippetBudget));
 
-        static string? CustomFieldLabel(CustomFieldDefinition field) => NullIfEmpty(field.Label) ?? NullIfEmpty(field.Name);
 
         // The combination of code + name is the standard label for a semantic domain
         string SemanticDomainLabel(SemanticDomain domain) =>
@@ -342,9 +341,12 @@ internal static class ActivityChangeInfoResolver
         string? Label(MultiString multiString) => BestAlternative(multiString.Values, writingSystemOrder, v => v);
     }
 
+    private static string? CustomFieldLabel(CustomFieldDefinition field) => NullIfEmpty(field.Label) ?? NullIfEmpty(field.Name);
+
     /// <summary>The name of an object that a person knows it by, in the first writing system that has one.</summary>
     public static string? PlainName(object? obj, WritingSystems writingSystems)
     {
+        if (obj is CustomFieldDefinition field) return CustomFieldLabel(field);
         var name = obj switch
         {
             Entry e => EntryQueryHelpers.ComputeHeadwords(e, new Dictionary<MorphTypeKind, MorphType>()),

@@ -11,6 +11,7 @@ export enum LeftOutPartKind {
 	Component = "Component",
 	ComplexForm = "ComplexForm",
 	VariantOf = "VariantOf",
-	Variant = "Variant"
+	Variant = "Variant",
+	CustomField = "CustomField"
 }
 /* eslint-enable */

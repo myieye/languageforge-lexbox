@@ -22,6 +22,7 @@ export function useDescribeLeftOut(): (part: ILeftOutPart) => string {
       [LeftOutPartKind.ComplexForm]: pt(gt`Complex form`, gt`Part of`, view),
       [LeftOutPartKind.VariantOf]: gt`Variant of`,
       [LeftOutPartKind.Variant]: gt`Variant`,
+      [LeftOutPartKind.CustomField]: gt`Custom field`,
     };
     return line(labels[kind], name);
   };
