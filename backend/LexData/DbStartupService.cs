@@ -106,7 +106,15 @@ public class DbStartupService : IHostedService
         }
         catch (PostgresException e) when (e is { SqlState: PostgresErrorCodes.InvalidCatalogName })
         {
-            await dbContext.GetService<IRelationalDatabaseCreator>().CreateAsync(cancellationToken);
+            try
+            {
+                await dbContext.GetService<IRelationalDatabaseCreator>().CreateAsync(cancellationToken);
+            }
+            //Postgres reports the second one when both create it at the same moment
+            catch (PostgresException created) when (created.SqlState is PostgresErrorCodes.DuplicateDatabase or PostgresErrorCodes.UniqueViolation)
+            {
+                //another pod was faster
+            }
             await dbContext.Database.OpenConnectionAsync(cancellationToken);
         }
 

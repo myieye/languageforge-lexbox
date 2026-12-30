@@ -130,6 +130,21 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SeveralPodsCanStartTogetherWithoutADatabase()
+    {
+        //which of them are too late, and how Postgres tells them, varies
+        for (var start = 0; start < 5; start++)
+        {
+            NpgsqlConnection.ClearAllPools();
+            await _dbContext.Database.EnsureDeletedAsync();
+
+            await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => StartPod(CreatePod()))).WaitAsync(Timeout);
+
+            await AssertMigrated();
+        }
+    }
+
+    [Fact]
     public async Task AWaitingPodDoesNotBlockABuildThatIsConcurrent()
     {
         await DbStartupService.OneAtATime(_dbContext, async () =>
