@@ -68,9 +68,9 @@ test.describe('Allomorphs', () => {
     ]);
     await expect(field(page).getByRole('list').locator('input, button, [role=textbox], [contenteditable]')).toHaveCount(0);
 
-    const [complexFormTypes, shown, literalMeaning] = await Promise.all(['complexFormTypes', 'allomorphs', 'literalMeaning']
+    const [components, shown, literalMeaning] = await Promise.all(['components', 'allomorphs', 'literalMeaning']
       .map(id => page.locator(`[data-field-id="${id}"]`).boundingBox()));
-    expect(shown!.y).toBeGreaterThanOrEqual(complexFormTypes!.y + complexFormTypes!.height);
+    expect(shown!.y).toBeGreaterThanOrEqual(components!.y + components!.height);
     expect(literalMeaning!.y).toBeGreaterThanOrEqual(shown!.y + shown!.height);
   });
 

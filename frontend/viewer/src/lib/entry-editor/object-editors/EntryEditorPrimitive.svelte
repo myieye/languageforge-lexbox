@@ -61,7 +61,7 @@
   const alternateForms = useAlternateForms(() => !modalMode && viewService.currentView.base === ViewBase.FieldWorks ? entry : undefined);
   const showAllomorphs = $derived(!!alternateForms.current.length || (!readonly && !!alternateForms.newType));
   const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
-    field.fieldId === 'complexFormTypes' ? [field, {fieldId: 'allomorphs', show: showAllomorphs}] : field));
+    field.fieldId === 'components' ? [field, {fieldId: 'allomorphs', show: showAllomorphs}] : field));
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
