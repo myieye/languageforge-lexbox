@@ -3191,7 +3191,6 @@ msgid "No one has joined yet."
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "Hakuna mazungumzo wazi"
 
@@ -4579,10 +4578,6 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
 msgstr "Sehemu mahsusi"
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation"
-msgstr "Anza mazungumzo"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation…"

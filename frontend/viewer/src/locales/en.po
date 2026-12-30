@@ -3186,7 +3186,6 @@ msgid "No one has joined yet."
 msgstr "No one has joined yet."
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "No open conversations"
 
@@ -4574,10 +4573,6 @@ msgstr "Source"
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
 msgstr "Specific field"
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation"
-msgstr "Start a conversation"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation…"

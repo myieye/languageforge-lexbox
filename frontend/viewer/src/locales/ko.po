@@ -3191,7 +3191,6 @@ msgid "No one has joined yet."
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "열린 대화 없음"
 
@@ -4579,10 +4578,6 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
 msgstr "특정 필드"
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation"
-msgstr "대화를 시작해 보세요"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation…"

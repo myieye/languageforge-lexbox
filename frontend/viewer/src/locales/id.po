@@ -3191,7 +3191,6 @@ msgid "No one has joined yet."
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "Tidak ada percakapan terbuka"
 
@@ -4579,10 +4578,6 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
 msgstr "Bidang tertentu"
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation"
-msgstr "Mulailah percakapan"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation…"

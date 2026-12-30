@@ -3191,7 +3191,6 @@ msgid "No one has joined yet."
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "Không có cuộc trò chuyện đang diễn ra"
 
@@ -4579,10 +4578,6 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
 msgstr "Trường cụ thể"
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation"
-msgstr "Bắt đầu một cuộc trò chuyện"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation…"
