@@ -637,6 +637,29 @@ public class ReviewMarkTests
         await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
     }
 
+    [Fact]
+    public async Task ARestoredWordThatGetsALatePart_ReachesTheList()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Mark(entry.Id);
+        await devices.Sync();
+        (await devices.First.ToReview()).Should().BeEmpty();
+        var restore = devices.First.GetService<EntryRestoreService>();
+        await devices.First.Api.DeleteEntry(entry.Id);
+        await devices.Second.Api.CreateSense(entry.Id, new Sense { Gloss = { ["en"] = "added offline" } });
+        await restore.RestoreEntry(entry.Id);
+        await devices.First.ToReview();
+        await devices.Sync();
+
+        (await restore.RestoreLateParts()).Should().Equal(entry.Id);
+
+        (await devices.First.Api.GetEntry(entry.Id))!.Senses.Should().HaveCount(entry.Senses.Count + 1);
+        (await devices.First.ToReview()).Should().Equal(entry.Id);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+    }
+
     /// <summary>The other way round, a change that is stored between the two would count as seen though the text doesn't have it</summary>
     [Fact]
     public async Task AWordThatChangesWhileItIsLoaded_NeverComesWithAChangeThatItsTextLacks()

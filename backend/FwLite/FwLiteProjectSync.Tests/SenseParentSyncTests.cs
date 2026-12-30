@@ -207,6 +207,83 @@ public class SenseParentSyncTests : IAsyncLifetime
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 
+    [Theory]
+    [InlineData(true, "pab", "p(a,b)")]
+    [InlineData(false, "pab", "p(a,b),t")]
+    [InlineData(true, "apb", "a,p(b)")]
+    [InlineData(false, "apb", "a,p(b),t")]
+    public async Task SubsensesRestoredWhereTheirParentWasMoved_ComeBackUnderIt(bool toNewEntry, string order, string expected)
+    {
+        var entryId = await CreateEntry("p(a,b),x");
+        var otherId = await CreateEntry("t");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var senses = (await CrdtApi.GetEntry(entryId))!.Senses.ToDictionary(s => s.Gloss["en"]);
+        await CrdtApi.DeleteSense(entryId, _ids["a"]);
+        await CrdtApi.DeleteSense(entryId, _ids["b"]);
+        await Sync(snapshot);
+
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        if (toNewEntry) otherId = (await CrdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "new entry" } } })).Id;
+        Guid? previous = null;
+        Guid? next = toNewEntry ? null : _ids["t"];
+        foreach (var name in order.Select(c => c.ToString()))
+        {
+            var between = new BetweenPosition(previous, next);
+            if (name != "p") await _fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(), new CreateSenseChange(senses[name], otherId));
+            await CrdtApi.MoveSense(otherId, _ids[name], between, MoveKind.Reparent);
+            previous = _ids[name];
+        }
+        await CrdtApi.CopySenseParents(new Dictionary<Guid, Guid> { [_ids["a"]] = _ids["p"], [_ids["b"]] = _ids["p"] });
+        await Sync(snapshot);
+
+        (await FwTree(otherId)).Should().Be(expected);
+        (await CrdtTree(otherId)).Should().Be(expected);
+        (await FwTree(entryId)).Should().Be("x");
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    /// <summary>
+    /// The new entry gets the restored senses first, in their order, and then the others move in. One whose parent was deleted while it stayed
+    /// is at the top level in FieldWorks since then.
+    /// </summary>
+    [Theory]
+    [InlineData("", "p(a(c,d),b)")]
+    [InlineData("p", "p(a(c,d),b)")]
+    [InlineData("pa", "p(a(c,d),b)")]
+    [InlineData("pb", "p(a(c,d),b)")]
+    [InlineData("a", "p(b),a(c,d)")]
+    [InlineData("pc", "p(a(d),c,b)")]
+    [InlineData("cb", "p(a(d)),c,b")]
+    public async Task ATreeOfThreeLevels_ComesIntoANewEntry(string moved, string expected)
+    {
+        var entryId = await CreateEntry("p(a(c,d),b),x");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var senses = (await CrdtApi.GetEntry(entryId))!.Senses.ToDictionary(s => s.Gloss["en"]);
+        var names = "pacdb".Select(c => c.ToString()).ToArray();
+        foreach (var name in names.Where(n => !moved.Contains(n))) await CrdtApi.DeleteSense(entryId, _ids[name]);
+        await Sync(snapshot);
+
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var newId = (await CrdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "new entry" } } })).Id;
+        Guid? previous = null;
+        foreach (var name in names)
+        {
+            var between = new BetweenPosition(previous, null);
+            if (!moved.Contains(name)) await _fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(), new CreateSenseChange(senses[name], newId));
+            await CrdtApi.MoveSense(newId, _ids[name], between, MoveKind.Reparent);
+            previous = _ids[name];
+        }
+        await CrdtApi.CopySenseParents(new Dictionary<Guid, Guid> { [_ids["a"]] = _ids["p"], [_ids["b"]] = _ids["p"], [_ids["c"]] = _ids["a"], [_ids["d"]] = _ids["a"] });
+        await Sync(snapshot);
+
+        (await FwTree(newId)).Should().Be(expected);
+        (await CrdtTree(newId)).Should().Be(expected);
+        (await FwTree(entryId)).Should().Be("x");
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
     [Fact]
     public async Task ParentDeletedAndItsSubsenseMovedInFwLite_GoesWhereItWasPut()
     {

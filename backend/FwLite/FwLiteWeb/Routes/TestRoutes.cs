@@ -56,6 +56,18 @@ public static class TestRoutes
                 await foreach (var thread in api.GetCommentThreads(type, subject, true)) texts.Add($"{type}: {string.Join(" / ", thread.Comments?.Select(c => c.Text) ?? [])}");
             return texts;
         });
+        // Lab only: a sync over HTTP with a stand-in for the server
+        group.MapPost("/lab-http", async (IServiceProvider services, FwLiteShared.Sync.SyncResultsProcessor processor, CurrentProjectService current, LcmCrdt.RemoteSync.CrdtHttpSyncService http, string url) =>
+        {
+            using var client = new HttpClient { BaseAddress = new Uri(url) };
+            var project = await current.GetProjectData();
+            await current.UpdateLastUser("User " + Environment.GetEnvironmentVariable("LAB_USER"), Environment.GetEnvironmentVariable("LAB_USER"));
+            var remote = await http.CreateProjectSyncable(project, client);
+            var r = await processor.SyncWith(remote);
+            await processor.ApplyCommentReadStatus(r);
+            await processor.SendNotifications(r);
+            return new { got = r.MissingFromLocal.Length, sent = r.MissingFromRemote.Length, r.IsSynced };
+        });
         return group;
     }
 }

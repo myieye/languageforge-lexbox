@@ -1,3 +1,5 @@
+using System.Text.Json;
+using LcmCrdt.Changes;
 using MiniLcm.SyncHelpers;
 
 namespace LcmCrdt.Tests;
@@ -142,6 +144,32 @@ public class OrderPickerTests : IAsyncLifetime
     public async Task PickOrder_KeepsTheFirstOneWhereItIs_WhenTheNextOneIsGone()
     {
         (await OrderPicker.PickOrder(await SeedAndQuery([2, 1, 3]), Between(next: Missing), ItemId(1))).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(0, 15)]
+    [InlineData(1, 40 / 3d)]
+    [InlineData(4, 70 / 6d)]
+    public async Task PickOrder_LeavesRoomForThoseThatCome(int more, double expected)
+    {
+        var order = await OrderPicker.PickOrder(await SeedAndQuery([10, 20]), Between(previous: 0, next: 1) with { MoreToCome = more });
+        order.Should().Be(expected);
+    }
+
+    /// <summary>A change with one is applied by every version, so it must not hold what others don't know</summary>
+    [Fact]
+    public void MoreToCome_IsNotStored()
+    {
+        JsonSerializer.Serialize(new BetweenPosition(ItemId(0), ItemId(1)) { MoreToCome = 5 }).Should().NotContain("MoreToCome");
+    }
+
+    /// <summary>The author has the change with what it was made from, everybody else only what is stored</summary>
+    [Fact]
+    public void ANewPicture_IsPlacedByTheAuthorAsByEverybodyElse()
+    {
+        var change = new CreateSensePictureChange(new Picture { Id = Guid.NewGuid() }, Guid.NewGuid(), Between(previous: 0, next: 1) with { MoreToCome = 5 });
+        change.Between!.MoreToCome.Should().Be(0);
+        OrderPicker.PickOrder(BuildList([10, 20]), change.Between).Should().Be(15);
     }
 
     [Theory]

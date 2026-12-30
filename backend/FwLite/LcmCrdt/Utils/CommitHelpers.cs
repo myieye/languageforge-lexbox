@@ -37,6 +37,9 @@ public static class CommitHelpers
 
     public static bool IsRestore(this CommitBase commit) => commit.Metadata[RestoredEntryProp] is not null;
 
+    public static Guid? RestoredEntryId(this CommitBase commit) =>
+        Guid.TryParse(commit.Metadata[RestoredEntryProp], out var id) ? id : null;
+
     public static void SetSyncDate(this CommitBase commit, DateTimeOffset? syncDate)
     {
         commit.Metadata[SyncDateProp] = syncDate?.ToString("u");

@@ -110,6 +110,19 @@ test('merges a duplicate, combines the same meaning, and undoes it', async ({pag
   await expect(openWord(page)).toHaveAttribute('title', 'kalumba₂');
 });
 
+test('words that cannot be merged come last, however many there are', async ({page}) => {
+  const affixes = Array.from({length: 12}, (_, i) => word(`0b6e4c5a-0000-4000-8000-0000000001${i + 10}`, 'kalumba', [], {morphType: 'Suffix'}));
+  await start(page, [...affixes, ...words(), word('0b6e4c5a-0000-4000-8000-000000000200', 'kalumbana', [])]);
+  await openEntry(page, GOES);
+  await openPicker(page);
+
+  await expect(candidates(page).first()).toContainText('beginner');
+  await expect(candidates(page).nth(1)).toContainText('kalumbana');
+  await expect(page.getByRole('region', {name: 'Can\'t be merged'}).getByTestId('merge-candidate').first()).toBeDisabled();
+  const disabled = await candidates(page).evaluateAll(all => all.map(one => (one as HTMLButtonElement).disabled || one.getAttribute('aria-disabled') === 'true'));
+  expect(disabled.lastIndexOf(false)).toBeLessThan(disabled.indexOf(true));
+});
+
 test('the message about a merge is replaced when the merge did not last', async ({page}) => {
   await start(page);
   await openMerge(page);

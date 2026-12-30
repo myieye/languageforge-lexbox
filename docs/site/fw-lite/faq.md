@@ -72,8 +72,9 @@ Some things may not come back:
   publication. FieldWorks Lite lists what it left out.
 - Information that only FieldWorks Classic knows, such as pronunciations, if the
   deletion has already reached it. If you notice a mistake, restore the word soon.
-- A meaning, example sentence or link that someone added to the word while offline, if it reaches you
-  only after you restored the word. Ask them to add it again.
+
+What someone else added to the word, or moved into it, may not be there right away if it hasn't reached
+you yet. It comes back when your device or theirs syncs.
 
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
 You can only choose **Restore** while the deleted word is still open, or in the message after you
@@ -88,8 +89,8 @@ that back, use a FieldWorks backup from before the deletion.
 
 Yes, if you can edit the project:
 
-1. Open the word, open its menu and choose **History**. Meanings and example sentences have a history of
-   their own: choose the clock button beside the meaning or example sentence.
+1. Open the word, open its menu and choose **History**. For a text of a meaning or example sentence, select
+   **See history of meanings and examples** there.
 2. Choose the change that took the text away. It is red and crossed out there.
 3. Choose **Undo this change**. FieldWorks Lite shows what will change. Nothing has changed yet.
 4. Choose **Undo this change** again.

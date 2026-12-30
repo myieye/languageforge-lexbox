@@ -377,8 +377,15 @@ public class RandomTreeSyncTests(ITestOutputHelper output)
             var first = versions[0].CommitId;
             var service = device.Get<VersionRestoreService>();
             if ((await service.GetVersionRestores(first, id)).Restore is not { } restore) return;
-            await service.RestoreVersion(first, id, undo: false, restore.CurrentSnapshotId);
-            Log.Add($"{who} restores the first version of {Name(id)}");
+            (await service.RestoreVersion(first, id, undo: false, restore.CurrentSnapshotId)).Should().BeTrue();
+            // The dialog shows which texts the version doesn't have, and the user agreed. Any other text still has to be there
+            var (shown, kept) = (CustomText(restore.Current), CustomText(restore.Restored));
+            string[] taken = [.. _texts.Union(_newTexts).Where(t => shown.Contains(t) && !kept.Contains(t))];
+            _texts.ExceptWith(taken);
+            _newTexts.ExceptWith(taken);
+            Log.Add($"{who} restores the first version of {Name(id)}{(taken.Length == 0 ? "" : ", without " + string.Join(' ', taken))}");
+
+            static string CustomText(IObjectWithId obj) => string.Join(' ', ((IHasCustomFields)obj).CustomFields!.Texts.Values.SelectMany(t => t.Values).Select(t => t.GetPlainText()));
         }
 
         private static BetweenPosition Below(Entry entry, Guid senseId, Guid moved)

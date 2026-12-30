@@ -3,6 +3,7 @@ using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SystemTextJsonPatch;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
@@ -22,7 +23,8 @@ public class CrdtEntryApi(
     ILogger<CrdtEntryApi> logger)
 {
     // Flush threshold (in accumulated IChange records) for BulkCreateEntries; internal so tests can force multi-batch behavior.
-    internal int BulkCreateBatchSize { get; set; } = 1000;
+    // Each batch goes through all snapshots once to look for homographs, so small ones make a large import slow.
+    internal int BulkCreateBatchSize { get; set; } = 10_000;
 
     // The entry that someone is editing, as they saw it. Not set for the sync with FieldWorks, which only calls SubmitUpdateEntry
     private readonly AsyncLocal<Entry?> _shown = new();
@@ -130,12 +132,15 @@ public class CrdtEntryApi(
         // Only an import calls this, so no entry was deleted before
         var customFields = await repo.GetKnownCustomFields();
         var createdEntryIds = await repo.Entries.Select(e => e.Id).ToAsyncEnumerable().ToHashSetAsync();
+        // Entries that are there already are from an import that stopped half-way
+        var toCreate = await entries.ToArrayAsync();
+        var homographs = HomographGroup.WithHomographs([.. toCreate, .. createdEntryIds.Count == 0 ? [] : await repo.Entries.ToArrayAsyncLinqToDB()]);
         int entryCount = 0;
-        await foreach (var entry in entries)
+        foreach (var entry in toCreate)
         {
             entryCount++;
             if (HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
-            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, customFields));
+            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, homographs, customFields));
             createdEntryIds.Add(entry.Id);
             if (changeList.Count > BulkCreateBatchSize)
             {
@@ -153,15 +158,27 @@ public class CrdtEntryApi(
         logger.LogInformation("Added {Count} entries", entryCount);
     }
 
+    /// <summary>
+    /// An import takes FieldWorks' numbers as they are. A 0 leaves it to the replay, which is right for an entry without homographs.
+    /// For any other it is wrong in FieldWorks: then the entry is created with a number, so that the replay does nothing, and gets its 0 afterwards.
+    /// </summary>
+    private static IEnumerable<IChange> CreateWithImportedNumber(Entry entry, IReadOnlySet<Guid> homographs) =>
+        entry.HomographNumber > 0 || !homographs.Contains(entry.Id)
+            ? [new CreateEntryChange(entry)]
+            : [new CreateEntryChange(entry) { HomographNumber = 1 }, .. SetHomographNumber(entry.Id, 0)];
+
+    private static IEnumerable<IChange> SetHomographNumber(Guid entryId, int number) =>
+        new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, number).ToChanges(entryId);
+
     private static bool HasVariants(Entry entry) => entry.VariantOf.Count > 0 || entry.Variants.Count > 0;
 
     private IEnumerable<IChange> CreateEntryChanges(Entry entry,
         Dictionary<Guid, SemanticDomain> semanticDomains,
         HashSet<Guid> createdEntryIds,
+        HashSet<Guid> homographs,
         KnownCustomFields customFields)
     {
-        // An import takes FieldWorks' numbers as they are, 0 too
-        yield return new CreateEntryChange(entry) { HomographNumber = entry.HomographNumber };
+        foreach (var change in CreateWithImportedNumber(entry, homographs)) yield return change;
         foreach (var change in CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields)) yield return change;
 
         var componentOrder = 1;
@@ -224,10 +241,10 @@ public class CrdtEntryApi(
         if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
         var customFields = await repo.GetKnownCustomFields([entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)]);
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
-            new CreateEntryChange(entry) { HomographNumber = null },
+            new CreateEntryChange(entry) { HomographNumber = 0 },
             ..CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields),
             // The sync has FieldWorks' number. 0 leaves it to the replay
-            ..entry.HomographNumber > 0 ? HomographNumber(entry) : [],
+            ..entry.HomographNumber > 0 ? SetHomographNumber(entry.Id, entry.HomographNumber) : [],
             ..await entry.Senses.ToAsyncEnumerable()
                 .SelectMany((s, i) =>
                 {
@@ -250,9 +267,6 @@ public class CrdtEntryApi(
             foreach (var id in await repo.GetEntriesChangedWith(entry.Id)) onRenumbered(id);
         }
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
-
-        static IEnumerable<IChange> HomographNumber(Entry entry) =>
-            new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, entry.HomographNumber).ToChanges(entry.Id);
 
         async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
         {

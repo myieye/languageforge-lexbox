@@ -2,6 +2,8 @@
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import UnwrittenWord from '$lib/components/dictionary/UnwrittenWord.svelte';
+  import {photoOf, recordingsOf, unwrittenKind} from '$lib/components/dictionary/unwritten-word';
+  import {isNotFoundAudioId} from '$lib/components/audio/load-recording';
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
   import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
   import {isVariant, mainHeadwords} from '$lib/entry-editor/variant-links';
@@ -21,6 +23,10 @@
   import type {TextMatchOptions} from '$lib/utils/text-match';
   import type {Attachment} from 'svelte/attachments';
   import {directionFor} from '$lib/writing-system/text-direction';
+  import {useFeatures} from '$lib/services/feature-service';
+  import RowPhoto from './row-media/RowPhoto.svelte';
+  import RowPlayButton from './row-media/RowPlayButton.svelte';
+  import {useRowPlayer} from './row-media/row-player.svelte';
 
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;
@@ -119,6 +125,32 @@
     return {...line, ws, label: line.field === 'customField' ? line.customFieldLabel : matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
   });
 
+  const defaultWs = $derived(sortWs
+    ?? writingSystemService.viewVernacularNoAudio(viewService.currentView)[0]?.wsId
+    ?? '');
+
+  const features = useFeatures();
+  const player = useRowPlayer();
+  /** For everybody who finds a word by its photo or sound, also after somebody else has written it down */
+  const media = $derived.by(() => {
+    if (!entry) return undefined;
+    const unwritten = !!unwrittenKind(entry, writingSystemService.vernacular)
+      && !writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, defaultWs);
+    if (previewDictionary && glossWs === undefined && !unwritten) return undefined; // shows a page of the dictionary
+    const recording = features.audio ? recordingsOf(entry, writingSystemService.vernacular).find(uri => !isNotFoundAudioId(uri)) : undefined;
+    // in gloss order a row stands for one sense
+    const photo = photoOf(glossWs === undefined ? entry : {...entry, senses: rowSense ? [rowSense] : []});
+    return photo || recording ? {photo, recording, unwritten} : undefined;
+  });
+
+  const word = $derived(
+    (entry && writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, defaultWs)?.value) || $t`Recorded word`,
+  );
+  function onclick(...args: Parameters<NonNullable<ListItemProps['onclick']>>) {
+    player.stop();
+    rest.onclick?.(...args);
+  }
+
   // Generate random widths for skeleton UI elements
   function randomWidth(min: number, max: number): string {
     const percentage = Math.floor(Math.random() * (max - min + 1) + min);
@@ -131,13 +163,26 @@
 
   // Calculate animation delay based on index (staggered effect)
   const animationDelay = `${(Math.random() * 5) * 0.15}s`;
-
-  const defaultWs = $derived(sortWs
-    ?? writingSystemService.viewVernacularNoAudio(viewService.currentView)[0]?.wsId
-    ?? '');
 </script>
 
-<ListItem bind:ref {...rest}>
+{#snippet mediaOfRow()}
+  {#if media}
+    <span class="-ms-2 flex shrink-0 items-center gap-1">
+      {#if media.photo}
+        <RowPhoto mediaUri={media.photo} placeholder={media.unwritten} opened={rest.selected} />
+      {/if}
+      {#if media.recording}<span class="w-9"></span>{/if}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet playButton()}
+  {#if media?.recording}
+    <RowPlayButton mediaUri={media.recording} {word} row={ref} />
+  {/if}
+{/snippet}
+
+<ListItem bind:ref {...rest} {onclick} actions={media && mediaOfRow} beside={media?.recording ? playButton : undefined}>
   {#if rest.skeleton || !entry}
     <div class="h-8 flex items-center">
       <div class="h-5 motion-safe:animate-shimmer rounded" style="width: {headwordWidth}"></div>
@@ -166,7 +211,7 @@
         {@const headword = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, sortWs)}
         <div class="flex justify-between items-end gap-2">
           <div class="min-w-0 text-base wrap-break-word">
-            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></bdi>{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
+            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></bdi>{:else}<UnwrittenWord {entry} beside={!!media} fallback={$t`Untitled`} />{/if}
           </div>
           {#if partOfSpeech}
             <Badge data-no-search-highlight>
@@ -186,7 +231,7 @@
             {#if fallbackWs}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
             {/if}
-            {#if best?.value}<span lang={best.ws.wsId} dir="auto" data-ws={best.ws.wsId}>{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
+            {#if best?.value}<span lang={best.ws.wsId} dir="auto" data-ws={best.ws.wsId}>{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<UnwrittenWord {entry} beside={!!media} fallback={$t`Untitled`} />{/if}
           </span>
           <span class="flex shrink-0 items-center gap-1">
             <VariantBadge {entry} />

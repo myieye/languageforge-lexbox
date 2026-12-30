@@ -16,7 +16,8 @@ public class CreateSensePictureChange: EditChange<Sense>, ISelfNamedType<CreateS
         Order = picture.Order;
         Caption = picture.Caption;
         MediaUri = picture.MediaUri;
-        Between = between;
+        // It isn't stored, so without this the author would pick another position than everybody who gets the change
+        Between = between is null ? null : between with { MoreToCome = 0 };
     }
 
     [JsonConstructor]

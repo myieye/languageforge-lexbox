@@ -882,7 +882,6 @@ msgstr ""
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add meaning"
@@ -937,7 +936,6 @@ msgstr ""
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add sense"
@@ -1009,6 +1007,11 @@ msgstr "Añade tu primera entrada para comenzar a construir tu diccionario."
 
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Add your first entry."
+msgstr ""
+
+#. Dashboard of a dictionary without any words. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Add your first word to start building your dictionary."
 msgstr ""
 
 #: src/project/browse/EntriesListEmptyState.svelte
@@ -1452,6 +1455,8 @@ msgstr ""
 
 #: src/home/new-dictionary/LanguagePicker.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/history/HistoryView.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/project/SyncDialog.svelte
 #: src/project/add-words/WordListPrompt.svelte
 msgid "Back"
@@ -1542,7 +1547,6 @@ msgid "Can access the internet (and could send dictionary data there)"
 msgstr ""
 
 #. Button behind a field in the form for a custom view. Pressing it changes it to "Read-only".
-#: src/lib/views/custom/CustomViewForm.svelte
 #: src/lib/views/custom/ReadOnlyToggle.svelte
 msgid "Can be edited"
 msgstr ""
@@ -1567,7 +1571,9 @@ msgstr ""
 msgid "Can use the internet"
 msgstr ""
 
+#. Merge with another word: heading above similar words that can't be merged with this one, each with its reason
 #. Merge page (two dictionary words become one). Beside the disabled button; the reason is at the top of the page
+#: src/lib/merge/MergePicker.svelte
 #: src/lib/merge/MergeView.svelte
 msgid "Can't be merged"
 msgstr ""
@@ -1725,7 +1731,6 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
-#: src/lib/activity/ChangeSummary.svelte
 msgid "Changed {0}"
 msgstr ""
 
@@ -1833,7 +1838,6 @@ msgstr ""
 #. Field label: form for citing in dictionary
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Citation form"
 msgstr "Formulario de cita"
 
@@ -3168,10 +3172,6 @@ msgid "Entries that nobody has reviewed, or that changed since."
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
-msgstr ""
-
-#: src/project/dashboard/DashboardView.svelte
 msgid "Entries with examples"
 msgstr "Entradas con ejemplos"
 
@@ -3311,8 +3311,10 @@ msgstr "Ejemplo"
 msgid "Example"
 msgstr "Ejemplo"
 
+#. Names an example sentence by its number in the meaning, followed by its text. {0} is a number
 #. Names a numbered example sentence of a sense, inserted into button tooltips like "Delete {0}". {0} is the number
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/history/history-parts.ts
 msgid "Example {0}"
 msgstr ""
 
@@ -3333,10 +3335,6 @@ msgstr "Ejemplo de frase"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Ejemplos de frases"
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Example sentences stay as they are."
-msgstr ""
 
 #: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
@@ -3548,7 +3546,7 @@ msgid "File name:"
 msgstr "Nombre del fichero:"
 
 #. Error message when file is missing
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "File not found"
 msgstr "Archivo no encontrado"
@@ -3673,6 +3671,11 @@ msgstr ""
 #: src/project/add-words/TopicBar.svelte
 #: src/project/add-words/TopicBar.svelte
 msgid "Find a topic"
+msgstr ""
+
+#. Headline in the list of what is new. For words that were photographed or recorded, also for people who cannot read
+#: src/lib/whats-new/entries.ts
+msgid "Find a word by its photo or its sound, right in the word list"
 msgstr ""
 
 #: src/lib/whats-new/entries.ts
@@ -4042,6 +4045,16 @@ msgstr "Historia"
 msgid "History of {0}"
 msgstr ""
 
+#. Title of the list that the link "See history of meanings and examples" opens. Lite view
+#: src/lib/history/PartHistories.svelte
+msgid "History of meanings and examples"
+msgstr ""
+
+#. Title of the list that the link "See history of senses and examples" opens. Classic view
+#: src/lib/history/PartHistories.svelte
+msgid "History of senses and examples"
+msgstr ""
+
 #. Instructions show above audio record button.
 #. The '#' character will be replace with a line break.
 #: src/lib/components/audio/audio-provider.svelte
@@ -4408,7 +4421,6 @@ msgstr ""
 #. Field label: the main headword/base form
 #: src/lib/views/entity-config.ts
 #: src/project/browse/StartViewCard.svelte
-#: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Forma del lexema"
 
@@ -4767,6 +4779,7 @@ msgstr "Significado"
 #. Subtitle of the Add Example and Add complex form dialogs when the meaning has no gloss or definition. {0} is its number.
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/sense-ref.ts
+#: src/lib/history/history-parts.ts
 msgid "Meaning {0}"
 msgstr ""
 
@@ -4802,10 +4815,6 @@ msgstr ""
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/merge/MergeResult.svelte
 msgid "Meanings"
-msgstr ""
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Meanings, example sentences and links to other words stay as they are."
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -5244,6 +5253,11 @@ msgstr ""
 msgid "Next picture"
 msgstr "Siguiente imagen"
 
+#. Form for a custom view, above the list of fields. Each field has a list beside it with "Can be edited" and "Read-only"
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Next to each field, choose if people can edit it in this view. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
+msgstr ""
+
 #. Button with an arrow. {0} = name of a semantic domain, like "Water"
 #: src/project/add-words/TopicBar.svelte
 msgid "Next topic: {0}"
@@ -5541,7 +5555,7 @@ msgstr ""
 msgid "Not logged in"
 msgstr "No conectado"
 
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Not logged in, unable to download"
 msgstr ""
 
@@ -5723,7 +5737,7 @@ msgid "Offline"
 msgstr "Fuera de línea"
 
 #. Error when offline and trying to download audio
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Offline, unable to download"
 msgstr "Desconectado, no se puede descargar"
 
@@ -5762,8 +5776,9 @@ msgstr ""
 msgid "On large projects this may take a while. Do not close the app until it finishes."
 msgstr ""
 
+#. Dialog for adding an allomorph, in a FieldWorks project. "It" is the allomorph. The parser is the part of FieldWorks Classic that splits the words of texts into morphemes. "Where it is used": between which sounds
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
-msgid "Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set where it is used. Until then, the parser may use it anywhere."
+msgid "Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set where it is used. Until then, the FieldWorks parser may use it anywhere in a word."
 msgstr ""
 
 #. Explanation of sync behavior
@@ -6051,6 +6066,7 @@ msgstr ""
 #. Tooltip and screen-reader name for the button that pauses a field's audio recording.
 #. {0} is the field label and writing system, e.g. "Word: seh"
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/project/browse/row-media/RowPlayButton.svelte
 msgid "Pause audio ({0})"
 msgstr ""
 
@@ -6159,6 +6175,7 @@ msgstr ""
 #. Tooltip and screen-reader name for the button that plays a field's audio recording.
 #. {0} is the field label and writing system, e.g. "Word: seh"
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/project/browse/row-media/RowPlayButton.svelte
 msgid "Play audio ({0})"
 msgstr ""
 
@@ -6518,6 +6535,7 @@ msgstr "Grabar Palabra o Mostrar como"
 #. Stands in the word list for a word that has a recording and no text yet
 #: src/lib/components/dictionary/UnwrittenWord.svelte
 #: src/project/add-words/AddWordsView.svelte
+#: src/project/browse/EntryRow.svelte
 msgid "Recorded word"
 msgstr ""
 
@@ -7214,6 +7232,16 @@ msgstr ""
 msgid "See and change the text fields that your team added in FieldWorks Classic"
 msgstr ""
 
+#. Link in the history of a word. It leads to a list of the word's meanings and example sentences, which each have a history of their own. Lite view
+#: src/lib/history/HistoryView.svelte
+msgid "See history of meanings and examples"
+msgstr ""
+
+#. Link in the history of an entry. It leads to a list of its senses and example sentences, which each have a history of their own. Classic view
+#: src/lib/history/HistoryView.svelte
+msgid "See history of senses and examples"
+msgstr ""
+
 #: src/lib/whats-new/entries.ts
 msgid "See how complete your dictionary is, and what is still missing"
 msgstr ""
@@ -7225,10 +7253,6 @@ msgstr ""
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "See your account, other projects or the rest of the app"
-msgstr ""
-
-#: src/lib/views/custom/CustomViewForm.svelte
-msgid "Select \"{0}\" next to a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
 msgstr ""
 
 #. Empty state instruction text
@@ -7416,6 +7440,7 @@ msgstr "Acepción"
 #. Subtitle of the Add Example and Add complex form dialogs when the sense has no gloss or definition. {0} is its number.
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/sense-ref.ts
+#: src/lib/history/history-parts.ts
 msgid "Sense {0}"
 msgstr ""
 
@@ -7452,10 +7477,6 @@ msgstr ""
 msgid "Senses"
 msgstr ""
 
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Senses, example sentences and links to other entries stay as they are."
-msgstr ""
-
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
 #. Paired with "Translation" field for translated version
@@ -7485,10 +7506,12 @@ msgstr ""
 
 #. Activity-log line. {0} = field label; used when the new value is an audio recording (an audio marker chip follows instead of a text value). Compare "Set {0} to", which shows a text value chip.
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/activity/ChangeSummary.svelte
 msgid "Set {0}"
 msgstr ""
 
 #. Activity-log line. {0} = field label (e.g. "Definition"); a chip with the new value follows. Used when there is no writing-system qualifier.
+#: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set {0} to"
@@ -7496,6 +7519,7 @@ msgstr ""
 
 #. First # is a field label plus writing-system abbreviation, second # is the new value
 #. First # is a field label plus writing-system abbreviation, second # is the new value
+#: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set # to #"
@@ -8083,6 +8107,11 @@ msgstr ""
 msgid "The entry you select becomes a variant of {0}."
 msgstr ""
 
+#. Dialog "Restore this version?" of an entry: what restoring does. "Then" is the date shown above. Classic view
+#: src/lib/restore/RestoreVersion.svelte
+msgid "The entry's own fields go back to how they were then. Its senses, example sentences and links to other entries stay as they are now."
+msgstr ""
+
 #: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
 msgid "The field \"{0}\" was deleted in FieldWorks. What you typed in it can't be saved."
 msgstr ""
@@ -8124,6 +8153,11 @@ msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The meaning may not have been added. Try again when the connection is back."
+msgstr ""
+
+#. Dialog "Restore this version?" of a meaning: what restoring does. "Then" is the date shown above. Lite view
+#: src/lib/restore/RestoreVersion.svelte
+msgid "The meaning's own fields go back to how they were then. Its example sentences stay as they are now."
 msgstr ""
 
 #. Message after "Undo merge" in the history: both words are back
@@ -8208,6 +8242,11 @@ msgstr ""
 msgid "The sense may not have been added. Try again when the connection is back."
 msgstr ""
 
+#. Dialog "Restore this version?" of a sense: what restoring does. "Then" is the date shown above. Classic view
+#: src/lib/restore/RestoreVersion.svelte
+msgid "The sense's own fields go back to how they were then. Its example sentences stay as they are now."
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "The sync session ended."
 msgstr ""
@@ -8258,6 +8297,11 @@ msgstr ""
 #. Under the title "Add variant". {0} = headword of the current word
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "The word you select becomes a variant of {0}."
+msgstr ""
+
+#. Dialog "Restore this version?" of a word: what restoring does. "Then" is the date shown above. Lite view
+#: src/lib/restore/RestoreVersion.svelte
+msgid "The word's own fields go back to how they were then. Its meanings, example sentences and links to other words stay as they are now."
 msgstr ""
 
 #: src/lib/restore/RestoreVersion.svelte
@@ -8686,6 +8730,13 @@ msgstr ""
 msgid "Total entries"
 msgstr "Total de entradas"
 
+#. Dashboard, below the number of words in the dictionary. Lite view; the Classic view says 'Total entries'
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+msgid "Total words"
+msgstr ""
+
 #. Task instruction. The sentence to translate is highlighted in the entry shown above it.
 #: src/project/tasks/tasks-service.ts
 msgid "Translate the Example sentence"
@@ -8956,7 +9007,7 @@ msgid "Unknown error"
 msgstr "Error desconocido"
 
 #. Generic error message with error code
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Unknown error {0}"
 msgstr "Error desconocido {0}"
 
@@ -9497,6 +9548,26 @@ msgstr ""
 #. Explains the filter "To review", in views with simple terms (Word). "Since" means since they were reviewed
 #: src/project/browse/SearchFilter.svelte
 msgid "Words that nobody has reviewed, or that changed since."
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have a part of speech. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with a part of speech"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one example sentence. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with examples"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one meaning. Lite view; the Classic view says 'Entries with senses'
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with meanings"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one semantic domain. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with semantic domains"
 msgstr ""
 
 #: src/project/add-words/AddWordsView.svelte

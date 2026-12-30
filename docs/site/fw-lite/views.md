@@ -84,12 +84,14 @@ For example, the people who record words can see the gloss but not change it by 
 
 1. Select <AppIcon name="layers" label="view options" />, then **Manage views**.
 2. Select <AppIcon name="pencil" label="Edit" /> next to the custom view.
-3. Next to the field, select **Can be edited**. It now says **Read-only**. Select it
-   again to undo that.
+3. Next to the field, open the list that says **Can be edited**, and select **Read-only**.
 4. Choose **Save View**.
 
 This guides people, but it doesn't protect the field. Anyone can choose another view and change
 it there. They can also still delete whole words, or restore an older version.
+
+A word that has only a recording or a photo can still be written down, also when **Word** is
+read-only. Once you leave the word, its text is read-only too.
 
 People need an up-to-date FieldWorks Lite. In older versions the field can still be changed.
 

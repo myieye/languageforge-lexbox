@@ -3,6 +3,7 @@ using System.Text.Json.JsonDiffPatch;
 using System.Text.Json.JsonDiffPatch.Diffs;
 using System.Text.Json.JsonDiffPatch.Diffs.Formatters;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using MiniLcm.Models;
 
 namespace MiniLcm.SyncHelpers;
@@ -171,6 +172,7 @@ public static class DiffCollection
     {
         T? previous = default;
         T? next = default;
+        var moreToCome = 0;
         for (var j = i - 1; j >= 0; j--)
         {
             if (stable.Contains(getId(current[j])))
@@ -184,10 +186,11 @@ public static class DiffCollection
             if (stable.Contains(getId(current[j])))
             {
                 next = current[j];
+                moreToCome = j - i - 1;
                 break;
             }
         }
-        return new BetweenPosition<T>(previous, next);
+        return new BetweenPosition<T>(previous, next) { MoreToCome = moreToCome };
     }
 
     private static ImmutableSortedDictionary<int, PositionDiff>? DiffPositions<T, TId>(
@@ -260,11 +263,19 @@ public record PositionDiff(int Index, PositionDiffKind Kind)
 
 public record BetweenPosition<T>(T? Previous, T? Next)
 {
+    /// <summary>
+    /// How many more items the caller puts between this one and <see cref="Next"/> right after it. The CRDT leaves room for them:
+    /// if each took half of what is left, about 50 would use up the precision of a double and the rest would share a position.
+    /// Not stored: a change with a <see cref="BetweenPosition"/> has to pick the same position in every version.
+    /// </summary>
+    [JsonIgnore]
+    public int MoreToCome { get; init; }
+
     public async Task<BetweenPosition> MapAsync(Func<T, Task<Guid?>> map)
     {
         return new BetweenPosition(
             Previous is null ? null : await map(Previous),
-            Next is null ? null : await map(Next));
+            Next is null ? null : await map(Next)) { MoreToCome = MoreToCome };
     }
 }
 public record BetweenPosition(Guid? Previous, Guid? Next) : BetweenPosition<Guid?>(Previous, Next);

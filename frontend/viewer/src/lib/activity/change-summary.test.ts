@@ -186,9 +186,15 @@ describe('describeChange', () => {
   it('describes a text in a custom field, named by the resolved target', () => {
     const text = {Spans: [{Text: 'x', Ws: 'en'}]};
     for (const type of ['SetCustomFieldText:Entry', 'SetCustomFieldText:Sense', 'SetCustomFieldText:ExampleSentence']) {
-      expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: text}))).toEqual([{kind: 'customFieldText', action: 'set', ws: 'en'}]);
+      expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: text}))).toEqual([{kind: 'customFieldText', action: 'set', ws: 'en', value: 'x'}]);
       expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: null}))).toEqual([{kind: 'customFieldText', action: 'clear', ws: 'en'}]);
     }
+  });
+
+  it('never shows the address of a recording in a custom field', () => {
+    const change = (Text: unknown) => changeEntity({'$type': 'SetCustomFieldText:Entry', FieldId: 'f', Ws: 'en-Zxxx-x-audio', Text});
+    expect(describeChange(change({Spans: [{Text: 'sil-media://x/y', Ws: 'en'}]}))).toEqual([{kind: 'customFieldText', action: 'set', audio: true}]);
+    expect(describeChange(change(null))).toEqual([{kind: 'customFieldText', action: 'clear', audio: true}]);
   });
 
   it('describes removing a publication without a label (id only)', () => {

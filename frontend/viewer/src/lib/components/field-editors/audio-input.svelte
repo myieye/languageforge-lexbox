@@ -36,10 +36,6 @@
     }),
   );
 
-  function isNotFoundAudioId(audioId: string) {
-    return audioId === 'sil-media://not-found/00000000-0000-0000-0000-000000000000';
-  }
-
   const missingDuration = $derived(zeroDuration.replaceAll('0', '‒')); // <=  this "figure dash" is supposed to be the dash closest to the width of a number
   export const LOADER_ERROR_HANDLED = Symbol();
 
@@ -65,8 +61,8 @@
   import {Slider} from '$lib/components/ui/slider';
   import {formatDuration, normalizeDuration} from '$lib/components/ui/format';
   import {t} from 'svelte-i18n-lingui';
-  import {ReadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/ReadFileResult';
   import {guessMimeType} from '$lib/media-manager/media-file-utils';
+  import {isNotFoundAudioId, notifyNoRecording} from '$lib/components/audio/load-recording';
   import {createMediaUrl} from '$lib/components/audio/media-url';
   import {saveFile} from '$lib/utils/save-file';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
@@ -111,21 +107,7 @@
     if (!api) throw new Error('No api, unable to load audio');
     const file = await api.getFileStream(audioId, true);
     if (!file.stream) {
-      switch (file.result) {
-        case ReadFileResult.NotFound:
-          AppNotification.display($t`File not found`, {type: 'warning', timeout: 'long'});
-          break;
-        case ReadFileResult.Offline:
-          AppNotification.display($t`Offline, unable to download`, {type: 'warning', timeout: 'long'});
-          break;
-        case ReadFileResult.NotLoggedIn:
-          AppNotification.display($t`Not logged in, unable to download`, {type: 'warning', timeout: 'long'});
-          break;
-        default:
-          AppNotification.error($t`Unknown error ${file.errorMessage ?? file.result}`);
-          break;
-      }
-
+      notifyNoRecording(file);
       return LOADER_ERROR_HANDLED;
     }
     return {stream: await file.stream.stream(), filename: file.fileName ?? ''};

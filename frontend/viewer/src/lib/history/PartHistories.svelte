@@ -1,0 +1,40 @@
+<script lang="ts">
+  import * as Dialog from '$lib/components/ui/dialog';
+  import {Button} from '$lib/components/ui/button';
+  import ListItem from '$lib/components/ListItem.svelte';
+  import {pt} from '$lib/views/view-text';
+  import {useViewService} from '$lib/views/view-service.svelte';
+  import {t} from 'svelte-i18n-lingui';
+  import type {HistoryPart} from './history-parts';
+
+  /** The meanings and examples of a word, each with a history of its own */
+  const {parts, onselect, onback}: {
+    parts: HistoryPart[];
+    onselect: (part: HistoryPart) => void;
+    onback: () => void;
+  } = $props();
+
+  const viewService = useViewService();
+
+  let title = $state<HTMLElement | null>(null);
+  $effect(() => title?.focus());
+</script>
+
+<Dialog.DialogHeader>
+  <Dialog.DialogTitle bind:ref={title} tabindex={-1} class="outline-hidden pe-6">
+    {pt($t`History of senses and examples`, $t`History of meanings and examples`, viewService.currentView)}
+  </Dialog.DialogTitle>
+</Dialog.DialogHeader>
+<div class="grow overflow-auto space-y-2 p-0.5">
+  {#each parts as part (part.id)}
+    <ListItem class={part.isExample ? 'ms-6 w-[calc(100%-1.5rem)] max-w-none' : undefined} onclick={() => onselect(part)}>
+      <span class="wrap-break-word">
+        <span class="text-muted-foreground">{part.label}</span>
+        <bdi class="ms-1 font-medium">{part.text}</bdi>
+      </span>
+    </ListItem>
+  {/each}
+</div>
+<Dialog.DialogFooter class="max-sm:items-stretch">
+  <Button variant="secondary" icon="i-mdi-arrow-left" onclick={onback}>{$t`Back`}</Button>
+</Dialog.DialogFooter>
