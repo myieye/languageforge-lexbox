@@ -11,7 +11,10 @@ namespace FwLiteProjectSync;
 /// </summary>
 internal static class LateMoves
 {
-    /// <summary>Creates what was lost that way again in the CRDT, as it was at the last sync, so that the sync has nothing special to do.</summary>
+    /// <summary>
+    /// Creates what was lost that way again in the CRDT, as it was at the last sync, so that the sync has nothing special to do.
+    /// If its old place is gone too, it is taken out of the snapshot instead, and the sync creates it where FieldWorks has it.
+    /// </summary>
     public static async Task<int> Restore(Entry[] snapshot, Entry[] fwData, CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi)
     {
         var inFwData = Parts(fwData).ToHashSet();
@@ -20,20 +23,30 @@ internal static class LateMoves
 
         var changes = 0;
         foreach (var entry in snapshot)
-        foreach (var (index, sense) in entry.Senses.Index())
+        foreach (var sense in entry.Senses.ToArray())
         {
             if (lost.Contains(sense.Id))
             {
+                if (await crdt.GetEntry(entry.Id) is not { } current)
+                {
+                    entry.Senses.Remove(sense);
+                    continue;
+                }
                 var copy = sense.Copy();
                 // the others were deleted or moved elsewhere
                 copy.ExampleSentences.RemoveAll(example => !lost.Contains(example.Id));
-                await crdtApi.SubmitCreateSense(entry.Id, copy, Between(entry.Senses, index));
+                await crdtApi.SubmitCreateSense(entry.Id, copy, Between(sense, entry.Senses, current.Senses));
                 changes++;
                 continue;
             }
-            foreach (var (exampleIndex, example) in sense.ExampleSentences.Index().Where(e => lost.Contains(e.Item.Id)))
+            foreach (var example in sense.ExampleSentences.Where(e => lost.Contains(e.Id)).ToArray())
             {
-                await crdtApi.SubmitCreateExampleSentence(entry.Id, sense.Id, example.Copy(), Between(sense.ExampleSentences, exampleIndex));
+                if (await crdt.GetSense(sense.Id) is not { } current)
+                {
+                    sense.ExampleSentences.Remove(example);
+                    continue;
+                }
+                await crdtApi.SubmitCreateExampleSentence(entry.Id, sense.Id, example.Copy(), Between(example, sense.ExampleSentences, current.ExampleSentences));
                 changes++;
             }
         }
@@ -49,8 +62,13 @@ internal static class LateMoves
         return changes;
     }
 
-    private static BetweenPosition Between<T>(IList<T> items, int index) where T : IObjectWithId =>
-        new(items.ElementAtOrDefault(index - 1)?.Id, items.ElementAtOrDefault(index + 1)?.Id);
+    /// <summary>Next to the nearest ones that are still there</summary>
+    private static BetweenPosition Between<T>(T item, IList<T> before, IList<T> current) where T : class, IObjectWithId
+    {
+        var index = before.IndexOf(item);
+        bool IsThere(T other) => current.Any(c => c.Id == other.Id);
+        return new(before.Take(index).LastOrDefault(IsThere)?.Id, before.Skip(index + 1).FirstOrDefault(IsThere)?.Id);
+    }
 
     private static IEnumerable<Guid> Parts(IEnumerable<Entry> entries) =>
         entries.SelectMany(entry => entry.Senses).SelectMany(sense => sense.ExampleSentences.Select(example => example.Id).Prepend(sense.Id));
