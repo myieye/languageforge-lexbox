@@ -678,6 +678,17 @@ describe('the word on the card was changed by somebody else, and then it gets so
     expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['nyumbani', 'nyumba']);
   });
 
+  it('a correction does not replace the one that somebody else made after an answer got lost', async () => {
+    const words = open();
+    failNext.createEntry = 'after';
+    const word = words.addText(undefined, 'nyumb');
+    await settled(words);
+    only().lexemeForm.seh = 'nyumbani';
+    words.setWord(word, 'nyumba');
+    await settled(words);
+    expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['nyumbani', 'nyumba']);
+  });
+
   it('a correction replaces the own text, of which the answer got lost', async () => {
     const words = open();
     failNext.createEntry = 'after';
