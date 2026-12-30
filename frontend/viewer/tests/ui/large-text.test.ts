@@ -78,6 +78,20 @@ test('nothing is cut off with the largest text in long semantic domains and in t
   expect(await cutOffTexts(page)).toEqual([]);
 });
 
+test('"Show selected" fits beside an open word on a tablet with the largest text', async ({page}) => {
+  await page.setViewportSize({width: 768, height: 1024});
+  await enlargeText(page);
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await project.entriesList.entryRows.nth(1).tap();
+  await expect(page.locator('[data-field-id="lexemeForm"]').first()).toBeVisible();
+  await project.entriesList.vlist.evaluate(list => list.scrollTop = 4000);
+
+  const button = page.getByRole('button', {name: 'Show selected'});
+  await expect(button).toBeInViewport({ratio: 1});
+  expect(await cutOffTexts(page)).toEqual([]);
+});
+
 for (const view of ['dashboard', 'tasks', 'activity', 'add-words', 'duplicates']) {
   test(`nothing is cut off with the largest text: ${view}`, async ({page}) => {
     await enlargeText(page);

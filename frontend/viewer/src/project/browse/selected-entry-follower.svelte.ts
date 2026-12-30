@@ -74,6 +74,15 @@ export class SelectedEntryFollower {
   constructor(deps: FollowerDeps) {
     this.#deps = deps;
 
+    // A list that goes away takes its scroll with it: onscrollend won't come, and its handle can't be read anymore.
+    watch(() => deps.list(), list => {
+      if (!list) return;
+      return () => {
+        clearTimeout(this.#ownScrollCheck);
+        this.#ownScrollPending = false;
+      };
+    });
+
     watch(() => deps.selectedEntryId(), (id, previousId) => {
       // a re-notification of the same id (e.g. a dialog's history pop) isn't a new selection
       if (id === previousId) return;
