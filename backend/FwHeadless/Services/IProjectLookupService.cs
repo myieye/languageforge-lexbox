@@ -7,4 +7,6 @@ public interface IProjectLookupService
     Task<Guid?> GetProjectId(string projectCode);
     Task<bool> ProjectExists(Guid projectId);
     Task<bool> IsCrdtProject(Guid projectId);
+    /// <summary>From before our copy of the repository is deleted until the repository on Lexbox was replaced</summary>
+    Task<bool> IsBeingReset(Guid projectId);
 }

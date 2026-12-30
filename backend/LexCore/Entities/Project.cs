@@ -95,7 +95,10 @@ public enum ProjectMigrationStatus
 public enum ResetStatus
 {
     None = 0,
-    InProgress = 1
+    // The old repo is gone. The admin can upload another one, or leave the project empty.
+    InProgress = 1,
+    // The old repo is still there, or may be. If this was interrupted, the reset has to be repeated.
+    Starting = 2
 }
 
 public enum FwDataInitStatus
