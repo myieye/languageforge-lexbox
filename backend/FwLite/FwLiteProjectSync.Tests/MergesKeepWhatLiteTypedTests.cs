@@ -80,6 +80,9 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
             cases.Add(field, "", "typed", "", "mine", null, "mine; typed");
             cases.Add(field, "", "same", "", "same", null, "same");
             cases.Add(field, "", "typed", "own", "mine", null, "mine; typed");
+            // The merge joined A's to B's, and Lite changed B's
+            cases.Add(field, "old", "old", "own", "mine", null, "mine + old");
+            cases.Add(field, "old", "typed", "own", "mine", null, "mine + typed");
             // FieldWorks changed it too
             cases.Add(field, "", "typed", "", "", "new", "new; typed");
             cases.Add(field, "", "typed", "own", "own", "new", "new; typed");
@@ -213,6 +216,35 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
     }
 
     [Fact]
+    public async Task BothSidesMergeTheSame()
+    {
+        await SetText(Crdt, "A", Field.Note, "typed");
+        await MergeInLite("A", "B", result => result.Note["en"] = new("typed", "en"), ("a1", "b1"));
+        await SetText(FwData, "B", Field.Note, "new");
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncTwice()).Should().Be(Merged);
+        (await GetText(FwData, "B", Field.Note)).Should().Be("new; typed");
+    }
+
+    /// <summary>A stays, with what was typed there. B gets A's old text from FieldWorks, and that doesn't replace what was typed in B</summary>
+    [Fact]
+    public async Task LiteMergedAnotherWordIntoTheMergedOne()
+    {
+        await SetText(FwData, "A", Field.Note, "old");
+        await SetText(FwData, "B", Field.Note, "own");
+        await Sync();
+        await SetText(Crdt, "A", Field.Note, "typed");
+        await SetText(Crdt, "B", Field.Note, "mine");
+        await MergeInLite("C", "A");
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncTwice()).Should().Be("A(a1 c1) B(b1:eb:ea a2)");
+        (await GetText(FwData, "A", Field.Note)).Should().Be("typed");
+        (await GetText(FwData, "B", Field.Note)).Should().Be("mine old");
+    }
+
+    [Fact]
     public async Task TwoWordsMergedIntoOne()
     {
         await SetText(Crdt, "A", Field.Note, "from A");
@@ -282,6 +314,8 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
 
         (await SyncTwice()).Should().Be(expected);
         if (note is not null) (await GetText(FwData, "B", Field.Note)).Should().Be(note);
+        await Fixture.Services.GetRequiredService<DataModel>().RegenerateSnapshots();
+        (await ShouldBeInSync()).Should().Be(expected);
 
         IChange NoteOf(string name)
         {
