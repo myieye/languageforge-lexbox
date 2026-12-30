@@ -579,6 +579,38 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_FormattingDoesNotReplaceANewerText()
+    {
+        var original = (await Api.GetEntry(Entry1Id))!;
+        var withText = original.Copy();
+        withText.Senses[0].Definition["en"] = new RichString("text", "en");
+        var before = await Api.UpdateEntry(original, withText);
+        var elsewhere = before.Copy();
+        elsewhere.Senses[0].Definition["en"] = new RichString("theirs", "en");
+        await Api.UpdateEntry(before, elsewhere);
+
+        var own = before.Copy();
+        own.Senses[0].Definition["en"] = new RichString([new RichSpan { Text = "text", Ws = "en", Bold = RichTextToggle.On }]);
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        (await Api.GetEntry(Entry1Id))!.Senses[0].Definition["en"].GetPlainText().Should().Be("theirs");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_KeepsAMeaningThatGotAnExample()
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var elsewhere = before.Copy();
+        var sense = elsewhere.Senses[0];
+        sense.ExampleSentences.Add(new() { Id = Guid.NewGuid(), SenseId = sense.Id, Sentence = { { "en", new RichString("theirs", "en") } } });
+        await Api.UpdateEntry(before, elsewhere);
+
+        var own = before.Copy();
+        own.Senses.RemoveAt(0);
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        (await Api.GetEntry(Entry1Id))!.Senses[0].ExampleSentences.Should().HaveCount(before.Senses[0].ExampleSentences.Count + 1);
+    }
+
+    [Fact]
     public async Task DeleteEntry_OnlyIfStill_KeepsAnEntryThatGotMore()
     {
         var seen = (await Api.GetEntry(Entry1Id))!;
