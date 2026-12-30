@@ -16,7 +16,7 @@ Every app shows the same, new devices, a full replay and old apps updated later 
 
 - `results/off.txt`: all 41 cases, at a116a22f0. `off-newest.txt`: the synced ones again, after the last change.
 - `results/released.txt`: the synced cases with the FwHeadless of the December 1 release.
-- `results/random.txt` (1 to 12) and `random-newest.txt`: random histories with updates in between and the setting switched before each sync with FieldWorks. All equal. In 1 the second sync still deleted a link, two links that closed a loop, as before.
+- `results/random.txt` (1 to 12) and `random-newest.txt` (13 to 22, after the last change): random histories with updates in between and the setting switched before each sync with FieldWorks. All equal. In 1 and 13 the second sync still had 1 and 2 changes and the third was quiet, exactly as in `lab/merges-for-older-apps`. There that was two links that closed a loop; 13 wasn't looked into again.
 - `olderapps.py` has two cases more than in `lab/merges-for-older-apps`, and also shows typed definitions (d) and examples (e).
 
 **All merge tests with the setting off** (`RepeatFieldWorksMergesInCrdt` off in `MergeSyncTestsBase`): what fails there is comments, types of a repeated variant link, a word that FW Lite deleted, two merges in opposite directions with a text there twice, and undo. All of that comes with #389 being off. It found one real gap in the first version, texts when both sides merge, which is fixed.
