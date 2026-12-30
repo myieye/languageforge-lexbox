@@ -3,6 +3,11 @@
 What this work adds that will be stored for good, looked at as a whole. Base: `claude/lab-batch24-final` against `develop`,
 plus `claude/lab-batch25-lane3` (default view, read-only fields), which was read but is not merged into this branch.
 
+**Changed since (branch `claude/lab-formats-2`):** D1, R1 and D2 are done. A mark that is taken away says `"Removed":true`, the parent of a
+sense is `SetParentChange:Sense` with `ParentId`, and a missing member of `EditCustomFieldDefinitionChange` means unchanged, while a null `Help`,
+`DestinationClass` or `ListId` means none. The tables below show the new forms; the findings are kept as they were written.
+The two id recipes (R7) and the `custom-` key (R3) stay as they are.
+
 **Result: nothing must change before release.** No history was found in which a stored format loses data, stops a sync,
 or can't grow by adding. Six things are worth changing while renaming is still free, and one rule is worth writing down.
 
@@ -34,15 +39,15 @@ feature goes into; the "Version" column gives the model version instead.
 | `DeleteWithMerged:Entry`, `DeleteWithMerged:Sense` | `{"$type":"DeleteWithMerged:Entry","Included":["…"],"EntityId":"…"}` | app, sync | opaque: **the entry stays until the update** | merges it doesn't name are undone | 4 |
 | `MoveSenseToEntryChange`, `CreateExampleSentenceChange`, `MoveExampleSentenceToSenseChange`, `CreateCommentThreadChange` (changed, same JSON) | unchanged | app | reads and applies as before | the target follows merges and comes back with an undo | 4 |
 | `CreateCustomFieldDefinitionChange` | `{"$type":"CreateCustomFieldDefinitionChange","Class":"LexSense","Type":"MultiUnicode","Name":"Etymology2","Label":"Etymology 2","Help":null,"WsSelector":-1,"DestinationClass":null,"ListId":null,"ValuesAreSynced":true,"EntityId":"…"}` | sync and import only | opaque | on a deleted field: brings it back without values | 5 |
-| `EditCustomFieldDefinitionChange` | `{"$type":"EditCustomFieldDefinitionChange","Label":"…","Help":null,"WsSelector":-1,"DestinationClass":null,"ListId":null,"ValuesAreSynced":true,"EntityId":"…"}` | sync only | opaque | sets all six, the later one wins as a whole | 5 |
+| `EditCustomFieldDefinitionChange` | `{"$type":"EditCustomFieldDefinitionChange","Label":"…","Help":null,"WsSelector":-1,"DestinationClass":null,"ListId":null,"ValuesAreSynced":true,"EntityId":"…"}` | sync only | opaque | sets what it has, a missing member means unchanged. The sync always writes all six, so the later one wins as a whole | 5 |
 | `delete:CustomFieldDefinition` | `{"$type":"delete:CustomFieldDefinition","EntityId":"…"}` | sync only | opaque | removes the field's values from every object, on every device | 5 |
 | `SetCustomFieldText:Entry`, `:Sense`, `:ExampleSentence` | `{"$type":"SetCustomFieldText:Sense","FieldId":"…","Ws":"en","Text":{"Spans":[{"Text":"x","Ws":"en"}]},"EntityId":"…"}`; null or empty `Text` clears | app, sync, inside `Edits` | opaque | nothing if the field is deleted, of another class or not text; a deleted object takes it and has it when restored; merge: `CustomTextMerge` | 5 |
 | `CreateReversalEntryChange` | `{"$type":"CreateReversalEntryChange","WritingSystem":"en","Form":{"en":"house"},"ParentId":null,"Order":1,"PartOfSpeechId":null,"SenseIds":["…"],"EntityId":"…"}` | sync, import | opaque | parent dropped if it would loop; ids of deleted senses are kept | 6 |
 | `jsonPatch:ReversalEntry`, `delete:ReversalEntry`, `SetOrderChange:ReversalEntry` | `{"$type":"SetOrderChange:ReversalEntry","Order":2.5,"EntityId":"…"}` | sync | opaque | a patch may not touch `ParentId` or `SenseIds` | 6 |
 | `SetParentChange:ReversalEntry` | `{"$type":"SetParentChange:ReversalEntry","ParentId":"…","EntityId":"…"}` | sync | opaque | nothing if it would put the entry below itself | 6 |
 | `AddReversalSenseChange`, `RemoveReversalSenseChange` | `{"$type":"AddReversalSenseChange","SenseId":"…","AfterSenseId":null,"EntityId":"…"}` | app, sync | opaque | the sense id is not followed through a merge of senses, on purpose: FieldWorks repoints its own link and the next sync brings that (`MergeSyncTests.ReversalEntries_GoAlong`); until then the link stays on the merged sense | 6 |
-| `SetReviewMarkChange` | `{"$type":"SetReviewMarkChange","EntryId":"…","Seen":["<commit id>",…],"EntityId":"<ReviewMark.IdFor(entry)>"}`; `Seen` null takes the mark away | app | opaque | later one wins, but a mark that saw less doesn't replace one that saw more; the mark stays with the id of the entry it was made for, also after a merge | 7 |
-| `SetSenseParentChange` | `{"$type":"SetSenseParentChange","ParentSenseId":"…","EntityId":"…"}` | sync only | opaque | sets the copy as given; readers ignore a parent that is deleted, elsewhere or in a loop | 8 |
+| `SetReviewMarkChange` | `{"$type":"SetReviewMarkChange","EntryId":"…","Seen":["<commit id>",…],"EntityId":"<ReviewMark.IdFor(entry)>"}`; `{…,"EntryId":"…","Removed":true,…}` takes the mark away | app | opaque | later one wins, but a mark that saw less doesn't replace one that saw more, and one without a readable `Seen` saw nothing: the word needs another check; the mark stays with the id of the entry it was made for, also after a merge | 7 |
+| `SetParentChange:Sense` | `{"$type":"SetParentChange:Sense","ParentId":"…","EntityId":"…"}` | sync only | opaque | sets the copy as given; readers ignore a parent that is deleted, elsewhere or in a loop | 8 |
 | `SetViewAssignmentChange` (lane 3) | `{"$type":"SetViewAssignmentChange","ViewId":"FieldWorks","EntityId":"7a82333b-75cd-41cc-ace5-1a9652551cb8"}` | app (managers) | opaque | later one wins; a deleted view counts as none | 9 |
 | `CreateCustomViewChange`, `EditCustomViewChange` (lane 3, changed) | adds `"ReadOnlyEntryFields":["lexemeForm"]`, `ReadOnlySenseFields`, `ReadOnlyExampleFields`; left out means unchanged | app | knows the type: applies the rest, keeps the three members and sends them on | version 10 lists both types again, so the upgrade replays them | 10 |
 
@@ -103,7 +108,7 @@ No apply rule reads the three restore keys, so they can change later without a m
 | 5 | Custom fields | 6 types |
 | 6 | Reversal entries | 7 types |
 | 7 | Reviewed mark | `SetReviewMarkChange` |
-| 8 | Subsenses | `SetSenseParentChange` |
+| 8 | Subsenses | `SetParentChange:Sense` |
 | 9 (lane 3) | View assignments | `SetViewAssignmentChange` |
 | 10 (lane 3) | Read-only fields in views | `CreateCustomViewChange`, `EditCustomViewChange` |
 
@@ -179,9 +184,9 @@ Where the missing value has a meaning of its own:
 
 | Member | Missing reads as | So |
 |---|---|---|
-| `SetReviewMarkChange.Seen` | null: **take the mark away** | worth changing, see D1 |
-| `SetSenseParentChange.ParentSenseId`, `SetParentChange:ReversalEntry.ParentId` | null: top level | inherent, leave |
-| `EditCustomFieldDefinitionChange.*` | `Label` null, `WsSelector` 0, `ValuesAreSynced` false | see D2 |
+| `SetReviewMarkChange.Seen` | nothing was seen: the word needs another check | done, was D1 |
+| `SetParentChange:Sense.ParentId`, `SetParentChange:ReversalEntry.ParentId` | null: top level | inherent, leave |
+| `EditCustomFieldDefinitionChange.*` | unchanged, and still missing when it is sent on | done, was D2 |
 | `SetCustomFieldText.Text` | null: clear | inherent, leave |
 | `SetCustomFieldText.Ws`, `CreateReversalEntryChange.WritingSystem` | `default` | harmless: no such writing system |
 | `AddVariantChange.MainEntryId` and other ids | the empty id | the link is created deleted, because that entry doesn't exist |
