@@ -578,8 +578,7 @@ test.describe('A half-filled new word', () => {
     await expect(page.getByRole('group', {name: 'zzagain'})).toBeFocused();
     await page.getByRole('button', {name: 'Dashboard'}).click();
     await page.getByRole('button', {name: 'Browse'}).click();
-    await projectPage.entriesList.searchInput.fill('zzagain');
-    await projectPage.entriesList.entryRows.filter({hasText: 'zzagain'}).first().click();
+    // It is still selected, so it opens by itself
     const field = page.locator('[data-field-id="lexemeForm"] input').first();
     await expect(field).toHaveValue('zzagain');
     await expect(field).toBeFocused();
