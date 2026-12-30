@@ -3,9 +3,12 @@ import type {ReadonlyDeep} from 'type-fest';
 
 export type TextDirection = 'rtl' | 'ltr' | 'auto';
 
-/** Living scripts that are written from right to left; Aran is the Nastaliq style of Arabic */
+/** Scripts that are written from right to left; Aran is the Nastaliq style of Arabic */
 const rightToLeftScripts = new Set([
   'Adlm', 'Arab', 'Aran', 'Gara', 'Hebr', 'Mand', 'Mend', 'Nkoo', 'Rohg', 'Samr', 'Syrc', 'Syre', 'Syrj', 'Syrn', 'Thaa', 'Yezi',
+  // Ancient ones
+  'Armi', 'Avst', 'Chrs', 'Cprt', 'Elym', 'Hatr', 'Hung', 'Lydi', 'Mani', 'Merc', 'Mero', 'Narb', 'Nbat', 'Orkh', 'Ougr',
+  'Palm', 'Phli', 'Phlp', 'Phnx', 'Prti', 'Sarb', 'Sidt', 'Sogd', 'Sogo',
 ]);
 
 /** Phonetic transcriptions (fonipa, fonxsamp...) are in Latin letters, whatever the language */
