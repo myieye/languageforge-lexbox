@@ -144,6 +144,7 @@ public class ProjectLinksEnabledAttribute : ActionFilterAttribute, IResourceFilt
         {
             NotFoundException => new NotFoundResult(),
             ValidationException e => new BadRequestObjectResult(new ProblemDetails { Title = e.Message, Status = 400 }),
+            TooManyProjectLinksException => new StatusCodeResult(StatusCodes.Status429TooManyRequests),
             _ => null
         };
         if (result is null) return;

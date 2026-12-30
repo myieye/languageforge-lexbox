@@ -420,13 +420,16 @@ so we can get this fixed!",
     "needs_approval": "A manager approves each person and will see your email address.",
     "join_button": "Join project",
     "ask_button": "Ask to join",
-    "waiting": "You asked to join. You can use the project as soon as a manager approves it.",
+    "waiting": "You asked to join. The managers get an email about it. You can use the project as soon as one of them approves it. Open this page again to see the answer.",
     "declined": "A manager didn't approve your request to join. If you think that is a mistake, please ask one of them.",
     "joined": "You joined this project:",
     "already_member": "You are already a member of this project:",
     "next_step": "To work on it, open FieldWorks Lite, log in with this account and download the project.",
     "open_project": "Open the project page",
     "removed": "Only a manager can add you to this project again. Please ask one of them.",
+    "too_many_tries": "This invite link was opened too often in a short time. Please wait a minute, then press Try again.",
+    "too_many_tries_log_in": "If you log in, you don't have to wait for others.",
+    "try_again": "Try again",
     "dead_link": "This invite link doesn't work any more.",
     "full": "As many people have joined as it allows.",
     "expired": "It has expired.",
@@ -462,7 +465,9 @@ so we can get this fixed!",
       "turn_on": "Turn on",
       "turn_off": "Turn off",
       "make": "Make link",
-      "make_new": "Make a new link"
+      "make_new": "Make a new link",
+      "too_many_links": "Too many new links were made in the last 24 hours. Please try again tomorrow. The current link stays as it is, and you can still turn it off.",
+      "too_many_links_none": "You made too many new links in the last 24 hours. Please try again tomorrow, or use Add/Invite Member."
     },
     "add_user": {
       "add_button": "Add/Invite Member",
@@ -849,6 +854,12 @@ You are not currently a project manager. Only project managers can request early
     "user_added": {
       "subject": "You joined project: {projectName}!",
       "body": "You have been added to the project: {projectName}.",
+      "view_button": "View Project"
+    },
+    "people_waiting": {
+      "subject": "{count, plural, one {# person wants} other {# people want}} to join {projectName}",
+      "body": "{count, plural, one {# person is} other {# people are}} waiting for approval to join the project {projectName}. They opened its invite link.",
+      "what_to_do": "To see who they are, open the project and choose Invite link. There you can approve or decline each person, or turn the link off.",
       "view_button": "View Project"
     }
   },

@@ -13,7 +13,8 @@ export type ProjectLinkAnswer =
   | 'EXPIRED'
   | 'MAKER_IS_NO_MANAGER'
   | 'REMOVED_BY_MANAGER'
-  | 'FULL';
+  | 'FULL'
+  | 'TOO_MANY_TRIES';
 
 export type ProjectLinkView = {
   answer: ProjectLinkAnswer;
@@ -90,12 +91,14 @@ export async function getProjectLink(projectId: string): Promise<ManagedProjectL
   return response.ok ? await response.json() as ManagedProjectLink | null : undefined;
 }
 
-export async function createProjectLink(projectId: string, input: CreateProjectLinkInput): Promise<ManagedProjectLink> {
-  return await managedLink(request('POST', `project/${projectId}`, input));
+/** Undefined when too many links were made in the last 24 hours. */
+export async function createProjectLink(projectId: string, input: CreateProjectLinkInput): Promise<ManagedProjectLink | undefined> {
+  const response = await request('POST', `project/${projectId}`, input);
+  return response.status === 429 ? undefined : await managedLink(response);
 }
 
 export async function turnProjectLink(projectId: string, linkId: string, on: boolean): Promise<ManagedProjectLink> {
-  return await managedLink(request('PUT', `project/${projectId}/on`, {linkId, on}));
+  return await managedLink(await request('PUT', `project/${projectId}/on`, {linkId, on}));
 }
 
 export async function getWaitingPeople(projectId: string): Promise<WaitingPerson[]> {
@@ -116,8 +119,7 @@ export async function declinePerson(projectId: string, linkId: string, userId: s
   if (!response.ok) throw new Error(`Failed to decline: ${response.status}`);
 }
 
-async function managedLink(request: Promise<Response>): Promise<ManagedProjectLink> {
-  const response = await request;
+async function managedLink(response: Response): Promise<ManagedProjectLink> {
   if (!response.ok) throw new Error(`Failed to change the project link: ${response.status}`);
   return await response.json() as ManagedProjectLink;
 }

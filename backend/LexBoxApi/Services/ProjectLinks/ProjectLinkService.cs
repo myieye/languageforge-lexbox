@@ -20,9 +20,12 @@ namespace LexBoxApi.Services.ProjectLinks;
 public class ProjectLinkService(
     LexBoxDbContext dbContext,
     ProjectLinkKeys keys,
+    ProjectLinkLimits limits,
     IOptions<ProjectLinksConfig> config)
 {
     private const int MaxWaitingPeople = 100;
+    public const int MaxNewLinksPerProject = 10;
+    public const int MaxNewLinksPerPerson = 50;
 
     private bool Enabled => config.Value.Enabled;
 
@@ -43,6 +46,7 @@ public class ProjectLinkService(
 
         await using var transaction = await LockProject(dbContext, projectId) ?? throw NotFoundException.ForType<Project>();
         await AssertCanManage(projectId, managerId);
+        await AssertCanMakeAnotherLink(projectId, managerId);
         if (!await dbContext.CrdtCommits(projectId).AnyAsync())
             throw new ValidationException("The project isn't set up for FieldWorks Lite");
         var isConfidential = await dbContext.Projects.AsNoTracking()
@@ -66,6 +70,19 @@ public class ProjectLinkService(
         return (await FindManagedLink(projectId))!;
     }
 
+    /// <summary>
+    /// Counts the last 24 hours. Only for making links: turning one off always has to work.
+    /// </summary>
+    private async Task AssertCanMakeAnotherLink(Guid projectId, Guid managerId)
+    {
+        var yesterday = DateTimeOffset.UtcNow.AddDays(-1);
+        // with the links of deleted projects
+        var newLinks = dbContext.ProjectLinks.IgnoreQueryFilters().Where(l => l.CreatedDate > yesterday);
+        if (await newLinks.CountAsync(l => l.ProjectId == projectId) >= MaxNewLinksPerProject
+            || await newLinks.CountAsync(l => l.CreatedById == managerId) >= MaxNewLinksPerPerson)
+            throw new TooManyProjectLinksException();
+    }
+
     public async Task<ManagedProjectLink> TurnLink(Guid projectId, Guid managerId, Guid linkId, bool on)
     {
         AssertEnabled();
@@ -87,6 +104,7 @@ public class ProjectLinkService(
     public async Task<ProjectLinkView> OpenLink(string? key, Guid? userId)
     {
         if (!Enabled || keys.ReadLinkId(key) is not { } linkId) return new(ProjectLinkAnswer.LinkNotFound);
+        if (!(userId is { } person ? limits.AllowsPerson(person) : limits.AllowsWithoutLogin(linkId))) return new(ProjectLinkAnswer.TooManyTries);
         var view = await View(linkId, userId);
         if (view.Answer is ProjectLinkAnswer.CanJoin or ProjectLinkAnswer.EmailNotVerified)
         {
@@ -106,6 +124,7 @@ public class ProjectLinkService(
     public async Task<List<ProjectLinkView>> GetOpenedLinks(Guid userId)
     {
         if (!Enabled) return [];
+        if (!limits.AllowsPerson(userId)) return [new(ProjectLinkAnswer.TooManyTries)];
         var linkIds = await dbContext.ProjectLinkUses.AsNoTracking()
             .Where(u => u.UserId == userId && u.Status == ProjectLinkUseStatus.Opened)
             .OrderByDescending(u => u.CreatedDate)
@@ -126,6 +145,7 @@ public class ProjectLinkService(
     public async Task<ProjectLinkAnswer> Join(string? key, Guid userId)
     {
         if (!Enabled || keys.ReadLinkId(key) is not { } linkId) return ProjectLinkAnswer.LinkNotFound;
+        if (!limits.AllowsPerson(userId)) return ProjectLinkAnswer.TooManyTries;
         return await Join(linkId, userId);
     }
 
@@ -135,6 +155,7 @@ public class ProjectLinkService(
     public async Task<ProjectLinkAnswer> JoinOpenedLink(Guid linkId, Guid userId)
     {
         if (!Enabled) return ProjectLinkAnswer.LinkNotFound;
+        if (!limits.AllowsPerson(userId)) return ProjectLinkAnswer.TooManyTries;
         var opened = await dbContext.ProjectLinkUses.AnyAsync(u => u.LinkId == linkId && u.UserId == userId);
         return opened ? await Join(linkId, userId) : ProjectLinkAnswer.LinkNotFound;
     }
@@ -355,7 +376,7 @@ public class ProjectLinkService(
     /// <summary>
     /// Without people who became a member in another way while they waited.
     /// </summary>
-    private IQueryable<ProjectLinkUse> WaitingUses(Guid projectId)
+    internal IQueryable<ProjectLinkUse> WaitingUses(Guid projectId)
     {
         return dbContext.ProjectLinkUses.Where(u => u.Status == ProjectLinkUseStatus.Waiting
             && !dbContext.ProjectUsers.Any(pu => pu.ProjectId == projectId && pu.UserId == u.UserId));
@@ -389,7 +410,7 @@ public class ProjectLinkService(
     /// <summary>
     /// Project managers, admins of an organization that owns the project, and site admins.
     /// </summary>
-    private async Task<bool> CanManage(Guid projectId, Guid userId)
+    internal async Task<bool> CanManage(Guid projectId, Guid userId)
     {
         return await dbContext.Users.AnyAsync(u => u.Id == userId && !u.Locked && (u.IsAdmin
             || dbContext.ProjectUsers.Any(pu => pu.ProjectId == projectId && pu.UserId == userId && pu.Role == ProjectRole.Manager)
