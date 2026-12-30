@@ -166,7 +166,7 @@ export class Model {
       const mine = [...added].filter(([id, places]) => places.get('@in') && (item.ids?.has(id) || [...places.values()].some((v) => tokens(v).some((t) => tokens(all).includes(t)))));
       for (const m of mine) for (const a of added) if (a[1].get('@in') === m[0] && !mine.includes(a)) mine.push(a); // its empty first meaning
       mine.forEach(([id]) => seen.add(id));
-      const own = mine.filter(([, places]) => (item.kind === 'word') === (places.get('@in') === 'word') && (item.kind === 'word' || item.kind !== 'example' || places.get('@in') === item.parent));
+      const own = mine.filter(([, places]) => (item.kind === 'word') === (places.get('@in') === 'word') && (item.kind === 'word' || !mine.some(([id]) => id === places.get('@in'))));
       if (own.length > 1) findings.push({kind: 'doubled ' + item.kind, expected: Object.fromEntries(values), found: own.map(([id, v]) => [id, Object.fromEntries(v)])});
       if (['dropped', 'kept', 'open'].includes(item.status)) {
         if (mine.length) findings.push({kind: `${item.status} ${item.kind} is there`, expected: Object.fromEntries(values), found: mine.map(([, v]) => Object.fromEntries(v))});

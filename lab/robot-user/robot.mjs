@@ -20,8 +20,8 @@ export const profiles = {
   basic: {type: 14, leave: 3, openWord: 6, step: 2, addMeaning: 2, addExample: 2, newWord: 3, submit: 4, cancel: 1, escape: 3, enter: 1,
     back: 3, forward: 1, reload: 2, page: 2, comment: 2, size: 1, filter: 1, view: 1},
   wide: {type: 16, leave: 3, openWord: 6, step: 2, addMeaning: 3, addExample: 2, newWord: 3, submit: 5, cancel: 1, escape: 3, enter: 2,
-    back: 3, forward: 1, reload: 2, page: 2, comment: 2, size: 2, filter: 1, view: 1, deleteMeaning: 1, deleteExample: 1, deleteWord: 1, restore: 2,
-    otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 1, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3, version: 1.5, merge: 0.8, undoMerge: 0.8},
+    back: 3, forward: 1, reload: 2, page: 1, comment: 2, size: 2, filter: 0.5, view: 0.7, deleteMeaning: 1, deleteExample: 1, deleteWord: 1, restore: 2,
+    otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 0.7, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3, version: 1.5, merge: 0.8, undoMerge: 0.8},
 };
 
 /** The same seed always gives the same list. `r` says which field, word etc., as a share of what there is then. */
@@ -44,12 +44,13 @@ export class Robot {
   }
   note(...parts) {
     const line = parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' ');
-    this.log.push(line);
+    this.log.push(`${((Date.now() - (this.began ??= Date.now())) / 1000).toFixed(1).padStart(5)} ${line}`);
     if (this.options.verbose) console.log('   ', line);
   }
   token() { return `z${++this.n}z`; }
 
   async start() {
+    this.note('start');
     copyFileSync(this.template, `${this.app.dir}/projects/${this.code}.sqlite`);
     this.model = new Model(await this.stored());
     this.browser = await chromium.launch({executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium'});
@@ -177,7 +178,8 @@ export class Robot {
     const now = await locator.first().boundingBox({timeout}).catch(() => undefined);
     if (at.hit && (!now || Math.abs(now.x + now.width / 2 - at.x) > 3 || Math.abs(now.y + Math.min(now.height / 2, 200) - at.y) > 3)) return this.moving ? false : ((this.moving = true), wait(200).then(() => this.click(locator, {timeout})).finally(() => (this.moving = false)));
     // beside an open dialog: that closes it
-    if (at.hit || (await this.dialogTitle())) await this.p.mouse.click(at.x, at.y);
+    if (at.hit) await this.p.mouse.click(at.x, at.y);
+    else if (await this.dialogTitle()) { await this.p.mouse.click(at.x, at.y); await wait(250); }
     return at.hit;
   }
 
@@ -232,6 +234,7 @@ export class Robot {
 
   // ---- actions
   async do({a, r, ms}) {
+    if (this.healthy) await this.p.waitForFunction(() => !/Opening project|Loading/.test(document.body.innerText), undefined, {timeout: 12000}).catch(() => {});
     const entry = this.openEntry();
     if (!['type', 'crashTab', 'freeze', 'lock', 'longLock', 'otherText', 'otherAdds', 'otherDeletes', 'killApp', 'window'].includes(a)) this.left();
     const act = async () => {
@@ -266,7 +269,10 @@ export class Robot {
     if (field.id && !this.model.places.has(field.id + '/@in')) await this.learnIds();
     if (!field.dialog && robot.pending && robot.pending.key !== key) this.left();
     if (!field.focused) await this.click(this.p.locator(`[data-robot="${field.i}"]`));
-    const before = await this.read(field.i);
+    let before = await this.read(field.i);
+    // a change from elsewhere takes a moment to show
+    const isBehind = () => field.id && this.model.places.has(field.id + '/@in') && robot.pending?.key !== key && !this.contended.has(key) && !this.model.allowed(key).has(before);
+    for (let i = 0; i < 12 && isBehind() && before !== undefined; i++) { await wait(150); before = await this.read(field.i); }
     if (before === undefined || !(await this.p.locator(`[data-robot="${field.i}"]`).evaluate((e) => e === document.activeElement, undefined, {timeout: 500}).catch(() => false))) return 'no focus ' + key;
     const t = this.token(), {keyboard} = this.p;
     let after;
@@ -286,7 +292,11 @@ export class Robot {
     const old = robot.pending?.key === key ? robot.pending.before : before;
     // the screen was behind, or somebody else is writing there: which text wins isn't sure
     if (this.model.places.has(field.id + '/@in') && !this.model.allowed(key).has(before) && robot.pending?.key !== key) {
-      if ([...this.model.allowed(key)].length === 1 && !this.contended.has(key)) this.note('  STALE screen:', key, 'shows', before, 'expected', [...this.model.allowed(key)]);
+      if ([...this.model.allowed(key)].length === 1 && !this.contended.has(key)) {
+        this.note('  STALE screen:', key, 'shows', before, 'expected', [...this.model.allowed(key)]);
+        const lost = tokens([...this.model.allowed(key)][0]).filter((t) => !tokens(before).includes(t) && !this.said.includes(t));
+        if (this.healthy && lost.length) this.problems.push({kind: 'not on the screen when typing there again', place: key, expected: [...this.model.allowed(key)][0], found: before, lost});
+      }
       this.contended.add(key);
     }
     if (this.pages.some((p) => p !== this.p && p.robot.pending?.key === key)) this.contended.add(key);
@@ -314,6 +324,7 @@ export class Robot {
     if (item) item.trying = true;
     const title = await this.p.evaluate(() => document.activeElement?.title ?? '').catch(() => '');
     if (/^\W*Delete/.test(on) || /^Delete/.test(title)) return 'not on ' + (on || title);
+    this.taskLeft('submitted'); // goes to the next one
     if (/^\W*Restore/.test(on) && this.model.removed.has(id)) this.model.restore(id);
     await this.p.keyboard.press('Enter'); }
   async submit() {
@@ -454,6 +465,7 @@ export async function history(app, template, actions, options = {}) {
       ({findings, notes} = await settle(robot, 'after a reload'));
     }
     if (!findings.length) findings = await screens(robot);
+    findings.push(...robot.problems);
   } catch (e) {
     robot.note('BROKE', e.stack);
     findings = [{kind: 'robot broke', expected: '', found: e.message.slice(0, 300)}];
