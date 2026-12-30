@@ -360,6 +360,45 @@ test.describe('while someone adds audio', () => {
     expect((await savedEntry(page, id)).lexemeForm).toEqual({});
   });
 
+  test('and the app stops during the upload, the audio is still there the next time', async ({page}) => {
+    await openWord(page, [seh, recording]);
+    // One that the demo has again after a reload
+    const projectPage = new DemoProjectPage(page);
+    const {headword} = await projectPage.api.getEntryAtIndex(10);
+    await projectPage.selectEntryByFilter(headword);
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await chooseFile(page);
+    await page.evaluate(() => (window.__PLAYWRIGHT_UTILS__.demoApi.saveFile = () => new Promise(() => {})));
+    await button(page, 'Save audio').click();
+    await page.reload();
+
+    const message = page.getByText(/^Audio was not saved: .+, .+/);
+    await expect(message).toBeVisible();
+    const download = page.waitForEvent('download');
+    await button(page, 'Download').click();
+    expect((await download).suggestedFilename()).toContain('word');
+
+    // Taken up again on a device that is full by now, the app stops once more
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+    });
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await expect(button(page, 'Save audio')).toBeEnabled();
+    await page.waitForTimeout(500);
+    await page.reload();
+    await expect(message).toBeVisible();
+
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await expect(message).toBeHidden();
+    await expect(button(page, 'Save audio')).toBeEnabled();
+    await button(page, 'Save audio').press('Enter');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.reload();
+    await expect(field(page, 'definition')).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(message).toBeHidden();
+  });
+
   test('and cancels during the upload, it goes nowhere, not even into the next field', async ({page}) => {
     const id = await openWord(page, [seh, recording]);
     await button(field(page, 'lexemeForm'), 'Add audio (Word: Sen)').click();
