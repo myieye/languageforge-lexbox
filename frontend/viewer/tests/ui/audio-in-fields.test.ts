@@ -378,6 +378,16 @@ test.describe('while someone adds audio', () => {
     await button(page, 'Download').click();
     expect((await download).suggestedFilename()).toContain('word');
 
+    // Taken up again on a device that is full by now, the app stops once more
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+    });
+    await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
+    await expect(button(page, 'Save audio')).toBeEnabled();
+    await page.waitForTimeout(500);
+    await page.reload();
+    await expect(message).toBeVisible();
+
     await button(field(page, 'definition'), 'Add audio (Definition: Eng)').click();
     await expect(message).toBeHidden();
     await expect(button(page, 'Save audio')).toBeEnabled();

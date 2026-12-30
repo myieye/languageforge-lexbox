@@ -12,8 +12,8 @@
   import {useWritingSystemService} from '$project/data';
   import {useProjectContext} from '$project/project-context.svelte';
   import {watch} from 'runed';
-  import {onDestroy, tick, untrack} from 'svelte';
-  import {forgetAudio, keepAudio, leftAudio} from './kept-audio';
+  import {onDestroy, untrack} from 'svelte';
+  import {keepAudio, leftAudio, type KeptAudio} from './kept-audio';
 
   let request = $state.raw<FieldAudioRequest>();
   let open = $state(false);
@@ -24,6 +24,8 @@
   const projectKey = $derived(`${project.projectType}:${project.projectCode}`);
 
   let kept: ReturnType<typeof keepAudio> | undefined;
+  /** Goes on being kept as it is */
+  let taken: KeptAudio | undefined;
   /** The messages about audio that was left, by its id */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never shown
   const messages = new Map<string, () => void>();
@@ -34,12 +36,9 @@
     const left = (await Promise.race([leftAudio(projectKey), delay(500)]))?.findLast((audio) => audio.place === place);
     if (request !== newRequest) return;
     if (left) {
+      taken = left;
       file = left.file;
       messages.get(left.id)?.();
-      // once it is kept anew
-      void tick()
-        .then(() => kept?.stored)
-        .then(() => forgetAudio(left.id));
     }
     open = true;
   }
@@ -63,12 +62,15 @@
       kept =
         file &&
         request &&
-        keepAudio({
-          project: projectKey,
-          place: placeOf(request),
-          label: [textOf(request.subject), title].filter(Boolean).join(', '),
-          file,
-        });
+        keepAudio(
+          {
+            project: projectKey,
+            place: placeOf(request),
+            label: [textOf(request.subject), title].filter(Boolean).join(', '),
+            file,
+          },
+          file === taken?.file ? taken.id : undefined,
+        );
     },
   );
   onDestroy(() => kept?.release());
