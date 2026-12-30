@@ -59,6 +59,31 @@ test.describe('Sense complex forms', () => {
     await expect(sense2Field).not.toContainText('second');
   });
 
+  test('the dialog says whether the word or its only meaning is linked, also when the meaning has no text', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await page.evaluate(async (morphType) => {
+      const id = crypto.randomUUID();
+      await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
+        id, lexemeForm: {seh: 'qblank'}, citationForm: {}, note: {}, literalMeaning: {}, morphType, homographNumber: 0,
+        components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
+        senses: [{id: crypto.randomUUID(), entryId: id, gloss: {}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
+      }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    }, MorphTypeKind.Stem);
+    await projectPage.selectEntryByFilter('qblank');
+
+    const dialog = page.getByRole('dialog');
+    const fields = page.locator('[data-field-id="complexForms"]');
+    await expect(fields).toHaveCount(2);
+    const [entryField, senseField] = [fields.nth(0), fields.nth(1)];
+    await entryField.getByRole('button', {name: 'Link a whole word'}).click();
+    await expect(dialog).toHaveAccessibleDescription('qblank becomes part of the word you select.');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await senseField.getByRole('button', {name: 'Link a whole word'}).click();
+    await expect(dialog).toHaveAccessibleDescription('qblank (1) becomes part of the word you select.');
+  });
+
   test('adding a complex form from a sense links it to that sense', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();

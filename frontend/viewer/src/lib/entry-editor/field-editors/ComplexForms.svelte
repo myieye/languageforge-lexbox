@@ -73,7 +73,10 @@
   // The dialog covers the sense, so it says which one the complex form will use
   const pickerDescription = $derived.by(() => {
     const view = viewService.currentView;
-    const component = linkLabel(linkLabelParts(writingSystemService, view, entry, sense?.id)) || $t`Untitled`;
+    const parts = linkLabelParts(writingSystemService, view, entry, sense?.id);
+    // An only sense without text would look like the whole entry
+    if (sense && !parts.number && !parts.partOfSpeech && !parts.text) parts.number = 1;
+    const component = linkLabel(parts) || $t`Untitled`;
     return pt($t`${component} becomes a component of the entry you select.`, $t`${component} becomes part of the word you select.`, view);
   });
 
