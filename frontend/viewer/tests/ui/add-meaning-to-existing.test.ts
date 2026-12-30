@@ -108,13 +108,17 @@ test('what is typed while the dialog closes is not added to anything', async ({p
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const createSense = api.createSense.bind(api);
     api.createSense = async (...args) => {
-      await new Promise(resolve => window.addEventListener('test-answer', resolve, {once: true}));
+      await new Promise(resolve => {
+        window.addEventListener('test-answer', resolve, {once: true});
+        document.documentElement.dataset.asked = '';
+      });
       return createSense(...args);
     };
   });
   await addButton(page).click();
   await dialog.locator('[data-field-id="definition"] .ProseMirror').first().click();
   await page.keyboard.type('some ');
+  await expect(page.locator('html[data-asked]')).toBeAttached(); // an earlier answer would be missed
   await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
   // not .highlight, which is gone after 3 s
   const isShown = () => page.locator('[data-field-id="gloss"] input').evaluateAll((inputs: HTMLInputElement[]) => inputs.some(({value}) => value === 'student'));
