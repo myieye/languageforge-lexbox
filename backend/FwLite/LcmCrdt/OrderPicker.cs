@@ -55,7 +55,7 @@ public static class OrderPicker
             (null, _) => next.Order - 1,
             // If the next item has been shifted previous the previous item, then between is likely not the actual intent,
             // so we revert to only using previous
-            _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
+            _ => previous.Order < next.Order ? ((previous.Order * (between!.MoreToCome + 1)) + next.Order) / (between.MoreToCome + 2) : previous.Order + 1,
         };
         var taken = items.Where(item => item.Id != movedId).Select(item => item.Order).ToList();
         // What was put before something that is gone still goes directly behind its previous sibling, not past others that are nearer than 1
@@ -77,7 +77,9 @@ public static class OrderPicker
     }
 
     // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
+    // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
     // CreateSensePictureChange uses it while changes are replayed, so every version has to pick the same order here, even one that is taken.
+    // MoreToCome isn't stored in the change, so it doesn't count here.
     public static double PickOrder<T>(List<T> items, BetweenPosition? between = null)
         where T : class, IOrderable
     {

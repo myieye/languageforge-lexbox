@@ -110,7 +110,7 @@ public static class WritingSystemSync
             var betweenWsId = new BetweenPosition<WritingSystemId?>(
                 between.Previous is null ? new WritingSystemId?() : between.Previous.WsId,
                 between.Next is null ? new WritingSystemId?() : between.Next.WsId
-                );
+                ) { MoreToCome = between.MoreToCome };
             await api.CreateWritingSystem(value, betweenWsId);
             return 1;
         }
@@ -130,7 +130,7 @@ public static class WritingSystemSync
             var betweenWsId = new BetweenPosition<WritingSystemId?>(
                 between.Previous is null ? new WritingSystemId?() : between.Previous.WsId,
                 between.Next is null ? new WritingSystemId?() : between.Next.WsId
-                );
+                ) { MoreToCome = between.MoreToCome };
             await api.MoveWritingSystem(value.WsId, value.Type, betweenWsId);
             return 1;
         }
