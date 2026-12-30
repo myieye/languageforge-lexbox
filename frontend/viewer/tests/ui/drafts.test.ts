@@ -519,6 +519,69 @@ test.describe('A half-filled new word', () => {
     await expect(form).toHaveValue('zznext');
   });
 
+  /** Types on while the word is added, the dialog closes and the word opens. */
+  async function typeOverTheClosing(page: Page) {
+    const opened = page.locator('h2[title="zzslow"]');
+    await page.keyboard.type('some ');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-create')));
+    while (!(await opened.isVisible()) || await dialog.isVisible()) await page.keyboard.type('letters ');
+    await page.keyboard.type('and more of them', {delay: 30});
+    await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toHaveValue('zzslow');
+  }
+
+  test('does not get the letters that are typed while the dialog closes', async ({page}) => {
+    await holdNextWord(page);
+    await openDialog();
+    await form.fill('zzslow');
+    await page.keyboard.press('Enter');
+    await gloss.click();
+    await typeOverTheClosing(page);
+    await expect(page.getByRole('group', {name: 'zzslow'})).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toBeFocused();
+    expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzslow').then((words) => words.map((w) => w.lexemeForm.seh)))).toEqual(['zzslow']);
+  });
+
+  test('does not change the word whose field had the focus before the dialog', async ({page}) => {
+    await projectPage.entriesList.entryRows.nth(1).click();
+    const field = page.locator('[data-field-id="lexemeForm"] input').first();
+    await field.focus();
+    const word = await field.inputValue();
+    // the next word takes a while to load, so its field is still on the screen
+    await holdNextWord(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = async (id) => { await new Promise((resolve) => setTimeout(resolve, 700)); return getEntry(id); };
+    });
+    await page.keyboard.press('ControlOrMeta+e');
+    await expect(form).toBeFocused();
+    await form.fill('zzslow');
+    await page.keyboard.press('Enter');
+    await gloss.click();
+    await typeOverTheClosing(page);
+    expect(await page.evaluate((word) => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries(word).then((words) => words.filter((w) => w.lexemeForm.seh === word).length), word)).toBeGreaterThan(0);
+  });
+
+  test('leaves the focus where the user went while it was being opened', async ({page}) => {
+    await holdNextWord(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = async (id) => { await new Promise((resolve) => setTimeout(resolve, 1000)); return getEntry(id); };
+    });
+    await openDialog();
+    await form.fill('zzslow');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.dispatchEvent(new Event('test-create')));
+    await expect(dialog).toBeHidden();
+    const search = page.locator('input.real-input').first();
+    await search.click();
+    await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toHaveValue('zzslow');
+    await expect(search).toBeFocused();
+  });
+
   for (const isClosed of [false, true]) {
     test(`gets what was typed while it was being added${isClosed ? ' before closing' : ''}`, async ({page}) => {
       await holdNextWord(page);

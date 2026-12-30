@@ -42,6 +42,9 @@ export class DialogsService {
     this.#invokeOfferAudio = dialog;
   }
 
+  /** The new word that is about to open. Its fields don't get the focus: the user may still be typing for the dialog. */
+  addedEntryId: string | undefined;
+
   /** `search.wsId` is the writing system the search text was typed in; it defaults to the project's default vernacular. */
   async createNewEntry(search?: {text: string, wsId?: string}, newEntry?: EntryTemplate, newSense?: SenseTemplate, options?: NewEntryOptions): Promise<IEntry | undefined> {
     if (!this.#invokeNewEntryDialog) throw new Error('No new entry dialog');

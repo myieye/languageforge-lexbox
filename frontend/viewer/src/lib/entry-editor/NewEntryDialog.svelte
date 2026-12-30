@@ -5,6 +5,8 @@
   export type NewEntryOptions = {
     /** Offer to add one word after another. The caller gets the last one. */
     allowAnother?: boolean;
+    /** The caller opens the new word */
+    opensEntry?: boolean;
   };
 </script>
 
@@ -95,6 +97,7 @@
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
+  let opensEntry = false;
   let hasMainPublication = false;
   let addMainPublicationPromise: Promise<void> | undefined;
   let allowAnother = $state(false);
@@ -192,6 +195,7 @@
       const added = saveTypedSince(entrySnapshot);
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
+      if (opensEntry) dialogsService.addedEntryId = added.id;
       resolve(added);
       requester = undefined;
       open = false;
@@ -318,6 +322,7 @@
       drafts.delete(id);
       if (requester !== request) return; // closed meanwhile
       addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
+      if (opensEntry) dialogsService.addedEntryId = result.entry.id;
       request.resolve(result.entry);
       requester = undefined;
       open = false;
@@ -434,6 +439,8 @@
       requester = { resolve };
 
       allowAnother = !!options?.allowAnother;
+      opensEntry = !!options?.opensEntry;
+      dialogsService.addedEntryId = undefined;
       lastAdded = undefined;
       const unfinished = drafts.newestFirst.filter(draft => !creating.has(draft.entry.id));
       const {lexemeForm} = newEntry;
@@ -522,6 +529,7 @@
 
   function close() {
     keepDraft();
+    if (opensEntry) dialogsService.addedEntryId = lastAdded?.id;
     open = false;
   }
 
@@ -606,6 +614,7 @@
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onkeydowncapture={handleKeydownCapture} onOpenAutoFocus={focusFirstField}
+    onCloseAutoFocus={(event) => { if (dialogsService.addedEntryId) event.preventDefault(); }}
     class="grid-rows-[auto_1fr] sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New entry`, $t`New word`, viewService.currentView)}</Dialog.DialogTitle>
