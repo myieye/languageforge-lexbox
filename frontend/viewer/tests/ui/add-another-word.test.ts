@@ -97,7 +97,7 @@ test.describe('Adding one word after another', () => {
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(word(page)).toHaveValue('zzlost');
     await expect(gloss(page)).toHaveValue('kept');
-    await expect(dialog(page).getByRole('status')).toHaveText('');
+    await expect(dialog(page).getByText('Added "')).toHaveCount(0);
   });
 
   test('a word that is missing stops it, and is asked for', async ({page}) => {
