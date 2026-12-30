@@ -29,7 +29,7 @@ function read(key: string): Draft {
   }
 }
 
-/** The place is the field: that of a project */
+/** The place is the project, or one meaning of a word list in it */
 export function readDraft({session}: AddedWords, place: string): Draft {
   return read(keyOf(session, place));
 }

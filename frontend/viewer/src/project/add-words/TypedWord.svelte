@@ -9,23 +9,34 @@
   import {useWritingSystemService} from '$project/data';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
-  import {onDestroy, onMount} from 'svelte';
+  import {untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {unlessConnectionLost} from '$lib/services/backend-connection';
-  import type {AddedWord, AddedWords} from './added-words.svelte';
+  import type {AddedWord, AddedWords, ListPrompt} from './added-words.svelte';
   import {EMPTY_DRAFT, readDraft, storeDraft, takeOverDraft, type Draft} from './word-draft';
   import type {StoredWord} from './word-store';
 
+  interface Props {
+    words: AddedWords;
+    focusAtOnce: boolean;
+    /** The meaning from a word list. Then only the word is typed. */
+    prompt?: ListPrompt;
+    /** Enter in the empty field */
+    onEmptyEnter?: () => void;
+  }
+
   /** Word, Enter, meaning, Enter. */
-  const {words, focusAtOnce}: {words: AddedWords; focusAtOnce: boolean} = $props();
+  const {words, focusAtOnce, prompt, onEmptyEnter}: Props = $props();
   const api = useMiniLcmApi();
   const writingSystems = useWritingSystemService();
   const morphTypes = useMorphTypesService();
   const wordWs = $derived(writingSystems.vernacularNoAudio[0]);
   const glossWs = $derived(writingSystems.analysisNoAudio[0]);
 
-  const place = words.project;
-  let draft = $state.raw(readDraft(words, place));
+  // In a list, half-typed text waits with its meaning, because the place can move without this field knowing:
+  // another window moves it too, and it counts after a reload
+  const place = $derived([words.project, ...(prompt ? [prompt.language, prompt.gloss] : [])].join(':'));
+  let draft = $derived(readDraft(words, place));
 
   function setDraft(changes: Partial<Draft>) {
     draft = {...draft, ...changes};
@@ -34,8 +45,8 @@
 
   let wordInput = $state<HTMLElement | null>(null);
   let glossInput = $state<HTMLElement | null>(null);
-  let known = $state.raw<{word: string; gloss: string; meanings: string}>();
-  onMount(() => {
+  let known = $state.raw<{word: string; gloss: string; meanings: string; prompt?: ListPrompt}>();
+  $effect(() => {
     if (!wordInput || !(focusAtOnce || matchMedia('(pointer: fine)').matches)) return;
     // Hidden while the project loads, and then it can't take the focus
     const observer = new ResizeObserver(() => {
@@ -50,18 +61,21 @@
   /** The word that the field is about, once its text was entered */
   let entered: AddedWord | undefined;
   let resuming: Promise<unknown> | undefined;
-  let gone = false;
-  onDestroy(() => {
-    gone = true;
-    entered = resuming = undefined;
+  $effect(() => {
+    const here = place;
+    let left = false;
+    untrack(() => {
+      if (draft.word || draft.gloss) return resumeDraft();
+      void takeOverDraft(words, here, () => !left && !draft.word && !draft.gloss, (found) => {
+        setDraft(found);
+        resumeDraft();
+      }).catch(logError);
+    });
+    return () => {
+      left = true;
+      entered = resuming = undefined;
+    };
   });
-  if (draft.word || draft.gloss) resumeDraft();
-  else {
-    void takeOverDraft(words, place, () => !gone && !draft.word && !draft.gloss, (left) => {
-      setDraft(left);
-      resumeDraft();
-    }).catch(logError);
-  }
 
   function resumeDraft() {
     if (!draft.added) return;
@@ -72,8 +86,8 @@
     });
   }
 
-  function save(typed: string): AddedWord {
-    return words.addText(...parts(typed));
+  function save(typed: string, about?: ListPrompt): AddedWord {
+    return words.addText(about, ...parts(typed));
   }
 
   function parts(typed: string): [word: string, morphType?: MorphTypeKind, marked?: string] {
@@ -96,7 +110,7 @@
     if (resuming) return void resuming.then(enterWord);
     if (entered?.text !== typed) {
       known = undefined;
-      keepUpWith(entered ? correct(entered, typed) : words.begin(() => findSame(typed), ...parts(typed)));
+      keepUpWith(entered ? correct(entered, typed) : words.begin(prompt, () => findSame(typed), ...parts(typed)));
     }
     glossInput?.focus();
   }
@@ -138,43 +152,54 @@
       }
       words.remove(word); // a saved stem can't become an affix
     }
-    return words.begin(() => findSame(typed), ...changed);
+    return words.begin(prompt, () => findSame(typed), ...changed);
   }
 
   function enterGloss() {
+    const about = prompt;
     if (!draft.word.trim()) return wordInput?.focus();
     if (resuming) return void resuming.then(enterGloss);
     enterWord();
     const typed = draft.word.trim();
-    const gloss = draft.gloss.trim();
+    const gloss = about?.gloss ?? draft.gloss.trim();
     let word = entered!;
-    if (word.existing && !tellKnown(word, typed, gloss) || !word.existing && !words.words.includes(word)) {
-      word = save(typed); // it has another meaning, or was removed before its meaning was there
+    if (word.existing && !tellKnown(word, typed, gloss, about) || !word.existing && !words.words.includes(word)) {
+      word = save(typed, about); // it has another meaning, or was removed before its meaning was there
     }
     if (!word.existing) {
-      words.setGloss(word, gloss);
-      void word.answer.then(() => tellKnown(word, typed, gloss));
+      words.setGloss(word, about ? '' : gloss);
+      void word.answer.then(() => tellKnown(word, typed, gloss, about));
     }
     entered = undefined;
     draft = EMPTY_DRAFT;
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
     // The app can be closed right now, so the text stays stored until the word is
-    void words.stored.then(() => storeDraft(words, place, draft));
+    const here = place;
+    void words.stored.then(() => storeDraft(words, here, here === place ? draft : EMPTY_DRAFT));
   }
 
   /** False if the dictionary doesn't have it with this meaning */
-  function tellKnown({existing, data: {topic}}: AddedWord, typed: string, gloss: string): boolean {
+  function tellKnown({existing, data: {topic}}: AddedWord, typed: string, gloss: string, about?: ListPrompt): boolean {
     if (!existing?.length) return false;
-    const [same] = gloss ? words.sensesWith(existing, gloss) : [];
+    const [same] = gloss ? words.sensesWith(existing, gloss, about?.language) : [];
     if (gloss && !same) return false;
-    known = {word: typed, gloss, meanings: existing.map(entry => writingSystems.glosses(entry)).filter(Boolean).join('; ')};
+    known = {word: typed, gloss, meanings: existing.map(entry => writingSystems.glosses(entry)).filter(Boolean).join('; '), prompt: about};
     if (same && topic && !same.semanticDomains.some(({id}) => id === topic.id)) void api.addSemanticDomainToSense(same.id, topic);
     return true;
   }
 
+  /** Call before the prompt changes: text without an Enter would get the next one's meaning. */
+  export function enter() {
+    if (draft.word.trim()) enterGloss();
+  }
+
+  export function focus() {
+    wordInput?.focus();
+  }
+
   function addAnyway() {
     if (!known) return;
-    words.setGloss(save(known.word), known.gloss);
+    words.setGloss(save(known.word, known.prompt), known.prompt ? '' : known.gloss);
     known = undefined;
     wordInput?.focus();
   }
@@ -182,23 +207,26 @@
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    if (event.currentTarget === wordInput) enterWord();
+    if (prompt && !draft.word.trim()) onEmptyEnter?.();
+    else if (event.currentTarget === wordInput && !prompt) enterWord();
     else enterGloss();
   }
 </script>
 
 {#if wordWs && glossWs}
-  <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+  <div class={['grid gap-3 items-end', prompt ? 'grid-cols-[1fr_auto]' : 'sm:grid-cols-[1fr_1fr_auto]']}>
     <div class="flex flex-col gap-1">
       <Label for="add-word">{$t`Word`} <span class="text-muted-foreground font-normal">{wordWs.name}</span></Label>
-      <Input id="add-word" bind:ref={wordInput} bind:value={() => draft.word, setWord} {onkeydown} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
+      <Input id="add-word" bind:ref={wordInput} bind:value={() => draft.word, setWord} {onkeydown} enterkeyhint={prompt ? 'done' : 'next'} dir="auto" lang={wordWs.wsId}
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck={false} class="h-12 text-lg md:text-lg" />
     </div>
-    <div class="flex flex-col gap-1">
-      <Label for="add-gloss">{$t`Meaning`} <span class="text-muted-foreground font-normal">{glossWs.name}</span></Label>
-      <Input id="add-gloss" bind:ref={glossInput} bind:value={() => draft.gloss, gloss => setDraft({gloss})} {onkeydown} enterkeyhint="done" dir="auto" lang={glossWs.wsId}
-        autocapitalize="off" autocomplete="off" class="h-12 text-lg md:text-lg" />
-    </div>
+    {#if !prompt}
+      <div class="flex flex-col gap-1">
+        <Label for="add-gloss">{$t`Meaning`} <span class="text-muted-foreground font-normal">{glossWs.name}</span></Label>
+        <Input id="add-gloss" bind:ref={glossInput} bind:value={() => draft.gloss, gloss => setDraft({gloss})} {onkeydown} enterkeyhint="done" dir="auto" lang={glossWs.wsId}
+          autocapitalize="off" autocomplete="off" class="h-12 text-lg md:text-lg" />
+      </div>
+    {/if}
     <Button class="h-12" icon="i-mdi-plus" title={$t`Add this word`} size="icon" onclick={enterGloss} />
   </div>
   {#if known}

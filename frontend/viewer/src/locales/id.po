@@ -240,6 +240,12 @@ msgstr "{num, plural, one {# sisa kata} other {# sisa kata}}"
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {Tampilkan # lainnya...} other {Tampilkan # lainnya...}}"
 
+#. Button in the dialog for choosing a word list: goes through these meanings, one at a time
+#. # is how many meanings the list has
+#: src/project/add-words/WordListDialog.svelte
+msgid "{num, plural, one {Start with # meaning} other {Start with # meanings}}"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "You filled in # word"
 #. Summary on the task-done screen. # is how many entries the user completed.
@@ -678,6 +684,11 @@ msgstr ""
 msgid "Already have a plugin file? It runs in the preview straight away, before anyone else can see it."
 msgstr ""
 
+#. For screen readers: names the words the dictionary already has for the current meaning of a word list
+#: src/project/add-words/ExistingWords.svelte
+msgid "Already in the dictionary"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Also on this network"
 msgstr ""
@@ -716,6 +727,13 @@ msgstr "Fitur analitik dinonaktifkan."
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Another FieldWorks Lite window is already sharing a project. Stop sharing it there first."
+msgstr ""
+
+#. Button that shows the place in the list (e.g. 12 / 300), and the title of the dialog it opens. The new list replaces the old one
+#: src/project/add-words/WordListBar.svelte
+#: src/project/add-words/WordListBar.svelte
+#: src/project/add-words/WordListDialog.svelte
+msgid "Another word list"
 msgstr ""
 
 #. Relevant view: Classic
@@ -880,6 +898,7 @@ msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
+#: src/project/add-words/WordListPrompt.svelte
 msgid "Back"
 msgstr "Kembali"
 
@@ -1080,6 +1099,11 @@ msgstr "Mencari kata-kata serupa…"
 msgid "Checking for updates..."
 msgstr "Memeriksa pembaruan..."
 
+#. Button in the dialog for choosing a word list. Opens a text or CSV file of the device
+#: src/project/add-words/WordListDialog.svelte
+msgid "Choose a file"
+msgstr ""
+
 #: src/project/sync/FolderPicker.svelte
 msgid "Choose a folder"
 msgstr ""
@@ -1148,6 +1172,11 @@ msgstr "Tutup"
 msgid "Close Dictionary"
 msgstr "Tutup Kamus"
 
+#. Button (a cross) on the page for adding words. The place in the list is kept
+#: src/project/add-words/WordListBar.svelte
+msgid "Close the word list"
+msgstr ""
+
 #. Activity-log line: a user closed (resolved) a discussion thread. Matches the "Closed" status in the comments dialog.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Closed comment thread"
@@ -1167,6 +1196,11 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "Color"
 msgstr "Warna"
+
+#. Field label in the dialog for choosing a word list: which column of a table has the meanings
+#: src/project/add-words/WordListDialog.svelte
+msgid "Column"
+msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Comment"
@@ -2203,6 +2237,11 @@ msgstr ""
 msgid "FieldWorks Lite may not use the microphone. Allow it in the settings of your device."
 msgstr ""
 
+#. Explanation in the dialog for choosing a word list
+#: src/project/add-words/WordListDialog.svelte
+msgid "FieldWorks Lite shows the meanings one by one, and you add your words for them."
+msgstr ""
+
 #. Explanatory text in a popover on the sync panel. "FieldWorks Lite" and "FieldWorks Classic" are product names — do not translate.
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "FieldWorks Lite users will automatically receive changes that were made in FieldWorks Classic. FieldWorks Classic users will see changes that were made in FieldWorks Lite after they do Send/Receive."
@@ -2438,6 +2477,12 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Go back to the previous version"
+msgstr ""
+
+#. Button (a round arrow with a number) at the end of a word list: starts again, with only the meanings that have no word yet
+#: src/project/add-words/WordListPrompt.svelte
+#: src/project/add-words/WordListPrompt.svelte
+msgid "Go through the meanings without a word"
 msgstr ""
 
 #. Button link to navigate to entry
@@ -2707,6 +2752,11 @@ msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Keep previewing"
+msgstr ""
+
+#. Field label in the dialog for choosing a word list: the language in which its meanings are written
+#: src/project/add-words/WordListDialog.svelte
+msgid "Language of the list"
 msgstr ""
 
 #: src/lib/components/audio/OfferAudioDialog.svelte
@@ -3248,6 +3298,7 @@ msgstr "Kata Baru"
 msgid "Newest first"
 msgstr "Yang terbaru terlebih dahulu"
 
+#: src/project/add-words/WordListPrompt.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "Next"
 msgstr "Berikutnya"
@@ -3567,6 +3618,11 @@ msgstr ""
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Satu komit FieldWorks Classic dapat terdiri dari perubahan pada beberapa entri atau bidang. Di sisi lain, komit hanya dapat memengaruhi data yang tidak disinkronkan ke FieldWorks Lite."
 
+#. Field label of the big text box into which a word list is pasted, e.g. water, father, moon
+#: src/project/add-words/WordListDialog.svelte
+msgid "One meaning per line"
+msgstr ""
+
 #. In the recording dialog and the menu of a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
 #: src/lib/components/audio/FieldAudioDialog.svelte
 #: src/lib/components/field-editors/audio-input.svelte
@@ -3782,6 +3838,7 @@ msgstr ""
 
 #: src/lib/components/dictionary/UnwrittenWord.svelte
 #: src/project/add-words/AddWordsView.svelte
+#: src/project/add-words/ExistingWords.svelte
 msgid "Photo without a word"
 msgstr ""
 
@@ -4872,6 +4929,11 @@ msgstr ""
 msgid "Specific field"
 msgstr "Bidang tertentu"
 
+#. Button in the dialog for choosing a word list, while there is no list yet. Later: "Start with # meanings"
+#: src/project/add-words/WordListDialog.svelte
+msgid "Start"
+msgstr ""
+
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "Mulailah percakapan"
@@ -5243,6 +5305,11 @@ msgstr "Entri ini mungkin sudah ada"
 msgid "This example doesn't exist."
 msgstr ""
 
+#. Error in the dialog for choosing a word list, e.g. for an Excel or Word file
+#: src/project/add-words/WordListDialog.svelte
+msgid "This file can't be read. Save it as a text or CSV file, or copy the meanings and paste them here."
+msgstr ""
+
 #: src/project/add-words/AddWordsView.svelte
 msgid "This file can't be used as a photo"
 msgstr ""
@@ -5275,10 +5342,21 @@ msgstr ""
 msgid "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to make this change to your dictionary:"
 msgstr ""
 
+#. For screen readers: a big check mark after the last meaning of a word list
+#: src/project/add-words/WordListPrompt.svelte
+msgid "This is the end of the list"
+msgstr ""
+
 #. Explains why the app asks for the user's name: it is shown on their edits and comments.
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
+msgstr ""
+
+#. Error in the dialog for choosing a word list
+#. {0} is a number, e.g. 10,000
+#: src/project/add-words/WordListDialog.svelte
+msgid "This list is too long. It can have {0} meanings."
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
@@ -5905,6 +5983,13 @@ msgstr "kata"
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Kata"
+
+#. A list of meanings (e.g. water, father, moon) that somebody goes through to add their word for each. Not the list of words in the dictionary
+#. Button on the page for adding words, and title of the dialog for choosing such a list
+#: src/project/add-words/AddWordsView.svelte
+#: src/project/add-words/WordListDialog.svelte
+msgid "Word list"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"
