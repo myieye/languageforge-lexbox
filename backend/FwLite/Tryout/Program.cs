@@ -47,10 +47,17 @@ Directory.CreateDirectory(Path.Combine(root, "templates"));
 switch (args[0])
 {
     case "sync": await Sync(args[1], args[2], args[3]); break;            // crdtDir code fwName
+    case "round": // crdtDir code fwName outDir: two syncs, both sides as json, and a full replay of a copy
+        await Sync(args[1], args[2], args[3]); await Sync(args[1], args[2], args[3]);
+        await DumpCrdt(args[1], args[2], Path.Combine(args[4], "crdt.json")); await DumpFw(args[3], Path.Combine(args[4], "fw.json"));
+        await Replay(args[1], args[2], Path.Combine(args[4], "replay")); await DumpCrdt(Path.Combine(args[4], "replay"), args[2], Path.Combine(args[4], "replay.json"));
+        break;
+    case "replay": await Replay(args[1], args[2], args[3]); break;
     case "crdtsync": await CrdtSync(args[1], args[2], args[3], args[4]); break; // dirA codeA dirB codeB
     case "dump-crdt": await DumpCrdt(args[1], args[2], args[3]); break;
     case "dump-fw": await DumpFw(args[1], args[2]); break;
     case "seed": Seed(args[1]); break;
+    case "seed-links": Seed(args[1]); WithCache(args[1], World.LabSeed); break;
     case "http": await Http(args[1], args[2], args[3]); break;       // crdtDir code url
     case "join": await Join(args[1], args[2], args[3]); break;       // new dir, dir of the server, code
     case "serve": await LabServer.Serve(args[1], args[2]); break;    // url, Postgres
@@ -118,6 +125,17 @@ async Task CrdtSync(string dirA, string codeA, string dirB, string codeB)
     Console.WriteLine($"CRDTSYNC toA={r.MissingFromLocal.Length} toB={r.MissingFromRemote.Length}");
 }
 
+async Task Replay(string dir, string code, string outDir)
+{
+    if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
+    Directory.CreateDirectory(outDir);
+    using (var from = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(dir, code + ".sqlite")}")) { from.Open(); using var to = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(outDir, code + ".sqlite")}"); to.Open(); from.BackupDatabase(to); }
+    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+    await using var sp = Services(outDir); await using var scope = sp.CreateAsyncScope();
+    await scope.ServiceProvider.OpenCrdtProject(sp.GetRequiredService<CrdtProjectsService>().GetProject(code)!);
+    await scope.ServiceProvider.GetRequiredService<DataModel>().RegenerateSnapshots();
+}
+
 async Task DumpCrdt(string dir, string code, string file)
 {
     await using var sp = Services(dir); await using var scope = sp.CreateAsyncScope();
@@ -127,6 +145,7 @@ async Task DumpCrdt(string dir, string code, string file)
 
 async Task DumpFw(string name, string file)
 {
+    System.Diagnostics.Trace.Listeners.Clear(); // links from FieldWorks have no id, and asking for it asserts
     await using var sp = Services(Path.Combine(root, "none"));
     using var api = sp.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(new(name, FwDir()), false);
     sp.GetRequiredService<TableMedia>().Scan(api.Cache);
