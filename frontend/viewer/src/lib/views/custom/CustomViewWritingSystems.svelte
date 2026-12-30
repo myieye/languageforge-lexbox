@@ -6,6 +6,7 @@
 
   import type {WritingSystemSelection} from '$project/data';
   import type {IViewWritingSystem} from '$lib/dotnet-types';
+  import {writingSystemLabel} from './writing-system-label';
 
   type WsKind = Extract<WritingSystemSelection, 'vernacular' | 'analysis'>;
 
@@ -23,7 +24,7 @@
 
   function getLabel(wsId: string): string {
     const ws = writingSystems.find((ws) => ws.wsId === wsId);
-    return ws ? `${ws.name} (${ws.abbreviation})` : wsId;
+    return ws ? writingSystemLabel(ws, writingSystems) : wsId;
   }
 
   function isChecked(wsId: string): boolean {
