@@ -37,6 +37,8 @@ interface Answer {
   mayWait?: boolean;
   /** The word was taken off with the bin in this window, and nobody put it back */
   removed?: Page;
+  /** Somebody wrote a note in the word, so the bin never deletes it. If its text is entered again, there are two. */
+  noted?: boolean;
   /** Chosen when it was begun, with the name that is on the screen */
   topic?: string;
 }
@@ -245,7 +247,7 @@ class History {
       if (typed) answer.topic = typed;
       return `${text} ${typed}`;
     }],
-    'bin': [3, async (page) => {
+    'bin': [9, async (page) => {
       const before = (await this.#stored(page)).filter(({removed}) => removed).map(({id}) => id);
       const text = await page.locator('[data-testid=word-card] p').allTextContents();
       if ([...this.answers].some(([part, {again}]) => again && text.some(shown => new RegExp(`${part}\\b`).test(shown)))) return false;
@@ -256,19 +258,19 @@ class History {
       this.#undo.set(page, removed!);
       return removed!.join();
     }],
-    'put it back': [4, async (page) => {
+    'put it back': [6, async (page) => {
       if (!(await this.#press(page, 'button[title="Put the word back"]')).possible) return false;
       const parts = this.#undo.get(page)!;
       for (const part of parts) if (this.answers.has(part)) this.answers.get(part)!.removed = undefined;
       return parts.join();
     }],
-    'somebody writes a note in the removed word': [3, async (page) => {
+    'somebody writes a note in the removed word': [6, async (page) => {
       if (!await page.locator('button[title="Put the word back"]').isVisible()) return false;
       const parts = this.#undo.get(page)!;
       const entry = [...this.dictionary.entries.values()].find(entry => parts.every(part => JSON.stringify(entry).includes(`"${part}"`)));
       if (!entry) return false;
       entry.note = {en: {spans: [{text: 'a note', ws: 'en'}]}};
-      for (const part of parts) if (this.answers.has(part)) this.answers.get(part)!.removed = undefined;
+      for (const part of parts) if (this.answers.has(part)) Object.assign(this.answers.get(part)!, {noted: true, removed: undefined});
       return parts.join();
     }],
     'empty the field': [1, async (page) => {
@@ -432,6 +434,14 @@ class History {
     await expect.poll(() => this.#unsaved(page)).toEqual([]);
   }
 
+  /** A word is taken off, and then this happens */
+  async bin(then: 'reload' | 'put it back' | 'somebody writes a note in the removed word') {
+    await this.try(this.#pick(['say', 'photo']));
+    if (then !== 'reload' || this.random() < 0.5) await expect.poll(() => this.#unsaved(this.windows[0])).toEqual([]);
+    expect(await this.try('bin')).toBe(true);
+    expect(await this.try(then)).toBe(true);
+  }
+
   stall() {
     this.dictionary.fault = 'stalled';
     this.log.push('the backend is stalled');
@@ -464,8 +474,12 @@ class History {
       topics: senses.flatMap(({semanticDomains}) => semanticDomains.flatMap(({name}) => Object.values(name))),
       meanings: senses.flatMap(({gloss}) => Object.values(gloss)),
     }));
-    for (const [part, {prompt, gloss, entered, mayWait, again, topic, removed}] of this.answers) {
+    for (const [part, {prompt, gloss, entered, mayWait, again, topic, removed, noted}] of this.answers) {
       const having = entries.filter(({parts}) => parts.includes(part));
+      if (noted) {
+        expect(having.length, `${part} stays with its note`).toBeGreaterThan(0);
+        continue;
+      }
       if (removed) {
         expect(having, `${part} was removed`).toEqual([]);
         continue;
@@ -577,8 +591,10 @@ for (let seed = FIRST; seed < FIRST + COUNT; seed++) {
       else {
         const then = ([undefined, 'the app closes', 'a photo', 'nothing'] as const)[seed / 2 % 4];
         if (then) await history.typeTwice(then);
-        history.stall();
+        if (seed % 4) history.stall();
       }
+      const thenBin = (['reload', 'put it back', 'somebody writes a note in the removed word'] as const)[seed % 3];
+      if (!history.answers.size) await history.bin(thenBin);
       for (let i = 0; i < STEPS; i++) await history.step();
       await history.check();
       if (process.env.SHOW_HISTORIES) console.log(`Passed ${seed}:\n${history.log.join('\n')}`);
