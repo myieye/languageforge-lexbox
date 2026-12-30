@@ -24,6 +24,7 @@
   import * as Editor from '$lib/components/editor';
   import Icon from '$lib/components/ui/icon/icon.svelte';
   import DuplicateCheckSection from './duplicate-check/DuplicateCheckSection.svelte';
+  import CitationFormField from './field-editors/CitationFormField.svelte';
   import EntryEditorPrimitive from './object-editors/EntryEditorPrimitive.svelte';
   import ObjectHeader from './object-editors/ObjectHeader.svelte';
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
@@ -281,7 +282,7 @@
         ]}>
         <Editor.Root bind:this={editor}>
           <Editor.Grid>
-            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry {lexemeFormNotes}
+            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry citationFormElsewhere {lexemeFormNotes}
               onchange={onEntryFieldChanged}
               publishInDescription={entryTemplate?.publishIn?.length ? publishInNote : undefined} />
             {#if sense}
@@ -303,9 +304,9 @@
               </div>
             {/if}
             <!-- Few words need it while they are being added, and above the meaning it is a Tab stop for every language between the word and its gloss -->
-            <OverrideFields shownFields={['citationForm']}>
-              <EntryEditorPrimitive bind:entry modalMode newEntry onchange={onEntryFieldChanged} />
-            </OverrideFields>
+            <Editor.SubGrid style="grid-template-areas: 'citationForm citationForm citationForm'">
+              <CitationFormField bind:value={entry.citationForm} onchange={() => onEntryFieldChanged(entry, 'citationForm')} />
+            </Editor.SubGrid>
           </Editor.Grid>
         </Editor.Root>
       </OverrideFields>
