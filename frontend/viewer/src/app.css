@@ -5,6 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 @custom-variant pointer (@media (hover: hover));
 @custom-variant paratext (&:is([data-paratext="true"] *));
+/* Little is left above the keyboard of a phone: see is-short.svelte.ts */
+@custom-variant short (&:is([data-short] *));
 
 /* Bundled whole, since Google's subsets leave out most combining marks (e.g. U+032F in IPA).
    See lib/assets/fonts/noto-sans/README.md */
