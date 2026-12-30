@@ -296,19 +296,20 @@ test.describe('Special letters', () => {
       const field = (id: string) => page.getByRole('dialog').locator(`[data-field-id="${id}"] input`).first();
       await expect(field('lexemeForm')).toBeFocused();
       await expect(row(page)).toBeVisible();
+      const lower = page.getByRole('dialog').locator('[data-field-id="lexemeForm"] input').last();
       const bottomOf = async (locator: Locator) => {
         const box = (await locator.boundingBox())!;
         return box.y + box.height;
       };
-      const distance = (await bottomOf(field('citationForm'))) - (await bottomOf(row(page)));
+      const distance = (await bottomOf(lower)) - (await bottomOf(row(page)));
       await page.setViewportSize({width: 390, height: Math.round(520 + distance)});
       await expect
-        .poll(async () => Math.abs((await bottomOf(field('citationForm'))) - (await bottomOf(row(page)))))
+        .poll(async () => Math.abs((await bottomOf(lower)) - (await bottomOf(row(page)))))
         .toBeLessThan(2);
 
-      await field('citationForm').focus();
+      await lower.focus();
       await expect
-        .poll(async () => (await row(page).boundingBox())!.y - (await bottomOf(field('citationForm'))))
+        .poll(async () => (await row(page).boundingBox())!.y - (await bottomOf(lower)))
         .toBeGreaterThanOrEqual(0);
     });
 

@@ -356,7 +356,9 @@
   let request = $state.raw<Request>({entry: {}});
   const entryTemplate = $derived(request.entry);
   const senseTemplate = $derived(request.sense);
-  const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
+  /** The one of an unfinished word, which can be from a version that showed the field in every view */
+  let citationFormOfDraft = $state.raw<IEntry['citationForm']>();
+  const fields = $derived(newEntryFields(view, {citationForm: citationFormOfDraft, ...entryTemplate}, senseTemplate));
   const showSense = $derived(view.senseFields.some(({fieldId}) => fields.includes(fieldId)));
   // The searched text's writing system shows too, even if the view hides it
   const lexemeFormWs = $derived(writingSystemService.filterWs(writingSystemService.vernacular, view.vernacular
@@ -412,6 +414,7 @@
     request = requested;
     offered = otherDraft;
     continuing = false;
+    citationFormOfDraft = undefined;
     const tmpEntry = defaultEntry();
     publishInIsFromTemplate = undefined;
     entry = {...tmpEntry, ...request.entry, senses: [], id: tmpEntry.id};
@@ -428,6 +431,7 @@
     request = draft.request;
     offered = undefined;
     continuing = true;
+    citationFormOfDraft = draft.entry.citationForm;
     publishInIsFromTemplate = partOfSpeechIsFromTemplate = semanticDomainIsFromTemplate = false;
     // Another id until it was sent: a window opened from this one has a copy, and may have added that
     const id = draft.sent ? draft.entry.id : randomId();
@@ -511,6 +515,22 @@
       entry.senses = [sense];
   }
 
+  /** The button that was pressed is gone, so the focus needs a new place. */
+  async function focusSense(selector: string) {
+    await tick();
+    [...dialogContent?.querySelectorAll<HTMLElement>(selector) ?? []].find(element => element.getClientRects().length)?.focus();
+  }
+
+  function onSenseRemoved() {
+    sense = undefined;
+    void focusSense('[data-no-sense] button');
+  }
+
+  function onSenseAdded() {
+    addSense();
+    void focusSense('[data-new-sense] [data-field-id] :is(input, button, [contenteditable="true"])');
+  }
+
   function onClosing() {
     if (requester) {
       requester.resolve(lastAdded);
@@ -583,17 +603,21 @@
               onchange={onEntryFieldChanged}
               publishInDescription={entryTemplate?.publishIn?.length ? publishInNote : undefined} />
             {#if sense}
-              <Editor.SubGrid>
-                <ObjectHeader type="sense">
-                  <Button onclick={() => sense = undefined} size="icon" variant="secondary" icon="i-mdi-trash-can" title={pt($t`Remove sense`, $t`Remove meaning`, viewService.currentView)} />
-                </ObjectHeader>
+              <Editor.SubGrid data-new-sense>
+                <ObjectHeader type="sense" />
                 <SenseEditorPrimitive bind:sense
                   partOfSpeechDescription={partOfSpeechIsFromTemplate ? fromActiveFilter : undefined}
                   semanticDomainsDescription={semanticDomainIsFromTemplate ? fromActiveFilter : undefined} />
+                <!-- Below the fields, so that it isn't a Tab stop between the word and its gloss -->
+                <div class="col-span-full flex justify-end">
+                  <Button onclick={onSenseRemoved} size="xs" variant="ghost" icon="i-mdi-trash-can">
+                    {pt($t`Remove sense`, $t`Remove meaning`, viewService.currentView)}
+                  </Button>
+                </div>
               </Editor.SubGrid>
             {:else if showSense}
-              <div class="col-span-full flex justify-end">
-                <AddSenseButton onclick={addSense} />
+              <div class="col-span-full flex justify-end" data-no-sense>
+                <AddSenseButton onclick={onSenseAdded} />
               </div>
             {/if}
           </Editor.Grid>

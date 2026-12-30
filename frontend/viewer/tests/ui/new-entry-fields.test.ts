@@ -54,12 +54,12 @@ test.describe('New entry fields', () => {
   test('the built-in views show the short set of fields', async ({page}) => {
     await new DemoProjectPage(page).goto();
     const dialog = await openNewEntryDialog(page);
-    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'citationForm', 'gloss', 'definition', 'partOfSpeechId']);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss', 'definition', 'partOfSpeechId']);
     await page.keyboard.press('Escape');
 
     await useView(page, 'FieldWorks Classic');
     await openNewEntryDialog(page);
-    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'morphType', 'citationForm', 'gloss', 'definition', 'partOfSpeechId']);
+    await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'morphType', 'gloss', 'definition', 'partOfSpeechId']);
   });
 
   test('a custom view hides its hidden fields', async ({page}) => {
@@ -71,6 +71,7 @@ test.describe('New entry fields', () => {
 
   test('an unfinished word keeps the fields it was typed in', async ({page}) => {
     await new DemoProjectPage(page).goto();
+    await useCustomView(page, {entry: ['lexemeForm', 'citationForm'], sense: ['gloss'], name: 'With Display as'});
     const dialog = await openNewEntryDialog(page);
     await dialog.locator('[data-field-id="citationForm"] input').first().fill('typed-citation');
     await page.keyboard.press('Escape');
@@ -202,6 +203,6 @@ test.describe('New entry fields', () => {
       await expect(create).toBeInViewport({ratio: 1});
     }
     await create.click();
-    await expect(dialog.getByText('Word or Display as is required')).toBeInViewport({ratio: 1});
+    await expect(dialog.getByText('Word is required')).toBeInViewport({ratio: 1});
   });
 });
