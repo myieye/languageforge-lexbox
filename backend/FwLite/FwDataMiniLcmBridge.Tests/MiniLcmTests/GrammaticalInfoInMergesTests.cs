@@ -1,0 +1,226 @@
+using FluentAssertions.Execution;
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+
+namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
+
+/// <summary>
+/// Every small case of the grammatical info of two meanings that merge, or whose words do. FieldWorks' own merge of the same data is the control.
+/// </summary>
+[Collection(ProjectLoaderFixture.Name)]
+public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsyncLifetime
+{
+    public enum Merge { Words, WordsAndMeanings, MeaningsOfOneWord, MeaningsOfTwoWords }
+    /// <summary>LibLCM takes two that differ only in their stratum for the same</summary>
+    public enum Infos { Equal, OtherStratum, Different, OnlyOfSource, OnlyOfTarget, None }
+    /// <summary>Without a meaning, only words in texts name the info</summary>
+    public enum UsedBy { BothMeanings, OnlyTheSource, OnlyTheTarget, NoMeaning }
+    public enum Words { None, WithoutAMeaning, WithTheMeaning, WithTheOtherMeaning, WithAThirdMeaning, All }
+
+    private FwDataMiniLcmApi _api = null!;
+    private PartOfSpeech[] _partsOfSpeech = null!;
+    private IMoStratum _stratum = null!;
+    private ICmPossibility _exception = null!;
+    private T Create<T>() where T : class => _api.Cache.ServiceLocator.GetInstance<T>();
+
+    public async Task InitializeAsync()
+    {
+        _api = fixture.NewProjectApi("grammatical-info-in-merges", "en", "en");
+        _partsOfSpeech = [await PartOfSpeech("noun"), await PartOfSpeech("verb"), await PartOfSpeech("adjective")];
+        _api.Do(() =>
+        {
+            var morphology = _api.Cache.LangProject.MorphologicalDataOA;
+            morphology.StrataOS.Add(_stratum = Create<IMoStratumFactory>().Create());
+            morphology.ProdRestrictOA ??= Create<ICmPossibilityListFactory>().Create();
+            morphology.ProdRestrictOA.PossibilitiesOS.Add(_exception = Create<ICmPossibilityFactory>().Create());
+        });
+
+        Task<PartOfSpeech> PartOfSpeech(string name) => _api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", name } } });
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    public static TheoryData<Merge, bool> Merges => new()
+    {
+        { Merge.Words, false }, { Merge.WordsAndMeanings, false }, { Merge.WordsAndMeanings, true },
+        { Merge.MeaningsOfOneWord, false }, { Merge.MeaningsOfOneWord, true }, { Merge.MeaningsOfTwoWords, false }, { Merge.MeaningsOfTwoWords, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(Merges))]
+    public async Task NoInfoIsLostRepeatedOrLeftBehind(Merge merge, bool chooseThatOfTheSource)
+    {
+        using var scope = new AssertionScope();
+        foreach (var infos in Enum.GetValues<Infos>())
+        foreach (var usedBy in Enum.GetValues<UsedBy>())
+        foreach (var words in Enum.GetValues<Words>())
+        // Which of two equal ones LibLCM deletes depends on their random ids
+        for (var i = 0; i < 3; i++)
+        {
+            var name = $"{infos}, {usedBy}, words: {words}";
+            var data = await Data.Create(this, infos, usedBy, words);
+            var control = await Data.Create(this, infos, usedBy, words);
+            var (ofSource, ofTarget) = (data.Source.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId(), data.Target.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId());
+            var chosen = chooseThatOfTheSource ? ofSource ?? ofTarget : ofTarget ?? ofSource;
+            string? controlFailure = null;
+            if (merge is Merge.MeaningsOfOneWord) foreach (var each in new[] { data, control }) each.MoveSourceToTarget();
+            try
+            {
+                await Run(merge, data, chosen);
+            }
+            catch (Exception e)
+            {
+                scope.AddPreFormattedFailure($"{name}: {e.GetType().Name} {e.Message}");
+                continue;
+            }
+            try
+            {
+                _api.Do(() => FlexMerge(merge, control));
+            }
+            catch (Exception e)
+            {
+                controlFailure = e.Message;
+            }
+
+            data.Check(name, merge, chosen, scope);
+            if (controlFailure is null && !chooseThatOfTheSource && data.State() != control.State())
+                scope.AddPreFormattedFailure($"{name}: {data.State()}, but in FieldWorks {control.State()}");
+        }
+    }
+
+    private async Task Run(Merge merge, Data data, Guid? chosen)
+    {
+        var (source, target) = ((await _api.GetEntry(data.SourceWord.Guid))!, (await _api.GetEntry(data.TargetWord.Guid))!);
+        var result = target.Copy();
+        var sense = result.Senses.Single(s => s.Id == data.Target.Guid);
+        sense.PartOfSpeechId = chosen;
+        if (merge is Merge.Words) await _api.MergeEntries(source, target, target.Copy());
+        else if (merge is Merge.WordsAndMeanings) await _api.MergeEntries(source, target, result, new Dictionary<Guid, Guid> { [data.Source.Guid] = data.Target.Guid });
+        else await _api.CombineSenses(data.Source.Guid, data.Target.Guid, sense);
+    }
+
+    private static void FlexMerge(Merge merge, Data data)
+    {
+        if (merge is Merge.Words or Merge.WordsAndMeanings) data.TargetWord.MergeObject(data.SourceWord, true);
+        if (merge is Merge.MeaningsOfTwoWords)
+        {
+            // LibLCM leaves it in the old word
+            if (data.Source.MorphoSyntaxAnalysisRA is { } info) data.TargetWord.MorphoSyntaxAnalysesOC.Add(info);
+            data.TargetWord.SensesOS.Add(data.Source);
+        }
+        if (merge is not Merge.Words) data.Target.MergeObject(data.Source, true);
+    }
+
+    private sealed class Data
+    {
+        public required ILexEntry SourceWord, TargetWord;
+        public required ILexSense Source, Target, SourceThird, TargetThird;
+        private readonly List<(IWfiMorphBundle Word, ILexSense? Sense, string Info, bool OfSource)> _words = [];
+        private IMoMorphSynAnalysis[] _unused = [];
+
+        public static async Task<Data> Create(GrammaticalInfoInMergesTests test, Infos infos, UsedBy usedBy, Words words)
+        {
+            var (source, target) = (await Word("source"), await Word("target"));
+            Data data = null!;
+            test._api.Do(() =>
+            {
+                data = new()
+                {
+                    SourceWord = Lex(source), TargetWord = Lex(target),
+                    Source = Lex(source).SensesOS[0], SourceThird = Lex(source).SensesOS[1],
+                    Target = Lex(target).SensesOS[0], TargetThird = Lex(target).SensesOS[1],
+                };
+                data.SourceThird.MorphoSyntaxAnalysisRA = Info(data.SourceWord, 2, false, true);
+                data.TargetThird.MorphoSyntaxAnalysisRA = Info(data.TargetWord, 2, false, false);
+                var ofSource = infos is Infos.OnlyOfTarget or Infos.None ? null : Info(data.SourceWord, infos is Infos.Different ? 1 : 0, infos is Infos.OtherStratum, false);
+                var ofTarget = infos is Infos.OnlyOfSource or Infos.None ? null : Info(data.TargetWord, 0, false, false);
+                if (usedBy is UsedBy.BothMeanings or UsedBy.OnlyTheSource) data.Source.MorphoSyntaxAnalysisRA = ofSource;
+                if (usedBy is UsedBy.BothMeanings or UsedBy.OnlyTheTarget) data.Target.MorphoSyntaxAnalysisRA = ofTarget;
+                foreach (var info in new[] { ofSource, ofTarget }.OfType<IMoStemMsa>())
+                {
+                    var isSource = info == ofSource;
+                    // Two of each: LibLCM takes the first one along
+                    for (var i = 0; i < 2; i++)
+                    {
+                        if (words is Words.WithoutAMeaning or Words.All) data.AddWord(test, info, null, isSource);
+                        if (words is Words.WithTheMeaning or Words.All) data.AddWord(test, info, isSource ? data.Source : data.Target, isSource);
+                        if (words is Words.WithTheOtherMeaning or Words.All) data.AddWord(test, info, isSource ? data.Target : data.Source, isSource);
+                        if (words is Words.WithAThirdMeaning or Words.All) data.AddWord(test, info, isSource ? data.SourceThird : data.TargetThird, isSource);
+                    }
+                }
+            });
+            data._unused = [.. data.SourceWord.MorphoSyntaxAnalysesOC.Concat(data.TargetWord.MorphoSyntaxAnalysesOC).Where(i => !i.ReferringObjects.Any())];
+            return data;
+
+            Task<Entry> Word(string form) => test._api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", $"{form} {Guid.NewGuid()}" } }, Senses = [Sense(), Sense()] });
+            Sense Sense() => new() { Id = Guid.NewGuid(), Gloss = { { "en", "gloss" } } };
+            ILexEntry Lex(Entry entry) => test._api.EntriesRepository.GetObject(entry.Id);
+
+            IMoStemMsa Info(ILexEntry entry, int partOfSpeech, bool hasStratum, bool hasException)
+            {
+                var info = test.Create<IMoStemMsaFactory>().Create();
+                entry.MorphoSyntaxAnalysesOC.Add(info);
+                info.PartOfSpeechRA = test.Create<IPartOfSpeechRepository>().GetObject(test._partsOfSpeech[partOfSpeech].Id);
+                if (hasStratum) info.StratumRA = test._stratum;
+                if (hasException) info.ProdRestrictRC.Add(test._exception);
+                return info;
+            }
+        }
+
+        private void AddWord(GrammaticalInfoInMergesTests test, IMoStemMsa info, ILexSense? sense, bool isSource)
+        {
+            var word = test.Create<IWfiWordformFactory>().Create();
+            var analysis = test.Create<IWfiAnalysisFactory>().Create();
+            word.AnalysesOC.Add(analysis);
+            var bundle = test.Create<IWfiMorphBundleFactory>().Create();
+            analysis.MorphBundlesOS.Add(bundle);
+            bundle.MsaRA = info;
+            bundle.SenseRA = sense;
+            _words.Add((bundle, sense, Describe(info), isSource));
+        }
+
+        /// <summary>As if the two meanings had always been in one word</summary>
+        public void MoveSourceToTarget()
+        {
+            var cache = TargetWord.Cache;
+            NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+            {
+                foreach (var info in SourceWord.MorphoSyntaxAnalysesOC.ToArray()) TargetWord.MorphoSyntaxAnalysesOC.Add(info);
+                foreach (var sense in new[] { Source, SourceThird }) TargetWord.SensesOS.Add(sense);
+            });
+        }
+
+        /// <summary>Without the stratum, which LibLCM doesn't compare</summary>
+        private static string Describe(IMoMorphSynAnalysis? info) => info is not IMoStemMsa stem ? "none"
+            : $"{stem.PartOfSpeechRA?.Name.get_String(stem.Cache.DefaultAnalWs).Text}{(stem.ProdRestrictRC.Count > 0 ? "+exception" : "")}";
+
+        /// <summary>All info of the word that stays, with how many meanings have it</summary>
+        public string State() => string.Join(", ", TargetWord.MorphoSyntaxAnalysesOC
+            .Select(info => $"{Describe(info)} x{TargetWord.AllSenses.Count(s => s.MorphoSyntaxAnalysisRA == info)}").Order());
+
+        public void Check(string name, Merge merge, Guid? chosen, AssertionScope scope)
+        {
+            var isCombined = merge is not Merge.Words;
+            var ofMeaning = Target.MorphoSyntaxAnalysisRA;
+            if (isCombined && ofMeaning?.GetPartOfSpeechId() != (chosen ?? ofMeaning?.GetPartOfSpeechId())) Fail("the meaning has another part of speech");
+            foreach (var (word, sense, info, ofSource) in _words)
+            {
+                var now = word.MsaRA;
+                var kind = $"a word with info of the {(ofSource ? "source" : "target")} and {(sense is null ? "no meaning" : sense == Source ? "the source" : sense == Target ? "the target" : "a third meaning")}";
+                if (now is null) Fail($"{kind} lost it");
+                else if (Describe(now) != info && !(isCombined && (now == ofMeaning || now == word.SenseRA?.MorphoSyntaxAnalysisRA))) Fail($"{kind} has {Describe(now)} instead of {info}");
+                if (word.SenseRA != (isCombined && sense == Source ? Target : sense)) Fail($"{kind} has another meaning");
+            }
+            var remaining = TargetWord.MorphoSyntaxAnalysesOC.ToArray();
+            foreach (var info in remaining.Where(i => !_unused.Contains(i) && !i.ReferringObjects.Any(o => o is ILexSense or IWfiMorphBundle))) Fail($"nothing uses {Describe(info)}");
+            if (merge is Merge.Words or Merge.WordsAndMeanings)
+                foreach (var same in remaining.GroupBy(Describe).Where(g => g.Count() > 1)) Fail($"{same.Key} is there {same.Count()} times");
+            foreach (var sense in TargetWord.AllSenses.Where(s => s.MorphoSyntaxAnalysisRA is { } info && info.Owner != TargetWord)) Fail("a meaning has info of another word");
+
+            void Fail(string what) => scope.AddPreFormattedFailure($"{name}: {what}");
+        }
+    }
+}
