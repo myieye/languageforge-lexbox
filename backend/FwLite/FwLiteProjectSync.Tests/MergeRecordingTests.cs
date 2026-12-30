@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
-using SIL.LCModel;
 using SIL.LCModel.Core.Cellar;
+using SIL.LCModel;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.Infrastructure;
 

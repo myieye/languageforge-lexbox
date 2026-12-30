@@ -15,9 +15,35 @@ public class CustomFieldModelTests
     [InlineData("LexEntry", "String", "Parsing Note", "bdb4f15e-dfbe-5e90-bf66-a7ad75307418")]
     [InlineData("LexExampleSentence", "MultiString", "Caf\u00e9", "1f655acd-9483-5822-a154-c7409588e54f")]
     [InlineData("LexExampleSentence", "MultiString", "Cafe\u0301", "1f655acd-9483-5822-a154-c7409588e54f")]
+    [InlineData("LexSense", "RA", "Caf\u00e9", "d21b2894-9525-5b6b-b76b-c5baef9a4457")]
+    [InlineData("LexSense", "RA", "Cafe\u0301", "d21b2894-9525-5b6b-b76b-c5baef9a4457")]
+    [InlineData("LexSense", "MultiUnicode", "\u1ec7", "ca1e760f-ac34-5fb2-b674-e788688d04bf")]
+    [InlineData("LexSense", "MultiUnicode", "e\u0302\u0323", "ca1e760f-ac34-5fb2-b674-e788688d04bf")]
+    [InlineData("LexEntry", "String", "\ud55c\uae00", "4276e5b0-a681-59bb-a6db-9ec590be9fba")]
+    [InlineData("LexEntry", "String", "\u1112\u1161\u11ab\u1100\u1173\u11af", "4276e5b0-a681-59bb-a6db-9ec590be9fba")]
+    // Letters that only look alike stay different
+    [InlineData("LexSense", "MultiUnicode", "fin", "83d080fa-e490-5344-bd12-08bf30288593")]
+    [InlineData("LexSense", "MultiUnicode", "\ufb01n", "2ad19f2d-fa69-548f-9f8c-0d74f12d8f69")]
     public void IdsNeverChange(string @class, string type, string name, string expected)
     {
         CustomFieldDefinition.MakeId(@class, type, name).Should().Be(new Guid(expected));
+    }
+
+    /// <summary>The spelling of a type is part of the id. That the bridge spells them like this is tested in FwDataMiniLcmBridge.Tests</summary>
+    [Theory]
+    [InlineData("Boolean", "b420a0cf-9abe-561f-9f29-3a3119afe701")]
+    [InlineData("Integer", "6e37e73d-f579-5611-9f73-ecb6f64e6f38")]
+    [InlineData("GenDate", "e06adf5d-29bf-5d81-b00f-93da3701879f")]
+    [InlineData("String", "8319838c-b155-5272-9a7c-38958fcf1067")]
+    [InlineData("MultiString", "cc55d2f1-c9a6-5889-a53a-9a9ba6326afa")]
+    [InlineData("MultiUnicode", "bce3ca36-fddd-5539-8cd4-5c70ecbbf8fc")]
+    [InlineData("OA", "5692a5c2-469b-54e4-9da4-64c697c91fd8")]
+    [InlineData("RA", "410e7e93-3047-55a6-9692-fa08599cc7e4")]
+    [InlineData("RC", "573e0f59-b526-5266-bf7c-f792d1ae0e20")]
+    [InlineData("RS", "c42c14e8-ab19-58e7-872b-2eea40d4cf69")]
+    public void IdsOfEveryTypeOfFieldWorksDialogNeverChange(string type, string expected)
+    {
+        CustomFieldDefinition.MakeId("LexSense", type, "Speaker").Should().Be(new Guid(expected));
     }
 
     // Stored in changes and part of the ids

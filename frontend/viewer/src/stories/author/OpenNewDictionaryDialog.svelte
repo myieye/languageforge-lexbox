@@ -3,7 +3,7 @@
   import {Button} from '$lib/components/ui/button';
   import {DotnetService, LoginResult} from '$lib/dotnet-types';
   import {useProjectsService} from '$lib/services/service-provider';
-  import CreateProjectDialog from '../../home/CreateProjectDialog.svelte';
+  import NewDictionaryDialog from '../../home/new-dictionary/NewDictionaryDialog.svelte';
 
   const {loggedInAs = [], rememberedAs}: {loggedInAs?: string[], rememberedAs?: string} = $props();
   const lexbox = {id: 'lexbox-0', displayName: 'Lexbox', authority: 'https://lexbox-0.example'};
@@ -22,9 +22,9 @@
     knownLexboxAccount: () => Promise.resolve(rememberedAs ? {displayName: lexbox.displayName, loggedIn: false, loggedInAs: rememberedAs, server: lexbox} : undefined),
   });
 
-  let dialog = $state<CreateProjectDialog>();
+  let dialog = $state<NewDictionaryDialog>();
   onMount(() => dialog?.openDialog());
 </script>
 
-<Button variant="outline" onclick={() => dialog?.openDialog()}>Open new project dialog</Button>
-<CreateProjectDialog bind:this={dialog} refreshProjects={() => Promise.resolve()} />
+<Button variant="outline" onclick={() => dialog?.openDialog()}>Open new dictionary dialog</Button>
+<NewDictionaryDialog bind:this={dialog} />

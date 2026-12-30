@@ -47,6 +47,7 @@
   import {isCustomFieldId, type WithCustomFields} from '$lib/views/custom-fields';
   import type {FieldId} from '$lib/views/entity-config';
   import type {TypedViewField} from '$lib/views/view-data';
+  import {senseDepth, senseNumbers} from '../sense-numbers';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -174,7 +175,7 @@
     if (!draftSense) return [];
     const fields = viewService.currentView.senseFields;
     if (shown(fields, 'gloss', 'definition')) {
-      return writingSystemService.firstGloss(draftSense) || writingSystemService.firstDef(draftSense) ? [] : [$t`Gloss or Definition is required`];
+      return writingSystemService.hasGlossOrDef(draftSense) ? [] : [$t`Gloss or Definition is required`];
     }
     if (shown(fields, 'partOfSpeechId', 'semanticDomains') || hasShownCustomFields(fields)) {
       return draftSense.partOfSpeechId || draftSense.semanticDomains.length || hasCustomTexts(draftSense) ? [] : [$t`Fill in at least one field`];
@@ -198,7 +199,7 @@
 
   async function deleteSense(sense: ISense) {
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label, {warning: deleteWarning(entry, sense.id)})) return;
+    if (!await dialogService.promptDelete(pt($t`sense`, $t`meaning`, viewService.currentView), label, {warning: deleteWarning(entry, sense.id)})) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -210,7 +211,7 @@
   }
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
-    if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
+    if (!await dialogService.promptDelete($t`example`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
     entry = entry; // examples are not updated without this
@@ -237,6 +238,13 @@
   }
   function replaceExample(sense: ISense, example: IExampleSentence) {
     sense.exampleSentences = sense.exampleSentences.map(e => e.id === example.id ? example : e);
+  }
+
+  const numbers = $derived(senseNumbers(entry.senses));
+  // Only where there's room: on a phone the number alone says it. Deeper levels aren't indented any further.
+  const SENSE_INDENTS = ['', '@lg/editor:ml-6', '@lg/editor:ml-12'];
+  function senseIndent(number: string) {
+    return SENSE_INDENTS[Math.min(senseDepth(number), SENSE_INDENTS.length - 1)];
   }
 
   let editorElem: HTMLDivElement | null = $state(null);
@@ -303,17 +311,18 @@
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
-        {@const senseNumber = i + 1}
+        {@const senseNumber = numbers[i]}
         {@const senseSubject = pt($t`Sense ${senseNumber}`, $t`Meaning ${senseNumber}`, viewService.currentView)}
-        <Editor.SubGrid class={cn(sense.id === highlighted?.entity.id && 'highlight')}>
+        <Editor.SubGrid class={cn(senseIndent(numbers[i]), sense.id === highlighted?.entity.id && 'highlight')}>
           <div id="sense{i + 1}"></div> <!-- shouldn't be in the sticky header -->
 
-          <ObjectHeader type="sense" index={i + 1} class={cn(modalMode || 'sticky',
+          <ObjectHeader type="sense" index={numbers[i]} class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
             <EntityListItemActions {i}
                 subject={senseSubject}
                 items={entry.senses}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
+                getNumbers={senseNumbers}
                 {readonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
                 ondelete={() => deleteSense(sense)} id={sense.id} />
@@ -349,7 +358,7 @@
           {#if showExamples && !readonly && canAddExample}
             <div class="col-span-full flex justify-end mt-4">
               <Button onclick={() => addExample(sense)} icon="i-mdi-plus" size="xs">
-                {$t`Add Example`}
+                {$t`Add example`}
               </Button>
             </div>
           {/if}
@@ -385,8 +394,8 @@
 {#if (!readonly || senseDialogOpen) && canAddSense}
   <AddObjectDialog
     bind:open={senseDialogOpen}
-    title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
-    submitLabel={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
+    title={pt($t`Add sense`, $t`Add meaning`, viewService.currentView)}
+    submitLabel={pt($t`Add sense`, $t`Add meaning`, viewService.currentView)}
     validate={validateSense}
     onsubmit={submitSenseDialog}
     onkeep={() => keepDraft(entry.id, draftSense)}
@@ -402,9 +411,9 @@
 {#if (!readonly || exampleDialogOpen) && canAddExample}
   <AddObjectDialog
     bind:open={exampleDialogOpen}
-    title={$t`Add Example`}
+    title={$t`Add example`}
     description={draftExampleDescription}
-    submitLabel={$t`Add Example`}
+    submitLabel={$t`Add example`}
     validate={validateExample}
     onsubmit={createExample}
     onkeep={() => draftExample && keepDraft(draftExample.senseId, draftExample)}

@@ -48,6 +48,10 @@
     TypeDiscriminator: ReversalEntry
   },
   {
+    DerivedType: ReviewMark,
+    TypeDiscriminator: ReviewMark
+  },
+  {
     DerivedType: SemanticDomain,
     TypeDiscriminator: SemanticDomain
   },

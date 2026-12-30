@@ -19,7 +19,8 @@ public interface IEmailService
     /// If the user is trying to change their address, this is the new email address.
     /// If null, the verification email will be sent to the current email address of the user.
     /// </param>
-    public Task SendVerifyAddressEmail(User user, string? newEmail = null);
+    /// <param name="returnTo">A page of the website that the user can continue to after verifying. Anything else is ignored.</param>
+    public Task SendVerifyAddressEmail(User user, string? newEmail = null, string? returnTo = null);
 
     /// <summary>
     /// Sends a organization invitation email to a new user, whose account will be created when they accept.

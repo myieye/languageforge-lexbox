@@ -29,6 +29,14 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields, IMergea
     [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid[]? MergedHere { get; set; }
     public Guid EntryId { get; set; }
+    /// <summary>
+    /// The sense this one is a subsense of in FieldWorks, which owns the tree: read-only here.
+    /// In LcmCrdt it's a copy from the last sync with FieldWorks, so the parent can be deleted or moved by now.
+    /// Use <see cref="SenseNumbers"/> to read the tree. Not in <see cref="GetReferences"/>, because Harmony would clear it when
+    /// the parent is deleted, and it couldn't come back with a restored parent.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ParentSenseId { get; set; }
     public virtual RichMultiString Definition { get; set; } = new();
     public virtual MultiString Gloss { get; set; } = new();
 
@@ -69,6 +77,7 @@ public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields, IMergea
         {
             Id = Id,
             EntryId = EntryId,
+            ParentSenseId = ParentSenseId,
             Order = Order,
             DeletedAt = DeletedAt,
             Merged = Merged,

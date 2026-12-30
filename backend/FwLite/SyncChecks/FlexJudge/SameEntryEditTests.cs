@@ -359,6 +359,40 @@ public class SameEntryEditTests(ITestOutputHelper output) : SameEditComparison(o
         });
     }
 
+    /// <summary>FLEx's "Insert Allomorph" (Slice.InsertObject), and then the text typed. Allomorphs aren't synced, so FwLite only adds them in a FieldWorks project.</summary>
+    [Fact]
+    [Compares(nameof(IMiniLcmApi.AddAllomorph))]
+    public Task Allomorphs_Added()
+    {
+        Guid prefix = default;
+        return Check(SyncedProject.Untidy, (flex, files) =>
+        {
+            const string composed = "caf\u00e9", decomposed = "cafe\u0301";
+            var (first, second) = (files.Vernacular[0], files.Vernacular[1]);
+            var stem = UnlinkedEntries(flex, 1)[0];
+            var (stemForm, prefixForm) = (Insert(stem, MoStemAllomorphTags.kClassId), Insert(flex.Get<ILexEntry>($"{prefix}"), MoAffixAllomorphTags.kClassId));
+            flex.Set(stemForm, "Form", (first, decomposed));
+            flex.Set(prefixForm, "Form", (first, decomposed), (second, "im"));
+            var (stemId, stemFormId, prefixFormId) = (stem.Guid, stemForm.Guid, prefixForm.Guid);
+            return async api =>
+            {
+                await api.AddAllomorph(stemId, stemFormId, new() { [first] = composed }, MorphTypeKind.Stem);
+                await api.AddAllomorph(prefix, prefixFormId, new() { [first] = composed, [second] = "im" }, MorphTypeKind.Prefix);
+            };
+
+            IMoForm Insert(ILexEntry entry, int classId) => flex.Get<IMoForm>($"{flex.Cache.ServiceLocator.GetObject(
+                flex.Data.MakeNewObject(classId, entry.Hvo, LexEntryTags.kflidAlternateForms, entry.AlternateFormsOS.Count)).Guid}");
+        }, first: flex =>
+        {
+            var entry = flex.CreateEntry();
+            var form = flex.Cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create();
+            entry.LexemeFormOA = form;
+            form.MorphTypeRA = flex.Get<IMoMorphType>($"{MoMorphTypeTags.kguidMorphPrefix}");
+            foreach (var ws in flex.Cache.LangProject.CurrentVernacularWritingSystems.Take(2)) flex.Set(form, "Form", (ws.Id, "in"));
+            prefix = entry.Guid;
+        }, onlyInFieldWorksProject: true);
+    }
+
     /// <summary>LexEntryChangeHandler.Fixup, which FLEx's edit screen calls when the user goes to another word</summary>
     private static void LeaveEntry(ProjectEditor flex, ILexEntry entry)
     {

@@ -9,6 +9,7 @@ using FwLiteShared.LocalSync.Hosting;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using LcmCrdt;
+using LcmCrdt.Project;
 using LexCore.Entities;
 using LexCore.Sync;
 using Microsoft.JSInterop;
@@ -93,16 +94,25 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(MorphTypeWithEntryCount),
                 typeof(EntryOutline),
                 typeof(SenseOutline),
+                typeof(ReversalIndex),
+                typeof(ReversalIndexRow),
+                typeof(ReversalWord),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
                 typeof(MiniLcmJsInvokable.CommentAuthor),
                 typeof(IObjectWithId),
                 typeof(RichString),
                 typeof(RichTextObjectData),
                 typeof(Translation),
+                typeof(EntryReview),
+                typeof(EntryWithReview),
+                typeof(CheckedEntry),
 
                 typeof(Picture),
                 typeof(VariantTypeRef),
                 typeof(CustomFieldValues),
+                typeof(Allomorph),
+                typeof(AllomorphEnvironment),
+                typeof(NewAllomorphType),
                 typeof(MediaFile),
                 typeof(LcmFileMetadata),
                 typeof(ViewField),
@@ -133,6 +143,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<ConnectionStatus>().UseString();
         builder.ExportAsEnum<ThreadStatus>().UseString();
         builder.ExportAsEnum<SubjectType>().UseString();
+        builder.ExportAsEnum<ReviewState>().UseString();
         builder.ExportAsInterface<MiniLcmJsInvokable>()
             .FlattenHierarchy()
             .WithPublicProperties()
@@ -158,7 +169,7 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
-            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.SearchFields)
+            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.NeedsReview) or nameof(FilterQueryOptions.SearchFields)
                 or nameof(CreateEntryOptions.LeaveOutExistingParts) or nameof(CreateEntryOptions.AllowExistingIds))
                 propExportBuilder.ForceNullable();
             if (propExportBuilder.Member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })
@@ -179,6 +190,8 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<UserProjectRole>().UseString();
         builder.ExportAsEnum<ProjectRole>().UseString();
         builder.ExportAsEnum<MorphTypeKind>().UseString();
+        builder.ExportAsEnum<AllomorphKind>().UseString();
+        builder.ExportAsEnum<NewAllomorphProblem>().UseString();
         builder.ExportAsEnum<SyncStatus>().UseString();
         builder.ExportAsEnum<LoginResult>().UseString();
         builder.ExportAsEnum<DownloadProjectByCodeResult>().UseString();
@@ -203,6 +216,8 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ServerStatus),
             typeof(ProjectModel),
             typeof(ServerProjects),
+            typeof(LanguageSuggestion),
+            typeof(NewProjectLanguage),
             typeof(SyncJobResult),
             typeof(SyncResult),
             typeof(SyncResults),

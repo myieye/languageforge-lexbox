@@ -21,7 +21,8 @@
   import FeedbackDialog from '$lib/about/FeedbackDialog.svelte';
   import PrivacyDialog from '$lib/about/PrivacyDialog.svelte';
   import DeleteDialog from '$lib/entry-editor/DeleteDialog.svelte';
-  import CreateProjectDialog from './CreateProjectDialog.svelte';
+  import NewDictionaryDialog from './new-dictionary/NewDictionaryDialog.svelte';
+  import FlagContent from '$lib/feature-flags/FlagContent.svelte';
   import NameDialog from '$lib/author/NameDialog.svelte';
   import {useLocalAuthorName} from '$lib/author/local-author-name.svelte';
   import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
@@ -32,6 +33,8 @@
   import {Loader} from './loader.svelte';
   import OpenFromFolderItem from './OpenFromFolderItem.svelte';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
+  import WhatsNewDialog from '$lib/whats-new/WhatsNewDialog.svelte';
+  import WhatsNewHomeRow from '$lib/whats-new/WhatsNewHomeRow.svelte';
   import {SYNC_DIALOG_QUERY_PARAM} from '../project/SyncDialog.svelte';
   import {markFirstScreenReady} from '$lib/first-screen';
   import {SvelteSet} from 'svelte/reactivity';
@@ -51,7 +54,7 @@
     }
   }
 
-  let createProjectDialog = $state<CreateProjectDialog>();
+  let newDictionaryDialog = $state<NewDictionaryDialog>();
   let nameDialog = $state<NameDialog>();
   const authorName = useLocalAuthorName();
 
@@ -60,9 +63,11 @@
   async function deleteProject(project: IProjectModel) {
     if (!deleteDialog) throw new Error('Delete dialog not initialized');
     const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
-    if (!await deleteDialog.prompt($t`Project`, $t`${project.name}`, {
+    if (!await deleteDialog.prompt($t`project`, $t`${project.name}`, {
       isDangerous: true,
-      details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
+      details: project.server
+        ? $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`
+        : $t`This project isn't on Lexbox. If this is the only copy, all its words will be lost.`,
     })) return;
     deleting.add(project.code);
     try {
@@ -103,6 +108,8 @@
 
   let feedbackOpen = $state(false);
   let updateDialogOpen = $state(false);
+  let whatsNewOpen = $state(false);
+  let menuTrigger = $state<HTMLElement | null>(null);
   let privacyOpen = $state(false);
 
   let deleteDialog = $state<DeleteDialog>();
@@ -116,7 +123,7 @@
 {/snippet}
 
 <DeleteDialog bind:this={deleteDialog}/>
-<CreateProjectDialog bind:this={createProjectDialog} {refreshProjects}/>
+<NewDictionaryDialog bind:this={newDictionaryDialog}/>
 
 <AppBar tabTitle={$t`Dictionaries`}>
   {#snippet title()}
@@ -139,7 +146,7 @@
       <LocalizationPicker/>
       <ThemePicker />
       <ResponsiveMenu.Root>
-        <ResponsiveMenu.Trigger/>
+        <ResponsiveMenu.Trigger bind:ref={menuTrigger}/>
         <ResponsiveMenu.Content>
           <!-- the name is first asked for where it's needed, so there's nothing to change before that -->
           {#if authorName.current || featureFlags.isDev}
@@ -147,11 +154,14 @@
               {$t`Your name`}
             </ResponsiveMenu.Item>
           {/if}
+          <ResponsiveMenu.Item onSelect={() => whatsNewOpen = true} icon="i-mdi-gift-outline">
+            {$t`What's new`}
+          </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => updateDialogOpen = true} icon="i-mdi-update">
             {$t`Updates`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => feedbackOpen = true} icon="i-mdi-message">
-            {$t`Feedback & Support`}
+            {$t`Feedback & support`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => privacyOpen = true} icon="i-mdi-shield-account-outline">
             {$t`Privacy`}
@@ -163,6 +173,7 @@
           </ResponsiveMenu.Item>
         </ResponsiveMenu.Content>
       </ResponsiveMenu.Root>
+      <WhatsNewDialog bind:open={whatsNewOpen} returnFocusTo={menuTrigger}/>
       <UpdateDialog bind:open={updateDialogOpen}/>
       <NameDialog bind:this={nameDialog}/>
       <FeedbackDialog bind:open={feedbackOpen}/>
@@ -174,6 +185,9 @@
 <div class="mx-auto md:w-full md:py-4 max-w-2xl">
   <div class="grow hidden md:block"></div>
   <div class="space-y-4 md:space-y-8">
+    {#if localProjects.value}
+      <WhatsNewHomeRow onOpen={() => whatsNewOpen = true} onHide={() => menuTrigger?.focus()}/>
+    {/if}
     <section>
       <HomeSectionHeading title={$t`Local`}>
         <Button icon="i-mdi-refresh"
@@ -216,20 +230,19 @@
         <DevContent>
           <HomeRow href="/testing/project-view" icon="i-mdi-test-tube" title="Test Project" action={openArrow}/>
         </DevContent>
+        <FlagContent flag="new-dictionary">
+          <HomeRow icon="i-mdi-book-plus-outline"
+                   title={$t`New dictionary`}
+                   subtitle={$t`Start an empty dictionary on this device`}
+                   onclick={() => newDictionaryDialog?.openDialog()}/>
+        </FlagContent>
         {#if !localProjects.value.some(p => p.name === exampleProjectName)}
           <HomeRow icon="i-mdi-book-plus-outline"
-                   title={$t`Create Example Project`}
+                   title={$t`Create example project`}
                    busy={createDemoProjectLoading ? $t`Creating...` : undefined}
                    onclick={() => void createDemoProject()}/>
         {/if}
         <OpenFromFolderItem {refreshProjects}/>
-        <DevContent>
-          <HomeRow icon="i-mdi-book-plus-outline"
-                   class="border-2 border-dashed border-muted-foreground/40 bg-transparent shadow-none"
-                   title={$t`New Project (Local only)`}
-                   subtitle={$t`Create a new FieldWorks Lite project`}
-                   onclick={() => createProjectDialog?.openDialog()}/>
-        </DevContent>
       {:else if localProjects.failed}
         <HomeMessage message={$t`The projects on this device couldn't be loaded.`}>
           <Button variant="secondary" icon="i-mdi-refresh" loading={localProjects.loading} onclick={() => void refreshProjects()}>
@@ -244,7 +257,7 @@
       <ServersList localProjects={localProjects.value} {refreshProjects}/>
       {#if localProjects.value.some((p) => p.fwdata)}
         <section>
-          <HomeSectionHeading title={$t`Classic FieldWorks Projects`}/>
+          <HomeSectionHeading title={$t`Classic FieldWorks projects`}/>
           {#each localProjects.value.filter((p) => p.fwdata) as project (project.code)}
             <HomeRow href={`/fwdata/${project.code}`}
                      title={project.name}

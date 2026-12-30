@@ -6,6 +6,6 @@
 export interface IActivitySenseName
 {
 	label?: string;
-	number?: number;
+	number?: string;
 }
 /* eslint-enable */

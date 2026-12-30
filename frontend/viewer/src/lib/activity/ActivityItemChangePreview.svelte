@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
   import {type IActivityChangeInfo, type IChangeContext, type IChangeEntity, type IEntry, type IExampleSentence, type ISense, type IVariant} from '$lib/dotnet-types';
+  import type {IReviewMark} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IReviewMark';
   import {T, t} from 'svelte-i18n-lingui';
   import {formatJsonForUi} from './utils';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -83,6 +84,8 @@
       case 'sense': return senseAnchor(writingSystemService, currentView, diffBefore as ISense | undefined, diffAfter as ISense | undefined);
       case 'example': return exampleAnchor(writingSystemService, currentView, diffBefore as IExampleSentence | undefined, diffAfter as IExampleSentence | undefined);
       case 'object': return objectAnchor(writingSystemService, context.entityType as ObjectType, diffBefore, diffAfter);
+      // The word that the mark is about: the mark itself has no name
+      case 'reviewMark': return affectedEntry && entryAnchor(writingSystemService, currentView, affectedEntry, affectedEntry);
       default: return undefined;
     }
   });
@@ -247,6 +250,8 @@
     {#if onlyHiddenVariantChanges}
       <DiffNoVisibleChanges />
     {/if}
+  {:else if kind === 'reviewMark'}
+    <p>{#if (anySnapshot as IReviewMark).seen}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}</p>
   {:else if kind === 'unknown'}
     <div class="whitespace-pre-wrap font-mono text-sm">
       {formatJsonForUi(anySnapshot)}

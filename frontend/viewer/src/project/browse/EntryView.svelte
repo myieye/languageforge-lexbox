@@ -13,7 +13,7 @@
   import {t} from 'svelte-i18n-lingui';
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
-  import type {IEntry} from '$lib/dotnet-types';
+  import {ReviewState, type IEntry} from '$lib/dotnet-types';
   import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
@@ -45,6 +45,9 @@
   import {useMergedInto, useMergeUndo} from '$lib/merge/merge-undo.svelte';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
   import {useHistoryService} from '$lib/services/history-service';
+  import ReviewBar, {type LastMarked} from '$project/review/ReviewBar.svelte';
+  import {OpenWordReview, type Loaded} from '$project/review/open-word-review.svelte';
+  import {useReviewsInUse} from '$project/review/reviews-in-use.svelte';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
 
@@ -64,6 +67,7 @@
     showClose = false,
     showComments = $bindable(false),
     step = undefined,
+    reviewing = undefined,
   }: {
     entryId: string;
     /** The sense to bring into view. */
@@ -73,6 +77,8 @@
     showComments?: boolean;
     /** Previous and next in the word list. Left out when there is no list to step through. */
     step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean, place: () => {number: number, count: number} | undefined};
+    /** Given while the list shows only words to review: what to do after marking one. */
+    reviewing?: {next: () => void, open: (entryId: string) => void, left?: number};
   } = $props();
 
   // Reactive firewall:
@@ -82,6 +88,11 @@
   const dedupedEntryId = $derived(entryId);
 
   let editor = $state<EntryEditor>();
+
+  // Loads the word together with what is known about its review, so that a mark never says more than what was on the screen
+  const reviewsInUse = useReviewsInUse();
+  const openWord = new OpenWordReview(() => miniLcmApi, () => !!features.reviews, () => reviewsInUse.current);
+  onDestroy(() => openWord.destroy());
   /** The entry as last put on screen. */
   let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
   /** What the screen shows of an entry apart from the next edit: an edit is what differs from it. */
@@ -102,11 +113,15 @@
   const notifyNotSaved = useNotifyNotSaved();
   const autosave = useEntryAutosave();
   autosave.onSettled((id) => {
+    saving.get(id)?.forEach(({resolve}) => resolve());
+    saving.delete(id);
     if (id === entryId) void refresh();
   });
   /** What the backend refused, and the user was told about, but an entry on screen still has. */
   const refused = new WeakMap<IEntry, Edit<ReadonlyDeep<IEntry>>[]>();
   autosave.onRefused((edit) => {
+    saving.get(edit.after.id)?.forEach(({reject}) => reject(new Error('An edit was refused')));
+    saving.delete(edit.after.id);
     if (entry?.id === edit.after.id) refused.set(entry, [...refused.get(entry) ?? [], edit]);
   });
 
@@ -124,8 +139,22 @@
       // The typing was taken back, but the field kept a change from elsewhere away
       if (edited === entry && !same(after, shownSnapshot)) void refresh();
     } else if (deleted && merged.state !== 'deleted') unsent = [...unsent, {before, after}];
-    else autosave.save(before, after);
+    else {
+      autosave.save(before, after);
+      keepOpenWordSaving(after);
+    }
   }
+
+  /** A mark waits until everything typed is stored, and isn't set when some of it was refused */
+  function keepOpenWordSaving(after: ReadonlyDeep<IEntry>) {
+    if (!autosave.hasUnsaved(after.id)) return;
+    void openWord.saving(after, () => new Promise((resolve, reject) => {
+      const answers = saving.get(after.id) ?? [];
+      saving.set(after.id, [...answers, {resolve, reject}]);
+    })).catch(() => undefined); // the user was told already
+  }
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never read for rendering
+  const saving = new Map<string, {resolve: () => void, reject: (error: Error) => void}[]>();
 
   /** Typed when the entry was gone. In a merged one it waits for "Undo merge"; for a deleted one, autosave says that it isn't saved. */
   let unsent = $state.raw<Edit<ReadonlyDeep<IEntry>>[]>([]);
@@ -134,25 +163,31 @@
     if (bringingBack.has(entryId) || (merged.state === 'merged' && !isBack)) return;
     const edits = unsent;
     unsent = [];
-    edits.forEach(({before, after}) => autosave.save(before, after));
+    edits.forEach(({before, after}) => {
+      autosave.save(before, after);
+      keepOpenWordSaving(after);
+    });
   }
+
 
   const entryResource = resource(
     () => dedupedEntryId,
     async (id, _previousId, {signal}) => {
       await editor?.commit();
       sendUnsent();
-      let loaded: IEntry | undefined;
+      let loaded: Loaded;
       let thisLoad: number;
       do {
         thisLoad = ++lastLoad;
-        loaded = await miniLcmApi.getEntry(id);
+        loaded = await openWord.load(id);
         // resource() would show the answer that came last, even if another entry was opened meanwhile
         signal.throwIfAborted();
       } while (thisLoad !== lastLoad); // a refresh was started meanwhile, so this may be out of date
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      const withUnsaved = autosave.withUnsaved(id, loaded);
+      openWord.show(loaded);
+      const withUnsaved = autosave.withUnsaved(id, loaded.entry);
+      if (withUnsaved && autosave.hasUnsaved(id)) keepOpenWordSaving(withUnsaved);
       const entry = snapshotEntry(withUnsaved && copy(withUnsaved));
       if (thisLoad <= lastLoadBeforeDeletion) deleted = true;
       return entry;
@@ -204,17 +239,22 @@
     const id = entryId;
     if (bringingBack.get(id) === 'saving') return; // refreshes afterwards
     const thisLoad = ++lastLoad;
-    const refreshed = await miniLcmApi.getEntry(id);
+    const loaded = await openWord.load(id);
+    if (thisLoad !== lastLoad) return;
+    putOnScreen(id, loaded, thisLoad <= lastLoadBeforeDeletion);
+  }
+
+  function putOnScreen(id: string, loaded: Loaded, isOutdated = false) {
+    const refreshed = loaded.entry;
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
-    if (id !== entryId || bringingBack.get(id) === 'saving' || thisLoad !== lastLoad) return;
+    if (id !== entryId || bringingBack.get(id) === 'saving') return;
     if (!refreshed && entry?.id === id) deleted = true; // merged elsewhere, which can arrive as an edit
-    const isOutdated = thisLoad <= lastLoadBeforeDeletion;
     if (isOutdated && unsent.length) return; // setEntry forgets them
     if (refreshed && !isOutdated) sendUnsent(true); // someone else undid the merge
     if (!refreshed || autosave.hasUnsaved(id)) return;
     // A field that was removed never says that its composition ended
     refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
-    if (refreshAfterComposition) return;
+    if (refreshAfterComposition || !openWord.show(loaded)) return;
     const [shown, edited] = [shownSnapshot, entry];
     keepFocus(() => {
       setEntry(refreshed);
@@ -325,6 +365,38 @@
   // A comment on a merged word would go to the other one without a word about it
   const showCommentDialog = $derived(showComments && features.comments && merged.state !== 'merged');
 
+  const canReview = $derived(!!features.reviews && !!features.write && !deleted);
+  let reviewBar = $state<ReviewBar>();
+  // The word can be on the screen before the project says that it has reviews, or before somebody's first mark
+  watch(() => features.reviews && reviewsInUse.current && !!entry && !openWord.review, missing => {
+    if (missing) void refresh();
+  });
+
+  let lastMarked = $state.raw<LastMarked>();
+  async function reviewedAt(id: string): Promise<string | undefined> {
+    return (await miniLcmApi.getEntryReviews([id]))[0]?.reviewedAt;
+  }
+  async function markReviewed() {
+    const marked = {id: entryId, headword: bestHeadword?.value || $t`Untitled`};
+    if (entry?.id !== marked.id) return;
+    reviewsInUse.marked(); // before, so the bar can also say why a word wasn't marked
+    if (!await openWord.mark(() => editor?.commit(), loaded => putOnScreen(marked.id, loaded))) return;
+    lastMarked = {...marked, reviewedAt: await reviewedAt(marked.id)};
+    if (entryId !== marked.id) return;
+    await refresh();
+    if (entryId === marked.id) reviewing?.next();
+  }
+
+  async function removeReviewMark(id: string, undo = false) {
+    // Undo doesn't take away what somebody else marked since
+    const isNewer = id === lastMarked?.id && await reviewedAt(id) !== lastMarked.reviewedAt;
+    if (!isNewer || !undo) await miniLcmApi.removeReviewMark(id);
+    if (lastMarked?.id === id) lastMarked = undefined;
+    if (id === entryId) openWord.settle();
+    if (id === entryId) await refresh();
+    else reviewing?.open(id);
+  }
+
   const entryUnreadResource = resource(
     () => (features.comments ? dedupedEntryId : undefined),
     async (id): Promise<IUserComment[]> => {
@@ -364,7 +436,7 @@
     const senseElement = senseId && entry.senses.length > 1 ? editor?.showSense(senseId) : undefined;
     if (!senseElement) entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
     // Pressed again, a Next button without the focus would type into the word instead
-    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) {
+    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement) && !reviewBar?.hasFocus()) {
       // by field, since a sense starts with buttons to move and delete it; the view can hide some fields
       const fields = senseElement ? [...senseElement.querySelectorAll<HTMLElement>('[data-field-id]')] : [editorRef];
       fields.map(field => findFirstTabbable(field)).find(field => !!field)?.focus({preventScroll: !!senseElement});
@@ -451,7 +523,9 @@
           {/if}
           <ViewPicker bind:dictionaryPreview={() => dictionaryPreview, (v) => void dictionaryPreviewStorage.set(v)} />
           {#if merged.state !== 'merged'}
-            <EntryMenu {entry} />
+            <EntryMenu {entry} review={canReview && entry.id === entryId
+              ? {reviewed: openWord.review?.state === ReviewState.Reviewed, mark: () => void markReviewed(), remove: () => void removeReviewMark(entryId)}
+              : undefined} />
           {/if}
         </div>
       </div>
@@ -466,6 +540,16 @@
         </div>
       {/if}
       <UnsavedAlert />
+      {#if features.reviews && reviewsInUse.current && openWord.review}
+        <ReviewBar bind:this={reviewBar}
+          {openWord}
+          ready={!switchingEntry && !autosave.interrupted}
+          {canReview}
+          {lastMarked}
+          left={reviewing?.left}
+          onMark={markReviewed}
+          onUndo={id => removeReviewMark(id, true)} />
+      {/if}
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
          closing comments never re-creates the editor (same reason MasterDetailView keeps its

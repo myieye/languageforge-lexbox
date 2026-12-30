@@ -109,6 +109,13 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyEntryChanged(entryId);
     }
 
+    async Task<Allomorph> IMiniLcmWriteApi.AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        var result = await _api.AddAllomorph(entryId, id, form, morphType);
+        NotifyEntryChanged(entryId);
+        return result;
+    }
+
     async Task<Sense> IMiniLcmWriteApi.CreateSense(Guid entryId, Sense sense, BetweenPosition? position)
     {
         await using var _ = BeginTrackingChanges();
@@ -429,6 +436,19 @@ public partial class MiniLcmApiNotifyWrapper(
     {
         await _api.MarkCommentsUnread(commentIds);
         NotifyCommentsChanged();
+    }
+
+    async Task<int> IMiniLcmWriteApi.MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        var marked = await _api.MarkReviewed(entries);
+        NotifyEntriesChanged([.. entries.Select(e => e.EntryId)]);
+        return marked;
+    }
+
+    async Task IMiniLcmWriteApi.RemoveReviewMark(Guid entryId)
+    {
+        await _api.RemoveReviewMark(entryId);
+        NotifyEntryChanged(entryId);
     }
 
     void IDisposable.Dispose()

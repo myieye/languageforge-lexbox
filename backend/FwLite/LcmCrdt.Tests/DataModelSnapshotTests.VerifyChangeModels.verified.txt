@@ -292,6 +292,14 @@
     TypeDiscriminator: SetParentChange:ReversalEntry
   },
   {
+    DerivedType: SetReviewMarkChange,
+    TypeDiscriminator: SetReviewMarkChange
+  },
+  {
+    DerivedType: SetSenseParentChange,
+    TypeDiscriminator: SetSenseParentChange
+  },
+  {
     DerivedType: UpdateSensePictureChange,
     TypeDiscriminator: UpdateSensePictureChange
   },

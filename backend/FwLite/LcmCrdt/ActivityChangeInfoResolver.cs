@@ -79,6 +79,7 @@ internal static class ActivityChangeInfoResolver
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
                     break;
+                case SetReviewMarkChange r: entryIds.Add(r.EntryId); break;
             }
         }
 
@@ -232,6 +233,8 @@ internal static class ActivityChangeInfoResolver
                 case nameof(UserComment) when userComments.TryGetValue(id, out var comment)
                                             && commentThreads.TryGetValue(comment.CommentThreadId, out var commentThread):
                     return CommentSubject(commentThread);
+                case nameof(ReviewMark) when change.Change is SetReviewMarkChange mark:
+                    return new ActivityChangeInfo(EntryName(mark.EntryId));
                 default:
                     return new ActivityChangeInfo(null);
             }
@@ -321,11 +324,10 @@ internal static class ActivityChangeInfoResolver
 
         // Current position among the entry's live senses (mirrors FieldWorks). A deleted sense (recovered from its
         // snapshot) is absent from the live list, so it has no number.
-        int? SenseNumber(Sense sense)
+        string? SenseNumber(Sense sense)
         {
             var siblings = sensesByEntry.GetValueOrDefault(sense.EntryId) ?? [];
-            var index = siblings.FindIndex(s => s.Id == sense.Id);
-            return index < 0 || siblings.Count <= 1 ? null : index + 1;
+            return siblings.Count <= 1 ? null : SenseNumbers.Of(siblings).GetValueOrDefault(sense.Id);
         }
 
         // Gloss, else a definition snippet, like the preview's sense anchor. The number is a separate field, so it
@@ -447,7 +449,7 @@ internal static class ActivityChangeInfoResolver
     {
         if (entryIds.Count == 0) return [];
         var loaded = await db.Set<Sense>().Where(s => entryIds.Contains(s.EntryId))
-            .Select(s => new Sense { Id = s.Id, EntryId = s.EntryId, Order = s.Order })
+            .Select(s => new Sense { Id = s.Id, EntryId = s.EntryId, ParentSenseId = s.ParentSenseId, Order = s.Order })
             .ToListAsyncLinqToDB();
         return loaded
             .GroupBy(s => s.EntryId)

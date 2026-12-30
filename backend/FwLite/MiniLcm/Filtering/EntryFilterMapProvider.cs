@@ -20,6 +20,11 @@ public abstract class EntryFilterMapProvider<T>
     //so "=" means none has text and "contains" can't match across two translations
     public const string TranslationSeparator = "";
     public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesTranslationsText { get; }
+    //one value per object, joined like the translations. The second parameter is what CustomFieldFilter put in the brackets.
+    //A recording counts as text for "=", but its file name can't be found: it is only a TranslationSeparator
+    public abstract Expression<Func<T, string, object>> EntryCustomFields { get; }
+    public abstract Expression<Func<T, string, object>> EntrySensesCustomFields { get; }
+    public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesCustomFields { get; }
     public abstract Expression<Func<T, object?>> EntrySensesPictures { get; }
     public virtual Func<string, object>? EntrySensesPicturesConverter { get; } = null;
     public abstract Expression<Func<T, object?>> EntrySensesPartOfSpeechId { get; }

@@ -3,6 +3,7 @@
 import { fileURLToPath } from 'url';
 import globals from 'globals';
 import js from '@eslint/js';
+import labelStyle from './eslint-rules/label-style.js';
 import path from 'path';
 import prettier from 'eslint-config-prettier';
 import storybook from "eslint-plugin-storybook";
@@ -30,6 +31,7 @@ export default [
     plugins: {
       // '@typescript-eslint': typescript, // Included in ...typescript.configs.recommended
       '@stylistic': stylistic,
+      'viewer': {rules: {'label-style': labelStyle}},
     },
   },
   ...typescript.configs.recommended,
@@ -175,4 +177,11 @@ export default [
     },
   },
   ...storybook.configs["flat/recommended"],
+  {
+    files: ['src/**/*.svelte', 'src/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/*.stories.svelte', 'src/lib/sandbox/**'],
+    rules: {
+      'viewer/label-style': 'error',
+    },
+  },
 ];

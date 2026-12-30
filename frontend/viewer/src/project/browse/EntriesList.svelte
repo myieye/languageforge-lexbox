@@ -23,9 +23,10 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import {countRows, EntryLoaderService, type EntryQuery, type EntryResults} from '$lib/services/entry-loader-service.svelte';
   import {onDestroy, tick, untrack} from 'svelte';
+  import {useProjectStats} from '$project/data/project-stats';
   import type {Attachment} from 'svelte/attachments';
   import {useViewService} from '$lib/views/view-service.svelte';
-  import {useWritingSystemService} from '$project/data';
+  import {useCustomFieldService, useWritingSystemService} from '$project/data';
   import {useFeatures} from '$lib/services/feature-service';
   import {useDelayedIndicator} from '$lib/utils/delayed-indicator.svelte';
   import {escapeGridifyValue} from './filter/field-filter';
@@ -41,6 +42,8 @@
   import type {SearchMoreFieldsMode} from './SearchFilter.svelte';
   import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
   import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
+  import {ReviewSigns} from '$project/review/review-signs.svelte';
+  import {useReviewsInUse} from '$project/review/reviews-in-use.svelte';
 
   let {
     search = '',
@@ -53,6 +56,7 @@
     onSelectEntry,
     gridifyFilter = undefined,
     clearedGridifyFilter = undefined,
+    needsReview = false,
     matchDiacritics = $bindable(false),
     previewDictionary = false,
     disableNewEntry = false,
@@ -76,6 +80,8 @@
     gridifyFilter?: string;
     /** What is left of `gridifyFilter` after `onClearFilters`. */
     clearedGridifyFilter?: string;
+    /** Only words that nobody reviewed, or that changed since. */
+    needsReview?: boolean;
     matchDiacritics?: boolean;
     previewDictionary?: boolean,
     disableNewEntry?: boolean,
@@ -85,7 +91,7 @@
     /** Given both, the list says how many entries `gridifyFilter` hides and offers to bring them back. */
     onClearFilters?: () => void,
     onShowAll?: () => void,
-    /** Whether a search also lists results from definitions and examples, in a section after the word results. */
+    /** Whether a search also lists results from definitions, examples and custom fields, in a section after the word results. */
     moreFieldsMode?: SearchMoreFieldsMode,
     /** Offer a button that goes to a letter, while the list is long and in headword order. */
     letterFinder?: boolean,
@@ -96,6 +102,7 @@
   const projectEventBus = useProjectEventBus();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
+  const customFieldService = useCustomFieldService();
   const features = useFeatures();
 
   const selectedRowId = $derived(selectedEntryId && sort?.field === GLOSS_SORT ? rowIdOf(selectedEntryId, selectedSenseId) : selectedEntryId);
@@ -111,7 +118,7 @@
   }
 
   const loaderOptions = {
-    query: () => ({search, sort, gridifyFilter, matchDiacritics}),
+    query: () => ({search, sort, gridifyFilter, matchDiacritics, needsReview: needsReview || undefined}),
     renderedRows,
     // the sort writing system can default to the view's first vernacular, which isn't known until these load
     ready: () => writingSystemService.loaded,
@@ -137,6 +144,8 @@
   /** What the rows need to show, by the order they are in. */
   const rowProps = $derived(glossOrder ? {glossWs: shownSortWs, sortWs: shownSort?.headwordWs} : {sortWs: shownSortWs, previewDictionary});
   const canCreateFromSearch = $derived(shownSearch.trim() && !disableNewEntry && features.write);
+  const stats = useProjectStats();
+  const emptyDictionary = $derived(!shownSearch && stats.current?.totalEntryCount === 0 && !disableNewEntry && features.write);
 
   // "Add to dictionary" is offered only for a word the dictionary doesn't have yet, so the row never sits
   // under the very word it offers to add. Same spelling counts: case is ignored, diacritics are not.
@@ -157,7 +166,7 @@
     // Among the loaded rows the answer is free. A miss there is only final when they are all the dictionary has for the text.
     if (loaded.some(entry => isHeadwordOf(entry, foldedText))) {
       headwordCheck = {results: checked, exists: true};
-    } else if (!checked.query.gridifyFilter && loaded.length === checked.count) {
+    } else if (!checked.query.gridifyFilter && !checked.query.needsReview && loaded.length === checked.count) {
       headwordCheck = {results: checked, exists: false};
     } else {
       // A filter may hide the word, or it may sit in a row that isn't loaded: ask for it, unfiltered.
@@ -186,9 +195,9 @@
   const saysWhatIsHidden = $derived(!!onClearFilters && !!onShowAll);
   const filterAfterButton = $derived(filtersActive ? clearedGridifyFilter : undefined);
   watch(() => [results, saysWhatIsHidden, miniLcmApi, filterAfterButton] as const, ([shown, wanted, api, gridifyFilter]) => {
-    if (!shown || !wanted || !api || !shown.query.gridifyFilter) return;
+    if (!shown || !wanted || !api || (!shown.query.gridifyFilter && !shown.query.needsReview)) return;
     const isCurrent = () => shown === results && gridifyFilter === filterAfterButton;
-    const countWith = async (gridifyFilter?: string) => (await countRows(api, {...shown.query, gridifyFilter})).count;
+    const countWith = async (gridifyFilter?: string) => (await countRows(api, {...shown.query, gridifyFilter, needsReview: undefined})).count;
     void countWith(gridifyFilter).then(async total => {
       const count = Math.max(0, total - shown.count);
       // Clearing the filters is also the way to what only the view hides, so that is asked too
@@ -203,11 +212,12 @@
   const knownHidden = $derived(hidden && results && hidden.query.search === results.query.search
     && hidden.query.gridifyFilter === results.query.gridifyFilter
     && (hidden.query.sort?.field === GLOSS_SORT) === glossOrder
+    && hidden.query.needsReview === results.query.needsReview
     && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden : undefined);
   const hiddenCount = $derived(knownHidden?.count ?? 0);
 
-  // --- Results from definitions and examples: a second section under the word results ---
-  // Definitions, examples and their translations, minus the entries the word results have.
+  // --- Results from definitions, examples and custom fields: a second section under the word results ---
+  // Definitions, examples, their translations and custom fields, minus the entries the word results have.
   const MORE_SEARCH_FIELDS = ExtraSearchFields.AllOnly;
   const MORE_COUNT_CAP = 100;
   // The rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted.
@@ -281,9 +291,14 @@
   const offerMoreFields = $derived(countsInBackground && !moreCountFailed ? !!moreAvailable : true);
 
   const shownMoreCount = $derived(moreMissing ? undefined : moreFields ? moreResults?.count ?? moreAvailable : moreAvailable);
+  const searchesCustomFields = $derived(customFieldService.searchable.length > 0);
+  const moreSource = $derived(searchesCustomFields ? $t`In definitions, examples and custom fields` : $t`In definitions and examples`);
   const moreTitle = $derived.by(() => {
     if (moreMissing) return $t`Couldn't load more results`;
-    if (shownMoreCount === undefined) return moreFields ? $t`Searching...` : $t`Search definitions and examples`;
+    if (shownMoreCount === undefined) {
+      if (moreFields) return $t`Searching...`;
+      return searchesCustomFields ? $t`Search definitions, examples and custom fields` : $t`Search definitions and examples`;
+    }
     if (shownMoreCount === 0) return $t`No more results`;
     if (shownMoreCount > MORE_COUNT_CAP && !moreResults) return $t`Over ${MORE_COUNT_CAP} more results`;
     return $plural(shownMoreCount, {one: '# more result', other: '# more results'});
@@ -371,10 +386,21 @@
   const resultsAnnouncement = $derived.by(() => {
     if (!results || (!shownSearch.trim() && !filtersActive)) return '';
     const parts = results.count ? [$plural(results.count, {one: '# result', other: '# results'})] : [];
-    if (showMoreSection && !moreBusy && shownMoreCount !== undefined) parts.push(`${moreTitle}. ${$t`In definitions and examples`}`);
+    if (showMoreSection && !moreBusy && shownMoreCount !== undefined) parts.push(`${moreTitle}. ${moreSource}`);
     const amount = formatNumber(hiddenCount);
     if (results.count && hiddenCount) parts.push(filtersActive ? $t`${amount} hidden by filters.` : $t`${amount} hidden by this view.`);
     return parts.join('. ');
+  });
+
+  // Only while the project reviews words, so that others neither see nor load anything
+  const reviewsInUse = useReviewsInUse();
+  const reviewSigns = new ReviewSigns();
+  watch(() => features.reviews && reviewsInUse.current && miniLcmApi
+    ? {api: miniLcmApi, words: results, more: moreResults, loaded: (results?.entries.size ?? 0) + (moreResults?.entries.size ?? 0)} : undefined,
+  shown => {
+    if (!shown) return;
+    if (shown.words) void reviewSigns.load(shown.api, shown.words.entries);
+    if (shown.more) void reviewSigns.load(shown.api, shown.more.entries);
   });
 
   // A row without its entry loads it only after staying mounted a moment, so flinging past rows fetches nothing.
@@ -618,6 +644,11 @@
     return {number: selectedPlace + 1, count: placeCount};
   }
 
+  /** How many entries there are to step through. */
+  export function stepCount(): number {
+    return placeCount;
+  }
+
   let destroyed = false;
   onDestroy(() => destroyed = true);
   async function stepOnce(direction: 1 | -1): Promise<void> {
@@ -660,6 +691,25 @@
     rows[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
   }
 
+  /**
+   * After the open word was reviewed: the word after it, or else the first one still in the list.
+   * The last one stays open, with its state and the way to undo it.
+   */
+  export async function stepToNextToReview(): Promise<void> {
+    const doneId = selectedEntryId;
+    // In gloss order a word has a row for each of its meanings
+    while (selectedEntryId === doneId && canStep(1)) {
+      const before = selectedRowId;
+      await step(1);
+      if (selectedRowId === before) break;
+    }
+    if (selectedEntryId !== doneId) return;
+    await Promise.all([entryLoader?.retry(), moreRowsShown ? moreLoader?.retry() : undefined]);
+    const loader = entryLoader?.results?.count || !moreRowsShown ? entryLoader : moreLoader;
+    const first = await loader?.getOrLoadEntryByIndex(0);
+    if (!destroyed && first && first.id !== doneId && selectedEntryId === doneId) selectRow(first, loader?.results, 0);
+  }
+
   export async function selectNextEntry(): Promise<IEntry | undefined> {
     const next = await entryLoader?.getNextEntry(selectedEntryId);
     if (next) onSelectEntry(next);
@@ -690,7 +740,7 @@
     <span class="text-sm font-medium" role={moreMissing ? 'alert' : undefined}>{moreTitle}</span>
     {#if moreFailed && !moreMissing}
       <span class="text-xs text-muted-foreground" role="alert">{$t`Couldn't load more results`}</span>
-    {:else if moreFields || shownMoreCount !== undefined}<span class="text-xs text-muted-foreground">{$t`In definitions and examples`}</span>{/if}
+    {:else if moreFields || shownMoreCount !== undefined}<span class="text-xs text-muted-foreground">{moreSource}</span>{/if}
   </span>
 {/snippet}
 
@@ -727,12 +777,17 @@
 {#snippet emptyState(className: string)}
   <EntriesListEmptyState
     class={className}
+    {emptyDictionary}
     showDiacriticsHint={shownMatchDiacritics && !!shownSearch}
     onIgnoreDiacritics={() => matchDiacritics = false}
     filtersActive={filtersActive && !knownHidden?.nothingAtAll}
     {hiddenCount}
     {onClearFilters}
-    {onShowAll} />
+    {onShowAll}>
+    {#if emptyDictionary}
+      <Button class="mt-4" icon="i-mdi-plus" onclick={() => handleNewEntry()}>{pt($t`New entry`, $t`New word`, viewService.currentView)}</Button>
+    {/if}
+  </EntriesListEmptyState>
 {/snippet}
 
 <FabContainer>
@@ -849,6 +904,7 @@
               <div class={cn('pb-2', morePending && 'late-dim')} data-more-row>
                 <EntryMenu entry={moreEntry} contextMenu>
                   <EntryRow entry={moreEntry}
+                            review={reviewSigns.of(moreEntry.id)}
                             selected={isSelected(moreEntry, moreResults, index - moreStart)}
                             onclick={() => selectRow(moreEntry, moreResults, index - moreStart)}
                             senseId={senseIdOf(moreResults, index - moreStart)}
@@ -866,6 +922,7 @@
             <EntryMenu {entry} contextMenu>
               <EntryRow {entry}
                         data-row={index}
+                        review={reviewSigns.of(entry.id)}
                         class="mb-2"
                         selected={isSelected(entry, results, index)}
                         onclick={() => selectRow(entry, results, index)}

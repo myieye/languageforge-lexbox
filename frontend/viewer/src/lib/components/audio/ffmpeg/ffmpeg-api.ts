@@ -101,6 +101,11 @@ export class FFmpegApi {
     return new File([buffer], file.filename, {type: file.mimeType});
   }
 
+  /** The files are kept in memory until then. One that was never written is no problem. */
+  async deleteFile(file: FFmpegFile, signal: AbortSignal): Promise<void> {
+    await this.ffmpeg.deleteFile(file.internalFilePath, {signal}).catch(() => false);
+  }
+
   async convertToWav(file: FFmpegFile, signal: AbortSignal): Promise<FFmpegFile> {
     const convertedFile = file.changeExtension('wav', 'audio/wav', 'convert');
     await this.createDir(convertedFile.internalFileDir, signal);

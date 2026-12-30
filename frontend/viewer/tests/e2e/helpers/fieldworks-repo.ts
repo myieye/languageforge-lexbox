@@ -1,6 +1,8 @@
 import {execFile} from 'node:child_process';
-import {readdir, readFile, writeFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {existsSync} from 'node:fs';
+import {mkdtemp, readdir, readFile, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join, relative} from 'node:path';
 import {promisify} from 'node:util';
 import {serverUrl, type Server} from '../config';
 
@@ -28,40 +30,96 @@ export class FieldWorksRepo {
     return repo;
   }
 
+  /** For a test's own copy. Not in the test results: CI uploads those, and a FieldWorks project can name people */
+  static async cloneToTemp(server: Server, projectCode: string, username: string, password: string): Promise<FieldWorksRepo> {
+    return this.clone(server, projectCode, username, password, join(await mkdtemp(join(tmpdir(), 'fw-lite-e2e-')), projectCode));
+  }
+
   async pull(): Promise<void> {
     await this.hg('pull', ...this.remoteArgs);
     await this.hg('update', 'tip');
   }
 
   async getGloss(entryId: string, writingSystem: string): Promise<string> {
-    return (await this.findGloss(entryId, writingSystem)).gloss;
+    return findGloss(await this.getEntry(entryId), writingSystem).gloss;
   }
 
   async changeGloss(entryId: string, writingSystem: string, newGloss: string): Promise<void> {
-    const {file, content, start, end} = await this.findGloss(entryId, writingSystem);
-    await writeFile(file, content.slice(0, start) + newGloss + content.slice(end));
-    await this.hg('commit', '--user', 'e2e', '--message', 'Change a gloss like FieldWorks Classic would');
+    await this.changeEntry(entryId, entry => {
+      const {start, end} = findGloss(entry, writingSystem);
+      return entry.slice(0, start) + newGloss + entry.slice(end);
+    });
+  }
+
+  async hasEntry(entryId: string): Promise<boolean> {
+    return await this.findEntry(entryId) !== undefined;
+  }
+
+  /** The entry's XML */
+  async getEntry(entryId: string): Promise<string> {
+    return (await this.requireEntry(entryId)).entry;
+  }
+
+  /** Edits the entry's XML, and sends it like FieldWorks Classic's Send/Receive would */
+  async changeEntry(entryId: string, change: (entry: string) => string): Promise<void> {
+    const {file, content, start, entry} = await this.requireEntry(entryId);
+    const changed = change(entry);
+    if (changed === entry) throw new Error(`The change does nothing to entry ${entryId}`);
+    await writeFile(file, content.slice(0, start) + changed + content.slice(start + entry.length));
+    await this.send();
+  }
+
+  /** Defines a text field for entries, in the first analysis writing system. Send it along with {@link changeEntry}. */
+  async addCustomField(name: string): Promise<void> {
+    const file = join(this.dir, 'FLExProject.CustomProperties');
+    const field = `<CustomField class="LexEntry" key="LexEntry${name}" name="${name}" type="String" wsSelector="-1" />`;
+    const content = await readFile(file, 'utf8');
+    const changed = content.replace('<AdditionalFields>', start => start + field);
+    // Send/Receive refuses a text of a field that isn't defined
+    if (changed === content) throw new Error('The project has no custom fields yet');
+    await writeFile(file, changed);
+  }
+
+  private async send(): Promise<void> {
+    await this.hg('commit', '--user', 'e2e', '--message', 'Change an entry like FieldWorks Classic would');
     await this.hg('push', ...this.remoteArgs);
   }
 
-  /** Finds the gloss of the entry's first sense */
-  private async findGloss(entryId: string, writingSystem: string) {
+  /** The files in LinkedFiles, by their path in there */
+  async getLinkedFiles(): Promise<Map<string, Buffer>> {
+    const linkedFiles = join(this.dir, 'LinkedFiles');
+    if (!existsSync(linkedFiles)) return new Map();
+    const paths = (await readdir(linkedFiles, {recursive: true, withFileTypes: true})).filter(f => f.isFile()).map(f => join(f.parentPath, f.name));
+    return new Map(await Promise.all(paths.map(async path => [relative(linkedFiles, path), await readFile(path)] as const)));
+  }
+
+  private async requireEntry(entryId: string) {
+    const found = await this.findEntry(entryId);
+    if (!found) throw new Error(`Entry ${entryId} is not in the FieldWorks repo`);
+    return found;
+  }
+
+  private async findEntry(entryId: string) {
     const lexicon = join(this.dir, 'Linguistics', 'Lexicon');
     for (const name of await readdir(lexicon)) {
       if (!name.endsWith('.lexdb')) continue;
       const file = join(lexicon, name);
       const content = await readFile(file, 'utf8');
       const entry = new RegExp(`<LexEntry\\s+guid="${entryId}"[\\s\\S]*?</LexEntry>`).exec(content);
-      if (!entry) continue;
-      const gloss = new RegExp(`(<Gloss>(?:(?!</Gloss>)[\\s\\S])*?<AUni\\s+ws="${writingSystem}">)([^<]*)</AUni>`).exec(entry[0]);
-      if (!gloss) throw new Error(`Entry ${entryId} has no ${writingSystem} gloss in ${name}`);
-      const start = entry.index + gloss.index + gloss[1].length;
-      return {file, content, start, end: start + gloss[2].length, gloss: gloss[2]};
+      if (entry) return {file, content, start: entry.index, entry: entry[0]};
     }
-    throw new Error(`Entry ${entryId} is not in the FieldWorks repo`);
+    return undefined;
   }
 
   private async hg(command: string, ...args: string[]): Promise<void> {
     await run('hg', [command, ...args], {cwd: this.dir});
   }
+}
+
+/** Finds the gloss of the entry's first sense */
+function findGloss(entry: string, writingSystem: string) {
+  const gloss = new RegExp(`(<Gloss>(?:(?!</Gloss>)[\\s\\S])*?<AUni\\s+ws="${writingSystem}">)([^<]*)</AUni>`).exec(entry);
+  if (!gloss) throw new Error(`The entry has no ${writingSystem} gloss: ${entry}`);
+  const start = gloss.index + gloss[1].length;
+  return {start, end: start + gloss[2].length, gloss: gloss[2]};
 }

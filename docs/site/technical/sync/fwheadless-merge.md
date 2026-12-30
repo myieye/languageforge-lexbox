@@ -110,13 +110,18 @@ FieldWorks has one definition for a writing system that is both vernacular and a
 the name, abbreviation and font that FieldWorks has now. If someone changed only one of them in Lite, the other follows in the
 same merge. If they were changed differently, the analysis one wins. A new writing system gets FieldWorks' default font.
 
+**The tree of senses belongs to FieldWorks.** FieldWorks Lite edits a flat list of senses and only keeps a copy of
+each subsense's parent, to number them 1, 1.1, 1.2. The parent is left out of both diffs. After them, the merge
+reads the tree from FwData, compares it with the parents stored in Harmony, not with the snapshot, and stores what
+is different. So a project from before this existed gets its parents at its next merge, and FwData never changes because of them.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. A link to a sense follows the sense to another entry by itself, in FieldWorks and in FieldWorks Lite, so a moved sense needs no change to its links. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
-**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and
-type, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
+**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label,
+type and, for list fields, which list, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
 (dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
 texts along, a field that FW Lite lost comes back with FieldWorks' texts, and the job fails before it changes anything if FW Lite still doesn't
 have the same fields as FieldWorks. The job also fails if FW Lite has texts in a field that neither FieldWorks nor the snapshot has, for example
@@ -177,7 +182,7 @@ order of references. The merge leaves them as they are.
 ### Reversal entries
 
 Reversal entries are the exception to the rules above: they only go from FieldWorks to Harmony, because FieldWorks Lite
-can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
+shows them but can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
 says. Reversal indexes with the same writing system count as one, and an index that can't be read, for example because
 its writing system code isn't valid, is logged and left as it is in Harmony.
 

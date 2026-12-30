@@ -9,7 +9,7 @@
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     sense: ISense;
     /** the sense's number in its entry, when the entry has several */
-    number?: number;
+    number?: string;
     badge?: Snippet;
   }
 

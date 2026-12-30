@@ -8,7 +8,7 @@
   import {randomId} from '$lib/utils';
   import type {IEntry, ISense, IVariant} from '$lib/dotnet-types';
   import {useDefaultVariantTypes, useVariantTypeNames, useVariantTypes, useWritingSystemService} from '$project/data';
-  import {t, T} from 'svelte-i18n-lingui';
+  import {t} from 'svelte-i18n-lingui';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import type {ReadonlyDeep} from 'type-fest';
@@ -139,14 +139,14 @@
   // Not the only check: refuseLink finds longer circles
   function disableEntry(e: IEntry): false | {reason: string, disableSenses?: true} {
     const view = viewService.currentView;
-    if (e.id === entry.id) return {reason: pt($t`Current Entry`, $t`Current Word`, view), disableSenses: true};
+    if (e.id === entry.id) return {reason: pt($t`Current entry`, $t`Current word`, view), disableSenses: true};
     if (field === 'variantOf') {
       if (entry.variants.some(v => v.variantEntryId === e.id)) return {reason: $t`Variant`, disableSenses: true};
-      if (entry.complexForms.some(cf => cf.complexFormEntryId === e.id)) return {reason: pt($t`Complex Form`, $t`Part of`, view), disableSenses: true};
+      if (entry.complexForms.some(cf => cf.complexFormEntryId === e.id)) return {reason: pt($t`Complex form`, $t`Whole word`, view), disableSenses: true};
       if (entry.variantOf.some(v => v.mainEntryId === e.id && !v.mainSenseId)) return {reason: $t`Already linked`};
     } else {
       if (entry.variantOf.some(v => v.mainEntryId === e.id)) return {reason: pt($t`Main entry`, $t`Main word`, view)};
-      if (entry.components.some(c => c.componentEntryId === e.id)) return {reason: pt($t`Component`, $t`Part`, view)};
+      if (entry.components.some(c => c.componentEntryId === e.id)) return {reason: $t`Component`};
       if (entry.variants.some(v => v.variantEntryId === e.id && !v.mainSenseId)) return {reason: $t`Already linked`};
     }
     return false;
@@ -156,7 +156,10 @@
     return entry.variantOf.some(v => v.mainSenseId === s.id) && $t`Already linked`;
   }
 
-  // Which way the link goes is easy to get wrong, so the button and the dialog say it
+  // Which way the link goes is easy to get wrong: the button names what is picked, the dialog says the rest
+  const title = $derived(field === 'variantOf'
+    ? pt($t`Link a main entry`, $t`Link a main word`, viewService.currentView)
+    : $t`Link a variant`);
   const headword = $derived(writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || $t`Untitled`);
   const pickerDescription = $derived.by(() => {
     const view = viewService.currentView;
@@ -174,18 +177,11 @@
     {/if}
   {/snippet}
   {#snippet actions()}
-    <EntryOrSensePicker title={field === 'variantOf' ? $t`Add variant of` : $t`Add variant`} description={pickerDescription}
+    <EntryOrSensePicker {title} description={pickerDescription}
       mode={field === 'variantOf' ? 'entries-and-senses' : 'only-entries'} {refuse} pick={(e) => add(e)} {disableEntry} {disableSense}>
       {#snippet trigger({props})}
-        <!-- Wraps, so that a long word doesn't hide which way the link goes -->
-        <Button {...props} icon="i-mdi-plus" size="xs" class="h-auto min-h-8 max-w-full shrink py-1 whitespace-normal text-start">
-          <span class="min-w-0 wrap-anywhere">
-            {#if field === 'variantOf'}
-              <T msg="# is a variant of…"><bdi>{headword}</bdi></T>
-            {:else}
-              <T msg="Add a variant of #…"><bdi>{headword}</bdi></T>
-            {/if}
-          </span>
+        <Button {...props} icon="i-mdi-plus" size="xs">
+          {title}
         </Button>
       {/snippet}
     </EntryOrSensePicker>

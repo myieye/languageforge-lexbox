@@ -22,6 +22,8 @@ public class ConfigRegistrationTests
         typeof(JsonPatchChange<CustomFieldDefinition>), //not supported. Use EditCustomFieldDefinitionChange
         typeof(JsonPatchChange<CommentThread>), //not supported. Use SetCommentThreadStatusChange
         typeof(JsonPatchChange<UserComment>), //not supported. Use EditUserCommentChange
+        typeof(JsonPatchChange<ReviewMark>), //not supported. Use SetReviewMarkChange
+        typeof(DeleteChange<ReviewMark>), //not supported, a mark is taken away with SetReviewMarkChange
         typeof(DeleteChange<MorphType>), //MorphTypes cannot be deleted
         typeof(DeleteChange<RemoteResource<LcmFileMetadata>>)//Not used, instead DeleteRemoteResourceChange is used
     ];

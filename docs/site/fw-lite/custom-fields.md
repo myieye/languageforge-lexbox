@@ -31,7 +31,24 @@ Managers can create and change custom views with **Manage custom views** in the 
 In the form, the custom fields are under **Custom fields**, below the other fields. Tick the
 ones you want. To change their order, use the arrow button beside a ticked field.
 
-The **New Word** window shows them too, if the custom view you are using has them ticked.
+The **New word** window shows them too, if the custom view you are using has them ticked.
+
+## Find words by their custom fields
+
+**Search:** a search with 3 letters or more also looks in custom fields. If it finds any there,
+select **more results** below the words. A line under each word names the field that matched.
+
+**Filter:** to list words by one field, select the filter icon in the search box. Under
+**Specific field**, choose the custom field, and then one of these:
+
+- **Contains**: the field has the text you type, in any language.
+- **Is empty**: a word, meaning or example lacks the text. This helps to find what still has to
+  be filled in. A word with two meanings is listed if one of them lacks it. A word without any
+  meaning isn't listed for a field of meanings.
+- **Is not empty**: there is text or a recording.
+
+A field is offered as soon as its text has been synced from FieldWorks Classic. If the field is
+deleted there, the filter goes away and you see all words again.
 
 ## Which fields can't I change here?
 
@@ -47,5 +64,3 @@ The **New Word** window shows them too, if the custom view you are using has the
 When a custom field is deleted in FieldWorks Classic, all text in it is deleted too, and the
 next sync removes both from FieldWorks Lite. If you were typing in the field at that moment, a
 message shows your text, so that you can copy it.
-
-The search and the filters don't look in custom fields yet.

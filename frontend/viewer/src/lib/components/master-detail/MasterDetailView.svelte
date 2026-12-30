@@ -71,6 +71,11 @@
     urlState.select(id);
   }
 
+  /** Unlike writing selectedId, never goes back in the history, which would undo other parameters that changed since */
+  export function clear() {
+    urlState.restore('');
+  }
+
   function close() {
     if (!IsMobile.value) return;
     urlState.close();

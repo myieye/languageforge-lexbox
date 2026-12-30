@@ -32,6 +32,7 @@
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
       CitationForm (string) Required
+      CustomFields (string) Required
       Definition (string) Required
       Example (string) Required
       FoldedCore (string) Required
@@ -161,8 +162,10 @@
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
       Class (string) Required
       DeletedAt (DateTimeOffset?)
+      DestinationClass (string)
       Help (string)
       Label (string) Required
+      ListId (Guid?)
       Name (string) Required
       SnapshotId (no field, Guid?) Shadow FK Index
       Type (string) Required
@@ -434,6 +437,33 @@
       Relational:TableName: ReversalEntry
       Relational:ViewName: 
       Relational:ViewSchema: 
+  EntityType: ReviewMark
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      AuthorId (string)
+      AuthorName (string)
+      CommitId (Guid) Required
+      DeletedAt (DateTimeOffset?)
+      EntryId (Guid) Required Index
+      ReviewedAt (DateTimeOffset) Required
+      Seen (Guid[])
+        Annotations: 
+          Relational:ColumnType: jsonb
+      SnapshotId (no field, Guid?) Shadow FK Index
+    Keys: 
+      Id PK
+    Foreign keys: 
+      ReviewMark {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      EntryId
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: ReviewMark
+      Relational:ViewName: 
+      Relational:ViewSchema: 
   EntityType: SemanticDomain
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
@@ -481,6 +511,7 @@
         Annotations: 
           Relational:ColumnType: jsonb
       Order (double) Required
+      ParentSenseId (Guid?)
       PartOfSpeechId (Guid?) FK Index
       Pictures (List<Picture>) Required ValueGenerated.OnAdd
         Annotations: 
@@ -670,11 +701,13 @@
       Change (IChange)
         Annotations: 
           Relational:ColumnType: jsonb
-      EntityId (Guid) Required
+      EntityId (Guid) Required Index
     Keys: 
       CommitId, Index PK
     Foreign keys: 
       ChangeEntity<IChange> {'CommitId'} -> Commit {'Id'} Required Cascade ToDependent: ChangeEntities
+    Indexes: 
+      EntityId
     Annotations: 
       Relational:FunctionName: 
       Relational:Schema: 
@@ -717,6 +750,9 @@
       ObjectSnapshot {'CommitId'} -> Commit {'Id'} Required Cascade ToDependent: Snapshots ToPrincipal: Commit
     Indexes: 
       EntityId
+      TypeName
+        Annotations: 
+          Relational:Filter: EntityIsDeleted
       CommitId, EntityId Unique
       TypeName, EntityId, References
     Annotations: 

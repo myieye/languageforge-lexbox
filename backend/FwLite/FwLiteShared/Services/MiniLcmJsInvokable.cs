@@ -25,7 +25,7 @@ public class MiniLcmJsInvokable(
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
 
-    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins, bool? MergeEntries, bool? UndoMergeEntries);
+    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins, bool? MergeEntries, bool? UndoMergeEntries, bool? Reviews, bool? Allomorphs);
     private bool SupportsSync => project.DataFormat == ProjectDataFormat.Harmony && api is CrdtMiniLcmApi;
     [JSInvokable]
     public MiniLcmFeatures SupportedFeatures()
@@ -33,7 +33,7 @@ public class MiniLcmJsInvokable(
         var isCrdtProject = project.DataFormat == ProjectDataFormat.Harmony;
         var isFwDataProject = project.DataFormat == ProjectDataFormat.FwData;
         return new(History: isCrdtProject, Write: CanWrite, OpenWithFlex: isFwDataProject, Feedback: true, Sync: SupportsSync, Audio: true, CustomViews: isCrdtProject, Comments: isCrdtProject, CommentWrite: CanComment, FieldWorksSync: CanSyncFieldWorks, Plugins: isCrdtProject,
-            MergeEntries: OffersMerging, UndoMergeEntries: isCrdtProject && OffersMerging);
+            MergeEntries: OffersMerging, UndoMergeEntries: isCrdtProject && OffersMerging, Reviews: isCrdtProject, Allomorphs: isFwDataProject);
     }
 
     // Not CrdtProject.Data: that's a snapshot from when the project was opened, and a sync can update the role afterwards.
@@ -209,6 +209,36 @@ public class MiniLcmJsInvokable(
     public Task<EntryOutline[]> GetEntryOutlines(int offset, int count)
     {
         return Task.Run(async () => await _wrappedApi.GetEntryOutlines(offset, count));
+    }
+
+    [JSInvokable]
+    public Task<ReversalIndex[]> GetReversalIndexes()
+    {
+        return Task.Run(() => _wrappedApi.GetReversalIndexes());
+    }
+
+    [JSInvokable]
+    public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string query, bool matchDiacritics)
+    {
+        return Task.Run(() => _wrappedApi.FindReversalEntries(writingSystem, query, matchDiacritics));
+    }
+
+    [JSInvokable]
+    public Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, Guid[] ids)
+    {
+        return Task.Run(() => _wrappedApi.GetReversalIndexRows(writingSystem, ids));
+    }
+
+    [JSInvokable]
+    public ValueTask<Allomorph[]> GetAllomorphs(Guid entryId)
+    {
+        return _wrappedApi.GetAllomorphs(entryId).ToArrayAsync();
+    }
+
+    [JSInvokable]
+    public Task<NewAllomorphType> GetNewAllomorphType(Guid entryId)
+    {
+        return _wrappedApi.GetNewAllomorphType(entryId);
     }
 
     [JSInvokable]
@@ -518,6 +548,39 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<EntryWithReview?> GetEntryWithReview(Guid id)
+    {
+        return Task.Run(() => _wrappedApi.GetEntryWithReview(id));
+    }
+
+    [JSInvokable]
+    public Task<EntryReview[]> GetEntryReviews(Guid[] entryIds)
+    {
+        return Task.Run(() => _wrappedApi.GetEntryReviews(entryIds));
+    }
+
+    [JSInvokable]
+    public Task<bool> HasReviewMarks()
+    {
+        return Task.Run(() => _wrappedApi.HasReviewMarks());
+    }
+
+    [JSInvokable]
+    public async Task<int> MarkReviewed(CheckedEntry[] entries)
+    {
+        var marked = await Task.Run(() => _wrappedApi.MarkReviewed(entries));
+        OnDataChanged();
+        return marked;
+    }
+
+    [JSInvokable]
+    public async Task RemoveReviewMark(Guid entryId)
+    {
+        await _wrappedApi.RemoveReviewMark(entryId);
+        OnDataChanged();
+    }
+
+    [JSInvokable]
     public Task MarkCommentsUnread(Guid[] commentIds)
     {
         return _wrappedApi.MarkCommentsUnread(commentIds);
@@ -527,6 +590,12 @@ public class MiniLcmJsInvokable(
     public Task<Entry> CreateEntry(Entry entry, CreateEntryOptions options)
     {
         return Save(() => _wrappedApi.CreateEntry(entry, options));
+    }
+
+    [JSInvokable]
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        return Save(() => _wrappedApi.AddAllomorph(entryId, id, form, morphType));
     }
 
     [JSInvokable]

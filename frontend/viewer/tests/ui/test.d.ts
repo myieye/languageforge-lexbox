@@ -1,7 +1,11 @@
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
+import type {InMemoryDemoApi} from '$project/demo/in-memory-demo-api';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
+import type {DemoReversalEntry} from '$project/demo/in-memory-demo-api';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {DemoSyncState} from '$project/demo/demo-sync-state';
+import type {IAllomorph} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IAllomorph';
+import type {INewAllomorphType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/INewAllomorphType';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 import type {ICustomFieldDefinition} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomFieldDefinition';
 
@@ -11,13 +15,18 @@ declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/naming-convention
     __PLAYWRIGHT_UTILS__: {
-      demoApi: IMiniLcmJsInvokable;
+      demoApi: IMiniLcmJsInvokable & Pick<InMemoryDemoApi, 'reviews' | 'receiveChange' | 'receiveMarks'> & {
+        /** Gives the demo project reversal entries, by the index's writing system, and announces them like a sync does. */
+        setReversalIndexes: (indexes: Record<string, DemoReversalEntry[]>, from?: 'lexbox' | 'another device') => void;
+      };
       /** Toggle demo write feature and refetch project features. */
       setWrite: (write: boolean) => Promise<void>;
       /** Turns comments on (they are off by default) and signs a user in to write them. */
       enableComments: (userId?: string) => Promise<void>;
       /** Toggle the demo's "Open in FieldWorks" feature (off by default) and refetch project features. */
       setOpenWithFlex: (openWithFlex: boolean) => Promise<void>;
+      /** Gives the demo the allomorphs of a FieldWorks project (not supported by default) and refetches project features. */
+      setAllomorphs: (allomorphs: IAllomorph[], newType?: INewAllomorphType) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
       setMerging: (offer: boolean, undo?: boolean) => Promise<void>;
       /** Create a custom view and refresh the app's list of views. */

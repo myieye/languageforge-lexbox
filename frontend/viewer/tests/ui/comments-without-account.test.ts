@@ -8,12 +8,12 @@ test('someone without an account is asked for a name once, can comment, and can 
   const {headword} = await projectPage.api.getEntryAtIndex(15);
   await projectPage.selectEntryByFilter(headword);
   await page.getByRole('button', {name: /^Comments/}).click();
-  await page.getByRole('button', {name: 'Conversation', exact: true}).click();
-  await page.getByPlaceholder('Start a conversation…').fill('question');
+  await page.getByRole('button', {name: 'Start a conversation'}).first().click();
+  await page.getByPlaceholder('Start a conversation...').fill('question');
   await page.getByRole('button', {name: 'Comment', exact: true}).click();
   const name = page.getByRole('dialog', {name: 'Your name'});
   await name.getByRole('button', {name: 'Cancel'}).click();
-  await expect(page.getByPlaceholder('Start a conversation…')).toHaveValue('question');
+  await expect(page.getByPlaceholder('Start a conversation...')).toHaveValue('question');
   await page.getByRole('button', {name: 'Comment', exact: true}).click();
   await name.getByRole('textbox').fill('Ana');
   await name.getByRole('button', {name: 'Continue'}).click();
@@ -22,7 +22,7 @@ test('someone without an account is asked for a name once, can comment, and can 
   // the initials on the conversation, its comment and the box for a reply
   await expect(page.getByText('AN', {exact: true})).toHaveCount(3);
 
-  await page.getByPlaceholder('Reply…').fill('answer');
+  await page.getByPlaceholder('Reply...').fill('answer');
   await page.getByRole('button', {name: 'Reply', exact: true}).click();
   await expect(page.getByText('answer')).toBeVisible();
   await expect(name).toBeHidden();
@@ -43,7 +43,7 @@ test('a reply is kept when no name is given', async ({page}) => {
   await projectPage.selectEntryByFilter(headword);
   await page.getByRole('button', {name: /^Comments/}).click();
   await page.getByRole('button', {name: /theirs/}).click();
-  const reply = page.getByPlaceholder('Reply…');
+  const reply = page.getByPlaceholder('Reply...');
   await reply.fill('a reply');
   await reply.press('Control+Enter');
   const name = page.getByRole('dialog', {name: 'Your name'});
@@ -68,8 +68,8 @@ test('the name is asked for even if the comment is sent before the author is kno
   const {headword} = await projectPage.api.getEntryAtIndex(15);
   await projectPage.selectEntryByFilter(headword);
   await page.getByRole('button', {name: /^Comments/}).click();
-  await page.getByRole('button', {name: 'Conversation', exact: true}).click();
-  await page.getByPlaceholder('Start a conversation…').fill('question');
+  await page.getByRole('button', {name: 'Start a conversation'}).first().click();
+  await page.getByPlaceholder('Start a conversation...').fill('question');
   await page.getByRole('button', {name: 'Comment', exact: true}).click();
   await load.evaluate(({resolve}) => resolve());
 

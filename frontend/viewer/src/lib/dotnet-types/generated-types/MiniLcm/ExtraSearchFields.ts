@@ -7,8 +7,9 @@ export enum ExtraSearchFields {
 	None = 0,
 	Definition = 1,
 	Examples = 2,
-	All = 3,
 	ExcludeCoreMatches = 4,
-	AllOnly = 7
+	CustomFields = 8,
+	All = 11,
+	AllOnly = 15
 }
 /* eslint-enable */

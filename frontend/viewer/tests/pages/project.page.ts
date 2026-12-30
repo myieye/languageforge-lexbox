@@ -42,7 +42,7 @@ export class ProjectPage {
     const dialog = this.page.getByRole('dialog');
     await dialog.locator('[data-field-id="lexemeForm"] input').first().fill(lexeme);
     await dialog.locator('[data-field-id="gloss"] input').first().fill(gloss);
-    await dialog.getByRole('button', {name: /create entry|add word/i}).click();
+    await dialog.getByRole('button', {name: /add (entry|word)/i}).click();
     await expect(dialog).toBeHidden();
   }
 
@@ -51,7 +51,7 @@ export class ProjectPage {
     function changes(count: number) {
       return count === 1 ? '1 change' : `${count} changes`;
     }
-    await this.page.getByRole('button', {name: 'Sync Changes'}).click();
+    await this.page.getByRole('button', {name: 'Sync changes'}).click();
     const dialog = this.page.getByRole('dialog');
     await dialog.getByRole('button', {name: 'FieldWorks Classic (in Lexbox)'}).click();
     await dialog.getByRole('button', {name: 'Sync', exact: true}).click();

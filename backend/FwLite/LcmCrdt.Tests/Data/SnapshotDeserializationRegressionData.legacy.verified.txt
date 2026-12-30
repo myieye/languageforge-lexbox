@@ -25002,5 +25002,39 @@
         }
       }
     }
+  },
+  {
+    "Input": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "CustomFieldDefinition",
+        "Id": "600789ae-e56f-bef6-ce32-4711885369d0",
+        "DeletedAt": null,
+        "Class": "best-of-breed",
+        "Type": "alarm",
+        "Name": "conglomeration",
+        "Label": "Handcrafted Concrete Towels",
+        "Help": "Synchronised",
+        "WsSelector": -860838932,
+        "ValuesAreSynced": false
+      }
+    },
+    "Output": {
+      "$type": "MiniLcmCrdtAdapter",
+      "Obj": {
+        "$type": "CustomFieldDefinition",
+        "Id": "600789ae-e56f-bef6-ce32-4711885369d0",
+        "DeletedAt": null,
+        "Class": "best-of-breed",
+        "Type": "alarm",
+        "Name": "conglomeration",
+        "Label": "Handcrafted Concrete Towels",
+        "Help": "Synchronised",
+        "WsSelector": -860838932,
+        "DestinationClass": null,
+        "ListId": null,
+        "ValuesAreSynced": false
+      }
+    }
   }
 ]

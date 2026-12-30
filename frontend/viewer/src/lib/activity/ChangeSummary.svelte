@@ -229,6 +229,8 @@
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}
   {$t`Moved from another entry`}
+{:else if fact.kind === 'senseParent'}
+  {#if fact.isSubsense}{$t`Placed under another sense in FieldWorks Classic`}{:else}{$t`No longer under another sense in FieldWorks Classic`}{/if}
 {:else if fact.kind === 'moveExample'}
   {$t`Moved from another sense`}
 {:else if fact.kind === 'componentLink'}
@@ -272,6 +274,8 @@
   {#if fact.action === 'close'}{$t`Resolved conversation`}{:else if fact.action === 'reopen'}{$t`Reopened conversation`}{:else}{$t`Deleted conversation`}{/if}
 {:else if fact.kind === 'edit'}
   {$t`Edited ${entityNoun(fact.entity)}`}
+{:else if fact.kind === 'reviewMark'}
+  {#if fact.action === 'set'}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}
 {:else}
   {pt($tvt(UNKNOWN_CHANGE), viewService.currentView)}
 {/if}

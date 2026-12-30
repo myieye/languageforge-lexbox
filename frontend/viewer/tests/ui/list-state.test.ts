@@ -256,7 +256,7 @@ test.describe('Words hidden by a filter', () => {
       const {demoApi} = window.__PLAYWRIGHT_UTILS__;
       const [[semanticDomain], [partOfSpeech], [publication]] = await Promise.all([
         demoApi.getSemanticDomains(), demoApi.getPartsOfSpeech(), demoApi.getPublications()]);
-      const filters = {includeSubDomains: true, field: 'senses.gloss', fieldOp: 'equals', fieldText: 'a', missing: 'examples', comments: 'unread',
+      const filters = {includeSubDomains: true, field: 'senses.gloss', fieldOp: 'equals', fieldText: 'a', missing: 'examples', comments: 'unread', needsReview: true,
         morphTypes: {base: 'FwLite', filter: ['Suffix']}};
       sessionStorage.setItem('browse-state:crdt:stand-in', JSON.stringify({query: {search: '', moreFields: false, filters},
         itemIds: {semanticDomain: semanticDomain.id, partOfSpeech: partOfSpeech.id, publication: publication.id}, selectedId: ''}));
@@ -264,7 +264,7 @@ test.describe('Words hidden by a filter', () => {
     });
     await openLikeTheApp({empty: true});
     await expect(page.getByTestId('active-filters').getByRole('button'))
-      .toHaveText(['suffix', ...names, 'Missing: Example sentences', 'With unread comments', 'Gloss: Equals “a”']);
+      .toHaveText(['suffix', ...names, 'Missing: Example sentences', 'With unread comments', 'To review', 'Gloss: Equals “a”']);
   });
 
   test('another sort order leaves the line in place', async () => {
@@ -406,10 +406,10 @@ test.describe('The list is as it was left', () => {
     await setUp();
     await page.goBack();
     await expect(listSearch()).toBeVisible();
-    await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+    await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
     await page.getByRole('button', {name: 'Dashboard'}).click();
     await expect(projectPage.entriesList.table).toHaveCount(0);
-    await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+    await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
     await page.getByRole('button', {name: 'Browse'}).click();
     await expect(listSearch()).toBeVisible();
     await expect(projectPage.entriesList.selectedEntry).toContainText('qkept2');
@@ -551,7 +551,7 @@ test.describe('Next and previous word', () => {
       const comments = page.locator('header').getByRole('button', {name: 'Comments', exact: true});
       const draft = page.getByPlaceholder('Start a conversation');
       await comments.click();
-      await page.getByRole('button', {name: 'Start a conversation'}).click();
+      await page.getByRole('button', {name: 'Start a conversation'}).first().click();
       await draft.fill('about the first');
 
       await nextWord().click();
@@ -647,7 +647,7 @@ test.describe('Next and previous word', () => {
   test('on a phone, Back after the X goes to the page before the list', async () => {
     await page.setViewportSize(PHONE);
     await page.goto('/testing/project-view/dashboard');
-    await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+    await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
     await page.getByRole('button', {name: 'Browse'}).click();
     await expect(listSearch()).toBeVisible();
     await expect(projectPage.entriesList.skeletons).toHaveCount(0);

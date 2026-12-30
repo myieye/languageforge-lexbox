@@ -80,7 +80,7 @@
 <Dialog.Root bind:open>
   <Dialog.Content class="sm:min-h-[min(calc(100%-16px),30rem)]" style="grid-template-rows: auto 1fr">
     <Dialog.Header>
-      <Dialog.Title class="mb-4 pe-8 text-start wrap-anywhere">{$t`Merge ${labels.word(entry)} with...`}</Dialog.Title>
+      <Dialog.Title class="mb-4 pe-8 text-start wrap-anywhere">{pt($t`Merge ${labels.word(entry)} with another entry`, $t`Merge ${labels.word(entry)} with another word`, view)}</Dialog.Title>
       <ComposableInput bind:value={search} placeholder={pt($t`Find entry...`, $t`Find word...`, view)} autofocus={platform.features.hasHardwareKeyboard} class="px-1">
         {#snippet before()}<Icon icon="i-mdi-book-search-outline" />{/snippet}
         {#snippet after()}{#if loading}<Loading />{/if}{/snippet}

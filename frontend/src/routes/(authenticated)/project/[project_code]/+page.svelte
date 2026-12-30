@@ -49,6 +49,7 @@
   import MembersList from './MembersList.svelte';
   import DetailsPage from '$lib/layout/DetailsPage.svelte';
   import OrgList from './OrgList.svelte';
+  import ProjectLinkModal from './ProjectLinkModal.svelte';
   import AddOrganization from './AddOrganization.svelte';
   import AddPurpose from './AddPurpose.svelte';
   import WritingSystemList from '$lib/components/Projects/WritingSystemList.svelte';
@@ -613,6 +614,9 @@
 
           <AddProjectMember bind:this={addProjectMember} {project} />
           <BulkAddProjectMembers projectId={project.id} userLocale={user.locale} />
+          {#if canManage && project.hasHarmonyCommits}
+            <ProjectLinkModal {project} />
+          {/if}
         {/snippet}
         <UserModal bind:this={userModal} />
 

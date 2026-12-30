@@ -77,6 +77,11 @@ public partial class MiniLcmApiQueryNormalizationWrapper(
         return query?.Trim().Normalize(Form);
     }
 
+    public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string? query = null, bool matchDiacritics = false)
+    {
+        return _api.FindReversalEntries(writingSystem, query?.Normalize(Form), matchDiacritics);
+    }
+
     void IDisposable.Dispose()
     {
     }

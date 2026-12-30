@@ -19,22 +19,25 @@ On a Mac, see [the early-tester version](/fw-lite/faq#which-devices-can-i-use-it
 
 ## Try it first, or log in
 
-You don't need an account to look around. On the home screen, choose **Create Example
-Project**. This makes a small practice dictionary on your device. Nothing you do in it
+You don't need an account to look around. On the home screen, choose **Create example
+project**. This makes a small practice dictionary on your device. Nothing you do in it
 touches anyone else's work, and it never syncs, so its sync dot stays grey.
 
-<Screenshot name="home-logged-out" width={688} alt="The FieldWorks Lite home screen, with Create Example Project and Login to see projects" />
+<Screenshot name="home-logged-out" width={688} alt="The FieldWorks Lite home screen, with Create example project and Log in to see projects" />
 
-To work on a real project, choose **Login to see projects** and log in with your
+To start a dictionary of your own, see
+[Start a new dictionary](/fw-lite/start-a-dictionary).
+
+To work on a project that is on Lexbox, choose **Log in to see projects** and log in with your
 [Lexbox account](/lexbox/get-an-account). Your projects then appear under **Lexbox
-Server**.
+server**.
 
 ## Download your project
 
-Find your project under **Lexbox Server** and choose **Download**. FieldWorks Lite copies
+Find your project under **Lexbox server** and choose **Download**. FieldWorks Lite copies
 the project onto your device. On a large project this can take a while the first time.
 
-<Screenshot name="home-logged-in" width={688} alt="The home screen after logging in, with two projects to download under Lexbox Server" />
+<Screenshot name="home-logged-in" width={688} alt="The home screen after logging in, with two projects to download under Lexbox server" />
 
 After that, the project stays on your device, so you can work without an internet
 connection.
@@ -43,14 +46,14 @@ connection.
 
 Your project shows up only when all of these are true:
 
-- You are logged in with the account your project manager added. If **Lexbox Server**
-  shows a **Login** button instead of your name, you aren't logged in yet.
+- You are logged in with the account your project manager added. If **Lexbox server**
+  shows a **Log in** button instead of your name, you aren't logged in yet.
 - You are a member of the project. Your project manager
   [adds you](/lexbox/manage-members#add-people).
 - The project is set up for FieldWorks Lite. A project manager
   [does this once on lexbox.org](/lexbox/fw-lite#turn-it-on-for-your-project).
 
-Then press **Refresh Projects** (the circular arrow next to your name). Still missing? Choose
+Then press **Refresh projects** (the circular arrow next to your name). Still missing? Choose
 **I don't see my project** below the list.
 
 If it says **Can't reach Lexbox** instead, check your internet connection and choose **Try
@@ -59,7 +62,7 @@ again**. Projects that are already on your device keep working.
 ## Open it and edit a word
 
 Tap the project in the list to open it. **Browse** shows your words. Pick one and change a
-field. To add a word, use **New Word** (on a phone the button just says **New**).
+field. To add a word, use **New word** (on a phone the button just says **New**).
 You can also search for the word first: if it isn't in the dictionary yet, select
 **Add to dictionary** at the end of the results.
 Type an affix the way FieldWorks Classic does, such as `-ed` for a suffix or `re-` for a
@@ -117,6 +120,9 @@ computer, the button says **Search definitions and examples** and looks only whe
 To get these results for every search, select the filter icon in the search box and check
 **Also search definitions and examples**.
 
+If your team added its own fields, both name them too, for example **In definitions, examples and
+custom fields**. See [Use custom fields](/fw-lite/custom-fields#find-words-by-their-custom-fields).
+
 ## Find words that seem to be missing
 
 The line above the word list says how many words it shows. When a filter leaves some out, it
@@ -160,6 +166,19 @@ sort menu. Meanings and words without a gloss in that language come at the end o
 their own heading. A filter such as part of speech then goes by the meaning, so it leaves out the
 other meanings of the same word. So does a search, but when it finds the word itself, you see all its
 meanings.
+
+### Meanings numbered 1.1 and 1.2
+
+In FieldWorks Classic a sense can have subsenses. FieldWorks Lite shows them under their
+meaning, with the same numbers: **Meaning 1.1** and **Meaning 1.2** belong to **Meaning 1**.
+You can edit them like any other meaning, but only FieldWorks Classic can put a meaning under
+another one or take it out.
+
+- The numbers come from the last [Sync](/fw-lite/how-sync-works) with FieldWorks Classic. If
+  nobody has pressed **Sync** since your team got this version, you see 1, 2, 3 instead.
+- If you move or delete a meaning that has others under it, those can show as separate meanings
+  at first. After the next Sync, the numbers match FieldWorks Classic again.
+- Deleting a meaning keeps the ones under it.
 
 ## Comment on a word
 

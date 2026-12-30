@@ -9,6 +9,7 @@ import type {
   IWritingSystem,
   IWritingSystems
 } from '$lib/dotnet-types';
+import {spokenForm} from '$lib/writing-system/join-audio';
 import {firstTruthy} from '$lib/utils';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import type {DetachedResourceReturn} from '$project/detached-resource';
@@ -26,6 +27,8 @@ export type WritingSystemSelection =
   | 'first-analysis'
   | 'vernacular-analysis'
   | 'analysis-vernacular';
+type HeadwordSource = ReadonlyDeep<Pick<IEntry, 'lexemeForm' | 'citationForm' | 'morphType'>>;
+
 const symbol = Symbol.for('fw-lite-ws-service');
 export function useWritingSystemService(): WritingSystemService {
   const projectContext = useProjectContext();
@@ -108,6 +111,12 @@ export class WritingSystemService {
     return this.filterWs(this.vernacular, view?.vernacular);
   }
 
+  /** Where a recording of the first vernacular's words belongs. Undefined when the project has no audio for them. */
+  get recordingWs(): IWritingSystem | undefined {
+    const first = this.vernacularNoAudio[0];
+    return this.vernacular.find(ws => ws.isAudio && !!first && spokenForm(ws.wsId) === spokenForm(first.wsId));
+  }
+
   /**
    * The view's non-audio vernacular writing systems, or all of them if the view only shows audio ones.
    * We currently only have fallback like this for vernacular, because headwords are the primary identifier in a lexicon,
@@ -158,7 +167,7 @@ export class WritingSystemService {
     return this.defaultVernacular?.exemplars;
   }
 
-  headword(entry: ReadonlyDeep<Pick<IEntry, 'lexemeForm' | 'citationForm' | 'morphType'>>, ws: string): string {
+  headword(entry: HeadwordSource, ws: string): string {
     return this.#decorated(entry, ws) || '';
   }
 
@@ -181,7 +190,7 @@ export class WritingSystemService {
   }
 
   /** {@link viewBestHeadword} plus the writing system the headword came from, so a fallback can be labelled. */
-  viewBestHeadwordIn(entry: ReadonlyDeep<IEntry>, view: View, wsId?: string): TextIn | undefined {
+  viewBestHeadwordIn(entry: HeadwordSource, view: View, wsId?: string): TextIn | undefined {
     const viewWs = this.viewVernacularNoAudio(view);
     const preferred = wsId ? this.getWritingSystem(wsId, 'vernacular') : viewWs[0];
     const candidates = [...(preferred ? [preferred] : []), ...viewWs, ...this.vernacularNoAudio];
@@ -191,7 +200,7 @@ export class WritingSystemService {
     });
   }
 
-  #decorated(entry: Parameters<WritingSystemService['headword']>[0], ws: string): string | undefined {
+  #decorated(entry: HeadwordSource, ws: string): string | undefined {
     // Citation forms should not be decorated with prefix/postfix tokens, only lexeme forms get decorated
     return entry.citationForm[ws] || this.#morphTypesService.decorate(entry.lexemeForm[ws], entry.morphType);
   }
@@ -223,22 +232,27 @@ export class WritingSystemService {
     return writingSystems.find(ws => ws.wsId === wsId);
   }
 
-  firstGloss(sense: ReadonlyDeep<ISense>): string {
-    return this.first(sense.gloss, this.analysis) || '';
+  /** A recording counts too */
+  hasGlossOrDef(sense: ReadonlyDeep<ISense>): boolean {
+    return !!(this.first(sense.gloss, this.analysis) || this.first(sense.definition, this.analysis));
   }
 
-  firstDef(sense: ReadonlyDeep<ISense>): string {
-    return this.first(sense.definition, this.analysis) || '';
+  firstGloss(sense: ReadonlyDeep<Pick<ISense, 'gloss'>>): string {
+    return this.first(sense.gloss, this.analysisNoAudio) || '';
+  }
+
+  firstDef(sense: ReadonlyDeep<Pick<ISense, 'definition'>>): string {
+    return this.first(sense.definition, this.analysisNoAudio) || '';
   }
 
   glosses(entry: IEntry | undefined): string {
     if (!entry?.senses?.length) return '';
-    return entry.senses.map(sense => this.first(sense.gloss, this.analysis)).filter(gloss => !!gloss).join(', ');
+    return entry.senses.map(sense => this.first(sense.gloss, this.analysisNoAudio)).filter(gloss => !!gloss).join(', ');
   }
 
   firstDefOrGlossVal(sense: ISense | undefined): string {
     if (!sense) return '';
-    return this.first(sense.definition, this.analysis) || this.first(sense.gloss, this.analysis) || '';
+    return this.first(sense.definition, this.analysisNoAudio) || this.first(sense.gloss, this.analysisNoAudio) || '';
   }
 
   /** Like {@link firstDefOrGlossVal}, but prefers the view's analysis writing systems and leaves out the fields it hides. */
@@ -254,12 +268,12 @@ export class WritingSystemService {
     const gloss = showsField(view, 'gloss') ? sense.gloss : {};
     return this.firstIn(definition, viewAnalysis)
       ?? this.firstIn(gloss, viewAnalysis)
-      ?? this.firstIn(definition, this.analysis)
-      ?? this.firstIn(gloss, this.analysis);
+      ?? this.firstIn(definition, this.analysisNoAudio)
+      ?? this.firstIn(gloss, this.analysisNoAudio);
   }
 
   /** Gloss before definition, preferring the view's analysis writing systems. */
-  viewFirstGlossOrDef(sense: ReadonlyDeep<ISense>, view: View): string {
+  viewFirstGlossOrDef(sense: ReadonlyDeep<Pick<ISense, 'gloss' | 'definition'>>, view: View): string {
     const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
     return this.first(sense.gloss, viewAnalysis)
       || this.first(sense.definition, viewAnalysis)
@@ -275,7 +289,7 @@ export class WritingSystemService {
   firstTranslationVal(example: IExampleSentence | undefined): string {
     if (!example) return '';
     for (const translation of example.translations) {
-      const text = this.first(translation.text, this.analysis);
+      const text = this.first(translation.text, this.analysisNoAudio);
       if (text) return text;
     }
     return '';

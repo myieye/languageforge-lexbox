@@ -1,13 +1,15 @@
 <script lang="ts">
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
+  import UnwrittenWord from '$lib/components/dictionary/UnwrittenWord.svelte';
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
   import VariantBadge from '$lib/entry-editor/VariantBadge.svelte';
   import {isVariant, mainHeadwords} from '$lib/entry-editor/variant-links';
   import Badge from '$lib/components/ui/badge/badge.svelte';
-  import type {IEntry} from '$lib/dotnet-types';
+  import type {IEntry, ReviewState} from '$lib/dotnet-types';
   import {showsField} from '$lib/views/view-data';
-  import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
+  import ReviewSign from '$project/review/ReviewSign.svelte';
+  import {useCustomFieldService, usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -34,6 +36,7 @@
      * sense, another writing system, an example, ...), it adds one line with the text that matched.
      */
     searchMatch?: TextMatchOptions & {query: string};
+    review?: ReviewState;
   };
 
   let {
@@ -45,12 +48,14 @@
     glossWs,
     senseId,
     searchMatch,
+    review,
     ...rest
   }: Props = $props();
 
   const writingSystemService = useWritingSystemService();
   const partOfSpeechService = usePartsOfSpeech();
   const viewService = useViewService();
+  const customFieldService = useCustomFieldService();
   const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossIn(entry?.senses?.[0], viewService.currentView));
 
   const rowSense = $derived(glossWs === undefined ? undefined : entry?.senses.find(sense => sense.id === senseId));
@@ -66,7 +71,7 @@
     return definition && {text: definition.value, wsId: definition.ws.wsId};
   });
 
-  const matchFieldLabels: Record<MatchField, string> = $derived({
+  const matchFieldLabels: Record<Exclude<MatchField, 'customField'>, string> = $derived({
     lexemeForm: pt($tvt(entityConfig.entry.lexemeForm.label), viewService.currentView),
     citationForm: pt($tvt(entityConfig.entry.citationForm.label), viewService.currentView),
     gloss: $t`Gloss`,
@@ -101,10 +106,11 @@
       vernacular: writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
       analysis: writingSystemService.analysisNoAudio.map(ws => ws.wsId),
       displayLexemeForm: wsId => writingSystemService.headword({...entry, citationForm: {}}, wsId),
+      customFields: customFieldService.current,
     });
     if (!line) return undefined;
     const ws = [...writingSystemService.vernacularNoAudio, ...writingSystemService.analysisNoAudio].find(w => w.wsId === line.wsId);
-    return {...line, label: matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
+    return {...line, label: line.field === 'customField' ? line.customFieldLabel : matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
   });
 
   // Generate random widths for skeleton UI elements
@@ -154,7 +160,7 @@
         {@const headword = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, sortWs)}
         <div class="flex justify-between items-end gap-2">
           <div class="min-w-0 text-base wrap-break-word">
-            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
           </div>
           {#if partOfSpeech}
             <Badge data-no-search-highlight>
@@ -173,12 +179,13 @@
             {#if fallbackWs}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
             {/if}
-            {#if best?.value}<span lang={best.ws.wsId} data-ws={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+            {#if best?.value}<span lang={best.ws.wsId} data-ws={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
           </span>
           <span class="flex shrink-0 items-center gap-1">
             <VariantBadge {entry} />
             {@render badge?.()}
           </span>
+          <ReviewSign state={review} />
         </h2>
         {#if entry.senses.length || isVariant(entry)}
           <div class="flex justify-between items-end gap-2">

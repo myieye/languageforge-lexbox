@@ -421,6 +421,11 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         };
     }
 
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        return _api.AddAllomorph(entryId, id, StringNormalizer.Normalize(form), morphType);
+    }
+
     #endregion
 
     #region Variant
@@ -818,6 +823,20 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         {
             Text = StringNormalizer.Normalize(comment.Text)
         };
+    }
+
+    #endregion
+
+    #region Review
+
+    public Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        return _api.MarkReviewed(entries);
+    }
+
+    public Task RemoveReviewMark(Guid entryId)
+    {
+        return _api.RemoveReviewMark(entryId);
     }
 
     #endregion

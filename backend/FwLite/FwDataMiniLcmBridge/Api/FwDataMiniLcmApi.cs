@@ -942,6 +942,68 @@ public partial class FwDataMiniLcmApi(
             .Select(FromLcmReversalEntry);
     }
 
+    public Task<ReversalIndex[]> GetReversalIndexes()
+    {
+        return Task.FromResult<ReversalIndex[]>([.. Cache.LangProject.LexDbOA.ReversalIndexesOC
+            .Where(HasValidWritingSystem)
+            .GroupBy(index => new WritingSystemId(index.WritingSystem), index => index.EntriesOC.Sum(CountWithSubentries))
+            .Select(counts => new ReversalIndex(counts.Key, counts.Sum()))
+            .Where(index => index.EntryCount > 0)
+            .OrderBy(index => index.WritingSystem.Code, StringComparer.Ordinal)]);
+
+        static int CountWithSubentries(IReversalIndexEntry entry) => 1 + entry.SubentriesOS.Sum(CountWithSubentries);
+
+        static bool HasValidWritingSystem(IReversalIndex index)
+        {
+            try
+            {
+                _ = new WritingSystemId(index.WritingSystem);
+                return true;
+            }
+            catch (Exception e) when (e is ArgumentException)
+            {
+                return false;
+            }
+        }
+    }
+
+    public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string? query = null, bool matchDiacritics = false)
+    {
+        var nodes = ReadReversalEntries(writingSystem).Entries.Select(e => new ReversalIndexReader.Node(e.Id, e.ParentId, e.Form)).ToArray();
+        // 0 if the project no longer has the writing system
+        var wsHandle = Cache.WritingSystemFactory.GetWsFromStr(writingSystem.Code);
+        var comparer = wsHandle == 0 ? StringComparer.CurrentCulture : GetHeadwordComparer(wsHandle);
+        return Task.FromResult(ReversalIndexReader.Find(nodes, writingSystem, comparer, query, matchDiacritics));
+    }
+
+    public Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids)
+    {
+        var lcmEntries = new List<IReversalIndexEntry>();
+        foreach (var id in ids)
+        {
+            if (ReversalIndexEntryRepository.TryGetObject(id, out var entry)
+                && string.Equals(entry.ReversalIndex.WritingSystem, writingSystem.Code, StringComparison.OrdinalIgnoreCase)) AddWithSubentries(entry);
+        }
+        var words = lcmEntries.SelectMany(e => e.SensesRS).Distinct().ToDictionary(s => s.Guid, s => new ReversalWord
+        {
+            EntryId = s.Entry.Guid,
+            SenseId = s.Guid,
+            LexemeForm = FromLcmMultiString(s.Entry.LexemeFormOA?.Form),
+            CitationForm = FromLcmMultiString(s.Entry.CitationForm),
+            MorphType = LcmHelpers.FromLcmMorphType(s.Entry.PrimaryMorphType),
+            HomographNumber = s.Entry.HomographNumber,
+            Gloss = FromLcmMultiString(s.Gloss),
+            Definition = FromLcmMultiString(s.Definition),
+        });
+        return Task.FromResult(ReversalIndexReader.ToRows(ids, [.. lcmEntries.Select(FromLcmReversalEntry)], words, writingSystem));
+
+        void AddWithSubentries(IReversalIndexEntry entry)
+        {
+            lcmEntries.Add(entry);
+            foreach (var subentry in entry.SubentriesOS) AddWithSubentries(subentry);
+        }
+    }
+
     private ReversalEntry FromLcmReversalEntry(IReversalIndexEntry entry)
     {
         return new ReversalEntry
@@ -1139,6 +1201,14 @@ public partial class FwDataMiniLcmApi(
         return order;
     }
 
+    /// <summary>The parent of every subsense in the project.</summary>
+    public Dictionary<Guid, Guid> GetSenseParents()
+    {
+        return SenseRepository.AllInstances()
+            .Where(s => s.Owner is ILexSense)
+            .ToDictionary(s => s.Guid, s => s.Owner.Guid);
+    }
+
     private Sense FromLexSense(ILexSense sense)
     {
         var pos = sense.MorphoSyntaxAnalysisRA?.GetPartOfSpeech();
@@ -1146,6 +1216,7 @@ public partial class FwDataMiniLcmApi(
         {
             Id = sense.Guid,
             EntryId = sense.Entry.Guid,
+            ParentSenseId = (sense.Owner as ILexSense)?.Guid,
             Gloss = FromLcmMultiString(sense.Gloss),
             Definition = FromLcmMultiString(sense.Definition),
             PartOfSpeech = pos is null ? null : FromLcmPartOfSpeech(pos),
@@ -1327,6 +1398,7 @@ public partial class FwDataMiniLcmApi(
     public IEnumerable<ILexEntry> GetLexEntries(
         Func<ILexEntry, bool>? predicate, FilterQueryOptions? options = null)
     {
+        if (options?.NeedsReview == true) throw new NotSupportedException("Reviews are only supported by CRDT projects");
         var entries = EntriesRepository.AllInstances();
 
         options ??= FilterQueryOptions.Default;
@@ -1334,7 +1406,7 @@ public partial class FwDataMiniLcmApi(
         if (!string.IsNullOrEmpty(options.Filter?.GridifyFilter))
         {
             EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, config.Value.Mapper);
-            var query = new GridifyQuery() { Filter = options.Filter.GridifyFilter };
+            var query = new GridifyQuery() { Filter = ResolveCustomFields(options.Filter.GridifyFilter) };
             var filter = query.GetFilteringExpression(config.Value.Mapper).Compile();
             entries = entries.Where(filter);
         }
@@ -1373,7 +1445,7 @@ public partial class FwDataMiniLcmApi(
         var entries = GetLexEntries(predicate, filterOptions);
         var matchDiacritics = filterOptions?.MatchDiacritics ?? false;
         // With extra fields searched, entries that only match one of them rank below every core match:
-        // definition-only matches first, then example/translation-only matches
+        // definition-only matches first, then those of examples, translations and custom fields
         Func<ILexEntry, int>? extraFieldTier = null;
         if (ExtraFieldsSearchPredicate(query, filterOptions) is not null)
         {
@@ -1467,18 +1539,20 @@ public partial class FwDataMiniLcmApi(
     }
 
     // null unless the options ask for extra fields and the query is long enough for them (same rule as LcmCrdt)
-    private static Func<ILexEntry, IList<ILexSense>, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
+    private Func<ILexEntry, IList<ILexSense>, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
     {
         var extraFields = options?.SearchFields ?? ExtraSearchFields.None;
         if (extraFields == ExtraSearchFields.None || !SearchQuery.SupportsExtraFields(query)) return null;
         var matchDiacritics = options?.MatchDiacritics ?? false;
         var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
+        var customFields = extraFields.HasFlag(ExtraSearchFields.CustomFields) ? GetSearchedCustomFields() : null;
         return (entry, senses) => senses.Any(s =>
             (definition && s.Definition.SearchValue(entry.Cache, query!, matchDiacritics)) ||
             (examples && s.ExamplesOS.Any(e =>
                 e.Example.SearchValue(entry.Cache, query!, matchDiacritics) ||
-                e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))));
+                e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))))
+            || customFields?.Match(entry, senses, query!, matchDiacritics) == true;
     }
 
     /// <summary>The headword form and all allomorphs of an entry</summary>
@@ -1592,7 +1666,7 @@ public partial class FwDataMiniLcmApi(
 
         var mapper = config.Value.SenseRowMapper;
         EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, mapper);
-        return rows.Where(new GridifyQuery { Filter = options.Filter.GridifyFilter }.GetFilteringExpression(mapper).Compile());
+        return rows.Where(new GridifyQuery { Filter = ResolveCustomFields(options.Filter.GridifyFilter) }.GetFilteringExpression(mapper).Compile());
     }
 
     private IEnumerable<(LexSenseRow Row, string? Gloss)> SortedGlossRows(string? query, GlossRowOptions options)
@@ -2539,8 +2613,10 @@ public partial class FwDataMiniLcmApi(
             else
             {
                 var owner = previousSense.Owner;
-                // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense
-                while (owner is ILexSense parent && parent.Guid != separatedParent && previousSense == parent.SensesOS.LastOrDefault())
+                var currentOwner = lexSense.IsValidObject ? lexSense.Owner : null;
+                // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense,
+                // but not out of its own parent: there it only became the last subsense
+                while (owner is ILexSense parent && parent.Guid != separatedParent && parent != currentOwner && previousSense == parent.SensesOS.LastOrDefault())
                 {
                     owner = parent.Owner;
                     previousSense = parent;
@@ -2715,17 +2791,14 @@ public partial class FwDataMiniLcmApi(
                     // straight from the top level of one entry to that of another
                     var oldSenses = lexSense.Entry.SensesOS;
                     if (lexSense.Owner is ILexSense) oldSenses.Insert(oldSenses.Count, lexSense);
-                    // It clears the words that use a form of another entry, such as a variant
+                    // It clears the words that use a form of another entry, such as a variant, but not those without a form.
+                    // Clearing one also deletes grammatical info that only words name
                     var wordsWithOtherForms = lexSense.ReferringObjects.OfType<IWfiMorphBundle>()
                         .Where(word => word.MorphRA is { } form && form.Owner != lexSense.Entry)
-                        .Select(word => (Word: word, Form: word.MorphRA, Msa: word.MsaRA)).ToArray();
+                        .Select(word => (Word: word, Form: word.MorphRA)).ToArray();
+                    foreach (var (word, _) in wordsWithOtherForms) word.MorphRA = null;
                     lexEntry.SensesOS.Insert(0, lexSense);
-                    foreach (var (word, form, msa) in wordsWithOtherForms)
-                    {
-                        word.MorphRA = form;
-                        word.SenseRA = lexSense;
-                        word.MsaRA = lexSense.MorphoSyntaxAnalysisRA ?? (msa is { IsValidObject: true } ? msa : null);
-                    }
+                    foreach (var (word, form) in wordsWithOtherForms) word.MorphRA = form;
                     InsertSense(lexEntry, lexSense, between);
                 });
             });

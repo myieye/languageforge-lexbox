@@ -44,6 +44,7 @@ const SUFFIX_SECTIONS: Record<string, ChangeTypeSection> = {
 // Grouped by the entity whose content they change: adding a semantic domain to a sense is a sense change.
 const TYPED_SECTIONS: Record<string, ChangeTypeSection> = {
   CreateEntryChange: 'entry',
+  SetReviewMarkChange: 'entry',
   AddEntryComponentChange: 'entry',
   AddComplexFormTypeChange: 'entry',
   RemoveComplexFormTypeChange: 'entry',
@@ -56,6 +57,7 @@ const TYPED_SECTIONS: Record<string, ChangeTypeSection> = {
 
   CreateSenseChange: 'sense',
   MoveSenseToEntryChange: 'sense',
+  SetSenseParentChange: 'sense',
   SetPartOfSpeechChange: 'sense',
   AddSemanticDomainChange: 'sense',
   RemoveSemanticDomainChange: 'sense',

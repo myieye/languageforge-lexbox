@@ -315,11 +315,11 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         foreach (var @class in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence })
         {
             var id = CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, "Test");
-            customFieldChanges[@class] = new CreateCustomFieldDefinitionChange(id, @class, CustomFieldType.PlainMultiText, "Test", "Test", null, -3, true);
+            customFieldChanges[@class] = new CreateCustomFieldDefinitionChange(id, @class, CustomFieldType.PlainMultiText, "Test", "Test", null, -3, null, null, true);
             yield return new ChangeWithDependencies(customFieldChanges[@class]);
         }
         yield return new ChangeWithDependencies(
-            new EditCustomFieldDefinitionChange(customFieldChanges[CustomFieldClass.Entry].EntityId, "Renamed", "help", -4, true),
+            new EditCustomFieldDefinitionChange(customFieldChanges[CustomFieldClass.Entry].EntityId, "Renamed", "help", -4, "CmPossibility", Guid.NewGuid(), true),
             [customFieldChanges[CustomFieldClass.Entry]]);
         yield return new ChangeWithDependencies(
             new SetCustomFieldTextChange<Entry>(entry.Id, customFieldChanges[CustomFieldClass.Entry].EntityId, "en", new RichString("test", "en")),
@@ -344,6 +344,11 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         var setSenseOrderChange = new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 10);
         yield return new ChangeWithDependencies(setSenseOrderChange, [createSenseChange]);
+
+        var parentSense = new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "parent" } } };
+        var createParentSenseChange = new CreateSenseChange(parentSense, entry.Id);
+        yield return new ChangeWithDependencies(createParentSenseChange, [createEntryChange]);
+        yield return new ChangeWithDependencies(new SetSenseParentChange(sense.Id, parentSense.Id), [createSenseChange, createParentSenseChange]);
 
         var setExampleSentenceOrderChange = new LcmCrdt.Changes.SetOrderChange<ExampleSentence>(exampleSentence.Id, 10);
         yield return new ChangeWithDependencies(setExampleSentenceOrderChange, [createExampleSentenceChange]);
@@ -490,5 +495,6 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         yield return new ChangeWithDependencies(closeCommentThreadChange, [createCommentThreadChange]);
 
         foreach (var change in GetMergeChanges()) yield return change;
+        yield return new ChangeWithDependencies(new SetReviewMarkChange(ReviewMark.IdFor(entry.Id), entry.Id, [Guid.NewGuid()]), [createEntryChange]);
     }
 }

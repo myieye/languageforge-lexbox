@@ -15,7 +15,7 @@
   let {...rest}: ReordererItemListProps = $props();
 
   const itemListState = useReordererItemList<T>();
-  const {item, items, getDisplayName, onchange} = $derived(itemListState);
+  const {item, items, getDisplayName, getNumbers, onchange} = $derived(itemListState);
 
   const currIndex = $derived(items.indexOf(item));
   let displayIndex = $derived(currIndex);
@@ -25,6 +25,7 @@
     newDisplayItems.splice(displayIndex, 0, items[currIndex]);
     return newDisplayItems;
   });
+  const numbers = $derived(getNumbers?.(displayItems));
 
   function move(newIndex: number): void {
     if (newIndex !== displayIndex) throw new Error(`newIndex (${newIndex}) must match displayIndex (${displayIndex})`);
@@ -59,7 +60,7 @@
         if (i !== currIndex) move(i);
       }}
     >
-      <span class="justify-self-end">{i + 1}:</span>
+      <span class="justify-self-end">{numbers?.[i] ?? i + 1}:</span>
       <span class="max-w-52 sm:max-w-80 overflow-x-clip text-ellipsis whitespace-nowrap">{reorderName}</span>
       {#if i === displayIndex || i === currIndex}
         <Icon icon="i-mdi-chevron-double-left" class={cn('size-4', i === displayIndex && 'text-primary')} />

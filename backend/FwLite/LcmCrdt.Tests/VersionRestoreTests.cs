@@ -89,6 +89,7 @@ public class VersionRestoreTests : IAsyncLifetime
         ["Sense.DeletedAt"] = "EntryRestoreService",
         ["Sense.EntryId"] = "a moved sense stays where it is",
         ["Sense.Order"] = "a moved sense stays where it is",
+        ["Sense.ParentSenseId"] = "FieldWorks owns the tree",
         ["Sense.ExampleSentences"] = "have their own history",
         ["ExampleSentence.Sentence"] = null,
         ["ExampleSentence.Reference"] = null,

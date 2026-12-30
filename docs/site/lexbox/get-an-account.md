@@ -13,9 +13,13 @@ address and a password. Your email address is also your Send/Receive login.
 **Register with Google** fills in your name and email, but you still choose a password,
 because Send/Receive needs it.
 
+If you came from a page that needs a login, or from the login in FieldWorks Lite, you
+return there after registering.
+
 Unless you registered with Google, Lexbox then sends you a verification email. Its link
 works for 3 days. Until your address is verified you can't join or request a project. Use
-**Resend verification email** on the banner if it never arrived.
+**Resend verification email** on the banner if it never arrived. If you registered on your
+way to a page, such as a project, the link in the email offers **Continue** to that page.
 
 If you used Language Depot in the past, your account still works: log in with your email
 address or your old Send/Receive login.

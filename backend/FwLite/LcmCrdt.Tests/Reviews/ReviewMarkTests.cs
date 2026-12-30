@@ -1,0 +1,448 @@
+using System.Data;
+using System.Text;
+using System.Text.Json;
+using FwLiteShared.Events;
+using FwLiteShared.Sync;
+using LcmCrdt.Changes;
+using LcmCrdt.Data;
+using LcmCrdt.Tests.LocalSync;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
+using SIL.Harmony.Db;
+
+namespace LcmCrdt.Tests.Reviews;
+
+public class ReviewMarkTests
+{
+    /// <summary>This is stored for ever, in every project. Never change it</summary>
+    [Fact]
+    public void TheStoredFormat()
+    {
+        const string storedId = "0515230a-911e-586e-16e8-152a8597f83d";
+        var id = new Guid("11111111-2222-3333-4444-555555555555");
+        ReviewMark.IdFor(id).ToString().Should().Be(storedId);
+        var options = TestJsonOptions.Harmony();
+        JsonSerializer.Serialize<IChange>(new SetReviewMarkChange(ReviewMark.IdFor(id), id, [new("aaaaaaaa-0000-0000-0000-000000000001")]), options)
+            .Should().Be($$"""{"$type":"SetReviewMarkChange","EntryId":"{{id}}","Seen":["aaaaaaaa-0000-0000-0000-000000000001"],"EntityId":"{{storedId}}"}""");
+        JsonSerializer.Serialize<IChange>(new SetReviewMarkChange(ReviewMark.IdFor(id), id, null), options)
+            .Should().Be($$"""{"$type":"SetReviewMarkChange","EntryId":"{{id}}","Seen":null,"EntityId":"{{storedId}}"}""");
+    }
+
+    [Fact]
+    public async Task MarkingAndUndoingIt_ReachesTheOtherDevice()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        (await devices.First.Review(entry.Id)).Should().Match<EntryReview>(r => r.State == ReviewState.NotReviewed && r.ReviewedAt == null && r.AuthorName == null);
+        (await devices.First.Api.HasReviewMarks()).Should().BeFalse();
+        var loaded = (await devices.First.Api.GetEntryWithReview(entry.Id))!;
+        loaded.Entry.Id.Should().Be(entry.Id);
+        (await devices.First.Api.MarkReviewed([new(entry.Id, loaded.Review.Seen)])).Should().Be(1);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        (await devices.Second.Api.HasReviewMarks()).Should().BeTrue();
+        var review = await devices.Second.Review(entry.Id);
+        review.AuthorName.Should().Be("First");
+        review.ReviewedAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+
+        await devices.Second.Api.RemoveReviewMark(entry.Id);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.NotReviewed);
+        (await devices.First.Api.HasReviewMarks()).Should().BeFalse("a mark taken away is no use of reviewing");
+        (await devices.First.Api.GetEntryWithReview(Guid.NewGuid())).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AnEditThatArrivesBetweenLoadingAndMarking_IsNotSeen()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var loaded = (await devices.First.Api.GetEntryWithReview(entry.Id))!;
+        await devices.Second.Add(entry.Gloss("arrives before the click"));
+        await devices.Sync();
+        await devices.First.Api.MarkReviewed([new(entry.Id, loaded.Review.Seen)]);
+        (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+        await devices.First.Mark(entry.Id);
+        (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
+    }
+
+    /// <summary>
+    /// Another person's edit and mark arrive while the word is on the screen. What that mark had seen must not count as seen here,
+    /// or the word ends as reviewed although nobody saw both edits
+    /// </summary>
+    [Theory]
+    [InlineData(true, ReviewState.ChangedSince)]
+    [InlineData(false, ReviewState.Reviewed)]
+    public async Task AnEditAndItsMarkThatArriveBetweenLoadingAndMarking(bool withAnEditTheOtherNeverSaw, ReviewState expected)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var (other, reviewer) = (devices.First, devices.Second);
+        if (withAnEditTheOtherNeverSaw) await reviewer.Add(entry.Gloss("only the reviewer has this"));
+        var loaded = (await reviewer.Api.GetEntryWithReview(entry.Id))!;
+        await other.Add(new JsonPatchChange<Entry>(entry.Id, new() { Operations = { new("replace", "/CitationForm/en", null, "not on the reviewer's screen") } }));
+        var editOfOther = (await other.Review(entry.Id)).Seen.Except(loaded.Review.Seen).Should().ContainSingle().Subject;
+        await other.Mark(entry.Id);
+        await devices.Sync();
+
+        await reviewer.Api.MarkReviewed([new(entry.Id, loaded.Review.Seen)]);
+        await devices.Sync();
+
+        await devices.BothShouldSay(entry.Id, expected);
+        var mark = await reviewer.DbContext.ReviewMarks.SingleAsync();
+        mark.AuthorName.Should().Be(withAnEditTheOtherNeverSaw ? "Second" : "First", "a mark that covers everything stays");
+        if (withAnEditTheOtherNeverSaw) mark.Seen.Should().NotContain(editOfOther);
+        await reviewer.Mark(entry.Id);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ALateOfflineEdit_MakesItStale_AndMarkingAgainClearsThat(bool order)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.Second.Add(entry.Gloss("offline"));
+        await devices.First.Mark(entry.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+        var history = devices.First.GetService<HistoryService>();
+        var change = (await history.ChangesSinceReview(entry.Id)).Should().ContainSingle().Subject;
+        change.Metadata.AuthorName.Should().Be("Second");
+        change.Changes.Single().Info.Entry!.Headword.Should().Be("word");
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        (await history.ChangesSinceReview(entry.Id)).Should().BeEmpty();
+    }
+
+    /// <summary>Nobody saw the word as it is now</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task TwoReviewersOffline_WhoSawDifferentEdits(bool order)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        foreach (var device in new[] { devices.First, devices.Second })
+        {
+            await device.Add(entry.Gloss("edit of this device"));
+            await device.Mark(entry.Id);
+        }
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+        await devices.First.DbContext.ReviewMarks.SingleAsync();
+    }
+
+    /// <summary>Somebody who was offline marks later. Words that others had edited and checked meanwhile stay checked, by the one who saw more</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ALaterMarkThatSawLess_DoesNotReplaceOneThatSawMore(bool order)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Add(entry.Gloss("edited and checked"));
+        await devices.First.Mark(entry.Id);
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        (await devices.Second.Review(entry.Id)).AuthorName.Should().Be("First");
+
+        //and the word can still go stale and be cleared
+        await devices.Second.Add(entry.Gloss("later"));
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        (await devices.First.Review(entry.Id)).AuthorName.Should().Be("Second");
+    }
+
+    /// <summary>
+    /// A mark that saw less is ignored, so the list must never lose a commit, or nobody could clear the word again.
+    /// Here the commit that changed only a sense leaves the word with that sense
+    /// </summary>
+    [Fact]
+    public async Task TheListOfWhatWasSeen_NeverGetsShorter()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var device = devices.First;
+        var other = await device.SeedEntry("other");
+        await device.Add(entry.Gloss("only the sense"));
+        await device.Mark(entry.Id);
+        var before = (await device.Review(entry.Id)).Seen;
+        await device.Api.MoveSense(other.Id, entry.Senses[0].Id, new(other.Senses[0].Id, null), MoveKind.Reparent);
+        var after = await device.Review(entry.Id);
+        after.State.Should().Be(ReviewState.ChangedSince);
+        after.Seen.Should().HaveCount(before.Length + 1).And.Contain(before);
+        await device.Mark(entry.Id);
+        (await device.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
+    }
+
+    /// <summary>The device that deleted the sense also has a snapshot of it in its old word. A replay doesn't make that one</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ASenseDeletedByOneAndMovedByTheOther_GivesOneAnswer(bool order)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        var other = await devices.Second.SeedEntry("other");
+        await devices.Second.Api.MoveSense(other.Id, entry.Senses[0].Id, new(other.Senses[0].Id, null), MoveKind.Reparent);
+        await devices.Second.Mark(entry.Id, other.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        await devices.BothShouldSay(other.Id, ReviewState.ChangedSince);
+    }
+
+    /// <summary>An approval can write the text and the mark together, and nobody knows a commit's id before it is made</summary>
+    [Fact]
+    public async Task AMarkInTheSameCommitAsAnEdit()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Add(entry.Gloss("approved"), new SetReviewMarkChange(ReviewMark.IdFor(entry.Id), entry.Id, (await devices.First.Review(entry.Id)).Seen));
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+    }
+
+    /// <summary>One takes the mark away because something is wrong. The other marks the word later without knowing that</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task AMarkByAPersonWhoDidNotKnowThatOneWasTakenAway(bool order)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Mark(entry.Id);
+        await devices.Sync();
+        await devices.Second.Add(entry.Gloss("so that it can be marked"));
+        await devices.First.Api.RemoveReviewMark(entry.Id);
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+        var why = (await devices.Second.GetService<HistoryService>().ChangesSinceReview(entry.Id)).Should().ContainSingle().Subject;
+        why.ChangeName.Should().Be("Remove reviewed mark");
+        why.Metadata.AuthorName.Should().Be("First");
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync(order);
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+    }
+
+    /// <summary>The mark of an older app names a commit it had but couldn't read completely. An app that can read it asks for another look</summary>
+    [Fact]
+    public async Task AChangeThatTheMarkersAppWasTooOldToRead()
+    {
+        const int nextVersion = LcmCrdtKernel.SubsensesModelVersion + 1;
+        var (devices, entry) = await TwoDevices.CreateWithEntry(services => services.Configure<HarmonyConfig>(
+            config => config.ModelVersionBuilder.Add(nextVersion, "A new field in senses", v => v.Change<JsonPatchChange<Sense>>())));
+        await using var _ = devices;
+        var (newer, older) = (devices.First, devices.Second);
+        newer.HarmonyConfig.CurrentModelVersion.Should().Be(nextVersion);
+        await newer.Add(entry.Gloss("stands for something the older app can't read"));
+        await devices.Sync();
+        await older.Mark(entry.Id);
+        await devices.Sync();
+        (await older.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed, "its user can't do more");
+        (await newer.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+        (await newer.GetService<HistoryService>().ChangesSinceReview(entry.Id)).Should().ContainSingle();
+        await newer.Mark(entry.Id);
+        await devices.Sync();
+        (await newer.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
+        (await older.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
+    }
+
+    [Fact]
+    public async Task AChangeOfAnUnknownType_CountsAndCanBeCleared()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var device = devices.First;
+        await device.Mark(entry.Id);
+        var commit = await devices.Second.DataModel.AddChange(Guid.NewGuid(), entry.Gloss("x"));
+        var options = device.HarmonyConfig.JsonSerializerOptions;
+        var json = JsonSerializer.Serialize(commit, options).Replace("jsonPatch:Sense", "FromTheFuture");
+        await ((ISyncable)device.DataModel).AddRangeFromSync([JsonSerializer.Deserialize<Commit>(json, options)!]);
+        (await device.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+        (await device.GetService<HistoryService>().ChangesSinceReview(entry.Id)).Single().Changes.Single().Entity.Change.Should().BeOfType<OpaqueChange>();
+        await device.Mark(entry.Id);
+        (await device.Review(entry.Id)).State.Should().Be(ReviewState.Reviewed);
+    }
+
+    [Fact]
+    public async Task TheScreenIsTold_WhenAMarkComesOrGoesBySync()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry(LocalSyncTestHelpers.AddLocalSyncServices);
+        await using var _ = devices;
+        var told = new List<Guid>();
+        using var subscription = devices.First.GetService<ProjectEventBus>()
+            .OnEntriesChanged(devices.First.GetService<CurrentProjectService>().Project).Subscribe(e => told.AddRange(e.ChangedEntryIds));
+        async Task Sync() => await devices.First.GetService<SyncResultsProcessor>().SendNotifications(await devices.First.SyncWith(devices.Second));
+
+        await devices.Second.Mark(entry.Id);
+        await Sync();
+        told.Should().Equal(entry.Id);
+        await devices.Second.Api.RemoveReviewMark(entry.Id);
+        await Sync();
+        told.Should().Equal(entry.Id, entry.Id);
+        await Sync();
+        told.Should().HaveCount(2, "nothing came");
+    }
+
+    /// <summary>A null list is stored as taking the mark away</summary>
+    [Fact]
+    public async Task MarkingWithoutWhatWasSeen_IsRefused()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Mark(entry.Id);
+        await devices.First.Add(entry.Gloss("later"));
+        var mark = () => devices.First.Api.MarkReviewed([JsonSerializer.Deserialize<CheckedEntry>($$"""{"EntryId":"{{entry.Id}}"}""")!]);
+        await mark.Should().ThrowAsync<ArgumentException>();
+        (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+    }
+
+    /// <summary>Every query from the screen is normalized first</summary>
+    [Fact]
+    public void ANormalizedQuery_StillAsksForWhatNeedsReview()
+    {
+        FilterQueryOptions[] queries = [new(NeedsReview: true), new GlossRowOptions { NeedsReview = true }, new QueryOptions(NeedsReview: true), new IndexQueryOptions(NeedsReview: true)];
+        queries.Select(q => q.Normalized(NormalizationForm.FormD)).Should().OnlyContain(q => q.NeedsReview).And.OnlyContain(q => q.HasFilter);
+    }
+
+    /// <summary>The list scrolls to the selected word with this</summary>
+    [Fact]
+    public async Task ThePlaceInTheListOfWordsToReview()
+    {
+        var (devices, first) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var second = await devices.First.SeedEntry("word that comes later");
+        await devices.First.Mark(first.Id);
+        var options = new IndexQueryOptions(NeedsReview: true);
+        (await devices.First.Api.GetEntryIndex(second.Id, null, options)).Should().Be(0);
+        (await devices.First.Api.GetEntryIndex(first.Id, null, options)).Should().Be(-1);
+    }
+
+    [Fact]
+    public async Task MarkingMany_SkipsWhatIsReviewed()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var (stale, fresh) = (await devices.First.SeedEntry("stale"), await devices.First.SeedEntry("fresh"));
+        await devices.First.Mark(entry.Id, stale.Id);
+        await devices.First.Add(stale.Gloss("later"));
+        await devices.Sync();
+        (await devices.Second.Mark(entry.Id, stale.Id, fresh.Id)).Should().Be(2);
+        (await devices.Second.Mark(entry.Id, stale.Id, fresh.Id)).Should().Be(0);
+        await devices.Sync();
+        (await devices.First.Review(entry.Id)).AuthorName.Should().Be("First");
+        (await devices.First.Review(stale.Id)).AuthorName.Should().Be("Second");
+        (await devices.First.ToReview()).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(UserProjectRole.Manager, true)]
+    [InlineData(UserProjectRole.Editor, true)]
+    [InlineData(UserProjectRole.Commenter, false)]
+    [InlineData(UserProjectRole.Observer, false)]
+    public async Task OnlyEditorsAndManagersMayMark(UserProjectRole role, bool may)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Mark(entry.Id);
+        var other = await devices.First.SeedEntry("other");
+        await devices.First.GetService<CurrentProjectService>().UpdateUserRole(role);
+        var mark = () => devices.First.Mark(other.Id);
+        var remove = () => devices.First.Api.RemoveReviewMark(entry.Id);
+        if (may)
+        {
+            await mark.Should().NotThrowAsync();
+            await remove.Should().NotThrowAsync();
+        }
+        else
+        {
+            await mark.Should().ThrowAsync<ReadOnlyException>();
+            await remove.Should().ThrowAsync<ReadOnlyException>();
+        }
+    }
+
+    [Fact]
+    public async Task ADeletedWord_KeepsItsMark()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteEntry(entry.Id);
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync();
+        foreach (var device in new[] { devices.First, devices.Second })
+        {
+            (await device.ToReview()).Should().BeEmpty();
+            (await device.DbContext.ReviewMarks.SingleAsync()).Seen.Should().NotBeEmpty();
+            (await device.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+        }
+    }
+
+    /// <summary>
+    /// An app or FwHeadless that doesn't know the mark stores it as it came, with camelCase names, and can't apply it.
+    /// The rule also reads the stored changes themselves
+    /// </summary>
+    [Theory, InlineData(2), InlineData(LcmCrdtKernel.ReviewedMarkModelVersion - 1)]
+    public async Task MarksStoredByAnOlderApp_AreThereAfterTheUpgrade(int version)
+    {
+        await using var app = MiniLcmApiFixture.Create();
+        await app.InitializeAsync();
+        var (reviewed, unmarked, unseenUnmark) = (await app.SeedEntry("reviewed"), await app.SeedEntry("unmarked"), await app.SeedEntry("unseen"));
+        await app.Mark(reviewed.Id, unmarked.Id, unseenUnmark.Id);
+        var seen = (await app.Review(unseenUnmark.Id)).Seen;
+        await app.Api.RemoveReviewMark(unmarked.Id);
+        await app.Api.RemoveReviewMark(unseenUnmark.Id);
+        await app.Api.MarkReviewed([new(unseenUnmark.Id, seen)]);
+        var ids = new[] { reviewed.Id, unmarked.Id, unseenUnmark.Id };
+        var expected = await app.Api.GetEntryReviews(ids);
+        expected.Select(r => r.State).Should().Equal(ReviewState.Reviewed, ReviewState.NotReviewed, ReviewState.ChangedSince);
+
+        await app.DbContext.Database.ExecuteSqlAsync($"DELETE FROM ReviewMark");
+        await app.DbContext.Database.ExecuteSqlAsync($"DELETE FROM Snapshots WHERE TypeName = 'ReviewMark'");
+        (await OlderApp.StoreChanges(app, version)).Should().BeEquivalentTo(nameof(SetReviewMarkChange));
+        await OlderApp.StoreModelVersion(app.DataModel, version);
+        (await app.Api.GetEntryReviews(ids)).Should().OnlyContain(r => r.State == ReviewState.NotReviewed);
+
+        (await app.DataModel.ReconcileModelVersions()).StoredVersion.Should().Be(version);
+
+        (await app.Api.GetEntryReviews(ids)).Should().BeEquivalentTo(expected);
+        (await app.GetService<HistoryService>().ChangesSinceReview(unseenUnmark.Id)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AWordDeletedAndMarkedOffline_ThenRestored_NeedsAnotherCheck()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteEntry(entry.Id);
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync();
+        await devices.First.GetService<EntryRestoreService>().RestoreEntry(entry.Id);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+    }
+
+    /// <summary>The other way round, a change that is stored between the two would count as seen though the text doesn't have it</summary>
+    [Fact]
+    public async Task AWordThatChangesWhileItIsLoaded_NeverComesWithAChangeThatItsTextLacks()
+    {
+        await using var device = MiniLcmApiFixture.Create(fileBacked: true);
+        await device.InitializeAsync();
+        var entry = await device.SeedEntry();
+        var before = (await device.Api.GetEntryReviews([entry.Id])).Single().Seen.Length;
+        var edits = Task.Run(async () =>
+        {
+            for (var i = 1; i <= 40; i++) await device.Add(entry.Gloss($"{i}"));
+        });
+        while (!edits.IsCompleted)
+        {
+            var loaded = (await device.Api.GetEntryWithReview(entry.Id))!;
+            var shown = int.TryParse(loaded.Entry.Senses[0].Gloss["en"], out var edit) ? edit : 0;
+            (loaded.Review.Seen.Length - before).Should().BeLessThanOrEqualTo(shown);
+        }
+        await edits;
+    }
+}

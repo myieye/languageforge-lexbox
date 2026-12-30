@@ -1,6 +1,7 @@
 import type {IPartOfSpeech, IPublication, ISemanticDomain, ViewBase} from '$lib/dotnet-types';
 import type {WritingSystemSelection} from '$project/data';
-import {fieldFilterClause, semanticDomainFilterClause, type Op} from './filter/field-filter';
+import {customFieldClause, fieldFilterClause, isEmptyOp, semanticDomainFilterClause, type Op} from './filter/field-filter';
+import {isCustomFieldId, type CustomField, type CustomFieldId} from '$lib/views/custom-fields';
 import {isNoFilter, sameFilter, toGridify, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
 import type {SortChoice} from './sort/options';
 
@@ -37,8 +38,10 @@ export interface ListFilters {
   partOfSpeech?: IPartOfSpeech;
   publication?: IPublication;
   comments?: CommentFilter;
-  field: FilterField;
-  /** Left out: all writing systems of the field. */
+  /** Only words that nobody reviewed, or that changed since. A query option of its own, not a part of the gridify filter. */
+  needsReview?: boolean;
+  field: FilterField | CustomFieldId;
+  /** Left out: all writing systems of the field. Not used for custom fields, which are always searched in all of them. */
   fieldWs?: string[];
   fieldOp: Op;
   fieldText: string;
@@ -84,15 +87,25 @@ interface FilterContext {
   base: ViewBase;
   matchDiacritics: boolean;
   wsIds: (selection: WritingSystemSelection) => string[];
+  /** Those that can be filtered by. A filter on any other, such as a deleted one, does nothing. */
+  customFields: readonly CustomField[];
 }
 
-function userClauses(filters: ListFilters, {matchDiacritics, wsIds}: Omit<FilterContext, 'base'>): string[] {
+function fieldClause({field, fieldWs, fieldOp, fieldText}: ListFilters, {matchDiacritics, wsIds, customFields}: Omit<FilterContext, 'base'>): string | undefined {
+  if (isCustomFieldId(field)) {
+    const customField = customFields.find(({fieldId}) => fieldId === field);
+    return customField && customFieldClause(customField, fieldOp, fieldText, matchDiacritics);
+  }
+  const usedWs = fieldWs ?? wsIds(FILTER_FIELDS[field]);
+  if (!fieldText || !usedWs.length || isEmptyOp(fieldOp)) return undefined;
+  return fieldFilterClause(field, usedWs, fieldOp, fieldText, matchDiacritics);
+}
+
+function userClauses(filters: ListFilters, context: Omit<FilterContext, 'base'>): string[] {
   const clauses: string[] = [];
   if (filters.missing) clauses.push(MISSING_CLAUSES[filters.missing]);
-  const fieldWs = filters.fieldWs ?? wsIds(FILTER_FIELDS[filters.field]);
-  if (filters.fieldText && fieldWs.length) {
-    clauses.push(fieldFilterClause(filters.field, fieldWs, filters.fieldOp, filters.fieldText, matchDiacritics));
-  }
+  const field = fieldClause(filters, context);
+  if (field) clauses.push(field);
   if (filters.semanticDomain) clauses.push(semanticDomainFilterClause(filters.semanticDomain, filters.includeSubDomains));
   if (filters.partOfSpeech) clauses.push(`Senses.PartOfSpeechId=${filters.partOfSpeech.id}`);
   if (filters.publication) clauses.push(`PublishIn.Id=${filters.publication.id}`);
@@ -110,6 +123,6 @@ export function toGridifyFilter(filters: ListFilters, context: FilterContext): s
 /** The user narrowed the list. A view's own default (its morph type preset) does not count. */
 export function hasUserFilters(filters: ListFilters, context: FilterContext): boolean {
   const morphTypes = morphTypesOf(filters, context.base);
-  return userClauses(filters, context).length > 0
+  return userClauses(filters, context).length > 0 || !!filters.needsReview
     || (!isNoFilter(morphTypes) && !sameFilter(morphTypes, viewDefaultMorphTypeFilter(context.base)));
 }

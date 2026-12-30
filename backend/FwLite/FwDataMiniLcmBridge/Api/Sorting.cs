@@ -34,7 +34,7 @@ internal static class Sorting
     /// </summary>
     public static IEnumerable<ILexEntry> ApplyRoughBestMatchOrder(this IEnumerable<ILexEntry> entries, SortOptions order, int sortWsHandle, IComparer<string?> headwordComparer, int stemSecondaryOrder, string? query, bool matchDiacritics, Func<ILexEntry, int>? extraFieldTier = null)
     {
-        // extraFieldTier is 0 for a core match, 1 for a definition-only match, 2 for an example-only match.
+        // extraFieldTier is 0 for a core match, 1 for a definition-only match, 2 for one in an example, a translation or a custom field.
         // Added to "no headword match", so those entries rank below every core match.
         var projected = entries.Select(e =>
         {

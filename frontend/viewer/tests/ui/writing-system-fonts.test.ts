@@ -91,8 +91,8 @@ test.describe('Writing system fonts', () => {
     await openProject(page, {seh: installed});
     const style = page.locator('style[data-writing-system-fonts]');
     await expect(style).toHaveCount(1);
-    await page.getByText('Close Dictionary').click();
-    await expect(page.getByText('Close Dictionary')).toHaveCount(0);
+    await page.getByText('Close dictionary').click();
+    await expect(page.getByText('Close dictionary')).toHaveCount(0);
     await expect(style).toHaveCount(0);
   });
 

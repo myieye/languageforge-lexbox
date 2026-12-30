@@ -1516,7 +1516,9 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
         // Only the sync writes these. FieldWorks repoints its own, and the sync takes them over: MergeCustomFieldTests.ReversalEntries_LeadToTheRemainingMeaning.
         Type[] comeFromFieldWorks = [typeof(ReversalEntry)];
-        kinds.Should().BeEquivalentTo([typeof(Sense), typeof(ExampleSentence), typeof(ComplexFormComponent), typeof(Variant), typeof(CommentThread), .. comeFromFieldWorks]);
+        // Says that somebody checked this word, not the one it went into: that one needs another check
+        Type[] stayWithTheirWord = [typeof(ReviewMark)];
+        kinds.Should().BeEquivalentTo([typeof(Sense), typeof(ExampleSentence), typeof(ComplexFormComponent), typeof(Variant), typeof(CommentThread), .. comeFromFieldWorks, .. stayWithTheirWord]);
     }
 
     /// <summary>
@@ -1550,19 +1552,23 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             "CreateUserCommentChange.CommentThreadId", "CreateUserCommentChange.PreviousCommentId",
             "SetCustomFieldText:Entry.FieldId", "SetCustomFieldText:Sense.FieldId", "SetCustomFieldText:ExampleSentence.FieldId",
             "CreateReversalEntryChange.ParentId", "CreateReversalEntryChange.PartOfSpeechId", "SetParentChange:ReversalEntry.ParentId",
+            "CreateCustomFieldDefinitionChange.ListId", "EditCustomFieldDefinitionChange.ListId",
         ];
         // See EveryKindThatNamesAnEntryOrSense_CanBeRepointed
         string[] comeFromFieldWorks =
         [
             "CreateReversalEntryChange.SenseIds", "AddReversalSenseChange.SenseId", "AddReversalSenseChange.AfterSenseId", "RemoveReversalSenseChange.SenseId",
+            "SetSenseParentChange.ParentSenseId",
         ];
+
+        string[] stayWithTheirWord = ["SetReviewMarkChange.EntryId", "SetReviewMarkChange.Seen"];
 
         LcmCrdtKernel.AllRegisteredChanges()
             .SelectMany(change => change.Type.GetProperties()
                 .Where(p => p.Name != nameof(IChange.EntityId))
                 .Where(p => p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
                 .Select(p => $"{change.Discriminator}.{p.Name}"))
-            .Should().BeEquivalentTo([.. followsMerges, .. partOfAMerge, .. namesSomethingElse, .. comeFromFieldWorks]);
+            .Should().BeEquivalentTo([.. followsMerges, .. partOfAMerge, .. namesSomethingElse, .. comeFromFieldWorks, .. stayWithTheirWord]);
     }
 
     private async Task OneAfterTheOther(IChange[] first, Func<IChange[]> merge)

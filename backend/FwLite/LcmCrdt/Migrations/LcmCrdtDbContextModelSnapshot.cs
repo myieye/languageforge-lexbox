@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228215448_IndexSnapshotLookups";
+    public override string LastMigrationId => "20261230022843_AddCustomFieldsToEntrySearchTable";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -65,6 +65,10 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("CitationForm")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CustomFields")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
@@ -279,11 +283,17 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("DestinationClass")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Help")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Label")
                     .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("ListId")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Name")
@@ -646,6 +656,46 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ReversalEntry");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.ReviewMark", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuthorId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuthorName")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("CommitId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("ReviewedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Seen")
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EntryId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("ReviewMark");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.SemanticDomain", b =>
             {
                 b.Property<Guid>("Id")
@@ -719,6 +769,9 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<double>("Order")
                     .HasColumnType("REAL");
+
+                b.Property<Guid?>("ParentSenseId")
+                    .HasColumnType("TEXT");
 
                 b.Property<Guid?>("PartOfSpeechId")
                     .HasColumnType("TEXT");
@@ -985,6 +1038,8 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("CommitId", "Index");
 
+                b.HasIndex("EntityId");
+
                 b.ToTable("ChangeEntities");
             });
 
@@ -1035,6 +1090,9 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("EntityId");
+
+                b.HasIndex("TypeName")
+                    .HasFilter("EntityIsDeleted");
 
                 b.HasIndex("CommitId", "EntityId")
                     .IsUnique();
@@ -1196,6 +1254,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.ReversalEntry", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.ReviewMark", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.ReviewMark", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 

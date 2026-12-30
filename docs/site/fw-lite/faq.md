@@ -15,8 +15,9 @@ app. The [Lexbox website](/lexbox/) is there for things like
 
 ## Do I need a Lexbox account?
 
-Not to try the app: choose **Create Example Project** to practice on a small dictionary
-that stays on your device. To open a real project you need a
+Not to try the app: choose **Create example project** to practice on a small dictionary
+that stays on your device. You can also
+[start a new dictionary](/fw-lite/start-a-dictionary) without one (beta). To open a project that is on Lexbox you need a
 [Lexbox account](/lexbox/get-an-account), and your project manager has to add you to the
 project.
 
@@ -31,7 +32,9 @@ it has its own [help and documentation](https://software.sil.org/fieldworks/help
 
 The dictionary: words, meanings, definitions, example sentences, [variants](/fw-lite/variants),
 the pictures and sound files that go with them, and text in
-[custom fields](/fw-lite/custom-fields). Other parts of a FieldWorks Classic project are not
+[custom fields](/fw-lite/custom-fields). You can also
+[look words up in a reversal index](/fw-lite/meaning-index) made in FieldWorks Classic, but not
+change the index. Other parts of a FieldWorks Classic project are not
 shown, and some dictionary fields aren't shown yet.
 
 ## Which devices can I use it on?
@@ -106,11 +109,25 @@ The result is a new change in the history, so you can undo it the same way.
 
 If you opened a **FieldWorks project directly** on this computer, there is no history.
 
+## How do I change the language of the app?
+
+On the home screen, choose the button with the languages icon (文A) at the top right. Inside a
+project, open **Help & more** at the bottom of the sidebar; the language is the last item. Each
+language is listed under its own name. The app remembers your choice on that device.
+
+If you have never chosen a language, the app starts in the language of your device as soon as
+nearly all of the app is translated into it. Until then it starts in English. New texts that are
+not translated yet are shown in English. You can always choose another language, even one that is
+only partly translated.
+
 ## Is my work safe if my phone or computer breaks?
 
-Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
+A dictionary that you [started in FieldWorks Lite](/fw-lite/start-a-dictionary) is only on your
+device, so it isn't.
+
+For projects on Lexbox, anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
 log in and download the project again. Changes that are still only on a broken device
-can't be recovered, so open the app while you are online now and then: open **Sync Changes**
+can't be recovered, so open the app while you are online now and then: open **Sync changes**
 and check that it says **All changes on this device have been sent**.
 
 ## Something is missing or wrong in my project
@@ -137,9 +154,9 @@ computer.
 ## How do I remove a project from my device?
 
 In the project list, right-click the project (on a phone or tablet, press and hold it) and
-choose **Delete**. This removes only the copy on this device. The project stays on Lexbox
-and you can download it again. Changes that haven't synced yet are lost, so first open
-**Sync Changes** and check that it says **All changes on this device have been sent**.
+choose **Delete**. This removes only the copy on this device. If the project is on Lexbox, it stays
+there and you can download it again. If it isn't, and you have no other copy, its words are lost. Changes that haven't synced yet are lost, so first open
+**Sync changes** and check that it says **All changes on this device have been sent**.
 
 ## I forgot my password
 
@@ -148,7 +165,7 @@ FieldWorks Lite uses your Lexbox password. Choose **Forgot your password?** on t
 
 ## How do I report a problem or ask for help?
 
-Inside a project, open **Help & More** in the sidebar, then **Feedback & Support**. On the
+Inside a project, open **Help & more** in the sidebar, then **Feedback & support**. On the
 home screen, it's in the ⋮ menu at the top right. From there you can choose **Get
 support** to ask on the [community forum](https://community.software.sil.org/c/fwlite/48),
 **Make a suggestion**, **Report a technical problem**, or **Send us a message** to email
@@ -156,8 +173,20 @@ support** to ask on the [community forum](https://community.software.sil.org/c/f
 device you were using and what you were doing at the time helps a lot.
 
 Include a screenshot or the exact text of any error. If support asks for your log file,
-open **Troubleshoot** (in **Help & More** inside a project, or the ⋮ menu on the home
+open **Troubleshoot** (in **Help & more** inside a project, or the ⋮ menu on the home
 screen) and choose **Share log file**, or **Open log file** and attach it to your email.
+
+## What is new after an update?
+
+When an update brings something new, **What's new** appears in the sidebar of your dictionary
+and at the top of the home screen, with the number of new things beside it. On a phone the
+sidebar is hidden, so a blue dot on the menu button tells you to look there. Choose
+**What's new** to see a short list. **Show me** takes you to the place in your dictionary,
+and **Read more** opens a page of this guide.
+
+Once you have looked, or chosen the ✕ on the home screen, it moves out of the way. You can
+always open the list again: inside a project under **Help & more** in the sidebar, or on the
+home screen in the ⋮ menu at the top right. The list works offline. The full history is behind its **Release notes** link.
 
 ## Is FieldWorks Lite finished?
 

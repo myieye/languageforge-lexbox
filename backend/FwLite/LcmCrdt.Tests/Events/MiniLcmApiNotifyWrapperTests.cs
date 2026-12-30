@@ -3,6 +3,7 @@ using FwLiteShared.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using Moq;
 
 namespace LcmCrdt.Tests.Events;
 
@@ -74,6 +75,18 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
             ComplexFormComponent.FromEntries(complexForm, component, toSense ? component.Senses[0].Id : null));
         await _fixture.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, other));
         return (complexForm, component, other);
+    }
+
+    [Fact]
+    public async Task MarkingAsReviewed_AndTakingItBack_ReportTheEntry()
+    {
+        var entry = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat" } } });
+        var seen = (await _api.GetEntryWithReview(entry.Id))!.Review.Seen;
+
+        foreach (Func<Task> write in new Func<Task>[] { () => _api.MarkReviewed([new(entry.Id, seen)]), () => _api.RemoveReviewMark(entry.Id) })
+        {
+            (await PublishedBy(write)).Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+        }
     }
 
     [Fact]
@@ -373,5 +386,17 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         var changes = await PublishedBy(() => _api.MoveSense(entry.Id, entry.Senses[0].Id, new BetweenPosition(null, null)));
 
         changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
+
+    // Only FieldWorks projects support it
+    [Fact]
+    public async Task AddAllomorph_ReportsTheEntry()
+    {
+        var entryId = Guid.NewGuid();
+        var api = new MiniLcmApiNotifyWrapperFactory(_bus).Create(Mock.Of<IMiniLcmApi>(), _project);
+
+        var changes = await PublishedBy(() => api.AddAllomorph(entryId, Guid.NewGuid(), [], MorphTypeKind.Stem));
+
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entryId);
     }
 }

@@ -52,13 +52,14 @@ public class MiniLcmRepository(
     IWritingSystemCollatorProvider collatorProvider,
     IOptions<LcmCrdtConfig> config,
     SetupCollationInterceptor collationSetup,
+    ReviewQueries reviewQueries,
     EntrySearchService? entrySearchService = null
 ) : IAsyncDisposable, IDisposable
 {
     public EntrySearchService? SearchService { get; } = entrySearchService;
 
-    // The same collation as the entry list
-    private IComparer<string> TextComparer(WritingSystem? writingSystem) =>
+    // Complex forms and reversal indexes sort with the same collation as the entry list
+    internal IComparer<string> TextComparer(WritingSystem? writingSystem) =>
         writingSystem is null
             ? cultureProvider.GetCompareInfo(null).GetStringComparer(CompareOptions.IgnoreCase)
             : collatorProvider.GetCollator(writingSystem);
@@ -150,6 +151,12 @@ public class MiniLcmRepository(
         string BestName(MultiString name) => analysis
             .Select(ws => name.Values.TryGetValue(ws.WsId, out var text) ? text : null)
             .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? string.Empty;
+    }
+
+    /// <summary>Analysis first, which is what most reversal indexes are for</summary>
+    public async Task<WritingSystem?> FindWritingSystem(WritingSystemId id)
+    {
+        return await GetWritingSystem(id, WritingSystemType.Analysis) ?? await GetWritingSystem(id, WritingSystemType.Vernacular);
     }
 
     public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
@@ -284,7 +291,13 @@ public class MiniLcmRepository(
         {
             // Do this BEFORE doing the FTS, which returns an expression that confuses the gridify query
             EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, config.Value.Mapper);
-            queryable = queryable.ApplyFiltering(options.Filter.GridifyFilter, config.Value.Mapper);
+            queryable = queryable.ApplyFiltering(await ResolveCustomFields(options.Filter.GridifyFilter), config.Value.Mapper);
+        }
+
+        if (options.NeedsReview)
+        {
+            var reviewed = await reviewQueries.GetReviewedEntryIds(dbContext);
+            queryable = queryable.Where(e => Sql.Expr<bool>("{0} NOT IN (SELECT value FROM json_each({1}))", e.Id, reviewed));
         }
 
         bool sortingHandled = false;
@@ -652,7 +665,13 @@ public class MiniLcmRepository(
 
         var mapper = config.Value.SenseRowMapper;
         EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, mapper);
-        return rows.ApplyFiltering(options.Filter.GridifyFilter, mapper);
+        return rows.ApplyFiltering(await ResolveCustomFields(options.Filter.GridifyFilter), mapper);
+    }
+
+    private async Task<string> ResolveCustomFields(string filter)
+    {
+        if (!CustomFieldFilter.IsUsedIn(filter)) return filter;
+        return CustomFieldFilter.Resolve(filter, await AsyncExtensions.ToArrayAsync(CustomFieldDefinitions), field => field.Id.ToString());
     }
 
     /// <summary>Keeps the rows where the word or the row's own sense matches. The entries are searched already.</summary>
@@ -663,6 +682,7 @@ public class MiniLcmRepository(
         var fields = SearchQuery.SupportsExtraFields(query) ? options.SearchFields : options.SearchFields & ExtraSearchFields.ExcludeCoreMatches;
         var definition = fields.HasFlag(ExtraSearchFields.Definition);
         var examples = fields.HasFlag(ExtraSearchFields.Examples);
+        var customFields = fields.HasFlag(ExtraSearchFields.CustomFields);
         var matches =
             from row in rows
             let morphType = morphTypes.FirstOrDefault(m => m.Kind == row.Entry.MorphType)
@@ -675,7 +695,11 @@ public class MiniLcmRepository(
                 extra = (definition && Json.AnyTextContains(row.Sense!.Definition, query, matchDiacritics))
                     || (examples && row.Sense!.ExampleSentences.Any(e =>
                         Json.AnyTextContains(e.Sentence, query, matchDiacritics)
-                        || Json.AnyTranslationContains(Sql.Property<IList<Translation>>(e, nameof(ExampleSentence.Translations)), query, matchDiacritics))),
+                        || Json.AnyTranslationContains(Sql.Property<IList<Translation>>(e, nameof(ExampleSentence.Translations)), query, matchDiacritics)))
+                    || (customFields && (Json.AnyCustomTextContains(Sql.Property<CustomFieldValues>(row.Entry, nameof(Entry.CustomFields)), query, matchDiacritics)
+                        || Json.AnyCustomTextContains(Sql.Property<CustomFieldValues>(row.Sense!, nameof(Sense.CustomFields)), query, matchDiacritics)
+                        || row.Sense!.ExampleSentences.Any(e =>
+                            Json.AnyCustomTextContains(Sql.Property<CustomFieldValues>(e, nameof(ExampleSentence.CustomFields)), query, matchDiacritics)))),
             };
         matches = fields.HasFlag(ExtraSearchFields.ExcludeCoreMatches) ? matches.Where(m => m.extra && !m.core)
             : fields == ExtraSearchFields.None ? matches.Where(m => m.core)
@@ -699,7 +723,8 @@ public class MiniLcmRepository(
             QueryOptions.QueryAll,
             0,
             options?.Filter,
-            options?.MatchDiacritics ?? false
+            options?.MatchDiacritics ?? false,
+            options?.NeedsReview ?? false
         ) { SearchFields = options?.SearchFields ?? ExtraSearchFields.None };
 
         IQueryable<Entry> queryable;

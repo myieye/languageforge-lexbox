@@ -5,6 +5,7 @@ using LexBoxApi.Proxies;
 using LexBoxApi.Services;
 using LexBoxApi.Services.Email;
 using LexBoxApi.Services.FwLiteReleases;
+using LexBoxApi.Services.ProjectLinks;
 using LexCore.Analytics;
 using LexCore.Config;
 using LexCore.ServiceInterfaces;
@@ -51,6 +52,8 @@ public static class LexBoxKernel
             .BindConfiguration("FwLiteRelease")
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddOptions<ProjectLinksConfig>()
+            .BindConfiguration("ProjectLinks");
         services.AddHttpClient();
         // Mixpanel analytics (shared core in LexCore). Bound from the "Analytics" section so it can be
         // toggled per-environment via config (e.g. Analytics__Enabled in k8s). Off unless the config
@@ -82,6 +85,8 @@ public static class LexBoxKernel
         services.AddScoped<LoggedInContext>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<ProjectService>();
+        services.AddSingleton<ProjectLinkKeys>();
+        services.AddScoped<ProjectLinkService>();
         services.AddScoped<CrdtCommitService>();
         services.AddScoped<UserService>();
         services.AddScoped<IEmailService, EmailService>();

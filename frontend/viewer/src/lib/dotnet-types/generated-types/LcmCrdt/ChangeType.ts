@@ -62,6 +62,8 @@ export type ChangeType =
   | 'SetOrderChange:WritingSystem'
   | 'SetParentChange:ReversalEntry'
   | 'SetPartOfSpeechChange'
+  | 'SetReviewMarkChange'
+  | 'SetSenseParentChange'
   | 'UndoMerge:Entry'
   | 'UndoMerge:Sense'
   | 'UpdateSensePictureChange'
@@ -160,6 +162,8 @@ export const knownChangeTypes = [
   'SetOrderChange:WritingSystem',
   'SetParentChange:ReversalEntry',
   'SetPartOfSpeechChange',
+  'SetReviewMarkChange',
+  'SetSenseParentChange',
   'UndoMerge:Entry',
   'UndoMerge:Sense',
   'UpdateSensePictureChange',

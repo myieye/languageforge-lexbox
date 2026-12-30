@@ -7,13 +7,13 @@ Sometimes the same word is in the dictionary twice. You can merge the two into o
 has everything from both.
 
 :::info[Who can do this]
-You need permission to edit the project. For now, **Merge with...** and **Possible duplicates** are
+You need permission to edit the project. For now, **Merge with another word** and **Possible duplicates** are
 only there in FieldWorks projects that you open directly on your computer, not in projects from Lexbox.
 :::
 
 ## How do I merge two words?
 
-1. Open one of the two words, choose the ⋮ menu and then **Merge with...**
+1. Open one of the two words, choose the ⋮ menu and then **Merge with another word**.
 2. Choose the other word. Words with the same spelling come first, then similar words and words
    with a similar meaning. You can also search for any other word.
 3. You now see the word as it will be, under **After the merge**. Where the two words differ, choose
@@ -35,7 +35,7 @@ those that look alike:
 
 They can still be different words, so nothing is merged for you. For each group:
 
-- **Merge...** opens the page for merging, and afterwards you come back to the list. In a group of three
+- **Merge** opens the page for merging, and afterwards you come back to the list. In a group of three
   or more, first select the two that are the same word.
 - **Not duplicates** says that these are different words. In a group of three or more, the button is
   called **All are different words**.
@@ -56,7 +56,7 @@ want the other one. The word that stays gets the meanings, examples, pictures, c
 ## Two of the meanings are the same. Can I join them?
 
 Yes. If two meanings look the same, there is a **Join them** button. For any other pair, choose
-**Same meaning as...** on one of them and then the other. **Separate** takes them apart again.
+**Join with another meaning** on one of them and then the other. **Separate** takes them apart again.
 
 ## What happens to things that are different?
 

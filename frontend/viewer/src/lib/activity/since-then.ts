@@ -33,7 +33,7 @@ export function sinceThen(
 ): SinceThen | undefined {
   if (!currentSnapshot) return undefined;
   const kind = changeKind(entityType);
-  if (kind === 'unknown' || isLink(kind)) return undefined;
+  if (kind === 'unknown' || kind === 'reviewMark' || isLink(kind)) return undefined;
 
   const before = existing(snapshot);
   const after = existing(currentSnapshot);

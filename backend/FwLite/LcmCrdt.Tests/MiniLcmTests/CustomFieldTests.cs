@@ -143,10 +143,13 @@ public class CustomFieldTests : MiniLcmTestBase
         await BaseApi.CreateCustomFieldDefinition(number);
         (await Api.GetCustomFieldDefinitions().ToArrayAsync()).Should().BeEquivalentTo([_onEntry, _onSense, _onExample, number]);
 
-        await BaseApi.CreateCustomFieldDefinition(number with { Label = "a second create changes nothing" });
-        var changed = number with { Label = "Years", Help = null, WsSelector = 7, ValuesAreSynced = true };
+        await BaseApi.CreateCustomFieldDefinition(number with { Label = "a second create changes nothing", ListId = Guid.NewGuid() });
+        var changed = number with { Label = "Years", Help = null, WsSelector = 7, DestinationClass = "CmPossibility", ListId = Guid.NewGuid(), ValuesAreSynced = true };
         await BaseApi.UpdateCustomFieldDefinition(changed with { Name = "not changed", Type = "not changed", Class = "not changed" });
         (await Api.GetCustomFieldDefinitions().SingleAsync(f => f.Id == number.Id)).Should().BeEquivalentTo(changed);
+
+        await BaseApi.UpdateCustomFieldDefinition(changed with { DestinationClass = null, ListId = null });
+        (await Api.GetCustomFieldDefinitions().SingleAsync(f => f.Id == number.Id)).Should().BeEquivalentTo(changed with { DestinationClass = null, ListId = null });
 
         await BaseApi.DeleteCustomFieldDefinition(number.Id);
         (await Api.GetCustomFieldDefinitions().ToArrayAsync()).Should().BeEquivalentTo([_onEntry, _onSense, _onExample]);

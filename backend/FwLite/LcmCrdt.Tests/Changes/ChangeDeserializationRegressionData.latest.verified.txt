@@ -2644,25 +2644,6 @@
     "EntityId": "f41d2c7a-3e96-4b08-a7f5-85c0b9e6d213"
   },
   {
-    "$type": "CreateCustomFieldDefinitionChange",
-    "Class": "killer",
-    "Type": "Unbranded Soft Tuna",
-    "Name": "virtual",
-    "Label": "Ergonomic Wooden Towels",
-    "Help": "District",
-    "WsSelector": -2100713278,
-    "ValuesAreSynced": true,
-    "EntityId": "a0aa3361-383d-5348-302f-74362cbbdd88"
-  },
-  {
-    "$type": "EditCustomFieldDefinitionChange",
-    "Label": "Universal",
-    "Help": "Agent",
-    "WsSelector": 1670738805,
-    "ValuesAreSynced": false,
-    "EntityId": "a32edc5e-2c2b-0ed8-9eb6-d4ae2da8eb0b"
-  },
-  {
     "$type": "delete:CustomFieldDefinition",
     "EntityId": "44b12f92-2465-2f64-9cfb-b1fc2addff2a"
   },
@@ -2802,5 +2783,41 @@
     "$type": "RemoveReversalSenseChange",
     "SenseId": "aa0f0283-4dd0-a23c-e51d-0e9f208f3891",
     "EntityId": "3e746fc7-99ac-2c52-c67c-b874f3c3213b"
+  },
+  {
+    "$type": "SetReviewMarkChange",
+    "EntryId": "85b3d64a-53cf-c8a1-ee92-49145b7f4e49",
+    "Seen": [
+      "ef0b1a10-248b-703a-6d92-0b050c33966f"
+    ],
+    "EntityId": "d42755dc-a42a-2949-f66b-51c807bdbd10"
+  },
+  {
+    "$type": "CreateCustomFieldDefinitionChange",
+    "Class": "e-enable",
+    "Type": "Branding",
+    "Name": "mobile",
+    "Label": "initiatives",
+    "Help": "array",
+    "WsSelector": -1674182995,
+    "DestinationClass": "Ameliorated",
+    "ListId": "1b273b1b-6933-8787-f070-3e201ce9887e",
+    "ValuesAreSynced": false,
+    "EntityId": "04cd26c2-e172-329c-c890-beb7da0fe4c6"
+  },
+  {
+    "$type": "EditCustomFieldDefinitionChange",
+    "Label": "mindshare",
+    "Help": "Avon",
+    "WsSelector": 1433776383,
+    "DestinationClass": "Quality-focused",
+    "ListId": "f105c9ab-02f2-6445-c7b6-1e2aed90e33e",
+    "ValuesAreSynced": true,
+    "EntityId": "15207ed1-0bf9-9913-0634-4088079ec95d"
+  },
+  {
+    "$type": "SetSenseParentChange",
+    "ParentSenseId": "5b729f55-9434-a7d8-303f-de043328de62",
+    "EntityId": "0e53a09e-218a-3b62-7295-e35b6e09b6aa"
   }
 ]

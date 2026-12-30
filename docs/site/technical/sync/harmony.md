@@ -54,7 +54,7 @@ A sync that can't run never throws away local work; the commits stay queued for 
 
 A commit's sync date marks it as being on the server. Commits downloaded from the server get theirs on arrival, so a sync
 whose upload fails doesn't make them look unsent. The device's own commits get theirs when a sync sends them, or finds that
-the server has every commit from the same client. The Sync Changes dialog counts the commits without a sync date and the media
+the server has every commit from the same client. The Sync changes dialog counts the commits without a sync date and the media
 files still waiting to upload, without asking the server, and says how many changes haven't been sent yet.
 
 None of this touches FieldWorks Classic (FLEx). Getting Harmony data into FwData is a separate, user-triggered job, see

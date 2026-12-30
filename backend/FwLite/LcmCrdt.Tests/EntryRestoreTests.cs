@@ -67,6 +67,7 @@ public class EntryRestoreTests : IAsyncLifetime
         [typeof(Variant)] = null,
         [typeof(CommentThread)] = "stays when its subject is deleted",
         [typeof(UserComment)] = "stays when its subject is deleted",
+        [typeof(ReviewMark)] = "stays when its word is deleted, and then asks for another check",
         [typeof(PartOfSpeech)] = "belongs to the project",
         [typeof(Publication)] = "belongs to the project",
         [typeof(SemanticDomain)] = "belongs to the project",
@@ -224,6 +225,8 @@ public class EntryRestoreTests : IAsyncLifetime
         string[] notContent =
         [
             nameof(IObjectWithId.DeletedAt), nameof(IMergeable.Merged), nameof(IMergeable.FromMerged), nameof(IMergeable.MergedHere),
+            // copied from FieldWorks again by the next sync
+            nameof(Sense.ParentSenseId),
         ];
         foreach (var obj in new object[] { entry, entry.Senses[0], entry.Senses[0].ExampleSentences[0], entry.Senses[0].Pictures[0], entry.VariantOf.Single(v => v.MainSenseId is not null) })
         {

@@ -103,8 +103,8 @@ test.describe('An entry changed elsewhere while typing in it', () => {
   });
 
   for (const {what, field} of [
-    {what: 'Add Meaning', field: '[data-field-id="definition"]'},
-    {what: 'Add Example', field: '[data-field-id="sentence"]'},
+    {what: 'Add meaning', field: '[data-field-id="definition"]'},
+    {what: 'Add example', field: '[data-field-id="sentence"]'},
   ]) {
     test(`when it is deleted, the text in the ${what} dialog stays, and can be copied`, async ({page}) => {
       await page.getByRole('button', {name: what}).first().click();
@@ -127,7 +127,7 @@ test.describe('An entry changed elsewhere while typing in it', () => {
   }
 
   test('an example for a meaning that is deleted meanwhile is shown to copy', async ({page}) => {
-    await page.getByRole('button', {name: 'Add Example'}).first().click();
+    await page.getByRole('button', {name: 'Add example'}).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.locator('[contenteditable="true"]').first().click();
     await page.keyboard.type('my example');
@@ -136,7 +136,7 @@ test.describe('An entry changed elsewhere while typing in it', () => {
       await api.deleteSense(id, (await api.getEntry(id))!.senses[0].id);
     }, entryId);
     await expect(page.locator('[data-field-id="gloss"]').filter({visible: true})).toHaveCount(0);
-    await dialog.getByRole('button', {name: 'Add Example'}).click();
+    await dialog.getByRole('button', {name: 'Add example'}).click();
     const toast = page.locator('[data-sonner-toast]');
     await expect(toast).toContainText('was removed or moved while you were changing it');
     await expect(toast).toContainText('my example');

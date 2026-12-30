@@ -19,6 +19,7 @@ public static class EntryOwnership
         ExampleSentence example => [(typeof(Sense), example.SenseId)],
         ComplexFormComponent link => [(typeof(Entry), link.ComplexFormEntryId), (typeof(Entry), link.ComponentEntryId)],
         Variant variant => [(typeof(Entry), variant.VariantEntryId), (typeof(Entry), variant.MainEntryId)],
+        ReviewMark mark => [(typeof(Entry), mark.EntryId)],
         UserComment comment => [(typeof(CommentThread), comment.CommentThreadId)],
         CommentThread thread => thread.SubjectType switch
         {

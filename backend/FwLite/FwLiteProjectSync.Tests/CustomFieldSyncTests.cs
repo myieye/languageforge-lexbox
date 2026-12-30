@@ -368,6 +368,99 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await SecondSyncShouldDoNothing();
     }
 
+    private void AddListField(string name, int destination, Guid list) => Do(new FieldDescription(FwData.Cache)
+    {
+        Class = LexSenseTags.kClassId, Name = name, Userlabel = "Item", HelpString = "", Type = CellarPropertyType.ReferenceAtomic, DstCls = destination, ListRootId = list
+    }.UpdateCustomField);
+
+    private void DeleteField(string name)
+    {
+        var field = FieldInFieldWorks("LexSense", name);
+        field.MarkForDeletion = true;
+        Do(field.UpdateCustomField);
+    }
+
+    /// <summary>It has the same class, type and name, so nothing but the list says that it isn't the old one</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AListFieldRemadeInFieldWorks_GetsItsNewList(bool syncedInBetween)
+    {
+        var (list, otherList) = (FwData.Cache.LangProject.PartsOfSpeechOA.Guid, FwData.Cache.LangProject.SemanticDomainListOA.Guid);
+        AddListField("Item", PartOfSpeechTags.kClassId, list);
+        await Import();
+        var field = await Crdt.GetCustomFieldDefinitions().SingleAsync();
+        (field.DestinationClass, field.ListId).Should().Be(("PartOfSpeech", list));
+        _snapshot.CustomFieldDefinitions.Should().Equal(field);
+
+        DeleteField("Item");
+        if (syncedInBetween) (await Sync()).Should().Be((1, 0));
+        AddListField("Item", CmSemanticDomainTags.kClassId, otherList);
+        (await Sync()).Should().Be((1, 0));
+
+        (await Crdt.GetCustomFieldDefinitions().SingleAsync()).Should().Be(field with { DestinationClass = "CmSemanticDomain", ListId = otherList });
+        await SecondSyncShouldDoNothing();
+    }
+
+    [Fact]
+    public async Task AFieldRemadeWithItsNameSpelledInOtherCharacters_IsNotUpdatedForever()
+    {
+        var list = FwData.Cache.LangProject.PartsOfSpeechOA.Guid;
+        AddListField("Caf\u00e9", PartOfSpeechTags.kClassId, list);
+        await Import();
+        DeleteField("Caf\u00e9");
+        AddListField("Cafe\u0301", PartOfSpeechTags.kClassId, list);
+
+        await SecondSyncShouldDoNothing();
+        (await Crdt.GetCustomFieldDefinitions().CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AFieldRemadeWithItsNameSpelledInOtherCharactersAndAnotherList_GetsItsNewList()
+    {
+        AddListField("Caf\u00e9", PartOfSpeechTags.kClassId, FwData.Cache.LangProject.PartsOfSpeechOA.Guid);
+        await Import();
+        var field = await Crdt.GetCustomFieldDefinitions().SingleAsync();
+        DeleteField("Caf\u00e9");
+        var otherList = FwData.Cache.LangProject.SemanticDomainListOA.Guid;
+        AddListField("Cafe\u0301", CmSemanticDomainTags.kClassId, otherList);
+
+        (await Sync()).Should().Be((1, 0));
+        (await Crdt.GetCustomFieldDefinitions().SingleAsync()).Should().Be(field with { DestinationClass = "CmSemanticDomain", ListId = otherList });
+        await SecondSyncShouldDoNothing();
+    }
+
+    /// <summary>An edit carries all properties, so one from a server that doesn't know some of them clears those</summary>
+    [Theory, InlineData(true, true), InlineData(true, false), InlineData(false, true)]
+    public async Task WhatAnOlderServerCleared_ComesBackOnce(bool destination, bool list)
+    {
+        AddListField("Item", PartOfSpeechTags.kClassId, FwData.Cache.LangProject.PartsOfSpeechOA.Guid);
+        await Import();
+        var field = await Crdt.GetCustomFieldDefinitions().SingleAsync();
+        await Crdt.UpdateCustomFieldDefinition(field with { DestinationClass = destination ? null : field.DestinationClass, ListId = list ? null : field.ListId });
+        (await Crdt.GetCustomFieldDefinitions().SingleAsync()).Should().NotBe(field);
+
+        (await Sync()).Should().Be((1, 0));
+        (await Crdt.GetCustomFieldDefinitions().SingleAsync()).Should().Be(field);
+        await SecondSyncShouldDoNothing();
+    }
+
+    /// <summary>Two fields whose names differ only in how the accents are stored have one id. One would hide the other's texts, so nothing is synced</summary>
+    [Fact]
+    public async Task TwoFieldsWithOneId_StopTheSyncBeforeItChangesAnything()
+    {
+        AddListField("Caf\u00e9", PartOfSpeechTags.kClassId, FwData.Cache.LangProject.PartsOfSpeechOA.Guid);
+        await Import();
+        var fields = await Crdt.GetCustomFieldDefinitions().ToArrayAsync();
+        AddListField("Cafe\u0301", CmSemanticDomainTags.kClassId, FwData.Cache.LangProject.SemanticDomainListOA.Guid);
+        await FwData.CreateEntry(NewEntry("only in FieldWorks"));
+        await Crdt.CreateEntry(NewEntry("only in FW Lite"));
+
+        await FluentActions.Awaiting(Sync).Should().ThrowAsync<ArgumentException>();
+
+        (await Crdt.GetCustomFieldDefinitions().ToArrayAsync()).Should().Equal(fields);
+        (await Crdt.GetAllEntries().Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().BeEquivalentTo("word", "only in FW Lite");
+        (await FwData.GetAllEntries().Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().BeEquivalentTo("word", "only in FieldWorks");
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public async Task AFieldDeletedInFieldWorks_TakesItsTextsWithIt(bool alsoDeleteTheSense)
     {

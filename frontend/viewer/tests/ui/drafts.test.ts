@@ -341,7 +341,7 @@ test.describe('A half-filled new word', () => {
     await projectPage.waitFor();
     await openDialog();
     await expect(form).toHaveValue('zzunfinished');
-    await dialog.getByRole('button', {name: /add word|create entry/i}).click();
+    await dialog.getByRole('button', {name: /add (word|entry)/i}).click();
     await expect(dialog).toBeHidden();
     await openDialog();
     await expect(form).toHaveValue('');
@@ -390,7 +390,7 @@ test.describe('A half-filled new word', () => {
     });
     await openDialog();
     await gloss.fill('by this window');
-    await dialog.getByRole('button', {name: /add word|create entry/i}).click();
+    await dialog.getByRole('button', {name: /add (word|entry)/i}).click();
     await expect(dialog).toBeHidden();
     const words = await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzcopied'));
     expect(words.map((w) => w.senses[0].gloss.en).sort()).toEqual(['by the other window', 'by this window']);
@@ -424,7 +424,7 @@ test.describe('A half-filled new word', () => {
     await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
     await openDialog();
     await expect(form).toHaveValue('zzunpublished');
-    await dialog.getByRole('button', {name: /add word|create entry/i}).click();
+    await dialog.getByRole('button', {name: /add (word|entry)/i}).click();
     await expect(dialog).toBeHidden();
     const words = await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzunpublished'));
     expect(words.map((w) => w.publishIn)).toEqual([[]]);
@@ -470,7 +470,7 @@ test.describe('A half-filled new word', () => {
       };
     });
     await openDialog('zzarrived');
-    const add = dialog.getByRole('button', {name: /add word|create entry/i});
+    const add = dialog.getByRole('button', {name: /add (word|entry)/i});
     await add.click();
     const words = () => page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzarrived'));
     await expect.poll(async () => (await words()).length).toBe(1);
@@ -500,7 +500,7 @@ test.describe('A half-filled new word', () => {
     });
     await openDialog();
     await form.fill('zzslow');
-    await dialog.getByRole('button', {name: /add word|create entry/i}).click();
+    await dialog.getByRole('button', {name: /add (word|entry)/i}).click();
     await page.waitForTimeout(300);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -534,7 +534,7 @@ test.describe('A half-filled new word', () => {
     });
     await openDialog();
     await form.fill('zzunanswered');
-    const add = dialog.getByRole('button', {name: /add word|create entry/i});
+    const add = dialog.getByRole('button', {name: /add (word|entry)/i});
     await add.click();
     await expect.poll(() => page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.countEntries('zzunanswered'))).toBe(1);
     await connection(page, 'lost');
@@ -613,12 +613,12 @@ test.describe('A half-written comment', () => {
     await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
     first = await projectPage.api.getEntryAtIndex(15);
     other = await projectPage.api.getEntryAtIndex(30);
-    newComment = page.getByPlaceholder('Start a conversation…');
+    newComment = page.getByPlaceholder('Start a conversation...');
     await projectPage.selectEntryByFilter(first.headword);
     await page.getByRole('button', {name: /^Comments/}).click();
   });
 
-  const startButton = () => projectPage.page.getByRole('button', {name: 'Conversation', exact: true});
+  const startButton = () => projectPage.page.getByRole('button', {name: 'Start a conversation'}).first();
   const send = () => projectPage.page.getByRole('button', {name: 'Comment', exact: true});
   const threads = (entryId: string) => projectPage.page.evaluate(async (id) => {
     const threads = await window.__PLAYWRIGHT_UTILS__.demoApi.getCommentThreads('Entry' as never, id, true);
@@ -726,7 +726,7 @@ test.describe('A half-written comment', () => {
     await send().click();
     await expect(newComment).toBeHidden();
     await page.getByText('question').first().click();
-    const reply = page.getByPlaceholder('Reply…');
+    const reply = page.getByPlaceholder('Reply...');
     await reply.fill('half a reply');
     await page.getByRole('button', {name: 'Back', exact: true}).click();
     await expect(reply).toBeHidden();
@@ -769,7 +769,7 @@ test.describe('A half-written comment', () => {
         return new Promise(() => {});
       };
     });
-    if (!await page.getByPlaceholder('Reply…').isVisible()) await page.getByText('question').click();
+    if (!await page.getByPlaceholder('Reply...').isVisible()) await page.getByText('question').click();
     await page.getByRole('button', {name: 'Edit', exact: true}).click();
     const edit = page.getByRole('textbox', {name: 'Edit comment'});
     await edit.fill('caf\u00e9?');
@@ -798,7 +798,7 @@ test.describe('A half-written comment', () => {
     await newComment.fill('question');
     await send().click();
     await expect(newComment).toBeHidden();
-    const reply = page.getByPlaceholder('Reply…');
+    const reply = page.getByPlaceholder('Reply...');
     if (!await reply.isVisible()) await page.getByText('question').click();
     await reply.fill('half a reply');
     await page.keyboard.press('Escape');
@@ -878,7 +878,7 @@ test.describe('An entry edited in a dialog', () => {
     const {id, dialog, lexeme} = await openDialog(page);
     const {api} = new DemoProjectPage(page);
     await lexeme.fill('!!changed');
-    await dialog.getByRole('button', {name: 'Update'}).click();
+    await dialog.getByRole('button', {name: 'Save'}).click();
     await expect.poll(() => api.getEntryLexeme(id)).toBe('!!changed');
     await expect(dialog).toBeHidden();
     await page.evaluate(() => {

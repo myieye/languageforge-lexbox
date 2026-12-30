@@ -30,7 +30,7 @@ type NotEditorFields = {
   // homographNumber is shown with the headword
   // customFields: its fields come from the project, see custom-fields.ts
   entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber' | 'customFields';
-  sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences' | 'customFields';
+  sense: 'id' | 'deletedAt' | 'entryId' | 'parentSenseId' | 'partOfSpeech' | 'exampleSentences' | 'customFields';
   example: 'id' | 'deletedAt' | 'senseId' | 'customFields';
 };
 
@@ -101,7 +101,7 @@ export const entityConfig = {
       text: {ws: 'analysis', rich: true},
     },
     publishIn: {
-      label: vt(msg`Publish Entry in`, msg`Publish Word in`),
+      label: vt(msg`Publish entry in`, msg`Publish word in`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Publication_Settings_flds/Publish_In_(Publication_Settings).htm',
     },
   },

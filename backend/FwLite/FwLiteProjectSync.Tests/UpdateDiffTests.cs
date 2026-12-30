@@ -41,6 +41,8 @@ public class UpdateDiffTests
         senseDiffToUpdate.Apply(before);
         before.Should().BeEquivalentTo(after, options => options.Excluding(x => x.Id)
             .Excluding(x => x.EntryId)
+            // FieldWorks owns the tree: the sync copies it at the end, so that a comparison can never move a sense in it
+            .Excluding(x => x.ParentSenseId)
             .Excluding(x => x.DeletedAt)
             .Excluding(x => x.ExampleSentences)
             .Excluding(x => x.Pictures)

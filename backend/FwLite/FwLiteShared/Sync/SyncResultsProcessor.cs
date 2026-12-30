@@ -127,9 +127,10 @@ public class SyncResultsProcessor(
             await foreach (var entryId in syncResults.MissingFromLocal
                                .SelectMany(c => c.Snapshots, (commit, snapshot) => snapshot.Entity.DbObject)
                                .OfType<IObjectWithId>()
+                               .ToAsyncEnumerable()
+                               .Concat(ChangedAgainHere(syncResults.MissingFromLocal))
                                // comments aren't part of what an entry shows, they have their own notification
                                .Where(o => o is not (CommentThread or UserComment))
-                               .ToAsyncEnumerable()
                                .Concat(syncResults.MissingFromLocal.ToAsyncEnumerable().SelectMany(BeforeMoves))
                                .SelectMany(dataModel.GetEntryIds)
                                .Concat(affected.ToAsyncEnumerable())
@@ -138,7 +139,9 @@ public class SyncResultsProcessor(
                 if (!deletedEntryIds.Contains(entryId)) changedEntryIds.Add(entryId);
             }
 
-            if (changedEntryIds.Count == 0 && deletedEntryIds.Count == 0) return;
+            // they belong to no single entry, so then the event can come without ids
+            var reversalEntriesChanged = syncResults.MissingFromLocal.SelectMany(c => c.ChangeEntities).Any(c => c.Change.EntityType == typeof(ReversalEntry));
+            if (changedEntryIds.Count == 0 && deletedEntryIds.Count == 0 && !reversalEntriesChanged) return;
             changeEventBus.PublishEntriesChanged(currentProjectService.Project, [.. changedEntryIds], [.. deletedEntryIds]);
         }
         catch (Exception e)
@@ -252,6 +255,26 @@ public class SyncResultsProcessor(
         var commentIds = changes.OfType<DeleteChange<UserComment>>().Select(change => change.EntityId);
         var threadIds = changes.OfType<DeleteChange<CommentThread>>().Select(change => change.EntityId);
         return (commentIds, threadIds);
+    }
+
+    /// <summary>
+    /// What this device changed later than everything that arrived for it. Those commits have no snapshot of it, but it did change.
+    /// </summary>
+    private async IAsyncEnumerable<IObjectWithId> ChangedAgainHere(Commit[] commits)
+    {
+        var withSnapshot = commits.SelectMany(c => c.Snapshots, (_, snapshot) => snapshot.EntityId).ToHashSet();
+        foreach (var id in commits.SelectMany(c => c.ChangeEntities, (_, change) => change.EntityId).Distinct())
+        {
+            if (withSnapshot.Contains(id)) continue;
+            var changed = await dataModel.GetLatest<IObjectWithId>(id);
+            if (changed is not null) yield return changed;
+            // It was merged here since, and what arrived went along
+            while (changed is IMergeable { DeletedAt: not null, Merged: { } merged })
+            {
+                changed = await dataModel.GetLatest<IObjectWithId>(merged.IntoId);
+                if (changed is not null) yield return changed;
+            }
+        }
     }
 
     // A snapshot only names the new parent, so a moved sense or example's old entry is read from before the move.

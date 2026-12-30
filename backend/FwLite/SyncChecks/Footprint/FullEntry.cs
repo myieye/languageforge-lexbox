@@ -97,6 +97,8 @@ public class FullEntry(RawProject files)
             "MainSenseId", "MainHeadword", "VariantHeadword",
             // Only merged words and meanings have them, and those that others were merged into
             nameof(IMergeable.Merged), nameof(IMergeable.FromMerged), nameof(IMergeable.MergedHere),
+            // FieldWorks owns the tree of senses
+            nameof(Sense.ParentSenseId),
             // FwLite has no screen that edits them yet. CustomFieldSyncTests judge their sync
             nameof(IHasCustomFields.CustomFields)];
 

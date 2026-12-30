@@ -36,6 +36,7 @@
   import {linkLabelParts} from './sense-ref';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {useAddedMeanings} from './added-meanings.svelte';
+  import {senseNumbers} from './sense-numbers';
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -262,7 +263,7 @@
       {#if searchResource.current.length > displayedEntries.length}
         {@const remainingEntries = searchResource.current.length - displayedEntries.length}
         <Button class="w-full h-14" variant="outline" onclick={showMoreEntries}>
-          {$t`Show ${remainingEntries} more...`}
+          {$t`Show ${remainingEntries} more`}
         </Button>
       {/if}
       {#if displayedEntries.length}
@@ -290,18 +291,19 @@
                 disabled={!!disableEntry?.(selectedEntry)}
                 selected={!selectedSense}
                 onclick={() => select(selectedEntry, undefined)}>
-                <p class="font-medium">{pt($t`Entry Only`, $t`Word only`, viewService.currentView)}</p>
+                <p class="font-medium">{pt($t`Entry only`, $t`Word only`, viewService.currentView)}</p>
                 {#if disabledEntry}
                   <Badge variant="outline" class="border-destructive text-destructive">
                     {disabledEntry.reason}
                   </Badge>
                 {/if}
               </ListItem>
+              {@const numbers = senseNumbers(selectedEntry.senses)}
               {#each selectedEntry.senses as sense, i (sense.id)}
                 {@const disabledSense = disableSense?.(sense, selectedEntry)}
                 <SenseRow
                   {sense}
-                  number={selectedEntry.senses.length > 1 ? i + 1 : undefined}
+                  number={selectedEntry.senses.length > 1 ? numbers[i] : undefined}
                   selected={selectedSense?.id === sense.id}
                   disabled={!!disabledSense}
                   onclick={() => select(selectedEntry, sense)}>
@@ -332,7 +334,9 @@
         canSubmit={!checking && !refusal && !!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
         onCancel={() => open = false}
         onSubmit={onPick}
-        submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}
+        submitLabel={selectedSense
+          ? pt($t`Select sense`, $t`Select meaning`, viewService.currentView)
+          : pt($t`Select entry`, $t`Select word`, viewService.currentView)}
         class="px-6 py-4"
       />
 

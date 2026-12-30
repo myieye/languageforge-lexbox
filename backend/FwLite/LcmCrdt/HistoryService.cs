@@ -14,6 +14,8 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using MiniLcm.Exceptions;
 using LinqToDB.Async;
+using LcmCrdt.Changes;
+using LcmCrdt.Data;
 using SIL.Harmony.Entities;
 
 namespace LcmCrdt;
@@ -62,8 +64,8 @@ public record ActivityChangeInfo(
 public record ActivityEntryName(Guid Id, string? Headword, int HomographNumber);
 
 /// <param name="Label">Gloss, else a definition snippet, else null.</param>
-/// <param name="Number">1-based current position, only when the entry currently has more than one sense. Null for a deleted sense.</param>
-public record ActivitySenseName(string? Label, int? Number);
+/// <param name="Number">Its current number, like 2 or 1.2, only when the entry currently has more than one sense. Null for a deleted sense.</param>
+public record ActivitySenseName(string? Label, string? Number);
 
 /// <param name="HomographNumber">Greater than 0 only when the target names an entry (component links).</param>
 public record ActivityTarget(string Text, int HomographNumber = 0);
@@ -140,7 +142,7 @@ public record HistoryLineItem(
     }
 }
 
-public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.IDbContextFactory<LcmCrdtDbContext> dbContextFactory, IMiniLcmApi miniLcmApi, IOptions<HarmonyConfig> harmonyConfig)
+public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.IDbContextFactory<LcmCrdtDbContext> dbContextFactory, IMiniLcmApi miniLcmApi, IOptions<HarmonyConfig> harmonyConfig, ReviewQueries reviewQueries)
 {
 
     public async Task<ActivityAuthor[]> ListActivityAuthors()
@@ -219,6 +221,23 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         async Task<ActivityChange> WithOutcome(ActivityChange change) =>
             await MergeOutcomes.HadNoEffect(dataModel, change.Entity) ? change with { Info = change.Info with { HadNoEffect = true } } : change;
+    }
+
+    /// <summary>
+    /// What makes a reviewed word need another check, newest first: the changes the reviewer hadn't seen, without the other changes in
+    /// the same commits. Empty when the word isn't marked, or still counts as reviewed.
+    /// </summary>
+    public async Task<ProjectActivity[]> ChangesSinceReview(Guid entryId)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        var unseen = await reviewQueries.GetUnseenChanges(dbContext, entryId);
+        var commitIds = unseen.Select(c => c.Key).ToArray();
+        var activities = await ((ICrdtDbContext)dbContext).Commits.Where(c => commitIds.Contains(c.Id)).DefaultOrderDescending()
+            .Select(c => new UnresolvedActivity(c.Id, c.HybridDateTime.DateTime, c.ChangeEntities.ToList(), c.Metadata))
+            .ToLinqToDB().ToArrayAsyncLinqToDB();
+        return await ActivityChangeInfoResolver.ResolveAsync(dbContext,
+            [.. activities.Select(a => a with { Changes = [.. a.Changes.Where(c => unseen[a.CommitId].Contains(c.Index))] })],
+            await miniLcmApi.GetWritingSystems());
     }
 
     private static IQueryable<Commit> ApplyActivityFilters(IQueryable<Commit> commits, ActivityQuery query)
@@ -308,6 +327,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             return $"Reorder{changeType.GetGenericArguments()[0].Name}".Humanize();
         if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(SetCustomFieldTextChange<>))
             return $"Edit{changeType.GetGenericArguments()[0].Name}CustomField".Humanize();
+        if (changeType == typeof(SetReviewMarkChange)) return "Mark or unmark as reviewed";
         var changeName = changeType.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }
@@ -516,6 +536,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         // OpaqueChange is an unregistered change type (its EntityType is null), so we can't name it meaningfully.
         if (change is OpaqueChange) return "Unknown";
         if (isRestore && change.Undeletes()) return $"Restore{change.EntityType?.Name}".Humanize();
+        if (change is SetReviewMarkChange mark) return mark.Seen is null ? "Remove reviewed mark" : "Mark as reviewed";
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();

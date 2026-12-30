@@ -129,7 +129,7 @@ System deps (.NET 11 SDK, Taskfile/`task`) are baked into the VM snapshot; the s
 - Viewer (Vite dev server, port 5173): `pnpm -C frontend/viewer run dev`
 - Backend host (port 5137): `cd backend/FwLite/FwLiteWeb && dotnet run`
 
-The app is at `http://localhost:5137` (Blazor host that serves the viewer via Vite dev assets). On the home page, click **Create Example Project** → open it to test entry editing fully offline — no remote login required.
+The app is at `http://localhost:5137` (Blazor host that serves the viewer via Vite dev assets). On the home page, click **Create example project** → open it to test entry editing fully offline — no remote login required.
 
 ### Gotcha: embedded webview
 

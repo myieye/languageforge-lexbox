@@ -23,7 +23,7 @@ public class RandomMergeRestoreTests(MergeDevices devices, ITestOutputHelper out
     public async Task EverythingComesBack(int seed)
     {
         if (!await devices.Ann.Fixture.Api.GetCustomFieldDefinitions().AnyAsync())
-            await devices.Ann.Commit(DateTimeOffset.UtcNow, new CreateCustomFieldDefinitionChange(FieldId, CustomFieldClass.Entry, CustomFieldType.SingleText, "text", "text", null, -1, true));
+            await devices.Ann.Commit(DateTimeOffset.UtcNow, new CreateCustomFieldDefinitionChange(FieldId, CustomFieldClass.Entry, CustomFieldType.SingleText, "text", "text", null, -1, null, null, true));
         await devices.SyncAll();
         List<string> problems = [];
         for (var i = 0; i < Histories; i++)

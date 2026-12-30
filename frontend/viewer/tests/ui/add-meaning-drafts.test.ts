@@ -7,7 +7,7 @@ import {DemoProjectPage} from './demo-project.page';
 
 const WORD = '0b6e4c5a-0000-4000-8000-000000000021';
 
-const dialog = (page: Page) => page.getByRole('dialog', {name: 'New Word'});
+const dialog = (page: Page) => page.getByRole('dialog', {name: 'New word'});
 const field = (within: Locator | Page, id: string) => within.locator(`[data-field-id="${id}"] :is(input, [contenteditable="true"])`).first();
 const addButton = (page: Page) => dialog(page).getByRole('button', {name: /^Add as new meaning of/});
 const undoButton = (page: Page) => page.getByRole('button', {name: 'Undo', exact: true});
@@ -161,14 +161,14 @@ test('stays with its draft when the first try had added the meaning to another w
 test('adds no meaning when the word itself was added after all', async ({page}) => {
   await loseNextAnswer(page, 'createEntry');
   await typeWord(page, 'student');
-  await dialog(page).getByRole('button', {name: 'Add Word'}).click();
+  await dialog(page).getByRole('button', {name: 'Add word'}).click();
   await expect.poll(() => page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.countEntries('kalumba'))).toBe(2);
   await connection(page, 'lost');
   await expect(dialog(page).getByRole('alert')).toBeVisible();
   await connection(page, 'restored');
   await dialog(page).getByRole('button', {name: /^Add as new meaning of/}).first().click();
   await expect(dialog(page).getByRole('alert')).toContainText('already added the first time');
-  await dialog(page).getByRole('button', {name: 'Add Word'}).click();
+  await dialog(page).getByRole('button', {name: 'Add word'}).click();
   await expect(dialog(page)).toBeHidden();
   expect(await glosses(page)).toEqual(['child']);
   expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.countEntries('kalumba'))).toBe(2);

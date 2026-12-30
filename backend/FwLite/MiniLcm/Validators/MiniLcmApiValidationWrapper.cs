@@ -542,6 +542,11 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.RemovePublication(entryId, publicationId);
     }
 
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        return _api.AddAllomorph(entryId, id, form, morphType);
+    }
+
     #endregion
 
     #region Variant
@@ -611,12 +616,14 @@ public partial class MiniLcmApiValidationWrapper(
     public async Task<Sense> UpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
         ThrowIfPatchesCustomFields(update);
+        await validators.ValidateAndThrow(update);
         return await _api.UpdateSense(entryId, senseId, update);
     }
 
     public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
         ThrowIfPatchesCustomFields(update);
+        await validators.ValidateAndThrow(update);
         await _api.SubmitUpdateSense(entryId, senseId, update);
     }
 
@@ -902,6 +909,20 @@ public partial class MiniLcmApiValidationWrapper(
     public Task MarkCommentsUnread(Guid[] commentIds)
     {
         return _api.MarkCommentsUnread(commentIds);
+    }
+
+    #endregion
+
+    #region Review
+
+    public Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        return _api.MarkReviewed(entries);
+    }
+
+    public Task RemoveReviewMark(Guid entryId)
+    {
+        return _api.RemoveReviewMark(entryId);
     }
 
     #endregion

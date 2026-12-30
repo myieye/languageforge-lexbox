@@ -81,7 +81,7 @@ test('merging puts the meanings under the other word, and the undo puts them bac
 
   await row('_c young', 'kalumba').click();
   await page.locator('header button').filter({has: page.locator('.i-mdi-dots-vertical')}).click();
-  await page.getByRole('menuitem', {name: 'Merge with...'}).click();
+  await page.getByRole('menuitem', {name: 'Merge with another word'}).click();
   await page.getByTestId('merge-candidate').filter({hasText: 'beginner'}).click();
   await page.getByRole('button', {name: 'Merge words'}).click();
 
@@ -142,4 +142,19 @@ test('a filter goes by the meaning, says how many it hides, and clearing it keep
   await expect(row('_a house', 'nyumbax')).toHaveCount(1);
   await expect(selected()).toContainText('_b home');
   await expect(page.getByTestId('place-in-list')).toHaveText('2 of 2');
+});
+
+test('marking a word as reviewed goes on to the next word, not to its next gloss', async ({page}) => {
+  await openInGlossOrder(page, [word(MAIN, 'nyumbax', [{en: '_a house'}, {en: '_b home'}]), word(OTHER, 'khomox', [{en: '_c lane'}])]);
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.receiveChange(id, () => undefined), OTHER);
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.receiveMarks([id]), MAIN);
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.receiveChange(id, () => undefined), MAIN);
+  await page.getByRole('button', {name: /to review$/}).click();
+  await page.getByRole('row').filter({hasText: '_a house'}).click();
+  await expect(page.locator('header h2')).toContainText('nyumbax');
+  const mark = page.getByTestId('review-bar').getByRole('button', {name: 'Mark reviewed'});
+  await expect(mark).toHaveAttribute('aria-disabled', 'false');
+  await mark.click();
+  await expect(page.locator('header h2')).toContainText('khomox');
+  await expect(page.getByRole('row').filter({hasText: '_b home'})).toHaveCount(0);
 });

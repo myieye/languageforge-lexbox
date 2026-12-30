@@ -89,7 +89,7 @@
     {title: 'Sense edit', changeName: 'Edit sense', entityType: 'Sense', before: sense, after: senseAfter, affected: [entry],
       info: {entry: nyumbaName, sense: {label: 'home'}}},
     {title: 'Sense edit, numbered', changeName: 'Edit sense', entityType: 'Sense', before: sense, after: senseAfter, affected: [entry],
-      info: {entry: nyumbaName, sense: {label: 'home', number: 2}}},
+      info: {entry: nyumbaName, sense: {label: 'home', number: '2'}}},
     {title: 'Sense create, long headword', changeName: 'Create sense', entityType: 'Sense', after: sense, affected: [longHeadword],
       info: {entry: {id: longHeadword.id, headword: longHeadword.lexemeForm.seh, homographNumber: 0}}},
     {title: 'Sense reorder', changeName: 'Reorder sense', entityType: 'Sense', before: sense, after: movedSense, affected: [entry],
@@ -97,7 +97,7 @@
     {title: 'Example edit', changeName: 'Edit example sentence', entityType: 'ExampleSentence', before: example, after: exampleAfter, affected: [entry],
       info: {entry: nyumbaName, sense: {label: 'house'}, target: {text: 'Nyumba yanga ndi...', homographNumber: 0}}},
     {title: 'Example edit, numbered sense', changeName: 'Edit example sentence', entityType: 'ExampleSentence', before: example, after: exampleAfter, affected: [entry],
-      info: {entry: nyumbaName, sense: {label: 'house', number: 2}}},
+      info: {entry: nyumbaName, sense: {label: 'house', number: '2'}}},
     {title: 'Example edit, unresolved subject', changeName: 'Edit example sentence', entityType: 'ExampleSentence', before: example, after: exampleAfter, affected: [entry]},
     {title: 'Example reorder', changeName: 'Reorder example sentence', entityType: 'ExampleSentence', before: example, after: {...example, order: 2} as IExampleSentence,
       affected: [entry], $type: 'SetOrderChange:ExampleSentence', info: {entry: nyumbaName, sense: {label: 'house'}}},
@@ -174,7 +174,7 @@
 <Story name="Entry actions open"
   play={async ({canvasElement}) => {
     await userEvent.click(await within(canvasElement).findByRole('button', {name: /^More options for /}));
-    const item = await within(document.body).findByRole('menuitem', {name: /^Go to (Entry|Word): /});
+    const item = await within(document.body).findByRole('menuitem', {name: /^Go to (entry|word): /});
     await waitFor(() => expect(item).toBeVisible());
   }}>
   {#snippet template()}
@@ -222,6 +222,26 @@
       <div class="max-w-3xl border rounded p-4">
         <ActivityItemChangePreview context={context(examples[indexOf('Component added, sense-specific')])} change={change(examples[indexOf('Component added, sense-specific')])} />
       </div>
+    </Router>
+  {/snippet}
+</Story>
+
+<Story name="Marked as reviewed"
+  play={async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Marked as reviewed')).toBeVisible();
+    await expect(canvas.getByText('Removed the reviewed mark')).toBeVisible();
+    await expect(canvasElement).not.toHaveTextContent('entryId');
+  }}>
+  {#snippet template()}
+    {@const {affectedEntries} = context(examples[indexOf('Component added, sense-specific')])}
+    <Router>
+      {#each [[], undefined] as seen (seen)}
+        {@const mark = {id: 'mark', entryId: affectedEntries[0].id, seen, commitId: 'commit', reviewedAt: '2026-05-04T12:00:00Z'} as IObjectWithId}
+        <div class="max-w-3xl border rounded p-4">
+          <ActivityItemChangePreview context={{...context(examples[0]), entityType: 'ReviewMark', changeName: 'Reviewed mark', affectedEntries: affectedEntries.slice(0, 1), snapshot: mark, previousSnapshot: undefined}} />
+        </div>
+      {/each}
     </Router>
   {/snippet}
 </Story>

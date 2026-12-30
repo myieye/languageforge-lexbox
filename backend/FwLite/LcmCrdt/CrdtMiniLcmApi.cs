@@ -1,3 +1,4 @@
+using LcmCrdt.Changes;
 using LcmCrdt.MiniLcmImp;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Media;
@@ -28,6 +29,7 @@ public partial class CrdtMiniLcmApi(
     CrdtPluginApi pluginApi,
     CrdtCustomFieldApi customFieldApi,
     CrdtReversalEntryApi reversalEntryApi,
+    CrdtReviewApi reviewApi,
     DataModel dataModel) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
@@ -564,6 +566,11 @@ public partial class CrdtMiniLcmApi(
         await senseApi.SubmitMoveSense(entryId, senseId, position, kind);
     }
 
+    /// <inheritdoc cref="CrdtSenseApi.CopySenseParents"/>
+    public async Task<IReadOnlyList<SetSenseParentChange>> CopySenseParents(IReadOnlyDictionary<Guid, Guid> parents)
+    {
+        return await senseApi.CopySenseParents(parents);
+    }
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
     {
@@ -784,6 +791,21 @@ public partial class CrdtMiniLcmApi(
         return reversalEntryApi.GetReversalEntriesForSense(senseId);
     }
 
+    public Task<ReversalIndex[]> GetReversalIndexes()
+    {
+        return reversalEntryApi.GetReversalIndexes();
+    }
+
+    public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string? query = null, bool matchDiacritics = false)
+    {
+        return reversalEntryApi.FindReversalEntries(writingSystem, query, matchDiacritics);
+    }
+
+    public Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids)
+    {
+        return reversalEntryApi.GetReversalIndexRows(writingSystem, ids);
+    }
+
     public async Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
     {
         await reversalEntryApi.CreateReversalEntries(reversalEntries);
@@ -916,6 +938,33 @@ public partial class CrdtMiniLcmApi(
     public async Task MarkCommentsUnread(Guid[] commentIds)
     {
         await commentApi.MarkCommentsUnread(commentIds);
+    }
+    #endregion
+
+    #region ReviewApi
+    public async Task<EntryWithReview?> GetEntryWithReview(Guid id)
+    {
+        return await reviewApi.GetEntryWithReview(id);
+    }
+
+    public async Task<EntryReview[]> GetEntryReviews(IReadOnlyCollection<Guid> entryIds)
+    {
+        return await reviewApi.GetEntryReviews(entryIds);
+    }
+
+    public async Task<bool> HasReviewMarks()
+    {
+        return await reviewApi.HasReviewMarks();
+    }
+
+    public async Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        return await reviewApi.MarkReviewed(entries);
+    }
+
+    public async Task RemoveReviewMark(Guid entryId)
+    {
+        await reviewApi.RemoveReviewMark(entryId);
     }
     #endregion
 
