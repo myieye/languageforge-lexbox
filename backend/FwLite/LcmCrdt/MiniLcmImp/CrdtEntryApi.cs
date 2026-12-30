@@ -284,9 +284,12 @@ public class CrdtEntryApi(
 
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api)
     {
-        await EntrySync.SyncFull(before, after, api);
-        var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
-        return updatedEntry;
+        return await harmonyChangeWriter.SaveTogether(async () =>
+        {
+            await EntrySync.SyncFull(before, after, api);
+            // throws when the entry is deleted by now, and then nothing may be saved
+            return await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
+        });
     }
 
     public async Task DeleteEntry(Guid id)

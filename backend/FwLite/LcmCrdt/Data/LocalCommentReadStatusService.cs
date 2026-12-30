@@ -1,10 +1,17 @@
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
+using SIL.Harmony;
 
 namespace LcmCrdt.Data;
 
-public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> dbContextFactory)
+public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> dbContextFactory, DataModel dataModel)
 {
+    /// <summary>
+    /// Waits for its turn like every other write. SQLite's own waiting blocks the thread, which can be the UI thread, and many saves in
+    /// a row leave it hardly a chance, so that it gives up after 30 seconds.
+    /// </summary>
+    private Task<IDisposable> WaitForOtherWrites() => dataModel.LockForTransaction();
+
     public async Task<UserComment[]> GetUnreadComments(Guid? threadId = null)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
@@ -36,6 +43,7 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
 
     public async Task MarkCommentRead(Guid commentId)
     {
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         await dbContext.UnreadComments
             .Where(c => c.CommentId == commentId)
@@ -57,6 +65,7 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
 
     public async Task MarkThreadRead(Guid threadId)
     {
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         await dbContext.UnreadComments
             .Where(c => c.CommentThreadId == threadId)
@@ -65,6 +74,7 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
 
     public async Task MarkAllRead()
     {
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         await dbContext.UnreadComments.ExecuteDeleteAsync();
     }
@@ -74,6 +84,7 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
         var ids = commentIds.Distinct().ToArray();
         if (ids.Length == 0) return;
 
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         await dbContext.UnreadComments
             .Where(c => ids.Contains(c.CommentId))
@@ -87,6 +98,7 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
             .ToArray();
         if (commentsToMark.Length == 0) return;
 
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         var commentIds = commentsToMark.Select(c => c.CommentId).ToArray();
         var alreadyUnread = await dbContext.UnreadComments
