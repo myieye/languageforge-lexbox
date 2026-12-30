@@ -57,7 +57,7 @@ const TYPED_SECTIONS: Record<string, ChangeTypeSection> = {
 
   CreateSenseChange: 'sense',
   MoveSenseToEntryChange: 'sense',
-  SetSenseParentChange: 'sense',
+  'SetParentChange:Sense': 'sense',
   SetPartOfSpeechChange: 'sense',
   AddSemanticDomainChange: 'sense',
   RemoveSemanticDomainChange: 'sense',

@@ -6,4 +6,4 @@
 5 Custom fields: CreateCustomFieldDefinitionChange, EditCustomFieldDefinitionChange, SetCustomFieldText:Entry, SetCustomFieldText:ExampleSentence, SetCustomFieldText:Sense, delete:CustomFieldDefinition
 6 Reversal entries: AddReversalSenseChange, CreateReversalEntryChange, RemoveReversalSenseChange, SetOrderChange:ReversalEntry, SetParentChange:ReversalEntry, delete:ReversalEntry, jsonPatch:ReversalEntry
 7 Reviewed mark: SetReviewMarkChange
-8 Subsenses: SetSenseParentChange
+8 Subsenses: SetParentChange:Sense

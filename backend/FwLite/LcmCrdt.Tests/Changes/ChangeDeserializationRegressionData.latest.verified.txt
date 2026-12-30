@@ -2816,8 +2816,8 @@
     "EntityId": "15207ed1-0bf9-9913-0634-4088079ec95d"
   },
   {
-    "$type": "SetSenseParentChange",
-    "ParentSenseId": "5b729f55-9434-a7d8-303f-de043328de62",
+    "$type": "SetParentChange:Sense",
+    "ParentId": "5b729f55-9434-a7d8-303f-de043328de62",
     "EntityId": "0e53a09e-218a-3b62-7295-e35b6e09b6aa"
   }
 ]

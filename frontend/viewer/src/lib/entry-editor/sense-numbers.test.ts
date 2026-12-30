@@ -16,6 +16,10 @@ describe('senseNumbers', () => {
     ['b<a c<b a d<a', '1 1.1 2 2.1'],
     // another sense stands between the parent and its subsense
     ['a b<a x c<a', '1 1.1 2 3'],
+    // the parent was deleted, and FieldWorks will give its subsenses to the one above
+    ['a b<x c<a d', '1 1.1 1.2 2'],
+    ['a b<x c<b d<x e<a f', '1 1.1 1.1.1 1.2 1.3 2'],
+    ['a b<a c<x d<b e<y f<a', '1 1.1 1.1.1 1.1.2 1.2 1.3'],
     // loops
     ['a<a b<c c<b', '1 2 2.1'],
   ])('numbers "%s" as "%s"', (senses, expected) => {
@@ -40,6 +44,9 @@ describe('moveSenseTo', () => {
     [nested, 'b', 'bd', 1, 'a d b c e f g'],
     [nested, 'c', 'c', 0, 'a b c d e f g'],
     ['p a<p b<a c<a', 'c', 'bc', 0, 'p a c b'],
+    // b's parent was deleted
+    ['a b<x c<a d', 'c', 'bc', 0, 'a c b d'],
+    ['a b<x c<a d', 'd', 'ad', 0, 'd a b c'],
     // x stands between a parent and its subsense, so that one is shown at the top level
     ['a b<a x c<a', 'c', 'axc', 0, 'c a b x'],
   ])('in "%s": %s is moved among %s to %i', (senses, id, siblings, to, expected) => {

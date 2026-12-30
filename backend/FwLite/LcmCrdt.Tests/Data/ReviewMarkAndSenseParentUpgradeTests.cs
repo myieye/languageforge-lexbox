@@ -15,8 +15,8 @@ public class ReviewMarkAndSenseParentUpgradeTests : IAsyncLifetime
     /// After its update it has what a device has that always knew them.
     /// </summary>
     [Theory]
-    [InlineData(LcmCrdtKernel.ReviewedMarkModelVersion - 1, "SetReviewMarkChange", "SetSenseParentChange")]
-    [InlineData(LcmCrdtKernel.SubsensesModelVersion - 1, "SetSenseParentChange")]
+    [InlineData(LcmCrdtKernel.ReviewedMarkModelVersion - 1, "SetReviewMarkChange", "SetParentChange:Sense")]
+    [InlineData(LcmCrdtKernel.SubsensesModelVersion - 1, "SetParentChange:Sense")]
     public async Task ChangesStoredByAnAppOneVersionOlder_AreAppliedAfterTheUpgrade(int version, params string[] unknown)
     {
         var (parent, subsense) = (Guid.NewGuid(), Guid.NewGuid());
