@@ -43,6 +43,7 @@ public class RandomHistoryTests(ITestOutputHelper output)
             {
                 var d = random.Next(devices.Length);
                 await Step(random, devices[d], d, words, looks);
+                await ListAgrees(devices[d], words);
                 if (random.Next(4) != 0) continue;
                 var other = (d + random.Next(1, devices.Length)) % devices.Length;
                 _log.Add($"sync {d} {other}");
@@ -131,6 +132,14 @@ public class RandomHistoryTests(ITestOutputHelper output)
                 await api.DeleteEntry(id);
                 break;
         }
+    }
+
+    /// <summary>The list is brought up to date from what it was a step ago, the words by themselves are looked at from scratch</summary>
+    private static async Task ListAgrees(MiniLcmApiFixture device, List<Guid> words)
+    {
+        var there = await device.Api.GetEntries().Select(e => e.Id).ToArrayAsync();
+        var reviews = await device.Api.GetEntryReviews([.. words.Intersect(there)]);
+        (await device.ToReview()).Should().BeEquivalentTo(reviews.Where(r => r.State != ReviewState.Reviewed).Select(r => r.EntryId));
     }
 
     private async Task<ReviewState[]> Check(MiniLcmApiFixture device, List<Guid> words)
