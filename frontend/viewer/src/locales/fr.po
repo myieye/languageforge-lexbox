@@ -193,6 +193,18 @@ msgstr "{0} résolu"
 msgid "{0} Server"
 msgstr "{0} Serveur"
 
+#: src/lib/views/custom/CustomViewEntityFields.svelte
+msgid "{0}: can be edited"
+msgstr ""
+
+#: src/lib/views/custom/CustomViewEntityFields.svelte
+msgid "{0}: read-only"
+msgstr ""
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "{0}: read-only in this view"
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -841,6 +853,7 @@ msgstr ""
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskView.svelte
+#: src/project/tasks/TaskView.svelte
 #: src/project/tasks/TasksView.svelte
 msgid "Back to tasks"
 msgstr "Retour aux tâches"
@@ -894,6 +907,11 @@ msgstr "Appareil photo"
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Can access the internet (and could send dictionary data there)"
+msgstr ""
+
+#: src/lib/views/custom/CustomViewEntityFields.svelte
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Can be edited"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
@@ -2106,6 +2124,10 @@ msgstr "Champ"
 #: src/lib/views/custom/CustomViewForm.svelte
 msgid "Fields"
 msgstr "Champs"
+
+#: src/project/tasks/TaskList.svelte
+msgid "Fields that are read-only in the view \"{0}\" have no tasks here."
+msgstr ""
 
 #: src/project/SyncDialog.svelte
 msgid "FieldWorks Classic (in Lexbox)"
@@ -3858,13 +3880,19 @@ msgstr "Publier le mot dans"
 msgid "Read this project's dictionary"
 msgstr ""
 
+#: src/lib/components/editor/field/field-title.svelte
 #: src/lib/plugins/PluginsView.svelte
+#: src/lib/views/custom/CustomViewEntityFields.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/browse/ReadonlyChip.svelte
 #: src/project/browse/ReadonlyChip.svelte
 msgid "Read-only"
 msgstr "Lecture seule"
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "Read-only in this view"
+msgstr ""
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Read-only: cannot change your dictionary"
@@ -4281,6 +4309,10 @@ msgstr ""
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "See your account, other projects or the rest of the app"
+msgstr ""
+
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Select \"{0}\" behind a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
 msgstr ""
 
 #. Dialog title with field name
@@ -4911,6 +4943,14 @@ msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
+msgstr ""
+
+#: src/project/tasks/TaskView.svelte
+msgid "The view \"{0}\" doesn't let you change this field. To do this task, choose another view."
+msgstr ""
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "The view \"{0}\" shows this field, but doesn't let you change it. To change it, choose another view."
 msgstr ""
 
 #. Relevant view: Lite

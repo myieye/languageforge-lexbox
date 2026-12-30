@@ -12,6 +12,7 @@
   import {tick} from 'svelte';
   import {computeCommandScore} from 'bits-ui';
   import CommandSeparator from '../ui/command/command-separator.svelte';
+  import {useFieldReadonly} from '../editor/field/field-root.svelte';
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
@@ -47,7 +48,6 @@
 
   const {
     options,
-    readonly = false,
     clearable = false,
     idSelector,
     labelSelector,
@@ -59,6 +59,8 @@
     onchange,
     class: className,
   } = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const readonly = $derived(fieldReadonly.current);
 
   function getId(value: Value): Primitive {
     if (typeof idSelector === 'function') return idSelector(value);

@@ -42,6 +42,9 @@
     };
   }
 
+  // The words on the button in CustomViewEntityFields
+  const canBeEdited = $derived($t`Can be edited`);
+
   let saving = $state(false);
   let error = $state<string | undefined>(undefined);
 
@@ -98,6 +101,9 @@
 
     <div class="flex flex-col gap-2">
       <div class="text-sm font-medium">{$t`Fields`}</div>
+      <p class="text-sm text-muted-foreground">
+        {$t`Select "${canBeEdited}" behind a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there.`}
+      </p>
       <div class="grid gap-3 md:grid-cols-3">
         <CustomViewEntityFields
           entityType="entry"
