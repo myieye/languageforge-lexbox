@@ -62,7 +62,7 @@
       <Dialog.DialogTitle>{list.open ? $t`Another word list` : $t`Word list`}</Dialog.DialogTitle>
       <Dialog.DialogDescription>{$t`FieldWorks Lite shows the meanings one by one, and you add your words for them.`}</Dialog.DialogDescription>
     </Dialog.DialogHeader>
-    <div class="flex flex-col gap-4">
+    <div class="flex min-w-0 flex-col gap-4">
       <div class="flex flex-col gap-1">
         <Label for="word-list-text">{$t`One meaning per line`}</Label>
         <Textarea id="word-list-text" bind:value={text} dir="auto" class="field-sizing-fixed h-40" oninput={() => (unreadable = false)} />

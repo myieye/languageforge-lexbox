@@ -110,7 +110,7 @@ export class WordList {
     }
   }
 
-  /** Call when the page closes. Changes aren't followed until it opens again. */
+  /** Call when the page closes. Changes are then only noted, and read when it opens again. */
   leave(): void {
     this.#visited = false;
   }
@@ -178,7 +178,6 @@ export class WordList {
   }
 
   entriesChanged(ids: string[]): void {
-    if (!this.open || !this.#visited) this.#complete = false;
     if (!this.#complete && !this.#reading) return;
     ids.forEach(id => this.#changedIds.add(id));
     void this.#read();
@@ -186,7 +185,7 @@ export class WordList {
 
   /** One at a time. What changes meanwhile is read right after. */
   #read(): Promise<void> {
-    if (!this.open || !this.language) return Promise.resolve();
+    if (!this.open || !this.#visited || !this.language) return Promise.resolve();
     return this.#reading ??= (async () => {
       try {
         while (!this.#complete || this.#changedIds.size) {

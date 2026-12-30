@@ -188,6 +188,7 @@ it('asks again when the word is removed or deleted', async () => {
   const word = type(words, 'a');
   await settled(words);
   list.entriesChanged([word.id]);
+  await list.visit(); // it has read the change
   expect(list.answered).toBe(true);
   words.remove(word);
   expect(list.answered).toBe(false);
@@ -216,6 +217,7 @@ it('reads the dictionary again after it was closed meanwhile', async () => {
   list.leave();
   has('moon');
   list.entriesChanged(['old-moon']);
+  expect(reads.filter(name => name === 'getEntriesByIds')).toHaveLength(0);
   await list.visit();
   expect(list.unanswered).toBe(2);
 });
@@ -264,6 +266,19 @@ it('works without knowing what the dictionary has', async () => {
   list.leave();
   await list.visit();
   expect(list.existing).toHaveLength(1);
+});
+
+it('forgets no change that could not be read', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const {list} = await start(['water', 'moon']);
+  has('moon');
+  failing = 'getEntriesByIds';
+  list.entriesChanged(['old-moon']);
+  await list.visit();
+  expect(list.unanswered).toBe(2);
+  failing = undefined;
+  await list.visit();
+  expect(list.unanswered).toBe(1);
 });
 
 it('is quick with 10,000 prompts and 20,000 words', async () => {

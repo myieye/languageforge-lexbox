@@ -56,6 +56,14 @@ test.describe('on a small phone', () => {
     await expect(ui.card.getByRole('button', {name: /Play|Pause/})).toBeInViewport({ratio: 1});
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
+
+  test('a long line does not push the dialog off the screen', async ({page}) => {
+    await openPage(page);
+    await page.getByRole('button', {name: 'Word list'}).click();
+    await page.getByLabel('One meaning per line').fill(`to carry something heavy on the head over a long distance\tporter\nmoon\tlune`);
+    await expect(page.getByLabel('Column')).toBeInViewport({ratio: 1});
+    await expect(page.getByRole('button', {name: 'Start with 2 meanings'})).toBeInViewport({ratio: 1});
+  });
 });
 
 test.describe('on a computer', () => {

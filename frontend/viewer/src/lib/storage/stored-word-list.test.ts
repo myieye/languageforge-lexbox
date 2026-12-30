@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 
 it('keeps thousands of prompts, in settings that Windows can hold', async () => {
-  const prompts = Array.from({length: 5000}, (_, i) => `👩🏿‍🌾 meaning ${i}`);
+  const prompts = Array.from({length: 5000}, (_, i) => `${i % 2 ? 'a' : ''}${'👩'.repeat(20)} ${i}`);
   const stored = open();
   await stored.replace({language: 'en', prompts});
   await stored.setPlace({index: 4321, open: true});

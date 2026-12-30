@@ -11,7 +11,7 @@
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
   import {PersistedState} from 'runed';
-  import {onMount} from 'svelte';
+  import {onMount, untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {unlessConnectionLost} from '$lib/services/backend-connection';
   import type {AddedWord, AddedWords, ListPrompt} from './added-words.svelte';
@@ -37,7 +37,7 @@
 
   // Not a session draft: half-typed text also survives closing the app
   const draft = new PersistedState<{word: string; gloss: string; added?: StoredWord}>(
-    `${prompt ? 'word-list-draft' : 'add-words-draft'}:${project.projectType}:${project.projectCode}`, {word: '', gloss: ''}, {syncTabs: false});
+    `${untrack(() => prompt) ? 'word-list-draft' : 'add-words-draft'}:${project.projectType}:${project.projectCode}`, {word: '', gloss: ''}, {syncTabs: false});
   let wordInput = $state<HTMLElement | null>(null);
   let glossInput = $state<HTMLElement | null>(null);
   let known = $state.raw<{word: string; gloss: string; meanings: string; prompt?: ListPrompt}>();
