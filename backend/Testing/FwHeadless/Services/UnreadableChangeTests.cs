@@ -381,6 +381,22 @@ public class UnreadableChangeTests : IAsyncLifetime
         (await InFieldWorks(added)).Should().NotBeNull();
     }
 
+    /// <summary>FieldWorks has nothing like it. Views and people that only a later version knows must not stop the sync either</summary>
+    [Theory]
+    [InlineData(0, "\"viewId\":\"FieldWorks\"")]
+    [InlineData(0, "\"viewId\":null")]
+    [InlineData(1, "\"viewId\":\"LaterView\",\"role\":\"Editor\"")]
+    public async Task ADefaultViewDoesntStopTheSync(int newerBy, string members)
+    {
+        var everyone = ViewAssignment.EveryoneId;
+        _lexbox.Receive(CurrentVersion + newerBy, (everyone, $$"""{"$type":"SetViewAssignmentChange",{{members}},"entityId":"{{everyone}}"}"""));
+
+        var result = await Sync();
+
+        result.Status.Should().Be(SyncJobStatusEnum.Success, result.Error);
+        result.SyncResult.Should().Be(new SyncResult(0, 0));
+    }
+
     /// <summary>keeps commits like Lexbox does, and leaves it to the client to ignore those that it has</summary>
     private sealed class LexboxStub : HttpMessageHandler, IHttpClientFactory
     {
