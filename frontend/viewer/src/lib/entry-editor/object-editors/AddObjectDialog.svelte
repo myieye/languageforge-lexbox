@@ -1,6 +1,6 @@
 <script lang="ts">
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
-  import type {Snippet} from 'svelte';
+  import {onDestroy, type Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {Button} from '$lib/components/ui/button';
   import * as Dialog from '$lib/components/ui/dialog';
@@ -37,6 +37,7 @@
     onkeep();
   }
   useIdleService().onLeaving(keep);
+  onDestroy(keep); // e.g. the word is only shown beside the list, and the device is turned
 
   function close() {
     keep();
