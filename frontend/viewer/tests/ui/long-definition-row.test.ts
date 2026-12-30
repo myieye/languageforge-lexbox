@@ -16,7 +16,7 @@ test('a long definition leaves room for other words in the list', async ({page})
           ...first.senses[0], id: crypto.randomUUID(), gloss: {}, exampleSentences: [], semanticDomains: [],
           definition: {en: {spans: [{text: long, ws: 'en'}]}},
         }],
-      } as never, {autoAddMainPublication: false} as never);
+      }, {autoAddMainPublication: false} as never);
     }
   }, definition);
   await projectPage.entriesList.filterByText('qlongword');
@@ -50,7 +50,7 @@ test('a match in the part of a long definition that is cut off gets its own line
         ...first.senses[0], id: crypto.randomUUID(), gloss: {}, exampleSentences: [], semanticDomains: [],
         definition: {en: {spans: [{text: `qstart ${text} qzebra`, ws: 'en'}]}},
       }],
-    } as never, {autoAddMainPublication: false} as never);
+    }, {autoAddMainPublication: false} as never);
   }, definition);
   const row = projectPage.entriesList.entryRows.filter({hasText: 'qlongword'}).first();
   await projectPage.entriesList.filterByText('qzebra');
