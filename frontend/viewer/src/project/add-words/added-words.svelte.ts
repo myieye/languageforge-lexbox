@@ -189,6 +189,7 @@ export class AddedWords {
         this.words = [word, ...this.words];
         this.#save(word);
       }
+      await this.stored; // or the next window that waits would find them under the old session
     };
     if (!navigator.locks) return adopt();
     const isFree = await navigator.locks.request(lockName(session), {ifAvailable: true}, async (lock) => {
