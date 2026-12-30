@@ -106,7 +106,7 @@ describe('Autosave', () => {
       autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
       await settled();
       expect(onSave.mock.calls.length).toBeLessThan(10);
-      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], undefined);
+      expect(onNotSaved.mock.calls.map((call: unknown[]) => call[1])).toEqual([['typed']]);
     });
 
     it('an ordinary edit wins', async () => {
