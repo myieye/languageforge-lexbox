@@ -304,6 +304,31 @@ public class SenseParentSyncTests : IAsyncLifetime
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 
+    /// <summary>These have only a text, which is all that tells a merge from a delete</summary>
+    [Theory]
+    [InlineData("a", "b", "p(b; a),x")]
+    [InlineData("a", "p", "p; a(b),x")]
+    [InlineData("x", "a", "p(a; x,b)")]
+    [InlineData("p", "x", "x; p(a,b)")]
+    public async Task WhatFwLiteAddedToASenseThatFieldWorksMergedInTheTree_IsKept(string merged, string into, string expected)
+    {
+        var entryId = await CreateEntry("p(a,b),x");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var example = await CrdtApi.CreateExampleSentence(entryId, _ids[merged], new() { Id = Guid.NewGuid(), Sentence = { { "en", new RichString("late", "en") } } });
+        EditInFieldWorks(() => FwSense(into).MergeObject(FwSense(merged), true));
+        await Sync(snapshot);
+
+        foreach (var api in new IMiniLcmApi[] { CrdtApi, FwDataApi })
+        {
+            var senses = (await api.GetEntry(entryId))!.Senses;
+            Describe(senses).Should().Be(expected);
+            senses.Single(s => s.Id == _ids[into]).ExampleSentences.Select(e => e.Id).Should().Equal(example.Id);
+        }
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
     [Fact]
     public async Task DryRun_ReportsParentsWithoutStoringThem()
     {
