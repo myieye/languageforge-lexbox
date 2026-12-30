@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Utils;
 using MiniLcm.Validators;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -101,7 +102,6 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
     }
 
     private IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId, IChangeContext context) =>
-        context.GetObjectsReferencing(entryId)
-            .OfType<ComplexFormComponent>()
+        context.GetObjectsReferencing<ComplexFormComponent>(entryId)
             .Where(c => c.DeletedAt is null && c.Id != EntityId && c.ComplexFormEntryId == entryId);
 }

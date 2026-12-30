@@ -3,6 +3,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Tests.Utils;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -20,9 +21,11 @@ public class MergeDevices : IAsyncLifetime
     public Device Server { get; private set; } = null!;
     public Device[] All => [Ann, Ben, Server];
 
+    protected virtual void ConfigureServices(IServiceCollection services) { }
+
     public async Task InitializeAsync()
     {
-        var server = MiniLcmApiFixture.Create();
+        var server = MiniLcmApiFixture.Create(configureServices: ConfigureServices);
         await server.InitializeAsync();
         var projectId = server.GetService<CurrentProjectService>().ProjectData.Id;
         Server = new Device(server);
@@ -31,9 +34,9 @@ public class MergeDevices : IAsyncLifetime
         await SyncAll();
     }
 
-    private static async Task<MiniLcmApiFixture> Create(Guid projectId)
+    private async Task<MiniLcmApiFixture> Create(Guid projectId)
     {
-        var fixture = MiniLcmApiFixture.Create(seedWs: false, projectId: projectId);
+        var fixture = MiniLcmApiFixture.Create(seedWs: false, projectId: projectId, configureServices: ConfigureServices);
         await fixture.InitializeAsync();
         return fixture;
     }
