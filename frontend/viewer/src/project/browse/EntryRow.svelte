@@ -9,6 +9,7 @@
   import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;
@@ -30,7 +31,7 @@
   const writingSystemService = useWritingSystemService();
   const partOfSpeechService = usePartsOfSpeech();
   const viewService = useViewService();
-  const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossVal(entry?.senses?.[0], viewService.currentView));
+  const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossIn(entry?.senses?.[0], viewService.currentView));
   const partOfSpeech = $derived(entry?.senses?.[0]?.partOfSpeech);
 
   // Generate random widths for skeleton UI elements
@@ -77,8 +78,8 @@
     </h2>
     {#if entry.senses.length}
       <div class="flex justify-between items-end">
-        <div class="min-w-0 text-start text-sm text-muted-foreground" dir="auto">
-          {sensePreview}
+        <div class="min-w-0 text-start text-sm text-muted-foreground" dir={directionFor(sensePreview?.ws)}>
+          {sensePreview?.value}
         </div>
         {#if partOfSpeech}
           <Badge data-no-search-highlight>

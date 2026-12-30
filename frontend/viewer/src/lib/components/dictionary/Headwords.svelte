@@ -5,6 +5,7 @@
   import {useWritingSystemService} from '$project/data';
   import {useViewService} from '$lib/views/view-service.svelte';
   import HomographNumber from './HomographNumber.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   let {
     entry,
@@ -26,6 +27,7 @@
     return writingSystems
       .map((ws) => ({
         wsId: ws.wsId,
+        dir: directionFor(ws),
         value: wsService.headword(entry, ws.wsId),
         color: wsService.wsColor(ws.wsId, 'vernacular'),
       }))
@@ -47,7 +49,7 @@
   {#each headwords as headword, i (headword.wsId)}
     <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it preserves whitespace -->
     {#if i > 0}{' / '}{/if}
-    <span class={headword.color} dir="auto"
+    <span class={headword.color} dir={headword.dir}
       >{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></span
     >
   {:else}
