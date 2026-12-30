@@ -258,7 +258,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
-        crdtChanges += await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
+        var lateMoves = await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
+        crdtChanges += lateMoves.Changes + lateMoves.ToDeleteAgain.Length;
         var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger, customFields.SingleTextFields);
         crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);
         var (syncedEntries, editedFwDataEntries, repeatedMerges) = config.Value.RepeatFieldWorksMergesInCrdt
@@ -272,6 +273,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
         crdtChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
             HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi);
+        foreach (var example in lateMoves.ToDeleteAgain) await crdtApi.DeleteExampleSentence(Guid.Empty, example.SenseId, example.Id);
         var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
             fwdata.HomographWritingSystem, crdtApi);
         crdtChanges += numberChanges;
