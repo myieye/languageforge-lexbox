@@ -35,6 +35,18 @@ function headings(page: Page) {
   return page.getByRole('heading', {level: 2, name: /^Meaning \d/});
 }
 
+function reorderButton(page: Page, index: number) {
+  return headings(page).nth(index).locator('..').getByRole('button').first();
+}
+
+/** What was saved */
+async function glosses(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const entries = await window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('subsenses');
+    return entries[0].senses.map(s => s.gloss.en);
+  });
+}
+
 async function lefts(page: Page): Promise<number[]> {
   const boxes = await Promise.all((await headings(page).all()).map(h => h.boundingBox()));
   return boxes.map(b => Math.round(b!.x));
@@ -59,16 +71,34 @@ test.describe('Subsenses', () => {
     expect(new Set(await lefts(page)).size).toBe(1);
   });
 
-  test('have the same numbers in the list for reordering', async ({page}) => {
+  test('move with their meaning', async ({page}) => {
     await open(page);
 
-    await headings(page).nth(2).locator('..').getByRole('button').first().click();
+    await reorderButton(page, 0).click();
     const items = page.getByRole('menuitem');
-    await expect(items).toHaveText(['1: move', '1.1: run', '1.1.1: flee', '1.2: walk', '2: stay'], {useInnerText: true});
+    await expect(items).toHaveText(['1: move', '2: stay'], {useInnerText: true});
+    await items.nth(1).hover();
+    await expect(items).toHaveText(['1: stay', '2: move'], {useInnerText: true});
+    await items.nth(1).click();
 
-    // shown where it would go, with the numbers it would get
-    await items.nth(3).hover();
-    await expect(items).toHaveText(['1: move', '1.1: run', '1.2: walk', '2: flee', '3: stay'], {useInnerText: true});
+    await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 2', 'Meaning 2.1', 'Meaning 2.1.1', 'Meaning 2.2'], {useInnerText: true});
+    await expect.poll(() => glosses(page)).toEqual(['stay', 'move', 'run', 'flee', 'walk']);
+  });
+
+  test('move only under their own meaning', async ({page}) => {
+    await open(page);
+
+    await reorderButton(page, 3).click();
+    const items = page.getByRole('menuitem');
+    await expect(items).toHaveText(['1.1: run', '1.2: walk'], {useInnerText: true});
+    await items.first().hover();
+    await expect(items).toHaveText(['1.1: walk', '1.2: run'], {useInnerText: true});
+    await items.first().click();
+
+    await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 1.1', 'Meaning 1.2', 'Meaning 1.2.1', 'Meaning 2'], {useInnerText: true});
+    await expect.poll(() => glosses(page)).toEqual(['move', 'walk', 'run', 'flee', 'stay']);
+    // the only subsense of "run" has no other place
+    await expect(headings(page).nth(3).locator('..').getByRole('button')).toHaveCount(2);
   });
 
   test('stay when their meaning is deleted', async ({page}) => {

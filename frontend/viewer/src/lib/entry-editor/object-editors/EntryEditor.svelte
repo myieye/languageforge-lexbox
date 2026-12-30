@@ -36,7 +36,7 @@
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
-  import {senseDepth, senseNumbers} from '../sense-numbers';
+  import {moveSenseTo, senseDepth, senseNumbers, senseSiblings} from '../sense-numbers';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -142,9 +142,8 @@
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
-  function moveSense(sense: ISense, i: number) {
-    entry.senses.splice(entry.senses.indexOf(sense), 1);
-    entry.senses.splice(i, 0, sense);
+  function moveSense(sense: ISense, siblingIndex: number) {
+    entry.senses = moveSenseTo(entry.senses, sense, siblingIndex);
     onSenseChange(sense);
     highlighted = { entity: sense };
   }
@@ -236,15 +235,16 @@
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
+        {@const siblings = senseSiblings(entry.senses, sense)}
         <Editor.SubGrid class={cn(senseIndent(numbers[i]), sense.id === highlighted?.entity.id && 'highlight')}>
           <div id="sense{i + 1}"></div> <!-- shouldn't be in the sticky header -->
 
           <ObjectHeader type="sense" index={numbers[i]} class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
-            <EntityListItemActions {i}
-                items={entry.senses}
+            <EntityListItemActions i={siblings.indexOf(sense)}
+                items={siblings}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
-                getNumbers={senseNumbers}
+                getNumbers={() => siblings.map(s => numbers[entry.senses.indexOf(s)])}
                 {readonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
                 ondelete={() => deleteSense(sense)} id={sense.id} />

@@ -1541,74 +1541,72 @@ public class FwDataMiniLcmApi(
     {
         if (sense.Id == default) sense.Id = Guid.NewGuid();
         var lexSense = LexSenseFactory.Create(sense.Id);
-        InsertSense(lexEntry, lexSense, between);
+        InsertSense(lexEntry, lexSense, TakeAbsentSubsenseParent(lexSense.Guid, lexEntry), between);
         ApplySenseToLexSense(sense, lexSense);
     }
 
     /// <summary>
-    /// Subsenses whose parent moved to another entry without them, with that parent.
-    /// If they follow it (each moves on its own), they become its subsenses again.
+    /// The parents of subsenses that aren't in their parent's entry now: one of the two moved to another entry, or the subsense is about to be restored.
+    /// If a subsense comes to the entry of its parent, it goes back under it.
     /// </summary>
-    private readonly Dictionary<Guid, Guid> _separatedParents = [];
+    private readonly Dictionary<Guid, Guid> _absentSubsenseParents = [];
 
-    internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, BetweenPosition? between = null)
+    private ILexSense? TakeAbsentSubsenseParent(Guid senseId, ILexEntry lexEntry)
     {
-        var previousSenseId = between?.Previous;
-        var nextSenseId = between?.Next;
+        return _absentSubsenseParents.Remove(senseId, out var parentId) && SenseRepository.TryGetObject(parentId, out var parent) && parent.Entry == lexEntry
+            ? parent
+            : null;
+    }
 
-        var previousSense = previousSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == previousSenseId) : null;
-        var nextSense = nextSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == nextSenseId) : null;
-
-        // A sense takes its subsenses along, so it can't go between them. Where it already is, is as close as it gets.
-        // (LCM would put it inside itself and then loop forever.)
-        if ((previousSense ?? nextSense) is { } neighbor && lexSense.AllSenses.Contains(neighbor)) return;
-
-        // put it back under its parent if that is right above it
-        _separatedParents.Remove(lexSense.Guid, out var separatedParent);
-
-        if (previousSense is not null)
-        {
-            if (previousSense.SensesOS.Count > 0 || previousSense.Guid == separatedParent)
+    /// <summary>For the sync, before it writes FW Lite's changes: they are ordered for the tree that this leaves.</summary>
+    /// <param name="leaving">senses that FW Lite deleted or moved to another entry; their subsenses stay</param>
+    /// <param name="restored">the parents of subsenses that FW Lite has and FieldWorks doesn't</param>
+    public void PrepareSenseTree(IEnumerable<Guid> leaving, IReadOnlyDictionary<Guid, Guid> restored)
+    {
+        _absentSubsenseParents.Clear();
+        foreach (var (senseId, parentId) in restored) _absentSubsenseParents[senseId] = parentId;
+        var parents = leaving.Select(SenseRepository.GetObject).Where(s => s.SensesOS.Count > 0).ToArray();
+        if (parents.Length == 0) return;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Separate subsenses",
+            "Put subsenses back",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
             {
-                // if the sense has sub-senses, our sense will only come directly after it if it is the first sub-sense
-                // ILcmOwningSequence treats an insert as a move if the item is already in it
-                previousSense.SensesOS.Insert(0, lexSense);
-            }
-            else
-            {
-                var owner = previousSense.Owner;
-                var currentOwner = lexSense.IsValidObject ? lexSense.Owner : null;
-                // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense,
-                // but not out of its own parent: there it only became the last subsense
-                while (owner is ILexSense parent && parent.Guid != separatedParent && parent != currentOwner && previousSense == parent.SensesOS.LastOrDefault())
-                {
-                    owner = parent.Owner;
-                    previousSense = parent;
-                }
-                var allSiblings = owner == lexEntry ? lexEntry.SensesOS
-                    : owner is ILexSense parentSense ? parentSense.SensesOS
-                    : throw new InvalidOperationException("Sense parent is not a sense or the expected entry");
-                var insertI = allSiblings.IndexOf(previousSense) + 1;
-                // ILcmOwningSequence treats an insert as a move if the item is already in it
-                allSiblings.Insert(insertI, lexSense);
-            }
-            return;
-        }
+                foreach (var parent in parents) SeparateSubsenses(parent);
+            });
+    }
 
-        if (nextSense is not null)
+    private void SeparateSubsenses(ILexSense sense)
+    {
+        foreach (var subsense in sense.SensesOS) _absentSubsenseParents[subsense.Guid] = sense.Guid;
+        PromoteSubsenses(sense);
+    }
+
+    /// <summary>
+    /// Puts the sense, with its subsenses, under the parent or at the top level. MiniLcm has a flat list, so the neighbors can be anywhere in the tree:
+    /// they only choose the place among the parent's subsenses. A sense goes past all subsenses of the one it is put behind.
+    /// </summary>
+    internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, ILexSense? parent, BetweenPosition? between = null)
+    {
+        ICmObject owner = parent is null ? lexEntry : parent;
+        var siblings = parent?.SensesOS ?? lexEntry.SensesOS;
+        var allSenses = lexEntry.AllSenses;
+        var previous = between?.Previous is { } previousId ? allSenses.Find(s => s.Guid == previousId) : null;
+        var neighbor = previous ?? (between?.Next is { } nextId ? allSenses.Find(s => s.Guid == nextId) : null);
+
+        var index = siblings.Count;
+        if (neighbor is not null)
         {
-            // todo the user might have wanted it to be a subsense of whatever is before nextSense
-            var allSiblings = nextSense.Owner == lexEntry ? lexEntry.SensesOS
-                    : nextSense.Owner is ILexSense parentSense ? parentSense.SensesOS
-                    : throw new InvalidOperationException("Sense parent is not a sense or the expected entry");
-            var insertI = allSiblings.IndexOf(nextSense);
-            // ILcmOwningSequence treats an insert as a move if the item is already in it
-            allSiblings.Insert(insertI, lexSense);
-            return;
-        }
+            var sibling = neighbor;
+            while (sibling is not null && sibling.Owner != owner) sibling = sibling.Owner as ILexSense;
+            // It is already next to itself or its own subsenses. (LCM would put it inside itself and then loop forever.)
+            if (sibling == lexSense) return;
 
-        // not Add: that lists a sense that is already last a second time
-        lexEntry.SensesOS.Insert(lexEntry.SensesOS.Count, lexSense);
+            if (sibling is not null) index = sibling.IndexInOwner + (previous is null ? 0 : 1);
+            else if (allSenses.IndexOf(neighbor) <= allSenses.IndexOf(parent!)) index = 0;
+        }
+        // Not Add: that lists a sense that is already last a second time. An insert moves it.
+        siblings.Insert(index, lexSense);
     }
 
     // inserting/adding also re-parents an example currently owned by a different sense (LCM owning sequences move on insert)
@@ -1734,12 +1732,13 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                var parent = lexSense.Owner as ILexSense;
                 if (lexSense.Entry != lexEntry)
                 {
-                    foreach (var subsense in lexSense.SensesOS) _separatedParents[subsense.Guid] = lexSense.Guid;
-                    PromoteSubsenses(lexSense);
+                    SeparateSubsenses(lexSense);
+                    parent = TakeAbsentSubsenseParent(lexSense.Guid, lexEntry);
                 }
-                InsertSense(lexEntry, lexSense, between);
+                InsertSense(lexEntry, lexSense, parent, between);
             });
         return Task.CompletedTask;
     }

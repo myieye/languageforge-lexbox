@@ -1,5 +1,9 @@
 import {describe, expect, it} from 'vitest';
-import {senseDepth, senseNumbers} from './sense-numbers';
+import {moveSenseTo, senseDepth, senseNumbers, senseSiblings} from './sense-numbers';
+
+function parse(senses: string) {
+  return senses.split(' ').filter(Boolean).map(s => s.split('<')).map(([id, parentSenseId]) => ({id, parentSenseId}));
+}
 
 describe('senseNumbers', () => {
   // the same cases as in SenseNumbersTests.cs: "b<a" is the sense b with the parent a
@@ -15,11 +19,33 @@ describe('senseNumbers', () => {
     // loops
     ['a<a b<c c<b', '1 2 2.1'],
   ])('numbers "%s" as "%s"', (senses, expected) => {
-    const list = senses.split(' ').filter(Boolean).map(s => s.split('<')).map(([id, parentSenseId]) => ({id, parentSenseId}));
-    expect(senseNumbers(list).join(' ')).toBe(expected);
+    expect(senseNumbers(parse(senses)).join(' ')).toBe(expected);
   });
 });
 
 it('senseDepth counts the senses above', () => {
   expect([senseDepth('2'), senseDepth('2.1'), senseDepth('10.2.1')]).toEqual([0, 1, 2]);
+});
+
+describe('moveSenseTo', () => {
+  const nested = 'a b<a c<b d<a e f<e g';
+  it.each([
+    // with its subsenses, past all of the other's
+    [nested, 'a', 'aeg', 1, 'e f a b c d g'],
+    [nested, 'a', 'aeg', 2, 'e f g a b c d'],
+    [nested, 'g', 'aeg', 0, 'g a b c d e f'],
+    [nested, 'g', 'aeg', 1, 'a b c d g e f'],
+    // a subsense stays under its parent
+    [nested, 'd', 'bd', 0, 'a d b c e f g'],
+    [nested, 'b', 'bd', 1, 'a d b c e f g'],
+    [nested, 'c', 'c', 0, 'a b c d e f g'],
+    ['p a<p b<a c<a', 'c', 'bc', 0, 'p a c b'],
+    // x stands between a parent and its subsense, so that one is shown at the top level
+    ['a b<a x c<a', 'c', 'axc', 0, 'c a b x'],
+  ])('in "%s": %s is moved among %s to %i', (senses, id, siblings, to, expected) => {
+    const list = parse(senses);
+    const sense = list.find(s => s.id === id)!;
+    expect(senseSiblings(list, sense).map(s => s.id).join('')).toBe(siblings);
+    expect(moveSenseTo(list, sense, to).map(s => s.id).join(' ')).toBe(expected);
+  });
 });

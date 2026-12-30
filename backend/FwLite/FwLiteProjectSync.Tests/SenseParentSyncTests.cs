@@ -71,7 +71,7 @@ public class SenseParentSyncTests : IAsyncLifetime
     [Theory]
     [InlineData("move to another entry", "p(b),q", "t,a")]
     [InlineData("reorder", "p(b,a),q", "t")]
-    [InlineData("move out", "p(b),q,a", "t")]
+    [InlineData("move out", "p(b,a),q", "t")]
     [InlineData("delete a subsense", "p(b),q", "t")]
     [InlineData("delete the parent", "a,b,q", "t")]
     [InlineData("edit and add", "p(a,b),q,new", "t")]
@@ -154,19 +154,14 @@ public class SenseParentSyncTests : IAsyncLifetime
         senses.Should().HaveCount(edit.StartsWith("delete", StringComparison.Ordinal) ? 5 : 6);
     }
 
-    /// <summary>
-    /// A meaning takes its subsenses along in FieldWorks, but not in FW Lite, whose user doesn't know yet that there are any. So the order of the two
-    /// differs after the first sync, and the second one brings that of FieldWorks. A meaning that FW Lite put right behind its new subsense
-    /// goes back to where it was: it can't be there without leaving FieldWorks' tree.
-    /// </summary>
+    /// <summary>FW Lite's user doesn't know yet that there is a subsense. FieldWorks' tree wins, and both sides have its order after one sync.</summary>
     [Theory]
-    [InlineData("a,b", "a", null, "b,a", "a(b)")]
-    [InlineData("a,b", "b", "a", "b,a", "a(b)")]
-    [InlineData("a,b,c", "a", null, "b,c,a", "c,a(b)")]
-    [InlineData("a,b,c", "c", "a", "c,a,b", "c,a(b)")]
-    // The same result as if b was moved, so FieldWorks can't tell and b leaves its parent
-    [InlineData("a,b,c", "c", "b", "a,c,b", "a,c,b")]
-    public async Task SubsenseMadeInFieldWorks_WhileFwLiteReorders(string senses, string moved, string? before, string orderInFwLite, string expected)
+    [InlineData("a,b", "a", null, "a(b)")]
+    [InlineData("a,b", "b", "a", "a(b)")]
+    [InlineData("a,b,c", "a", null, "c,a(b)")]
+    [InlineData("a,b,c", "c", "a", "c,a(b)")]
+    [InlineData("a,b,c", "c", "b", "a(b),c")]
+    public async Task SubsenseMadeInFieldWorks_WhileFwLiteReorders(string senses, string moved, string? before, string expected)
     {
         var entryId = await CreateEntry(senses);
         await _fixture.SyncService.Import(CrdtApi, FwDataApi);
@@ -179,13 +174,46 @@ public class SenseParentSyncTests : IAsyncLifetime
         await Sync(snapshot);
 
         (await FwTree(entryId)).Should().Be(expected);
-        (await CrdtApi.GetEntry(entryId))!.Senses.Select(s => s.Gloss["en"]).Should().Equal(orderInFwLite.Split(','));
+        (await CrdtTree(entryId)).Should().Be(expected);
+        (await CrdtApi.GetEntry(entryId))!.Senses.Select(s => s.Id).Should().Equal((await FwDataApi.GetEntry(entryId))!.Senses.Select(s => s.Id));
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
 
-        (await Sync(await _fixture.RegenerateAndGetSnapshot())).FwdataChanges.Should().Be(0);
+    [Theory]
+    [InlineData("a", "p(a,b),x")]
+    [InlineData("b", "p(a,b),x")]
+    [InlineData("x", "p(a,b),x")]
+    public async Task SenseRestoredAfterASync_ComesBackUnderItsParent(string deleted, string expected)
+    {
+        var entryId = await CreateEntry("p(a,b),x");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var senses = (await CrdtApi.GetEntry(entryId))!.Senses;
+        var index = senses.FindIndex(s => s.Id == _ids[deleted]);
+        await CrdtApi.DeleteSense(entryId, senses[index].Id);
+        await Sync(await _fixture.RegenerateAndGetSnapshot());
+
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await CrdtApi.CreateSense(entryId, senses[index], new BetweenPosition(senses[index - 1].Id, senses.ElementAtOrDefault(index + 1)?.Id));
+        await Sync(snapshot);
 
         (await FwTree(entryId)).Should().Be(expected);
         (await CrdtTree(entryId)).Should().Be(expected);
-        (await CrdtApi.GetEntry(entryId))!.Senses.Select(s => s.Id).Should().Equal((await FwDataApi.GetEntry(entryId))!.Senses.Select(s => s.Id));
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    public async Task ParentDeletedAndItsSubsenseMovedInFwLite_GoesWhereItWasPut()
+    {
+        var entryId = await CreateEntry("p(a,b),x");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await CrdtApi.DeleteSense(entryId, _ids["p"]);
+        await CrdtApi.MoveSense(entryId, _ids["a"], new BetweenPosition(_ids["x"], null));
+        await Sync(snapshot);
+
+        (await FwTree(entryId)).Should().Be("b,x,a");
+        (await CrdtTree(entryId)).Should().Be("b,x,a");
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 
