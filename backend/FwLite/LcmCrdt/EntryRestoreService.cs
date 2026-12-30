@@ -79,7 +79,7 @@ public class EntryRestoreService(
             await references.FindMissing(LeftOutPartKind.SemanticDomain, db.SemanticDomains, sense.SemanticDomains, before?.SemanticDomains);
             await references.FindMissing(LeftOutPartKind.PartOfSpeech, db.PartsOfSpeech, [], PartOfSpeechOf(before));
         }
-        var links = await GetLostLinks(history, references, db, entryId, senses.ToDictionary(s => s.Child.Id, s => s.MovedTo ?? s.ParentId));
+        var links = await GetLostLinks(dataModel, history, references, db, entryId, senses.ToDictionary(s => s.Child.Id, s => s.MovedTo ?? s.ParentId));
 
         await using var repo = await repoFactory.CreateRepoAsync();
         var oldHomographNumber = entry.HomographNumber;
@@ -104,7 +104,8 @@ public class EntryRestoreService(
     private static PartOfSpeech[] PartOfSpeechOf(Sense? sense) =>
         sense?.PartOfSpeechId is { } id ? [new PartOfSpeech { Id = id }] : [];
 
-    private static async Task<List<ComplexFormComponent>> GetLostLinks(PartsHistory history,
+    private static async Task<List<ComplexFormComponent>> GetLostLinks(DataModel dataModel,
+        PartsHistory history,
         References references,
         LcmCrdtDbContext db,
         Guid entryId,
@@ -114,11 +115,14 @@ public class EntryRestoreService(
         foreach (var link in await history.GetDeleted<ComplexFormComponent>())
         {
             var isComplexForm = link.ComplexFormEntryId == entryId;
-            if (!isComplexForm && link.ComponentEntryId != entryId) continue;
-            var otherEntryId = isComplexForm ? link.ComponentEntryId : link.ComplexFormEntryId;
+            // The link still names the entry that the sense was in before it was moved
+            var componentEntryId = await GetComponentEntryId(dataModel, link);
+            var isToRestoredSense = link.ComponentSenseId is { } linkedSenseId && restoredSenseEntryIds.ContainsKey(linkedSenseId);
+            if (!isComplexForm && !isToRestoredSense && link.ComponentEntryId != entryId && componentEntryId != entryId) continue;
+            Guid[] otherEntryIds = isComplexForm ? [componentEntryId, link.ComponentEntryId] : [link.ComplexFormEntryId];
             var hadLink = await history.GetBefore<ComplexFormComponent>(link.Id) is { DeletedAt: null };
             // If the other entry was deleted first, it took the link along; nobody removed the link itself.
-            if (!hadLink && !history.IsAfterDelete(link) && !history.WasEverDeleted(otherEntryId)) continue;
+            if (!hadLink && !history.IsAfterDelete(link) && !otherEntryIds.Any(history.WasEverDeleted)) continue;
 
             // The linked sense may have been moved meanwhile. FieldWorks can't store a link to a sense under another entry than its own.
             if (link.ComponentSenseId is { } senseId)
@@ -129,11 +133,14 @@ public class EntryRestoreService(
             var linkedEntryIds = new[] { link.ComplexFormEntryId, link.ComponentEntryId }.Where(id => id != entryId).ToHashSet();
             var bothEndsExist = await db.Entries.CountAsync(e => linkedEntryIds.Contains(e.Id)) == linkedEntryIds.Count;
             if (bothEndsExist) (hadLink ? links : addedLater).Add(link);
-            else if (hadLink) await references.LeaveOut<Entry>(isComplexForm ? LeftOutPartKind.Component : LeftOutPartKind.ComplexForm, otherEntryId);
+            else if (hadLink) await references.LeaveOut<Entry>(isComplexForm ? LeftOutPartKind.Component : LeftOutPartKind.ComplexForm, otherEntryIds[0]);
         }
         // AddEntryComponentChange drops the second of two equal links and the one that closes a loop, so the old ones go first
         return [.. links, .. addedLater];
     }
+
+    private static async Task<Guid> GetComponentEntryId(DataModel dataModel, ComplexFormComponent link) =>
+        link.ComponentSenseId is { } senseId && await dataModel.GetLatest<Sense>(senseId) is { } sense ? sense.EntryId : link.ComponentEntryId;
 
     private class References(DataModel dataModel, WritingSystems writingSystems)
     {
@@ -175,7 +182,7 @@ public class EntryRestoreService(
             foreach (var part in parts.Where(p => p.TypeName == nameof(ComplexFormComponent)))
             {
                 var link = await dataModel.GetLatest<ComplexFormComponent>(part.EntityId);
-                if (link is not null) linkEnds.AddRange(link.ComplexFormEntryId, link.ComponentEntryId);
+                if (link is not null) linkEnds.AddRange(link.ComplexFormEntryId, link.ComponentEntryId, await GetComponentEntryId(dataModel, link));
             }
 
             var changes = await GetChanges(db, [entryId, .. parts.Select(p => p.EntityId), .. linkEnds]);
