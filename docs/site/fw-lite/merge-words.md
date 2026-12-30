@@ -90,6 +90,7 @@ there stays with the word that the other one was merged into. For example, these
 
 The first word also gets a new creation date, and its old headword stays an allomorph of the other word. Meanings
 take everything back with them, unless you had joined them with another meaning. The app says this beside **Undo merge** when it can happen.
+If you had joined two meanings, reversal entries of the first one also keep the other meaning. You can unlink it in FieldWorks.
 You can move what is left in FieldWorks.
 
 This isn't possible in a FieldWorks project that you open directly on your computer. The page says
