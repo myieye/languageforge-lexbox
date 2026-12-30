@@ -252,9 +252,9 @@ describe('picking a view', () => {
     const views = await project.open();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     project.getDefaultView.mockRejectedValue(new Error('offline'));
-    views.selectView(CLASSIC);
+    views.selectView(LITE);
     await settle();
-    expect(project.choice).toBe(CLASSIC);
+    expect(project.choice).toBe(LITE);
     warn.mockRestore();
   });
 });
