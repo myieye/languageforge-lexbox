@@ -814,6 +814,8 @@ msgid "Auto syncing. Last sync: #"
 msgstr "Auto syncing. Last sync: #"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/history/HistoryView.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/project/SyncDialog.svelte
 msgid "Back"
 msgstr "Back"
@@ -1957,6 +1959,11 @@ msgstr "example"
 msgid "Example"
 msgstr "Example"
 
+#. Names an example sentence by its number in the meaning, followed by its text. {0} is a number
+#: src/lib/history/history-parts.ts
+msgid "Example {0}"
+msgstr "Example {0}"
+
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Example fields"
@@ -1974,10 +1981,6 @@ msgstr "Example sentence"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Example sentences"
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Example sentences stay as they are."
-msgstr "Example sentences stay as they are."
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
@@ -2469,6 +2472,16 @@ msgstr "history"
 msgid "History"
 msgstr "History"
 
+#. Title of the list that the link "See history of meanings and examples" opens. Lite view
+#: src/lib/history/PartHistories.svelte
+msgid "History of meanings and examples"
+msgstr "History of meanings and examples"
+
+#. Title of the list that the link "See history of senses and examples" opens. Classic view
+#: src/lib/history/PartHistories.svelte
+msgid "History of senses and examples"
+msgstr "History of senses and examples"
+
 #. Instructions show above audio record button.
 #. The '#' character will be replace with a line break.
 #: src/lib/components/audio/audio-provider.svelte
@@ -2866,6 +2879,7 @@ msgstr "Meaning"
 
 #. Subtitle of the Add Example and Add complex form dialogs when the meaning has no gloss or definition. {0} is its number.
 #: src/lib/entry-editor/sense-ref.ts
+#: src/lib/history/history-parts.ts
 msgid "Meaning {0}"
 msgstr "Meaning {0}"
 
@@ -2881,10 +2895,6 @@ msgstr "Meaning {0}: {1}"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "meanings"
 msgstr "meanings"
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Meanings, example sentences and links to other words stay as they are."
-msgstr "Meanings, example sentences and links to other words stay as they are."
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
 #: src/lib/activity/ChangeSummary.svelte
@@ -4328,6 +4338,16 @@ msgstr "Search index rebuilt"
 msgid "See all {0} examples"
 msgstr "See all {0} examples"
 
+#. Link in the history of a word. It leads to a list of the word's meanings and example sentences, which each have a history of their own. Lite view
+#: src/lib/history/HistoryView.svelte
+msgid "See history of meanings and examples"
+msgstr "See history of meanings and examples"
+
+#. Link in the history of an entry. It leads to a list of its senses and example sentences, which each have a history of their own. Classic view
+#: src/lib/history/HistoryView.svelte
+msgid "See history of senses and examples"
+msgstr "See history of senses and examples"
+
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "See your account, other projects or the rest of the app"
@@ -4421,6 +4441,7 @@ msgstr "Sense"
 
 #. Subtitle of the Add Example and Add complex form dialogs when the sense has no gloss or definition. {0} is its number.
 #: src/lib/entry-editor/sense-ref.ts
+#: src/lib/history/history-parts.ts
 msgid "Sense {0}"
 msgstr "Sense {0}"
 
@@ -4439,10 +4460,6 @@ msgstr "Sense fields"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
 msgstr "senses"
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Senses, example sentences and links to other entries stay as they are."
-msgstr "Senses, example sentences and links to other entries stay as they are."
 
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
@@ -4880,6 +4897,11 @@ msgstr "The copy of {0} in this folder didn't come from the same original as the
 msgid "The entry's main form, for entries that have none yet"
 msgstr "The entry's main form, for entries that have none yet"
 
+#. Dialog "Restore this version?" of an entry: what restoring does. "Then" is the date shown above. Classic view
+#: src/lib/restore/RestoreVersion.svelte
+msgid "The entry's own fields go back to how they were then. Its senses, example sentences and links to other entries stay as they are now."
+msgstr "The entry's own fields go back to how they were then. Its senses, example sentences and links to other entries stay as they are now."
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
@@ -4887,6 +4909,11 @@ msgstr "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can'
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" can't be used this way."
 msgstr "The markers in \"{0}\" can't be used this way."
+
+#. Dialog "Restore this version?" of a meaning: what restoring does. "Then" is the date shown above. Lite view
+#: src/lib/restore/RestoreVersion.svelte
+msgid "The meaning's own fields go back to how they were then. Its example sentences stay as they are now."
+msgstr "The meaning's own fields go back to how they were then. Its example sentences stay as they are now."
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "The new version asks to change the dictionary"
@@ -4943,6 +4970,11 @@ msgstr "The project in this folder uses different writing systems ({0}) from the
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
 msgstr "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
 
+#. Dialog "Restore this version?" of a sense: what restoring does. "Then" is the date shown above. Classic view
+#: src/lib/restore/RestoreVersion.svelte
+msgid "The sense's own fields go back to how they were then. Its example sentences stay as they are now."
+msgstr "The sense's own fields go back to how they were then. Its example sentences stay as they are now."
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "The sync session ended."
 msgstr "The sync session ended."
@@ -4971,6 +5003,11 @@ msgstr "The version before it worked offline. Online, a plugin can send this pro
 #: src/project/tasks/tasks-service.ts
 msgid "The word's main form, for words that have none yet"
 msgstr "The word's main form, for words that have none yet"
+
+#. Dialog "Restore this version?" of a word: what restoring does. "Then" is the date shown above. Lite view
+#: src/lib/restore/RestoreVersion.svelte
+msgid "The word's own fields go back to how they were then. Its meanings, example sentences and links to other words stay as they are now."
+msgstr "The word's own fields go back to how they were then. Its meanings, example sentences and links to other words stay as they are now."
 
 #: src/lib/restore/RestoreVersion.svelte
 msgid "There is nothing left to restore."
