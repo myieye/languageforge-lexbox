@@ -70,11 +70,14 @@ public static class OrderPicker
             (null, _) => next.Order - 1,
             // If the next item has been shifted previous the previous item, then between is likely not the actual intent,
             // so we revert to only using previous
-            _ => previous.Order < next.Order ? ((previous.Order * (between.MoreToCome + 1)) + next.Order) / (between.MoreToCome + 2) : previous.Order + 1,
+            _ => previous.Order < next.Order ? ((previous.Order * (between!.MoreToCome + 1)) + next.Order) / (between.MoreToCome + 2) : previous.Order + 1,
         };
         var taken = items.Where(item => getId(item) != movedId).Select(item => item.Order).ToList();
-        // What was put before something that is gone still goes directly behind its previous sibling, not past others that are nearer than 1
-        var jumpsOver = previous is not null && next is null && nextId is not null && taken.Exists(o => o > previous.Order && o < order);
+        // With only one of its neighbours to go by, because the other one is gone or was moved to its other side,
+        // it still goes directly beside that one, not past others that are nearer than 1
+        var jumpsOver = previous is not null
+            ? nextId is not null && (next is null || next.Order <= previous.Order) && taken.Exists(o => o > previous.Order && o < order)
+            : next is not null && previousId is not null && taken.Exists(o => o < next.Order && o > order);
         if (!jumpsOver && !taken.Contains(order)) return order;
 
         // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
