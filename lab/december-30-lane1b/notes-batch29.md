@@ -1,0 +1,8 @@
+# notes-batch29 (start 22:24 UTC). Worktree b29 (created by me), branch claude/lab-batch29, logs /tmp/run/b29
+22:26 merged: reader-addwords, lane3 (has 5d0785578 resolved), #390, #251, #373-375 recorded with -s ours after a comparison of lines
+22:27 merged lane2, readsteps, lane3 (2x), late-on-batch28; field-filter left out until told (its record says read by nobody but its author)
+22:35 vitest 2209 pass, svelte-check 0, i18n nothing new; SavesAfterMergesTests written (pairs #391x#399, #385x#391); playwright from b29ui port 5391
+- 22:54 #293 c032e20d3 merged as its own merge (2765df506). lab-replays-2 and field-filter out by order. FOUND: a save "only if unchanged" (#399) overwrote a text in a meaning that is in another word by now; fixed in CrdtEntryApi (fc5a29543), red first; not on #399's branch. add-meaning-to-existing:110 was a race in the test (proved), fixed. pw-a: 189 passed, 1 failed (that one).
+- Late-move tests need commits signed as FieldWorks (interceptor), or nothing comes back.
+- 23:33 took lab-readsteps ccfceff68, lab-reader399 e947f1dc0 and the newest #399 #167 #185 #390 #392 (endless retry with composed letters fixed there). p2 286 pass incl. LiveSena3Sync; h1 182 passed then its 25 min limit; vitest 2213+; next: rebuild, m/l/s tests on final, pw-e
+- 23:57 DONE. Final cf71a9d75. CI: FwLite 52866123501, API 52866126113, everything 52866128553 (started once). #399 got 0183588aa from me. Left out: field-filter, replays-2, batch29-lane2, search-index-only-when-changed, newest lane 3. SyncChecks not run (filter matched nothing). A no-match .NET filter exits 0: always read the counts.

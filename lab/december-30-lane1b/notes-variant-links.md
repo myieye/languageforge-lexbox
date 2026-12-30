@@ -1,0 +1,15 @@
+# notes-variant-links
+- 17:21 UTC start. Worktree didn't exist: created from claude/everything 0f5bfe3a7.
+- Where: FwDataMiniLcmApi.DeleteWithEmptiedVariantRefs (DeleteEntry, DeleteSense) removes refs that liblcm leaves empty. Belongs to #284 (claude/variants-dynamic).
+- Refs without a main entry aren't read by ToVariantOf: not in Lite, not in the snapshot.
+- Idea: keep liblcm's result (plain Delete), and let AddVariant fill an empty ref whose data the new link holds completely, so a restore doesn't double it.
+- FLEx's edit screen (LexEntryChangeHandler.Fixup, modelled as LeaveEntry in SyncChecks SameEntryEditTests) deletes a ref with no type and no target when the user leaves the word. So: ref with a type stays, a wholly empty one goes, for variants and complex forms alike.
+- Rule planned: delete a ref only when it has no target, no type, no comment and isn't hidden.
+- Table test: FwLiteProjectSync.Tests/DeletedMainEntryTests.cs, 180+ histories per theory, twin pair with liblcm alone as the control.
+- 18:10: fix in the lab worktree and in /home/user/wt/variants-dynamic-vl (branch claude/variants-dynamic). Without the fix 146 of 180 histories differ from liblcm; with it green (run with the restore service). FieldWorks' own delete + restore in Lite already doubled the reference before.
+- Entries can't be made again with an old id in the lab; the table makes a new main entry. RestoreEntrySyncTests (lab) has the restore itself.
+- Sync checks: took VariantOfNothing (FlexJudge) and two groups of replay known failures off the lists; needs CI, since those projects are downloaded from Drive.
+- Limit: a link removed in Lite and then its main entry deleted, in one sync: FieldWorks keeps the reference.
+- 18:40: pushed 8878223f0 + 3cae0635a on #284, lab 34fac1f21. CI started by hand: 52814082580 (#284), 52814078902 (claude/lab-variant-links-replays = lab + the 7 commits taken off the replay list; throwaway).
+- The other branches with a list (sync-checks-1..5) still name the empty complex form reference: take it off there once #284 is below them.
+- claude/variants-dynamic-screens (#285) is 2 commits behind #284.

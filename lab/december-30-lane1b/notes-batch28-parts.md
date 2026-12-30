@@ -1,0 +1,14 @@
+# notes-batch28-parts (start 19:02 UTC, Dec 30). Worktrees b28p, b28p-366, b28p-380, b28p-143, b28p-260
+- Merged reader26 and tryout-27b. Pictures: kept the tester's PickFreeOrder (#260) plus the reader's check (a picture that is there already isn't moved).
+- Without the fix (sources of 0937bfb64): the reader's two sync tests, the tester's two and the new table test all failed (5 of 5).
+- #366: history direction, list, heading, review list, reference in the history; unit test 3 failed first, Playwright 1 failed first; 6/6 after. #380: slow history test, planted fault noticed, 9/9.
+- #143 itself: links of a meaning moved into a deleted word: 3 new tests in EntryRestoreTests, run pending. The table row of the lab branch can't hold there: without a delete, #143 leaves the link at the former word (another pull request changes that).
+- Table test for pictures (980 histories, two rounds, about 45 s) found with the merged fix: (a) nothing fits between equal positions (known; also makes the sync move pictures in FieldWorks); (b) NEW: previous neighbour gone and others nearer than 1: the picture jumps over them; shared with senses and examples; (c) both sides move and the wishes form a circle: no right answer, the test leaves those out. Fixing a and b, for #260.
+- Merge screens etc. use the known direction (lab + #366), test failed first.
+- #143: 3 new tests pass there without a change (pushed); in all 7 orders of the table the link comes back too. Texts of #143, #308, #366, #380 updated.
+- Equal positions: making room by moving the later pictures up works (table strictly clean, 980 histories x 2 rounds), but it writes positions of neighbours, which #17 leaves to Tim. So it goes on its own branch claude/lab-room-between-equal-pictures, NOT in batch 28. Without it: a picture put between two with the same position lands behind them, nothing else moves.
+- Fault (b) goes on #370 (its jumpsOver rule), the check for a picture that is there already on #260.
+- More than 50 pictures added under a deleted meaning: judged, not built. Would need the deleted meaning's pictures (GetLatest) in SubmitCreatePicture; for a meaning that was merged away the changes follow it to the other one, whose pictures have other positions, so it is not just a few safe lines. Effect: only the order, after a restore.
+- 19:50 UTC. Pushed: claude/lab-batch28-parts d15ca4fa9, #260 98ae64c45, #370 77e60924e, #143 46fcba671, #366 (2 commits), #380 ed4b0c669, claude/lab-room-between-equal-pictures. CI not started by hand: 15 runs queued. Last runs on the lab branch: Playwright merge-words + right-to-left, sync tests of pictures.
+- Not mine: eslint error in tests/ui/error-toast-actions.test.ts:684 (in batch 27 already), svelte-check warning in SubjectPopup.svelte (tester's commit 9c519f970).
+- 19:55 Final: Playwright 36 of 38, the 2 others (custom fields) timed out opening the word's menu while the page loaded anew; both pass alone. Sync 29/29, vitest 2165/2165.

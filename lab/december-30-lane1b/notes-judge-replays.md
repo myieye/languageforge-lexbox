@@ -1,0 +1,5 @@
+Start 22:52. jr/ = own tools (j.py, refsum, hom, pos, pron, rev, rel), bin1 = without the new lines, bin2 = with, bin3 = planted. queue.sh runs it all in one slot. judge-293, judge-132 = own worktrees. Uncommitted plants (env PLANT) in replays2 and judge-293: revert with git checkout -- . (real changes are staged).
+23:19 #132 72h pushed (check: relation). lab branch: merge f003de776, check e191b3d95, list pushed. verdict.py = Verdict on the printed findings: 120 replays, 37 red with the old list, 0 with the new one except 7eea (check). 58 new entries, all needed.
+queue3.sh running: t0..t5 (#293 tests and plants), loose, withA, plant, withB, withC. Machine at load 30.
+23:30 #293 3766d9e46 (tests), #132 9fcca5d99, #284 body: limit added. Lab branch 128ff20fb pushed, CI by hand 52862195915. queue5.sh: withA, plant (7eea with two dated words), withB, withC; then python3 verdict.py withA.log withB.log withC.log and write the outcome into lab-notes/replays.md.
+END Wed Dec 30 23:58:33 UTC 2026: lab branch 79994defc, #293 3766d9e46, #132 9fcca5d99. bin2 kept (with the list), arch removed (hg archive again for j.py).

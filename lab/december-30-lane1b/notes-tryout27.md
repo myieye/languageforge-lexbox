@@ -1,0 +1,37 @@
+# notes-tryout27 (start 17:22 UTC)
+Worktree was missing, made from 0f5bfe3a7.
+Harness: scratchpad t27 (A 6050 phone, B 6060 desktop, vite 6070; repl.mjs on 6099, p.sh sends it code).
+- OK: list of 9 meanings (tabs, quotes, commas, semicolons in cells, double) worked through by two people at once with typing, photos, recordings; stored as done, sync 1/13 then 0/0, check clean.
+- OK: merge of two such words while the other one adds a picture, a note, a French gloss offline and has "Add example" open when the merge arrives; undo; sync; replay same.
+- [small] pictures with the same position (two people moved one to the same place): a third can't be put between them, movePicture does nothing. Lite has no way to reorder pictures on the screen, only FieldWorks and plugins do. To check with FieldWorks.
+- OK: custom fields: edit, clear, restore word and meaning to an older version while another edit arrives (it asks again), field renamed in FieldWorks, search; .fwdata same.
+- OK: 5 pictures of one meaning moved, added, deleted by two people offline, a deleted one brought back by an older version; .fwdata same, replay same.
+- OK: review round: mark, other one edits definition and a custom field, comment, "What changed", changed while open, backend killed 0.1 s after Mark reviewed (edit kept, mark not, shown as not marked).
+- RTL (ar + en + fr): word list, list, editor, preview, tasks, index, merge, comments, history right. [small] Activity shows an English definition that starts with an Arabic word from the right (dir=auto instead of the language's). [small] A page behind a feature (merge, ...) shows "Unknown route" for about half a second when it is loaded anew.
+- OK: RTL words merged on the screen (meanings joined, the two were linked) while the other one, offline, adds a meaning, example, picture, texts; more edits on the survivor, undo from History, sync 3 times; replay same. (Texts typed offline into the merged-away word stay hidden until the undo: known. A text of the survivor that the merge had joined and somebody edits offline while the merge is undone goes back: same field at the same time, by design.)
+- OK: word list in a FieldWorks project opened directly, project changed while recording: the recording is there and belongs to the right word, the list is at the same place.
+- OK: word list at random with typing, photos, recordings, 4 runs of 9 meanings, with the backend killed, the browser closed, reload, leaving the page: every word, photo and recording at its meaning, place in the list kept.
+- FIXING: pictures in one place (see above): tests LcmCrdt PictureTests + FwLiteProjectSync PicturesInOnePlaceSyncTests, for #260 (claude/unique-sort-positions).
+- OK: 66 words with media synced 0/47, then 0/0. Task Definition on the phone: other one adds the word and a French definition meanwhile: all kept.
+- [confusing, small] Task: word merged elsewhere while its definition is typed: message says '"mti" was deleted while you were changing it' (text offered to copy). The meaning is alive in the other word; the word page says "merged". The popup keeps showing the state from when it opened ("Photo without a word" though the word has come).
+- Branch renamed to claude/lab-tryout-27b (lane 2 uses claude/lab-tryout-27; nothing of mine was pushed there). Texts typed into a word merged away: only list, lane 2 has it (claude/keep-typed-texts-in-merges).
+- [lost in a rare case, listed] recording made in a word (Add audio, record, Save audio): when the app stops before the answer, the recording is gone after the page comes back (texts are kept). Add words keeps recordings. Exact: recorded, backend frozen, Save audio, killed, started: dialog closed, no recording.
+- Kill 0.15 s after Save audio: kept.
+- The 4 new picture tests failed before the fix (2 LcmCrdt, 2 sync).
+- OK: texts with bold, a second language, a style and a link from FieldWorks: edited on the screen and overwritten, older versions of word and meaning restored: .fwdata has exactly the old runs again.
+- OK: merge, undo, merge, undo of the same pair with FieldWorks syncs between.
+- !! LOST DATA (2 of 2): Add words: "Remove this word" deletes the whole word, also with what somebody else added to it since (note, definition, a second meaning, a word merged into it). The card shows only the own word and nothing asks. Steps: A adds a word, sync, B adds a meaning/note, sync, A presses the bin on the card and goes on: gone on both. added-words.svelte.ts #delete. Fixing.
+- Bin fault FIXED on the lab branch 7cd7a6449: 6 tests failed first, 128/128 now, seen in the real app. Next: same on claude/add-words-late-answers (#373). Backend picture fix not committed yet (waits for a .NET slot).
+- Bin fault on #373 (claude/add-words-late-answers) 2e73aa866: 5 tests failed first, 72/72. Custom fields and variants aren't in that branch; the lab branch's more-than-added.ts has them. #374, #375 (and #349, #355) still need #373 merged in.
+- OK: merge page open while the other one edits both words: the page takes the new texts and asks again. Link to a word that was deleted meanwhile: refused with a message.
+- [confusing, 4 of 4, listed] In a project with reviews: adding a picture yourself says "This word changed while it was open. Look at it again." and the word can't be marked for a moment. PicturesEditor saves by itself, not through OpenWordReview.saving (#309 with pictures). Not with own audio, examples or texts.
+- OK: Add picture with a frozen and killed backend: caption kept, same file again gives one picture, also with a double click.
+- !! LOST DATA 2 (2 of 2): Add words: A adds only a photo (or a word without meaning or sound), B fills in the word/meaning in the dictionary, sync; A's card still shows it empty, A types a word and meaning (or records): B's are overwritten without a sign. #filled in added-words.svelte.ts. Fixing.
+- Picture positions: lab bfa481e23, being tested on #260.
+- Loss 2 FIXED: lab d5aa466c1, #373 9a65dc3fd (3 tests failed first; 132/132 and 76/76; seen in the real app, sync clean). A second word with the same photo comes out; possible duplicates finds it if it means the same.
+- !! LOST DATA 3 (2 of 2): Tasks: the open word doesn't follow the dictionary. A opens a word in a task, B writes the same definition, sync: A's field stays empty, A types and presses Next: B's text is overwritten without a sign. Probably develop too. SubjectPopup.svelte.
+- Pictures: #260 (claude/unique-sort-positions) 8e3c295d6, LcmCrdt 75/75 and sync 2/2 there. Pictures that got the same position before stay so; a third still can't go between them.
+- Loss 3: fix in SubjectPopup.svelte, tests/ui/task-changed-elsewhere.test.ts (3 failed first, one of them only because the demo saves whole words). Checking the other task tests, then the PR.
+- Loss 3 FIXED: #167 6cfba994f, lab 9c519f970; seen in the real app both ways.
+- Task tests on the lab branch 22 in Chromium passed after the fix. CI run 52817534300 (Fork FwLite) on claude/lab-tryout-27b at 9c519f970, queued. PR texts of #167, #260, #373 updated.
+- END 18:59. Lab head 64c5e0288. Processes stopped, worktree tryout27 kept. Scripts: Tryout/scripts/t27.

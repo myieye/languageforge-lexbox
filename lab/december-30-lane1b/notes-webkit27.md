@@ -1,0 +1,7 @@
+# webkit27, December 30, 19:12 UTC: three tests red in WebKit. All three were faults of the tests.
+- Real WebKit runs here: `PLAYWRIGHT_BROWSERS_PATH=<own folder> pnpm exec playwright install webkit`, then `install-deps webkit` (apt works through the proxy).
+- new-entry-duplicates:66: the answer is in the page in time, main thread alive, but WebKit draws no frame for 1.6 to 3.3 s here (4.6 s in the CI trace) while the dialog opens. The line slides in from height 0, so it counts as hidden. Mostly the cost of box shadows: 1.8-2.6 s with, 0.2-0.6 s without. Only this line is hit, because its text sits in the sliding element itself. Fix: wait for the slide, then the same visibility check.
+- photo-and-sound-in-list:108: each wheel step is one frame of about 500 ms, so rows do stay over the 150 ms. Fix: the app's clock; no read at all during the fling. Fails in both browsers with the delay at 0. One red of 30 in WebKit on #379: no photo within 5 s of the fling, first run on a cold server, twice as slow as others. Not reproduced, also not cold or with five at once.
+- list-state:475: the search puts shorter words first (#386), so the longer saved text moved word 1 below word 2 and Previous was rightly off. Old test fails in Chromium too when the click waits 2.5 s. Both texts were kept. Fix: texts that keep the order. The test exists only in the combined branch.
+- #133 already had the svelte-check fix (77336eee6), and so had its stack.
+- Probes are in /tmp/run/webkit27-tmp.
