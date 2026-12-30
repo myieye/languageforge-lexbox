@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import type {IEntry} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 function collectPageErrors(page: Page): string[] {
@@ -205,5 +206,5 @@ test('an example is deleted although the word changed elsewhere while the questi
   await expect(page.locator('[data-field-id="citationForm"] input').first()).toHaveValue('changed elsewhere');
 
   await dialog.getByRole('button', {name: /Delete/}).click();
-  await expect.poll(async () => (await projectPage.api.getEntry(entryId))?.senses.map(s => s.exampleSentences.length)).toEqual([0, 1]);
+  await expect.poll(async () => ((await projectPage.api.getEntry(entryId)) as IEntry).senses.map(s => s.exampleSentences.length)).toEqual([0, 1]);
 });
