@@ -1,6 +1,7 @@
 <script lang="ts">
   import {watch} from 'runed';
   import {untrack} from 'svelte';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import * as RadioGroup from '$lib/components/ui/radio-group';
   import {Button} from '$lib/components/ui/button';
   import {Input} from '$lib/components/ui/input';
@@ -10,6 +11,7 @@
   import {ViewBase, type ICustomView, type IViewField} from '$lib/dotnet-types';
   import {validateForm} from './validation';
   import {randomId} from '$lib/utils';
+  import {useBackHandler} from '$lib/utils/back-handler.svelte';
 
   import CustomViewEntityFields from './CustomViewEntityFields.svelte';
   import CustomViewWritingSystems from './CustomViewWritingSystems.svelte';
@@ -33,6 +35,20 @@
 
   let fieldSelectionDirty = $state(untrack(() => !!editingValue));
   const value = $state(untrack(() => editingValue ?? defaultCustomView()));
+  const initialValue = untrack(() => JSON.stringify(value));
+
+  let confirmingLeave = $state(false);
+  useBackHandler({addToStack: () => confirmingLeave, onBack: () => confirmingLeave = false, key: 'leave-custom-view-dialog'});
+
+  export function isConfirmingLeave(): boolean {
+    return confirmingLeave;
+  }
+
+  /** For Back and the close button, which can be a slip. Cancel doesn't ask. */
+  export function leave(): void {
+    if (JSON.stringify(value) === initialValue) onCancel();
+    else confirmingLeave = true;
+  }
 
   function defaultCustomView(base: ViewBase = ViewBase.FwLite): ICustomView {
     const root = base === ViewBase.FieldWorks ? FW_CLASSIC_VIEW : FW_LITE_VIEW;
@@ -160,3 +176,16 @@
     </div>
   </form>
 {/if}
+
+<AlertDialog.Root bind:open={confirmingLeave}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>{$t`Leave without saving?`}</AlertDialog.Title>
+      <AlertDialog.Description>{$t`Your changes to this view will be lost.`}</AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel>{$t`Keep editing`}</AlertDialog.Cancel>
+      <AlertDialog.Action onclick={onCancel}>{$t`Leave`}</AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

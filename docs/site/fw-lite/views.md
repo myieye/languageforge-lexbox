@@ -44,6 +44,12 @@ to see which view it is.
 - **Is a task missing?** Tasks for read-only fields aren't in the list. Choose another view
   to see them.
 
+## The heading isn't the same as the word {/* #display-as */}
+
+The heading shows the word as the dictionary displays it. If your view has no **Display as**
+field, a grey line under **Word** shows that form where it differs. Neither of them is a
+mistake. To change the displayed form, choose a view that has **Display as**.
+
 ## Choose the default view for your team {/* #default-view */}
 
 For managers of projects on Lexbox.

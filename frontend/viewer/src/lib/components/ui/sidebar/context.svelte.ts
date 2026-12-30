@@ -43,6 +43,8 @@ class SidebarState {
   handleShortcutKeydown = (e: KeyboardEvent) => {
     if (e.key === SIDEBAR_KEYBOARD_SHORTCUT && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
+      // There it's meant as bold
+      if (e.target instanceof HTMLElement && e.target.isContentEditable) return;
       this.toggle();
     }
   };
