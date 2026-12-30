@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {tick} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -125,6 +126,14 @@
 
   let deleted = $state(false);
   const showCommentDialog = $derived(showComments && features.comments);
+  let commentsButton = $state<HTMLElement | null>(null);
+  let commentsPanel = $state<HTMLElement>();
+  /** With the focus: the panel comes after the whole word in the Tab order, and closing it removes the button that was pressed. */
+  async function toggleComments(show: boolean): Promise<void> {
+    showComments = show;
+    await tick();
+    (show ? commentsPanel?.querySelector('button') : commentsButton)?.focus();
+  }
 
   const entryUnreadResource = resource(
     () => (features.comments ? dedupedEntryId : undefined),
@@ -202,7 +211,8 @@
                 aria-label={entryUnreadCount > 0
                   ? $t`Comments, ${entryUnreadCount} unread`
                   : $t`Comments`}
-                onclick={() => showComments = !showComments}
+                bind:ref={commentsButton}
+                onclick={() => toggleComments(!showComments)}
               />
               {#if entryUnreadCount > 0}
                 <span
@@ -283,14 +293,16 @@
           minSize={20}
           class="flex min-h-0 min-w-0 flex-col"
         >
-          <CommentDialog
-            bind:open={() => showCommentDialog, (v) => showComments = v}
-            subjectType={SubjectType.Entry}
-            subjectId={entry.id}
-            unreadComments={entryUnreadResource.current}
-            onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
-            class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
-          />
+          <div class="contents" bind:this={commentsPanel}>
+            <CommentDialog
+              bind:open={() => showCommentDialog, (v) => void toggleComments(v)}
+              subjectType={SubjectType.Entry}
+              subjectId={entry.id}
+              unreadComments={entryUnreadResource.current}
+              onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+              class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
+            />
+          </div>
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>
