@@ -4,6 +4,7 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Harmony;
+using LexCore.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -1107,5 +1108,45 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         secondSync.CrdtChanges.Should().Be(0);
         secondSync.FwdataChanges.Should().Be(0);
         (await crdtApi.GetEntry(added.Id))!.MorphType.Should().Be(MorphTypeKind.Circumfix);
+    }
+
+    /// <summary>Lite doesn't know the parts, so nothing it or FieldWorks does with the word may touch them or look like a difference</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartsOfACircumfix_StayAsTheyAreInLaterSyncs()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var added = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "ke\u0301- -b" } }, MorphType = MorphTypeKind.Circumfix });
+        await Sync();
+        var lexEntry = fwdataApi.EntriesRepository.GetObject(added.Id);
+        var parts = lexEntry.AlternateFormsOS.ToArray();
+        parts.Should().HaveCount(2);
+
+        var before = (await crdtApi.GetEntry(added.Id))!;
+        var after = before.Copy();
+        after.LexemeForm["en"] = "c- -d";
+        after.CitationForm["en"] = "shown";
+        await crdtApi.UpdateEntry(before, after);
+        (await Sync()).CrdtChanges.Should().Be(0);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor, () =>
+            parts[0].Form.SetVernacularDefaultWritingSystem("in FieldWorks"));
+
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+        lexEntry.AlternateFormsOS.Should().Equal(parts);
+        lexEntry.LexemeFormOA.Form.VernacularDefaultWritingSystem.Text.Should().Be("c- -d");
+        lexEntry.LexemeFormOA.IsAbstract.Should().BeTrue();
+        await crdtApi.DeleteEntry(added.Id);
+        await Sync();
+        parts.Should().AllSatisfy(p => p.IsValidObject.Should().BeFalse());
+
+        async Task<SyncResult> Sync()
+        {
+            var result = await _syncService.Sync(crdtApi, fwdataApi, snapshot);
+            snapshot = await _fixture.RegenerateAndGetSnapshot();
+            return result;
+        }
     }
 }

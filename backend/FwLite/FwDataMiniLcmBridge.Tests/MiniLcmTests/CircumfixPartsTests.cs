@@ -43,6 +43,10 @@ public class CircumfixPartsTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     [InlineData("-a- -b-")]
     [InlineData("-a- -b")]
     [InlineData("=a= *b")]
+    [InlineData("a- -")]
+    [InlineData("- -")]
+    [InlineData("a- b -c")]
+    [InlineData("k\u00e9- -\u1ebf")]
     public async Task CreateEntry_GivesACircumfixThePartsThatFLExDoes(string text)
     {
         var ours = Describe(await CreateEntry(new() { ["fr"] = text }, senses: new Sense { Gloss = { ["en"] = "gloss" } }));
@@ -86,6 +90,9 @@ public class CircumfixPartsTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     [Theory]
     [InlineData("whole")]
     [InlineData("a- ~b")]
+    [InlineData("a- .")]
+    [InlineData(". -b")]
+    [InlineData("  ")]
     public async Task CreateEntry_GivesATextWithoutTwoPartsNone(string text)
     {
         var entry = await CreateEntry(new() { ["fr"] = text });
