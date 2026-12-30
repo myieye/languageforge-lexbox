@@ -59,7 +59,7 @@ async function openLikeTheApp({type = 'project', empty = false}: {type?: 'projec
       return {miniLcm: new FakeDotNetObject(), projectData: {name: code, code, id: code, clientId: code, role: 'Editor', lastUserId: 'me'}};
     };
     window.lexbox.ServiceProvider.setService('ProjectServicesProvider' as never, {
-      tryGetCrdtProjectName: (code: string) => Promise.resolve(code), openCrdtProject: open, openFwDataProject: open,
+      openCrdtProject: open, openFwDataProject: open,
     } as never);
   });
   await goTo('/project/another/nowhere');

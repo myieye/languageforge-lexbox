@@ -567,7 +567,8 @@
             {@render preview(entry)}
           </div>
         {/if}
-        <ScrollArea bind:viewportRef={entryScrollViewportRef} class={cn('min-w-0 grow md:pr-2')}>
+        <!-- scroll-pb: the browser keeps the field that someone types in above the add button -->
+        <ScrollArea bind:viewportRef={entryScrollViewportRef} viewportClass="max-md:scroll-pb-24" class={cn('min-w-0 grow md:pr-2')}>
           {#if dictionaryPreview === 'show'}
             <div class="md:pl-2">
               {@render preview(entry)}

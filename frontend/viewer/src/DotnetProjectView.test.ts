@@ -28,7 +28,6 @@ describe('DotnetProjectView', () => {
     setupServiceProvider();
     setupBrowserAppServices();
     window.lexbox.ServiceProvider.setService(DotnetService.ProjectServicesProvider, {
-      tryGetCrdtProjectName: () => Promise.resolve(undefined),
       openCrdtProject: () => Promise.resolve(undefined),
       openFwDataProject: () => Promise.resolve(undefined),
     } as Partial<IProjectServicesProvider> as IProjectServicesProvider);
@@ -56,7 +55,6 @@ describe('DotnetProjectView', () => {
     setupServiceProvider();
     setupBrowserAppServices();
     window.lexbox.ServiceProvider.setService(DotnetService.ProjectServicesProvider, {
-      tryGetCrdtProjectName: () => Promise.resolve('Open project'),
       openCrdtProject: () => Promise.resolve(scope),
       openFwDataProject: () => Promise.resolve(scope),
     } as Partial<IProjectServicesProvider> as IProjectServicesProvider);
@@ -92,4 +90,23 @@ describe('DotnetProjectView', () => {
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(document.body.textContent).not.toContain('Project not found');
   });
+
+  it.each([['crdt', 'openCrdtProject'], ['fwdata', 'openFwDataProject']] as const)(
+    'asks .NET to open a %s project before the project view renders, and for nothing else first', async (type, open) => {
+      const calls: string[] = [];
+      projectView.mockImplementationOnce(() => void calls.push('render'));
+      setupServiceProvider();
+      setupBrowserAppServices();
+      window.lexbox.ServiceProvider.setService(DotnetService.ProjectServicesProvider, new Proxy({}, {
+        get: (_, method: string) => () => {
+          calls.push(method);
+          return Promise.resolve(undefined);
+        },
+      }) as IProjectServicesProvider);
+
+      view = mount(DotnetProjectView, {target: document.body, props: {code: 'project', type}});
+
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Project not found'));
+      expect(calls).toEqual([open, 'render']);
+    });
 });
