@@ -79,6 +79,9 @@ public class WritingSystemRandomSyncTests(ITestOutputHelper output)
                 Raw.Should().Be(settled);
                 var crdt = await Crdt.GetWritingSystems();
                 var fw = await Fw.GetWritingSystems();
+                // Only the sorting of texts is synced
+                foreach (var ws in crdt.Vernacular.Concat(crdt.Analysis).Concat(fw.Vernacular).Concat(fw.Analysis).Where(ws => ws.IsAudio))
+                    (ws.IcuCollationRules, ws.SystemCollationLocale) = (null, null);
                 crdt.Should().BeEquivalentTo(fw, options => options.WithStrictOrdering()
                     .Excluding(member => member.Name == nameof(WritingSystem.Order) || member.Name == nameof(WritingSystem.Exemplars)
                         || member.Name == nameof(WritingSystem.Id) || member.Name == nameof(WritingSystem.MaybeId)));
