@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
@@ -349,6 +350,69 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
             (Id("second"), new MoveSenseToEntryChange(Id("second"), Id("Into"), 3)));
 
         await SyncShouldGive("From(moved:one:to-moved:three:also-gone:four second:two:to-second last:to-gone)");
+    }
+
+    /// <summary>Deleted when the sense was gone already</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ItComesBackWithoutAPartOfSpeechOrDomainThatIsDeletedSince(bool setInFwLite, bool deletedInFieldWorks)
+    {
+        var partOfSpeech = await FwData.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "deleted" } });
+        var domain = await FwData.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "9.9.9", Abbreviation = { ["en"] = "9.9.9" }, Name = { ["en"] = "deleted" } });
+        await Import("From(moved last)", "Into(own)");
+        if (!setInFwLite)
+        {
+            await FwData.SetSensePartOfSpeech(Id("moved"), partOfSpeech.Id);
+            await FwData.AddSemanticDomainToSense(Id("moved"), domain);
+        }
+        await Sync();
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: false);
+        await Receive(time,
+        [
+            .. setInFwLite ? new (Guid, IChange)[] { (Id("moved"), new SetPartOfSpeechChange(Id("moved"), partOfSpeech.Id)), (Id("moved"), new AddSemanticDomainChange(domain, Id("moved"))) } : [],
+            (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)),
+            .. deletedInFieldWorks ? [] : new (Guid, IChange)[] { (partOfSpeech.Id, new DeleteChange<PartOfSpeech>(partOfSpeech.Id)), (domain.Id, new DeleteChange<SemanticDomain>(domain.Id)) },
+        ]);
+        if (deletedInFieldWorks)
+        {
+            await FwData.DeletePartOfSpeech(partOfSpeech.Id);
+            await FwData.DeleteSemanticDomain(domain.Id);
+        }
+
+        await SyncShouldGive("From(moved last)");
+        foreach (var api in new[] { FwData, Crdt })
+        {
+            var sense = (await api.GetSense(Id("From"), Id("moved")))!;
+            (sense.PartOfSpeechId, sense.PartOfSpeech).Should().Be((null, null));
+            sense.SemanticDomains.Should().BeEmpty();
+        }
+    }
+
+    /// <summary>FieldWorks deletes the file along with the last picture that shows it. A file can also be missing by itself.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ItComesBackWhenThePictureFileIsDeletedSince(bool withThePicture)
+    {
+        await Import("From(moved last)", "Into(own)");
+        var folder = Path.Combine(fixture.FwDataApi.Cache.LangProject.LinkedFilesRootDir, "Pictures");
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, $"{Guid.NewGuid()}.jpg");
+        await File.WriteAllTextAsync(file, "picture");
+        var uri = fixture.Services.GetRequiredService<IMediaAdapter>().MediaUriFromPath(file, fixture.FwDataApi.Cache);
+        await FwData.CreatePicture(Id("From"), Id("moved"), new Picture { Id = Id("picture"), MediaUri = uri });
+        await Sync();
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: false);
+        await Receive(time, (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)));
+        if (withThePicture) await FwData.DeletePicture(Id("From"), Id("moved"), Id("picture"));
+        File.Delete(file);
+
+        await SyncShouldGive("From(moved last)");
+        foreach (var api in new[] { FwData, Crdt })
+            (await api.GetSense(Id("From"), Id("moved")))!.Pictures.Select(p => p.Id).Should().Equal(withThePicture ? [] : [Id("picture")]);
     }
 
     [Fact]
