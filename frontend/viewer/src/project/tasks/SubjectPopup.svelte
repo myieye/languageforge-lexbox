@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {IsShort} from '$lib/hooks/is-short.svelte';
   import {type IEntry, WritingSystemType} from '$lib/dotnet-types';
   import * as Drawer from '$lib/components/ui/drawer';
   import * as Editor from '$lib/components/editor';
@@ -130,7 +131,7 @@
 </script>
 
 <Drawer.Root bind:open={() => !!entry, open => {if (!open) entry = undefined;}}>
-  <Drawer.Content class="mx-auto max-w-4xl">
+  <Drawer.Content class="mx-auto max-w-4xl" data-short={IsShort.value || undefined}>
     <XButton onclick={() => entry = undefined} class="absolute right-2 top-2 z-10" />
     <Drawer.Header class="flex-row flex-nowrap items-center gap-3 pe-10 short:py-1">
       <Progress value={completed} max={total} class="h-3 flex-1" aria-label={$t`Progress`} aria-valuetext={$t`${completed} of ${total} done`} />

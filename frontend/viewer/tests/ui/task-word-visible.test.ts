@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {DemoProjectPage} from './demo-project.page';
 
-test('the word, the question and the field stay visible above the keyboard of a phone', async ({page}) => {
+for (const keyboard of ['makes the page smaller', 'covers the page']) test(`the word, the question and the field stay visible when the keyboard of a phone ${keyboard}`, async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
@@ -24,7 +24,11 @@ test('the word, the question and the field stay visible above the keyboard of a 
   const popup = page.getByRole('dialog');
   const field = popup.getByRole('textbox', {name: 'Eng'});
   await expect(field).toBeFocused();
-  await page.setViewportSize({width: 390, height: 400});
+  if (keyboard === 'makes the page smaller') await page.setViewportSize({width: 390, height: 400});
+  else await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport, 'height', {value: 400});
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  });
   await field.pressSequentially('typed');
   await field.evaluate((el) => el.scrollIntoView({block: 'nearest'})); // as phones do when the keyboard opens
 
@@ -32,6 +36,12 @@ test('the word, the question and the field stay visible above the keyboard of a 
   await expect(popup.getByText('Type a Definition')).toBeInViewport({ratio: 1});
   await expect(field).toBeInViewport({ratio: 1});
   await expect(popup.getByRole('button', {name: 'Next'})).toBeInViewport({ratio: 1});
+  if (keyboard === 'covers the page') {
+    // Above the keyboard, or as near to its top as the drawer puts itself
+    const {y} = (await popup.boundingBox())!;
+    const {y: fieldY, height} = (await field.boundingBox())!;
+    expect(fieldY + height - y).toBeLessThan(400);
+  }
   // Nothing lies over the word
   const covered = await popup.locator('strong').first().evaluate((el) => {
     const {left, top, height} = el.getBoundingClientRect();
