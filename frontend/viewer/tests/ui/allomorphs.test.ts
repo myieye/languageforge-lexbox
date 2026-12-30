@@ -99,6 +99,42 @@ test.describe('Allomorphs', () => {
     expect(text!.x + text!.width).toBeLessThanOrEqual(box!.x + box!.width);
   });
 
+  test('says so when they cannot be loaded, and can try again', async ({page}) => {
+    const project = await open(page, allomorphs);
+    await project.selectEntryByFilter('allonone');
+    await expect(page.getByRole('heading', {name: 'allonone'})).toBeVisible();
+    const getAllomorphs = await page.evaluateHandle(entryId => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const original = demoApi.getAllomorphs.bind(demoApi);
+      demoApi.getAllomorphs = id => id === entryId ? Promise.reject(new Error('no answer')) : original(id);
+      return original;
+    }, entryId);
+    await project.selectEntryByFilter('allomain');
+
+    await expect(field(page).getByRole('status')).toContainText("Couldn't load the allomorphs.");
+    await expect(field(page).getByRole('listitem')).toHaveCount(0);
+    await page.evaluate(original => void (window.__PLAYWRIGHT_UTILS__.demoApi.getAllomorphs = original), getAllomorphs);
+    await field(page).getByRole('button', {name: 'Try again'}).click();
+    await expect(field(page).getByRole('listitem')).toHaveCount(5);
+    await expect(field(page).getByRole('status')).toHaveCount(0);
+  });
+
+  test('a right-to-left form keeps its marker and its place', async ({page}) => {
+    await open(page, [allomorph('\u05d0\u05d1', {form: {seh: '\u05d0\u05d1', ny: '\u05d2\u05d3'}})]);
+    const [first, second] = await Promise.all(['seh', 'ny'].map(ws => field(page).locator(`[data-ws="${ws}"]`)));
+    await expect(first).toHaveText('\u05d0\u05d1-');
+    const [firstBox, secondBox] = await Promise.all([first.boundingBox(), second.boundingBox()]);
+    expect(firstBox!.x).toBeLessThan(secondBox!.x);
+    // a prefix is joined at its end, which is on the left
+    const marker = await first.evaluate(element => {
+      const range = document.createRange();
+      range.setStart(element.firstChild!, 2);
+      range.setEnd(element.firstChild!, 3);
+      return range.getBoundingClientRect().x - element.getBoundingClientRect().x;
+    });
+    expect(marker).toBeLessThan(2);
+  });
+
   test('is not asked for in a Lite project', async ({page}) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));

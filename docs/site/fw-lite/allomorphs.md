@@ -24,6 +24,8 @@ change them in FieldWorks Lite.
 - You opened a project that you downloaded from Lexbox. Allomorphs aren't shown there yet, but they are
   safe in the FieldWorks project.
 
+If it says **Couldn't load the allomorphs**, choose **Try again**. Nothing is lost.
+
 ## What do the lines say?
 
 The allomorphs are in the same order as in FieldWorks Classic. Each line shows:

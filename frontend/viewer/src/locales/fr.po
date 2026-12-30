@@ -1265,6 +1265,10 @@ msgstr "Impossible d'obtenir le statut FieldWorks Classic de Lexbox."
 msgid "Couldn't load results for this search. Showing the previous results."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Couldn't load the allomorphs."
+msgstr ""
+
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Couldn't load the plugin file."
 msgstr ""
@@ -5117,6 +5121,7 @@ msgstr ""
 msgid "Try {0}"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
