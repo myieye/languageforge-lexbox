@@ -3,8 +3,7 @@ using LexCore.Sync;
 namespace Testing.FwHeadless.Services;
 
 /// <summary>What a sync does to the data when nothing goes wrong</summary>
-[Collection(nameof(SyncSimulationTemplate))]
-public class SyncSimulationTests(SyncSimulationTemplate template)
+public class SyncSimulationTests(SyncSimulationTemplate template) : IClassFixture<SyncSimulationTemplate>
 {
     [Fact]
     public async Task Sync_ExchangesTheEditsOfBothSides()

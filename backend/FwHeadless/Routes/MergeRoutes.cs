@@ -4,6 +4,7 @@ using FwLiteProjectSync;
 using LcmCrdt;
 using LcmCrdt.RemoteSync;
 using LexCore.Sync;
+using LexCore.Utils;
 using LexData;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -94,6 +95,7 @@ public static class MergeRoutes
     internal static async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> SyncHarmonyProject(
         Guid projectId,
         IProjectLookupService projectLookupService,
+        SyncHostedService syncHostedService,
         IServiceProvider services,
         CancellationToken stoppingToken
     )
@@ -106,6 +108,9 @@ public static class MergeRoutes
             activity?.SetStatus(ActivityStatusCode.Error, "Project not found");
             return TypedResults.NotFound("Project not found");
         }
+
+        using var reservation = syncHostedService.TryReserve(projectId);
+        if (reservation is null) return SyncInProgress(activity);
 
         // Fresh scope so the worker's CurrentProjectService isn't the one the request-pipeline
         // middleware already set the project context on (which would trip SetupProjectContext).
@@ -124,17 +129,32 @@ public static class MergeRoutes
     }
 
 
-    static async Task<Results<Ok, NotFound<string>>> RegenerateProjectSnapshot(
+    private static ProblemHttpResult SyncInProgress(Activity? activity)
+    {
+        activity?.SetStatus(ActivityStatusCode.Ok, "A sync is queued or running");
+        return TypedResults.Problem("A sync is queued or running for this project, try again once it has finished",
+            statusCode: StatusCodes.Status409Conflict);
+    }
+
+    internal static async Task<Results<Ok, NotFound<string>, ProblemHttpResult>> RegenerateProjectSnapshot(
         Guid projectId,
         CurrentProjectService projectContext,
         IProjectLookupService projectLookupService,
         ProjectSnapshotService projectSnapshotService,
+        PendingMergeService pendingMergeService,
+        SyncHostedService syncHostedService,
         SnapshotAtCommitService snapshotAtCommitService,
+        CrdtProjectsService projectsService,
+        CrdtSyncService crdtSyncService,
+        HarmonySyncScheduler harmonySyncScheduler,
+        IServiceProvider services,
         IOptions<FwHeadlessConfig> config,
         // required: the snapshot is the merge base, so it must come from a fixed commit, not the live CRDT copy,
         // which harmony syncs and lexicon API writes change at any time
         Guid commitId,
-        bool preserveAllFieldWorksCommits = false
+        bool preserveAllFieldWorksCommits = false,
+        // a pending merge has a snapshot of its own, which would replace this one when the next sync finishes it
+        bool discardPendingMerge = false
     )
     {
         using var activity = FwHeadlessActivitySource.Value.StartActivity();
@@ -153,11 +173,79 @@ public static class MergeRoutes
             return TypedResults.NotFound("Project not found");
         }
 
+        // After the reservation, because no Harmony sync is scheduled while there is one
+        var finishedSentMerge = false;
+        using var uploadSentMerge = Defer.Action(() =>
+        {
+            if (finishedSentMerge) harmonySyncScheduler.RequestSync(projectId);
+        });
+        // Until the end, or a sync could leave another pending merge behind, which would be discarded without anyone having asked for it
+        using var reservation = syncHostedService.TryReserve(projectId);
+        if (reservation is null) return SyncInProgress(activity);
+
         var fwDataProject = config.Value.GetFwDataProject(projectId);
+        var hasPendingMerge = PendingMergeService.Exists(fwDataProject);
+        if (hasPendingMerge && !discardPendingMerge)
+        {
+            activity?.SetStatus(ActivityStatusCode.Ok, "A merge is pending");
+            return TypedResults.Problem(
+                "The last merge isn't finished yet. Sync again to finish it, or set discardPendingMerge to replace its snapshot too",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+        PendingMerge? pendingMerge;
+        try
+        {
+            pendingMerge = await pendingMergeService.Get(fwDataProject);
+        }
+        catch (UnreadablePendingMergeException e)
+        {
+            activity?.AddException(e);
+            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        // The next sync ends that one, after it has sent what is left of it. The new snapshot makes it outdated if it isn't yet.
+        if (pendingMerge?.IsOutdated is true || (pendingMerge?.Sent is false && !await PendingMergeService.WasNeverSaved(fwDataProject, pendingMerge)))
+            hasPendingMerge = false;
+        if (pendingMerge is { Sent: true, IsOutdated: false } sentMerge)
+        {
+            // FW Lite users may already have this merge and may have changed it again. So it's never dropped, but finished here:
+            // without it in our own database and in the new snapshot, the next sync would write FieldWorks' values over their changes.
+            if (!preserveAllFieldWorksCommits)
+            {
+                activity?.SetStatus(ActivityStatusCode.Ok, "A sent merge is pending");
+                return TypedResults.Problem(
+                    $"The merge {sentMerge.Id} was already sent to FieldWorks, so it can't be discarded. Sync the project to finish it, " +
+                    "or set preserveAllFieldWorksCommits=true as well, which keeps it in the new snapshot",
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+            try
+            {
+                await using var fork = await projectsService.OpenFork(new CrdtProject("crdt", PendingMergeService.ForkPath(fwDataProject)));
+                await crdtSyncService.SyncWithFork(fork.Services.GetRequiredService<DataModel>());
+                await SyncWorker.EnsureMergeArrived(sentMerge, fork.Services, services);
+                finishedSentMerge = true;
+            }
+            catch (Exception e)
+            {
+                activity?.AddException(e);
+                if (!await PendingMergeService.IsForkLost(fwDataProject))
+                {
+                    return TypedResults.Problem(
+                        $"The merge {sentMerge.Id} was sent to FieldWorks, but couldn't be finished: {e.GetBaseException().Message}. " +
+                        "The project's pending_merge folder still has it, so keep that. Solve the problem, and call this again or sync the project",
+                        statusCode: StatusCodes.Status500InternalServerError);
+                }
+                return TypedResults.Problem(
+                    $"The merge {sentMerge.Id} was sent to FieldWorks, but the database with FieldWorks' changes is missing or damaged: {e.GetBaseException().Message}. " +
+                    "The only way on is to delete the project's pending_merge folder by hand and to call this again. The next sync then takes FieldWorks' " +
+                    "values of that merge once more, and writes them over what FW Lite users have changed in the same fields since",
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+        }
         if (!await projectSnapshotService.RegenerateProjectSnapshotAtCommit(snapshotAtCommitService, fwDataProject, commitId, preserveAllFieldWorksCommits))
         {
             return TypedResults.NotFound($"Commit {commitId} not found");
         }
+        if (hasPendingMerge) pendingMergeService.Abandon(fwDataProject);
         return TypedResults.Ok();
     }
 
