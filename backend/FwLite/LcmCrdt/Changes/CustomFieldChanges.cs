@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -40,24 +41,28 @@ public class CreateCustomFieldDefinitionChange(
     }
 }
 
+/// <summary>
+/// A member that is missing means unchanged, so that a later app can add one here without an older app emptying it: give a new one a type that
+/// can be missing, and list the change again in a model version. For <see cref="Help"/> null is a value, the others are never null
+/// </summary>
 public class EditCustomFieldDefinitionChange(
     Guid entityId,
-    string label,
-    string? help,
-    int wsSelector,
-    bool valuesAreSynced) : EditChange<CustomFieldDefinition>(entityId), ISelfNamedType<EditCustomFieldDefinitionChange>
+    string? label = null,
+    Optional<string?> help = default,
+    int? wsSelector = null,
+    bool? valuesAreSynced = null) : EditChange<CustomFieldDefinition>(entityId), ISelfNamedType<EditCustomFieldDefinitionChange>
 {
-    public string Label { get; } = label;
-    public string? Help { get; } = help;
-    public int WsSelector { get; } = wsSelector;
-    public bool ValuesAreSynced { get; } = valuesAreSynced;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Label { get; } = label;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<string?> Help { get; } = help;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? WsSelector { get; } = wsSelector;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? ValuesAreSynced { get; } = valuesAreSynced;
 
     public override ValueTask ApplyChange(CustomFieldDefinition entity, IChangeContext context)
     {
-        entity.Label = Label;
-        entity.Help = Help;
-        entity.WsSelector = WsSelector;
-        entity.ValuesAreSynced = ValuesAreSynced;
+        entity.Label = Label ?? entity.Label;
+        entity.Help = Help.Or(entity.Help);
+        entity.WsSelector = WsSelector ?? entity.WsSelector;
+        entity.ValuesAreSynced = ValuesAreSynced ?? entity.ValuesAreSynced;
         return ValueTask.CompletedTask;
     }
 }
