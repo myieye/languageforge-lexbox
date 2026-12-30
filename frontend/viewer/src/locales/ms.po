@@ -49,6 +49,10 @@ msgstr ""
 msgid "\"{0}\" is already in the dictionary."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "“{0}” is in the list now, and “{1}” was not added."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr ""
@@ -1944,6 +1948,10 @@ msgstr ""
 #. Notice above the entries list when a search failed; the list still shows the results of the search before it
 #: src/project/browse/EntriesList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Couldn't load the allomorphs."
 msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
@@ -7740,6 +7748,7 @@ msgstr ""
 
 #: src/home/HomeView.svelte
 #: src/home/RetryMessage.svelte
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/lib/merge/DuplicatesView.svelte
@@ -8617,6 +8626,10 @@ msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Your files are saved on this device."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Your first try was added after all"
 msgstr ""
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts

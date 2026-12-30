@@ -102,6 +102,42 @@ test.describe('Allomorphs', () => {
     expect(text!.x + text!.width).toBeLessThanOrEqual(box!.x + box!.width);
   });
 
+  test('says so when they cannot be loaded, and can try again', async ({page}) => {
+    const project = await open(page, allomorphs);
+    await project.selectEntryByFilter('allonone');
+    await expect(page.getByRole('heading', {name: 'allonone'})).toBeVisible();
+    const getAllomorphs = await page.evaluateHandle(entryId => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const original = demoApi.getAllomorphs.bind(demoApi);
+      demoApi.getAllomorphs = id => id === entryId ? Promise.reject(new Error('no answer')) : original(id);
+      return original;
+    }, entryId);
+    await project.selectEntryByFilter('allomain');
+
+    await expect(field(page).getByRole('status')).toContainText("Couldn't load the allomorphs.");
+    await expect(field(page).getByRole('listitem')).toHaveCount(0);
+    await page.evaluate(original => void (window.__PLAYWRIGHT_UTILS__.demoApi.getAllomorphs = original), getAllomorphs);
+    await field(page).getByRole('button', {name: 'Try again'}).click();
+    await expect(field(page).getByRole('listitem')).toHaveCount(5);
+    await expect(field(page).getByRole('status')).toHaveCount(0);
+  });
+
+  test('a right-to-left form keeps its marker and its place', async ({page}) => {
+    await open(page, [allomorph('\u05d0\u05d1', {form: {seh: '\u05d0\u05d1', ny: '\u05d2\u05d3'}})]);
+    const [first, second] = ['seh', 'ny'].map(ws => field(page).locator(`[data-ws="${ws}"]`));
+    await expect(first).toHaveText('\u05d0\u05d1-');
+    const [firstBox, secondBox] = await Promise.all([first.boundingBox(), second.boundingBox()]);
+    expect(firstBox!.x).toBeLessThan(secondBox!.x);
+    // a prefix is joined at its end, which is on the left
+    const marker = await first.evaluate(element => {
+      const range = document.createRange();
+      range.setStart(element.firstChild!, 2);
+      range.setEnd(element.firstChild!, 3);
+      return range.getBoundingClientRect().x - element.getBoundingClientRect().x;
+    });
+    expect(marker).toBeLessThan(2);
+  });
+
   test('is not asked for in a Lite project', async ({page}) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -255,30 +291,52 @@ test.describe('Adding an allomorph', () => {
     expect(await saved(page)).toHaveLength(1);
   });
 
-  test('one that was added without an answer is not added twice', async ({page}) => {
+  for (const retryWith of ['im', 'in']) {
+    test(`one that was added without an answer is not added twice: ${retryWith}`, async ({page}) => {
+      await open(page, []);
+      const getAllomorphs = await page.evaluateHandle(() => {
+        const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+        const [addAllomorph, getAllomorphs] = [demoApi.addAllomorph.bind(demoApi), demoApi.getAllomorphs.bind(demoApi)];
+        demoApi.addAllomorph = async (...args) => {
+          demoApi.addAllomorph = () => Promise.reject(new Error('The id is already in use'));
+          demoApi.getAllomorphs = () => Promise.reject(new Error('no answer'));
+          await addAllomorph(...args);
+          throw new Error('no answer');
+        };
+        return getAllomorphs;
+      });
+      await addButton(page).click();
+      await formInput(page).fill('im');
+      await submit(page);
+      await expect(page.getByText('no answer').first()).toBeVisible();
+      await page.evaluate(original => void (window.__PLAYWRIGHT_UTILS__.demoApi.getAllomorphs = original), getAllomorphs);
+
+      await formInput(page).fill(retryWith);
+      await submit(page);
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(field(page).getByRole('listitem')).toHaveText(/^\s*im-\s*$/);
+      expect((await saved(page)).map(({form}) => form)).toEqual([{seh: 'im'}]);
+      await expect(page.getByText('Your first try was added after all')).toHaveCount(retryWith === 'im' ? 0 : 1);
+      if (retryWith !== 'im') await expect(page.getByText('“im-” is in the list now, and “in-” was not added.')).toBeVisible();
+    });
+  }
+
+  test('one that was added but maybe not saved is shown with the error', async ({page}) => {
     await open(page, []);
     await page.evaluate(() => {
       const {demoApi} = window.__PLAYWRIGHT_UTILS__;
-      const [addAllomorph, getAllomorphs] = [demoApi.addAllomorph.bind(demoApi), demoApi.getAllomorphs.bind(demoApi)];
+      const addAllomorph = demoApi.addAllomorph.bind(demoApi);
       demoApi.addAllomorph = async (...args) => {
-        demoApi.addAllomorph = () => Promise.reject(new Error('The id is already in use'));
-        demoApi.getAllomorphs = () => {
-          demoApi.getAllomorphs = getAllomorphs;
-          return Promise.reject(new Error('no answer'));
-        };
         await addAllomorph(...args);
-        throw new Error('no answer');
+        throw new Error('disk full');
       };
     });
     await addButton(page).click();
     await formInput(page).fill('im');
     await submit(page);
-    await expect(page.getByText('no answer').first()).toBeVisible();
-    await expect(field(page).getByRole('listitem', {includeHidden: true})).toHaveCount(1);
-
-    await submit(page);
     await expect(dialog(page)).toHaveCount(0);
-    expect(await saved(page)).toHaveLength(1);
+    await expect(field(page).getByRole('listitem')).toHaveCount(1);
+    await expect(page.getByText('disk full').first()).toBeVisible();
   });
 
   test('is not offered when read-only', async ({page}) => {

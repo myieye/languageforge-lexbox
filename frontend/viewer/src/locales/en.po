@@ -44,6 +44,10 @@ msgstr "“{0}” changed an entry"
 msgid "\"{0}\" is already in the dictionary."
 msgstr "\"{0}\" is already in the dictionary."
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "“{0}” is in the list now, and “{1}” was not added."
+msgstr "“{0}” is in the list now, and “{1}” was not added."
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
@@ -1940,6 +1944,10 @@ msgstr "Couldn't load more results"
 #: src/project/browse/EntriesList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
 msgstr "Couldn't load results for this search. Showing the previous results."
+
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Couldn't load the allomorphs."
+msgstr "Couldn't load the allomorphs."
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Couldn't load the plugin file."
@@ -7735,6 +7743,7 @@ msgstr "Try {0}"
 
 #: src/home/HomeView.svelte
 #: src/home/RetryMessage.svelte
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/lib/merge/DuplicatesView.svelte
@@ -8613,6 +8622,10 @@ msgstr "Your files are saved on this device and will be uploaded the next time y
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Your files are saved on this device."
 msgstr "Your files are saved on this device."
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Your first try was added after all"
+msgstr "Your first try was added after all"
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."

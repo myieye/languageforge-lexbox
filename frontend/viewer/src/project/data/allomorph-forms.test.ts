@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {isSameForm} from './allomorph-forms';
+import {isEqualForm, isSameForm} from './allomorph-forms';
 
 it.each([
   [{en: 'a'}, {en: 'a'}, true],
@@ -10,4 +10,13 @@ it.each([
   [{}, {}, false],
 ])('isSameForm: %j and %j: %s', (a, b, same) => {
   expect(isSameForm(a, b)).toBe(same);
+});
+
+it.each([
+  [{en: 'caf\u00e9'}, {en: 'cafe\u0301', fr: ''}, true],
+  [{en: 'a'}, {en: 'a', fr: 'b'}, false],
+  [{en: 'a'}, {en: 'b'}, false],
+])('isEqualForm: %j and %j: %s', (a, b, equal) => {
+  expect(isEqualForm(a, b)).toBe(equal);
+  expect(isEqualForm(b, a)).toBe(equal);
 });

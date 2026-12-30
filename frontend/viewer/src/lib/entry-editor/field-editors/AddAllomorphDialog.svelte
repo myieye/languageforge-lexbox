@@ -2,13 +2,14 @@
   import type {IAllomorph, IEntry, IMultiString, MorphTypeKind} from '$lib/dotnet-types';
   import * as Editor from '$lib/components/editor';
   import {MultiWsInput, type WsInputNote} from '$lib/components/field-editors';
+  import {AppNotification} from '$lib/notifications/notifications';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useSaveHandler} from '$lib/services/save-event-service.svelte';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {randomId} from '$lib/utils';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
-  import {isSameForm} from '$project/data/allomorph-forms';
+  import {isEqualForm, isSameForm} from '$project/data/allomorph-forms';
   import {checkLexemeForm, findMorphType, type LexemeFormCheck} from '$project/data/morph-type-markers';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -36,6 +37,8 @@
 
   let entryId = '';
   let id = '';
+  /** An earlier try can have been added without an answer */
+  let tried = false;
   let form = $state<IMultiString>({});
   let showNotes = $state(false);
   let continuing = $state(false);
@@ -48,6 +51,7 @@
     continuing = !!draft && !alternateForms.some(allomorph => allomorph.id === draft.id);
     id = continuing ? draft!.id : randomId();
     form = continuing ? {...draft!.form} : {};
+    tried = continuing;
     showNotes = false;
   });
 
@@ -102,18 +106,42 @@
 
   async function submit() {
     const [toEntryId, newId, text] = [entryId, id, $state.snapshot(stored)];
-    try {
-      await saveHandler.handleSave(() => unlessConnectionLost(() => api.addAllomorph(toEntryId, newId, text, morphType)));
-    } catch (error) {
-      // It may have been added all the same, now or on an earlier try
-      const allomorphs = await unlessConnectionLost(() => api.getAllomorphs(toEntryId)).catch(() => []);
-      if (!allomorphs.some(allomorph => allomorph.id === newId)) {
-        if (error instanceof ConnectionLostError) throw new Error($t`The allomorph may not have been added. Try again when the connection is back.`, {cause: error});
-        throw error;
-      }
+    function added() {
+      drafts.delete(toEntryId);
+      onadded(newId);
     }
-    drafts.delete(toEntryId);
-    onadded(newId);
+    await saveHandler.handleSave(async () => {
+      const earlier = tried && (await unlessConnectionLost(() => api.getAllomorphs(toEntryId))).find(allomorph => allomorph.id === newId);
+      if (earlier) {
+        added();
+        if (!isEqualForm(earlier.form, text)) {
+          AppNotification.display($t`Your first try was added after all`, {
+            type: 'warning',
+            description: $t`“${display(earlier.form)}” is in the list now, and “${display(text)}” was not added.`,
+          });
+        }
+        return;
+      }
+      tried = true;
+      try {
+        await unlessConnectionLost(() => api.addAllomorph(toEntryId, newId, text, morphType));
+      } catch (error) {
+        const allomorphs = await unlessConnectionLost(() => api.getAllomorphs(toEntryId)).catch(() => []);
+        const isAdded = allomorphs.some(allomorph => allomorph.id === newId);
+        if (isAdded) {
+          added();
+          open = false;
+        }
+        if (!(error instanceof ConnectionLostError)) throw error;
+        if (!isAdded) throw new Error($t`The allomorph may not have been added. Try again when the connection is back.`, {cause: error});
+        return;
+      }
+      added();
+    });
+  }
+
+  function display(form: IMultiString): string {
+    return writingSystemService.vernacularNoAudio.map(({wsId}) => morphTypes.decorate(form[wsId], morphType)).filter(Boolean).join(', ');
   }
 </script>
 

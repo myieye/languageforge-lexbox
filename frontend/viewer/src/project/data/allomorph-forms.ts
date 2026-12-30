@@ -6,3 +6,8 @@ export function isSameForm(a: ReadonlyDeep<IMultiString>, b: ReadonlyDeep<IMulti
   const shared = Object.keys(a).filter(wsId => a[wsId] && b[wsId]);
   return !!shared.length && shared.every(wsId => a[wsId].normalize() === b[wsId].normalize());
 }
+
+/** The same text in every writing system */
+export function isEqualForm(a: ReadonlyDeep<IMultiString>, b: ReadonlyDeep<IMultiString>): boolean {
+  return Object.keys({...a, ...b}).every(wsId => (a[wsId] ?? '').normalize() === (b[wsId] ?? '').normalize());
+}

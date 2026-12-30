@@ -72,7 +72,7 @@
   const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
   // Not one of the view's fields: those come from Entry, and custom views would offer it where it can't show
   const alternateForms = useAlternateForms(() => !modalMode && viewService.currentView.base === ViewBase.FieldWorks ? entry : undefined);
-  const showAllomorphs = $derived(!!alternateForms.current.length || (!readonly && !!alternateForms.newType));
+  const showAllomorphs = $derived(!!alternateForms.current.length || alternateForms.failed || (!readonly && !!alternateForms.newType));
   const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
     field.fieldId === 'variants' ? [field, {fieldId: 'allomorphs', show: showAllomorphs}] : field));
   const morphTypeOptions = $derived(morphTypes.current

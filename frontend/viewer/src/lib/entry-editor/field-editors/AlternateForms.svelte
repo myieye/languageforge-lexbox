@@ -47,6 +47,12 @@
 </script>
 
 <div>
+  {#if alternateForms.failed}
+    <p class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
+      {$t`Couldn't load the allomorphs.`}
+      <Button variant="outline" size="xs" icon="i-mdi-refresh" onclick={() => alternateForms.refresh()}>{$t`Try again`}</Button>
+    </p>
+  {/if}
   {#if alternateForms.current.length}
     <ul aria-labelledby={labelledBy} class="rounded-md border divide-y">
       {#each alternateForms.current as allomorph (allomorph.id)}
@@ -57,7 +63,7 @@
         <li {@attach added && scrollIntoView} data-added={added || undefined} class="data-added:bg-primary/15 transition-colors flex flex-wrap items-baseline gap-x-4 px-3 py-2">
           <span class="min-w-12 break-words">
             {#each forms as {wsId, text, color}, i (wsId)}
-              {i ? ', ' : ''}<span class={color} lang={wsId} data-ws={wsId}>{text}</span>
+              {i ? ', ' : ''}<bdi class={color} lang={wsId} data-ws={wsId}>{text}</bdi>
             {:else}
               <span class="text-muted-foreground">{isProcess ? $t`Affix process` : $t`(no form)`}</span>
             {/each}
