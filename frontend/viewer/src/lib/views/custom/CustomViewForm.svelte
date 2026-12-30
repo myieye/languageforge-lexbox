@@ -102,7 +102,7 @@
     <div class="flex flex-col gap-2">
       <div class="text-sm font-medium">{$t`Fields`}</div>
       <p class="text-sm text-muted-foreground">
-        {$t`Select "${canBeEdited}" behind a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there.`}
+        {$t`Select "${canBeEdited}" next to a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there.`}
       </p>
       <div class="grid items-start gap-3 md:grid-cols-2">
         <CustomViewEntityFields

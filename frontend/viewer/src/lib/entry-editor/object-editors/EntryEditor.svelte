@@ -217,7 +217,12 @@
     return elementRect.top <= viewportHeight;
   }
 
-  const sensesReadonly = $derived(readonly || isAllReadOnly(viewService.currentView.senseFields));
+  // A meaning without fields of its own is only there for its examples and complex forms
+  const sensesReadonly = $derived.by(() => {
+    const {entryFields, senseFields, exampleFields} = viewService.currentView;
+    return readonly || isAllReadOnly(hasVisibleFields(senseFields) ? senseFields
+      : [...exampleFields, ...entryFields.filter(f => f.fieldId === 'complexForms')]);
+  });
   const examplesReadonly = $derived(readonly || isAllReadOnly(viewService.currentView.exampleFields));
   const showExamples = $derived(hasVisibleFields(viewService.currentView.exampleFields));
   const showSenses = $derived(showExamples || hasVisibleFields(viewService.currentView.senseFields)
