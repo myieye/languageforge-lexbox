@@ -2188,6 +2188,13 @@ components:
             - type: integer
             - type: string
           format: int32
+        refusedMerges:
+          pattern: '^-?(?:0|[1-9]\d*)$'
+          anyOf:
+            - type: integer
+            - type: string
+          format: int32
+          default: 0
     SyncState:
       required:
         - clientHeads

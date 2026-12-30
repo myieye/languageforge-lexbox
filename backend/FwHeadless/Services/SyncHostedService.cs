@@ -484,7 +484,8 @@ public class SyncWorker(
                     pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi, lexemeForms);
                 });
 
-            logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}", result.CrdtChanges, result.FwdataChanges);
+            logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}, RefusedMerges: {RefusedMerges}",
+                result.CrdtChanges, result.FwdataChanges, result.RefusedMerges);
 
             // Save only queues the write. Closing waits for it, so that Send/Receive doesn't read or replace a file that is still being written.
             // Throws if saving failed: then nothing may be sent, and the snapshot must stay as it was.

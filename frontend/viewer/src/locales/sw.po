@@ -378,6 +378,13 @@ msgstr ""
 msgid "{num, plural, one {# meaning} other {# meanings}}"
 msgstr ""
 
+#. Added after "Sync complete. ..." when FieldWorks Classic refused merges that someone made in FieldWorks Lite.
+#. Merge: two entries (words) or senses (meanings) combined into one. "What was merged away" is the one that should have disappeared.
+#. # is the number of merges.
+#: src/project/sync/FwClassicSyncView.svelte
+msgid "{num, plural, one {# merge could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.} other {# merges could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.}}"
+msgstr ""
+
 #: src/project/browse/EntriesList.svelte
 msgid "{num, plural, one {# more result} other {# more results}}"
 msgstr ""

@@ -328,7 +328,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
     }
 
-    public record Result(Entry[] FwData, Entry[] Crdt, int Changes);
+    public record Result(Entry[] FwData, Entry[] Crdt, int Changes, int Refused = 0);
 
     /// <summary>
     /// Merges that the CRDT has and FieldWorks doesn't. Only what was in the snapshot counts: an entry that came back in FieldWorks after its merge was synced
@@ -386,7 +386,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
 
         if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes);
         var after = await fwdataApi.GetAllEntries().ToArrayAsync();
-        return new(after, WithRefused(crdtEntries, after), changes);
+        // A word and its meaning that were refused together were one merge
+        var refusedMerges = refused.Count(id => !entryOf.TryGetValue(id, out var entryId) || !refused.Contains(entryId));
+        return new(after, WithRefused(crdtEntries, after), changes, refusedMerges);
 
         // liblcm takes back what it did until then. If this stopped the sync, it would also stop every later one
         async Task<bool> TryMerge(Guid id, Guid intoId, Func<Task> merge)

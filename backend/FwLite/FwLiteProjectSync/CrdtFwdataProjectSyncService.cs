@@ -295,7 +295,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += relinked;
         crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries, unreadIds, crdtApi, reversalLinks.ReadCrdt);
 
-        return new SyncResult(crdtChanges, fwdataChanges);
+        return new SyncResult(crdtChanges, fwdataChanges, merged.Refused);
     }
 
     /// <summary>
