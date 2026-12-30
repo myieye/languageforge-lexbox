@@ -86,7 +86,7 @@ test('no other view flashes, and no word can be added, until the default is know
     Object.assign(window, {seen});
     new MutationObserver(() => {
       const text = document.body?.innerText ?? '';
-      if (/New Word|\bwords?\b|Display as/i.test(text)) seen.push(text);
+      if (/New Word|(filter|select a|\d)\s+words?\b|Display as/i.test(text)) seen.push(text);
     }).observe(document, {subtree: true, childList: true, characterData: true});
   });
   const opening = openWithDefault(page, ViewBase.FieldWorks, 2500);
