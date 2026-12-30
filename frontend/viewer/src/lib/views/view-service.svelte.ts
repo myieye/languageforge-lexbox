@@ -64,17 +64,20 @@ export class ViewService {
     return this.views.find(v => v.id === this.#customViewService.defaultViewId);
   }
 
+  /** Another device may have set another default since the project was opened. Doesn't change the current view */
+  async refreshDefaultView(): Promise<void> {
+    await this.#customViewService.newest();
+  }
+
   /** Chooses the view once. A default that arrives or changes later waits until the project is opened again: no field may disappear while somebody types */
   openWhenLoaded(): void {
     if (this.ready || this.#projectStorage.currentView.loading || !this.#customViewService.settled) return;
     untrack(() => {
       const ownChoice = this.#projectStorage.currentView.current;
       this.#defaultAtOpening = this.#customViewService.defaultViewId;
-      if (this.#selectedId === null) {
-        const choice = choiceToKeepAtOpening(ownChoice, this.#defaultAtOpening);
-        if (choice !== ownChoice) void this.#projectStorage.currentView.set(choice);
-        this.#selectedId = viewAtOpening(this.views, choice, this.#defaultAtOpening).id;
-      }
+      const choice = choiceToKeepAtOpening(ownChoice, this.#defaultAtOpening);
+      if (choice !== ownChoice) void this.#projectStorage.currentView.set(choice);
+      this.#selectedId = viewAtOpening(this.views, choice, this.#defaultAtOpening).id;
       this.#ready = true;
     });
   }

@@ -146,10 +146,10 @@ describe('opening a project', () => {
     project.wait = (load) => (load === failing ? Promise.reject(new Error('offline')) : Promise.resolve());
     const before = project.choice;
     // The storage passes its error on
-    const ignore = (event: PromiseRejectionEvent | Error) => { if ('preventDefault' in event) event.preventDefault(); };
-    process.on('unhandledRejection', ignore as never);
+    function ignore() {}
+    process.on('unhandledRejection', ignore);
     const views = await project.open();
-    process.off('unhandledRejection', ignore as never);
+    process.off('unhandledRejection', ignore);
     expect(views.currentView.id).toBe(LITE);
     expect(project.choice).toBe(before);
   });

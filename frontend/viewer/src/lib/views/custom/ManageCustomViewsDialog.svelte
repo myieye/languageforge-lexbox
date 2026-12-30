@@ -109,23 +109,25 @@
                 {$t`Based on ${view.base === ViewBase.FieldWorks ? FW_CLASSIC_VIEW.name : FW_LITE_VIEW.name}`}
               </div>
             </div>
-            {#if view.id === customViewService.defaultViewId}
-              <Badge variant="outline" class="ms-1">{$t`Default`}</Badge>
-            {/if}
-            {#if view.id === viewService.currentView.id}
-              <Badge variant="secondary" class="mx-1">{$t`Current`}</Badge>
-            {:else}
-              <Button
-                variant="outline"
-                size="sm"
-                class="mx-1 shrink-0"
-                title={$t`Use ${view.name}`}
-                aria-label={$t`Use ${view.name}`}
-                onclick={(e) => use(view, e.currentTarget)}
-              >
-                {$t`Use`}
-              </Button>
-            {/if}
+            <div class="flex shrink-0 items-center gap-1 max-sm:flex-col">
+              {#if view.id === customViewService.defaultViewId}
+                <Badge variant="outline" class="ms-1">{$t`Default`}</Badge>
+              {/if}
+              {#if view.id === viewService.currentView.id}
+                <Badge variant="secondary" class="mx-1">{$t`Current`}</Badge>
+              {:else}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="mx-1 shrink-0"
+                  title={$t`Use ${view.name}`}
+                  aria-label={$t`Use ${view.name}`}
+                  onclick={(e) => use(view, e.currentTarget)}
+                >
+                  {$t`Use`}
+                </Button>
+              {/if}
+            </div>
             <Button
               variant="ghost"
               size="icon"

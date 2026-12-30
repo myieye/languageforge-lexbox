@@ -6,12 +6,14 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import ManageCustomViewsButton from '$lib/views/custom/ManageCustomViewsButton.svelte';
   import Markdown from 'svelte-exmarkdown';
+  import {onMount} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {isCustomView} from '$lib/views/view-data';
   import {ViewBase} from '$lib/dotnet-types';
 
   let {onClose}: {onClose?: () => void} = $props();
   const viewService = useViewService();
+  onMount(() => void viewService.refreshDefaultView());
 
   function getCurrentView() {
     return viewService.ready ? viewService.currentView.id : '';
