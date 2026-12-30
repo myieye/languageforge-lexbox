@@ -133,7 +133,7 @@ public class CrdtEntryApi(
         {
             entryCount++;
             if (HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
-            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, customFields, homographs));
+            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, homographs, customFields));
             createdEntryIds.Add(entry.Id);
             if (changeList.Count > BulkCreateBatchSize)
             {
@@ -168,8 +168,8 @@ public class CrdtEntryApi(
     private IEnumerable<IChange> CreateEntryChanges(Entry entry,
         Dictionary<Guid, SemanticDomain> semanticDomains,
         HashSet<Guid> createdEntryIds,
-        KnownCustomFields customFields,
-        HashSet<Guid> homographs)
+        HashSet<Guid> homographs,
+        KnownCustomFields customFields)
     {
         foreach (var change in CreateWithImportedNumber(entry, homographs)) yield return change;
         foreach (var change in CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields)) yield return change;
