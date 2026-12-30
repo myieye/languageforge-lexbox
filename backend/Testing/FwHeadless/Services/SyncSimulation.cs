@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using FwDataMiniLcmBridge;
@@ -25,6 +26,7 @@ using MiniLcm.Models;
 using MiniLcm.Validators;
 using Moq;
 using SIL.Harmony;
+using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.LCModel;
 using SIL.LCModel.Core.Cellar;
@@ -434,6 +436,17 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     {
         var scope = LexboxServices.CreateAsyncScope();
         return (scope, (CrdtMiniLcmApi)await scope.ServiceProvider.OpenCrdtProject(_lexboxProject));
+    }
+
+    /// <summary>For the message of a test that finds too many</summary>
+    public async Task<string> NewestChanges(int count)
+    {
+        var (scope, _) = await OpenInLexbox();
+        await using var _scope = scope;
+        await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var options = scope.ServiceProvider.GetRequiredService<IOptions<HarmonyConfig>>().Value.JsonSerializerOptions;
+        var commits = (await db.Set<Commit>().Include(c => c.ChangeEntities).ToArrayAsync()).DefaultOrder();
+        return string.Join('\n', commits.SelectMany(c => c.ChangeEntities.Select(e => JsonSerializer.Serialize(e.Change, options))).TakeLast(count));
     }
 
     private HarmonySyncScheduler FakeScheduler()

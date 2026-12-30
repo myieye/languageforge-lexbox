@@ -67,8 +67,21 @@ export class Device {
   }
 
   async openProject(): Promise<void> {
-    await this.page.goto(`${this.launcher.getBaseUrl()}/project/${projectCode}/browse`);
+    await this.gotoProject();
     await this.projectPage.waitFor();
+  }
+
+  /** Somebody new is asked for a view above the list */
+  async openFirstProject(): Promise<void> {
+    await this.gotoProject();
+    const question = this.page.getByRole('region', {name: 'How should your dictionary look?'});
+    await question.getByRole('button', {name: 'Close'}).click();
+    await expect(question).toBeHidden();
+    await this.projectPage.waitFor();
+  }
+
+  private async gotoProject(): Promise<void> {
+    await this.page.goto(`${this.launcher.getBaseUrl()}/project/${projectCode}/browse`);
   }
 
   async openEntry(id: string): Promise<void> {
@@ -120,7 +133,7 @@ async function useDevice(username: string, browser: Browser, testInfo: TestInfo,
     await device.login(username);
     await ensureProjectCrdtReady(device.page, device.lexbox, projectCode);
     await device.homePage.downloadProject(device.lexbox, projectCode);
-    await device.openProject();
+    await device.openFirstProject();
     await use(device);
   } finally {
     await device.stop();

@@ -252,22 +252,34 @@ public static class EntrySync
     public static async Task<int> ReorderSenses(Entry entry, IList<Sense> ordered, IReadOnlySet<Guid> subsenses, IMiniLcmApi api)
     {
         if (entry.Senses.Select(s => s.Id).SequenceEqual(ordered.Select(s => s.Id))) return 0;
-        var changes = await SeparateSharedPositions(entry, api);
         var stays = FindSensesThatStay(entry.Senses, ordered, subsenses);
-        for (var i = 0; i < ordered.Count; i++)
+        var start = 0;
+        for (var i = 0; i <= ordered.Count; i++)
         {
-            if (!stays.Add(ordered[i].Id)) continue;
-            await api.SubmitMoveSense(entry.Id, ordered[i].Id,
-                new BetweenPosition(ordered.Take(i).LastOrDefault(s => stays.Contains(s.Id))?.Id, ordered.Skip(i + 1).FirstOrDefault(s => stays.Contains(s.Id))?.Id));
-            changes++;
+            if (i < ordered.Count && !stays.Contains(ordered[i].Id)) continue;
+            await PlaceBetweenNeighbours(start, i - 1);
+            start = i + 1;
         }
-        return changes;
+        return ordered.Count - stays.Count;
+
+        // The middle one first: one after the other, each would halve the space that is left, and after about 50 there is none
+        async Task PlaceBetweenNeighbours(int first, int last)
+        {
+            if (first > last) return;
+            var middle = (first + last) / 2;
+            await api.SubmitMoveSense(entry.Id, ordered[middle].Id, new BetweenPosition(ordered.ElementAtOrDefault(first - 1)?.Id, ordered.ElementAtOrDefault(last + 1)?.Id));
+            await PlaceBetweenNeighbours(first, middle - 1);
+            await PlaceBetweenNeighbours(middle + 1, last);
+        }
     }
 
-    /// <summary>As many top level senses as possible that are in the right order already, and then as many subsenses</summary>
+    /// <summary>
+    /// As many top level senses as possible that are in the right order already, and then as many subsenses.
+    /// Only one of those that share a position, which two devices can give them: nothing can be put between them.
+    /// </summary>
     private static HashSet<Guid> FindSensesThatStay(IList<Sense> before, IList<Sense> ordered, IReadOnlySet<Guid> subsenses)
     {
-        var oldIndex = before.Select((sense, index) => (sense.Id, index)).ToDictionary(s => s.Id, s => s.index);
+        var positions = before.ToDictionary(s => s.Id, s => s.Order);
         // for each sense, the best chain that ends with it
         var chains = new (int Weight, int Previous)[ordered.Count];
         var best = -1;
@@ -276,7 +288,7 @@ public static class EntrySync
             var previous = -1;
             for (var j = 0; j < i; j++)
             {
-                if (oldIndex[ordered[j].Id] < oldIndex[ordered[i].Id] && (previous < 0 || chains[j].Weight > chains[previous].Weight)) previous = j;
+                if (positions[ordered[j].Id] < positions[ordered[i].Id] && (previous < 0 || chains[j].Weight > chains[previous].Weight)) previous = j;
             }
             chains[i] = ((previous < 0 ? 0 : chains[previous].Weight) + (subsenses.Contains(ordered[i].Id) ? 1 : ordered.Count + 1), previous);
             if (best < 0 || chains[i].Weight > chains[best].Weight) best = i;
@@ -284,22 +296,6 @@ public static class EntrySync
         HashSet<Guid> stays = [];
         for (var i = best; i >= 0; i = chains[i].Previous) stays.Add(ordered[i].Id);
         return stays;
-    }
-
-    /// <summary>
-    /// Two devices can give their senses the same position, and nothing can be put between those, so the new order needs them apart.
-    /// </summary>
-    private static async Task<int> SeparateSharedPositions(Entry entry, IMiniLcmApi api)
-    {
-        var changes = 0;
-        for (var i = 1; i < entry.Senses.Count; i++)
-        {
-            if (entry.Senses[i].Order > entry.Senses[i - 1].Order) continue;
-            var next = entry.Senses.FirstOrDefault(s => s.Order > entry.Senses[i].Order);
-            await api.SubmitMoveSense(entry.Id, entry.Senses[i].Id, new BetweenPosition(entry.Senses[i - 1].Id, next?.Id));
-            changes++;
-        }
-        return changes;
     }
 
     public static UpdateObjectInput<Entry>? EntryDiffToUpdate(Entry beforeEntry, Entry afterEntry)
