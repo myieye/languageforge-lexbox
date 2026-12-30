@@ -37,10 +37,11 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         if (changes.Length == 0 && changedWritingSystems.Count == 0) return;
         var writingSystems = await dbContext.WritingSystemsOrdered.ToArrayAsync();
         var morphTypes = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
+        // Not when a writing system changed too: the text could be the same now, but not in the old writing systems
+        var canSkip = changedWritingSystems.Count == 0 && !await IsFromANewerApp(dbContext);
         foreach (var change in changes)
         {
-            // Not when a writing system changed too: the text could be the same now, but not in the old writing systems
-            if (changedWritingSystems.Count == 0 && HasSameIndexedText(change, writingSystems, morphTypes)) continue;
+            if (canSkip && HasSameIndexedText(change, writingSystems, morphTypes)) continue;
             if (change.ClrType == typeof(Entry))
             {
                 if (change.Kind == ProjectedChangeKind.Delete) entryIdsToRemove.Add(change.EntityId);
@@ -136,6 +137,14 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
             UNION
             SELECT EntryId FROM Sense WHERE Gloss LIKE {key} OR Definition LIKE {key}
             """).ToArrayAsync();
+    }
+
+    // A newer app may index a text that this one doesn't know. Replacing the record leaves that column null,
+    // which tells the newer app to fill the table again. A skipped record would keep the old text for good.
+    private static async Task<bool> IsFromANewerApp(LcmCrdtDbContext dbContext)
+    {
+        var columns = await dbContext.Database.SqlQuery<int>($"SELECT count(*) AS Value FROM pragma_table_info('EntrySearchRecord')").SingleAsync();
+        return columns > dbContext.Model.FindEntityType(typeof(EntrySearchRecord))!.GetProperties().Count();
     }
 
     // Replacing a record reads the whole search table (Id isn't indexed), so it's skipped when the text is the same.
