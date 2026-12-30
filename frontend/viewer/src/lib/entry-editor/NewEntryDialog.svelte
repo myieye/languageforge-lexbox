@@ -36,6 +36,8 @@
   import {newEntryFields} from './new-entry-fields';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
   import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
+  import {useEntryAutosave} from './entry-autosave.svelte';
+  import {mergeEdit, same} from './merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useMergeLabels} from '$lib/merge/merge-labels';
   import {useFeatures} from '$lib/services/feature-service';
@@ -57,6 +59,7 @@
   dialogsService.invokeNewEntryDialog = openWithValue;
   const api = useMiniLcmApi();
   const saveHandler = useSaveHandler();
+  const autosave = useEntryAutosave();
   const features = useFeatures();
   const labels = useMergeLabels();
   const addedMeanings = useAddedMeanings();
@@ -182,15 +185,18 @@
           description: [typedForm, writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed)].filter(Boolean).join(': ')});
         return;
       }
-      offerToUndoMeaning(result.entry, result.sense);
       if ('elsewhere' in result) {
+        offerToUndoMeaning(result.entry, result.sense);
         if (requester !== request) return;
         errors = [pt(
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the sense to ${labels.word(result.entry)}.`,
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the meaning to ${labels.word(result.entry)}.`, viewService.currentView)];
         return;
       }
-      if (requester !== request) return; // closed meanwhile
+      if (requester === request) await editor?.commit();
+      const isClosed = requester !== request;
+      offerToUndoMeaning(result.entry, isClosed ? result.sense : saveMeaningTypedSince(typed, result));
+      if (isClosed) return;
       addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
       request.resolve(result.entry);
       requester = undefined;
@@ -198,6 +204,14 @@
     } finally {
       loading = false;
     }
+  }
+
+  /** What was typed while the meaning was being added */
+  function saveMeaningTypedSince(before: ISense, {entry: target, sense: added}: {entry: IEntry, sense: ISense}): ISense {
+    if (!sense) return added; // removed
+    const {merged} = mergeEdit<ISense>(before, $state.snapshot(sense), added);
+    if (!same(added, merged)) autosave.save(target, {...target, senses: target.senses.map(s => s.id === added.id ? merged : s)});
+    return merged;
   }
 
   function goneMessage(mergedInto?: IEntry): string {

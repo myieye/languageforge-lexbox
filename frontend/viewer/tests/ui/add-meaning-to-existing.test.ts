@@ -72,6 +72,32 @@ test('adds what was typed as the last meaning, and shows it', async ({page}) => 
   expect(await glosses(page)).toEqual(['child', 'beginner', 'pupil', 'apprentice', 'student']);
 });
 
+test('adds what was typed while the meaning was being added', async ({page}) => {
+  await start(page);
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const createSense = api.createSense.bind(api);
+    api.createSense = async (...args) => {
+      await new Promise<void>(resolve => (window as unknown as {answer?: () => void}).answer = resolve);
+      return createSense(...args);
+    };
+  });
+  const dialog = await typeWord(page, 'kalumba', 'student');
+  await addButton(page).click();
+  await page.waitForFunction(() => 'answer' in window);
+  await field(dialog, 'gloss').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' of a school');
+  await page.evaluate(() => (window as unknown as {answer: () => void}).answer());
+
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => glosses(page)).toEqual(['child', 'beginner', 'pupil', 'apprentice', 'student of a school']);
+  await expectAtNewMeaning(page, 'student of a school');
+
+  await undoButton(page).click();
+  await expect.poll(() => glosses(page)).toHaveLength(4);
+});
+
 test('two clicks before the button is disabled add one meaning', async ({page}) => {
   await start(page);
   await typeWord(page, 'kalumba', 'student');
