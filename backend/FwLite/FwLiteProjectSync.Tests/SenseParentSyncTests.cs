@@ -230,8 +230,8 @@ public class SenseParentSyncTests : IAsyncLifetime
         foreach (var name in order.Select(c => c.ToString()))
         {
             var between = new BetweenPosition(previous, next);
-            if (name == "p") await CrdtApi.MoveSense(otherId, _ids[name], between, MoveKind.Reparent);
-            else await CrdtApi.CreateSense(otherId, senses[name], between);
+            if (name != "p") await _fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(), new CreateSenseChange(senses[name], otherId));
+            await CrdtApi.MoveSense(otherId, _ids[name], between, MoveKind.Reparent);
             previous = _ids[name];
         }
         await CrdtApi.CopySenseParents(new Dictionary<Guid, Guid> { [_ids["a"]] = _ids["p"], [_ids["b"]] = _ids["p"] });
