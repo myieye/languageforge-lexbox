@@ -133,6 +133,41 @@ public class ComplexFormComponentTests(ProjectLoaderFixture fixture): ComplexFor
 
         (await Api.GetEntry(entry.Id))!.Components.Should().BeEmpty();
     }
+
+    /// <summary>FLEx deletes such a reference too, when the user goes to another word</summary>
+    [Theory]
+    [InlineData("nothing", true, 0)]
+    [InlineData("nothing", false, 0)]
+    [InlineData("a component", true, 1)]
+    [InlineData("another type", true, 1)]
+    [InlineData("another type", false, 1)]
+    [InlineData("a comment", true, 1)]
+    [InlineData("a comment", false, 1)]
+    [InlineData("a cleared comment", true, 0)]
+    [InlineData("hidden", true, 1)]
+    public async Task AComplexFormReference_GoesWhenNothingIsLeftOfIt(string left, bool typeLast, int references)
+    {
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        var type = await Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "type" } } });
+        var other = await Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "other" } } });
+        await fwApi.AddComplexFormType(_complexFormEntryId, type.Id);
+        if (left == "another type") await fwApi.AddComplexFormType(_complexFormEntryId, other.Id);
+        var component = await fwApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries((await Api.GetEntry(_complexFormEntryId))!, (await Api.GetEntry(_componentEntryId))!));
+        var entry = fwApi.EntriesRepository.GetObject(_complexFormEntryId);
+        var reference = entry.EntryRefsOS.Single();
+        fwApi.Do(() =>
+        {
+            if (left is "a comment" or "a cleared comment") reference.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            if (left == "a cleared comment") reference.Summary.SetAnalysisDefaultWritingSystem("");
+            if (left == "hidden") reference.HideMinorEntry = 1;
+        });
+
+        if (!typeLast) await fwApi.RemoveComplexFormType(_complexFormEntryId, type.Id);
+        if (left != "a component") await fwApi.DeleteComplexFormComponent(component);
+        if (typeLast) await fwApi.RemoveComplexFormType(_complexFormEntryId, type.Id);
+
+        entry.EntryRefsOS.Should().HaveCount(references);
+    }
 }
 
 /// <summary>
