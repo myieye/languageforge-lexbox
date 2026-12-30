@@ -230,18 +230,23 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
         var typed = FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainSenseId1);
         var commented = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
         var hidden = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
+        var withComplexFormType = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
         FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
+        var commentCleared = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
         var shared = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1, _mainSenseId2);
         FwDataApi.Do(() =>
         {
             commented.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            commentCleared.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            commentCleared.Summary.SetAnalysisDefaultWritingSystem("");
             hidden.HideMinorEntry = 1;
+            withComplexFormType.ComplexEntryTypesRS.Add((ILexEntryType)FwDataApi.Cache.LangProject.LexDbOA.ComplexEntryTypesOA.PossibilitiesOS[0]);
         });
 
         if (deleteSense) await Api.DeleteSense(_mainEntryId, _mainSenseId1);
         else await Api.DeleteEntry(_mainEntryId);
 
-        VariantLexEntry.EntryRefsOS.Should().Equal(deleteSense ? [alreadyEmpty, typed, commented, hidden, shared] : [alreadyEmpty, typed, commented, hidden]);
+        VariantLexEntry.EntryRefsOS.Should().Equal(deleteSense ? [alreadyEmpty, typed, commented, hidden, withComplexFormType, shared] : [alreadyEmpty, typed, commented, hidden, withComplexFormType]);
         typed.VariantEntryTypesRS.Should().ContainSingle(t => t.Guid == Spelling);
         commented.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("a comment");
         (await VariantOf()).Should().HaveCount(deleteSense ? 1 : 0, "Lite doesn't show a variant of nothing");
@@ -273,12 +278,13 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
     [InlineData("shown", false)]
     public async Task ANewLink_FillsAnEmptyRefThatSaysNothingElse(string linkIs, bool fills)
     {
+        var ofAnotherSense = FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainSenseId1);
         var blank = FwDataApi.AddVariantRef(_variantEntryId, []);
         var emptied = FwDataApi.AddVariantRef(_variantEntryId, [Spelling]);
         FwDataApi.Do(() =>
         {
-            blank.HideMinorEntry = emptied.HideMinorEntry = 3;
-            emptied.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            ofAnotherSense.HideMinorEntry = blank.HideMinorEntry = emptied.HideMinorEntry = 3;
+            foreach (var entryRef in new[] { ofAnotherSense, emptied }) entryRef.Summary.SetAnalysisDefaultWritingSystem("a comment");
         });
         Guid[] types = linkIs switch { "more" => [Dialectal, Spelling], "other type" => [Dialectal], _ => [Spelling] };
         var link = Variant.FromEntries(_variantEntry, _mainEntry) with
@@ -296,7 +302,8 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
         emptied.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("a comment");
         emptied.HideMinorEntry.Should().Be(3);
         emptied.ComponentLexemesRS.Should().HaveCount(fills ? 1 : 0);
-        VariantLexEntry.EntryRefsOS.Should().HaveCount(linkIs == "shown" ? 3 : 2);
+        ofAnotherSense.ComponentLexemesRS.Should().ContainSingle();
+        VariantLexEntry.EntryRefsOS.Should().HaveCount(linkIs == "shown" ? 4 : 3);
     }
 
     /// <summary>The bridge asks liblcm's rule before it adds a link, so liblcm must decide the same</summary>
