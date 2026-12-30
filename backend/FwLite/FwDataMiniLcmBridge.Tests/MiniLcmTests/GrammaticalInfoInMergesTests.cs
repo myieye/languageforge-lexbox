@@ -94,8 +94,11 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
 
             data.Check(name, merge, chosen, scope);
             // FieldWorks keeps empty info of the target, where a part of speech was chosen here
-            if (controlFailure is null && !chooseThatOfTheSource && (!hasEmptyInfo || merge is Merge.Words || chosen == ofTarget) && data.State() != control.State())
-                scope.AddPreFormattedFailure($"{name}: {data.State()}, but in FieldWorks {control.State()}");
+            if (controlFailure is not null || chooseThatOfTheSource || (hasEmptyInfo && merge is not Merge.Words && chosen != ofTarget)) continue;
+            // A meaning that moves takes equal info that nothing used, and FieldWorks leaves that beside the one that comes along
+            var takesUnused = merge is Merge.MeaningsOfTwoWords;
+            if (data.State(takesUnused) != control.State(takesUnused))
+                scope.AddPreFormattedFailure($"{name}: {data.State(takesUnused)}, but in FieldWorks {control.State(takesUnused)}");
         }
     }
 
@@ -211,8 +214,14 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         /// All info of the word that stays, with how many meanings have it. Not what only words name: LibLCM gives some of them that of their
         /// meaning, depending on which of two equal ones it deletes, and then deletes theirs. We keep it.
         /// </summary>
-        public string State() => string.Join(", ", TargetWord.MorphoSyntaxAnalysesOC.Where(info => _unused.Contains(info) || info.ReferringObjects.OfType<ILexSense>().Any())
-            .Select(info => $"{Describe(info)} x{TargetWord.AllSenses.Count(s => s.MorphoSyntaxAnalysisRA == info)}").Order());
+        public string State(bool withoutUnusedEqual)
+        {
+            var infos = TargetWord.MorphoSyntaxAnalysesOC.Where(info => _unused.Contains(info) || IsUsed(info)).ToArray();
+            if (withoutUnusedEqual) infos = [.. infos.Where(info => IsUsed(info) || !infos.Any(other => IsUsed(other) && Describe(other) == Describe(info)))];
+            return string.Join(", ", infos.Select(info => $"{Describe(info)} x{TargetWord.AllSenses.Count(s => s.MorphoSyntaxAnalysisRA == info)}").Order());
+
+            static bool IsUsed(IMoMorphSynAnalysis info) => info.ReferringObjects.OfType<ILexSense>().Any();
+        }
 
         public void Check(string name, Merge merge, Guid? chosen, AssertionScope scope)
         {
