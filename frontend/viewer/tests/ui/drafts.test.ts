@@ -528,6 +528,8 @@ test.describe('A half-filled new word', () => {
       await page.waitForTimeout(300);
       await gloss.click();
       await page.keyboard.type('typed meanwhile');
+      await dialog.locator('[data-field-id="definition"] .ProseMirror').first().click();
+      await page.keyboard.type('this too');
       if (isClosed) {
         await page.keyboard.press('Escape');
         await expect(dialog).toBeHidden();
@@ -536,8 +538,8 @@ test.describe('A half-filled new word', () => {
       await expect(dialog).toBeHidden();
       await expect.poll(async () => {
         const words = await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzslow'));
-        return words.map((w) => [w.lexemeForm.seh, w.senses.map((s) => s.gloss.en)]);
-      }).toEqual([['zzslow', ['typed meanwhile']]]);
+        return words.map((w) => [w.lexemeForm.seh, w.senses.map((s) => [s.gloss.en, s.definition.en])]);
+      }).toEqual([['zzslow', [['typed meanwhile', {spans: [expect.objectContaining({text: 'this too', ws: 'en'})]}]]]]);
     });
   }
 
@@ -568,6 +570,139 @@ test.describe('A half-filled new word', () => {
       });
     }
   }
+
+  test('that was changed while it was being added is picked as it is now', async ({page}) => {
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.addCustomView({
+      id: crypto.randomUUID(), name: 'Components', base: 'FwLite' as never,
+      entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'components'}], senseFields: [{fieldId: 'gloss'}], exampleFields: [],
+    }));
+    await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
+    await page.getByRole('radio', {name: /^Components/}).click();
+    await page.keyboard.press('Escape');
+    await projectPage.entriesList.entryRows.first().click();
+    await page.getByRole('button', {name: 'Component'}).click();
+    const picker = dialog.first();
+    await picker.getByPlaceholder(/Find/).fill('zzpicked');
+    await picker.getByRole('button', {name: 'Add new word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    await holdNextWord(page);
+    await newWord.getByRole('button', {name: 'Add word'}).click();
+    await expect(page.locator('body[data-creating]')).toBeAttached();
+    await form.fill('zzpicked later');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-create')));
+    await expect(newWord).toBeHidden();
+    await expect(picker.getByRole('row', {name: 'zzpicked later'})).toBeVisible();
+  });
+
+  test('keeps the last state of every word, whatever happens while it is being added', async ({page}) => {
+    test.setTimeout(60_000);
+    let seed = 390;
+    const pick = <T>(options: readonly T[]): T => {
+      seed = (seed * 48271) % 2147483647;
+      return options[seed % options.length];
+    };
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const createEntry = api.createEntry.bind(api);
+      api.createEntry = async (...args) => {
+        document.body.dataset.creating = 'true';
+        const outcome = await new Promise((resolve) => window.addEventListener('test-create', (e) => resolve((e as CustomEvent).detail), {once: true}));
+        delete document.body.dataset.creating;
+        if (outcome === 'refused') throw new Error('refused');
+        if (outcome === 'not arrived') return new Promise(() => {});
+        const added = await createEntry(...args);
+        return outcome === 'answer lost' ? new Promise(() => {}) : added;
+      };
+    });
+    const isCreating = page.locator('body[data-creating]');
+    const settle = (outcome: string) => page.evaluate((detail) => window.dispatchEvent(new CustomEvent('test-create', {detail})), outcome);
+    const definition = dialog.locator('[data-field-id="definition"] .ProseMirror').first();
+    const citation = dialog.locator('[data-field-id="citationForm"] input').first();
+    const add = async () => {
+      await expect(async () => { // the first time only shows the morph type of an affix
+        await form.press('Enter', {timeout: 500});
+        await expect(isCreating.or(page.locator('body:not(:has([role=dialog]))'))).toBeAttached({timeout: 500});
+      }).toPass();
+    };
+
+    const outcomes = ['added', 'closed', 'cancelled', 'refused', 'not arrived', 'answer lost'] as const;
+    const seen = new Set<string>();
+    for (let i = 0; i < 15; i++) {
+      const word = `zzrandom${String.fromCharCode(97 + i)}`;
+      const typed = {form: word, type: 'Stem', citation: '', senses: [['', '']]};
+      const steps: string[] = [];
+      const edit = async () => {
+        const step = pick(['form', 'marker', 'citation', 'gloss', 'definition', 'emptied gloss', 'sense', 'nothing']);
+        steps.push(step);
+        const text = `${step} ${steps.length}`;
+        if (step === 'form' || step === 'marker') {
+          typed.form = word + 'x'.repeat(steps.length);
+          typed.type = step === 'marker' ? 'Suffix' : 'Stem';
+          await form.fill((step === 'marker' ? '-' : '') + typed.form);
+        } else if (step === 'citation') {
+          await citation.fill((typed.citation = text));
+        } else if (step === 'sense') {
+          // not a real click, as the message about a refused word can cover the button
+          const button = typed.senses.length ? dialog.locator('button:has(.i-mdi-trash-can)') : dialog.getByRole('button', {name: /add (meaning|sense)/i});
+          await button.dispatchEvent('click');
+          typed.senses = typed.senses.length ? [] : [['', '']];
+        } else if (step !== 'nothing' && typed.senses.length) {
+          if (step === 'definition') await definition.fill((typed.senses[0][1] = text));
+          else await gloss.fill((typed.senses[0][0] = step === 'gloss' ? text : ''));
+        }
+      };
+
+      await openDialog();
+      await form.fill(word);
+      await edit();
+      await add();
+      await edit();
+      await edit();
+      let expected = structuredClone(typed);
+      const outcome = pick(outcomes);
+      seen.add(outcome);
+      steps.push(outcome);
+      if (outcome === 'closed') {
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+      }
+      if (outcome === 'cancelled') {
+        const sent = await page.evaluate(() => {
+          const key = Object.keys(sessionStorage).find((key) => key.startsWith('draft-new-entry'))!;
+          return (JSON.parse(sessionStorage.getItem(key)!) as [string, {sent: IEntry}][])[0][1].sent;
+        });
+        expected = summary(sent);
+        await dialog.getByRole('button', {name: 'Cancel'}).dispatchEvent('click');
+      }
+      await settle(outcome);
+      if (['refused', 'not arrived', 'answer lost'].includes(outcome)) {
+        await expect(isCreating).not.toBeAttached();
+        if (outcome !== 'refused') {
+          await connection(page, 'lost');
+          await expect(dialog.getByText('may not have been added')).toBeVisible();
+          await connection(page, 'restored');
+        }
+        await edit();
+        await add();
+        if (outcome !== 'answer lost') {
+          await edit();
+          await settle('added');
+        }
+        expected = structuredClone(typed);
+      }
+      await expect(dialog).toBeHidden();
+      await expect.poll(async () => (await page.evaluate((word) => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries(word), word)).map(summary),
+        `${word}: ${steps.join(', ')}`).toEqual([expected]);
+    }
+    expect(seen.size).toBe(outcomes.length);
+
+    function summary(entry: IEntry) {
+      return {
+        form: entry.lexemeForm.seh, type: entry.morphType as string, citation: entry.citationForm.seh ?? '',
+        senses: entry.senses.map((s) => [s.gloss.en ?? '', s.definition.en?.spans.map((span) => span.text).join('') ?? '']),
+      };
+    }
+  });
 
   test('only opened with a search text is not kept', async ({page}) => {
     await openDialog('-zzother');
