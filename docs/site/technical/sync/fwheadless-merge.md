@@ -153,6 +153,7 @@ FieldWorks, comments and new senses in FieldWorks Lite.
   In a field with room for one text (`String`), a text replaces a recording. The recording's file stays.
   A merge made in FieldWorks itself leaves out the merged one's custom texts of the type `MultiString`.
 - When FieldWorks can't make a merge, the senses still move. The rest of the entry stays in FieldWorks and comes back in FieldWorks Lite.
+  Only the log says so. The merge isn't counted among the changes made in FieldWorks.
 
 ### Homograph numbers
 
@@ -188,6 +189,10 @@ Reversal entries are the exception to the rules above: they only go from FieldWo
 shows them but can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
 says. Reversal indexes with the same writing system count as one, and an index that can't be read, for example because
 its writing system code isn't valid, is logged and left as it is in Harmony.
+
+One thing does go back to FwData: the links of a restored word or meaning. When a deleted meaning is removed from FwData,
+its reversal entries there lose their link to it, but Harmony keeps the link, as it was in FwData just before that. When the meaning is restored in FieldWorks Lite, the
+merge creates it in FwData again and links it to those reversal entries again. A reversal entry that was deleted in FieldWorks meanwhile stays deleted.
 
 ## Resetting the hg repo
 

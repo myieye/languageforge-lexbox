@@ -127,7 +127,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         }
     }
 
-    /// <summary>The sense has no grammatical info, but the word does. LibLCM deletes that during the move if nothing else uses it.</summary>
+    /// <summary>The sense has no grammatical info, but the word does. LibLCM would delete that during the move if nothing else uses it.</summary>
     [Theory]
     [InlineData(Target.WithoutSenses, false)]
     [InlineData(Target.WithoutSenses, true)]
@@ -158,9 +158,8 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
 
         word.MorphRA.Should().BeSameAs(variantForm);
         word.SenseRA.Should().BeSameAs(sense);
-        msa.IsValidObject.Should().Be(anotherSenseUsesIt);
-        if (anotherSenseUsesIt) word.MsaRA.Should().BeSameAs(msa);
-        else word.MsaRA.Should().BeNull();
+        msa.IsValidObject.Should().BeTrue();
+        word.MsaRA.Should().BeSameAs(msa);
         oldEntry.MorphoSyntaxAnalysesOC.Should().OnlyContain(m => m.IsValidObject);
     }
 

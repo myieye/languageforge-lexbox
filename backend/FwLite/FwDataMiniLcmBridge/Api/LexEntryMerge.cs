@@ -79,39 +79,23 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     /// </summary>
     private static void KeepInfoOfWords(IMoMorphSynAnalysis[] infos, Action merge, ILexSense? combined = null, ILexSense? into = null)
     {
-        var restore = HoldInfoOfWords(infos, combined, into);
-        merge();
-        restore();
-    }
-
-    /// <summary>For a sense that first moves to the word of the one it is combined with: the move can delete info that only words name, too</summary>
-    /// <returns>What to do after the merge</returns>
-    public static Action HoldInfoOfWords(ILexSense sense, ILexSense into) =>
-        HoldInfoOfWords([.. sense.Entry.MorphoSyntaxAnalysesOC.Union(into.Entry.MorphoSyntaxAnalysesOC)], sense, into);
-
-    private static Action HoldInfoOfWords(IMoMorphSynAnalysis[] infos, ILexSense? combined, ILexSense? into)
-    {
         var words = infos.SelectMany(info => info.ReferringObjects.OfType<IWfiMorphBundle>().Select(word =>
             (Word: word, Sense: word.SenseRA, HasThatOfItsSense: word.SenseRA?.MorphoSyntaxAnalysisRA == info, Same: infos.Where(other => IsSame(info, other)).ToArray()))).ToArray();
         // It would give these the info of their sense, delete their own, and then throw when it compares that
         foreach (var (word, _, hasThatOfItsSense, _) in words) if (!hasThatOfItsSense) word.SenseRA = null;
-        return Restore;
-
-        void Restore()
+        merge();
+        foreach (var (word, sense, hasThatOfItsSense, _) in words)
         {
-            foreach (var (word, sense, hasThatOfItsSense, _) in words)
-            {
-                var now = SenseNow(sense);
-                if (!hasThatOfItsSense) word.SenseRA = now;
-                // Not a word that it cleared altogether
-                else if (word.SenseRA == now) word.MsaRA = now?.MorphoSyntaxAnalysisRA;
-            }
-            // Only now, because LibLCM can delete info as soon as one word gets another
-            foreach (var (word, sense, _, same) in words)
-            {
-                var now = SenseNow(sense);
-                if (word.SenseRA == now) word.MsaRA ??= same.FirstOrDefault(info => info.IsValidObject) ?? now?.MorphoSyntaxAnalysisRA ?? into?.MorphoSyntaxAnalysisRA;
-            }
+            var now = SenseNow(sense);
+            if (!hasThatOfItsSense) word.SenseRA = now;
+            // Not a word that it cleared altogether
+            else if (word.SenseRA == now) word.MsaRA = now?.MorphoSyntaxAnalysisRA;
+        }
+        // Only now, because LibLCM can delete info as soon as one word gets another
+        foreach (var (word, sense, _, same) in words)
+        {
+            var now = SenseNow(sense);
+            if (word.SenseRA == now) word.MsaRA ??= same.FirstOrDefault(info => info.IsValidObject) ?? now?.MorphoSyntaxAnalysisRA ?? into?.MorphoSyntaxAnalysisRA;
         }
 
         ILexSense? SenseNow(ILexSense? sense) => sense is not null && sense == combined ? into : sense;
@@ -252,6 +236,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     /// </summary>
     private void MoveCustomFields(ICmObject from, ICmObject into)
     {
+        ForgetDeletedItems(from);
+        ForgetDeletedItems(into);
         var metaData = Cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
         var data = Cache.DomainDataByFlid;
         foreach (var field in metaData.GetFields(from.ClassID, true, (int)CellarPropertyTypeFilter.OwningAtomic).Where(metaData.IsCustom))
@@ -283,6 +269,30 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
                         data.SetMultiStringAlt(into.Hvo, field, ws, string.IsNullOrEmpty(other.Text) ? text : TsStringUtils.MergeString(text, other, true));
                     }
                     break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// When a list item is deleted, liblcm mostly leaves its id in custom fields with room for one item, and saves it.
+    /// MergeObject throws for such a field, and so does every other way to read or clear it.
+    /// </summary>
+    private void ForgetDeletedItems(ICmObject obj)
+    {
+        var metaData = Cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
+        lock (Cache)
+        {
+            var properties = CustomProperties(Cache);
+            foreach (var field in metaData.GetFields(obj.ClassID, true, (int)CellarPropertyTypeFilter.ReferenceAtomic).Where(metaData.IsCustom))
+            {
+                var isDeleted = properties.GetValueOrDefault(new(obj, field)) switch
+                {
+                    ICmObject item => !item.IsValidObject,
+                    // As it is in the file, until something reads it
+                    ICmObjectId id => !Cache.ServiceLocator.ObjectRepository.IsValidObjectId(id.Guid),
+                    _ => false
+                };
+                if (isDeleted) properties.Remove(new(obj, field));
             }
         }
     }

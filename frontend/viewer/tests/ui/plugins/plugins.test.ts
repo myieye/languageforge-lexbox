@@ -260,6 +260,27 @@ test('a write request waits while the plugin shows an entry over it', async ({pa
   await expect(frame.locator('#status')).toHaveText('created');
 });
 
+test('a waiting write request survives a step back in the history', async ({page}) => {
+  await addPluginViaStudio(page, askingPlugin('Stepping back', 'fwlite.openEntry(entry.id, {mode: "view"});'));
+  await projectCard(page, 'Stepping back').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Stepping back"]');
+  await clickInPlugin(frame.locator('#add'));
+  const entryDialog = page.getByRole('dialog', {name: /^View /});
+  await expect(entryDialog).toBeVisible();
+
+  // Back closes the entry, and the route makes new params
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    history.pushState(null, '');
+    window.addEventListener('popstate', () => resolve(), {once: true});
+    history.back();
+  }));
+  await expect(entryDialog).toBeHidden();
+  const approve = page.getByTestId('plugin-write-dialog').getByRole('button', {name: 'Add entry'});
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect(frame.locator('#status')).toHaveText('created');
+});
+
 test('a write request cannot be approved before the browser has drawn it', async ({page}) => {
   await addPluginViaStudio(page, askingPlugin('Not drawn'));
   await projectCard(page, 'Not drawn').getByRole('button', {name: 'Run'}).click();
@@ -283,6 +304,26 @@ test('a write request cannot be approved before the browser has drawn it', async
   await expect(approve).toBeDisabled();
   await page.evaluate(() => (window as unknown as {drawAgain(): void}).drawAgain());
   await expect(approve).toBeEnabled();
+});
+
+test('every part of a write request can be reached at 400% zoom', async ({page}) => {
+  await addPluginViaStudio(page, askingPlugin('Small screen'));
+  await projectCard(page, 'Small screen').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Small screen"]');
+  await expect(frame.locator('#add')).toBeEnabled();
+  await page.setViewportSize({width: 320, height: 256});
+  await frame.locator('#add').dispatchEvent('click');
+
+  const request = page.getByTestId('plugin-write-dialog');
+  // Off the screen and in nothing that scrolls, it could never be seen
+  for (const part of [request.getByRole('heading'), request.getByRole('button', {name: `Don't allow`})]) {
+    await part.scrollIntoViewIfNeeded();
+    await expect(part).toBeInViewport({ratio: 1});
+  }
+  const approve = request.getByRole('button', {name: 'Add entry'});
+  await expect(approve).toBeEnabled();
+  await approve.press('Enter');
+  await expect(frame.locator('#status')).toHaveText('created');
 });
 
 test('holding Enter approves only one write', async ({page}) => {

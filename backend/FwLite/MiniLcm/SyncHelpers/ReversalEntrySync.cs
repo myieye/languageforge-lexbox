@@ -10,9 +10,11 @@ public static class ReversalEntrySync
 {
     /// <param name="after">Parents before their subentries, and the subentries of one parent in order</param>
     /// <param name="unreadIds">Entries that FieldWorks has but that couldn't be read. They stay as they are</param>
-    public static async Task<int> Sync(ReversalEntry[] after, IReadOnlySet<Guid> unreadIds, IMiniLcmApi api)
+    /// <param name="readBefore">Instead of what the API returns, which has no links to deleted senses</param>
+    public static async Task<int> Sync(ReversalEntry[] after, IReadOnlySet<Guid> unreadIds, IMiniLcmApi api, Func<IAsyncEnumerable<ReversalEntry>>? readBefore = null)
     {
-        var before = await api.GetReversalEntries().ToDictionaryAsync(e => e.Id);
+        readBefore ??= () => api.GetReversalEntries();
+        var before = await readBefore().ToDictionaryAsync(e => e.Id);
         PickOrders(before, after);
 
         var created = after.Where(e => !before.ContainsKey(e.Id)).ToArray();
@@ -20,7 +22,7 @@ public static class ReversalEntrySync
         {
             await api.CreateReversalEntries(created);
             // An entry that came back can be a parent again
-            before = await api.GetReversalEntries().ToDictionaryAsync(e => e.Id);
+            before = await readBefore().ToDictionaryAsync(e => e.Id);
         }
 
         // An index can be read whole or not at all, so an entry that can't be read has left a parent that can, or that is deleted.

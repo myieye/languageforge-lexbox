@@ -12,7 +12,7 @@
   import {cameFromDuplicates, entryBrowseParams, MergeParam} from '$lib/utils/search-params';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
-  import {useCustomFieldDefinitions} from '$project/data';
+  import {useCustomFieldDefinitions, useWritingSystemService} from '$project/data';
   import {watch} from 'runed';
   import {onDestroy, tick} from 'svelte';
   import {navigate, useLocation, useRouter} from 'svelte-routing';
@@ -32,6 +32,7 @@
   const labels = useMergeLabels();
   const mergeUndo = useMergeUndo();
   const customFields = useCustomFieldDefinitions();
+  const writingSystemService = useWritingSystemService();
   const location = useLocation();
   const {base} = useRouter();
   const view = $derived(viewService.currentView);
@@ -67,7 +68,7 @@
     await saveHandler.settled();
     const [entries] = await Promise.all([read(ids), customFields.refetch()]);
     if (!isCurrent() || !entries) return;
-    merge = new MergeState(entries[0], entries[1], customFields.current);
+    merge = new MergeState(entries[0], entries[1], customFields.current, features.allomorphs ? writingSystemService.defaultVernacular?.wsId : undefined);
     void checkLinks();
     await tick();
     heading?.focus();

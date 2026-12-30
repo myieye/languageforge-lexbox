@@ -151,6 +151,22 @@ test('lists what is lost, and swaps the two', async ({page}) => {
   expect((await getEntry(page, GOES))!.senses).toHaveLength(3);
 });
 
+test('in a FieldWorks project, the other lexeme form is kept as an allomorph', async ({page}) => {
+  const [stays, goes] = words();
+  await start(page, [stays, {...goes, lexemeForm: {seh: 'karumba'}}]);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setAllomorphs([]));
+  await openEntry(page, STAYS);
+  await openPicker(page);
+  await page.getByRole('dialog').getByRole('textbox').fill('karumba');
+  await candidates(page).filter({hasText: 'karumba'}).click();
+
+  await expect(page.getByTestId('merge-allomorph')).toHaveText('Kept as an allomorph: karumba');
+  await expect(summary(page)).toHaveText('Everything is kept');
+  await expect(page.getByTestId('merge-lost')).toBeHidden();
+  await page.locator('[data-merge-choice^="entry|lexemeForm"]').getByRole('radio', {name: 'karumba'}).click();
+  await expect(page.getByTestId('merge-allomorph')).toHaveText('Kept as an allomorph: kalumba');
+});
+
 test('lists formatting that is lost although the text is kept', async ({page}) => {
   const [stays, goes] = words();
   const note = (format: object) => ({note: {en: {spans: [{ws: 'en', text: 'Check the tone.', ...format}]}}});
