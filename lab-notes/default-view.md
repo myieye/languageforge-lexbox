@@ -193,13 +193,13 @@ By a second reader, who wrote down an answer of their own before reading this de
 | Fixed id for everyone, `{ ViewId }` | Keep | See the test with a later version below |
 | Room for a role, a person, a lock | Keep, **with two rules added** | A later member needs its type listed again; a lock is a change type of its own |
 | Two devices create the record, null then set, any order, full replay | Keep | The tests in part 5 cover it. One change creates and edits, so there is no "already exists" case |
-| View deleted, set by another, restored | Keep | No reference, so nothing is cleared, and a view that comes back is the default again |
+| View deleted, set by another, restored | Keep | No reference, so nothing is cleared, and a view that comes back would be the default again (read, not run: the app can't bring back a view) |
 | Built-in views by name | Keep, **with a rule added** | A name is stored for ever. New test: a name that only a later version has is kept, passed on, and can be replaced here |
 | Foreign key, dynamic change (#109) | Keep: none | Nothing is copied from the view |
 | Model version | Keep | Harmony refuses gaps, so the number is taken when merging |
 | `ViewId` left out | **Rule added** | It reads as null, so "left out" can never mean "unchanged" for it |
 | `ViewId` as a number or an object | **Rule added** | The app stores the change unread, and the server stops the FieldWorks sync |
-| Server without the type (#267) | Keep | Server first. This is needed again for a later lock type, but not for a later member, which the server reads past |
+| Server without the type (#267) | Keep | Server first. This is needed again for a later lock type, but not for a later member, which the server reads past (read in the code, no server was run) |
 
 **A later version, tried in throwaway code** (not on the branch). Model version 5 got a member `Role` and a lock change. Its changes went through today's app: that keeps `role` as the server sends it and the lock unread, knows nothing of either, and picks another default for everyone. After the update:
 
@@ -231,7 +231,7 @@ People who chose another view long ago and forgot keep it. That is right, becaus
 
 **Found in passing:** the activity must look at the id. A later role's assignment must not read "Set the default view".
 
-**CI run 52643845686** on the design: the viewer unit tests failed in two tests, `diff-entity-coverage` and `change-summary`, because the activity doesn't know the new type. The note named only the first. They stay red here on purpose, because raw JSON would be shown in the activity until it is built.
+**CI run 52643845686** on the design: the viewer unit tests failed in two tests, `diff-entity-coverage` and `change-summary`, because the activity doesn't know the new type. The note named only the first. They stay red here on purpose, because raw JSON would be shown in the activity until it is built. One browser test failed as well, in WebKit, twice: `entries-list.test.ts`, line 457, which compares the words visible before and after a word is added at the end. This branch changes nothing on that screen; it wasn't run again to be sure. The .NET job hadn't started when this was written.
 
 ## Final specification
 
