@@ -316,7 +316,7 @@ public class ProjectLinkService(
                 .Select(u => u.Status).SingleOrDefaultAsync();
             if (status == ProjectLinkUseStatus.Waiting) return ProjectLinkAnswer.Waiting;
             if (status == ProjectLinkUseStatus.Declined) return ProjectLinkAnswer.Declined;
-            if (await WaitingUses(link.ProjectId).CountAsync(u => u.LinkId == link.Id) >= MaxWaitingPeople) return ProjectLinkAnswer.Full;
+            if (status != ProjectLinkUseStatus.Joined && await WaitingUses(link.ProjectId).CountAsync(u => u.LinkId == link.Id) >= MaxWaitingPeople) return ProjectLinkAnswer.Full;
         }
 
         return ProjectLinkAnswer.CanJoin;

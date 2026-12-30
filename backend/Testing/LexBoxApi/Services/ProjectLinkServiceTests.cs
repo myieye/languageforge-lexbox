@@ -657,12 +657,17 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     public async Task OnlyAHundredPeopleCanWait()
     {
         var link = await CreateLink(new() { RequiresApproval = true });
+        var approved = await AddUser();
+        await Join(link, approved);
+        (await Approve(approved)).Should().Be(Joined);
+        await _db.ProjectUsers.Where(pu => pu.UserId == approved).ExecuteDeleteAsync(); // they leave
         foreach (var user in await AddUsers(100))
         {
             await _db.Database.ExecuteSqlAsync($"""INSERT INTO "ProjectLinkUses" ("LinkId", "UserId", "Status") VALUES ({link.Id}, {user}, {(int)ProjectLinkUseStatus.Waiting})""");
         }
 
         (await Join(link, await AddUser())).Should().Be(Full);
+        (await Join(link, approved)).Should().Be(Joined, "they don't wait again");
     }
 
     [Theory]
