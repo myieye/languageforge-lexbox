@@ -35,7 +35,7 @@
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
   import {useDrafts} from './drafts.svelte';
   import {useEntryAutosave} from './entry-autosave.svelte';
-  import {changedTexts, same} from './merge-edit';
+  import {changedTexts, mergeEdit, same} from './merge-edit';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
 
@@ -152,13 +152,15 @@
         return;
       }
 
+      const typed = $state.snapshot(entry);
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
       creatingId = entrySnapshot.id;
       await saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(entrySnapshot)));
+      const added = saveTypedSince(typed, entrySnapshot);
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
-      resolve(entrySnapshot);
+      resolve(added);
       requester = undefined;
       open = false;
     } catch (error) {
@@ -168,6 +170,19 @@
       creatingId = undefined;
       loading = false;
     }
+  }
+
+  /** What was typed while the word was being added, also if the dialog was closed after that */
+  function saveTypedSince(before: IEntry, added: IEntry): IEntry {
+    if (entry.id === added.id) {
+      editor?.commitFields();
+      storeDraft(added);
+    }
+    const draft = drafts.get(added.id);
+    if (!draft) return added; // discarded
+    const {merged} = mergeEdit<IEntry>(before, {...draft.entry, senses: draft.sense ? [draft.sense] : []}, added);
+    if (!same(added, merged)) autosave.save(added, merged);
+    return merged;
   }
 
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
