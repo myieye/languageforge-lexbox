@@ -97,6 +97,9 @@
   /** The entry with what somebody else changed while something was being typed */
   let newer: ReadonlyDeep<IEntry> | undefined;
   let typing = false;
+  /** Counts what is sent and what is answered */
+  let edits = 0;
+  autosave.onSettled(() => edits++);
   watch(() => openedEntry, () => {
     newer = undefined;
     // The list can be older, e.g. when it didn't hear of a change because the connection was lost
@@ -114,8 +117,13 @@
   });
 
   async function refresh(id: string) {
-    const loaded = await projectContext.api.getEntry(id);
-    if (!loaded || entry?.id !== id || !savedEntry) return;
+    let loaded: IEntry | undefined;
+    let editsBefore: number;
+    do {
+      editsBefore = edits;
+      loaded = await projectContext.api.getEntry(id);
+      if (!loaded || entry?.id !== id || !savedEntry) return;
+    } while (editsBefore !== edits); // something was saved meanwhile, so this may be out of date
     const current = autosave.withUnsaved(id, loaded) ?? loaded;
     if (same(current, newer ?? savedEntry)) return; // what was saved here
     newer = current;
@@ -201,7 +209,10 @@
     const {merged, conflicts} = mergeEdit(from, withSubject(from, subject), current);
     if (conflicts.length) notifyNotSaved(current, conflicts.flatMap(c => c.texts));
     newer = undefined;
-    if (!same(current, merged)) autosave.save(current, merged);
+    if (!same(current, merged)) {
+      edits++;
+      autosave.save(current, merged);
+    }
     savedEntry = merged;
     const object = findObject(merged, subject);
     if (object) {

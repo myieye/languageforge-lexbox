@@ -102,3 +102,34 @@ test('a text that somebody else writes in the next meaning of the open word show
   await expect.poll(() => current(0)).toEqual({gloss: 'house', definition: 'my own'});
   await expect.poll(() => current(1)).toEqual({gloss: 'home', definition: `${theirs} and I`});
 });
+
+test('an answer from before the own text was saved does not make the next one get lost', async ({page}) => {
+  const {field, current} = await openWord(page);
+  await field.pressSequentially('mine');
+  await page.evaluate(async () => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntry = api.getEntry.bind(api);
+    const word = (await api.getEntries()).find(({lexemeForm}) => lexemeForm.seh === '!!elsewhere')!;
+    const [before, after] = [(await getEntry(word.id))!, (await getEntry(word.id))!];
+    after.senses[0].gloss.en = 'home';
+    const held: (() => void)[] = [];
+    api.getEntry = async (id) => {
+      const entry = await getEntry(id);
+      await new Promise<void>(resolve => held.push(resolve));
+      return entry;
+    };
+    Object.assign(window, {held, answer: () => {
+      api.getEntry = getEntry;
+      held.forEach(resolve => resolve());
+    }});
+    void api.updateEntry(before, after);
+  });
+  await page.waitForFunction(() => (window as unknown as {held: unknown[]}).held.length > 0);
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).some(key => key.startsWith('unsaved-')))).toBe(false);
+  await page.evaluate(() => (window as unknown as {answer: () => void}).answer());
+  await field.pressSequentially(' and more');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect.poll(async () => (await current()).definition).toBe('mine and more');
+});
