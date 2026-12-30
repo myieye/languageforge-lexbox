@@ -36,6 +36,22 @@ msgstr "“{0}” can now make changes without asking. You can change this from 
 msgid "“{0}” changed an entry"
 msgstr "“{0}” changed an entry"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is already being downloaded."
+msgstr "\"{0}\" is already being downloaded."
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is not yet set up for FieldWorks Lite."
+msgstr "\"{0}\" is not yet set up for FieldWorks Lite."
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is on this device."
+msgstr "\"{0}\" is on this device."
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" isn't on this device yet."
+msgstr "\"{0}\" isn't on this device yet."
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
@@ -133,6 +149,10 @@ msgstr "{0} authors"
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} can't be added: this device already has a different project with the same code, {1}."
 msgstr "{0} can't be added: this device already has a different project with the same code, {1}."
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "{0} can't open this project on {1}. You may need a different account, or a manager may still need to add you."
+msgstr "{0} can't open this project on {1}. You may need a different account, or a manager may still need to add you."
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} is already on this device, so it was opened without syncing."
@@ -669,6 +689,10 @@ msgstr "Analytics are turned off."
 msgid "Another FieldWorks Lite window is already sharing a project. Stop sharing it there first."
 msgstr "Another FieldWorks Lite window is already sharing a project. Stop sharing it there first."
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Another project on this device uses the same code, so \"{0}\" can't be downloaded."
+msgstr "Another project on this device uses the same code, so \"{0}\" can't be downloaded."
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Any part of speech"
 #. Filter option: clear grammatical info filter
@@ -912,6 +936,7 @@ msgstr "Can't reach the other device. Check that you're on its Wi-Fi network. Re
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/entry-editor/object-editors/AddObjectDialog.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
@@ -1045,6 +1070,7 @@ msgstr "Clitics"
 #: src/lib/components/ui/button/x-button.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateSummaryPill.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "Close"
@@ -1560,6 +1586,10 @@ msgstr "different project"
 msgid "Discard"
 msgstr "Discard"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Discard and open"
+msgstr "Discard and open"
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Citation Form"
 #. Lexicography term: choose which form of the entry to display
@@ -1595,6 +1625,7 @@ msgstr "Done"
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "Download"
 msgstr "Download"
@@ -1612,6 +1643,10 @@ msgstr "Download page"
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Download Picture"
 msgstr "Download Picture"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Download project"
+msgstr "Download project"
 
 #. Dialog description
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
@@ -1639,12 +1674,12 @@ msgid "Download Update"
 msgstr "Download Update"
 
 #. Success notification with project name
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Downloaded {0}"
 msgstr "Downloaded {0}"
 
 #. Progress message
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Downloading {0}..."
 msgstr "Downloading {0}..."
 
@@ -1995,7 +2030,7 @@ msgid "Failed to copy to clipboard"
 msgstr "Failed to copy to clipboard"
 
 #. Error notification
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Failed to download {0}"
 msgstr "Failed to download {0}"
 
@@ -2481,6 +2516,10 @@ msgstr "If there's more than one language, pick one."
 msgid "If you add it"
 msgstr "If you add it"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "If you change the account, the projects on this device will sync with the new one."
+msgstr "If you change the account, the projects on this device will sync with the new one."
+
 #. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Ignore diacritics"
@@ -2547,6 +2586,7 @@ msgstr "Joined"
 msgid "just now"
 msgstr "just now"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Keep editing"
 msgstr "Keep editing"
@@ -2716,6 +2756,18 @@ msgstr "Local and remote"
 msgid "Local only"
 msgstr "Local only"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Log in"
+msgstr "Log in"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Log in to {0} to see this project."
+msgstr "Log in to {0} to see this project."
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Logged in as {0}"
+msgstr "Logged in as {0}"
+
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
@@ -2724,6 +2776,7 @@ msgstr "Login"
 
 #. Toast shown when the user closes or cancels the login dialog before signing in.
 #: src/lib/auth/LoginButton.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 msgid "Login cancelled."
 msgstr "Login cancelled."
 
@@ -2740,6 +2793,10 @@ msgstr "Logout"
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Logs and settings"
 msgstr "Logs and settings"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Looking for the project…"
+msgstr "Looking for the project…"
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Louw-Nida codes"
@@ -3384,7 +3441,7 @@ msgid "Only project managers can add or change plugins."
 msgstr "Only project managers can add or change plugins."
 
 #. Button to open downloaded project
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open"
 msgstr "Open"
@@ -3422,6 +3479,11 @@ msgstr "Open in new Window"
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open log file"
 msgstr "Open log file"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Open project"
+msgstr "Open project"
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "Opened {0} from the folder. You can remove the drive."
@@ -3737,6 +3799,10 @@ msgstr "Project {0} not found on {1}"
 #: src/home/Server.svelte
 msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
 msgstr "Project {0} on {1} is not yet set up for FieldWorks Lite"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Project not available"
+msgstr "Project not available"
 
 #: src/DotnetProjectView.svelte
 msgid "Project not found"
@@ -4536,6 +4602,10 @@ msgstr "Some pictures or audio files couldn't be copied. They will be copied the
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Something went wrong on {0}. Please try again later."
+msgstr "Something went wrong on {0}. Please try again later."
+
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Sort language"
 msgstr "Sort language"
@@ -4980,6 +5050,10 @@ msgstr "This plugin runs from an entry's menu. Pick an entry to preview it with.
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "This project isn't on this device. Connect to the internet to download it."
+msgstr "This project isn't on this device. Connect to the internet to download it."
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
 msgstr "This rebuilds the project's stored data from its history of changes."
@@ -5093,6 +5167,7 @@ msgstr "Try {0}"
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5355,6 +5430,10 @@ msgstr "Use"
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Use {0}"
 msgstr "Use {0}"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Use a different account"
+msgstr "Use a different account"
 
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
@@ -5644,6 +5723,10 @@ msgstr "You don't have permission to download project {0} from {1}"
 #: src/home/Server.svelte
 msgid "You have already downloaded the {0} project"
 msgstr "You have already downloaded the {0} project"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "You have something open that may have unsaved text. If you open \"{0}\" now, that text is lost."
+msgstr "You have something open that may have unsaved text. If you open \"{0}\" now, that text is lost."
 
 #. Small note under the list item "Open entries and show you short messages": the entry opens in the normal FieldWorks Lite entry view or editor, so the user does the editing, not the plugin.
 #: src/lib/plugins/PluginsView.svelte

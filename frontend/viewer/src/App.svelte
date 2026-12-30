@@ -4,6 +4,7 @@
   import {ModeWatcher} from 'mode-watcher';
   import {Router} from 'svelte-routing';
   import NotificationOutlet from './lib/notifications/NotificationOutlet.svelte';
+  import OpenProjectDialog from '$lib/open-project/OpenProjectDialog.svelte';
   import AppRoutes from './AppRoutes.svelte';
 
   setupGlobalErrorHandlers();
@@ -18,5 +19,6 @@
       <AppRoutes />
     </Router>
     <NotificationOutlet/>
+    <OpenProjectDialog/>
   </div>
 </TooltipProvider>
