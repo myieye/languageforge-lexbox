@@ -753,7 +753,7 @@ test.describe('Sense pictures', () => {
   test('offers the replacement of a picture whose meaning is deleted elsewhere before it is saved', async ({page}) => {
     const {dialog} = await openEditor(page);
     await dialog.locator('input[type="file"]').setInputFiles({name: 'better.png', mimeType: 'image/png', buffer: TEST_PNG});
-    await expect(dialog.getByRole('button', {name: 'Submit'})).toBeEnabled();
+    await expect(dialog.getByRole('button', {name: 'Save'})).toBeEnabled();
 
     await page.evaluate(async () => {
       const {demoApi} = window.__PLAYWRIGHT_UTILS__;

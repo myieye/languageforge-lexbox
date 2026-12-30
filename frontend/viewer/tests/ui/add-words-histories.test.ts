@@ -154,6 +154,8 @@ class History {
   #answered = 0;
   /** What the round arrow of a window brings back */
   readonly #undo = new Map<Page, string[]>();
+  /** The word that came back keeps the topic it had, whatever was chosen meanwhile, and so do the parts added to it */
+  readonly #hasOldWord = new Set<Page>();
 
   constructor(private readonly context: BrowserContext, private readonly random: () => number) {}
 
@@ -167,6 +169,7 @@ class History {
 
   async #load(page: Page, go: () => Promise<unknown>) {
     await go();
+    this.#hasOldWord.delete(page);
     await expect(page.locator('footer:not([inert])')).toHaveCount(1, {timeout: 30_000}); // hidden at the end of a list
   }
 
@@ -199,7 +202,7 @@ class History {
     if (!possible || !word) return;
     const answer = this.answers.get(word);
     if (!answer) throw new Error(`Nobody typed ${word}`);
-    if (!answer.entered) answer.topic = topic;
+    if (!answer.entered && !this.#hasOldWord.has(page)) answer.topic = topic;
     answer.entered = true;
     answer.removed = undefined; // the field had it still
     answer.complete ||= complete;
@@ -260,6 +263,7 @@ class History {
     }],
     'put it back': [6, async (page) => {
       if (!(await this.#press(page, 'button[title="Put the word back"]')).possible) return false;
+      this.#hasOldWord.add(page);
       const parts = this.#undo.get(page)!;
       for (const part of parts) if (this.answers.has(part)) this.answers.get(part)!.removed = undefined;
       return parts.join();
@@ -310,7 +314,7 @@ class History {
       await expect(page.locator(button('Stop recording'))).toBeVisible();
       await pause(450); // a shorter one is a slip of the finger
       await this.#press(page, button('Stop recording'));
-      this.answers.set(sound, {prompt: seen.prompt, topic: seen.topic, entered: true, window: page, number: this.#answered++, lacking});
+      this.answers.set(sound, {prompt: seen.prompt, topic: this.#hasOldWord.has(page) ? undefined : seen.topic, entered: true, window: page, number: this.#answered++, lacking});
       return sound;
     }],
     'photo': [2, async (page) => {
@@ -328,7 +332,7 @@ class History {
           topic: document.querySelector('button[title="Change the topic"] span:last-child')?.textContent ?? undefined,
         };
       }, name);
-      if (seen) this.answers.set(name, {...seen, entered: true, window: page, number: this.#answered++, lacking});
+      if (seen) this.answers.set(name, {...seen, ...(this.#hasOldWord.has(page) && {topic: undefined}), entered: true, window: page, number: this.#answered++, lacking});
       return !!seen && name;
     }],
     'open the list, or another one': [2, async (page) => {
