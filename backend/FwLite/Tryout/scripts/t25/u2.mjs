@@ -1,0 +1,35 @@
+import {start,api,scope,E,edit,rich,uid,http,hs,sleep,log,shot,get,words} from './lib.mjs'; import {cmp} from './cmp.mjs';
+await http('A','B','A'); hs('new'); await http('A','B');
+await cmp('A',await words('A'),'B',await words('B'));
+const A=await start('A'),B=await start('B'); const a=A.page,b=B.page; await a.goto('/project/lab/browse'); await b.goto('/project/lab/browse'); await sleep(7000); await shot(b,'u2-b0');
+const step=async(n,f)=>{try{await f()}catch(e){log('!! '+n+': '+e.message.slice(0,300))}};
+const now=()=>new Date().toISOString();
+const comment=async(p,w,t,sense)=>{const e=await E(p,w);const id=uid();const base={createdAt:now(),updatedAt:now()};await api(p,'createCommentThread',{id,subjectId:sense?e.senses[0].id:e.id,subjectType:sense?'Sense':'Entry',status:'Open',...base},{id:uid(),commentThreadId:id,text:t,...base})};
+const sense=(entryId,g,x={})=>({id:uid(),entryId,gloss:{en:g},definition:rich('def '+g),semanticDomains:[],exampleSentences:[],pictures:[],...x});
+const three=async p=>(await api(p,'searchEntries','kazi',undefined)).find(e=>e.senses.length>=3);
+// A, new
+await step('merge',async()=>{const s=await E(a,'mbuzi'),t=await E(a,'nyumba');const r=structuredClone(t);r.senses[0].gloss.en='house; goat';await api(a,'mergeEntries',s,t,r,{[s.senses[0].id]:t.senses[0].id})});
+await step('sub',async()=>{const e=await three(a);const f=structuredClone(e);f.senses[1].parentSenseId=f.senses[0].id;await api(a,'updateEntry',e,f);log('sub',(await three(a)).senses.map(s=>s.gloss.en+(s.parentSenseId?'^':'')))});
+await step('cf',async()=>{const d=await api(a,'getCustomFieldDefinitions');log('defs',d.map(x=>x.class+'.'+x.name+':'+x.type));const e=await E(a,'maji'),f=structuredClone(e);const tip=d.find(x=>x.name=='Usage tips');f.senses[0].customFields??={texts:{}};f.senses[0].customFields.texts[tip.id]=rich('tip by A');await api(a,'updateEntry',e,f);log('cf',JSON.stringify((await E(a,'maji')).senses[0].customFields))});
+await step('variant',async()=>{const e=await E(a,'kitabu'),m=await E(a,'moto'),t=await api(a,'getVariantTypes');const f=structuredClone(e);f.variantOf=[{id:uid(),variantEntryId:e.id,mainEntryId:m.id,types:[{id:t[0].id,name:t[0].name}],hideMinorEntry:false,comment:rich('var by A')}];await api(a,'updateEntry',e,f);log('var',(await E(a,'kitabu')).variantOf.length)});
+await step('view',async()=>{const v=(await api(a,'getCustomViews'))[0];const f=structuredClone(v);f.senseFields.find(x=>x.fieldId=='gloss').isReadOnly=true;f.entryFields.push({fieldId:'citationForm',isReadOnly:true});await api(a,'updateCustomView',f,v);await api(a,'setDefaultView',v.id);log('view',JSON.stringify((await api(a,'getCustomViews'))[0]))});
+await step('review',async()=>{for(const w of ['nyama','dzuwa']){const e=await E(a,w);const r=await api(a,'getEntryReviews',[e.id]);await api(a,'markReviewed',r.map(x=>({entryId:x.entryId,seen:x.seen})))}});
+await step('comment',()=>comment(a,'moto','A on the meaning',true));
+await step('delete+restore',async()=>{const e=await E(a,'mwezi');await api(a,'deleteEntry',e.id);await scope(a,'historyService','restoreEntry',e.id)});
+await step('replace all', ()=>edit(a,'moto',e=>{e.senses[0].definition.en.spans=[{text:'new '},{text:'bold',bold:'On'}].map(s=>({...s,ws:'en'}))}));
+// B, old, at the same time
+await step('b edits merged',()=>edit(b,'mbuzi',e=>{e.senses[0].gloss.fr='chèvre B';e.note=rich('B note on the goat')}));
+await step('b sense',async()=>{const e=await E(b,'mbuzi');await api(b,'createSense',e.id,sense(e.id,'B new meaning'));await api(b,'createExampleSentence',e.id,e.senses[0].id,{id:uid(),senseId:e.senses[0].id,sentence:rich('B mfano','seh'),translations:[]})});
+await step('b comment',()=>comment(b,'mbuzi','B asks about goat'));
+await step('b comp',async()=>{const c=await E(b,'nyumba kubwa'),n=await E(b,'mbuzi');await api(b,'createComplexFormComponent',{id:uid(),complexFormEntryId:c.id,componentEntryId:n.id})});
+await step('b del parent',async()=>{const e=await three(b);await api(b,'deleteSense',e.id,e.senses[0].id)});
+await step('b view',async()=>{const v=(await api(b,'getCustomViews'))[0];v.name='Team view B';v.senseFields.push({fieldId:'semanticDomains'});await api(b,'updateCustomView',v)});
+await step('b edit reviewed',()=>edit(b,'nyama',e=>{e.senses[0].gloss.en='meat B'}));
+await step('b homograph',async()=>{const id=uid();await api(b,'createEntry',{id,lexemeForm:{seh:'maji'},citationForm:{},literalMeaning:{},morphType:'Stem',homographNumber:0,senses:[],note:{},components:[],complexForms:[],complexFormTypes:[],publishIn:[]},{includeComplexFormsAndComponents:true,autoAddMainPublication:true})});
+await step('b moon',()=>edit(b,'mwezi',e=>{e.note=rich('B on moon')}));
+await http('B','A','B','A'); hs('new'); await http('A','B');
+log('A',(await three(a)).senses.map(s=>s.gloss.en+(s.parentSenseId?'^':''))); log('B',(await api(b,'searchEntries','kazi',undefined)).map(e=>e.senses.map(s=>s.gloss.en)));
+log('view A',JSON.stringify((await api(a,'getCustomViews'))[0])); log('view B',JSON.stringify((await api(b,'getCustomViews'))[0]));
+await b.goto('/project/lab/activity'); await sleep(2500); await shot(b,'u2-bact'); await a.goto('/project/lab/browse'); await sleep(3000); await shot(a,'u2-a');
+await cmp('A',await words('A'),'B',await words('B'));
+await A.ctx.close(); await B.ctx.close();
