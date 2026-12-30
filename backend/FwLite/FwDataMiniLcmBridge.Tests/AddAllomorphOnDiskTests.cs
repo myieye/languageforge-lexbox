@@ -293,6 +293,21 @@ public class AddAllomorphOnDiskTests : IDisposable
 
     // FieldWorks takes the headword from the first allomorph where the entry has no form of its own
     [Fact]
+    public async Task RefusesARecordingBesideARecordedLexemeForm()
+    {
+        const string audio = "en-Zxxx-x-audio";
+        await _fwApi.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(), WsId = audio, Type = WritingSystemType.Vernacular, Name = "English (Audio)", Abbreviation = "EnA", Font = "Charis SIL",
+        });
+        var entryId = await NewEntry("word");
+        Edit(() => LcmEntry(entryId).LexemeFormOA.Form.set_String(_fwApi.Cache.WritingSystemFactory.GetWsFromStr(audio), "word.wav"));
+
+        await RefusedWithoutATrace<ValidationException>(entryId, () =>
+            Api.AddAllomorph(entryId, Guid.NewGuid(), new MultiString { { "en", "form" }, { audio, "form.wav" } }, MorphTypeKind.Stem));
+    }
+
+    [Fact]
     public async Task DoesNotAddAHeadwordInAnotherWritingSystem()
     {
         await _fwApi.CreateWritingSystem(new WritingSystem
@@ -314,6 +329,39 @@ public class AddAllomorphOnDiskTests : IDisposable
         (await _fwApi.GetAllomorphs(entryId).LastAsync()).Form.Should().BeEquivalentTo(text);
 
         string HeadWord() => LcmEntry(entryId).HeadWordForWs(_fwApi.Cache.WritingSystemFactory.GetWsFromStr("es")).Text;
+    }
+
+    [Fact]
+    public async Task FormsThatDifferInOneWritingSystemAreNotTheSame()
+    {
+        await _fwApi.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(), WsId = "es", Type = WritingSystemType.Vernacular, Name = "Spanish", Abbreviation = "Es", Font = "Charis SIL",
+        });
+        var entryId = (await _fwApi.CreateEntry(new Entry { LexemeForm = { { "en", "word" }, { "es", "palabra" } }, MorphType = MorphTypeKind.Stem })).Id;
+        await AddBoth("form", "forma");
+
+        await AddBoth("form", "otra");
+        await RefusedWithoutATrace<ValidationException>(entryId, () => Add(entryId, "form"));
+        await RefusedWithoutATrace<ValidationException>(entryId, () => AddBoth("other", " "));
+        (await Forms(entryId)).Should().Equal("word", "form", "form");
+
+        Task AddBoth(string en, string es) =>
+            Api.AddAllomorph(entryId, Guid.NewGuid(), new MultiString { { "en", en }, { "es", es } }, MorphTypeKind.Stem);
+    }
+
+    [Fact]
+    public async Task TheSameTextWithAnotherTypeIsNotTheSame()
+    {
+        var entryId = await NewEntry("word");
+        await Add(entryId, "form");
+        Edit(() => LcmEntry(entryId).AlternateFormsOS[0].MorphTypeRA =
+            _fwApi.Cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphBoundStem));
+
+        await Add(entryId, "form");
+
+        (await _fwApi.GetAllomorphs(entryId).Select(a => a.MorphType).ToArrayAsync())
+            .Should().Equal(MorphTypeKind.Stem, MorphTypeKind.BoundStem, MorphTypeKind.Stem);
     }
 
     [Fact]
