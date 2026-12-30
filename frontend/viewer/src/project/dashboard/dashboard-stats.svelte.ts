@@ -127,7 +127,7 @@ export class DashboardStats {
 
     const primary = Promise.all([
       api.countEntries(undefined, {filter: {gridifyFilter: 'Senses=null'}}).then(missing => totalEntries - missing),
-      api.countEntries(undefined, {filter: {gridifyFilter: 'Senses.ExampleSentences=null'}}).then(missing => totalEntries - missing),
+      api.countEntries(undefined, {filter: {gridifyFilter: 'Senses=null|Senses.ExampleSentences=null'}}).then(missing => totalEntries - missing),
     ]).then(([withSenses, withExamples]) => {
       if (fresh()) {
         this.entriesWithSenses = completion(totalEntries, withSenses);
@@ -173,6 +173,7 @@ export class DashboardStats {
     }
 
     // Count part of speech, domains and translations against the entries that can have them.
+    // An entry counts as soon as one of its senses lacks it, so only entries where every sense has it are filled.
     // The part of speech filter skips entries without senses; the semantic domain filter matches them.
     await Promise.all([
       filledField(taskFilter('partOfSpeechId'), f => { this.entriesWithPartOfSpeech = f; }, withSenses),

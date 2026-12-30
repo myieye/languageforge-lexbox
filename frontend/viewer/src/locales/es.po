@@ -1811,19 +1811,27 @@ msgid "Entries missing..."
 msgstr "Entradas faltantes..."
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
+msgid "Entries with a part of speech for every meaning"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with examples"
-msgstr "Entradas con ejemplos"
-
-#: src/project/dashboard/DashboardView.svelte
-msgid "Entries with grammatical info."
+msgid "Entries with examples for every meaning"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with semantic domains"
+msgid "Entries with examples for every sense"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with grammatical info. for every sense"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains for every meaning"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains for every sense"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte

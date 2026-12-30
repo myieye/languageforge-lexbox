@@ -1811,19 +1811,27 @@ msgid "Entries missing..."
 msgstr "항목이 누락되었습니다..."
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
+msgid "Entries with a part of speech for every meaning"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with examples"
-msgstr "예시가 포함된 항목"
-
-#: src/project/dashboard/DashboardView.svelte
-msgid "Entries with grammatical info."
+msgid "Entries with examples for every meaning"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with semantic domains"
+msgid "Entries with examples for every sense"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with grammatical info. for every sense"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains for every meaning"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains for every sense"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
