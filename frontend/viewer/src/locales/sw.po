@@ -33,6 +33,10 @@ msgstr ""
 msgid "\"{0}\" ({1}) is already in the dictionary."
 msgstr ""
 
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" ({1}) is already in the dictionary. This one was added too."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” added an entry"
 msgstr ""
@@ -47,6 +51,10 @@ msgstr ""
 
 #: src/project/add-words/TypedWord.svelte
 msgid "\"{0}\" is already in the dictionary."
+msgstr ""
+
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" is already in the dictionary. This one was added too."
 msgstr ""
 
 #: src/lib/plugins/PluginSandbox.svelte

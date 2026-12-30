@@ -115,6 +115,7 @@
 
   onDestroy(() => {
     left = true;
+    endChoosing(); // nobody else would
     player.pause();
     words.commitRemoval();
   });
