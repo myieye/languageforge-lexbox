@@ -261,6 +261,34 @@ public class RawComparisonTests
     }
 
     [Fact]
+    public void DateModified_MayChangeWhenAnOwnedObjectLostSomethingThatWasDeleted()
+    {
+        const string index = "50000000-0000-0000-0000-000000000001";
+        static string Reversal(string date, string senses) =>
+            $"""<rt class="ReversalIndex" guid="{index}"><DateModified val="{date}" /></rt>"""
+            + $"""<rt class="ReversalIndexEntry" guid="50000000-0000-0000-0000-000000000002" ownerguid="{index}">{senses}</rt>""";
+        const string oldDate = "2020-1-2 3:04:05.0";
+        const string newDate = "2026-1-2 3:04:05.0";
+        const string reference = $"""<Senses><objsur guid="{SenseId}" t="r" /></Senses>""";
+        Compare(Reversal(oldDate, reference) + Sense(""), Reversal(oldDate, ""), Reversal(newDate, "")).Findings.Should().BeEmpty();
+        Compare(Reversal(oldDate, reference) + Sense(""), Reversal(oldDate, reference) + Sense(""), Reversal(newDate, reference) + Sense(""))
+            .Findings.Should().Equal(new Finding(FindingKind.Damaged, "ReversalIndex.DateModified (nothing else changed)"));
+
+        // Another entry that lost nothing
+        Compare(Reversal(oldDate, "") + Entry("") + Sense(""), Reversal(oldDate, "") + Entry(""), Reversal(newDate, "") + Entry(""))
+            .Findings.Should().Equal(new Finding(FindingKind.Damaged, "ReversalIndex.DateModified (nothing else changed)"));
+    }
+
+    [Fact]
+    public void DateModified_MayChangeWhenAVariantLinkOfTheEntryWasDeleted()
+    {
+        const string oldDate = """<DateModified val="2020-1-2 3:04:05.0" />""";
+        const string newDate = """<DateModified val="2026-1-2 3:04:05.0" />""";
+        const string reference = $"""<rt class="LexEntryRef" guid="{MsaD}" ownerguid="{EntryId}"><RefType val="0" /></rt>""";
+        Compare(Entry(oldDate + Owned("EntryRefs", MsaD)) + reference, Entry(oldDate), Entry(newDate)).Findings.Should().BeEmpty();
+    }
+
+    [Fact]
     public void DateOfTheProject_IsDamagedOnlyIfNothingElseIsDated()
     {
         const string oldDate = """<DateModified val="2020-1-2 3:04:05.0" />""";
