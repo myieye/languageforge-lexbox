@@ -4,11 +4,17 @@
   import {pt} from '$lib/views/view-text';
   import {t} from 'svelte-i18n-lingui';
 
-  const { ...restProps }: Pick<ButtonProps, 'onclick'> = $props();
+  const {
+    large = false,
+    ...restProps
+  }: Pick<ButtonProps, 'onclick'> & {
+    /** For thumbs, over the whole width */
+    large?: boolean;
+  } = $props();
 
   const viewService = useViewService();
 </script>
 
-<Button {...restProps} icon="i-mdi-plus" size="xs" title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}>
+<Button {...restProps} icon="i-mdi-plus" size={large ? 'default' : 'xs'} class={large ? 'w-full h-12 text-base' : undefined} title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}>
   {pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
 </Button>
