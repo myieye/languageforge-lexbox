@@ -27,14 +27,14 @@ touches anyone else's work, and it never syncs, so its sync dot stays grey.
 
 To work on a real project, choose **Log in to see projects** and log in with your
 [Lexbox account](/lexbox/get-an-account). Your projects then appear under **Lexbox
-Server**.
+server**.
 
 ## Download your project
 
-Find your project under **Lexbox Server** and choose **Download**. FieldWorks Lite copies
+Find your project under **Lexbox server** and choose **Download**. FieldWorks Lite copies
 the project onto your device. On a large project this can take a while the first time.
 
-<Screenshot name="home-logged-in" width={688} alt="The home screen after logging in, with two projects to download under Lexbox Server" />
+<Screenshot name="home-logged-in" width={688} alt="The home screen after logging in, with two projects to download under Lexbox server" />
 
 After that, the project stays on your device, so you can work without an internet
 connection.
@@ -43,7 +43,7 @@ connection.
 
 Your project shows up only when all of these are true:
 
-- You are logged in with the account your project manager added. If **Lexbox Server**
+- You are logged in with the account your project manager added. If **Lexbox server**
   shows a **Log in** button instead of your name, you aren't logged in yet.
 - You are a member of the project. Your project manager
   [adds you](/lexbox/manage-members#add-people).
