@@ -158,7 +158,7 @@
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3">
-          <SearchFilter bind:this={searchFilter} onArrowDown={(from) => entriesList?.enter(from)} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
+          <SearchFilter bind:this={searchFilter} onArrowDown={(from) => entriesList?.enter(from)} onEnter={() => !!entriesList?.openOnceEntered()} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
           <div class="my-2 flex items-center gap-2">
             <SortMenu bind:choice={query.sort} autoField={autoSortField} />
             <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />

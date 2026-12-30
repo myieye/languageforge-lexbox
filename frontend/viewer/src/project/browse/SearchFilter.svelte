@@ -50,12 +50,15 @@
     moreFieldsMode = $bindable('off'),
     filtersActive,
     onArrowDown,
+    onEnter,
   }: {
     matchDiacritics?: boolean;
     moreFieldsMode?: SearchMoreFieldsMode;
     filtersActive: boolean;
     /** Down in the search box, where it does nothing by itself */
     onArrowDown?: (searchBox: Element) => void;
+    /** Enter in the search box, for when it comes quickly after Down. Returns whether it was used. */
+    onEnter?: () => boolean;
   } = $props();
 
   const browseState = useBrowseState();
@@ -77,7 +80,9 @@
 
   function onSearchKeydown(event: KeyboardEvent) {
     // Older Safari reports a composition only as keyCode 229
-    if (event.key !== 'ArrowDown' || event.isComposing || event.keyCode === 229) return;
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Enter' && onEnter?.()) event.preventDefault();
+    if (event.key !== 'ArrowDown') return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !inputRef) return;
     event.preventDefault();
     onArrowDown?.(inputRef);
