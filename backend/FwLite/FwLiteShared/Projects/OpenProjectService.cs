@@ -53,6 +53,7 @@ public class OpenProjectService(
             return false;
         }
 
+        logger.LogInformation("Received a link to a project on {Server}", request.Server.Id);
         lock (_pendingLock)
         {
             preferences.Set(nameof(PreferenceKey.PendingOpenProject), request.Link);
