@@ -279,7 +279,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   ReplacePublicationChange: (c) => [{kind: 'replaceItem', entity: 'entry', fieldId: 'publishIn', label: labelOf(prop(prop(c, 'newPublication'), 'name'))}],
 
   MoveSenseToEntryChange: () => [{kind: 'moveSense'}],
-  SetSenseParentChange: (c) => [{kind: 'senseParent', isSubsense: !!prop(c, 'parentSenseId')}],
+  'SetParentChange:Sense': (c) => [{kind: 'senseParent', isSubsense: !!prop(c, 'parentId')}],
   MoveExampleSentenceToSenseChange: () => [{kind: 'moveExample'}],
 
   AddEntryComponentChange: () => [{kind: 'componentLink', action: 'add'}],

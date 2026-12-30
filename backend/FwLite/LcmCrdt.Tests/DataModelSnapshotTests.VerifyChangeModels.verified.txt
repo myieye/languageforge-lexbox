@@ -297,7 +297,7 @@
   },
   {
     DerivedType: SetSenseParentChange,
-    TypeDiscriminator: SetSenseParentChange
+    TypeDiscriminator: SetParentChange:Sense
   },
   {
     DerivedType: SetViewAssignmentChange,
