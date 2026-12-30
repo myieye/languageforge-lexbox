@@ -12,12 +12,13 @@ def opening(dev, after=None):
     time.sleep(after); done = bool(__import__('select').select([v.p.stdout], [], [], 0)[0])
     v.p.send_signal(signal.SIGKILL); v.p.wait(); return done, None
 random.seed(7); T = f'{W}/kill-{frm}-{ver}'
-copy(f'{W}/{frm}', T); took, e = opening(T); print('an undisturbed update takes', round(took, 2), 's', e, differ(f'{W}/{clean}', T))
+copy(f'{W}/{frm}', T); took, e = opening(T); took0 = took - 2; print('an undisturbed update takes', round(took, 2), 's', e, differ(f'{W}/{clean}', T))
+c = sqlite3.connect(db(f'{W}/{frm}')); print('before', c.execute('select count(*) from __EFMigrationsHistory').fetchone(), c.execute('select count(*) from Snapshots').fetchone()); c.close()
 bad = 0; halfway = 0
 for i in range(count):
     copy(f'{W}/{frm}', T); kills = random.choice((1, 1, 2, 3)); fin = []
     for k in range(kills):
-        if os.path.exists(db(T)): fin.append(opening(T, random.uniform(0, 2.0 if i % 2 else .5))[0])
+        if os.path.exists(db(T)): fin.append(opening(T, random.uniform(0, took0 * 1.05) / (k + 1))[0])
     c = sqlite3.connect(db(T)); state = [c.execute('select count(*) from __EFMigrationsHistory').fetchone()[0], c.execute('select count(*) from Snapshots').fetchone()[0], c.execute('pragma integrity_check').fetchone()[0]]; c.close()
     took, e = opening(T); d = differ(f'{W}/{clean}', T) if not e else [e[:500]]; halfway += not fin[-1]
     if d: bad += 1

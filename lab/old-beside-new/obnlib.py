@@ -9,6 +9,7 @@ def cookie(server):
         r = urllib.request.Request(SERVERS[server][0] + '/api/login', json.dumps(dict(password='pass', emailOrUsername='admin', preHashedPassword=False)).encode(), {'content-type': 'application/json'})
         cookies[server] = urllib.request.urlopen(r).headers['Set-Cookie'].split(';')[0]
     return cookies[server]
+TIMES = {}
 class Error(Exception): pass
 class Version:
     """One version's libraries, as a process"""
@@ -21,8 +22,7 @@ class Version:
         self.p.stdin.write(json.dumps(dict(op=op, **kw)) + '\n'); self.p.stdin.flush()
     def __call__(self, op, **kw):
         if kw.get('server'): kw.update(cookie=cookie(kw['server']), server=SERVERS[kw['server']][0])
-        self.send(op, **kw)
-        line = self.p.stdout.readline()
+        t = time.time(); self.send(op, **kw); line = self.p.stdout.readline(); k = self.name + ' ' + op; TIMES[k] = (TIMES.get(k, (0, 0))[0] + 1, TIMES.get(k, (0, 0))[1] + time.time() - t)
         if not line: raise Error('process ended')
         r = json.loads(line); self.logs = r['logs']
         if r['error']: raise Error(r['error'])

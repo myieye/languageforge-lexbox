@@ -87,6 +87,7 @@ async Task<object?> Run(JsonElement c)
     var dir = c.TryGetProperty("dev", out var d) ? d.GetString()! : "";
     switch (op)
     {
+        case "fwedit": FwEdit(dir, c.GetProperty("what").GetString()!.Split(' ')); return null;
         case "seedfw": SeedFw(dir); return null;
         case "close": await Close(dir); return null;
         case "exit": Environment.Exit(0); return null;
@@ -214,6 +215,27 @@ void SeedFw(string dir)
         c.ActionHandlerAccessor.Commit();
     }
     devices.Remove(dir + "-seed");
+}
+
+void FwEdit(string dir, string[] a)
+{
+    using var sp = Device(dir + "-seed"); devices.Remove(dir + "-seed");
+    using var c = sp.GetRequiredService<IProjectLoader>().LoadCache(new FwDataProject("shared", Path.Combine(dir, "fw")));
+    var words = c.ServiceLocator.GetInstance<ILexEntryRepository>().AllInstances().ToArray();
+    ILexEntry W(string w) => words.First(e => e.LexemeFormOA?.Form.VernacularDefaultWritingSystem.Text == w);
+    ITsString T(string t) => TsStringUtils.MakeString(t, c.DefaultAnalWs);
+    NonUndoableUnitOfWorkHelper.Do(c.ActionHandlerAccessor, () =>
+    {
+        switch (a[0])
+        {
+            case "merge": W(a[2]).MergeObject(W(a[1]), true); break;
+            case "mergesense": W(a[1]).SensesOS[0].MergeObject(W(a[1]).SensesOS[1], true); break;
+            case "subsense": W(a[1]).SensesOS[0].SensesOS.Add(W(a[1]).SensesOS[1]); break;
+            case "note": W(a[1]).Comment.set_String(c.DefaultAnalWs, T("fw note " + a[1])); break;
+            default: throw new ArgumentException(a[0]);
+        }
+    });
+    c.ActionHandlerAccessor.Commit();
 }
 
 void Fill(LcmCache c)

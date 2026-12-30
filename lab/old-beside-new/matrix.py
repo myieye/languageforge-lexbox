@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """matrix.py [cell ...]: per new kind of change, old and new versions share one project through a real LexBoxApi"""
 from obnlib import *
+import hashlib, uuid
 B = ROOT + '/base'
-IDS = json.load(open(B + '/ids.json'))
+IDS = json.load(open(B + '/ids.json')); IDS['vt:own'] = str(uuid.UUID(bytes_le=hashlib.md5(b'vt').digest()))
 FEATURES = {
  'variants': ['variant w1 w2', 'variant w13 w1 g1a', 'editvariant w8'],
- 'variant deleted': ['delvariant w8'],
- 'variant types': ['varianttype', 'varianttypename vt:0', 'delvarianttype vt:5'],
+ 'variant deleted': ['variant w0 w9', 'delvariant w0'],
+ 'variant types': ['varianttype', 'varianttypename vt:0', 'delvarianttype vt:own'],
  'merge': ['merge w2 w1 g2a g1a'],
  'merge, undone': ['merge w2 w1 g2a g1a', 'undomerge w2'],
  'merge, deleted': ['merge w2 w1 g2a g1a', 'delword w1'],
@@ -23,6 +24,10 @@ FEATURES = {
  'a word at once': ['wholeword w1', 'wholeword w2'],
  'word list': ['wordlist'],
 }
+GROUPS = {
+ 'variants and their types': ['variants', 'variant deleted', 'variant types'], 'merge': ['merge'], 'merge, undone': ['merge, undone'], 'merge, deleted': ['merge, deleted'], 'links to meanings': ['links to meanings'],
+ 'custom fields and texts': ['custom texts', 'custom fields', 'custom field deleted'], 'reversal and reviewed': ['reversal entries', 'reviewed marks'], 'subsenses': ['subsenses'],
+ 'views and comments': ['default view', 'read-only fields in views', 'comment on a meaning'], 'words at once': ['a word at once', 'word list'] }
 FEATURES['all'] = [e for k in ('variants', 'variant types', 'custom fields', 'custom texts', 'reversal entries', 'reviewed marks', 'subsenses', 'default view', 'read-only fields in views', 'comment on a meaning', 'a word at once', 'word list', 'links to meanings', 'merge') for e in FEATURES[k] if e != 'subsense g9sub']
 OFFLINE = {
  'rel': ['note w1', 'gloss g1a', 'newsense w2', 'movesense g2b w3', 'component w4 w3 g3a', 'pos g2a pos:ObnVerb', 'delword w10', 'delsense g3b', 'comment Entry w1', 'gloss g7a'],
@@ -57,15 +62,16 @@ def shows(a, b):
         elif p != q: yield f'{at}: {words(p)[:150]} <> {words(q)[:150]}'
     for i in x.keys() & y.keys(): r += list(walk(x[i], y[i], x[i]['LexemeForm'].get('seh', '')))[:4]
     if len(a['threads']) != len(b['threads']): r.append(f"comment threads {len(a['threads'])} <> {len(b['threads'])}")
-    r += list(walk(a['views'], b['views'], 'views'))
+    r += list(walk(sorted(a['views'], key=lambda v: v['Id']), sorted(b['views'], key=lambda v: v['Id']), 'views'))
     return r[:12]
 def words(x): return json.dumps(x, ensure_ascii=False)
 SERVER = next((a[9:] for a in sys.argv if a.startswith('--server=')), 'new')
 def cell(name, edits, offline, work, server=SERVER):
-    out = dict(name=name, problems=[], failedEdits=[], sees={}); bad = out['problems'].append
+    out = dict(name=name, edits=edits, problems=[], failedEdits=[], sees={}); bad = out['problems'].append
     shutil.rmtree(work, ignore_errors=True); os.makedirs(work); D = lambda d: f'{work}/{d}'
     server_load(server, B + '/server-new.copy')
-    devs = ['new1', 'rel', 'old', 'mid', 'new2']
+    quick = '--quick' in sys.argv; olds = ('rel', 'mid') if quick else ('rel', 'old', 'mid')
+    devs = ['new1', *olds, 'new2']
     for d in devs: copy(B + '/' + VERSION[d], D(d))
     typed = {}
     def edit(d, e, tag):
@@ -83,20 +89,20 @@ def cell(name, edits, offline, work, server=SERVER):
             if not moved: return
         bad(f'{label}: never quiet')
     for e in edits: edit('new1', e, 'new1')
-    for d, es in offline.items():
+    for d, es in ((d, es) for d, es in offline.items() if d in devs):
         for n, e in enumerate(es): edit(d, e, f'{d}-1-{n}')
     exchange('first exchange')
-    for d in ('rel', 'old', 'mid'):
+    for d in olds:
         try:
             seen = V[d]('read', dev=D(d)); json.dump(seen, open(D(d) + '.read', 'w'), ensure_ascii=False, indent=1)
             out['sees'][d] = [h for h in V[d]('history', dev=D(d))]; out.setdefault('skipped', {})[d] = V[d]('skipped', dev=D(d))
         except Error as x: bad(f'{d} can\'t show the project: {str(x)[:600]}')
     json.dump(V['new']('read', dev=D('new1')), open(D('new1') + '.read', 'w'), ensure_ascii=False, indent=1)
     old_view = {}
-    for d in ('rel', 'old', 'mid'):
+    for d in olds:
         a, b = (json.load(open(D(x) + '.read')) for x in (d, 'new1'))
         out.setdefault('older app shows', {})[d] = shows(a, b)
-    for d, es in LATER.items():
+    for d, es in ((d, es) for d, es in LATER.items() if d in devs):
         for n, e in enumerate(es): edit(d, e, f'{d}-2-{n}')
     exchange('second exchange')
     # everything closed, so that the files can be copied
@@ -111,18 +117,18 @@ def cell(name, edits, offline, work, server=SERVER):
         try: V[ver]('open', dev=D(to))
         except Error as x: bad(f'{ver} can\'t open what {frm} wrote: {str(x)[:500]}')
         V[ver]('close', dev=D(to))
-    for d in ('rel', 'old', 'mid'): opened(d, d + '-to-new', 'new'); same('new1', d + '-to-new', f'{d} updated to new differs')
+    for d in olds: opened(d, d + '-to-new', 'new'); same('new1', d + '-to-new', f'{d} updated to new differs')
     opened('rel', 'rel-to-mid', 'mid'); same('mid', 'rel-to-mid', 'rel updated to mid differs from mid'); opened('rel-to-mid', 'rel-mid-new', 'new'); same('new1', 'rel-mid-new', 'rel to mid to new differs')
-    for d, ver in (('new1', 'new'), ('rel-to-new', 'new'), ('rel', 'rel'), ('mid', 'mid')):
+    for d, ver in (('rel-to-new', 'new'),) if quick else (('new1', 'new'), ('rel-to-new', 'new'), ('rel', 'rel'), ('mid', 'mid')):
         copy(D(d), D(d + '-regen')); V[ver]('regen', dev=D(d + '-regen')); V[ver]('close', dev=D(d + '-regen')); same(d, d + '-regen', f'{d} differs from its own full replay')
     # the changes as they were written, everywhere
     author = {**changes(D('new1'))}
-    for d in ('new2', 'fresh', 'rel', 'old', 'mid', 'rel-to-new'):
+    for d in ('new2', 'fresh', *olds, 'rel-to-new'):
         other = changes(D(d)); miss = author.keys() ^ other.keys(); diff = [k for k in author.keys() & other.keys() if plain(author[k]) != plain(other[k])]
         if miss: bad(f'{d}: {len(miss)} changes only on one side')
         if diff: out.setdefault('stored differently', {})[d] = [len(diff), sorted({json.loads(author[k])['$type'] for k in diff}), author[diff[0]][:500], other[diff[0]][:500]]
     # is anything that was typed lost?
-    alive = words([e for t, e in snapshots(D('new1')).values() if not e.get('DbObject', e).get('DeletedAt')]); every = words([e for t, e in snapshots(D('new1')).values()])
+    alive = words([e for t, e in snapshots(D('new1')).values() if not e.get('Obj', e).get('DeletedAt')]); every = words([e for t, e in snapshots(D('new1')).values()])
     out['notShown'] = [f'{t}: {es[0]}{" (only on something deleted)" if t + " " in every else ""}' for t, es in typed.items() if es[0].split()[0] in TEXT and t + ' ' not in alive]
     # FieldWorks: the new server, and one that is updated only now
     try:
@@ -137,7 +143,7 @@ def cell(name, edits, offline, work, server=SERVER):
             if fw: bad({'FwHeadless differs': fw})
     except Error as x: bad('FwHeadless: ' + str(x)[:1200])
     json.dump(out, open(work + '.json', 'w'), indent=1, ensure_ascii=False)
-    print('==', name, 'OK' if not out['problems'] else 'PROBLEMS', json.dumps({k: v for k, v in out.items() if k not in ('name', 'sees')}, indent=1, ensure_ascii=False)[:9000], flush=True)
+    print('==', name, 'OK' if not out['problems'] else 'PROBLEMS', json.dumps({k: v for k, v in out.items() if k not in ('name', 'sees', 'edits')}, indent=1, ensure_ascii=False)[:9000], flush=True)
 TEXT = {'note', 'gloss', 'definition', 'litmeaning', 'citation', 'example', 'newexample', 'newsense', 'newword', 'lexeme', 'comment', 'reply', 'customtext'}
 if __name__ == '__main__' and '--devices' in sys.argv or __name__ == '__main__':
     for ver in ('rel', 'old', 'mid', 'new'):
@@ -146,10 +152,11 @@ if __name__ == '__main__' and '--devices' in sys.argv or __name__ == '__main__':
             V[ver]('download', dev=f'{B}/{ver}', project=PROJECT, server='new'); V[ver]('close', dev=f'{B}/{ver}')
     if '--devices' in sys.argv: sys.exit()
     chosen = [a for a in sys.argv[1:] if not a.startswith('-')] or list(FEATURES)
+    if '--groups' in sys.argv: FEATURES = {n: [e for g in gs for e in FEATURES[g]] for n, gs in GROUPS.items()}; chosen = [c for c in chosen if c in FEATURES] or list(FEATURES)
     for name in chosen:
         kinds = [('', OFFLINE)] if '--edits' in sys.argv else [(' + deletes', DELETES)] if '--deletes' in sys.argv else [('', OFFLINE), (' + deletes', DELETES)]
         for suffix, offline in kinds:
             t = time.time()
             try: cell(name + suffix, FEATURES[name], offline, f'{ROOT}/{(name + suffix).replace(" ", "-").replace(",", "")}')
             except Error as x: print('== CRASHED', name + suffix, str(x)[:1500], flush=True)
-            print(f'   {time.time() - t:.0f}s', flush=True)
+            print(f'   {time.time() - t:.0f}s', {k: (n, round(x)) for k, (n, x) in sorted(TIMES.items(), key=lambda i: -i[1][1])}, flush=True); TIMES.clear()
