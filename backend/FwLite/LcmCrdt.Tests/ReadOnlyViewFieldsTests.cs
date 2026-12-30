@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LcmCrdt.Changes;
 using LcmCrdt.Tests.LocalSync;
+using MiniLcm.Tests;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -219,9 +220,30 @@ public class ReadOnlyViewFieldsTests : IAsyncLifetime
         var opened = (await _second.Api.GetCustomView(id))!;
         await Edit(_first, id, v => v with { EntryFields = Fields("lexemeForm", "note!") });
         await Sync();
-        await _second.Api.UpdateCustomView(opened with { Name = "renamed" }, opened);
+        // As the form does it, through everything that is around the api
+        var api = TestMiniLcmWrappers.CreateUserFacingWrappers().Apply(_second.Api, null!);
+        await api.UpdateCustomView(opened with { Name = "renamed" }, opened);
         await Sync();
         await BothShouldHave(id, "lexemeForm note! | gloss! definition | sentence!");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AViewThatAnotherManagerDeleted_StaysDeleted(bool deletedFirst)
+    {
+        var id = (await _first.Api.CreateCustomView(NewView())).Id;
+        await Sync();
+        if (deletedFirst) await _first.Api.DeleteCustomView(id);
+        await Edit(_second, id, v => v with { EntryFields = Fields("lexemeForm!", "note!") });
+        if (!deletedFirst) await _first.Api.DeleteCustomView(id);
+        await Sync();
+        foreach (var device in _devices)
+        {
+            (await device.Api.GetCustomView(id)).Should().BeNull();
+            await device.DataModel.RegenerateSnapshots();
+            (await device.Api.GetCustomView(id)).Should().BeNull();
+        }
     }
 
     /// <summary>What else can be in the stored lists: ids that the view doesn't show, ids nobody knows, one twice, and null for a missing list</summary>

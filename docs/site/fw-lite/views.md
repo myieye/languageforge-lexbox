@@ -78,7 +78,7 @@ For example, the people who record words can see the gloss but not change it by 
 
 1. Select <AppIcon name="layers" label="view options" />, then **Manage views**.
 2. Select <AppIcon name="pencil" label="Edit" /> next to the custom view.
-3. Behind the name of the field, select **Can be edited**. It now says **Read-only**. Select it
+3. Next to the field, select **Can be edited**. It now says **Read-only**. Select it
    again to undo that.
 4. Choose **Save View**.
 
