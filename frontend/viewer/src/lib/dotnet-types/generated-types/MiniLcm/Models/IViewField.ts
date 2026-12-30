@@ -6,6 +6,6 @@
 export interface IViewField
 {
 	fieldId: string;
-	isReadOnly: boolean;
+	isReadOnly?: boolean;
 }
 /* eslint-enable */

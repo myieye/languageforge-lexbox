@@ -108,6 +108,8 @@ public static class ReinforcedFwLiteTypingConfig
             {
                 exportBuilder.Ignore();
             }
+            //left out when false
+            if (exportBuilder.Member.Name == nameof(ViewField.IsReadOnly)) exportBuilder.ForceNullable();
         }));
         builder.ExportAsInterface<RichSpan>().WithPublicNonStaticProperties().WithPublicFields(exportBuilder => exportBuilder.CamelCase());
         builder.ExportAsEnums([
@@ -145,7 +147,7 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
-            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(ViewField.IsReadOnly))
+            if (propExportBuilder.Member.Name == nameof(FilterQueryOptions.MatchDiacritics))
                 propExportBuilder.ForceNullable();
         }));
     }
