@@ -114,14 +114,15 @@ test('what is typed while the dialog closes is not added to anything', async ({p
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const createSense = api.createSense.bind(api);
     api.createSense = async (...args) => {
-      await new Promise(resolve => window.addEventListener('test-answer', resolve, {once: true}));
+      await new Promise(resolve => (window as {answer?: (value: unknown) => void}).answer = resolve);
       return createSense(...args);
     };
   });
   await addButton(page).click();
   await dialog.locator('[data-field-id="definition"] .ProseMirror').first().click();
   await page.keyboard.type('some ');
-  await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
+  await page.waitForFunction(() => (window as {answer?: () => void}).answer);
+  await page.evaluate(() => (window as {answer?: () => void}).answer!());
   // Only highlighted for a moment
   let isShown = false;
   const shown = page.locator('.highlight').waitFor().then(() => isShown = true);
