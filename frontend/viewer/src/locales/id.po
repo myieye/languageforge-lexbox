@@ -2868,6 +2868,10 @@ msgstr "Halaman unduhan"
 msgid "Download picture"
 msgstr "Unduh Gambar"
 
+#: src/lib/entry-editor/field-editors/picture-actions.ts
+msgid "Download Picture"
+msgstr ""
+
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "Download project"
 msgstr ""
@@ -3210,15 +3214,15 @@ msgid "Entries that nobody has reviewed, or that changed since."
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with examples"
-msgstr "Entri yang disertai contoh"
-
-#: src/project/dashboard/DashboardView.svelte
-msgid "Entries with grammatical info."
+msgid "Entries with examples for every sense"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with semantic domains"
+msgid "Entries with grammatical info. for every sense"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains for every sense"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
@@ -9631,14 +9635,12 @@ msgstr ""
 msgid "Words that nobody has reviewed, or that changed since."
 msgstr ""
 
-#. Title of a card on the dashboard: how many words have a part of speech. Lite view
 #: src/project/dashboard/DashboardView.svelte
-msgid "Words with a part of speech"
+msgid "Words with a part of speech for every meaning"
 msgstr ""
 
-#. Title of a card on the dashboard: how many words have at least one example sentence. Lite view
 #: src/project/dashboard/DashboardView.svelte
-msgid "Words with examples"
+msgid "Words with examples for every meaning"
 msgstr ""
 
 #. Title of a card on the dashboard: how many words have at least one meaning. Lite view; the Classic view says 'Entries with senses'
@@ -9646,9 +9648,8 @@ msgstr ""
 msgid "Words with meanings"
 msgstr ""
 
-#. Title of a card on the dashboard: how many words have at least one semantic domain. Lite view
 #: src/project/dashboard/DashboardView.svelte
-msgid "Words with semantic domains"
+msgid "Words with semantic domains for every meaning"
 msgstr ""
 
 #: src/project/add-words/AddWordsView.svelte
