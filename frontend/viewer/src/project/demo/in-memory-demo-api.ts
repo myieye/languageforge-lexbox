@@ -2,6 +2,7 @@
 
 import {
   DotnetService,
+  type IAllomorph,
   type IComplexFormComponent,
   type IComplexFormType,
   type ICreateEntryOptions,
@@ -157,6 +158,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
         inMemoryLexboxApi.setWrite(write);
         await projectContext.refetchFeatures();
       },
+      async setAllomorphs(allomorphs: IAllomorph[]) {
+        inMemoryLexboxApi.setAllomorphs(allomorphs);
+        await projectContext.refetchFeatures();
+      },
       setHasHardwareKeyboard(value: boolean) {
         hasHardwareKeyboard = value;
         refreshPlatformFeatures();
@@ -280,10 +285,21 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   #write = true;
+  #allomorphs?: IAllomorph[];
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
     this.#write = write;
+  }
+
+  /** Test-only: act like a FieldWorks project, where entries can have allomorphs. Set it before opening an entry. */
+  setAllomorphs(allomorphs: IAllomorph[]) {
+    this.#allomorphs = allomorphs;
+  }
+
+  getAllomorphs(entryId: string): Promise<IAllomorph[]> {
+    if (!this.#allomorphs) return Promise.reject(new Error('Allomorphs are only supported by FieldWorks projects'));
+    return Promise.resolve(this.#allomorphs.filter(a => a.entryId === entryId));
   }
 
   supportedFeatures() {
@@ -292,6 +308,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       audio: true,
       customViews: true,
       plugins: true,
+      allomorphs: this.#allomorphs !== undefined,
     } satisfies IMiniLcmFeatures);
   }
 

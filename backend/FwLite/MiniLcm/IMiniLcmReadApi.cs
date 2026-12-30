@@ -49,6 +49,14 @@ public interface IMiniLcmReadApi
     {
         return Task.FromResult(new ReadFileResponse(ReadFileResult.NotSupported));
     }
+    /// <summary>
+    /// The lexeme form first, then the alternate forms in their FieldWorks order, which has meaning.
+    /// Empty if there is no such entry.
+    /// </summary>
+    IAsyncEnumerable<Allomorph> GetAllomorphs(Guid entryId)
+    {
+        throw new NotSupportedException("Allomorphs are only supported by FieldWorks projects");
+    }
     IAsyncEnumerable<CustomView> GetCustomViews()
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");

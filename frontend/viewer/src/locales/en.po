@@ -80,6 +80,10 @@ msgstr "(edited)"
 msgid "(empty)"
 msgstr "(empty)"
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "(no form)"
+msgstr "(no form)"
+
 #. Activity-log line: placeholder shown in place of a newly created entry's name when it has no headword text yet.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/plugins/studio/StudioPreview.svelte
@@ -384,6 +388,10 @@ msgstr "Abbreviation"
 msgid "About"
 msgstr "About"
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Abstract"
+msgstr "Abstract"
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Accept"
 msgstr "Accept"
@@ -583,6 +591,11 @@ msgstr "Adds more detail to the log file, including sign-in details. Turn it off
 msgid "Advanced"
 msgstr "Advanced"
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Affix process"
+msgstr "Affix process"
+
 #. Group header in morph type lists. Affixes are bound morphemes added to a stem (prefix, suffix, infix...).
 #: src/project/data/morph-type-groups.ts
 msgid "Affixes"
@@ -620,6 +633,10 @@ msgstr "All morph types"
 #: src/project/tasks/TaskList.svelte
 msgid "All tasks"
 msgstr "All tasks"
+
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Allomorphs"
+msgstr "Allomorphs"
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Allow and run it"
@@ -886,6 +903,10 @@ msgstr "Can change the dictionary, and asks before each change"
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Can change your dictionary — it will ask you first"
 msgstr "Can change your dictionary — it will ask you first"
+
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Can only be changed in FieldWorks Classic"
+msgstr "Can only be changed in FieldWorks Classic"
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Can use the internet"
@@ -1238,6 +1259,10 @@ msgstr "Couldn't get the FieldWorks Classic status from Lexbox."
 #: src/project/browse/EntriesList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
 msgstr "Couldn't load results for this search. Showing the previous results."
+
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Couldn't load the allomorphs."
+msgstr "Couldn't load the allomorphs."
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Couldn't load the plugin file."
@@ -5091,6 +5116,7 @@ msgstr "Trusted"
 msgid "Try {0}"
 msgstr "Try {0}"
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
