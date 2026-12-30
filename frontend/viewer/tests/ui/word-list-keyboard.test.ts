@@ -49,6 +49,19 @@ test.describe('The word list by keyboard', () => {
     expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
   });
 
+  test('Tab passes over rows that are still loading', async ({page}) => {
+    const {skeletons, table} = projectPage.entriesList;
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.demoApi.getEntries = () => new Promise(() => undefined);
+      window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => undefined);
+    });
+    await projectPage.entriesList.scrollToPixels(20_000);
+    await expect(skeletons.first()).toBeVisible();
+    await table.focus();
+    await page.keyboard.press('Tab');
+    expect(await table.evaluate(table => table.contains(document.activeElement))).toBe(false);
+  });
+
   test('Down goes from the search box to the results, also when they come later', async ({page}) => {
     const {entryRows: rows, searchInput} = projectPage.entriesList;
     await page.evaluate(() => {
