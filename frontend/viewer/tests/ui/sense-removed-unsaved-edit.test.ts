@@ -191,3 +191,19 @@ test('text saved and text typed in a sense while it is deleted are each reported
   await expect(toast.filter({hasText: 'definition-2-unsaved'})).toHaveCount(1);
   await expect(toast).toHaveCount(2);
 });
+
+test('an example is deleted although the word changed elsewhere while the question was open', async ({page}) => {
+  const {projectPage, entryId} = await openEntryWithTwoSenses(page);
+  await page.locator('#example1-1 + *').locator('button:has(.i-mdi-trash-can)').click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await page.evaluate(async (id) => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const entry = (await api.getEntry(id))!;
+    await api.updateEntry(entry, {...entry, citationForm: {seh: 'changed elsewhere'}});
+  }, entryId);
+  await expect(page.locator('[data-field-id="citationForm"] input').first()).toHaveValue('changed elsewhere');
+
+  await dialog.getByRole('button', {name: /Delete/}).click();
+  await expect.poll(async () => (await projectPage.api.getEntry(entryId))?.senses.map(s => s.exampleSentences.length)).toEqual([0, 1]);
+});
