@@ -832,6 +832,31 @@ test('a half-filled new meaning is there again after Escape, for its own word on
   await expect(gloss).toHaveValue('');
 });
 
+for (const [what, fieldId] of [['meaning', 'gloss'], ['example', 'sentence']]) {
+  test(`a half-filled new ${what} is there again when a narrower window left no room for its word`, async ({page}) => {
+    await page.setViewportSize({width: 400, height: 800});
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    // On a phone, the word stays selected when the list is back. Beside the list it is shown again, but it doesn't count as open.
+    await projectPage.entriesList.entryRows.first().click();
+    const add = what === 'meaning' ? projectPage.entryView.addSenseButton : page.getByRole('button', {name: /^Add example$/i}).first();
+    const word = page.locator('[data-field-id="lexemeForm"] input').first();
+    await expect(word).toBeVisible();
+    await page.locator('button:has(.i-mdi-close)').first().click();
+    await expect(word).toBeHidden();
+    await page.setViewportSize({width: 1280, height: 800});
+    await add.click();
+    const field = page.getByRole('dialog').locator(`[data-field-id="${fieldId}"] :is(input, [contenteditable="true"])`).first();
+    await field.click();
+    await page.keyboard.type('half');
+    await page.setViewportSize({width: 400, height: 800});
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.setViewportSize({width: 1280, height: 800});
+    await add.click();
+    await expect(async () => expect(await field.evaluate((e: HTMLInputElement) => e.value ?? e.textContent)).toBe('half')).toPass({timeout: 3000});
+  });
+}
+
 test('a new meaning that another window added a copy of is not added again', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();

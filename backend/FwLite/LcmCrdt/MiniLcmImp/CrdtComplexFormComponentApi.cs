@@ -20,7 +20,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
         {
             await repo.EnsureComponentSenseIsKnown(complexFormComponent);
             complexFormComponent = await WithEntryOfSense(repo, complexFormComponent);
-            var betweenIds = between is null ? null : await between.MapAsync(async c => (await FindEvenIfDeleted(repo, c))?.Id);
+            var betweenIds = between is null ? null : await GetIds(repo, between);
             // Always generate a new entity ID — the caller's ID is never used.
             // This aligns with FwData (which ignores the ID entirely) and prevents
             // Harmony duplicate-ID pitfalls during sync.
@@ -75,10 +75,14 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
             if (tolerateMissing) return; // we can't submit the change, because we don't have an ID to refer to
             throw NotFoundException.ForType<ComplexFormComponent>("missing ID");
         }
-        var betweenIds = await between.MapAsync(async c => (await FindEvenIfDeleted(repo, c))?.Id);
+        var betweenIds = await GetIds(repo, between);
         var order = await PickOrder(repo, component.ComplexFormEntryId, betweenIds, id.Value);
         await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ComplexFormComponent>(id.Value, order));
     }
+
+    /// <summary>A neighbour that was removed gets an id that no link has. Without one, the link would go to that end of the list.</summary>
+    private Task<BetweenPosition> GetIds(MiniLcmRepository repo, BetweenPosition<ComplexFormComponent> between) =>
+        between.MapAsync(async c => (await FindEvenIfDeleted(repo, c))?.Id ?? Guid.Empty);
 
     private async Task<double> PickOrder(MiniLcmRepository repo, Guid complexFormEntryId, BetweenPosition? between, Guid? movedId = null)
     {
