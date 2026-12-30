@@ -158,6 +158,7 @@ public class TakenOrderTests : IAsyncLifetime
     [Theory]
     [InlineData(1, 0, 1, "a,d,e,c")] // between a and b, b is gone
     [InlineData(1, 1, 2, "a,d,e,c")] // between b and c, b is gone
+    [InlineData(0, null, 0, "d,e,b,c")] // before a, which is gone
     [InlineData(2, 2, null, "a,b,d,e")] // after c, which is gone
     public async Task PuttingAComponentBesideOneThatWasRemoved(int removed, int? previous, int? next, string expected)
     {
