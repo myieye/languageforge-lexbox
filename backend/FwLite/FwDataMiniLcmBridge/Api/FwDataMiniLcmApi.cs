@@ -1574,9 +1574,10 @@ public class FwDataMiniLcmApi(
             lexComponent = entry;
         }
 
-        foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
+        foreach (var entryRef in lexEntry.ComplexFormEntryRefs.Where(r => r.ComponentLexemesRS.Contains(lexComponent)).ToArray())
         {
             RemoveAll(entryRef.ComponentLexemesRS, lexComponent);
+            DeleteIfNothingIsLeft(entryRef);
         }
         //not throwing to match CRDT behavior
     }
@@ -1771,11 +1772,12 @@ public class FwDataMiniLcmApi(
 
     internal void RemoveComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)
     {
-        foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
+        foreach (var entryRef in lexEntry.ComplexFormEntryRefs.ToArray())
         {
             var lexEntryType = entryRef.ComplexEntryTypesRS.SingleOrDefault(c => c.Guid == complexFormTypeId);
             if (lexEntryType is null) continue;
             entryRef.ComplexEntryTypesRS.Remove(lexEntryType);
+            DeleteIfNothingIsLeft(entryRef);
         }
     }
 
