@@ -222,6 +222,11 @@ export class AddedWords {
   #adopt(data: StoredWord): AddedWord {
     const word = new AddedWord({...data, session: this.#session});
     word.complete = true;
+    if (data.removed) {
+      void this.#store({...word.data});
+      void this.#delete(word);
+      return word;
+    }
     this.words = [word, ...this.words];
     // It may have got a sound or photo in the moment before the app closed
     if (data.recording || data.photo) this.#save(word);
@@ -433,7 +438,12 @@ export class AddedWords {
   async resume(data: StoredWord): Promise<AddedWord> {
     await this.#started;
     // Its photo or recording can still be on the device only
-    const stored = (await this.#stored().catch(() => [])).find(({id, session}) => id === data.id && session === data.session);
+    const stored = (await this.#stored().catch(() => [])).find(({id, session, removed}) => id === data.id && (removed || session === data.session));
+    if (stored?.removed) {
+      const gone = new AddedWord(stored);
+      gone.existing = [];
+      return gone;
+    }
     const word = this.words.find(({id}) => id === data.id)
       ?? (stored && this.#adopt(stored))
       // It may have a photo already, which isn't known here and has the old id
@@ -476,22 +486,28 @@ export class AddedWords {
   }
 
   /**
-   * Only hides it: the word is deleted once the way back is gone, so a closed app keeps it.
+   * Only hides it: the word is deleted once the way back is gone, or at the next start if the app is closed before that.
    * It comes back if the dictionary has more in it by then, because this page doesn't show that.
    */
   remove(word: AddedWord): void {
     this.commitRemoval();
     this.removed = word;
+    word.data.removed = true;
+    void this.#store({...word.data});
     this.words = this.words.filter(other => other !== word);
     if (this.current === word) this.current = undefined;
   }
 
   putBack(): void {
-    if (!this.removed) return;
-    this.current = this.removed;
-    this.words = [this.removed, ...this.words];
-    if (this.removed.data.unchecked) this.retry(this.removed);
+    const word = this.removed;
+    if (!word) return;
     this.removed = undefined;
+    this.current = word;
+    this.words = [word, ...this.words];
+    word.data.removed = undefined;
+    if (word.status === 'saved' || word.data.unchecked && !word.complete) void this.#forget(word);
+    else this.#changed(word);
+    if (word.data.unchecked) this.retry(word);
   }
 
   commitRemoval(): void {
@@ -508,6 +524,8 @@ export class AddedWords {
       const entry = await this.#options.api().getEntry(word.id);
       if (entry && hasMoreThanAdded(word.data, entry)) {
         await this.#forget(word);
+        word.data.removed = undefined;
+        word.status = 'saved';
         this.words = [word, ...this.words];
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
@@ -519,6 +537,7 @@ export class AddedWords {
       word.release();
     } catch (error) {
       logError(error);
+      word.data.removed = undefined; // the store still says it, so the next start tries again
       word.status = 'failed';
       this.words = [word, ...this.words];
     }
@@ -558,7 +577,7 @@ export class AddedWords {
       try {
         const exists = await this.#options.saveHandler.handleSave(() => this.#saveWhatIsMissing(word.data));
         if (!word.dirty) {
-          await this.#forget(word);
+          await (word.data.removed ? this.#store({...word.data}) : this.#forget(word));
           word.status = 'saved';
           if (!exists) this.#dropDeleted(word);
         }
