@@ -202,7 +202,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     private async Task<Guid> FollowMerges(Guid id) => (await crdt.Merges.GetMergedInto([id])).GetValueOrDefault(id, id);
 
     /// <summary>
-    /// Somebody who deletes an entry or sense in FieldWorks doesn't know that something was merged into it in the CRDT since the last sync, and that must not go with it.
+    /// Somebody who deletes an entry or sense in FieldWorks doesn't know that something was merged or moved into it in the CRDT since the last sync, and that must not go with it.
     /// So the first diff takes it as still there, with its links, and the second one creates it again.
     /// </summary>
     public async Task<Entry[]> WithWhatLiteMergedInto(Entry[] snapshot, Entry[] fwData)
@@ -230,11 +230,15 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             }
         }
 
+        // Parts that are somewhere else in FieldWorks, so nobody there wanted to delete them
+        bool HasMovedIn(IEnumerable<Guid> now, IEnumerable<Guid> before) => now.Except(before).Any(id => fwDataSenses.Contains(id) || fwDataParts.Contains(id));
+
         List<Entry> keptEntries = [];
         foreach (var entry in goneEntries)
         {
             if (!goneInFwDataOnly.TryGetValue(entry.Id, out var current)) continue;
             var isKept = entriesMergedInto.Contains(entry.Id)
+                || HasMovedIn(Contents(current), Contents(entry))
                 // Something that was new in the CRDT isn't in the snapshot
                 || (Contents(current).Except(Contents(entry)).Any() && await crdt.Merges.HasMerged(entry.Id));
             if (isKept) keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(WithoutMovedParts)] });
@@ -244,6 +248,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         {
             if (await crdt.GetSense(sense.Id) is not { } current) continue;
             var isKept = mergedNow.ContainsValue(sense.Id)
+                || HasMovedIn(Parts(current), Parts(sense))
                 || (Parts(current).Except(Parts(sense)).Any() && await crdt.Merges.HasMerged(sense.Id));
             if (isKept) keptSenses.Add((entry.Id, WithoutMovedParts(sense)));
         }
