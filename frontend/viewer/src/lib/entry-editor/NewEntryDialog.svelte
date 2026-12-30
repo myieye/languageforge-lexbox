@@ -173,7 +173,7 @@
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
     const sent = drafts.get(newEntry.id)?.sent;
     if (sent && (await api.getEntriesByIds([newEntry.id])).length) {
-      if (!same(sent, newEntry)) autosave.save(sent, newEntry);
+      if (!same(sent, newEntry)) autosave.save(sent, newEntry, {onlyIfUnchanged: true});
       return;
     }
     storeDraft(newEntry);
