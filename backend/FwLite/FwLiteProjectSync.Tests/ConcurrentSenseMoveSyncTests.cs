@@ -1,5 +1,7 @@
 using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt.Harmony;
 using LexCore.Sync;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.LCModel;
@@ -89,5 +91,44 @@ public class ConcurrentSenseMoveSyncTests : IAsyncLifetime
         lexEntry.AllSenses.Select(s => s.Guid).Should().Equal(first
             ? [moved.Id, other.Id, parent.Id, subsense.Id, end.Id]
             : [end.Id, parent.Id, subsense.Id, other.Id, moved.Id]);
+    }
+
+    /// <summary>
+    /// Two devices that each add a sense while offline give both the same position. FieldWorks then puts a subsense between the two, where nothing fits,
+    /// so FW Lite never got that order, and every sync wrote one more change.
+    /// </summary>
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(2, 0)]
+    [InlineData(3, 0)]
+    [InlineData(3, 1)]
+    [InlineData(3, 2)]
+    public async Task ASubsenseFitsBetweenSensesWithTheSamePosition(int count, int parentIndex)
+    {
+        var fwDataApi = _fixture.FwDataApi;
+        var crdtApi = _fixture.CrdtApi;
+        // senses with the same order are sorted by id
+        var senses = Enumerable.Range(1, count).Select(i => new Sense { Id = new($"{i}0000000-0000-0000-0000-000000000000"), Gloss = { ["en"] = $"{i}" } }).ToList();
+        var end = new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "end" } };
+        var subsense = new Sense { Id = new("90000000-0000-0000-0000-000000000000"), Gloss = { ["en"] = "subsense" } };
+        var entry = await fwDataApi.CreateEntry(new Entry { LexemeForm = { ["en"] = "entry" }, Senses = [.. senses, end] });
+        var lexEntry = fwDataApi.EntriesRepository.GetObject(entry.Id);
+        ILexSense LexSense(Sense sense) => lexEntry.AllSenses.Single(s => s.Guid == sense.Id);
+        await _fixture.SyncService.Import(crdtApi, fwDataApi);
+        var changes = _fixture.Services.GetRequiredService<HarmonyChangeWriter>();
+        foreach (var sense in senses) await changes.AddChange(new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 1));
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await fwDataApi.CreateSense(entry.Id, subsense);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move sense", "Move sense back", fwDataApi.Cache.ServiceLocator.ActionHandler,
+            () => LexSense(senses[parentIndex]).SensesOS.Insert(0, LexSense(subsense)));
+        await _fixture.SyncService.Sync(crdtApi, fwDataApi, snapshot);
+
+        List<Guid> expected = [.. senses.Select(s => s.Id), end.Id];
+        expected.Insert(parentIndex + 1, subsense.Id);
+        LexSense(subsense).Owner.Guid.Should().Be(senses[parentIndex].Id);
+        lexEntry.AllSenses.Select(s => s.Guid).Should().Equal(expected);
+        (await crdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(expected);
+        (await _fixture.SyncService.Sync(crdtApi, fwDataApi, await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 }
