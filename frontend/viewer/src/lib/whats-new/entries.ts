@@ -18,9 +18,12 @@ export interface WhatsNewEntry {
  * A release without a new entry shows nothing. Delete the oldest ones when there are more than about 20.
  */
 export const whatsNewEntries: readonly WhatsNewEntry[] = [
-  {id: 'dashboard', headline: msg`See how complete your dictionary is, and what is still missing`, showMe: 'dashboard'},
-  {id: 'tasks', headline: msg`Fill in what is missing, one word after another`, showMe: 'tasks'},
+  {id: 'search-highlight', headline: msg`See the text you searched for highlighted in the word list`},
   {id: 'comments', headline: msg`Write comments and questions about a word for your team`},
   {id: 'pictures', headline: msg`Add pictures to a meaning`},
-  {id: 'search-highlight', headline: msg`See the text you searched for highlighted in the word list`},
+  {id: 'dashboard', headline: msg`See how complete your dictionary is, and what is still missing`, showMe: 'dashboard'},
+  {id: 'tasks', headline: msg`Fill in what is missing, one word after another`, showMe: 'tasks'},
 ];
+
+/** Released before the app had this list, so they are never announced as new. Don't add to it. */
+export const releasedBefore: readonly string[] = ['comments', 'pictures', 'dashboard', 'tasks'];

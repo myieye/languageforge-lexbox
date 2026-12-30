@@ -1,7 +1,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {PreferenceKey} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
-import {whatsNewEntries, type WhatsNewEntry} from './entries';
+import {releasedBefore, whatsNewEntries, type WhatsNewEntry} from './entries';
 import {seenKey, WhatsNew} from './whats-new.svelte';
 
 const preferences = vi.hoisted(() => ({get: vi.fn(), set: vi.fn()}));
@@ -54,6 +54,12 @@ describe('WhatsNew', () => {
     const whatsNew = await start(...version('b', 'a'));
     expect(whatsNew.announce).toBe(true);
     expect(ids(whatsNew.new)).toEqual(['b', 'a']);
+  });
+
+  it('does not call new what these people already had', async () => {
+    const whatsNew = await start(...version('new', ...releasedBefore));
+    expect(ids(whatsNew.new)).toEqual(['new']);
+    expect(ids(whatsNew.earlier)).toEqual(releasedBefore);
   });
 
   it('keeps announcing until the user looks, then stops for good', async () => {

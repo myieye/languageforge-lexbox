@@ -1,7 +1,7 @@
 import {DotnetService} from '$lib/dotnet-types';
 import {PreferenceKey} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
 import {tryUseService} from '$lib/services/service-provider';
-import {whatsNewEntries, type WhatsNewEntry} from './entries';
+import {releasedBefore, whatsNewEntries, type WhatsNewEntry} from './entries';
 
 export const seenKey = 'WhatsNewSeen';
 const listLength = 10;
@@ -48,7 +48,7 @@ export class WhatsNew {
       const preferences = tryUseService(DotnetService.PreferencesService);
       if (!preferences) return;
       const [seen, lastUrl] = await Promise.all([preferences.get(seenKey), preferences.get(PreferenceKey.AppLastUrl)]);
-      this.#seen = seen ? seen.split(' ') : [];
+      this.#seen = seen ? seen.split(' ') : [...releasedBefore];
       // Without a last page this is the first start ever, and to a new user everything is new
       if (!seen && !lastUrl) {
         await this.#saveSeen();
