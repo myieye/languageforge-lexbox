@@ -86,7 +86,7 @@ there stays with the word that the other one was merged into. For example, these
 
 - pronunciations, etymologies, allomorphs and lexical relations of the word
 - links from texts to the form of the word
-- numbers, dates and lists in custom fields of the word. If both words had a number or a date in the same field, only that of the word that stayed is left
+- numbers, dates and lists in custom fields of the word. If both words had a number, a date or a single item of a list in the same field, only that of the word that stayed is left
 
 The first word also gets a new creation date, and its old headword stays an allomorph of the other word. Meanings
 take everything back with them, unless you had joined them with another meaning. The app says this beside **Undo merge** when it can happen.

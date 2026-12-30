@@ -5,13 +5,27 @@ export type NumberedSense = {id: string; parentSenseId?: string};
  * delete senses before FieldWorks' tree is copied again, so any other sense is a top level sense. SenseNumbers.cs does the same.
  */
 function parentIndexes(senses: readonly NumberedSense[]): number[] {
+  const indexes = new Map(senses.map(({id}, i) => [id, i]));
   const path: number[] = [];
   return senses.map((sense, i) => {
-    while (path.length && senses[path[path.length - 1]].id !== sense.parentSenseId) path.pop();
+    const parentId = sense.parentSenseId && !indexes.has(sense.parentSenseId) ? parentOfNext(i) : sense.parentSenseId;
+    while (path.length && senses[path[path.length - 1]].id !== parentId) path.pop();
     const parent = path.at(-1) ?? -1;
     path.push(i);
     return parent;
   });
+
+  /** FieldWorks gives the subsenses of a deleted sense to the one above it. FW Lite can only tell which one that is from what follows. */
+  function parentOfNext(index: number): string | undefined {
+    for (const [i, {parentSenseId}] of senses.entries()) {
+      if (i <= index) continue;
+      if (!parentSenseId) return undefined;
+      const parent = indexes.get(parentSenseId);
+      if (parent === undefined) continue;
+      if (parent >= i) return undefined;
+      if (parent < index) return parentSenseId;
+    }
+  }
 }
 
 /** The numbers of an entry's senses, in the given order: 1, 1.1, 1.2, 2, as in FieldWorks. */
