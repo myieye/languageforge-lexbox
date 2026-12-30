@@ -23,6 +23,36 @@
   // Keeps the content stable while the dialog fades out after `operation` is cleared.
   let lastOperation: PluginWriteOperation | undefined;
   const shown = $derived.by(() => (lastOperation = operation ?? lastOperation));
+
+  /**
+   * A request may take the place of the one just approved, or appear under a finger that is tapping in the plugin.
+   * So approving only works once the request was on screen for a moment, as in the permission prompts of browsers.
+   */
+  const APPROVE_DELAY_MS = 500;
+  let canApprove = $state(false);
+  let approveTimer: ReturnType<typeof setTimeout> | undefined;
+  function holdApproval() {
+    canApprove = false;
+    clearTimeout(approveTimer);
+    approveTimer = setTimeout(() => canApprove = true, APPROVE_DELAY_MS);
+  }
+  $effect(() => {
+    if (!operation) return;
+    holdApproval();
+    return () => {
+      clearTimeout(approveTimer);
+      canApprove = false;
+    };
+  });
+
+  function approve(result: 'once' | 'always') {
+    if (!canApprove) {
+      holdApproval(); // whoever is tapping fast has not read it yet
+      return;
+    }
+    canApprove = false;
+    onResult(result);
+  }
 </script>
 
 <AlertDialog.Root open={!!operation} onOpenChange={(open) => { if (!open) onResult('deny'); }}>
@@ -69,10 +99,10 @@
       {:else}
         <AlertDialog.Cancel onclick={() => onResult('deny')}>{$t`Don't allow`}</AlertDialog.Cancel>
         <!-- Applies this change too — trusting a plugin shouldn't force the user to re-trigger it. -->
-        <Button variant="outline" onclick={() => onResult('always')}>
+        <Button variant="outline" aria-disabled={!canApprove} class="aria-disabled:pointer-events-auto" onclick={() => approve('always')}>
           {$t`Always allow for this plugin`}
         </Button>
-        <AlertDialog.Action onclick={() => onResult('once')}>
+        <AlertDialog.Action aria-disabled={!canApprove} class="aria-disabled:pointer-events-auto" onclick={() => approve('once')}>
           {#if shown?.kind === 'createEntry'}
             {$t`Add entry`}
           {:else if shown?.kind === 'batch'}

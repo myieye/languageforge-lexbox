@@ -182,6 +182,40 @@ test('plugin writes require user approval and apply after it', async ({page}) =>
   await expect(page.getByText('Plugin wants to add an entry')).toBeHidden();
 });
 
+test('fast clicks approve only the write that was shown', async ({page}) => {
+  await addPluginViaStudio(page, pluginHtml('Two writes', {
+    head: '<meta name="fwlite-plugin-permissions" content="edit">',
+    body: [
+      '<button id="add" disabled>Add two words</button><div id="first">idle</div><div id="second">idle</div>',
+      '<script>fwlite.ready.then(async () => {',
+      '  const ws = await fwlite.getWritingSystems();',
+      '  const add = document.getElementById("add");',
+      '  const create = (id) => fwlite.createEntry({lexemeForm: {[ws.vernacular[0].wsId]: id + "word"}})',
+      '    .then(() => "created", (error) => "error:" + error.code)',
+      '    .then((status) => { document.getElementById(id).textContent = status; });',
+      '  add.addEventListener("click", () => { create("first"); create("second"); });',
+      '  add.disabled = false;',
+      '});</script>',
+    ].join('\n'),
+  }));
+  await projectCard(page, 'Two writes').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Two writes"]');
+  await clickInPlugin(frame.locator('#add'));
+
+  // The second request takes the place of the first at once, with its buttons under the same pointer
+  const dialog = page.getByTestId('plugin-write-dialog');
+  await expect(dialog.getByText('firstword')).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Add entry'})).toBeEnabled();
+  await dialog.getByRole('button', {name: 'Add entry'}).click({clickCount: 5, delay: 150});
+  await expect(frame.locator('#first')).toHaveText('created');
+  await expect(dialog.getByText('secondword')).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Add entry'})).toBeEnabled();
+  await expect(frame.locator('#second')).toHaveText('idle');
+
+  await dialog.getByRole('button', {name: `Don't allow`}).click();
+  await expect(frame.locator('#second')).toHaveText('error:permission-denied');
+});
+
 test('a plugin without the edit permission cannot even ask to write', async ({page}) => {
   await addPluginViaStudio(page, pluginHtml('No-edit test', {
     body: [
