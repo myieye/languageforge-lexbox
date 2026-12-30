@@ -76,7 +76,8 @@ export class ViewService {
 
   /** Chooses the view once. A default that arrives or changes later waits until the project is opened again: no field may disappear while somebody types */
   openWhenLoaded(): void {
-    if (this.ready || this.#projectStorage.currentView.loading || !this.#customViewService.settled) return;
+    // `settled` first: reading it starts loading the views, without waiting for the choice
+    if (this.ready || !this.#customViewService.settled || this.#projectStorage.currentView.loading) return;
     untrack(() => {
       const ownChoice = this.#projectStorage.currentView.current;
       this.#defaultAtOpening = this.#customViewService.defaultViewId;

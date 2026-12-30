@@ -13,23 +13,25 @@
   const id = $props.id();
 
   const defaultId = $derived(customViewService.defaultViewId);
-  // Without a default people see Lite, but Lite isn't selected: then nobody could choose it
   const text = $derived.by(() => {
     if (viewService.defaultView) return viewService.defaultView.name;
     if (defaultId === undefined) return $t`Loading...`;
-    return defaultId === null ? $t`Not set (${FW_LITE_VIEW.name})` : $t`Not available (${FW_LITE_VIEW.name})`;
+    return defaultId === null ? $t`Not set` : $t`View not available`;
   });
 
+  // Without a default people see Lite, but Lite isn't selected: then nobody could choose it
+  const seenView = $derived(viewService.defaultView ?? FW_LITE_VIEW);
+
   let saving = $state(false);
-  let saved = $state(false);
+  let savedId = $state<string>();
 
   async function setDefault(viewId: string) {
     if (!viewId || viewId === defaultId || saving) return;
     saving = true;
-    saved = false;
+    savedId = undefined;
     try {
       await customViewService.setDefaultView(viewId);
-      saved = true;
+      savedId = viewId;
     } finally {
       saving = false;
     }
@@ -61,8 +63,9 @@
       </Select.Content>
     </Select.Root>
   {/if}
-  <p id="{id}-help" class="text-sm text-muted-foreground">{$t`People see this view until they choose another one on their device.`}</p>
+  <p id="{id}-help" class="text-sm text-muted-foreground">{#if defaultId !== undefined}{$t`People see ${seenView.name} until they choose another view on their device.`}{/if}</p>
   <p class="text-sm font-medium" role="status">
-    {#if saved}{$t`Default view changed. Others get it when they next open the project.`}{/if}
+    <!-- Not once that view is deleted -->
+    {#if savedId && savedId === viewService.defaultView?.id}{$t`Default view changed. Others get it when they next open the project.`}{/if}
   </p>
 </div>

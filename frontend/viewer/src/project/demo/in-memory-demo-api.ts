@@ -660,7 +660,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   // In the session storage, so that it's still there when a test opens the project again
   async getDefaultView(): Promise<string | undefined> {
-    await delay(Number(sessionStorage.getItem('demo-default-view-delay') ?? 0));
+    while (sessionStorage.getItem('demo-default-view-held')) await delay(50);
     return sessionStorage.getItem('demo-default-view') ?? undefined;
   }
 
