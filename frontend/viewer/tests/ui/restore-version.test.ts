@@ -12,7 +12,7 @@ const oldRegion = 'in the hills, before';
  * With `region`, the same happened to the text of a custom field.
  * The history does what the backend does, for the texts of a word.
  */
-async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false, region = false} = {}): Promise<string> {
+async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false, region = false, note = oldNote} = {}): Promise<string> {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
@@ -64,7 +64,7 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
         return true;
       },
     } as unknown as IHistoryServiceJsInvokable);
-  }, {id: entryId, note: oldNote, region: region && {id: demoCustomFieldIds.region, text: oldRegion}, write, newestIsSlow});
+  }, {id: entryId, note, region: region && {id: demoCustomFieldIds.region, text: oldRegion}, write, newestIsSlow});
   await projectPage.selectEntryByFilter(headword);
   return entryId;
 }
@@ -112,6 +112,18 @@ test('going back to an older version says once and truly what goes back', async 
   const review = page.getByRole('dialog');
   await expect(review.getByText(/^The word's own fields go back .* meanings, example sentences and links to other words stay as they are now\.$/)).toBeVisible();
   await expect(review.getByText(/All fields|stay as they are/)).toHaveCount(1);
+});
+
+test('an English text that starts with an Arabic word stays left-to-right in the history', async ({page}) => {
+  await openWordWithHistory(page, {note: 'كتاب is a book.'});
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  for (const [row, change] of [[0, 'Removed'], [1, 'Added']] as const) {
+    await dialog.getByRole('row').nth(row).click();
+    const text = dialog.locator('[data-ws="en"] [dir]').filter({hasText: `${change}: كتاب is a book.`});
+    await expect(text).toBeVisible();
+    await expect(text).toHaveCSS('direction', 'ltr');
+  }
 });
 
 test('the history of a word leads to the histories of its meanings and examples', async ({page}) => {
