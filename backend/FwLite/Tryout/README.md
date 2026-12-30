@@ -21,3 +21,9 @@ Only generated projects and sena-3. Switch analytics off before starting the app
 `scripts/t25`: `new.sh up` makes a project with develop's build (a second worktree with `old-build.patch`), `app.sh A old|new up` starts a device, `Tryout.dll serve` stands in for Lexbox's commits (a jsonb column in Postgres). `u0.mjs` to `u5.mjs` are the scenes; `soak.mjs <seed> <rounds>` edits at random on both and in FieldWorks, and updates the old one on the way. `jdiff.py` compares what the two stored.
 
 `Tryout.dll linguist keep|all <seed> <count>` (`LinguistLab.cs`): variants, components, merges, undo, older versions and restores, with FieldWorks beside them.
+
+## Try-out 27: whole tasks with two windows
+
+`scripts/t27`: `start.sh A|B <port>` starts a backend with its own data, `p1.mjs` to `p12.mjs` are the scenes, and `soak.mjs <seed> <steps> <A|B> <code>` lets two windows work at random, with syncs, stalls and kills. `explain.py` tells for each typed text that is gone whether something it belonged to was deleted. `round.sh <A|B> <code>` syncs twice, replays the history and compares app, server, FieldWorks and replay.
+
+**Never sync the app's own database while it is open.** Edits made during the sync end up in its snapshot but not in FieldWorks, and the next sync takes them back. `fwsync.sh` keeps a copy for the server, as FwHeadless does.
