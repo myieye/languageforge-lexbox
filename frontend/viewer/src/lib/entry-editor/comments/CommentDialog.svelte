@@ -141,11 +141,10 @@
     : [...subjects, ...draftSubjects].find(({id}) => id === addingFor));
   watch(() => entryId, () => { addingFor = undefined; });
 
-  // A meaning or example that is deleted, or comes back, isn't in the comments as they were loaded
-  const partIds = $derived(entry.senses.flatMap(sense => [sense.id, ...sense.exampleSentences.map(({id}) => id)]).join());
-  watch(() => partIds, () => {
-    if (open && threadsResource.current.entryId === entryId) void threadsResource.refetch();
-  }, {lazy: true});
+  // A meaning or example that was deleted, came back, or moved here. Not when the entry changes on screen: it isn't saved yet then
+  projectEventBus.onEntryUpdated((id) => {
+    if (open && id === entryId) void threadsResource.refetch();
+  });
 
   let panel = $state<CommentPanel>();
   watch(() => [requestedSubjectId, threadsResource.current.entryId, entryId] as const, ([requested, loadedId]) => {

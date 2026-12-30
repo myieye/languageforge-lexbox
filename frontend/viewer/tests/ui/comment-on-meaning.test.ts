@@ -137,6 +137,16 @@ test.describe('Comments on a meaning or example', () => {
     await expect(page.getByText('gone now')).toBeVisible();
   });
 
+  test('still say what they were about when the meaning is deleted here', async ({page}) => {
+    await arrive(page, 'Sense', ids.house, 'is this right?');
+    await open();
+    await page.getByRole('button', {name: /^Comments on meaning 1/}).click();
+    await expect(heading(page, 'Meaning 1: house')).toBeVisible();
+    await page.locator('button:has(.i-mdi-trash-can)').first().click();
+    await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+    await expect(heading(page, 'Deleted meaning: house')).toBeVisible();
+  });
+
   test('keep their text when the meaning is deleted while writing', async ({page}) => {
     await open();
     await page.getByRole('button', {name: 'Comment on meaning 1'}).click();
