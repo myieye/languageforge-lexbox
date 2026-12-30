@@ -1,100 +1,118 @@
 using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
-using MiniLcm.Exceptions;
+using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 
 namespace FwLiteProjectSync;
 
 public static class CrdtRepairs
 {
 #pragma warning disable CS0618 // Type or member is obsolete
+    /// <summary>
+    /// Gives translations that were synced without an ID the ID of their fwdata translation, in the snapshot and in the crdt.
+    /// It only assigns IDs. A translation it can't match is replaced with fwdata's by the sync, or kept beside it if the crdt edited it.
+    /// </summary>
     public static async Task<int> SyncMissingTranslationIds(Entry[] snapshotEntries, FwDataMiniLcmApi fwDataApi, CrdtMiniLcmApi crdtApi)
     {
         using var activity = FwLiteProjectSyncActivitySource.Value.StartActivity();
-        // Sync any available IDs from fwdata to the snapshot and the crdt entries
         // This should only need to be run once per project.
         var syncedIdCount = 0;
-        var exampleSentenceIdToTranslationId = new Dictionary<Guid, Guid>();
-        foreach (var entry in snapshotEntries)
+        var snapshotExamples = snapshotEntries.SelectMany(e => e.Senses).SelectMany(s => s.ExampleSentences)
+            .Where(e => e.Translations.Any(t => t.Id == Guid.Empty || Translation.IsMissingTranslationId(t.Id)))
+            .ToArray();
+        if (snapshotExamples.Length > 0)
         {
-            foreach (var sense in entry.Senses)
+            // looked up by ID alone, because the example or its sense may have moved on either side
+            var fwDataExamples = await GetExamplesById(fwDataApi);
+            var crdtExamples = await GetExamplesById(crdtApi);
+            var firstTranslationIds = new Dictionary<Guid, Guid>();
+            var laterTranslations = new List<(Guid ExampleId, Translation Translation)>();
+            foreach (var snapshotExample in snapshotExamples)
             {
-                foreach (var exampleSentence in sense.ExampleSentences)
+                // Match the crdt API translation ID behaviour
+                // Change objects need to handle the Default ID rather than the MissingTranslationId,
+                // because the API returns the Default ID and thus needs to anticipate it being passed back in.
+                // The API returns an empty ID as it is.
+                var first = snapshotExample.Translations[0];
+                if (Translation.IsMissingTranslationId(first.Id)) first.Id = snapshotExample.DefaultFirstTranslationId;
+
+                // if the example was deleted on either side, its translations are deleted along with it
+                if (!fwDataExamples.TryGetValue(snapshotExample.Id, out var fwDataExample)
+                    || !crdtExamples.TryGetValue(snapshotExample.Id, out var crdtExample)) continue;
+
+                foreach (var (snapshotTranslation, crdtTranslation, id) in MatchMissingIds(snapshotExample, crdtExample, fwDataExample))
                 {
-                    var snapshotTranslation = exampleSentence.Translations.FirstOrDefault();
-                    if (snapshotTranslation is null)
-                    {
-                        // if fwdata has a translation then it was just added and will safely sync to crdt with a valid ID
-                        continue;
-                    }
-
-                    if (!Translation.IsMissingTranslationId(snapshotTranslation.Id))
-                    {
-                        // already has a valid ID
-                        continue;
-                    }
-
-                    // Match the crdt API translation ID behaviour
-                    // Change objects need to handle the Default ID rather than the MissingTranslationId,
-                    // because the API returns the Default ID and thus needs to anticipate it being passed back in.
-                    snapshotTranslation.Id = exampleSentence.DefaultFirstTranslationId;
-
-                    ExampleSentence? fwDataExampleSentence;
-                    try
-                    {
-                        fwDataExampleSentence = await fwDataApi.GetExampleSentence(entry.Id, sense.Id, exampleSentence.Id);
-                    }
-                    catch (ParentMismatchException)
-                    {
-                        // moved to another sense in FLEx; the move sync recreates the translation under fwdata's ID
-                        continue;
-                    }
-                    if (fwDataExampleSentence is null)
-                    {
-                        // example sentence was deleted, so all translations will be deleted via cascade
-                        continue;
-                    }
-
-                    var fwDataTranslation = fwDataExampleSentence.Translations.FirstOrDefault();
-                    if (fwDataTranslation?.Id is null)
-                    {
-                        // fwdata translation was deleted.
-                        // Using the default translation ID will probably result in the deletion syncing to the crdt translation.
-                        // (it won't if the crdt translation with the default ID was deleted and a new one was created,
-                        // in which case, it arguably shouldn't be deleted.)
-                        continue;
-                    }
-
-                    var validTranslationId = fwDataTranslation.Id;
-                    snapshotTranslation.Id = validTranslationId;
-
-                    var crdtExampleSentence = await crdtApi.GetExampleSentence(entry.Id, sense.Id, exampleSentence.Id);
-                    var crdtTranslation = crdtExampleSentence?.Translations.FirstOrDefault();
-                    if (crdtTranslation is null)
-                    {
-                        // crdt translation was deleted.
-                        // nothing to do. The deletion will sync to the fwdata translation.
-                    }
-                    else
-                    {
-                        // We assume we're overwriting Translation.MissingTranslationId/the Default ID.
-                        // But there's a slight change we're not, because the translation could have been deleted and recreated with a new valid ID.
-                        // However, until this "repair" we see crdt's as only having a single translation.
-                        // I.e. the ID is essentially meaningless and semantically the user was actually just editing the synced/only fwdata translation.
-                        syncedIdCount++;
-                        exampleSentenceIdToTranslationId.Add(exampleSentence.Id, validTranslationId);
-                    }
+                    snapshotTranslation.Id = id;
+                    // Without a crdt translation, the deletion will sync to the fwdata translation.
+                    // An older sync that stopped halfway may have left one with the ID already.
+                    if (crdtTranslation is null || crdtExample.Translations.Any(t => t.Id == id)) continue;
+                    syncedIdCount++;
+                    if (crdtTranslation == crdtExample.Translations[0]) firstTranslationIds.Add(crdtExample.Id, id);
+                    else laterTranslations.Add((crdtExample.Id, new Translation { Id = id, Text = crdtTranslation.Text }));
                 }
             }
-        }
 
-        if (exampleSentenceIdToTranslationId.Any())
-        {
-            await crdtApi.SetFirstTranslationIds(exampleSentenceIdToTranslationId);
+            // all at once: if a repair stopped halfway, the next one couldn't tell which translations it already copied
+            await crdtApi.SetMissingTranslationIds(firstTranslationIds, laterTranslations.ToLookup(t => t.ExampleId, t => t.Translation));
         }
 
         activity?.AddTag("Sync.CrdtRepairs.SyncedTranslationIds", syncedIdCount);
         return syncedIdCount;
+    }
+
+    private static List<(Translation Snapshot, Translation? Crdt, Guid Id)> MatchMissingIds(ExampleSentence snapshotExample, ExampleSentence crdtExample, ExampleSentence fwDataExample)
+    {
+        // fwdata may have the Default ID: a new translation with it gets created there as it is
+        bool IsMissing(Translation t) => t.Id == Guid.Empty
+            || (t.Id == snapshotExample.DefaultFirstTranslationId && fwDataExample.Translations.All(f => f.Id != t.Id));
+        // translations that share the empty ID can only be deleted together and are never reordered, so these line up
+        var crdtMissing = crdtExample.Translations.Where(IsMissing).ToArray();
+        var unmatched = snapshotExample.Translations.Where(IsMissing)
+            .Select((s, i) => (Snapshot: s, Crdt: crdtMissing.ElementAtOrDefault(i))).ToList();
+        var candidates = fwDataExample.Translations.Where(f => snapshotExample.Translations.All(s => s.Id != f.Id)).ToList();
+        var matches = new List<(Translation, Translation?, Guid)>();
+
+        // fwdata has no record of which translation it was, but the texts were the same at the last sync
+        Match(pair => pair.Snapshot);
+        // or both sides made the same edit
+        Match(pair => pair.Crdt);
+
+        // The others were edited in fwdata, or deleted and maybe replaced. We don't guess, because a wrong guess writes a crdt edit
+        // onto another translation. If the crdt edited one too, it gets an ID of its own, so the sync keeps it beside those in fwdata.
+        // One the crdt didn't edit needs nothing: the sync replaces it with what fwdata has.
+        // Without any candidates it was deleted in fwdata, and that wins as usual.
+        if (candidates.Count == 0) return matches;
+        foreach (var (snapshotTranslation, crdtTranslation) in unmatched)
+        {
+            if (crdtTranslation is null || ExampleSentenceSync.HaveSameText(snapshotTranslation, crdtTranslation)) continue;
+            snapshotExample.Translations.Remove(snapshotTranslation);
+            matches.Add((snapshotTranslation, crdtTranslation, Guid.NewGuid()));
+        }
+        return matches;
+
+        void Match(Func<(Translation Snapshot, Translation? Crdt), Translation?> getTranslation)
+        {
+            foreach (var pair in unmatched.ToArray())
+            {
+                var translation = getTranslation(pair);
+                var fwData = translation is null ? null : candidates.Find(f => ExampleSentenceSync.HaveSameText(translation, f));
+                if (fwData is null) continue;
+                matches.Add((pair.Snapshot, pair.Crdt, fwData.Id));
+                candidates.Remove(fwData);
+                unmatched.Remove(pair);
+            }
+        }
+    }
+
+    private static async Task<Dictionary<Guid, ExampleSentence>> GetExamplesById(IMiniLcmReadApi api)
+    {
+        var examples = new Dictionary<Guid, ExampleSentence>();
+        await foreach (var entry in api.GetAllEntries())
+        {
+            foreach (var example in entry.Senses.SelectMany(s => s.ExampleSentences)) examples.TryAdd(example.Id, example);
+        }
+        return examples;
     }
 #pragma warning restore CS0618 // Type or member is obsolete
 }

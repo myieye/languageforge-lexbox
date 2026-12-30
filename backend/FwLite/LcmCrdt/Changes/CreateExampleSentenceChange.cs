@@ -16,6 +16,11 @@ public class CreateExampleSentenceChange: CreateChange<ExampleSentence>, ISelfNa
         SenseId = senseId;
         Order = exampleSentence.Order;
         Sentence = exampleSentence.Sentence;
+        // only when authoring: replaying a stored change must give the same ids on every device
+        foreach (var translation in exampleSentence.Translations)
+        {
+            if (translation.Id == Guid.Empty) translation.Id = Guid.NewGuid();
+        }
         Translations = exampleSentence.Translations;
         Reference = exampleSentence.Reference;
     }
