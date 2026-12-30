@@ -32,6 +32,8 @@
   import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
   import OpenFromFolderItem from './OpenFromFolderItem.svelte';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
+  import WhatsNewDialog from '$lib/whats-new/WhatsNewDialog.svelte';
+  import WhatsNewHomeRow from '$lib/whats-new/WhatsNewHomeRow.svelte';
   import {SYNC_DIALOG_QUERY_PARAM} from '../project/SyncDialog.svelte';
   import {markFirstScreenReady} from '$lib/first-screen';
 
@@ -105,6 +107,8 @@
 
   let feedbackOpen = $state(false);
   let updateDialogOpen = $state(false);
+  let whatsNewOpen = $state(false);
+  let menuTrigger = $state<HTMLElement | null>(null);
   let privacyOpen = $state(false);
 
   let deleteDialog = $state<DeleteDialog>();
@@ -134,7 +138,7 @@
       <LocalizationPicker/>
       <ThemePicker />
       <ResponsiveMenu.Root>
-        <ResponsiveMenu.Trigger/>
+        <ResponsiveMenu.Trigger bind:ref={menuTrigger}/>
         <ResponsiveMenu.Content>
           <!-- the name is first asked for where it's needed, so there's nothing to change before that -->
           {#if authorName.current || featureFlags.isDev}
@@ -142,6 +146,9 @@
               {$t`Your name`}
             </ResponsiveMenu.Item>
           {/if}
+          <ResponsiveMenu.Item onSelect={() => whatsNewOpen = true} icon="i-mdi-gift-outline">
+            {$t`What's new`}
+          </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => updateDialogOpen = true} icon="i-mdi-update">
             {$t`Updates`}
           </ResponsiveMenu.Item>
@@ -158,6 +165,7 @@
           </ResponsiveMenu.Item>
         </ResponsiveMenu.Content>
       </ResponsiveMenu.Root>
+      <WhatsNewDialog bind:open={whatsNewOpen} returnFocusTo={menuTrigger}/>
       <UpdateDialog bind:open={updateDialogOpen}/>
       <NameDialog bind:this={nameDialog}/>
       <FeedbackDialog bind:open={feedbackOpen}/>
@@ -173,6 +181,7 @@
       <p>{$t`loading...`}</p>
     {:then projects}
       <div class="space-y-4 md:space-y-8">
+        <WhatsNewHomeRow onOpen={() => whatsNewOpen = true} onHide={() => menuTrigger?.focus()}/>
         <div>
           <div class="flex flex-row items-end">
             <p class="sub-title">{$t`Local`}</p>

@@ -6,6 +6,8 @@
   import {useSidebar} from './context.svelte.js';
   import type {IconClass} from '$lib/icon-class';
   import type {IconProps} from '../icon/icon.svelte';
+  import {t} from 'svelte-i18n-lingui';
+  import {whatsNew} from '$lib/whats-new/whats-new.svelte';
 
   let {
     ref = $bindable(null),
@@ -21,6 +23,8 @@
   } = $props();
 
   const sidebar = useSidebar();
+  // The hidden sidebar has something new
+  const showDot = $derived(whatsNew.announce && (sidebar.isOverlay || !sidebar.open));
 </script>
 
 <Button
@@ -28,7 +32,7 @@
   data-slot="sidebar-trigger"
   variant="ghost"
   size="icon"
-  class={cn('size-7', className)}
+  class={cn('relative size-7', className)}
   type="button"
   onclick={(e) => {
     onclick?.(e);
@@ -37,5 +41,8 @@
   {...restProps}
 >
   <Icon {icon} {...iconProps} />
-  <span class="sr-only">Toggle Sidebar</span>
+  {#if showDot}
+    <span class="absolute top-1 right-1 size-2 rounded-full bg-primary" aria-hidden="true"></span>
+  {/if}
+  <span class="sr-only">{showDot ? $t`Toggle Sidebar, what's new` : $t`Toggle Sidebar`}</span>
 </Button>
