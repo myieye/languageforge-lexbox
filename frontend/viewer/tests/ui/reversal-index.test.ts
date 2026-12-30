@@ -286,14 +286,24 @@ test.describe('Reversal index', () => {
         await expect(rows(page).first()).toBeVisible();
         const text = 'word 00055';
         const link = rows(page).filter({hasText: text}).getByRole('link');
+        function scrollTop() {
+          return list(page).evaluate(el => el.scrollTop);
+        }
+        let before = NaN;
         await expect(async () => {
           await list(page).evaluate(el => {
             const shown = [...el.querySelectorAll<HTMLElement>('[data-index]')].map(row => ({index: Number(row.dataset.index), top: row.offsetTop, height: row.offsetHeight}));
             el.scrollTop = shown[0].top + (55 - shown[0].index) * shown[0].height;
           });
           await expect(link).toBeInViewport({timeout: 1000});
+          // Rows that load above move the list a moment later, and click() scrolls to a link that is partly hidden.
+          // Both would change the place between measuring it and the click.
+          before = await scrollTop();
+          await page.waitForTimeout(500);
+          expect(await scrollTop()).toBe(before);
+          await expect(list(page).locator('[data-skeleton]')).toHaveCount(0, {timeout: 1000});
+          await expect(link).toBeInViewport({ratio: 1, timeout: 1000});
         }).toPass();
-        const before = await list(page).evaluate(el => el.scrollTop);
         await link.click();
         await projectPage.entryView.waitForEntryLoaded();
         await expect(list(page)).toBeHidden();
@@ -304,7 +314,7 @@ test.describe('Reversal index', () => {
         await expect(list(page)).toBeVisible();
         await expect(search(page)).toHaveValue('word 00');
         await expect(rows(page).filter({hasText: text}).getByRole('link')).toBeFocused();
-        expect(Math.abs(await list(page).evaluate(el => el.scrollTop) - before)).toBeLessThan(5);
+        expect(Math.abs(await scrollTop() - before)).toBeLessThan(5);
       });
     }
 
