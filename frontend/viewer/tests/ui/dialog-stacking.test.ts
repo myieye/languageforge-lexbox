@@ -114,7 +114,7 @@ test.describe('Dialog stacking', () => {
       await projectPage.goto();
       const newWord = page.getByRole('button', {name: 'New', exact: true});
       await newWord.tap();
-      const dialog = page.getByRole('dialog', {name: 'New Word'});
+      const dialog = page.getByRole('dialog', {name: 'New word'});
       await dialog.locator('[data-field-id="partOfSpeechId"]').getByRole('combobox').tap();
       await expect(page.getByRole('option').first()).toBeVisible();
       await page.waitForTimeout(600); // drawer slide-in
@@ -229,9 +229,9 @@ test.describe('Dialog stacking', () => {
     await page.getByRole('button', {name: 'Link a component'}).click();
     const picker = page.getByRole('dialog');
     await picker.getByPlaceholder(/Find/).fill('qtxnothing');
-    await picker.getByRole('button', {name: 'Add new word'}).click();
+    await picker.getByRole('button', {name: 'New word'}).click();
     // NewEntryDialog renders inside {#if open}, so closing it unmounts it at once
-    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    const newWord = page.getByRole('dialog', {name: 'New word'});
     await expect(newWord).toBeVisible();
     await page.waitForTimeout(400); // let the overlays settle
 

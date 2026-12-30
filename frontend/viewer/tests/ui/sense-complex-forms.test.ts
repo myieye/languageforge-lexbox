@@ -102,9 +102,9 @@ test.describe('Sense complex forms', () => {
     const picker = page.getByRole('dialog').first();
     const headword = `cfadded${seeded.entryLinked.slice(-6)}`;
     await picker.getByPlaceholder('Find word...').fill(headword);
-    await picker.getByRole('button', {name: 'Add new word'}).click();
-    const newWord = page.getByRole('dialog', {name: 'New Word'});
-    await newWord.getByRole('button', {name: 'Add Word'}).click();
+    await picker.getByRole('button', {name: 'New word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New word'});
+    await newWord.getByRole('button', {name: 'Add word'}).click();
     await expect(newWord).toBeHidden();
 
     await expect(picker.getByRole('button', {name: 'Select word'})).toBeEnabled();
@@ -138,9 +138,9 @@ test.describe('Sense complex forms', () => {
     }, headword);
     await picker.getByPlaceholder('Find word...').fill(headword);
     await page.waitForFunction(() => 'searchHeld' in window);
-    await picker.getByRole('button', {name: 'Add new word'}).click();
-    const newWord = page.getByRole('dialog', {name: 'New Word'});
-    await newWord.getByRole('button', {name: 'Add Word'}).click();
+    await picker.getByRole('button', {name: 'New word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New word'});
+    await newWord.getByRole('button', {name: 'Add word'}).click();
     await expect(newWord).toBeHidden();
     await expect(picker.getByRole('row', {name: headword})).toHaveCount(1);
 

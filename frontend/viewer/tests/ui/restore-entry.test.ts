@@ -244,7 +244,7 @@ for (const opened of ['before', 'after']) {
 async function deleteFromList(page: Page, projectPage: DemoProjectPage, headword: string) {
   await projectPage.entriesList.filterByText(headword);
   await projectPage.entriesList.entryWithText(headword).click({button: 'right'});
-  await page.getByRole('menuitem', {name: 'Delete Word'}).click();
+  await page.getByRole('menuitem', {name: 'Delete word'}).click();
   await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
 }
 

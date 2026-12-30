@@ -86,7 +86,7 @@
     const canvas = within(canvasElement);
     const loadButtons = await canvas.findAllByRole('button', {name: 'Load picture'});
     await userEvent.click(loadButtons[0]);
-    await userEvent.click(await canvas.findByRole('button', {name: 'View Picture'}));
+    await userEvent.click(await canvas.findByRole('button', {name: 'View picture'}));
     const doc = within(document.documentElement);
     const viewer = await doc.findByRole('dialog');
     await expect(viewer).toBeInTheDocument();
@@ -121,11 +121,11 @@
 
     // Dialog opens in "add" mode; the draft preview lives in the portalled dialog, not the field.
     const doc = within(document.documentElement);
-    await doc.findByRole('heading', {name: 'Add Picture'});
+    await doc.findByRole('heading', {name: 'Add picture'});
     await expect(canvas.queryAllByRole('img')).toHaveLength(0);
 
-    // Nothing is uploaded/created until Submit.
-    await userEvent.click(await doc.findByRole('button', {name: 'Submit'}));
+    // Nothing is uploaded/created until it is added.
+    await userEvent.click(await doc.findByRole('button', {name: 'Add picture'}));
     const img = await canvas.findByRole('img');
     await expect(img).toHaveAttribute('src', expect.stringMatching(/^blob:/));
   }}

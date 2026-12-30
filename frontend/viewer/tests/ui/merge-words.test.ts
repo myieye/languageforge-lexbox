@@ -495,7 +495,7 @@ test.describe('when something changes meanwhile', () => {
     await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
-  test('the "Update Word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
+  test('the "Edit word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
     await start(page);
     await page.evaluate(async (id) => {
       const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
@@ -515,8 +515,8 @@ test.describe('when something changes meanwhile', () => {
       history.pushState({}, '', '/testing/project-view/activity');
       window.dispatchEvent(new PopStateEvent('popstate'));
     }, GOES);
-    await page.getByRole('button', {name: /^Edit Word/}).click();
-    const dialog = page.getByRole('dialog', {name: 'Update Word'});
+    await page.getByRole('button', {name: /^Edit word/}).click();
+    const dialog = page.getByRole('dialog', {name: 'Edit word'});
     await dialog.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
     await page.keyboard.press('End');
     await page.keyboard.type(' Soon.');
@@ -536,7 +536,7 @@ test.describe('when something changes meanwhile', () => {
     const alert = dialog.getByTestId('merged-entry-alert');
     await expect(alert).toContainText('This word was merged into kalumba₁.');
     await expect(alert).toContainText("Your last edit wasn't saved.");
-    const update = dialog.getByRole('button', {name: 'Update Word'});
+    const update = dialog.getByRole('button', {name: 'Save'});
     await expect(update).toBeDisabled();
     await expect(dialog).toContainText('Ask again. Soon.');
     // The dialog saves then

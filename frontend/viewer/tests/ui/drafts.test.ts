@@ -613,12 +613,12 @@ test.describe('A half-written comment', () => {
     await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
     first = await projectPage.api.getEntryAtIndex(15);
     other = await projectPage.api.getEntryAtIndex(30);
-    newComment = page.getByPlaceholder('Start a conversation…');
+    newComment = page.getByPlaceholder('Start a conversation...');
     await projectPage.selectEntryByFilter(first.headword);
     await page.getByRole('button', {name: /^Comments/}).click();
   });
 
-  const startButton = () => projectPage.page.getByRole('button', {name: 'Conversation', exact: true});
+  const startButton = () => projectPage.page.getByRole('button', {name: 'Start a conversation'}).first();
   const send = () => projectPage.page.getByRole('button', {name: 'Comment', exact: true});
   const threads = (entryId: string) => projectPage.page.evaluate(async (id) => {
     const threads = await window.__PLAYWRIGHT_UTILS__.demoApi.getCommentThreads('Entry' as never, id, true);
@@ -878,7 +878,7 @@ test.describe('An entry edited in a dialog', () => {
     const {id, dialog, lexeme} = await openDialog(page);
     const {api} = new DemoProjectPage(page);
     await lexeme.fill('!!changed');
-    await dialog.getByRole('button', {name: 'Update'}).click();
+    await dialog.getByRole('button', {name: 'Save'}).click();
     await expect.poll(() => api.getEntryLexeme(id)).toBe('!!changed');
     await expect(dialog).toBeHidden();
     await page.evaluate(() => {

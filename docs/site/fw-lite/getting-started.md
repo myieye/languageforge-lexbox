@@ -59,7 +59,7 @@ again**. Projects that are already on your device keep working.
 ## Open it and edit a word
 
 Tap the project in the list to open it. **Browse** shows your words. Pick one and change a
-field. To add a word, use **New Word** (on a phone the button just says **New**).
+field. To add a word, use **New word** (on a phone the button just says **New**).
 You can also search for the word first: if it isn't in the dictionary yet, select
 **Add to dictionary** at the end of the results.
 Type an affix the way FieldWorks Classic does, such as `-ed` for a suffix or `re-` for a

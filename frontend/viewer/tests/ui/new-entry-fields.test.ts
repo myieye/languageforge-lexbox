@@ -111,7 +111,7 @@ test.describe('New entry fields', () => {
     await picker.click();
     await page.getByRole('option', {name: 'enclitic', exact: true}).click();
     await expect(picker).toHaveText('enclitic');
-    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await dialog.getByRole('button', {name: 'Add word'}).click();
     await expect(dialog).toBeHidden();
     const created = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntries(undefined))
       .filter(e => Object.values(e.citationForm).includes('-zedcite')).map(e => e.morphType));
@@ -125,7 +125,7 @@ test.describe('New entry fields', () => {
     await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm']);
     await expect(dialog.getByText('Meaning', {exact: true})).toHaveCount(0);
     await dialog.getByRole('textbox').first().fill('zedword');
-    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await dialog.getByRole('button', {name: 'Add word'}).click();
     await expect(dialog).toBeHidden();
     expect(await createdSenses(page, 'zedword')).toEqual([[]]);
   });
@@ -135,10 +135,10 @@ test.describe('New entry fields', () => {
     await useCustomView(page, {entry: ['citationForm'], sense: ['gloss']});
     const dialog = await openNewEntryDialog(page);
     await expect(dialog.locator('[data-field-id="citationForm"] input').first()).toBeFocused();
-    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await dialog.getByRole('button', {name: 'Add word'}).click();
     await expect(dialog.getByText('Display as is required', {exact: true})).toBeVisible();
     await dialog.locator('[data-field-id="citationForm"] input').first().fill('zedcite');
-    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await dialog.getByRole('button', {name: 'Add word'}).click();
     await expect(dialog).toBeHidden();
     expect(await createdSenses(page, 'zedcite')).toHaveLength(1);
   });
@@ -196,7 +196,7 @@ test.describe('New entry fields', () => {
   test('keeps the buttons in reach on a small window', async ({page}) => {
     await new DemoProjectPage(page).goto();
     const dialog = await openNewEntryDialog(page);
-    const create = dialog.getByRole('button', {name: 'Add Word'});
+    const create = dialog.getByRole('button', {name: 'Add word'});
     for (const size of [{width: 1000, height: 500}, {width: 390, height: 600}]) {
       await page.setViewportSize(size);
       await expect(create).toBeInViewport({ratio: 1});

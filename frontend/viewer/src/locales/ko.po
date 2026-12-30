@@ -663,7 +663,7 @@ msgstr ""
 msgid "Add anyway"
 msgstr ""
 
-#. Button beside "Go to word", on a word that looks like the one being typed in the "New Word" dialog: adds what was typed to it, instead of creating a second word
+#. Button beside "Go to word", on a word that looks like the one being typed in the "New word" dialog: adds what was typed to it, instead of creating a second word
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Add as new meaning"
 msgstr ""
@@ -673,7 +673,7 @@ msgstr ""
 msgid "Add as new meaning of {0}"
 msgstr ""
 
-#. Button beside "Go to entry", on an entry that looks like the one being typed in the "New Entry" dialog: adds what was typed to it, instead of creating a second entry
+#. Button beside "Go to entry", on an entry that looks like the one being typed in the "New entry" dialog: adds what was typed to it, instead of creating a second entry
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Add as new sense"
 msgstr ""
@@ -722,6 +722,10 @@ msgstr ""
 msgid "Add component"
 msgstr "구성 요소 추가"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Add word"
+#. Dialog button to create new entry
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Add entry"
@@ -739,32 +743,20 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add example"
-msgstr ""
-
-#. Button to add example sentence
-#. Adds sentence/phrase showing how a word is used in context
-#. Each example can have translation and source reference
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Example"
 msgstr "예제 추가"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add meaning"
-msgstr ""
-
-#. Button label
-#. Relevant view: Lite
-#. Classic view equivalent: "Add Sense"
-#. Small button to add another sense/meaning to a word
-#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Meaning"
 msgstr "의미 추가"
 
 #: src/lib/activity/change-labels.ts
@@ -785,23 +777,17 @@ msgstr ""
 msgid "Add my version"
 msgstr ""
 
-#. Button in toolbar
-#: src/lib/entry-editor/NewEntryButton.svelte
-msgid "Add new word"
-msgstr "새 단어 추가"
-
 #. Last row in the list of parts of speech, opens a dialog to add a new one or rename an existing one
 #: src/lib/entry-editor/field-editors/PartOfSpeechPicker.svelte
-msgid "Add or rename..."
+msgid "Add or rename"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Add picture"
-msgstr ""
-
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Add Picture"
+#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "Add picture"
 msgstr "사진 추가"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -816,17 +802,12 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add sense"
-msgstr ""
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Add Meaning"
-#. Small button to add another sense/meaning for a word
-#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Sense"
 msgstr "센스 추가"
 
 #: src/lib/activity/change-labels.ts
@@ -873,7 +854,7 @@ msgstr ""
 
 #. Dialog title
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Add Word"
+msgid "Add word"
 msgstr "단어 추가"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -1349,7 +1330,6 @@ msgstr "찾아보기"
 msgid "Browse view failed"
 msgstr "찾아보기 실패"
 
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Camera"
 msgstr "카메라"
@@ -1542,18 +1522,18 @@ msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Checking for similar words…"
+#. Lite view equivalent: "Checking for similar words..."
 #. Status line in the New Entry dialog while searching for possible duplicate entries
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
-msgid "Checking for similar entries…"
-msgstr "유사한 항목 확인…"
+msgid "Checking for similar entries..."
+msgstr "유사한 항목 확인..."
 
 #. Relevant view: Lite
-#. Classic view equivalent: "Checking for similar entries…"
+#. Classic view equivalent: "Checking for similar entries..."
 #. Status line in the New Word dialog while searching for possible duplicate words
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
-msgid "Checking for similar words…"
-msgstr "유사한 단어 확인하기…"
+msgid "Checking for similar words..."
+msgstr "유사한 단어 확인하기..."
 
 #. Status message while checking for updates
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -1803,7 +1783,6 @@ msgid "Continuing your unfinished word."
 msgstr ""
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Conversation"
 msgstr "대화"
 
@@ -1944,15 +1923,7 @@ msgstr "사용자 지정 뷰 만들기"
 
 #. Button label (view-dependent: "Create entry" in Classic, "Add new word" in Lite)
 #: src/lib/activity/change-labels.ts
-#: src/lib/entry-editor/NewEntryButton.svelte
 msgid "Create entry"
-msgstr "항목 만들기"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Add Word"
-#. Dialog button to create new entry
-#: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Create Entry"
 msgstr "항목 만들기"
 
 #. Button to create sample project
@@ -2083,12 +2054,8 @@ msgstr ""
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
-msgid "custom view"
-msgstr ""
-
-#. Label used in delete confirmation prompt for a custom view.
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Custom view"
+msgid "custom view"
 msgstr "사용자 지정 보기"
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). User-defined configurations of which dictionary fields and writing systems are visible.
@@ -2173,14 +2140,8 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Delete entry"
-msgstr ""
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Delete Word"
-#. Menu option: opens confirmation dialog to permanently remove entry
 #: src/project/browse/EntryMenu.svelte
-msgid "Delete Entry"
+msgid "Delete entry"
 msgstr "항목 삭제"
 
 #: src/lib/activity/change-labels.ts
@@ -2212,7 +2173,7 @@ msgid "Delete part of speech"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Delete Picture"
+msgid "Delete picture"
 msgstr "사진 삭제"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2249,14 +2210,8 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Delete word"
-msgstr ""
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Delete Entry"
-#. Menu option: opens confirmation dialog to permanently remove word
 #: src/project/browse/EntryMenu.svelte
-msgid "Delete Word"
+msgid "Delete word"
 msgstr "단어 삭제"
 
 #: src/lib/activity/change-labels.ts
@@ -2462,7 +2417,7 @@ msgid "Download page"
 msgstr "다운로드 페이지"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Download Picture"
+msgid "Download picture"
 msgstr "사진 다운로드"
 
 #. Dialog description
@@ -2611,15 +2566,10 @@ msgid "Edit Custom View"
 msgstr "사용자 지정 보기 편집"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
-#: src/lib/activity/change-labels.ts
-msgid "Edit entry"
-msgstr ""
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Edit Word"
-#. Button on a change in the activity view; opens the changed entry in an edit dialog
 #: src/lib/activity/EntryActionsButton.svelte
-msgid "Edit Entry"
+#: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/EditEntryDialog.svelte
+msgid "Edit entry"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2663,11 +2613,8 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Edit picture"
-msgstr ""
-
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Edit Picture"
+msgid "Edit picture"
 msgstr "사진 편집"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2714,15 +2661,10 @@ msgid "Edit whole word"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
-#: src/lib/activity/change-labels.ts
-msgid "Edit word"
-msgstr ""
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Edit Entry"
-#. Button on a change in the activity view; opens the changed word in an edit dialog
 #: src/lib/activity/EntryActionsButton.svelte
-msgid "Edit Word"
+#: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/EditEntryDialog.svelte
+msgid "Edit word"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2841,16 +2783,16 @@ msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Classic is shown
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/restore/DeletedEntryAlert.svelte
+#: src/project/browse/EntryMenu.svelte
 msgid "entry"
 msgstr "항목"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Item type label: dictionary entry (word/headword with definitions)
-#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/views/entity-config.ts
-#: src/project/browse/EntryMenu.svelte
 msgid "Entry"
 msgstr "항목"
 
@@ -2929,8 +2871,9 @@ msgstr ""
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "example"
-msgstr ""
+msgstr "예"
 
 #. Section header
 #. Labels example sentence/phrase section in entry editor
@@ -2955,7 +2898,6 @@ msgstr ""
 #. Field label
 #. Sentence/phrase showing usage of a word
 #. Appears under each Sense/Meaning; can have multiple examples per meaning
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/restore/use-restore-entry.ts
 #: src/project/tasks/tasks-service.ts
 msgid "Example sentence"
@@ -4160,15 +4102,14 @@ msgstr ""
 #. Lowercase singular noun interpolated into activity-log lines (e.g. "Added meaning «happy»"). A sense is one meaning of a word.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "meaning"
-msgstr ""
+msgstr "의미"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Sense"
 #. Field label: one meaning/definition of a word
-#: src/lib/entry-editor/NewEntryDialog.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/restore/use-restore-entry.ts
@@ -4512,7 +4453,7 @@ msgstr ""
 msgid "Never"
 msgstr "절대로"
 
-#. Badge label on the primary "New Entry" / "New Word" button indicating it creates a new item.
+#. Badge label on the primary "New entry" / "New word" button indicating it creates a new item.
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 msgid "New"
@@ -4529,12 +4470,13 @@ msgid "New data"
 msgstr "새로운 데이터"
 
 #. Relevant view: Classic
-#. Lite view equivalent: "New Word"
+#. Lite view equivalent: "New word"
 #. Dialog title for creating new entry
+#: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
-msgid "New Entry"
+msgid "New entry"
 msgstr "새 항목"
 
 #: src/lib/plugins/PluginsView.svelte
@@ -4555,12 +4497,13 @@ msgid "New version"
 msgstr ""
 
 #. Relevant view: Lite
-#. Classic view equivalent: "New Entry"
+#. Classic view equivalent: "New entry"
 #. Dialog title for creating new word
+#: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
-msgid "New Word"
+msgid "New word"
 msgstr "새 단어"
 
 #. Sort option in activity view — most recent commit first.
@@ -5359,10 +5302,13 @@ msgid "Pick what's missing, like a Gloss or an Example sentence."
 msgstr ""
 
 #. Three uses: (1) alt text for a picture image when no caption is available; (2) label on a currently-disabled "+ Picture" add button in the sense editor; (3) title for fullscreen picture viewer dialog
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "picture"
+msgstr "사진"
+
+#. Three uses: (1) alt text for a picture image when no caption is available; (2) label on a currently-disabled "+ Picture" add button in the sense editor; (3) title for fullscreen picture viewer dialog
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
 msgid "Picture"
@@ -5417,14 +5363,14 @@ msgid "Play audio ({0})"
 msgstr ""
 
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/plugins/PluginsView.svelte
+#: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "plugin"
 msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
-#: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
-#: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Plugin"
 msgstr ""
 
@@ -6055,7 +6001,7 @@ msgid "Replace audio"
 msgstr "오디오 교체"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Replace Picture"
+msgid "Replace picture"
 msgstr "사진 교체"
 
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
@@ -6064,8 +6010,8 @@ msgid "Reply"
 msgstr "답글"
 
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
-msgid "Reply…"
-msgstr "답글…"
+msgid "Reply..."
+msgstr "답글..."
 
 #. Button text
 #: src/lib/about/FeedbackDialog.svelte
@@ -6303,7 +6249,9 @@ msgid "Same word"
 msgstr "같은 단어"
 
 #: src/lib/author/NameDialog.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
+#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "Save"
 msgstr "저장"
@@ -6312,13 +6260,10 @@ msgstr "저장"
 msgid "Save and apply"
 msgstr "저장하고 적용"
 
-#: src/lib/media-manager/MediaFileDetail.svelte
-msgid "Save as"
-msgstr "다른 이름으로 저장"
-
 #. Dialog button to save audio with new name
 #: src/lib/components/field-editors/audio-input.svelte
-msgid "Save As"
+#: src/lib/media-manager/MediaFileDetail.svelte
+msgid "Save as"
 msgstr "다른 이름으로 저장"
 
 #. Button to save audio file
@@ -6498,15 +6443,14 @@ msgstr ""
 #. Standalone noun (one meaning of a word), interpolated into a reorder activity-log line followed by the sense's gloss, e.g. "Apfel · Reordered sense apple".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "sense"
-msgstr ""
+msgstr "Sense"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Meaning"
 #. Field label: one meaning/definition of an entry
-#: src/lib/entry-editor/NewEntryDialog.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -6849,12 +6793,13 @@ msgid "Standard list"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "대화를 시작해 보세요"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation…"
-msgstr "대화를 시작해 보세요…"
+msgid "Start a conversation..."
+msgstr "대화를 시작해 보세요..."
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -6913,7 +6858,6 @@ msgstr ""
 
 #. Button to confirm selection
 #: src/lib/components/SubmitOrCancel.svelte
-#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Submit"
 msgstr "제출하기"
 
@@ -7039,6 +6983,10 @@ msgstr "시스템"
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Tailor to this project"
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "Take photo"
 msgstr ""
 
 #. Error message
@@ -7964,12 +7912,6 @@ msgstr "제목 없음"
 msgid "Up to date"
 msgstr "최신 정보"
 
-#. Dialog button with entry name
-#: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EditEntryDialog.svelte
-msgid "Update {0}"
-msgstr "업데이트 {0}"
-
 #. Status message when an update is available
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Update available: {0}"
@@ -8178,7 +8120,7 @@ msgstr ""
 
 #. Accessible label for a sense picture; activating it opens the picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
-msgid "View Picture"
+msgid "View picture"
 msgstr "사진 보기"
 
 #: src/lib/about/PrivacyDialog.svelte
@@ -8296,18 +8238,18 @@ msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/restore/DeletedEntryAlert.svelte
+#: src/project/browse/EntryMenu.svelte
 msgid "word"
 msgstr "단어"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Lexeme form" (field) / "Entry" (object)
-#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
-#: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Word"
 

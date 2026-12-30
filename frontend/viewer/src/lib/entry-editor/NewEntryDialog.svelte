@@ -274,7 +274,7 @@
       ? pt($t`Added "${meaning}" as a new sense of ${word}`, $t`Added "${meaning}" as a new meaning of ${word}`, view)
       : pt($t`Added a new sense to ${word}`, $t`Added a new meaning to ${word}`, view);
     addedMeanings.offerUndo(message, target.id, added, () => dialogsService.promptDelete(
-      pt($t`Sense`, $t`Meaning`, view), meaning, {details: $t`It was changed or linked to since you added it.`}));
+      pt($t`sense`, $t`meaning`, view), meaning, {details: $t`It was changed or linked to since you added it.`}));
   }
 
   let errors: string[] = $state([]);
@@ -476,7 +476,7 @@
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onOpenAutoFocus={focusFirstField}
     class="grid-rows-[auto_1fr] sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
-      <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
+      <Dialog.DialogTitle>{pt($t`New entry`, $t`New word`, viewService.currentView)}</Dialog.DialogTitle>
     </Dialog.DialogHeader>
     <!-- min-w-0: as a grid item this div defaults to min-width:auto, letting long duplicate
       headword lists widen the dialog instead of truncating.
@@ -534,7 +534,7 @@
     <Dialog.DialogFooter>
       <Button onclick={discard} variant="secondary">{$t`Cancel`}</Button>
       <Button onclick={e => createEntry(e)} {loading}>
-        {pt($t`Create Entry`, $t`Add Word`, viewService.currentView)}
+        {pt($t`Add entry`, $t`Add word`, viewService.currentView)}
       </Button>
     </Dialog.DialogFooter>
   </Dialog.DialogContent>

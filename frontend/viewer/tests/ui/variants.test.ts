@@ -170,7 +170,7 @@ test.describe('Variants', () => {
 
   test('a variant whose only meaning is empty says in the list what it is a variant of', async ({page}) => {
     const {projectPage, seeded} = await open(page);
-    // Every word made in the New Word dialog starts with a meaning
+    // Every word made in the New word dialog starts with a meaning
     await page.evaluate(async id => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       await api.createSense(id, {
@@ -216,7 +216,7 @@ test.describe('Variants', () => {
     const {projectPage, seeded} = await open(page);
     await projectPage.selectEntryByFilter(seeded.main.headword);
     await projectPage.entriesList.entryRows.filter({hasText: seeded.main.headword}).first().click({button: 'right'});
-    await page.getByRole('menuitem', {name: 'Delete Word'}).click();
+    await page.getByRole('menuitem', {name: 'Delete word'}).click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toContainText(/It has variants: .*They won't be deleted, but they will no longer be linked to it\./);
     await expect(dialog).toContainText(seeded.dialect.headword);

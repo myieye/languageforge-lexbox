@@ -14,7 +14,7 @@
 
   let {entryId, editLabel, goToLabel, headword}: {
     entryId: string;
-    /** Defaults to Edit Entry/Word */
+    /** Defaults to Edit entry/word */
     editLabel?: string;
     /** Defaults to Go to entry/word */
     goToLabel?: string;
@@ -28,7 +28,7 @@
 
   let editOpen = $state(false);
   let editMounted = $state(false);
-  const editText = $derived(editLabel ?? pt($t`Edit Entry`, $t`Edit Word`, viewService.currentView));
+  const editText = $derived(editLabel ?? pt($t`Edit entry`, $t`Edit word`, viewService.currentView));
   const goToText = $derived(goToLabel ?? pt($t`Go to entry`, $t`Go to word`, viewService.currentView));
 
   function withHeadword(text: string): string | undefined {

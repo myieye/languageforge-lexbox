@@ -198,7 +198,7 @@ test('a word opens for a closer look, and is compared again after an edit', asyn
 
   await set(page, 'zakoba / zakóba').getByTestId('duplicate-word').first().click();
   await form.fill('something else');
-  await page.getByRole('button', {name: 'Update Word'}).click();
+  await page.getByRole('button', {name: 'Save'}).click();
   await expect(set(page, 'zakoba / zakóba')).toHaveCount(0);
   await expect(sets(page)).toHaveCount(3);
 });

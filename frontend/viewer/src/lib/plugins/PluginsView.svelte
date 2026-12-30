@@ -82,7 +82,7 @@
   }
 
   async function onDelete(plugin: IPlugin) {
-    const shouldDelete = await dialogsService.promptDelete($t`Plugin`, plugin.name, {
+    const shouldDelete = await dialogsService.promptDelete($t`plugin`, plugin.name, {
       isDangerous: true,
       details: $t`This removes the plugin for everyone on this project.`,
     });

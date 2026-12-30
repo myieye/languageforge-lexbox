@@ -2,7 +2,7 @@ import {expect, test, type Locator, type Page} from '@playwright/test';
 
 import {DemoProjectPage} from './demo-project.page';
 
-/** Demo project uses dictionary terminology ("New Word"); entry view would say "New Entry". */
+/** Demo project uses dictionary terminology ("New word"); entry view would say "New entry". */
 function newEntryDialog(page: Page): Locator {
   return page.getByRole('dialog').filter({has: page.getByRole('heading', {name: /New (Entry|Word)/})});
 }

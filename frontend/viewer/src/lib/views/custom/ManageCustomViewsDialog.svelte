@@ -63,7 +63,7 @@
   }
 
   async function onDelete(view: ICustomView) {
-    const shouldDelete = await dialogsService.promptDelete($t`Custom view`, view.name);
+    const shouldDelete = await dialogsService.promptDelete($t`custom view`, view.name);
     if (!shouldDelete) return;
     await customViewService.delete(view.id);
   }

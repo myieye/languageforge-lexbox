@@ -26,7 +26,7 @@ async function start(page: Page) {
 
 const getEntry = (page: Page, id = WORD) => page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id);
 const glosses = async (page: Page, id = WORD) => (await getEntry(page, id))!.senses.map(sense => sense.gloss.en);
-const newWordDialog = (page: Page) => page.getByRole('dialog', {name: 'New Word'});
+const newWordDialog = (page: Page) => page.getByRole('dialog', {name: 'New word'});
 const field = (within: Locator | Page, id: string) => within.locator(`[data-field-id="${id}"] input`).first();
 const addButton = (page: Page) => newWordDialog(page).getByRole('button', {name: /^Add as new meaning of/});
 const notice = (page: Page) => newWordDialog(page).getByTestId('add-meaning-notice');
@@ -159,7 +159,7 @@ for (const merged of [false, true]) {
     await expect(field(dialog, 'lexemeForm')).toHaveValue('kalumba');
     await expect(field(dialog, 'gloss')).toHaveValue('student');
     await expect(addButton(page)).toBeHidden();
-    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await dialog.getByRole('button', {name: 'Add word'}).click();
     await expect(dialog).toBeHidden();
     await expect(field(page, 'gloss')).toHaveValue('student');
   });
@@ -300,8 +300,8 @@ async function openComponentPicker(page: Page, id: string, form: string): Promis
 }
 
 async function addSenseFromPicker(page: Page, picker: Locator) {
-  await picker.getByRole('button', {name: 'Create entry'}).click();
-  const dialog = page.getByRole('dialog', {name: 'New Entry'});
+  await picker.getByRole('button', {name: 'New entry'}).click();
+  const dialog = page.getByRole('dialog', {name: 'New entry'});
   await field(dialog, 'lexemeForm').fill('kalumba');
   await field(dialog, 'gloss').fill('student');
   await dialog.getByRole('button', {name: /already exist/}).first().click();

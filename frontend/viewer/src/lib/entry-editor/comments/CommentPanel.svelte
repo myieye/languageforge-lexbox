@@ -122,7 +122,7 @@
       <div class="flex items-center gap-1.5">
         {#if canComment}
           <Button size="xs" icon="i-mdi-plus" class="h-7 px-2.5 text-xs" onclick={startAdding}>
-            {$t`Conversation`}
+            {$t`Start a conversation`}
           </Button>
         {/if}
       </div>
@@ -137,7 +137,7 @@
               <Textarea
                 autofocus={!newThreadText}
                 bind:value={newThreadText}
-                placeholder={$t`Start a conversation…`}
+                placeholder={$t`Start a conversation...`}
                 rows={3}
                 disabled={saving}
                 class="max-h-40 overflow-y-auto text-sm"
