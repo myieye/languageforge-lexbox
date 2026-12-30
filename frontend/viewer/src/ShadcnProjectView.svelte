@@ -66,8 +66,8 @@
         <BrowseView/>
       </Route>
       <Route path="/tasks">
-        {#if features.write && viewService.ready}
-          <TasksView/>
+        {#if features.write}
+          {#if viewService.ready}<TasksView/>{/if}
         {:else if projectContext.featuresLoaded}
           {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
         {/if}

@@ -21,6 +21,10 @@
   function setCurrentView(id: string) {
     viewService.selectView(id);
   }
+  // The group doesn't report a click on the checked view, but it decides too whether that one is their own choice
+  function chooseAgain(id: string) {
+    if (id === getCurrentView()) viewService.selectView(id);
+  }
 
   let popoverContent = $state<HTMLElement | null>(null);
   // for some reason the popover is scrolled down when it opens
@@ -51,7 +55,7 @@
 
 <RadioGroup.Root bind:value={getCurrentView, setCurrentView}>
   {#each viewService.views as view (view.id)}
-    <RadioGroup.Option value={view.id}>
+    <RadioGroup.Option value={view.id} onclick={() => chooseAgain(view.id)}>
       <span>
         {view.name}
         {#if isCustomView(view)}

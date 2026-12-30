@@ -110,6 +110,40 @@ test('no other view flashes, and no word can be added, until the default is know
   expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([]);
 });
 
+test('a link to the tasks still opens them when the default takes a while', async ({page}) => {
+  await openWithDefault(page, ViewBase.FieldWorks);
+  await page.evaluate(() => sessionStorage.setItem('demo-default-view-held', 'true'));
+  await page.goto('/testing/project-view/tasks');
+  await expect(page.getByRole('button', {name: 'Tasks'})).toBeVisible();
+  await page.waitForTimeout(1000); // everything but the default has arrived
+  await page.evaluate(() => sessionStorage.removeItem('demo-default-view-held'));
+  await expect(page.getByRole('heading', {name: 'Tasks', level: 1})).toBeVisible();
+  expect(page.url()).toContain('/tasks');
+});
+
+test('choosing the shown view again follows the project, or keeps the view when the default has changed', async ({page}) => {
+  const projectPage = await openWithDefault(page, ViewBase.FwLite);
+  const setDefault = (viewId: string) => page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.demoApi.setDefaultView(id), viewId);
+  const classic = page.getByRole('radio', {name: 'FieldWorks Classic'});
+  await openPicker(page);
+  await classic.click();
+  await setDefault(ViewBase.FieldWorks);
+  await projectPage.goto();
+  await openPicker(page);
+  await expect(classic).toBeChecked();
+  await classic.click(); // their own choice until now
+  await setDefault(CUSTOM.id);
+  await projectPage.goto();
+  await openPicker(page);
+  await expect(page.getByRole('radio', {name: CUSTOM.name})).toBeChecked();
+
+  await setDefault(ViewBase.FieldWorks);
+  await page.getByRole('radio', {name: CUSTOM.name}).click();
+  await projectPage.goto();
+  await openPicker(page);
+  await expect(page.getByRole('radio', {name: CUSTOM.name})).toBeChecked();
+});
+
 test('a default that arrives while somebody types takes nothing away', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
