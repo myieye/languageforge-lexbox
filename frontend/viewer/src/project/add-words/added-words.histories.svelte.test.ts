@@ -309,7 +309,7 @@ class History {
     this.#readNow = this.#entries.get(id);
     const what = this.#readNow && action();
     this.#readNow = undefined;
-    if (what) this.log.push(`${name} at once: ${String(what)}`);
+    if (typeof what === 'string') this.log.push(`${name} at once: ${what}`);
   }
 
   #replace(texts: Record<string, string>, language: string, prefix: string) {
