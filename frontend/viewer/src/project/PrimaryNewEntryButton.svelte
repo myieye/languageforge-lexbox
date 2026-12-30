@@ -50,7 +50,8 @@
   const shortcutHint = isApplePlatform() ? '⌘E' : 'Ctrl+E';
 </script>
 
-{#if isActive && features.write}
+<!-- The view decides which fields a new word has -->
+{#if isActive && features.write && viewService.ready}
   <div class="relative z-1" in:receive={{ key: 'new-entry-button' }} out:send={{ key: 'new-entry-button' }}>
     <Tooltip.Root disabled={!platform.features.hasHardwareKeyboard}>
       <Tooltip.Trigger>

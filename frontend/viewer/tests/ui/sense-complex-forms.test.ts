@@ -134,7 +134,7 @@ test.describe('Sense complex forms', () => {
     await projectPage.goto();
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
-    await page.getByRole('button', {name: 'Manage custom views'}).click();
+    await page.getByRole('button', {name: 'Manage views'}).click();
     await page.getByRole('button', {name: 'New Custom View'}).click();
     const create = page.getByRole('dialog', {name: 'Create Custom View'});
     const entryBox = create.locator('#field-entry-complexForms');

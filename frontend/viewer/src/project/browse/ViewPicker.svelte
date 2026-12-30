@@ -14,7 +14,7 @@
   const viewService = useViewService();
 
   function getCurrentView() {
-    return viewService.currentView.id;
+    return viewService.ready ? viewService.currentView.id : '';
   }
   function setCurrentView(id: string) {
     viewService.selectView(id);
@@ -54,6 +54,9 @@
         {view.name}
         {#if isCustomView(view)}
           <span class="text-muted-foreground">({view.base === ViewBase.FieldWorks ? 'Classic' : 'Lite'})</span>
+        {/if}
+        {#if view.id === viewService.defaultView?.id}
+          <span class="text-muted-foreground">· {$t`Project default`}</span>
         {/if}
       </span>
     </RadioGroup.Option>
