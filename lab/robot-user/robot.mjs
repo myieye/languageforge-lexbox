@@ -101,6 +101,10 @@ export class Robot {
     p.on('dialog', (d) => void d.accept().catch(() => {}));
     await p.routeWebSocket(/_blazor/, (ws) => {
       const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        if (p.robot.deafAfter && Buffer.from(m).includes(p.robot.deafAfter)) p.robot.deaf = true;
+        server.send(m);
+      });
       server.onMessage((m) => { if (!p.robot.deaf) ws.send(m); });
     });
     p.robot = {pending: undefined, item: undefined, comment: undefined, edits: []};

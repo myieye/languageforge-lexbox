@@ -225,14 +225,14 @@ export const lists = {
       return this.click(button);
     };
     const find = async () => (await this.app.api(this.code, 'GET', 'entry/' + target)).senses.find((s) => s.gloss.en === typed);
-    this.p.robot.deaf = true; // nothing from the backend arrives any more
-    if (!(await press())) { this.p.robot.deaf = false; return 'no such word found'; }
+    this.p.robot.deafAfter = 'CreateSense'; // from then on nothing from the backend arrives any more
+    if (!(await press())) { this.p.robot.deaf = this.p.robot.deafAfter = undefined; return 'no such word found'; }
     let sense;
     for (let i = 0; i < 100 && !sense; i++) { sense = await find(); if (!sense) await wait(100); }
-    if (!sense) { this.p.robot.deaf = false; return 'the meaning did not arrive'; }
+    if (!sense) { this.p.robot.deaf = this.p.robot.deafAfter = undefined; return 'the meaning did not arrive'; }
     await this.app.kill();
     await wait(300);
-    this.p.robot.deaf = false;
+    this.p.robot.deaf = this.p.robot.deafAfter = undefined;
     await this.app.start();
     // somebody else
     const e = await this.app.api(this.code, 'GET', 'entry/' + target), after = structuredClone(e), s = after.senses.find((x) => x.id === sense.id), theirs = this.token();

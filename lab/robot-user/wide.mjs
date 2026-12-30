@@ -186,6 +186,7 @@ export const wide = {
 
   // ---- windows
   async window() {
+    await this.sync();
     if (this.pages.length < 2) { await this.newPage(); return 'second window'; }
     this.p = this.pages.find((p) => p !== this.p);
     await this.p.bringToFront();

@@ -15,11 +15,14 @@ node run.mjs --replay /tmp/robot-user/found/7.json --shrink --tries 3  # fewest 
 node run.mjs 100 6 --plant late                                    # with a fault put in (plants.mjs): it must be noticed
 ```
 
-Options: `--actions 25`, `--profile basic` (no faults, nobody else), `rough` (mostly a slow or dead backend) or `wide`, `--port 5931`, `--dir /tmp/robot-user`.
+Options: `--actions 25`, `--profile basic` (no faults, nobody else), `rough` (mostly a slow or dead backend), `media` (mostly pictures, recordings, lists and links) or `wide`, `--only openWord,link` (just these actions, good with `--plant`), `--port 5931`, `--dir /tmp/robot-user`.
 Analytics are off. `CHROMIUM` is the path of the browser.
 
 - `robot.mjs`: the actions. A seed gives a list of actions with random numbers; which field or word they mean is decided by what is on the screen then.
 - `wide.mjs`: deleting, other people (through the API), windows, tasks, "Add words", and faults (frozen, killed, locked database).
+- `lists.mjs`: parts of speech, domains, links between words, and "Add as new meaning", also with a lost answer and somebody else's edit before the second try.
+- `media.mjs`: pictures with captions, and recordings from a file or Chromium's fake microphone.
+- `drafts.mjs`: at the end, opens everything again that is only kept as a draft, and looks for its text on the screen.
 - `model.mjs`: what a person would expect. Every typed text has a mark of its own, like `z12z`. Texts of the project are compared one by one, so damage elsewhere shows too.
 
 A text counts as explained if the app named it in a message, or still offers it as a draft. The same seed can end differently, because
@@ -30,8 +33,9 @@ counts as explained if the merge page named it anywhere below "Will be lost", wh
 
 The ids on the screen come from "Entry as JSON", which the release channel `dev` shows.
 
-What it doesn't do: pictures, recordings, links between words, parts of speech and other lists,
-FieldWorks projects, a real Lexbox, Safari, and keyboards that compose letters.
+What it doesn't do: moving things, subsenses, variants, renaming parts of speech, custom lists, playing a recording, replacing a picture or
+a recording, plugins, FieldWorks projects, a real Lexbox, Safari, and keyboards that compose letters. Texts skipped in a task are only
+looked for in the stored drafts, not on the screen.
 
 Traps met so far, all faults of the robot: clicking while the page scrolls (it hit another button under a sticky header), typing into a
 dialog that is just closing, and reading which word is open while the next one loads.
