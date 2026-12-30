@@ -27,7 +27,8 @@ gloss, go to it in the first word, and then press **Alt+Page Down** after each.
 2. Press **Tab** to go to the other fields.
 3. Press **Ctrl+Enter**, or choose **Add and start another**. The word is saved and the form
    is empty for the next one. You can type on at once.
-4. Press **Enter** after the last word. It is saved and opens.
+4. Press **Enter** after the last word. It is saved and opens. Press **Tab** to go to its first
+   field.
 
 ## Choose from a list
 
