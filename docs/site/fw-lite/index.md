@@ -27,11 +27,11 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   make your first edit.
 - [Type special letters](/fw-lite/special-letters): the buttons for letters that your
   keyboard doesn't have.
-- [Work with the keyboard](/fw-lite/keyboard): shortcuts, and adding many words quickly.
+- [Add many words](/fw-lite/add-words): say them, take photos or type them, one after
+  another.
+- [Work with the keyboard](/fw-lite/keyboard): shortcuts, and adding words without a mouse.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
-- [Start a new dictionary](/fw-lite/start-a-dictionary): begin with an empty dictionary on your
-  own device.
 - [Add and rename parts of speech](/fw-lite/parts-of-speech): when the one you need isn't in
   the list.
 - [Find a semantic domain](/fw-lite/semantic-domains): search by meaning, name or number.
@@ -44,7 +44,7 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 - [Record audio](/fw-lite/record-audio): turn on recording for a project, and add sound to
   words.
 - [Merge two words](/fw-lite/merge-words): what to do when a word is in the
-  dictionary twice, and how to find such words.
+  dictionary twice, in FieldWorks projects on your computer.
 - [Use custom fields](/fw-lite/custom-fields): see and change the fields your team added in
   FieldWorks Classic.
 - [Review words](/fw-lite/review-words): mark the words you have checked, and see which ones

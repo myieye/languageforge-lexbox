@@ -27,6 +27,13 @@ test.describe('project', () => {
   });
 
   test('a word open', async ({page}) => {
+    // As in a project from Lexbox: with comments, and without merging, which released apps don't offer there
+    await page.evaluate(async () => {
+      await window.__PLAYWRIGHT_UTILS__.enableComments();
+      await window.__PLAYWRIGHT_UTILS__.setMerging(false);
+    });
+    await expect(page.getByRole('button', {name: 'Possible duplicates'})).toHaveCount(0);
+    await expect(page.locator('[role="table"]')).toBeVisible();
     // The list is virtualized: scroll until the row exists.
     const row = page.getByRole('row', {name: 'ambuka to cross a body of'});
     await page.locator('[role="table"]').hover();

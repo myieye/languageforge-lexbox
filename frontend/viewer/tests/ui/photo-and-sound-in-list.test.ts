@@ -156,32 +156,35 @@ test('the arrow keys lead from a row to its sound and back', async ({page}) => {
 test.describe('on a phone', () => {
   test.use({viewport: phone, hasTouch: true, isMobile: true});
 
-  test('scrolling, a long press and opening a word never start a sound, and opening it ends one', async ({page}) => {
+  test('scrolling, a long press and opening a word never start a sound, and opening it ends one', async ({page, browserName}) => {
     const {rows, play, counts} = await openList(page, Array.from({length: 30}, () => ({sound: true})));
-    const touch = await page.context().newCDPSession(page);
     const box = (await play.nth(3).boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
 
-    // A finger that lands on a button and moves
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
-    for (let moved = 10; moved <= 150; moved += 10) {
-      await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: y - moved}]});
-    }
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-    await expect.poll(async () => (await rows.first().boundingBox())?.y ?? -1).toBeLessThan(0);
-    expect((await counts()).played).toBe(0);
+    // Only Chromium lets a test move a finger
+    if (browserName === 'chromium') {
+      const touch = await page.context().newCDPSession(page);
+      // A finger that lands on a button and moves
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+      for (let moved = 10; moved <= 150; moved += 10) {
+        await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: y - moved}]});
+      }
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      await expect.poll(async () => (await rows.first().boundingBox())?.y ?? -1).toBeLessThan(0);
+      expect((await counts()).played).toBe(0);
 
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
-    await page.waitForTimeout(1000);
-    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-    await expect(page.getByRole('menuitem', {name: /Delete/}).or(page.getByRole('button', {name: /Delete/})).first()).toBeVisible();
-    await page.waitForTimeout(300);
-    expect((await counts()).played).toBe(0);
-    await page.keyboard.press('Escape');
-    await expect(page.getByText(/^Delete (word|entry)$/i)).toBeHidden();
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+      await page.waitForTimeout(1000);
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      await expect(page.getByRole('menuitem', {name: /Delete/}).or(page.getByRole('button', {name: /Delete/})).first()).toBeVisible();
+      await page.waitForTimeout(300);
+      expect((await counts()).played).toBe(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByText(/^Delete (word|entry)$/i)).toBeHidden();
+    }
 
     await play.nth(5).tap();
     await expect(page.getByRole('button', {name: /^Pause audio/})).toBeVisible();

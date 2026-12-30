@@ -1,6 +1,7 @@
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Media;
 using FwDataMiniLcmBridge;
+using FwLiteProjectSync;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,7 @@ public sealed class Workspace : IAsyncDisposable
             .AddSyncServices(nameof(Workspace), mockFwProjectLoader: false)
             .AddSingleton<IProjectLoader, WorkspaceProjectLoader>()
             .AddSingleton<IMediaAdapter, ReferencedMediaAdapter>()
+            .Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = true)
             .AddSingleton<ErrorRecorder>()
             .AddSingleton<ILoggerProvider>(s => s.GetRequiredService<ErrorRecorder>())
             .Configure<FwDataBridgeConfig>(c =>

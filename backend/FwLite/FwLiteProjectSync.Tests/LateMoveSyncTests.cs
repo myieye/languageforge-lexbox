@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
@@ -11,6 +12,7 @@ using MiniLcm.SyncHelpers;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
+using SIL.LCModel;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -168,6 +170,26 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
 
         await SyncShouldGive("Complex() From(moved) Unlinked()");
         (await FwData.GetEntry(Id("From")))!.ComplexForms.Select(c => (c.ComplexFormEntryId, c.ComponentSenseId)).Should().Equal((Id("Complex"), Id("moved")));
+    }
+
+    /// <summary>FW Lite shows a subsense as one more sense, so it can be moved without the one above it, or left behind</summary>
+    [Theory]
+    [InlineData("moved")]
+    [InlineData("sub")]
+    [InlineData("moved,sub")]
+    public async Task SubsensesStayWhereFieldWorksHasThem(string movedOnes)
+    {
+        await Import("From(first moved last)", "Into(own)");
+        var cache = fixture.FwDataApi.Cache;
+        ILexSense LexSense(string name) => fixture.FwDataApi.SenseRepository.GetObject(Id(name));
+        fixture.FwDataApi.Do(() => cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(Id("sub"), LexSense("moved")).Gloss.set_String(cache.DefaultAnalWs, "sub"));
+        await Sync();
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+
+        await Receive(time, [.. movedOnes.Split(',').Select((name, index) => (Id(name), (IChange)new MoveSenseToEntryChange(Id(name), Id("Into"), 2 + index)))]);
+
+        await SyncShouldGive("From(first moved sub last)");
+        LexSense("sub").Owner.Should().Be(LexSense("moved"));
     }
 
     [Fact]

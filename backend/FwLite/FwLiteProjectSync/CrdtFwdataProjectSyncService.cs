@@ -4,6 +4,7 @@ using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
 using LexCore.Sync;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
@@ -16,7 +17,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     ILogger<CrdtFwdataProjectSyncService> logger,
     MiniLcmApiValidationWrapperFactory validationWrapperFactory,
     CrdtProjectsService crdtProjectsService,
-    FwDataFactory fwDataFactory)
+    FwDataFactory fwDataFactory,
+    IOptions<FwLiteProjectSyncConfig> config)
 {
     public record DryRunSyncResult(
         int CrdtChanges,
@@ -195,7 +197,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <item>What entries refer to is synced before the entries, and only then are the entries read: deleting a type takes it off them.</item>
     /// <item>Swapped lexeme forms come before the entries are read, because corrections of an earlier form are written to FwData there.</item>
     /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
-    /// <item>Merges of entries and senses are repeated on the other side, not synced as moves and deletes: FieldWorks's before the first diff,
+    /// <item>Merges of entries and senses are repeated on the other side, not synced as moves and deletes: FieldWorks's before the first diff if <see cref="FwLiteProjectSyncConfig.RepeatFieldWorksMergesInCrdt"/> is on,
     /// and those of the CRDT between the two diffs, because until then only the CRDT knows where what FieldWorks changed goes.</item>
     /// <item>Homograph numbers follow after the entries of each diff, when every entry is there.</item>
     /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
@@ -259,7 +261,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
         var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger, customFields.SingleTextFields);
         crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);
-        var (syncedEntries, editedFwDataEntries, repeatedMerges) = await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries);
+        var (syncedEntries, editedFwDataEntries, repeatedMerges) = config.Value.RepeatFieldWorksMergesInCrdt
+            ? await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries)
+            : (projectSnapshot.Entries, currentFwDataEntries, 0);
         crdtChanges += repeatedMerges;
         var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);
         var (mergedSyncedEntries, mergedFwDataEntries) = await mergeSync.WithMergesOfLite(

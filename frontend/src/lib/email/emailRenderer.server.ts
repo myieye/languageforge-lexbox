@@ -13,7 +13,8 @@ export type RenderEmailResult = { subject: string, html: string };
 function getSubject(head: string): string {
   // using the Subject.svelte component a title should have been placed in the head.
   // we need to parse the head and find the title and extract the text
-  const {html} = parse(head, { filename: 'file.html', modern: false });
+  // a brace is only text here, but would start an expression
+  const {html} = parse(head.replaceAll('{', '&#123;'), { filename: 'file.html', modern: false });
   // CAUTION: modern: true will become default in Svelte 6, at which point the node.type below will change to RegularElement
   let subject: string | undefined;
   walk(html as Parameters<typeof walk>[0], {

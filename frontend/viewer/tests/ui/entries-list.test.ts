@@ -297,7 +297,7 @@ test.describe('EntriesList', () => {
 
       // A new word under a filter: clearing it would bring nothing back, so the filter isn't blamed, and the word can be added.
       await filtersToggle.click();
-      await page.getByRole('button', {name: 'Entries missing...'}).click();
+      await page.getByRole('button', {name: 'Words missing...'}).click();
       await page.getByRole('option', {name: 'Example sentences'}).click();
       await page.keyboard.press('Escape');
       await searchInput.fill('qcreaterownew');
@@ -328,10 +328,14 @@ test.describe('EntriesList', () => {
       });
     });
 
-    test('an affix with the same letters does not keep a word from being added', async () => {
+    test('an affix with the same letters does not keep a word from being added', async ({page}) => {
       await projectPage.api.createEntryWithForms({seh: 'qaffixonly'}, MorphTypeKind.Prefix);
       const {entryRows, searchInput} = projectPage.entriesList;
       const createRow = entryRows.filter({hasText: 'Add to dictionary'});
+      // the Lite view hides affixes
+      await page.getByRole('button', {name: 'Toggle filters'}).click();
+      await page.getByRole('button', {name: 'Show all'}).last().click();
+      await page.keyboard.press('Escape');
       await searchInput.fill('qaffixonly');
       await expect(entryRows.first()).toContainText('qaffixonly-');
       await expect(createRow).toContainText('qaffixonly');

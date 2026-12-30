@@ -646,6 +646,7 @@ describe('SyncDialog', () => {
           useSystemWebView: () => Promise.resolve(true),
           logout: () => Promise.resolve(),
           signInWebView: () => Promise.resolve(LoginResult.Success),
+          signInWithAnotherAccount: () => Promise.resolve(LoginResult.Success),
           servers: () => Promise.resolve([]),
         });
         const syncService = fakeSyncService();

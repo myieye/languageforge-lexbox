@@ -57,6 +57,7 @@ public sealed class HeadlessServer : IAsyncDisposable
                 ["FwHeadlessConfig:MediaFileAuthority"] = lexbox.Url.Authority,
             }).Build())
             .AddFwHeadless()
+            .Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = true)
             .AddLogging(logging => logging.ClearProviders())
             .AddSingleton<ErrorRecorder>()
             .AddSingleton<ILoggerProvider>(s => s.GetRequiredService<ErrorRecorder>())

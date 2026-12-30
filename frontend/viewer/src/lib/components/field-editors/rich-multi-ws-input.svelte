@@ -13,6 +13,7 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
   import {directionFor} from '$lib/writing-system/text-direction';
+  import {shortLabel} from '$lib/writing-system/short-label';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);
@@ -83,7 +84,7 @@
       )}
       title={`${ws.name} (${ws.wsId})`}
     >
-      <Label id={labelId} for={inputId}>{ws.abbreviation}</Label>
+      <Label id={labelId} for={inputId}>{shortLabel(ws, visibleWritingSystems)}</Label>
       {#if row.kind === 'text'}
         <StompSafeLcmRichTextEditor
           bind:value={value[ws.wsId]}
@@ -96,7 +97,7 @@
           autofocus={autofocus && i === 0}
           autocorrect={autocorrectFor(ws)}
           onchange={() => onRichTextChange(ws.wsId)}
-          aria-label={ws.abbreviation}
+          aria-label={shortLabel(ws, visibleWritingSystems)}
         />
         {#if audio}
           <AudioInput

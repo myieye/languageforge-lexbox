@@ -172,6 +172,8 @@
     <!-- Android-only Google Play in-app updates (used by Platforms/Android/AndroidInAppUpdateService.cs).
          Conditioned so it is not pulled into the Windows/iOS/Mac bundles, where it is unused. -->
     <PackageReference Include="Xamarin.Google.Android.Play.App.Update" />
+    <!-- Tells which project the app was installed for (used by Platforms/Android/InstallReferrerReader.cs). -->
+    <PackageReference Include="Xamarin.Google.Android.InstallReferrer" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="FwLiteMaui.Tests" />

@@ -6,7 +6,7 @@
   import {t} from 'svelte-i18n-lingui';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
-  import {AppNotification} from '$lib/notifications/notifications';
+  import {downloadProject, projectDownloads} from '$lib/open-project/project-downloads.svelte';
   import GetProjectByCodeDialog from '$lib/admin-dialogs/GetProjectByCodeDialog.svelte';
   import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
   import HomeMessage from './HomeMessage.svelte';
@@ -17,7 +17,6 @@
   import type {Loader} from './loader.svelte';
   import {navigate} from 'svelte-routing';
   import {tick} from 'svelte';
-  import {SvelteSet} from 'svelte/reactivity';
   import {online} from 'svelte/reactivity/window';
 
   const projectsService = useProjectsService();
@@ -40,33 +39,15 @@
   const placeholders = $derived(status.loggedIn && !projects.value && !projects.failed && !projects.slow);
   const unreachable = $derived(status.loggedIn && !!(projects.value?.unreachable || projects.failed || (projects.slow && !projects.value)));
 
-  const downloading = new SvelteSet<string>();
-
   async function downloadCrdtProject(project: IProjectModel, row: HTMLElement) {
-    downloading.add(project.code);
-    try {
-      const downloadPromise = projectsService.downloadProject(project);
-      AppNotification.promise(downloadPromise, {
-        loading: $t`Downloading ${project.name}...`,
-        success: () => $t`Downloaded ${project.name}`,
-        error: () => $t`Failed to download ${project.name}`,
-        timeout: 'short',
-        action: {
-          label: $t`Open`,
-          onClick: () => {
-            navigate('/project/' + project.code);
-          },
-        }
-      });
-      await downloadPromise;
+    if (projectDownloads.isDownloading(project.code)) return;
+    await downloadProject(projectsService, project, () => navigate('/project/' + project.code), async () => {
       const hadFocus = row === document.activeElement;
       await refreshProjects();
       await tick();
       // the row is now further up, among the projects on this device
       if (hadFocus) document.querySelector<HTMLElement>(`a[href="/project/${project.code}"]`)?.focus({preventScroll: true});
-    } finally {
-      downloading.delete(project.code);
-    }
+    });
   }
 
   async function downloadCrdtProjectByCode(projectCode: string, userRole: UserProjectRole): Promise<string | undefined> {
@@ -157,7 +138,7 @@
       <HomeRow icon="i-mdi-cloud"
                title={project.name}
                code={project.code}
-               busy={downloading.has(project.code) ? $t`Downloading...` : undefined}
+               busy={projectDownloads.isDownloading(project.code) ? $t`Downloading...` : undefined}
                onclick={e => void downloadCrdtProject(project, e.currentTarget)}>
         {#snippet action()}
           <span class="flex shrink-0 items-center gap-2 text-sm font-medium">

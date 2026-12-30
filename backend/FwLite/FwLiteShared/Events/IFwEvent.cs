@@ -16,6 +16,7 @@ namespace FwLiteShared.Events;
 [JsonDerivedType(typeof(ProjectRoleChangedEvent), nameof(ProjectRoleChangedEvent))]
 [JsonDerivedType(typeof(ProjectDeletedEvent), nameof(ProjectDeletedEvent))]
 [JsonDerivedType(typeof(WritingSystemsChangedEvent), nameof(WritingSystemsChangedEvent))]
+[JsonDerivedType(typeof(OpenProjectRequestedEvent), nameof(OpenProjectRequestedEvent))]
 public interface IFwEvent
 {
     FwEventType Type { get; }
@@ -39,4 +40,5 @@ public enum FwEventType
     ProjectRoleChanged,
     ProjectDeleted,
     WritingSystemsChanged,
+    OpenProjectRequested,
 }
