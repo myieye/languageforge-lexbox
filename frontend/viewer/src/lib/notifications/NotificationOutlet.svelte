@@ -87,9 +87,8 @@ which are at its bottom and top right. Phones show them in full width, so there 
 -->
 <Toaster
   position={isDialogOpen() ? 'top-left' : 'bottom-right'}
-  mobileOffset={isDialogOpen() ? {top: '4rem'} : undefined}
-  class="pointer-events-auto"
   offset={{bottom: 24 + notificationOffset.bottom}}
-  mobileOffset={{bottom: 16 + notificationOffset.bottom}}
+  mobileOffset={isDialogOpen() ? {top: '4rem'} : {bottom: 16 + notificationOffset.bottom}}
+  class="pointer-events-auto"
   onpointerdown={e => {e.stopPropagation();}}
 />

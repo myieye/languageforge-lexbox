@@ -4293,6 +4293,10 @@ msgstr ""
 msgid "Keep the other word"
 msgstr ""
 
+#: src/lib/merge/MergeChoice.svelte
+msgid "Kept as an allomorph"
+msgstr ""
+
 #: src/lib/merge/MergeResult.svelte
 msgid "Kept as an allomorph: {0}"
 msgstr ""

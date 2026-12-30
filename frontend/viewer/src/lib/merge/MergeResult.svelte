@@ -127,7 +127,7 @@
     <section aria-labelledby="merge-choices" class="space-y-4">
       <h2 id="merge-choices" class="text-lg font-semibold">{$t`Different in the two`}</h2>
       {#each wordConflicts as conflict (conflict.key)}
-        <MergeChoice {conflict} {targetName} {sourceName} onchoose={(key, keep) => merge.choose(key, keep)} />
+        <MergeChoice {conflict} {targetName} {sourceName} keptAsAllomorph={plan.keptAsAllomorph.includes(conflict)} onchoose={(key, keep) => merge.choose(key, keep)} />
       {/each}
     </section>
   {/if}
