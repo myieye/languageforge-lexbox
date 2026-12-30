@@ -473,21 +473,22 @@ test.describe('Next and previous word', () => {
   });
 
   test('save the text that is still being typed', async () => {
+    // Texts that keep the order: once a longer one is saved it moves down, and Previous leads elsewhere
     const [first, second] = await createWords('qtyped', 2);
     await listSearch().fill('qtyped');
     await expect(headwords()).toHaveCount(2);
     await headwords().first().click();
     await expect(openHeadword('qtyped1')).toBeVisible();
 
-    await (await projectPage.entryView.getLexemeInput()).fill('qtyped1 changed');
+    await (await projectPage.entryView.getLexemeInput()).fill('qtyped0');
     await page.keyboard.press('Alt+PageDown');
     await expect(openHeadword('qtyped2')).toBeVisible();
-    await (await projectPage.entryView.getLexemeInput()).fill('qtyped2 changed');
+    await (await projectPage.entryView.getLexemeInput()).fill('qtyped3');
     await previousWord().click();
-    await expect(openHeadword('qtyped1 changed')).toBeVisible();
+    await expect(openHeadword('qtyped0')).toBeVisible();
 
-    await expect.poll(() => projectPage.api.getEntryLexeme(first)).toBe('qtyped1 changed');
-    await expect.poll(() => projectPage.api.getEntryLexeme(second)).toBe('qtyped2 changed');
+    await expect.poll(() => projectPage.api.getEntryLexeme(first)).toBe('qtyped0');
+    await expect.poll(() => projectPage.api.getEntryLexeme(second)).toBe('qtyped3');
   });
 
   test('go on from its place when an edit takes the word out of the filtered list', async () => {
