@@ -26,7 +26,7 @@
   import {useProjectStats} from '$project/data/project-stats';
   import type {Attachment} from 'svelte/attachments';
   import {useViewService} from '$lib/views/view-service.svelte';
-  import {useWritingSystemService} from '$project/data';
+  import {useCustomFieldService, useWritingSystemService} from '$project/data';
   import {useFeatures} from '$lib/services/feature-service';
   import {useDelayedIndicator} from '$lib/utils/delayed-indicator.svelte';
   import {escapeGridifyValue} from './filter/field-filter';
@@ -91,7 +91,7 @@
     /** Given both, the list says how many entries `gridifyFilter` hides and offers to bring them back. */
     onClearFilters?: () => void,
     onShowAll?: () => void,
-    /** Whether a search also lists results from definitions and examples, in a section after the word results. */
+    /** Whether a search also lists results from definitions, examples and custom fields, in a section after the word results. */
     moreFieldsMode?: SearchMoreFieldsMode,
     /** Offer a button that goes to a letter, while the list is long and in headword order. */
     letterFinder?: boolean,
@@ -102,6 +102,7 @@
   const projectEventBus = useProjectEventBus();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
+  const customFieldService = useCustomFieldService();
   const features = useFeatures();
 
   const selectedRowId = $derived(selectedEntryId && sort?.field === GLOSS_SORT ? rowIdOf(selectedEntryId, selectedSenseId) : selectedEntryId);
@@ -215,8 +216,8 @@
     && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden : undefined);
   const hiddenCount = $derived(knownHidden?.count ?? 0);
 
-  // --- Results from definitions and examples: a second section under the word results ---
-  // Definitions, examples and their translations, minus the entries the word results have.
+  // --- Results from definitions, examples and custom fields: a second section under the word results ---
+  // Definitions, examples, their translations and custom fields, minus the entries the word results have.
   const MORE_SEARCH_FIELDS = ExtraSearchFields.AllOnly;
   const MORE_COUNT_CAP = 100;
   // The rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted.
@@ -290,9 +291,14 @@
   const offerMoreFields = $derived(countsInBackground && !moreCountFailed ? !!moreAvailable : true);
 
   const shownMoreCount = $derived(moreMissing ? undefined : moreFields ? moreResults?.count ?? moreAvailable : moreAvailable);
+  const searchesCustomFields = $derived(customFieldService.searchable.length > 0);
+  const moreSource = $derived(searchesCustomFields ? $t`In definitions, examples and custom fields` : $t`In definitions and examples`);
   const moreTitle = $derived.by(() => {
     if (moreMissing) return $t`Couldn't load more results`;
-    if (shownMoreCount === undefined) return moreFields ? $t`Searching...` : $t`Search definitions and examples`;
+    if (shownMoreCount === undefined) {
+      if (moreFields) return $t`Searching...`;
+      return searchesCustomFields ? $t`Search definitions, examples and custom fields` : $t`Search definitions and examples`;
+    }
     if (shownMoreCount === 0) return $t`No more results`;
     if (shownMoreCount > MORE_COUNT_CAP && !moreResults) return $t`Over ${MORE_COUNT_CAP} more results`;
     return $plural(shownMoreCount, {one: '# more result', other: '# more results'});
@@ -380,7 +386,7 @@
   const resultsAnnouncement = $derived.by(() => {
     if (!results || (!shownSearch.trim() && !filtersActive)) return '';
     const parts = results.count ? [$plural(results.count, {one: '# result', other: '# results'})] : [];
-    if (showMoreSection && !moreBusy && shownMoreCount !== undefined) parts.push(`${moreTitle}. ${$t`In definitions and examples`}`);
+    if (showMoreSection && !moreBusy && shownMoreCount !== undefined) parts.push(`${moreTitle}. ${moreSource}`);
     const amount = formatNumber(hiddenCount);
     if (results.count && hiddenCount) parts.push(filtersActive ? $t`${amount} hidden by filters.` : $t`${amount} hidden by this view.`);
     return parts.join('. ');
@@ -734,7 +740,7 @@
     <span class="text-sm font-medium" role={moreMissing ? 'alert' : undefined}>{moreTitle}</span>
     {#if moreFailed && !moreMissing}
       <span class="text-xs text-muted-foreground" role="alert">{$t`Couldn't load more results`}</span>
-    {:else if moreFields || shownMoreCount !== undefined}<span class="text-xs text-muted-foreground">{$t`In definitions and examples`}</span>{/if}
+    {:else if moreFields || shownMoreCount !== undefined}<span class="text-xs text-muted-foreground">{moreSource}</span>{/if}
   </span>
 {/snippet}
 

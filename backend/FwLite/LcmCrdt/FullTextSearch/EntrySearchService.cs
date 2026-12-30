@@ -52,7 +52,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var morphTypeTable = dbContext.GetTable<MorphType>();
         var filtered = FilterInternal(queryable, query, wsId, morphTypes, matchDiacritics, extraFields);
         // 4 tiers. 1: headword matches, 2: other core matches (by FTS rank, as before),
-        // 3: entries that only match a definition, 4: entries that only match an example or its translation.
+        // 3: entries that only match a definition, 4: entries that only match an example, its translation or a custom field.
         // Tiers 3 and 4 get no FTS rank: they fall through to headword length, then headword, like the fwdata order.
         var tiered = extraFields == ExtraSearchFields.None
             ? filtered.OrderBy(t => t.HeadwordMatches ? double.MinValue : Sql.Ext.SQLite().Rank(t.SearchRecord))
@@ -118,8 +118,9 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
     {
         var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
+        var customFields = extraFields.HasFlag(ExtraSearchFields.CustomFields);
         var extraOnly = extraFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches);
-        var columns = (extraOnly ? "" : CoreColumns) + (definition ? " Definition" : "") + (examples ? " Example Translation" : "") + " FoldedExtra";
+        var columns = (extraOnly ? "" : CoreColumns) + (definition ? " Definition" : "") + (examples ? " Example Translation" : "") + (customFields ? " CustomFields" : "") + " FoldedExtra";
         // A query can have 3 characters of which the comparison ignores one (e.g. a visarga). The index can't look up the
         // 2 that are left, so then every record is compared. That is slower, but such queries are rare.
         var indexed = ValidSearchTerm(query);
@@ -145,7 +146,8 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
                 from entry in queryable.InnerJoin(r => r.Id == searchRecord.Id)
                 where ((definition && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Definition, query, matchDiacritics))
                     || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Example, query, matchDiacritics))
-                    || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Translation, query, matchDiacritics)))
+                    || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Translation, query, matchDiacritics))
+                    || (customFields && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.CustomFields, query, matchDiacritics)))
                     && !(coreCandidates.Contains(searchRecord.Id) &&
                         (entry.LexemeForm.SearchValue(queryWithoutMorphTokens, matchDiacritics)
                         || entry.CitationForm.SearchValue(query, matchDiacritics)
@@ -167,7 +169,8 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
                 // the extra fields are post-filtered on the search record itself: no joins to Sense/ExampleSentence, no JSON parsing
                 || (definition && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Definition, query, matchDiacritics))
                 || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Example, query, matchDiacritics))
-                || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Translation, query, matchDiacritics)))
+                || (examples && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Translation, query, matchDiacritics))
+                || (customFields && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.CustomFields, query, matchDiacritics)))
             let coreMatches = coreCandidates.Contains(searchRecord.Id) &&
                 (entry.LexemeForm.SearchValue(queryWithoutMorphTokens, matchDiacritics)
                 || entry.CitationForm.SearchValue(query, matchDiacritics)
@@ -285,7 +288,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
     }
 
     /// <summary>
-    /// Separates the values in the columns that are post-filtered on the search record (Definition, Example, Translation),
+    /// Separates the values in the columns that are post-filtered on the search record (Definition, Example, Translation, CustomFields),
     /// so a query can't match across two values. A search box can't produce a newline, and unlike most
     /// control characters it is not ignorable in the ICU comparison "contains" uses.
     /// </summary>
@@ -304,6 +307,15 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         return string.Join(ValueSeparator,
             entry.Senses.SelectMany(s => s.ExampleSentences).SelectMany(e => e.Translations)
                 .SelectMany(t => t.Text.Where(kv => !kv.Key.IsAudio).Select(kv => kv.Value.GetPlainText()))
+                .Where(text => !string.IsNullOrEmpty(text)));
+    }
+
+    public static string CustomFields(Entry entry)
+    {
+        IEnumerable<IHasCustomFields> objects = [entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)];
+        return string.Join(ValueSeparator,
+            objects.SelectMany(o => o.CustomFields?.Texts.Values ?? Enumerable.Empty<RichMultiString>())
+                .SelectMany(texts => texts.Where(kv => !kv.Key.IsAudio).Select(kv => kv.Value.GetPlainText()))
                 .Where(text => !string.IsNullOrEmpty(text)));
     }
 
@@ -372,6 +384,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             Gloss = record.Gloss,
             Example = record.Example,
             Translation = record.Translation,
+            CustomFields = record.CustomFields,
             FoldedCore = record.FoldedCore,
             FoldedExtra = record.FoldedExtra,
         });
@@ -460,10 +473,10 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         return await EntrySearchRecordsTable.CountAsync() != await dbContext.Set<Entry>().CountAsync();
     }
 
-    // An older app, from before these columns, can still open the project. It leaves them null in every record it writes.
+    // An older app, from before this column, can still open the project. It leaves it null in every record it writes.
     private async Task<bool> HasIncompleteRecords()
     {
-        return await EntrySearchRecordsTable.AnyAsync(r => Sql.Expr<bool>($"{r.Example} IS NULL"));
+        return await EntrySearchRecordsTable.AnyAsync(r => Sql.Expr<bool>($"{r.CustomFields} IS NULL"));
     }
 
     internal static EntrySearchRecord ToEntrySearchRecord(Entry entry, WritingSystem[] writingSystems,
@@ -483,6 +496,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var definition = Definition(writingSystems, entry);
         var example = Example(entry);
         var translation = Translation(entry);
+        var customFields = CustomFields(entry);
         return new EntrySearchRecord()
         {
             Id = entry.Id,
@@ -493,8 +507,9 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             Gloss = gloss,
             Example = example,
             Translation = translation,
+            CustomFields = customFields,
             FoldedCore = SearchTextFolding.FoldedDifferences(ValueSeparator, headword, lexemeForm, citationForm, gloss),
-            FoldedExtra = SearchTextFolding.FoldedDifferences(ValueSeparator, definition, example, translation)
+            FoldedExtra = SearchTextFolding.FoldedDifferences(ValueSeparator, definition, example, translation, customFields)
         };
     }
 

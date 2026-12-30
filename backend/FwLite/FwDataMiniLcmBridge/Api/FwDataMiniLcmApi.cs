@@ -1406,7 +1406,7 @@ public partial class FwDataMiniLcmApi(
         if (!string.IsNullOrEmpty(options.Filter?.GridifyFilter))
         {
             EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, config.Value.Mapper);
-            var query = new GridifyQuery() { Filter = options.Filter.GridifyFilter };
+            var query = new GridifyQuery() { Filter = ResolveCustomFields(options.Filter.GridifyFilter) };
             var filter = query.GetFilteringExpression(config.Value.Mapper).Compile();
             entries = entries.Where(filter);
         }
@@ -1445,7 +1445,7 @@ public partial class FwDataMiniLcmApi(
         var entries = GetLexEntries(predicate, filterOptions);
         var matchDiacritics = filterOptions?.MatchDiacritics ?? false;
         // With extra fields searched, entries that only match one of them rank below every core match:
-        // definition-only matches first, then example/translation-only matches
+        // definition-only matches first, then those of examples, translations and custom fields
         Func<ILexEntry, int>? extraFieldTier = null;
         if (ExtraFieldsSearchPredicate(query, filterOptions) is not null)
         {
@@ -1539,18 +1539,20 @@ public partial class FwDataMiniLcmApi(
     }
 
     // null unless the options ask for extra fields and the query is long enough for them (same rule as LcmCrdt)
-    private static Func<ILexEntry, IList<ILexSense>, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
+    private Func<ILexEntry, IList<ILexSense>, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
     {
         var extraFields = options?.SearchFields ?? ExtraSearchFields.None;
         if (extraFields == ExtraSearchFields.None || !SearchQuery.SupportsExtraFields(query)) return null;
         var matchDiacritics = options?.MatchDiacritics ?? false;
         var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
+        var customFields = extraFields.HasFlag(ExtraSearchFields.CustomFields) ? GetSearchedCustomFields() : null;
         return (entry, senses) => senses.Any(s =>
             (definition && s.Definition.SearchValue(entry.Cache, query!, matchDiacritics)) ||
             (examples && s.ExamplesOS.Any(e =>
                 e.Example.SearchValue(entry.Cache, query!, matchDiacritics) ||
-                e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))));
+                e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))))
+            || customFields?.Match(entry, senses, query!, matchDiacritics) == true;
     }
 
     /// <summary>The headword form and all allomorphs of an entry</summary>
@@ -1664,7 +1666,7 @@ public partial class FwDataMiniLcmApi(
 
         var mapper = config.Value.SenseRowMapper;
         EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, mapper);
-        return rows.Where(new GridifyQuery { Filter = options.Filter.GridifyFilter }.GetFilteringExpression(mapper).Compile());
+        return rows.Where(new GridifyQuery { Filter = ResolveCustomFields(options.Filter.GridifyFilter) }.GetFilteringExpression(mapper).Compile());
     }
 
     private IEnumerable<(LexSenseRow Row, string? Gloss)> SortedGlossRows(string? query, GlossRowOptions options)
@@ -2495,10 +2497,12 @@ public partial class FwDataMiniLcmApi(
                 async () =>
                 {
                     sense.Entry.KeepMsasWithinTheirEntries();
+                    var restoreInfoOfWords = sense.Entry != into.Entry ? LexEntryMerge.HoldInfoOfWords(sense, into) : null;
                     if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
                     // liblcm only takes it along when neither is a subsense
                     into.Entry.KeepMsasWithinTheirEntries();
                     new LexEntryMerge(this).CombineSenses(sense, into, result);
+                    restoreInfoOfWords?.Invoke();
                     WriteTexts(into, result);
                 });
         }

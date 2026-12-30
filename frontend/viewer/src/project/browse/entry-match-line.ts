@@ -1,13 +1,17 @@
 // Finds the field value that explains why an entry is among the search results, for a row that doesn't show the match itself.
 import type {IEntry} from '$lib/dotnet-types';
 import {isAudioWs} from '$lib/activity/change-summary';
+import {customTexts, type CustomField, type WithCustomFields} from '$lib/views/custom-fields';
+import type {EntityType} from '$lib/views/entity-config';
 import {findTextMatches, type TextMatchOptions} from '$lib/utils/text-match';
 import {asString} from '$project/data/writing-system-service.svelte';
 
-export type MatchField = 'lexemeForm' | 'citationForm' | 'gloss' | 'definition' | 'example' | 'translation';
+export type MatchField = 'lexemeForm' | 'citationForm' | 'gloss' | 'definition' | 'example' | 'translation' | 'customField';
 
 export interface EntryMatchLine {
   field: MatchField;
+  /** Only for a custom field: its own name */
+  customFieldLabel?: string;
   wsId: string;
   /** The value, or a window around its first match when it is long. */
   text: string;
@@ -21,6 +25,8 @@ export interface EntryMatchOptions extends TextMatchOptions {
   analysis: readonly string[];
   /** The lexeme form with its morph markers. A search matches those only where there is no citation form. */
   displayLexemeForm?: (wsId: string) => string | undefined;
+  /** The project's custom fields, in the order to look in them. */
+  customFields?: readonly Pick<CustomField, 'fieldId' | 'entity' | 'label'>[];
 }
 
 type WsIds = (value: Record<string, unknown> | undefined) => readonly string[];
@@ -31,7 +37,7 @@ const LEAD = 24;
 
 /**
  * The first match in the fields every search covers (word, then glosses). Without one, the first match in sense order:
- * per sense its definition, then its examples, each followed by its translations.
+ * per sense its definition, then its examples, each followed by its translations. Custom fields come last.
  */
 export function findEntryMatchLine(entry: IEntry, options: EntryMatchOptions): EntryMatchLine | undefined {
   const query = options.query.trim();
@@ -70,6 +76,15 @@ export function findEntryMatchLine(entry: IEntry, options: EntryMatchOptions): E
     if (!text) continue;
     const match = findTextMatches(text, query, options)[0];
     if (match) return {field, wsId, text: snippetAround(text, match.start, match.end)};
+  }
+  const examples = entry.senses.flatMap(sense => sense.exampleSentences);
+  const objects: Record<EntityType, WithCustomFields[]> = {entry: [entry], sense: entry.senses, example: examples};
+  for (const {fieldId, entity, label} of options.customFields ?? []) {
+    for (const [wsId, value] of objects[entity].flatMap(object => Object.entries(customTexts(object, fieldId) ?? {}))) {
+      const text = isAudioWs(wsId) ? undefined : asString(value);
+      const match = text && findTextMatches(text, query, options)[0];
+      if (match) return {field: 'customField', customFieldLabel: label, wsId, text: snippetAround(text, match.start, match.end)};
+    }
   }
   return undefined;
 }

@@ -40,15 +40,25 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    public static TheoryData<Merge, bool> Merges => new()
+    /// <summary>A meaning without a part of speech has no info when it is old, and empty info when it was made here or in FieldWorks</summary>
+    public static TheoryData<Merge, bool, bool> Merges
     {
-        { Merge.Words, false }, { Merge.WordsAndMeanings, false }, { Merge.WordsAndMeanings, true },
-        { Merge.MeaningsOfOneWord, false }, { Merge.MeaningsOfOneWord, true }, { Merge.MeaningsOfTwoWords, false }, { Merge.MeaningsOfTwoWords, true },
-    };
+        get
+        {
+            var data = new TheoryData<Merge, bool, bool>();
+            foreach (var hasEmptyInfo in new[] { false, true })
+            foreach (var merge in Enum.GetValues<Merge>())
+            {
+                data.Add(merge, false, hasEmptyInfo);
+                if (merge is not Merge.Words) data.Add(merge, true, hasEmptyInfo);
+            }
+            return data;
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Merges))]
-    public async Task NoInfoIsLostRepeatedOrLeftBehind(Merge merge, bool chooseThatOfTheSource)
+    public async Task NoInfoIsLostRepeatedOrLeftBehind(Merge merge, bool chooseThatOfTheSource, bool hasEmptyInfo)
     {
         using var scope = new AssertionScope();
         foreach (var infos in Enum.GetValues<Infos>())
@@ -58,8 +68,8 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         for (var i = 0; i < 3; i++)
         {
             var name = $"{infos}, {usedBy}, words: {words}";
-            var data = await Data.Create(this, infos, usedBy, words);
-            var control = await Data.Create(this, infos, usedBy, words);
+            var data = await Data.Create(this, infos, usedBy, words, hasEmptyInfo);
+            var control = await Data.Create(this, infos, usedBy, words, hasEmptyInfo);
             var (ofSource, ofTarget) = (data.Source.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId(), data.Target.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId());
             var chosen = chooseThatOfTheSource ? ofSource ?? ofTarget : ofTarget ?? ofSource;
             string? controlFailure = null;
@@ -83,7 +93,8 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
             }
 
             data.Check(name, merge, chosen, scope);
-            if (controlFailure is null && !chooseThatOfTheSource && data.State() != control.State())
+            // FieldWorks keeps empty info of the target, where a part of speech was chosen here
+            if (controlFailure is null && !chooseThatOfTheSource && (!hasEmptyInfo || merge is Merge.Words || chosen == ofTarget) && data.State() != control.State())
                 scope.AddPreFormattedFailure($"{name}: {data.State()}, but in FieldWorks {control.State()}");
         }
     }
@@ -118,7 +129,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         private readonly List<(IWfiMorphBundle Word, ILexSense? Sense, string Info, bool OfSource, bool IsThatOfItsSense)> _words = [];
         private IMoMorphSynAnalysis[] _unused = [];
 
-        public static async Task<Data> Create(GrammaticalInfoInMergesTests test, Infos infos, UsedBy usedBy, Words words)
+        public static async Task<Data> Create(GrammaticalInfoInMergesTests test, Infos infos, UsedBy usedBy, Words words, bool hasEmptyInfo)
         {
             var (source, target) = (await Word("source"), await Word("target"));
             Data data = null!;
@@ -130,6 +141,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
                     Source = Lex(source).SensesOS[0], SourceThird = Lex(source).SensesOS[1],
                     Target = Lex(target).SensesOS[0], TargetThird = Lex(target).SensesOS[1],
                 };
+                if (!hasEmptyInfo) foreach (var sense in new[] { data.Source, data.Target }) sense.MorphoSyntaxAnalysisRA = null;
                 data.SourceThird.MorphoSyntaxAnalysisRA = Info(data.SourceWord, 2, false);
                 data.TargetThird.MorphoSyntaxAnalysisRA = Info(data.TargetWord, 2, false);
                 var ofSource = infos is Infos.OnlyOfTarget or Infos.None ? null : Info(data.SourceWord, infos is Infos.Different ? 1 : 0, infos is Infos.OtherStratum);

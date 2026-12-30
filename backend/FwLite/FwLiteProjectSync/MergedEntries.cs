@@ -75,7 +75,7 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
             }
         }
 
-        static bool HasBecomePartOf(Sense into, Sense intoBefore, Sense sense, Sense[] gone) =>
+        bool HasBecomePartOf(Sense into, Sense intoBefore, Sense sense, Sense[] gone) =>
             HasTextsOf(into, sense) && sense.SemanticDomains.All(d => into.SemanticDomains.Any(o => o.Id == d.Id))
             && (MergedTexts.IsAnyJoined(into.Gloss, intoBefore.Gloss, sense.Gloss, [.. gone.Select(s => s.Gloss)])
                 || MergedTexts.IsAnyJoined(into.Definition, intoBefore.Definition, sense.Definition, [.. gone.Select(s => s.Definition)]));
