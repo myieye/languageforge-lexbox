@@ -1624,6 +1624,7 @@ msgid "Download page"
 msgstr "Tải xuống trang"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Download Picture"
 msgstr "Tải ảnh xuống"
 
