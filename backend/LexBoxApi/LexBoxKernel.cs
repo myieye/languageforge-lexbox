@@ -86,7 +86,9 @@ public static class LexBoxKernel
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<ProjectService>();
         services.AddSingleton<ProjectLinkKeys>();
+        services.AddSingleton<ProjectLinkLimits>();
         services.AddScoped<ProjectLinkService>();
+        services.AddScoped<ProjectLinkMailer>();
         services.AddScoped<CrdtCommitService>();
         services.AddScoped<UserService>();
         services.AddScoped<IEmailService, EmailService>();

@@ -27,4 +27,8 @@ public class ProjectLink : EntityBase
     /// Making a new link ends the old one for good.
     /// </summary>
     public DateTimeOffset? ReplacedAt { get; set; }
+    /// <summary>
+    /// When managers were last mailed about people who wait.
+    /// </summary>
+    public DateTimeOffset? ManagersMailedAt { get; set; }
 }
