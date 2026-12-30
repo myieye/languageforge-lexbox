@@ -15,9 +15,11 @@ public class FwDataEntryMoveSyncTests(ExtraWritingSystemsSyncFixture fixture) : 
 
     /// <summary>FW Lite only knows free translations, so one that is created again loses its type</summary>
     [Theory]
-    [InlineData(0, 1)]
-    [InlineData(1, 0)]
-    public async Task AMovedTranslation_KeepsItsType(int from, int to)
+    [InlineData(0, 1, false)]
+    [InlineData(1, 0, false)]
+    [InlineData(0, 1, true)]
+    [InlineData(1, 0, true)]
+    public async Task AMovedTranslation_KeepsItsType(int from, int to, bool oldExampleIsDeleted)
     {
         var translation = NewTranslation("translation");
         ExampleSentence[] examples = from == 0 ? [NewExample("one", translation), NewExample("two")] : [NewExample("one"), NewExample("two", translation)];
@@ -29,6 +31,7 @@ public class FwDataEntryMoveSyncTests(ExtraWritingSystemsSyncFixture fixture) : 
 
         var after = entry.Copy();
         (after.Senses[0].ExampleSentences[from].Translations, after.Senses[0].ExampleSentences[to].Translations) = ([], after.Senses[0].ExampleSentences[from].Translations);
+        if (oldExampleIsDeleted) after.Senses[0].ExampleSentences.RemoveAt(from);
         await Sync(entry, after);
 
         Moved().Owner.Guid.Should().Be(examples[to].Id);

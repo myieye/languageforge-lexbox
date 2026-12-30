@@ -148,8 +148,14 @@ public static class ExampleSentenceSync
         {
             // it was moved. Add will handle it.
             if (context.StillExists(example)) return 0;
-            await api.DeleteExampleSentence(entryId, senseId, example.Id);
-            return 1;
+            // it would take along a translation that is still to be moved out of it
+            return example.Translations.Any(context.StillExists) ? await context.HandleDelete(Delete) : await Delete();
+
+            async Task<int> Delete()
+            {
+                await api.DeleteExampleSentence(entryId, senseId, example.Id);
+                return 1;
+            }
         }
 
         public Task<int> Replace(ExampleSentence beforeExampleSentence, ExampleSentence afterExampleSentence)
