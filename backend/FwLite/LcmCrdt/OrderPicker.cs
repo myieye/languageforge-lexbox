@@ -47,6 +47,8 @@ public static class OrderPicker
         // So, overthinking it is probably not valuable.
         var order = (previous, next) switch
         {
+            // It was put first, and what it was put before has moved to another parent
+            (null, null) when previousId is null => items.Where(item => item.Id != movedId).Select(s => s.Order).DefaultIfEmpty(2).Min() - 1,
             // another user deleted items in the meantime?
             (null, null) => items.Select(s => s.Order).DefaultIfEmpty().Max() + 1,
             (_, null) => previous.Order + 1,
