@@ -7733,143 +7733,231 @@
     "$type": "MiniLcmCrdtAdapter",
     "Obj": {
       "$type": "Entry",
-      "Id": "28f08872-e180-3aca-4c2d-28447af4ec9e",
+      "Id": "dcbcecee-24ef-ceb5-375f-4f8577554f1c",
       "DeletedAt": null,
       "LexemeForm": {
-        "kiw": "Saint Pierre and Miquelon",
-        "hml": "Croatia"
+        "ssl": "Hryvnia"
       },
       "CitationForm": {
-        "btw": "24 hour",
-        "bnl": "Configuration",
-        "lfa": "Mountains"
+        "wrm": "Avon",
+        "xvs": "Implementation"
       },
       "LiteralMeaning": {
-        "kpe": {
+        "gzn": {
           "Spans": [
             {
-              "Text": "stable",
-              "Ws": "njj",
-              "Bold": "On",
-              "FontSize": 691106256,
-              "ForeColor": "#FF0000",
+              "Text": "Plastic",
+              "Ws": "att",
+              "Bold": "Off",
+              "FontSize": 387775662,
+              "ForeColor": "#A52A2A",
               "Tags": [
-                "8aef52e0-ffb6-e855-343c-b99ec0295735"
+                "f4effdf9-7497-c0ec-9223-112ce7029828"
               ]
             },
             {
-              "Text": "Auto Loan Account",
-              "Ws": "sve",
-              "Bold": "On",
-              "FontSize": 188897700,
-              "ForeColor": "#00FFFF",
+              "Text": "Expanded",
+              "Ws": "gzn",
               "Tags": [
-                "59163128-9044-7309-8cec-50f16ff7ed86"
+                "4257b24b-dcc3-4c08-84b6-318f7e30ce7b"
               ]
             },
             {
-              "Text": "Green",
-              "Ws": "kpe",
+              "Text": "Pakistan",
+              "Ws": "xsv",
+              "Bold": "Off",
+              "FontSize": 559819952,
+              "ForeColor": "#A52A2A",
               "Tags": [
-                "0b23b158-03ae-4f67-9f05-dcd51f3faeca"
+                "43588c70-5cda-4a2c-8d2e-a8e758c8f29c"
               ]
             },
             {
-              "Text": "Credit Card Account",
-              "Ws": "kpe",
+              "Text": "envisioneer",
+              "Ws": "bjx",
+              "Bold": "Off",
+              "FontSize": -1256849963,
+              "ForeColor": "#0000FF",
               "Tags": [
-                "11a38061-31de-47db-a0c7-15075152b5d2"
+                "59406da1-aa3a-b4a7-9285-f36a29ac78dc"
               ]
             }
           ]
         },
-        "ktv": {
+        "ndl": {
           "Spans": [
             {
-              "Text": "payment",
-              "Ws": "ktv",
+              "Text": "Granite",
+              "Ws": "kxs",
+              "Bold": "On",
+              "FontSize": -1922129408,
+              "ForeColor": "#ADFF2F",
               "Tags": [
-                "c0f28056-7dae-4141-a26c-0916d1506db0"
+                "7c91f74f-3be1-4858-6b60-555b243cec84"
               ]
             },
             {
-              "Text": "revolutionize",
-              "Ws": "lbe",
+              "Text": "Paradigm",
+              "Ws": "ndl",
+              "Tags": [
+                "17ed2998-96f0-4806-81ef-d79ece41ea2e"
+              ]
+            },
+            {
+              "Text": "Oklahoma",
+              "Ws": "ndl",
+              "Tags": [
+                "d1ba2b3e-7f8b-4e70-8c1e-4b8f62218729"
+              ]
+            }
+          ]
+        },
+        "jaq": {
+          "Spans": [
+            {
+              "Text": "migration",
+              "Ws": "jaq",
+              "Tags": [
+                "5c846ea7-7667-475b-a8e2-b2ca871c7a09"
+              ]
+            },
+            {
+              "Text": "Handcrafted",
+              "Ws": "jaq",
+              "Tags": [
+                "c008ae4f-ec0e-44ae-92cb-6cfca352c070"
+              ]
+            },
+            {
+              "Text": "multi-state",
+              "Ws": "ngd",
+              "Bold": "Off",
+              "FontSize": 1318123561,
+              "ForeColor": "#A52A2A",
+              "Tags": [
+                "b83f0d87-bd26-b062-4fc7-5db46a5657f5"
+              ]
+            }
+          ]
+        },
+        "nwb": {
+          "Spans": [
+            {
+              "Text": "bypass",
+              "Ws": "xrg",
               "Bold": "Invert",
-              "FontSize": -1004963283,
-              "ForeColor": "#FF0000",
+              "FontSize": 1093989297,
+              "ForeColor": "#A52A2A",
               "Tags": [
-                "ec50e564-5dc9-f177-1623-83b18fd90584"
+                "92e9f42b-0cc4-c446-16be-d2b12ac1078f"
               ]
             },
             {
-              "Text": "open-source",
-              "Ws": "ktv",
+              "Text": "Drives",
+              "Ws": "nwb",
               "Tags": [
-                "7e564d3e-a8e3-43a5-bf6c-ce76e8cad5c6"
+                "4058ed5e-157d-4e30-9ce5-7fca3e31fab8"
+              ]
+            },
+            {
+              "Text": "International",
+              "Ws": "paq",
+              "Bold": "On",
+              "FontSize": -925444329,
+              "ForeColor": "#ADFF2F",
+              "Tags": [
+                "894b4406-4233-2279-6589-5ecb4d0498cc"
+              ]
+            },
+            {
+              "Text": "Bahamas",
+              "Ws": "seh",
+              "Bold": "Off",
+              "FontSize": 1646245584,
+              "ForeColor": "#00FFFF",
+              "Tags": [
+                "df98ae32-d6fa-53bd-19fd-36055bcb8c40"
               ]
             }
           ]
         }
       },
-      "MorphType": "SuffixingInterfix",
-      "HomographNumber": 1302711810,
+      "MorphType": "Stem",
+      "HomographNumber": -1001019893,
       "Senses": [],
       "Note": {
-        "ki": {
+        "xwd": {
           "Spans": [
             {
-              "Text": "Executive",
-              "Ws": "hir",
-              "Bold": "Invert",
-              "FontSize": -1179071134,
-              "ForeColor": "#00000000",
+              "Text": "Rustic Rubber Ball",
+              "Ws": "xwd",
               "Tags": [
-                "04264354-75db-d573-be06-c907876de3fd"
+                "8a07e568-c466-4aa0-bd49-8dee42c869f2"
+              ]
+            },
+            {
+              "Text": "Accountability",
+              "Ws": "xwd",
+              "Tags": [
+                "c9f8f2c9-9e9f-4b96-9a57-339b6079c54b"
+              ]
+            },
+            {
+              "Text": "District",
+              "Ws": "fan",
+              "Bold": "Invert",
+              "FontSize": 2065562634,
+              "ForeColor": "#A52A2A",
+              "Tags": [
+                "89ea6b78-8f71-928d-9afb-c04e0e3e7e8b"
+              ]
+            },
+            {
+              "Text": "IB",
+              "Ws": "kbe",
+              "Bold": "Invert",
+              "FontSize": 778803259,
+              "ForeColor": "#ADFF2F",
+              "Tags": [
+                "19f710e6-abe9-620b-0232-f80217d06aa5"
               ]
             }
           ]
         },
-        "tii": {
+        "slw": {
           "Spans": [
             {
-              "Text": "UIC-Franc",
-              "Ws": "mxy",
-              "Bold": "On",
-              "FontSize": 2097622693,
-              "ForeColor": "#ADFF2F",
+              "Text": "Functionality",
+              "Ws": "slw",
               "Tags": [
-                "01fd56df-2a6e-bdb3-2f8a-4d531a3a2a5e"
+                "7b4c0146-ab3f-4935-bdd6-1c714e46fc26"
               ]
             },
             {
-              "Text": "24 hour",
-              "Ws": "hop",
+              "Text": "redundant",
+              "Ws": "hio",
               "Bold": "On",
-              "FontSize": 430482417,
+              "FontSize": -524510547,
+              "ForeColor": "#00FFFF",
+              "Tags": [
+                "5160fd20-7d7d-0ca5-9f29-a9aa270c3299"
+              ]
+            },
+            {
+              "Text": "blue",
+              "Ws": "kgv",
+              "Bold": "On",
+              "FontSize": 784515063,
               "ForeColor": "#A52A2A",
               "Tags": [
-                "39912d3c-6e22-f836-0cc2-9610129700ba"
+                "fbdaf9ad-12db-c01a-a2a1-3b98164667bd"
               ]
             },
             {
-              "Text": "Mauritius",
-              "Ws": "bho",
-              "Bold": "Invert",
-              "FontSize": 1951199646,
-              "ForeColor": "#00000000",
+              "Text": "hard drive",
+              "Ws": "slw",
               "Tags": [
-                "d2c5b883-e51d-2640-8188-c3dfcc37199d"
-              ]
-            },
-            {
-              "Text": "Future",
-              "Ws": "pms",
-              "Bold": "On",
-              "FontSize": -2117707819,
-              "ForeColor": "#0000FF",
-              "Tags": [
-                "5a3f8eef-8287-4023-3185-215ce1a18600"
+                "85eef86f-8cb1-4b2d-88bb-6b8b0d33c945"
               ]
             }
           ]
@@ -7879,161 +7967,75 @@
       "ComplexForms": [],
       "ComplexFormTypes": [
         {
-          "Id": "68ba6c83-76e9-0d6f-470d-5fdde97dc554",
+          "Id": "f0c4d99d-9492-db9d-ee50-140eb618d0a2",
           "Name": {
-            "lje": "Corners",
-            "enh": "Village"
+            "jiv": "Lead"
           },
           "DeletedAt": null
         }
       ],
       "VariantOf": [
         {
-          "Id": "22ac3a7a-c7fd-aaa3-2c18-c424b98a4d20",
-          "MaybeId": "22ac3a7a-c7fd-aaa3-2c18-c424b98a4d20",
+          "Id": "33d5a7e6-9e97-fa7f-9c5a-f27b0a04305e",
+          "MaybeId": "33d5a7e6-9e97-fa7f-9c5a-f27b0a04305e",
           "DeletedAt": null,
-          "VariantEntryId": "7d6d272f-0434-cbcb-fc58-956a16a18b1e",
-          "VariantHeadword": "Associate",
-          "MainSenseId": "c78bb818-dc36-0bea-63e1-6a070de3b50c",
-          "LinkedEntryId": null,
-          "MainHeadword": "invoice",
+          "VariantEntryId": "ef6bf65f-1e9a-c69a-a713-856c68b3e797",
+          "VariantHeadword": "Managed",
+          "MainEntryId": "c0562b80-e573-f781-a432-7693cd764f93",
+          "MainSenseId": "157158a2-bc36-805f-bfda-1702a2dd4fd0",
+          "MainHeadword": "Jewelery \u0026 Computers",
           "Types": [
             {
-              "Id": "4121cabf-4623-890e-6c43-f417f3c78a6b"
+              "Id": "61c59d69-c024-9ede-3060-38c375616982"
             }
           ],
-          "HideMinorEntry": false,
+          "HideMinorEntry": true,
           "Comment": {
-            "sni": {
+            "tsw": {
               "Spans": [
                 {
-                  "Text": "Gorgeous",
-                  "Ws": "yij",
-                  "Bold": "Off",
-                  "FontSize": 534108101,
-                  "ForeColor": "#A52A2A",
+                  "Text": "override",
+                  "Ws": "tsw",
                   "Tags": [
-                    "fcb6af3f-636e-479b-96a2-2ec05271a035"
-                  ]
-                },
-                {
-                  "Text": "Points",
-                  "Ws": "sni",
-                  "Tags": [
-                    "8514e88e-18dd-4a81-87b1-66b5aa2403ed"
-                  ]
-                },
-                {
-                  "Text": "Plastic",
-                  "Ws": "lu",
-                  "Bold": "Off",
-                  "FontSize": -1063583620,
-                  "ForeColor": "#FF0000",
-                  "Tags": [
-                    "5e3c8bde-ad21-48b1-d380-69c40c51705d"
+                    "fff108d5-bb34-490c-bf2b-d514fa693b7d"
                   ]
                 }
               ]
             },
-            "mdf": {
+            "ykn": {
               "Spans": [
                 {
-                  "Text": "Rustic Fresh Tuna",
-                  "Ws": "mdf",
+                  "Text": "District",
+                  "Ws": "ykn",
                   "Tags": [
-                    "9df1d296-5d58-4239-8f4b-a1b3d505fe04"
+                    "52e42a3f-1fed-4548-b8b3-13148a4f0d57"
                   ]
                 },
                 {
                   "Text": "azure",
-                  "Ws": "mdf",
-                  "Tags": [
-                    "16ba43bd-6800-41ea-b38e-880d81b1e757"
-                  ]
-                },
-                {
-                  "Text": "front-end",
-                  "Ws": "rbk",
+                  "Ws": "xpr",
                   "Bold": "Invert",
-                  "FontSize": 459635281,
-                  "ForeColor": "#FF0000",
+                  "FontSize": -409581476,
+                  "ForeColor": "#00FFFF",
                   "Tags": [
-                    "20e7adfa-e6df-c4da-2723-1829d2f74722"
-                  ]
-                }
-              ]
-            },
-            "gub": {
-              "Spans": [
-                {
-                  "Text": "scale",
-                  "Ws": "tnw",
-                  "Bold": "Off",
-                  "FontSize": -1156958208,
-                  "ForeColor": "#ADFF2F",
-                  "Tags": [
-                    "573bc5d9-8970-2b60-cc52-e32f0aa64f84"
+                    "e9b5c213-a9e0-2467-f6a6-a1d936aa9b60"
                   ]
                 },
                 {
-                  "Text": "Home Loan Account",
-                  "Ws": "azg",
-                  "Bold": "Off",
-                  "FontSize": 2135123057,
-                  "ForeColor": "#FF0000",
+                  "Text": "Kentucky",
+                  "Ws": "ykn",
                   "Tags": [
-                    "0884377b-f9e6-9c7c-1c1f-55ae30c11d46"
+                    "a99282d6-86da-4c10-a449-c3d5ae413f6c"
                   ]
                 },
                 {
-                  "Text": "Oval",
-                  "Ws": "rnp",
+                  "Text": "synergistic",
+                  "Ws": "gom",
                   "Bold": "Off",
-                  "FontSize": -774474579,
-                  "ForeColor": "#0000FF",
-                  "Tags": [
-                    "eb279f6e-f853-0892-85bd-355ea64b805a"
-                  ]
-                },
-                {
-                  "Text": "overriding",
-                  "Ws": "nqo",
-                  "Bold": "On",
-                  "FontSize": 1819028165,
-                  "ForeColor": "#0000FF",
-                  "Tags": [
-                    "448f5944-0800-2ce2-afb9-50c27784c600"
-                  ]
-                }
-              ]
-            },
-            "ver": {
-              "Spans": [
-                {
-                  "Text": "Moroccan Dirham",
-                  "Ws": "duq",
-                  "Bold": "Invert",
-                  "FontSize": -1639038577,
+                  "FontSize": -436773168,
                   "ForeColor": "#A52A2A",
                   "Tags": [
-                    "7e997925-538d-0c6d-6967-eedae4005aa6"
-                  ]
-                },
-                {
-                  "Text": "users",
-                  "Ws": "pio",
-                  "Bold": "Invert",
-                  "FontSize": 1508544722,
-                  "ForeColor": "#00000000",
-                  "Tags": [
-                    "551bf431-2fd9-607c-8328-b7e684649bc5"
-                  ]
-                },
-                {
-                  "Text": "Synergistic",
-                  "Ws": "ver",
-                  "Tags": [
-                    "e11c9b6c-fa8c-436e-ab57-2556924cb828"
+                    "fd834331-bc14-5982-72b4-8d5685e1f0e4"
                   ]
                 }
               ]
@@ -8043,133 +8045,80 @@
       ],
       "Variants": [
         {
-          "Id": "2778250b-6473-63a2-dc98-6d88525b3cec",
-          "MaybeId": "2778250b-6473-63a2-dc98-6d88525b3cec",
+          "Id": "fc6091c9-75d3-395a-1dac-738fc5be3751",
+          "MaybeId": "fc6091c9-75d3-395a-1dac-738fc5be3751",
           "DeletedAt": null,
-          "VariantEntryId": "059838cb-282e-bc41-9d18-3b76ed0adb69",
-          "VariantHeadword": "Checking Account",
-          "MainSenseId": "55c61155-f65a-9436-6152-105d5cf56a1f",
-          "LinkedEntryId": null,
-          "MainHeadword": "redundant",
+          "VariantEntryId": "67681f4f-d835-e9f8-e5e4-8424bdfc26da",
+          "VariantHeadword": "Intelligent Wooden Towels",
+          "MainEntryId": "3d1aea95-7243-68b6-beaf-4c23cb308799",
+          "MainSenseId": "89887d51-2caa-7efe-453a-21d55817147f",
+          "MainHeadword": "Mountain",
           "Types": [
             {
-              "Id": "a9ff95c5-7d62-3a67-6bc8-decad81b24e2"
+              "Id": "55accce0-ced1-6691-9add-c6b7dbd5c873"
             }
           ],
           "HideMinorEntry": false,
           "Comment": {
-            "wss": {
+            "mhu": {
               "Spans": [
                 {
-                  "Text": "XML",
-                  "Ws": "mgo",
-                  "Bold": "Invert",
-                  "FontSize": 1113949205,
-                  "ForeColor": "#A52A2A",
+                  "Text": "Cambridgeshire",
+                  "Ws": "mhu",
                   "Tags": [
-                    "bcb1976e-e2d2-2353-5324-6c983f05d932"
+                    "06a0ddc4-538a-4fca-bbea-9b84b9c019a9"
                   ]
-                },
+                }
+              ]
+            },
+            "mko": {
+              "Spans": [
                 {
-                  "Text": "programming",
-                  "Ws": "bed",
+                  "Text": "innovate",
+                  "Ws": "gqn",
                   "Bold": "On",
-                  "FontSize": 310546445,
-                  "ForeColor": "#FF0000",
-                  "Tags": [
-                    "8d57bd12-ca4d-f50e-a709-7d3a94715d60"
-                  ]
-                },
-                {
-                  "Text": "Licensed",
-                  "Ws": "bo",
-                  "Bold": "Off",
-                  "FontSize": -2089000940,
-                  "ForeColor": "#00FFFF",
-                  "Tags": [
-                    "e8069cc5-b875-33c6-42db-095c970fcf13"
-                  ]
-                }
-              ]
-            },
-            "wir": {
-              "Spans": [
-                {
-                  "Text": "empower",
-                  "Ws": "nkx",
-                  "Bold": "Off",
-                  "FontSize": -606527390,
-                  "ForeColor": "#0000FF",
-                  "Tags": [
-                    "9e4e6d89-0055-83bc-d9c6-7987e6559938"
-                  ]
-                },
-                {
-                  "Text": "end-to-end",
-                  "Ws": "mby",
-                  "Bold": "Invert",
-                  "FontSize": -1558475168,
-                  "ForeColor": "#FF0000",
-                  "Tags": [
-                    "f7fe9ae0-602f-666b-d820-02d1bcccb99d"
-                  ]
-                },
-                {
-                  "Text": "visionary",
-                  "Ws": "wir",
-                  "Tags": [
-                    "ae516a6e-43f4-4108-ab54-9e2eb80430bc"
-                  ]
-                },
-                {
-                  "Text": "workforce",
-                  "Ws": "hea",
-                  "Bold": "Off",
-                  "FontSize": 614756021,
+                  "FontSize": 384915888,
                   "ForeColor": "#A52A2A",
                   "Tags": [
-                    "19976a6d-17eb-37fe-b9df-a52d471aee1c"
+                    "e89b1597-0eaa-a22f-a7c0-804300222021"
                   ]
-                }
-              ]
-            },
-            "yka": {
-              "Spans": [
+                },
                 {
-                  "Text": "web-readiness",
-                  "Ws": "apg",
+                  "Text": "Unbranded Plastic Pants",
+                  "Ws": "kam",
                   "Bold": "Invert",
-                  "FontSize": -519302348,
-                  "ForeColor": "#FF0000",
+                  "FontSize": 314228253,
+                  "ForeColor": "#A52A2A",
                   "Tags": [
-                    "2e8a1f46-1788-a593-44ab-db5dccd76f35"
+                    "971b82f5-ff3e-6544-777c-129653171d6e"
                   ]
                 },
                 {
-                  "Text": "navigate",
-                  "Ws": "leo",
-                  "Bold": "Off",
-                  "FontSize": 1454358066,
-                  "ForeColor": "#0000FF",
-                  "Tags": [
-                    "ac7addc8-9e91-6ba1-d131-c51306c61024"
-                  ]
-                },
-                {
-                  "Text": "regional",
-                  "Ws": "shu",
-                  "Bold": "Off",
-                  "FontSize": 1417385966,
+                  "Text": "revolutionary",
+                  "Ws": "cli",
+                  "Bold": "On",
+                  "FontSize": -1286484533,
                   "ForeColor": "#00000000",
                   "Tags": [
-                    "7aa78b6f-7682-d25e-b909-2a6f5430d417"
+                    "644ec560-9b66-1700-b2af-10d259840367"
                   ]
                 },
                 {
-                  "Text": "haptic",
-                  "Ws": "yka",
+                  "Text": "Branding",
+                  "Ws": "mko",
                   "Tags": [
-                    "1b425003-0122-4a13-89fd-d6699d2bc760"
+                    "f60375fe-d7c6-42eb-b10c-55ee49463dc3"
+                  ]
+                }
+              ]
+            },
+            "scu": {
+              "Spans": [
+                {
+                  "Text": "clicks-and-mortar",
+                  "Ws": "scu",
+                  "Tags": [
+                    "82fd1548-3049-4ba9-8759-ab661863444b"
                   ]
                 }
               ]
@@ -8179,12 +8128,14 @@
       ],
       "PublishIn": [
         {
-          "Id": "41fb3ab6-9018-16e1-1746-4b58382bf3fe",
+          "Id": "689f7483-d2f8-edb9-be4d-7da627706b49",
           "DeletedAt": null,
           "IsMain": false,
           "Name": {
-            "xgg": "Plaza",
-            "vmy": "optical"
+            "cth": "visualize",
+            "tfn": "Tokelau",
+            "kwa": "Unbranded Steel Sausages",
+            "xud": "Minnesota"
           }
         }
       ]
@@ -8194,11 +8145,11 @@
     "$type": "MiniLcmCrdtAdapter",
     "Obj": {
       "$type": "VariantType",
-      "Id": "40f850e9-a86d-defc-c78a-c32681117d26",
+      "Id": "4d1bb001-6178-d431-76e0-b6119a2e982f",
       "Name": {
-        "deq": "Future",
-        "mld": "Jewelery \u0026 Outdoors",
-        "jiy": "Plaza"
+        "puu": "Islands",
+        "gmh": "connect",
+        "asw": "Sleek"
       },
       "DeletedAt": null
     }
@@ -8207,63 +8158,83 @@
     "$type": "MiniLcmCrdtAdapter",
     "Obj": {
       "$type": "Variant",
-      "Id": "f56ad48f-e75b-3c4b-93e0-9263ca20e826",
-      "MaybeId": "f56ad48f-e75b-3c4b-93e0-9263ca20e826",
+      "Id": "496df6ff-0d57-bd35-3f8f-36c2b2ba4f50",
+      "MaybeId": "496df6ff-0d57-bd35-3f8f-36c2b2ba4f50",
       "DeletedAt": null,
-      "VariantEntryId": "7049b288-25d5-a292-b6c0-d5250e232378",
-      "VariantHeadword": "deposit",
-      "MainSenseId": "981af4ee-e9cf-dace-b1b1-dc857cd2a6af",
-      "LinkedEntryId": null,
-      "MainHeadword": "Fresh",
+      "VariantEntryId": "581546fc-a200-e1a2-d5d4-a62ca224d7e9",
+      "VariantHeadword": "Unbranded",
+      "MainEntryId": "91d7d82c-8fa6-bf02-a2d1-74abbcaefd98",
+      "MainSenseId": "eb63f8a8-5d0f-e49e-d371-05f2a514a553",
+      "MainHeadword": "payment",
       "Types": [
         {
-          "Id": "447df38e-0356-b0b5-6cee-5b9d2860f4b9"
+          "Id": "82d9eed6-43e0-4b28-a873-9ae4f80a291e"
         }
       ],
       "HideMinorEntry": true,
       "Comment": {
-        "ywl": {
+        "oon": {
           "Spans": [
             {
-              "Text": "National",
-              "Ws": "ywl",
-              "Tags": [
-                "7a46b5d3-3e70-4cb7-bbf6-6daedbbbd826"
-              ]
-            }
-          ]
-        },
-        "hrt": {
-          "Spans": [
-            {
-              "Text": "RSS",
-              "Ws": "hrt",
-              "Tags": [
-                "b9b16fd9-2998-49c7-9ba5-826cb68dad01"
-              ]
-            }
-          ]
-        },
-        "yly": {
-          "Spans": [
-            {
-              "Text": "Home, Tools \u0026 Baby",
-              "Ws": "bum",
+              "Text": "compressing",
+              "Ws": "tuz",
               "Bold": "Off",
-              "FontSize": -389007765,
-              "ForeColor": "#00000000",
+              "FontSize": -1051887914,
+              "ForeColor": "#A52A2A",
               "Tags": [
-                "fe3b4467-5f20-f564-8da2-3176cdeab47e"
+                "17acc643-0753-7e1a-c80f-acc978a49a72"
               ]
             },
             {
-              "Text": "transmitting",
-              "Ws": "tez",
-              "Bold": "Off",
-              "FontSize": -227694204,
-              "ForeColor": "#00FFFF",
+              "Text": "Generic Wooden Tuna",
+              "Ws": "oon",
               "Tags": [
-                "71b57f81-27ed-cc26-566c-feb3a538c787"
+                "ef215555-e08c-49c9-ad17-e53b4b0b2c58"
+              ]
+            },
+            {
+              "Text": "West Virginia",
+              "Ws": "oon",
+              "Tags": [
+                "759ecac5-a1e0-4084-9319-8cce94ad0d1f"
+              ]
+            }
+          ]
+        },
+        "kmz": {
+          "Spans": [
+            {
+              "Text": "Generic Frozen Table",
+              "Ws": "kmz",
+              "Tags": [
+                "b6043b86-abe2-4aba-9829-7d7c54f81903"
+              ]
+            },
+            {
+              "Text": "Manager",
+              "Ws": "bo",
+              "Bold": "On",
+              "FontSize": -1782633915,
+              "ForeColor": "#FF0000",
+              "Tags": [
+                "5162a626-38bb-78a4-603c-071a9a11286e"
+              ]
+            },
+            {
+              "Text": "Product",
+              "Ws": "bsi",
+              "Bold": "Off",
+              "FontSize": -1920460221,
+              "ForeColor": "#A52A2A",
+              "Tags": [
+                "998586f4-3067-9f50-be01-bab5a867ab8c"
+              ]
+            },
+            {
+              "Text": "Junctions",
+              "Ws": "kmz",
+              "Tags": [
+                "ba839483-131c-4b4e-81e3-5ce49ae76e25"
               ]
             }
           ]

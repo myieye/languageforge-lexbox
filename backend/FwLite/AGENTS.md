@@ -243,6 +243,9 @@ This orchestrates the bidirectional sync:
    - `fwdataApi.Save()` must be called after changes
    - Missing this = data loss
 
+5. **Never merge an incomplete CRDT model**
+   - A change that this version can't read or apply is skipped, and looks undone. `ServerNeedsUpdateException.ThrowIfNeeded` stops the merge, before it starts and again before `Save()`
+
 ### FLEx reparents objects, guid-intact
 
 Assume any object owned by an entry or sense can show up under a different parent with the same id. Sync must apply that as a move, never a delete plus create. FLEx features that do it:
@@ -292,6 +295,10 @@ To debug a sync bug: reproduce it in `FwLiteProjectSync.Tests/`, then run a dry-
 
 3. Add test in `LcmCrdt.Tests/Changes/UseChangesTests.cs`
 
+4. If it stores anything another entity owns, read "Data copied from another entity" below
+
+**A new value in a fixed list** (an enum that a change can hold), or any other content that released apps can't read, also needs a new model version. It must list every change type that can hold the value, patches included: without the version, older apps stop syncing. `FixedListsInChangesTests` fails when an enum changes. FwHeadless doesn't merge a project that has a change it can't read (new types included), because the merge would undo it in FieldWorks. So deploy it before the apps, and never remove a change type or give out a build with one that may not be released: a project that has such a change stays blocked, and nobody can unblock it.
+
 ### ⚠️ JSON Serialization Rules
 
 Constructor parameter names **must match** property names (camelCase → PascalCase):
@@ -312,6 +319,18 @@ Changes may reference deleted objects (due to sync timing). Always check:
 if (entity?.DeletedAt is not null) return;
 ```
 
+### ⚠️ Data copied from another entity needs a dynamic change
+
+If an entity stores data that another entity owns, a copy of its fields (a semantic domain on a sense, a complex form type on an entry) or a value derived from it (a component's headword, the entry of a component's sense), the copy has to stay in sync through replay. Every client replays history, so updating it in API or sync code isn't enough.
+
+1. **Copy from current state.** A change that copies reads the source from the context when it applies (`context.GetLiveCopy<T>(id)`, or `GetLiveReference` for a semantic domain, whose description stays off senses), never from its payload, which is the author's possibly stale view.
+2. **React when the source changes.** `LcmCrdt/Changes/Dynamic/CopiedDataReactions.cs` registers a reaction per source type: it finds the holders (`GetObjectsReferencing`) whose copy differs and emits a change that refreshes it. A new kind of copy gets a reaction there. Edit the holder in place: replacing it with a new entity brings it back after someone deletes it, and fails syncs when a late commit stops the creation.
+3. **Refresh on restore.** Nothing refreshes the copies of a deleted holder. Entries and senses do it themselves in the reaction to their restore, so a restore only has to clear `DeletedAt`; a new kind of holder needs the same. Links have no such reaction: restore one by adding a new link.
+4. **Reference what you copy.** The holder's `GetReferences` lists the source, so a delete removes the copy and the reaction can find the holder. A link to a sense always names the entry the sense is in: never write a change to move a link, and find a link by its sense, because FwData or a project snapshot can still have it under the old entry.
+5. **Emit from `ApplyChange` only to translate a retired change type** onto the entity that now owns its data, like the legacy `*SensePictureChange` types. A new change that wants to emit usually means the model stores something twice: fix the model instead.
+
+A reaction, or a change to one, changes how history replays: add a major model version in `LcmCrdtKernel.ConfigureCrdt` and update `DataModelSnapshotTests.VerifyReactions`. Dynamic change types live in `LcmCrdt.Changes.Dynamic` and aren't listed in a model version, because they're never stored. Test the way it fails: change the source after the copy exists, assert the copy, and check that `RegenerateSnapshots()` arrives at the same state (`LcmCrdt.Tests/Changes/CopiedDataTests.cs`). A read that joins the source live doesn't make a stale copy harmless: snapshots, history and FwData sync read the stored copy.
+
 ---
 
 ## 🚨 linq2db and timestamps
@@ -325,7 +344,7 @@ linq2db wraps every SQLite timestamp comparison in `strftime('...%f', ...)` — 
 - ❌ **Do NOT** add `DeletedAt is null` filters when querying these DbSets — soft-deleted rows are never present. The `DeletedAt` column exists on the entity types (it's used inside Change classes during change application — see above), but the projection drops deleted rows entirely, so filtering on it is dead code that misleads readers.
 - ✅ If you need deleted history, query the change/commit tables directly (see `HistoryService.cs`, `SnapshotAtCommitService.cs`).
 
-⚠️ A variant link to a sense stores only the sense. `Variant.MainEntryId` is filled in by linq2db (`MiniLcmRepository.Variants`), and is **empty without an error** when a variant is read through EF Core, from a snapshot or inside a change. Look the entry up from the sense there.
+⚠️ A link to a sense (`ComplexFormComponent`, `Variant`) always names the entry the sense is in: `CopiedDataReactions` moves it when the sense moves, on every device. Never write a change to move a link, and find a link by its sense, because FwData or a project snapshot can still have it under the old entry.
 
 ---
 

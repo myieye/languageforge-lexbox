@@ -124,7 +124,9 @@
         "PublishIn": []
       }
     },
-    "References": [],
+    "References": [
+      "Guid_7"
+    ],
     "EntityId": "Guid_4",
     "EntityIsDeleted": false,
     "CommitId": "Guid_12",

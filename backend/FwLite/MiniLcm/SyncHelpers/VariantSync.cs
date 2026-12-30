@@ -19,13 +19,19 @@ public static class VariantSync
 
     /// <summary>
     /// Stands in for the last synced link when that isn't known. As the before of a sync from <paramref name="source"/>,
-    /// it takes nothing off <paramref name="target"/> that only the target has.
+    /// it takes nothing off <paramref name="target"/> that only the target has, except "unspecified" beside a real type.
     /// </summary>
-    public static Variant WithOnlyWhatBothHave(Variant target, Variant source) => target with
+    public static Variant WithOnlyWhatBothHave(Variant target, Variant source)
     {
-        Types = [.. target.Types.Where(t => source.Types.Any(s => s.Id == t.Id))],
-        Comment = new(target.Comment.Where(c => source.Comment.ContainsKey(c.Key)).ToDictionary()),
-    };
+        var joined = VariantTypeRef.Join(target.Types, source.Types).Select(t => t.Id).ToHashSet();
+        return target with
+        {
+            Types = [.. target.Types.UnionBy(source.Types, t => t.Id).Where(t => !joined.Contains(t.Id) || (IsIn(target, t) && IsIn(source, t)))],
+            Comment = new(target.Comment.Where(c => source.Comment.ContainsKey(c.Key)).ToDictionary()),
+        };
+
+        static bool IsIn(Variant variant, VariantTypeRef type) => variant.Types.Any(t => t.Id == type.Id);
+    }
 
     public static UpdateObjectInput<Variant>? VariantDiffToUpdate(Variant before, Variant after)
     {

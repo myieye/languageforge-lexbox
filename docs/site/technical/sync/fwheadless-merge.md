@@ -82,7 +82,7 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
-are two-phase for the same reason: links between entries come last, and removed links go before new ones. Before the diff, component links whose sense was moved on another device are put on the sense's current entry, so that deleting the old entry doesn't take them along. A variant link to a sense stores only the sense, so it needs no such step. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
+are two-phase for the same reason: links between entries come last, and removed links go before new ones. A link to a sense follows the sense to another entry by itself, in FieldWorks and in FieldWorks Lite, so a moved sense needs no change to its links. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
 ### Variants
@@ -100,7 +100,8 @@ choice and comment. So:
 - When a type is deleted in FieldWorks Lite, its sub-types stay. A type FieldWorks protects comes back with the next merge.
 
 FieldWorks Lite doesn't read the glosses, features and slots of irregularly inflected forms, how types are nested,
-references without a main entry, a variant of one of its own senses, loops of entries, or the order of references. The merge leaves them as they are.
+references without a main entry, a variant or component link from an entry to one of its own senses, loops of entries, or the
+order of references. The merge leaves them as they are.
 
 ## Failure modes
 
@@ -113,6 +114,12 @@ waiting on a job can also time out while the job keeps running.
 immediately, before *and* after the merge. A blocked project is refused at the trigger endpoint (HTTP 423) and
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no
 button for it.
+
+**Changes from a newer app.** FwHeadless keeps a change that it can't read, like an app does, but doesn't merge the
+project until it is updated: what the change did looks undone in its copy, so the merge would undo it in FieldWorks. The job
+ends with `UnableToSync` and says that Lexbox needs an update. FieldWorks' side isn't written, and the first sync after the
+update brings everything over. Only an update that knows the change ends this; an admin can't unblock it. FwHeadless's log
+names the change, its commit and its model version.
 
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data.

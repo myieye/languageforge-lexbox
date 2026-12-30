@@ -78,7 +78,8 @@ public class MiniLcmRepository(
 
 
     public IQueryable<Entry> Entries => dbContext.Entries.ToLinqToDB();
-    public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents;
+    /// <summary>Without links to a sense of the complex form itself, which appear when the sense moves there: FieldWorks shows none either</summary>
+    public IQueryable<ComplexFormComponent> ComplexFormComponents => dbContext.ComplexFormComponents.Where(c => c.ComponentEntryId != c.ComplexFormEntryId);
     public IQueryable<ComplexFormType> ComplexFormTypes => dbContext.ComplexFormTypes;
     /// <summary>Without links to a sense of the variant itself, which appear when the sense moves there: FieldWorks shows none either</summary>
     public IQueryable<Variant> Variants => dbContext.Variants.Where(v => v.MainEntryId != v.VariantEntryId);
@@ -136,11 +137,12 @@ public class MiniLcmRepository(
 
     public async Task<ComplexFormComponent?> FindComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        return await AsyncExtensions.SingleOrDefaultAsync(ComplexFormComponents,
-            c =>
-            c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId
-            && c.ComponentEntryId == complexFormComponent.ComponentEntryId
-            && c.ComponentSenseId == complexFormComponent.ComponentSenseId);
+        // Also a hidden one, or the sync can't delete it
+        var components = dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId);
+        // A sense is enough to find the link: the caller can still have it under the entry the sense was in before
+        return complexFormComponent.ComponentSenseId is { } senseId
+            ? await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == senseId)
+            : await AsyncExtensions.SingleOrDefaultAsync(components, c => c.ComponentSenseId == null && c.ComponentEntryId == complexFormComponent.ComponentEntryId);
     }
 
     public async Task<ComplexFormComponent> FindComplexFormComponent(Guid objectId)
@@ -151,9 +153,11 @@ public class MiniLcmRepository(
 
     public async Task<Variant?> FindVariant(Variant variant)
     {
-        // A sense is enough to find the link: it may have moved to another entry since
-        return await AsyncExtensions.SingleOrDefaultAsync(Variants, v => v.VariantEntryId == variant.VariantEntryId
-            && v.LinkedEntryId == variant.LinkedEntryId && v.MainSenseId == variant.MainSenseId);
+        // Also a hidden one, or the sync can't delete it
+        var variants = dbContext.Variants.Where(v => v.VariantEntryId == variant.VariantEntryId);
+        return variant.MainSenseId is { } senseId
+            ? await AsyncExtensions.SingleOrDefaultAsync(variants, v => v.MainSenseId == senseId)
+            : await AsyncExtensions.SingleOrDefaultAsync(variants, v => v.MainSenseId == null && v.MainEntryId == variant.MainEntryId);
     }
 
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
@@ -328,16 +332,14 @@ public class MiniLcmRepository(
             .LoadWith(s => s.ExampleSentences)
             .LoadWith(s => s.PartOfSpeech)
             .Where(s => ids.Contains(s.EntryId)))).ToLookup(s => s.EntryId);
-        var components = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
+        var components = (await AsyncExtensions.ToListAsync(ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComplexFormEntryId)))).ToLookup(c => c.ComplexFormEntryId);
-        var complexForms = (await AsyncExtensions.ToListAsync(dbContext.ComplexFormComponents.ToLinqToDB()
+        var complexForms = (await AsyncExtensions.ToListAsync(ComplexFormComponents.ToLinqToDB()
             .Where(c => ids.Contains(c.ComponentEntryId)))).ToLookup(c => c.ComponentEntryId);
-        var variantOf = (await AsyncExtensions.ToListAsync(Variants
+        var variantOf = (await AsyncExtensions.ToListAsync(Variants.ToLinqToDB()
             .Where(v => ids.Contains(v.VariantEntryId)))).ToLookup(v => v.VariantEntryId);
-        //two queries, so each uses an index
-        var variants = (await AsyncExtensions.ToListAsync(Variants.Where(v => ids.Contains(v.LinkedEntryId!.Value))))
-            .Concat(await AsyncExtensions.ToListAsync(Variants.Where(v => ids.Contains(EntryQueryHelpers.QueryMainSense(v)!.EntryId))))
-            .ToLookup(v => v.MainEntryId);
+        var variants = (await AsyncExtensions.ToListAsync(Variants.ToLinqToDB()
+            .Where(v => ids.Contains(v.MainEntryId)))).ToLookup(v => v.MainEntryId);
         foreach (var entry in entries)
         {
             entry.Senses = [..senses[entry.Id]];

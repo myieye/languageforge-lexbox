@@ -466,13 +466,20 @@ public class FwDataMiniLcmApi(
 
     internal SemanticDomain FromLcmSemanticDomain(ICmSemanticDomain semanticDomain)
     {
+        var result = SemanticDomainReference(semanticDomain);
+        result.Description = FromLcmMultiString(semanticDomain.Description);
+        return result;
+    }
+
+    /// <summary>What a sense holds, see <see cref="SemanticDomain.ToReference"/></summary>
+    private SemanticDomain SemanticDomainReference(ICmSemanticDomain semanticDomain)
+    {
         return new SemanticDomain
         {
             Id = semanticDomain.Guid,
             Name = FromLcmMultiString(semanticDomain.Name),
             Abbreviation = FromLcmMultiString(semanticDomain.Abbreviation),
             Code = LcmHelpers.GetSemanticDomainCode(semanticDomain),
-            Description = FromLcmMultiString(semanticDomain.Description),
             OcmCodes = semanticDomain.OcmCodes,
             LouwNidaCodes = semanticDomain.LouwNidaCodes,
             Predefined = CanonicalGuidsSemanticDomain.CanonicalSemDomGuids.Contains(semanticDomain.Guid),
@@ -822,7 +829,9 @@ public class FwDataMiniLcmApi(
                 Components = [.. ToComplexFormComponents(entry)],
                 ComplexForms = [
                     ..entry.ComplexFormEntries.Select(complexEntry => ToEntryReference(entry, complexEntry)),
-                    ..entry.AllSenses.SelectMany(sense => sense.ComplexFormEntries.Select(complexEntry => ToSenseReference(sense, complexEntry)))
+                    ..entry.AllSenses.SelectMany(sense => sense.ComplexFormEntries
+                        .Where(complexEntry => complexEntry != entry)
+                        .Select(complexEntry => ToSenseReference(sense, complexEntry)))
                 ],
                 VariantOf = ToVariantOf(entry),
                 Variants = ToVariants(entry),
@@ -846,10 +855,15 @@ public class FwDataMiniLcmApi(
             .DistinctBy(c => c.Id)
             .ToList();
     }
+    /// <summary>
+    /// Without components that are senses of the complex form itself, like the variants: liblcm refuses to add those, but keeps them when the
+    /// sense moves there. The CRDT refuses them too, and a sync would delete what the CRDT doesn't hold.
+    /// </summary>
     private IEnumerable<ComplexFormComponent> ToComplexFormComponents(ILexEntry entry)
     {
-        return entry.ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS,
-            (_, o) => o switch
+        return entry.ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS)
+            .Where(o => (o as ILexSense)?.Entry != entry)
+            .Select(o => o switch
             {
                 ILexEntry component => ToEntryReference(component, entry),
                 ILexSense s => ToSenseReference(s, entry),
@@ -990,7 +1004,7 @@ public class FwDataMiniLcmApi(
             PartOfSpeech = pos is null ? null : FromLcmPartOfSpeech(pos),
             PartOfSpeechId = pos?.Guid,
             Pictures = [.. sense.PicturesOS.Select(picture => FromLcmPicture(sense.Guid, picture))],
-            SemanticDomains = [.. sense.SemanticDomainsRC.Select(FromLcmSemanticDomain)],
+            SemanticDomains = [.. sense.SemanticDomainsRC.Select(SemanticDomainReference)],
             ExampleSentences = [.. sense.ExamplesOS.Select(sentence => FromLexExampleSentence(sense.Guid, sentence))]
         };
         return s;

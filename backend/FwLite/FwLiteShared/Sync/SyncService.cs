@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using SIL.Harmony;
+using SIL.Harmony.Changes;
 
 namespace FwLiteShared.Sync;
 
@@ -115,6 +116,12 @@ public class SyncService(
             //need to await this, otherwise the database connection will be closed before the notifications are sent
             if (!skipNotifications) await syncResultsProcessor.SendNotifications(syncResults);
             return syncResults;
+        }
+        // damaged, or written by an app that should have had a newer model version
+        catch (UnreadableChangeException e)
+        {
+            throw new CrdtSyncException("FieldWorks Lite is likely out of date. It can't read a change in this project.",
+                CrdtSyncException.CrdtSyncStep.Download, e);
         }
         // Connectivity dropped mid-sync, or the device reports online but the server is unreachable (captive
         // portal, or a stale-healthy server-health cache). HttpClient signals a connection failure as

@@ -248,6 +248,46 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         (await fwdataApi.GetSense(targetEntry.Id, sourceSense.Id))!.ExampleSentences.Should().BeEmpty();
     }
 
+    /// <summary>a complex form links to a sense, then the sense moves to another entry, with or without the link being removed as well</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [Trait("Category", "Integration")]
+    public async Task MovingASenseTakesItsComplexFormLinkAlongAndARemovedLinkStaysRemoved(bool inFieldWorks, bool removeLink)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var targetEntry = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } } });
+        var otherComponent = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Tree" } } });
+        var complexForm = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Fruit tree" } } });
+        var sense = _testEntry.Senses[0];
+        await fwdataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _testEntry, sense.Id));
+        await fwdataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, otherComponent));
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        IMiniLcmApi api = inFieldWorks ? fwdataApi : crdtApi;
+        await api.MoveSense(targetEntry.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        if (removeLink)
+        {
+            var link = (await api.GetEntry(complexForm.Id))!.Components.Single(c => c.ComponentSenseId == sense.Id);
+            await api.DeleteComplexFormComponent(link);
+        }
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        foreach (var synced in new IMiniLcmApi[] { crdtApi, fwdataApi })
+        {
+            (await synced.GetEntry(complexForm.Id))!.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Should()
+                .Equal(removeLink ? [(otherComponent.Id, null)] : [(targetEntry.Id, sense.Id), (otherComponent.Id, null)]);
+        }
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (secondSync.CrdtChanges, secondSync.FwdataChanges).Should().Be((0, 0));
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task MergingEntriesInFieldWorks_KeepsTheExampleSentencesOnAReceivingDevice()
@@ -665,6 +705,165 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
 
         AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+    }
+
+    /// <summary>
+    /// The entry a sense moves to was a complex form of the entry that links the sense. That link is removed in the
+    /// same session, so the move closes no circle, and the link to the sense has to survive on both sides.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Category", "Integration")]
+    public async Task ALinkSurvivesWhenItsSenseMovesToAnEntryWhoseReverseLinkWasRemoved(bool inFieldWorks)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var targetEntry = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } } });
+        var complexForm = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Fruit tree" } } });
+        var sense = _testEntry.Senses[0];
+        await fwdataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _testEntry, sense.Id));
+        await fwdataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(targetEntry, complexForm));
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        IMiniLcmApi api = inFieldWorks ? fwdataApi : crdtApi;
+        await api.DeleteComplexFormComponent((await api.GetEntry(targetEntry.Id))!.Components.Single());
+        await api.MoveSense(targetEntry.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        foreach (var synced in new IMiniLcmApi[] { crdtApi, fwdataApi })
+        {
+            (await synced.GetEntry(complexForm.Id))!.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Should()
+                .Equal([(targetEntry.Id, sense.Id)]);
+            (await synced.GetEntry(targetEntry.Id))!.Components.Should().BeEmpty();
+        }
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (secondSync.CrdtChanges, secondSync.FwdataChanges).Should().Be((0, 0));
+    }
+
+    /// <summary>one side moves the sense, the other removes the link to it, before or after the move is synced</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [Trait("Category", "Integration")]
+    public async Task ALinkRemovedOnTheSideThatDidNotMoveItsSenseStaysRemoved(bool moveInFieldWorks, bool syncTheMoveFirst)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var targetEntry = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } } });
+        var otherComponent = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Tree" } } });
+        var complexForm = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Fruit tree" } } });
+        var sense = _testEntry.Senses[0];
+        await fwdataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _testEntry, sense.Id));
+        await fwdataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, otherComponent));
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        IMiniLcmApi mover = moveInFieldWorks ? fwdataApi : crdtApi;
+        IMiniLcmApi remover = moveInFieldWorks ? crdtApi : fwdataApi;
+        await mover.MoveSense(targetEntry.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        if (syncTheMoveFirst)
+        {
+            await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+            projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        }
+
+        var link = (await remover.GetEntry(complexForm.Id))!.Components.Single(c => c.ComponentSenseId == sense.Id);
+        await remover.DeleteComplexFormComponent(link);
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        await _fixture.Services.GetRequiredService<SIL.Harmony.DataModel>().RegenerateSnapshots();
+
+        foreach (var synced in new IMiniLcmApi[] { crdtApi, fwdataApi })
+        {
+            (await synced.GetEntry(complexForm.Id))!.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Should()
+                .Equal([(otherComponent.Id, null)]);
+            (await synced.GetEntry(targetEntry.Id))!.Senses.Should().Contain(s => s.Id == sense.Id);
+        }
+        AssertSnapshotsAreEquivalent(await fwdataApi.TakeProjectSnapshot(), await crdtApi.TakeProjectSnapshot());
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (secondSync.CrdtChanges, secondSync.FwdataChanges).Should().Be((0, 0));
+    }
+
+    /// <summary>The link only arrives after the merge has moved the sense and deleted the entry it was in</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Category", "Integration")]
+    public async Task ALinkMadeOfflineWhileFieldWorksMergesItsEntrySurvives(bool madeBeforeTheMerge)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var survivor = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Pear" } } });
+        var complexForm = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "Fruit tree" } } });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var dataModel = _fixture.Services.GetRequiredService<DataModel>();
+        await using var device = MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        await device.DataModel.SyncWith(dataModel);
+
+        var link = ComplexFormComponent.FromEntries(complexForm, _testEntry, _testEntry.Senses[0].Id);
+        if (madeBeforeTheMerge) await device.Api.CreateComplexFormComponent(link);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge", "Undo merge", fwdataApi.Cache.ActionHandlerAccessor, () =>
+            fwdataApi.EntriesRepository.GetObject(survivor.Id).MergeObject(fwdataApi.EntriesRepository.GetObject(_testEntry.Id), true));
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        if (!madeBeforeTheMerge) await device.Api.CreateComplexFormComponent(link);
+        await device.DataModel.SyncWith(dataModel);
+
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+        await device.DataModel.SyncWith(dataModel);
+
+        foreach (var synced in new IMiniLcmApi[] { crdtApi, fwdataApi, device.Api })
+        {
+            (await synced.GetEntry(_testEntry.Id)).Should().BeNull();
+            (await synced.GetEntry(complexForm.Id))!.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Should()
+                .Equal([(survivor.Id, _testEntry.Senses[0].Id)]);
+        }
+        // FieldWorks gave the new complex form a type
+        await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        var lastSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        (lastSync.CrdtChanges, lastSync.FwdataChanges).Should().Be((0, 0));
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SemanticDomainDescriptionOnOnlyOneSideOfASenseIsNoChange(bool inSnapshot)
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        var domain = await fwdataApi.CreateSemanticDomain(new SemanticDomain
+        {
+            Id = Guid.NewGuid(),
+            Name = { { "en", "Sky" } },
+            Abbreviation = { { "en", "1.1" } },
+            Description = { { "en", new RichString("Use this domain for words related to the sky.", "en") } },
+        });
+        var entry = await fwdataApi.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "cloud" } },
+            Senses = [new Sense { Gloss = { { "en", "cloud" } }, SemanticDomains = [domain] }],
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+        var snapshotDomain = projectSnapshot.Entries.Single(e => e.Id == entry.Id).Senses.Single().SemanticDomains.Single();
+        snapshotDomain.Description.Should().BeEmpty();
+        // what a sync by an older version left behind
+        if (inSnapshot) snapshotDomain.Description = domain.Description;
+
+        var result = await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        result.CrdtChanges.Should().Be(0);
+        result.FwdataChanges.Should().Be(0);
+        (await crdtApi.GetSemanticDomain(domain.Id)).Should().BeEquivalentTo(domain);
     }
 
     [Fact]

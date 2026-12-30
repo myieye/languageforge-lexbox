@@ -9,7 +9,7 @@ using SIL.Harmony.Config;
 
 namespace LcmCrdt.Tests;
 
-/// <summary>Only a stored link leaves out the main entry. The viewer and the web API add Harmony's options to their own, and need it</summary>
+/// <summary>The viewer and the web API add Harmony's options to their own</summary>
 public class VariantJsonTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFixture>
 {
     private sealed class ViewerRuntime : JSRuntime
