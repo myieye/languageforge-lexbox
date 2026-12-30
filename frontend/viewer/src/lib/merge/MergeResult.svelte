@@ -116,7 +116,7 @@
   <section aria-labelledby="merge-result">
     <h2 id="merge-result" class="mb-2 text-sm font-medium text-muted-foreground">{$t`After the merge`}</h2>
     <div class="space-y-2 rounded bg-muted/80 p-4 wrap-anywhere dark:bg-muted/50" data-testid="merge-preview">
-      <DictionaryEntry entry={plan.result} respectView={false} />
+      <DictionaryEntry entry={plan.result} respectView={false} showSemanticDomains />
       {#each otherTexts as {field, customFieldId, wsId, text} (`${field}|${customFieldId}|${wsId}`)}
         <p class="text-sm"><span class="text-muted-foreground">{labels.field({field, customFieldId})}</span> <span lang={wsId} dir="auto" data-ws={wsId}>{text}</span></p>
       {/each}
