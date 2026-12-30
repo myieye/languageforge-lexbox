@@ -86,6 +86,10 @@ msgstr "(empty)"
 msgid "(no headword)"
 msgstr "(no headword)"
 
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "(unavailable view)"
+msgstr "(unavailable view)"
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(unknown)"
 msgstr "(unknown)"
@@ -1414,6 +1418,10 @@ msgstr "Dashboard failed to load"
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Decline"
 msgstr "Decline"
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Default view"
+msgstr "Default view"
 
 #. Field label
 #. Definition for a sense/meaning (e.g., "bank" = "financial institution")
@@ -4006,6 +4014,10 @@ msgstr "Removed from {0}"
 msgid "Removed picture"
 msgstr "Removed picture"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Removed the default view"
+msgstr "Removed the default view"
+
 #. Button to reopen in FieldWorks
 #: src/lib/components/OpenInFieldWorksButton.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -4376,6 +4388,10 @@ msgstr "Set default translation"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set homograph number to"
 msgstr "Set homograph number to"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Set the default view"
+msgstr "Set the default view"
 
 #. Sidebar menu item
 #: src/project/ProjectSidebar.svelte
@@ -5409,6 +5425,7 @@ msgid "Version"
 msgstr "Version"
 
 #. Button label
+#: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
 msgstr "View"
@@ -5416,6 +5433,10 @@ msgstr "View"
 #: src/lib/entry-editor/EditEntryDialog.svelte
 msgid "View {0}"
 msgstr "View {0}"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "view assignment"
+msgstr "view assignment"
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte

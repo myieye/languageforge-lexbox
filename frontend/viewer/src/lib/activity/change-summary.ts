@@ -5,7 +5,7 @@ import type {IActivityChangeInfo} from '$lib/dotnet-types/generated-types/LcmCrd
 import type {IActivityEntryName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityEntryName';
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
 import {isObjectType, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
-import {changeKind} from './change-header';
+import {changeKind, EVERYONE_VIEW_ASSIGNMENT_ID} from './change-header';
 import type {IActivityChange} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChange';
 
 export type SummaryEntity = 'entry' | 'sense' | 'example';
@@ -52,6 +52,8 @@ export type ChangeFact =
   | {kind: 'sensePicture'; action: 'add' | 'remove' | 'update' | 'reorder'}
   // The publication marked as the project's main one. Subject is the publication.
   | {kind: 'setMainPublication'}
+  // The project's default view. Without a `viewId` it was taken away.
+  | {kind: 'setDefaultView'; viewId?: string}
   | {kind: 'createObject'; object: ObjectKind; label?: string}
   | {kind: 'editObject'; object: ObjectKind; label?: string}
   // A decoded field edit on a vocab object. `field` is humanized from the patch path (vocab objects have no field-label config).
@@ -300,6 +302,10 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateMorphTypeChange: (c) => [{kind: 'createObject', object: 'morphType', label: labelOf(prop(c, 'name'))}],
   CreateCustomViewChange: (c) => [{kind: 'createObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
   EditCustomViewChange: (c) => [{kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
+  // An assignment with another id is for somebody that only a later version knows
+  SetViewAssignmentChange: (c) => prop(c, 'entityId') === EVERYONE_VIEW_ASSIGNMENT_ID
+    ? [{kind: 'setDefaultView', viewId: (prop(c, 'viewId') as string | null) ?? undefined}]
+    : [{kind: 'editObject', object: 'viewAssignment'}],
   CreatePluginChange: (c) => [{kind: 'createObject', object: 'plugin', label: labelOf(prop(c, 'name'))}],
   EditPluginChange: (c) => [{kind: 'editObject', object: 'plugin', label: labelOf(prop(c, 'name'))}],
 };
@@ -480,6 +486,8 @@ export function factCategory(fact: ChangeFact): FactCategory {
       return fact.action === 'add' ? 'added' : fact.action === 'remove' ? 'removed' : 'changed';
     case 'comment':
       return fact.action === 'add' ? 'added' : fact.action === 'delete' ? 'removed' : 'changed';
+    case 'setDefaultView':
+      return fact.viewId ? 'changed' : 'removed';
     case 'commentThread':
       return fact.action === 'delete' ? 'removed' : 'changed';
     case 'sensePicture':

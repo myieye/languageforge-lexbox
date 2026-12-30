@@ -7,13 +7,14 @@ import type {
   IPlugin,
   IPublication,
   ISemanticDomain,
+  IViewAssignment,
   IWritingSystem,
 } from '$lib/dotnet-types';
 import type {EntityType} from '$lib/views/entity-config';
 
 // 'text' is diffed character by character; the other scalars are replaced whole.
 export type DiffRow = {label: string} & (
-  | {kind: 'text' | 'multiString' | 'richMultiString' | 'boolean' | 'wsType' | 'viewBase' | 'wsList' | 'stringList'}
+  | {kind: 'text' | 'multiString' | 'richMultiString' | 'boolean' | 'wsType' | 'viewBase' | 'view' | 'wsList' | 'stringList'}
   | {kind: 'viewFields'; entity: EntityType}
 );
 
@@ -38,6 +39,7 @@ export const objectDiffRows: {
   MorphType: DiffRows<IMorphType>;
   WritingSystem: DiffRows<IWritingSystem>;
   CustomView: DiffRows<ICustomView>;
+  ViewAssignment: DiffRows<IViewAssignment>;
   Plugin: DiffRows<IPlugin>;
 } = {
   PartOfSpeech: {name, id: null, deletedAt: null, predefined: null},
@@ -90,6 +92,7 @@ export const objectDiffRows: {
     id: null,
     deletedAt: null,
   },
+  ViewAssignment: {viewId: {label: msg`View`, kind: 'view'}, id: null, deletedAt: null},
   Plugin: {
     name: {label: msg`Name`, kind: 'text'},
     description: {label: msg`Description`, kind: 'text'},
