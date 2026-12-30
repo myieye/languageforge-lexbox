@@ -281,9 +281,11 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         return connection;
     }
 
-    /// <summary>Sleeps at the end of the build, inside its transaction</summary>
+    /// <summary>Sleeps at the end of the build, inside its transaction. Not for the indexes of later migrations</summary>
     private Task SlowDownIndexBuild(int seconds) => Execute($"""
-        CREATE FUNCTION slow_index_build() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep({seconds}); END $$;
+        CREATE FUNCTION slow_index_build() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN
+            IF EXISTS (SELECT FROM pg_event_trigger_ddl_commands() WHERE object_identity LIKE '%{SyncIndex}%') THEN PERFORM pg_sleep({seconds}); END IF;
+        END $$;
         CREATE EVENT TRIGGER slow_index_build ON ddl_command_end WHEN TAG IN ('CREATE INDEX') EXECUTE FUNCTION slow_index_build();
         """);
 
