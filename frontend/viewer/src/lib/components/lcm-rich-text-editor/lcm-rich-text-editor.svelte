@@ -177,6 +177,7 @@
     lastMouseDown = event.timeStamp;
     if (isTouch || event.button !== 0 || event.shiftKey || event.detail < 2) return false;
     if (event.detail === 2) return isSlow; // then the browser selects the word
+    if (readonly) return true; // the browser selects the text
     view.focus();
     selectAll(view);
     event.preventDefault();

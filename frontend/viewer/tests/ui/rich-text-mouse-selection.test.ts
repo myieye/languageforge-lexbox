@@ -19,7 +19,7 @@ test.describe('Selecting text in a rich-text field with the mouse', () => {
       async ({entryId, spans}) => {
         const api = window.__PLAYWRIGHT_UTILS__.demoApi;
         const before = (await api.getEntry(entryId))!;
-        await api.updateEntry(before, {...before, note: {en: {spans}} as IRichMultiString});
+        await api.updateEntry(before, {...before, note: {en: {spans}}});
       },
       {entryId, spans},
     );
@@ -54,6 +54,21 @@ test.describe('Selecting text in a rich-text field with the mouse', () => {
       await expect(note).toHaveText('new');
       await page.keyboard.press('ControlOrMeta+z');
       await expect(note).toHaveText('old text');
+    });
+  }
+
+  for (const count of [3, 4]) {
+    test(`${count} clicks select the whole text of a read-only field`, async ({page}) => {
+      await openNote(page, twoSpans);
+      await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setWrite(false));
+      const note = page.locator('[data-field-id="note"] [role="textbox"][contenteditable="false"]').first();
+      await expect(note).toHaveText('old text');
+      await clickText(page, note, 2); // replacing a selected word took more
+      await page.waitForTimeout(slow);
+      await clickText(page, note, count);
+      await page.waitForTimeout(100); // for a late change of the selection
+      // the browser adds the end of the line
+      expect(await page.evaluate(() => getSelection()!.toString())).toMatch(/^old text\n?$/);
     });
   }
 
