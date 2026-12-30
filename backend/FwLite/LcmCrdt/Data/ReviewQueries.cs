@@ -93,7 +93,7 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
             UNION ALL SELECT w.Id, m.CommitId, m."Index", 1 FROM ParentOfMoved p JOIN Word w ON w.Id = p.ParentId JOIN Moved m ON m.EntityId = p.EntityId
             UNION ALL SELECT s.EntryId, m.CommitId, m."Index", 1 FROM ParentOfMoved p JOIN SenseOf s ON s.SenseId = p.ParentId JOIN Moved m ON m.EntityId = p.EntityId
             UNION ALL SELECT w.Id, c.CommitId, c."Index", 1 FROM Word w CROSS JOIN ReviewMark r ON r.EntryId = w.Id CROSS JOIN ChangeEntities c ON c.EntityId = r.Id
-                WHERE coalesce({JsonId("Seen")}, 'taken away') = 'taken away'
+                WHERE coalesce({JsonId("Removed")}, 0)
         ),
         SeenBefore(MarkId, EntryId, CommitId) AS MATERIALIZED (
             SELECT r.Id, r.EntryId, upper(s.value) FROM Word w CROSS JOIN ReviewMark r ON r.EntryId = w.Id CROSS JOIN json_each(r.Seen) s WHERE r.Seen IS NOT NULL

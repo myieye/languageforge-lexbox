@@ -249,7 +249,9 @@ describe('describeChange', () => {
   it('describes the reviewed mark', () => {
     expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', Seen: [], EntityId: 'm'})))
       .toEqual([{kind: 'reviewMark', action: 'set'}]);
-    expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', Seen: null, EntityId: 'm'})))
+    expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', EntityId: 'm'})))
+      .toEqual([{kind: 'reviewMark', action: 'set'}]);
+    expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', Removed: true, EntityId: 'm'})))
       .toEqual([{kind: 'reviewMark', action: 'remove'}]);
   });
 

@@ -292,7 +292,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
     const closed = status === 'Closed' || status === 1;
     return [{kind: 'commentThread', action: closed ? 'close' : 'reopen'}];
   },
-  SetReviewMarkChange: (c) => [{kind: 'reviewMark', action: prop(c, 'seen') ? 'set' : 'remove'}],
+  SetReviewMarkChange: (c) => [{kind: 'reviewMark', action: prop(c, 'removed') ? 'remove' : 'set'}],
 
   CreatePartOfSpeechChange: (c) => [{kind: 'createObject', object: 'partOfSpeech', label: labelOf(prop(c, 'name'))}],
   CreateSemanticDomainChange: (c) => [{kind: 'createObject', object: 'semanticDomain', label: semanticDomainLabel(c)}],
