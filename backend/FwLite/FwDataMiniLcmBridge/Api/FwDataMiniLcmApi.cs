@@ -1553,6 +1553,10 @@ public partial class FwDataMiniLcmApi(
                 e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))));
     }
 
+    /// <summary>All senses below this one, at any depth</summary>
+    public IReadOnlySet<Guid> GetSubsenseIds(Guid senseId) =>
+        SenseRepository.TryGetObject(senseId, out var sense) ? sense.AllSenses.Where(s => s != sense).Select(s => s.Guid).ToHashSet() : new HashSet<Guid>();
+
     /// <summary>The headword form and all allomorphs of an entry</summary>
     public MultiString[] GetForms(Guid entryId)
     {
