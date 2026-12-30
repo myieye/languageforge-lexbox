@@ -212,6 +212,7 @@
                 bind:value={newThreadText}
                 placeholder={$t`Start a conversation...`}
                 rows={3}
+                dir="auto"
                 disabled={saving}
                 class="max-h-40 overflow-y-auto text-sm"
                 onkeydown={(e) => {

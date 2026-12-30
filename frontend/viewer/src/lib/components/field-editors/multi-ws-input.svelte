@@ -21,6 +21,7 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import {cn} from '$lib/utils';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);
@@ -84,6 +85,7 @@
           bind:value={value[ws.wsId]}
           id={inputId}
           lang={ws.wsId}
+          dir={directionFor(ws)}
           data-ws={ws.wsId}
           aria-labelledby="{labeledBy ?? ''} {labelId}"
           aria-describedby={note ? noteId : undefined}

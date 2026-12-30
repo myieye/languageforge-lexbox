@@ -20,6 +20,7 @@
   import {findSearchMatchRanges} from '$lib/utils/search-highlight';
   import type {TextMatchOptions} from '$lib/utils/text-match';
   import type {Attachment} from 'svelte/attachments';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;
@@ -64,11 +65,11 @@
   /** Without a gloss in the sort's language, what else tells the sense apart: a gloss in another one, or the definition. */
   const rowGloss = $derived.by(() => {
     if (!rowSense || !glossWs) return undefined;
-    if (rowSense.gloss[glossWs]) return {text: rowSense.gloss[glossWs], wsId: glossWs};
+    if (rowSense.gloss[glossWs]) return {text: rowSense.gloss[glossWs], wsId: glossWs, ws: writingSystemService.getWritingSystem(glossWs, 'analysis')};
     const other = writingSystemService.firstIn(rowSense.gloss, writingSystemService.analysisNoAudio);
-    if (other) return {text: other.value, wsId: other.ws.wsId, label: other.ws};
+    if (other) return {text: other.value, wsId: other.ws.wsId, ws: other.ws, label: other.ws};
     const definition = writingSystemService.firstIn(rowSense.definition, writingSystemService.analysisNoAudio);
-    return definition && {text: definition.value, wsId: definition.ws.wsId};
+    return definition && {text: definition.value, wsId: definition.ws.wsId, ws: definition.ws};
   });
 
   const matchFieldLabels: Record<Exclude<MatchField, 'customField'>, string> = $derived({
@@ -87,7 +88,7 @@
     if (!query) return;
     const options = {matchDiacritics: searchMatch?.matchDiacritics};
     function update() {
-      showsMatch = findSearchMatchRanges(element, query!, options).length > 0;
+      showsMatch = findSearchMatchRanges(element, query!, options).some(range => !isCutOff(range));
     }
     update();
     const observer = new MutationObserver(update);
@@ -96,6 +97,11 @@
       observer.disconnect();
       showsMatch = undefined;
     };
+  }
+  /** Below the last line that a long text shows */
+  function isCutOff(range: AbstractRange): boolean {
+    const box = range.startContainer.parentElement?.closest('[data-clamped]');
+    return !!box && range instanceof Range && range.getBoundingClientRect().top > box.getBoundingClientRect().bottom - 1;
   }
   const matchLine = $derived.by(() => {
     if (!entry || !searchMatch || showsMatch !== false) return undefined;
@@ -110,7 +116,7 @@
     });
     if (!line) return undefined;
     const ws = [...writingSystemService.vernacularNoAudio, ...writingSystemService.analysisNoAudio].find(w => w.wsId === line.wsId);
-    return {...line, label: line.field === 'customField' ? line.customFieldLabel : matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
+    return {...line, ws, label: line.field === 'customField' ? line.customFieldLabel : matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
   });
 
   // Generate random widths for skeleton UI elements
@@ -145,12 +151,12 @@
     <div class="contents" {@attach watchShownMatch}>
       {#if glossWs !== undefined}
         <h2 class="font-medium text-2xl flex min-w-0 justify-between items-center gap-2">
-          <span class="min-w-0 wrap-break-word">
+          <span class="min-w-0 line-clamp-3 wrap-break-word" data-clamped>
             {#if rowGloss?.label}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={rowGloss.label.name}>{rowGloss.label.abbreviation || rowGloss.label.wsId}</span>
             {/if}
             {#if rowGloss}
-              <bdi lang={rowGloss.wsId} data-ws={rowGloss.wsId}>{rowGloss.text}</bdi>
+              <bdi lang={rowGloss.wsId} dir={directionFor(rowGloss.ws)} data-ws={rowGloss.wsId}>{rowGloss.text}</bdi>
             {:else}
               <span class="text-muted-foreground font-normal" data-no-search-highlight>{isVariant(entry) ? $t`Variant of ${mainHeadwords(entry)}` : $t`No gloss`}</span>
             {/if}
@@ -160,7 +166,7 @@
         {@const headword = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, sortWs)}
         <div class="flex justify-between items-end gap-2">
           <div class="min-w-0 text-base wrap-break-word">
-            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
+            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></bdi>{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
           </div>
           {#if partOfSpeech}
             <Badge data-no-search-highlight>
@@ -169,7 +175,8 @@
           {/if}
         </div>
       {:else if previewDictionary}
-        <DictionaryEntry {entry}/>
+        <!-- Clamped here and below: one word with a long text would fill the whole list -->
+        <div class="line-clamp-6" data-clamped><DictionaryEntry {entry}/></div>
       {:else}
         <!-- Show the WS abbreviation if the headword we display does not match what the user is expecting -->
         {@const best = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, defaultWs)}
@@ -179,7 +186,7 @@
             {#if fallbackWs}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
             {/if}
-            {#if best?.value}<span lang={best.ws.wsId} data-ws={best.ws.wsId}>{best.value}</span><HomographNumber homographNumber={entry.homographNumber} />{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
+            {#if best?.value}<span lang={best.ws.wsId} dir="auto" data-ws={best.ws.wsId}>{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<UnwrittenWord {entry} fallback={$t`Untitled`} />{/if}
           </span>
           <span class="flex shrink-0 items-center gap-1">
             <VariantBadge {entry} />
@@ -193,7 +200,7 @@
               <!-- Usually has no meaning of its own, or an empty one, so the row would look like an empty entry -->
               <div class="min-w-0 text-sm text-muted-foreground wrap-break-word" data-no-search-highlight>{$t`Variant of ${mainHeadwords(entry)}`}</div>
             {:else}
-              <div class="text-sm text-muted-foreground" lang={sensePreview?.ws.wsId} data-ws={sensePreview?.ws.wsId}>
+              <div class="min-w-0 text-start text-sm text-muted-foreground line-clamp-3 wrap-break-word" data-clamped lang={sensePreview?.ws.wsId} dir={directionFor(sensePreview?.ws)} data-ws={sensePreview?.ws.wsId}>
                 {sensePreview?.value}
               </div>
             {/if}
@@ -211,7 +218,7 @@
       <div class="mt-1 text-sm line-clamp-2 wrap-break-word" data-testid="match-line">
         <span class="me-1 text-xs text-muted-foreground" data-no-search-highlight>{matchLine.label} · {matchLine.wsLabel}</span>
         <!-- isolated, so right-to-left text keeps its order next to the label -->
-        <bdi lang={matchLine.wsId} data-ws={matchLine.wsId}>{matchLine.text}</bdi>
+        <bdi lang={matchLine.wsId} dir={directionFor(matchLine.ws)} data-ws={matchLine.wsId}>{matchLine.text}</bdi>
       </div>
     {/if}
   {/if}

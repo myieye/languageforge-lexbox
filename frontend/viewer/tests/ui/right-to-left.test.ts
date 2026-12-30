@@ -1,0 +1,152 @@
+import {expect, test, type Locator, type Page} from '@playwright/test';
+import {DemoProjectPage} from './demo-project.page';
+
+const word = 'كتاب';
+
+/** Gives two of the demo's writing systems right-to-left codes: Arabic (vernacular) and Urdu (analysis) */
+async function openProject(page: Page): Promise<DemoProjectPage> {
+  await page.route(/demo-entry-data\.ts/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(["']?wsId["']?: )["'](ny|fr)["']/g,
+      (_match, start: string, wsId: string) => `${start}"${wsId === 'ny' ? 'ar' : 'ur'}"`,
+    );
+    await route.fulfill({response, body});
+  });
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  await projectPage.entriesList.waitForSkeletonsToResolve();
+  return projectPage;
+}
+
+async function addEntry(page: Page, texts: {form?: string; gloss?: string; definition?: string}): Promise<string> {
+  return page.evaluate(async ({form, gloss, definition}) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const [first] = await demoApi.getEntries({offset: 0, count: 1} as never);
+    const id = crypto.randomUUID();
+    await demoApi.createEntry({
+      ...first,
+      id,
+      lexemeForm: form ? {seh: form} : {},
+      citationForm: {},
+      components: [],
+      complexForms: [],
+      senses: [{
+        ...first.senses[0], id: crypto.randomUUID(), entryId: id, exampleSentences: [], semanticDomains: [], pictures: [],
+        gloss: gloss ? {ur: gloss} : {},
+        definition: definition ? {en: {spans: [{text: definition, ws: 'en'}]}} : {},
+      }],
+    }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    return id;
+  }, texts);
+}
+
+const direction = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el).direction);
+
+/** Where a character is drawn, for text in an element (not an input) */
+function charLeft(locator: Locator, char: string): Promise<number> {
+  return locator.evaluate((el, c) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const index = walker.currentNode.textContent!.indexOf(c);
+      if (index < 0) continue;
+      const range = document.createRange();
+      range.setStart(walker.currentNode, index);
+      range.setEnd(walker.currentNode, index + 1);
+      return range.getBoundingClientRect().left;
+    }
+    throw new Error(`${c} not found`);
+  }, char);
+}
+
+const box = (page: Page, field: string, wsId: string) =>
+  page.locator(`[data-field-id="${field}"]`).first().locator(`[title$="(${wsId})"]`).first().locator('input, [contenteditable]').first();
+
+test.describe('Right-to-left text', () => {
+  test('fields have the direction of their writing system, whatever the text', async ({page}) => {
+    const projectPage = await openProject(page);
+    await projectPage.entriesList.selectEntryByIndex(0);
+    await projectPage.entryView.waitForEntryLoaded();
+
+    const arabic = box(page, 'lexemeForm', 'ar');
+    for (const text of ['', `1. ${word}`, `(${word})`, `abc ${word}`]) {
+      await arabic.fill(text);
+      expect(await direction(arabic), text).toBe('rtl');
+    }
+    // Sena: Latin letters by default, but the code doesn't say so
+    const sena = box(page, 'lexemeForm', 'seh');
+    await sena.fill('nyumba.');
+    expect(await direction(sena)).toBe('ltr');
+    await sena.fill(`(${word}.`);
+    expect(await direction(sena)).toBe('rtl');
+
+    expect(await direction(box(page, 'definition', 'ur'))).toBe('rtl');
+    const english = box(page, 'definition', 'en');
+    await english.fill(`${word} is a book.`);
+    expect(await direction(english)).toBe('ltr');
+    // The app itself stays as it is
+    expect(await direction(page.locator('[data-field-id="lexemeForm"] label').first())).toBe('ltr');
+  });
+
+  test('rich text: the caret, Home and End follow the direction, and only the text is stored', async ({page}) => {
+    const projectPage = await openProject(page);
+    const id = await projectPage.api.getEntryIdAtIndex(0);
+    await projectPage.entriesList.selectEntryByIndex(0);
+    await projectPage.entryView.waitForEntryLoaded();
+
+    const urdu = box(page, 'definition', 'ur');
+    await urdu.click();
+    await page.keyboard.type('بت.');
+    // The full stop ends the text, so it is drawn at the left
+    expect(await charLeft(urdu, '.')).toBeLessThan(await charLeft(urdu, 'ب'));
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type('ج');
+    await expect(urdu).toHaveText('بتج.');
+    await page.keyboard.press('Home');
+    await page.keyboard.type('(');
+    await page.keyboard.press('End');
+    await page.keyboard.type(')');
+    await expect(urdu).toHaveText('(بتج.)');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.type('د');
+    await expect(urdu).toHaveText('(دبتج.)');
+    await page.keyboard.press('Tab');
+    await expect(urdu).not.toBeFocused();
+
+    await expect.poll(() => page.evaluate(async (entryId) => {
+      const entry = await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(entryId);
+      return entry!.senses[0].definition.ur;
+    }, id)).toEqual({spans: [{text: '(دبتج.)', ws: 'ur'}]});
+  });
+
+  test('an English definition that starts with an Arabic word stays left-to-right', async ({page}) => {
+    const projectPage = await openProject(page);
+    await addEntry(page, {form: 'qmixed', definition: `${word} is a book.`});
+    await projectPage.entriesList.filterByText('qmixed');
+    const definition = page.locator('[dir]').filter({hasText: /^\s*\S+ is a book\.\s*$/});
+    await expect(definition).toHaveCount(1);
+    expect(await direction(definition)).toBe('ltr');
+    await projectPage.entriesList.entryRows.filter({hasText: 'qmixed'}).first().click();
+    await projectPage.entryView.waitForEntryLoaded();
+    await expect(definition).not.toHaveCount(1); // the preview, too
+    for (const text of await definition.all()) expect(await direction(text)).toBe('ltr');
+  });
+
+  test('the word list, the heading and the preview put the full stop at the end', async ({page}) => {
+    const projectPage = await openProject(page);
+    await addEntry(page, {form: `${word}.`, gloss: `${word}!`});
+    await projectPage.entriesList.filterByText(word);
+    const row = projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'}).first();
+    await expect(row).toContainText(`${word}!`);
+    expect(await charLeft(row, '.')).toBeLessThan(await charLeft(row, 'ك'));
+    expect(await charLeft(row, '!')).toBeLessThan(await charLeft(row.locator('div[dir]').first(), 'ك'));
+
+    await row.click();
+    await projectPage.entryView.waitForEntryLoaded();
+    const heading = page.locator('h2[title]').first();
+    expect(await charLeft(heading, '.')).toBeLessThan(await charLeft(heading, 'ك'));
+    const preview = page.locator('strong').filter({hasText: word}).first();
+    expect(await charLeft(preview, '.')).toBeLessThan(await charLeft(preview, 'ك'));
+  });
+});

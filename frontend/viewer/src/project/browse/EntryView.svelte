@@ -517,8 +517,8 @@
         {/if}
         <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen. -->
         <h2
-          class="ml-4 text-2xl font-semibold mb-2 min-w-0 flex-1 truncate max-md:text-center"
-          data-ws={bestHeadword?.ws.wsId}
+          class="ml-4 text-2xl font-semibold mb-2 min-w-0 flex-1 truncate text-left max-md:text-center"
+          dir="auto" data-ws={bestHeadword?.ws.wsId}
           title={headwordTitle}>
           {#if bestHeadword}{bestHeadword.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>

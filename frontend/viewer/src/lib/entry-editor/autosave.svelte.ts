@@ -21,8 +21,12 @@ type Options<T> = {
   load: (id: string) => Promise<T | undefined>;
   /** Resolves to what is saved then. */
   save: (before: T, after: T) => Promise<T>;
-  onNotSaved: (edited: T, typedTexts: string[], removed?: Removed) => void;
+  /** Returns what takes the message back, for when the text is saved after all. */
+  onNotSaved: (edited: T, typedTexts: string[], removed?: Removed) => (() => void) | void;
 };
+
+/** An edit that was given up. `after` is what it became with the edits that were made on top of it. */
+type RefusedEdit<T> = Edit<T> & {texts: string[]; takeBack?: () => void};
 
 /**
  * Sends each edit at once, because a closing page can't send anything later; the backend saves them in that order.
@@ -36,6 +40,8 @@ export class Autosave<T extends {id: string}> {
   readonly #settledCallbacks = new Set<(id: string) => void>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #refusedCallbacks = new Set<(edit: Edit<T>) => void>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #refused = new Map<string, RefusedEdit<T>[]>();
   /** Some edits wait for the connection to come back. */
   interrupted = $state(false);
 
@@ -70,6 +76,7 @@ export class Autosave<T extends {id: string}> {
   save(before: T, after: T): void {
     if (same(before, after)) return; // a field that is removed can report its change twice
     const {id} = after;
+    this.#refused.get(id)?.forEach((refused) => (refused.after = mergeEdit(before, after, refused.after).merged));
     const edits = this.#unsaved.get(id) ?? [];
     if (!isConnectionLost() && !isInterrupted(edits)) {
       const edit: UnsavedEdit<T> = {before, after, status: 'sent'};
@@ -122,15 +129,19 @@ export class Autosave<T extends {id: string}> {
       // The backend accepts an edit to a part that was deleted, and drops it.
       const dropped = mergeEdit(before, after, saved).conflicts.flatMap((c) => (c.deleted ? c.texts : []));
       if (dropped.length) this.options.onNotSaved(after, dropped, 'part');
+      this.#takeBack(id, saved);
     } catch (error) {
       if (error instanceof ConnectionLostError) {
         edit.status = 'unanswered';
         this.#keep(id, this.#unsaved.get(id) ?? []);
         return;
       }
+      const refused = this.#refuse(edit);
       this.#refusedCallbacks.forEach((callback) => callback({before, after}));
       logError(error); // not shown, as it would cover the message with the text
-      this.options.onNotSaved(after, changedTexts(before, after), await this.#whatIsRemoved(edit));
+      const removed = await this.#whatIsRemoved(edit);
+      // The next edit can be saved by now
+      if (this.#refused.get(id)?.includes(refused)) refused.takeBack = this.options.onNotSaved(after, refused.texts, removed) ?? undefined;
     }
     this.#settle(id, (this.#unsaved.get(id) ?? []).filter((e) => e !== edit));
   }
@@ -141,6 +152,35 @@ export class Autosave<T extends {id: string}> {
       return whatIsRemoved(current, current ? mergeEdit(before, after, current).conflicts : []);
     } catch {
       return undefined;
+    }
+  }
+
+  #refuse(edit: UnsavedEdit<T>): RefusedEdit<T> {
+    const {before, after} = edit;
+    const edits = this.#unsaved.get(after.id) ?? [];
+    const later = edits.slice(edits.indexOf(edit) + 1);
+    const refused: RefusedEdit<T> = {
+      before,
+      after: later.reduce((result, next) => mergeEdit(next.before, next.after, result).merged, after),
+      texts: changedTexts(before, after),
+    };
+    this.#refused.set(after.id, [...(this.#refused.get(after.id) ?? []), refused]);
+    return refused;
+  }
+
+  /** Takes back the messages about refused edits of which nothing is missing now, e.g. as a longer text was saved. */
+  #takeBack(id: string, saved: T): void {
+    const edits = this.#refused.get(id);
+    if (!edits) return;
+    const missing = edits.filter(({before, after}) => {
+      const {merged, conflicts} = mergeEdit(before, after, saved);
+      return conflicts.length > 0 || !same(merged, saved);
+    });
+    if (missing.length) this.#refused.set(id, missing);
+    else this.#refused.delete(id);
+    for (const edit of edits) {
+      // The same text in two fields can share a message
+      if (!missing.includes(edit) && !missing.some(({texts}) => same(texts, edit.texts))) edit.takeBack?.();
     }
   }
 

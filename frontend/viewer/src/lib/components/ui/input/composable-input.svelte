@@ -40,6 +40,7 @@
     <Input
       {id}
       autocorrect="off"
+      dir="auto"
       {...mergeProps(inputProps, {class: 'grow real-input h-full px-2'})}
       variant="ghost"
       placeholder={stringPlaceholder}

@@ -237,7 +237,7 @@
 
 {#snippet valueText()}
   {#if value}
-    <span class="x-ellipsis mr-4 text-sm font-medium">
+    <span class="x-ellipsis mr-4 text-sm font-medium" dir="auto">
       {getLabel(value) || $t`Untitled`}
     </span>
   {:else}
@@ -362,7 +362,7 @@
               aria-checked={selected}
             >
               <span class="min-w-0 flex-1 break-words">
-                <span class={cn(problem && 'opacity-50')}>{label || $t`Untitled`}</span>
+                <bdi class={cn(problem && 'opacity-50')}>{label || $t`Untitled`}</bdi>
                 {#if problem}
                   <span class="block text-xs text-muted-foreground">{problem}</span>
                 {/if}
