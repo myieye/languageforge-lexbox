@@ -189,9 +189,10 @@
         return;
       }
       await save(entrySnapshot);
+      const added = saveTypedSince(entrySnapshot);
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
-      resolve(entrySnapshot);
+      resolve(added);
       requester = undefined;
       open = false;
     } catch (error) {
@@ -213,6 +214,23 @@
       .finally(() => creating.delete(newEntry.id));
     saves = saved.catch(() => undefined);
     return saved;
+  }
+
+  /** What was typed while the word was being added, also if the dialog was closed after that */
+  function saveTypedSince(added: IEntry): IEntry {
+    if (entry.id === added.id) {
+      editor?.commitFields();
+      storeDraft(added);
+    }
+    const draft = drafts.get(added.id);
+    if (!draft) return added; // discarded
+    const typed = {...draft.entry, lexemeForm: morphType.toStored(draft.entry), senses: draft.sense ? [draft.sense] : []};
+    if (!hasHeadword(typed)) { // a word can't do without
+      const {lexemeForm, citationForm, morphType} = added;
+      Object.assign(typed, {lexemeForm, citationForm, morphType});
+    }
+    autosave.save(added, typed);
+    return typed;
   }
 
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
@@ -339,12 +357,16 @@
       pt($t`sense`, $t`meaning`, view), meaning, {details: $t`It was changed or linked to since you added it.`}));
   }
 
+  /** Only an audio lexeme form or citation form is enough */
+  function hasHeadword({lexemeForm, citationForm}: IEntry): boolean {
+    return !!(writingSystemService.first(lexemeForm) ?? writingSystemService.first(citationForm));
+  }
+
   let errors: string[] = $state([]);
   function validateEntry(): boolean {
     errors = [];
     if (morphType.blocked) return false; // shown under the lexeme form
-    // Allow entries with only an audio lexeme-form or citation-form to be created
-    if (!(writingSystemService.first(storedEntry.lexemeForm) ?? writingSystemService.first(entry.citationForm))) {
+    if (!hasHeadword(storedEntry)) {
       const [headwordField, ...others] = (['lexemeForm', 'citationForm'] as const).filter(id => fields.includes(id));
       const label = pt($tvt(entityConfig.entry[headwordField].label), viewService.currentView);
       errors.push(others.length

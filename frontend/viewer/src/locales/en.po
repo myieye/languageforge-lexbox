@@ -8275,6 +8275,10 @@ msgstr "The other device stopped sharing."
 msgid "The other device's copy of this project shares no writing system with yours."
 msgstr "The other device's copy of this project shares no writing system with yours."
 
+#: src/lib/entry-editor/field-editors/picture-actions.ts
+msgid "The picture was not saved, because its meaning was deleted"
+msgstr "The picture was not saved, because its meaning was deleted"
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "The plugin “{0}” is asking to make this change to your dictionary:"
 msgstr "The plugin “{0}” is asking to make this change to your dictionary:"
