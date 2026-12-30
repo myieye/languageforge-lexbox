@@ -57,6 +57,26 @@ test('nothing is cut off on a small phone with the largest text', async ({page})
   expect(await cutOffTexts(page)).toEqual([]);
 });
 
+test('nothing is cut off with the largest text in long semantic domains and in the picker', async ({page}) => {
+  await enlargeText(page);
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  const {id: entryId} = await project.api.createEntryWithForms({seh: '0000'});
+  await page.evaluate(async (entryId) => {
+    await window.__PLAYWRIGHT_UTILS__.demoApi.createSense(entryId, {id: crypto.randomUUID(), entryId, gloss: {en: 'hen'}, definition: {}, exampleSentences: [], pictures: [], semanticDomains: [
+      {id: crypto.randomUUID(), code: '6.3.1', name: {en: 'Domesticated animal kept for its eggs or meat'}, abbreviation: {}, description: {}, predefined: true},
+    ]});
+  }, entryId);
+  await project.entriesList.entryRows.filter({hasText: '0000'}).tap();
+  const domain = page.locator('[data-field-id="semanticDomains"]').getByText('Domesticated animal');
+  await domain.scrollIntoViewIfNeeded();
+  expect(await cutOffTexts(page)).toEqual([]);
+
+  await page.getByRole('button', {name: 'Part of', exact: true}).first().tap();
+  await expect(page.getByRole('dialog').getByRole('button', {name: 'Select Word'})).toBeInViewport({ratio: 1});
+  expect(await cutOffTexts(page)).toEqual([]);
+});
+
 for (const view of ['dashboard', 'tasks', 'activity']) {
   test(`nothing is cut off with the largest text: ${view}`, async ({page}) => {
     await enlargeText(page);
