@@ -107,6 +107,23 @@ test.describe('Choosing the view to start with', () => {
     expect(await stored(page)).toBe('ask:3');
   });
 
+  test('leaves words below the screen ready when it comes after the list', async ({page}) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('StartView', 'ask:3');
+      sessionStorage.setItem('demo-default-view-held', 'true');
+    });
+    await page.goto('/testing/project-view');
+    const project = new DemoProjectPage(page);
+    await expect(project.entriesList.skeletons.nth(2)).toBeVisible();
+    await expect(card(page)).toBeHidden();
+
+    await page.evaluate(() => sessionStorage.removeItem('demo-default-view-held'));
+    await expect(card(page)).toBeVisible();
+    await project.waitFor();
+    const list = (await project.entriesList.table.boundingBox())!;
+    expect((await project.entriesList.entryRows.last().boundingBox())!.y).toBeGreaterThan(list.y + list.height);
+  });
+
   test('makes room for the words while somebody searches', async ({page}) => {
     await page.setViewportSize({width: 320, height: 568});
     const project = await openAsNewUser(page);
