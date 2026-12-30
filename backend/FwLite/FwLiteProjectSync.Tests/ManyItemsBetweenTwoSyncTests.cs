@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using MiniLcm;
 using MiniLcm.Models;
@@ -16,7 +17,7 @@ public class ManyItemsBetweenTwoSyncTests : IAsyncLifetime
     private readonly Guid _entryId = Guid.NewGuid();
     private readonly Guid _senseId = Guid.NewGuid();
     private IMiniLcmApi Crdt => _fixture.CrdtApi;
-    private IMiniLcmApi FwData => _fixture.FwDataApi;
+    private FwDataMiniLcmApi FwData => _fixture.FwDataApi;
 
     public Task InitializeAsync() => _fixture.InitializeAsync();
     public Task DisposeAsync() => _fixture.DisposeAsync();
