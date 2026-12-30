@@ -18,7 +18,7 @@ public class CreateEntryChange : CreateChange<Entry>, ISelfNamedType<CreateEntry
         LiteralMeaning = entry.LiteralMeaning;
         Note = entry.Note;
         MorphType = entry.MorphType;
-        HomographNumber = entry.HomographNumber == 0 ? null : entry.HomographNumber;
+        HomographNumber = entry.HomographNumber;
     }
 
     [JsonConstructor]
@@ -37,15 +37,14 @@ public class CreateEntryChange : CreateChange<Entry>, ISelfNamedType<CreateEntry
     public MorphTypeKind? MorphType { get; set; }
 
     /// <summary>
-    /// Only an import has numbers: those of FieldWorks, 0 too, also when they are wrong. Null for any other new entry:
-    /// <see cref="NumberHomographChange"/> works it out in the replay. It isn't written then, because older apps can only read a number.
+    /// 0 leaves it to <see cref="NumberHomographChange"/>, which works it out in the replay. Only an import has other numbers, those of FieldWorks.
+    /// It can't be null or left out: an app from before <see cref="LcmCrdtKernel.HomographsModelVersion"/> stores that as 0, and still has the 0 after its update.
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? HomographNumber { get; set; }
+    public int HomographNumber { get; set; }
 
     public override ValueTask<Entry> NewEntity(Commit commit, IChangeContext context)
     {
-        if (HomographNumber is null && context.AuthoredModelVersion() >= LcmCrdtKernel.HomographsModelVersion)
+        if (HomographNumber == 0 && context.AuthoredModelVersion() >= LcmCrdtKernel.HomographsModelVersion)
             context.Emit(new NumberHomographChange(EntityId));
         return new(new Entry
         {
@@ -55,7 +54,7 @@ public class CreateEntryChange : CreateChange<Entry>, ISelfNamedType<CreateEntry
             LiteralMeaning = LiteralMeaning ?? new(),
             Note = Note ?? new(),
             MorphType = MorphType ?? MiniLcm.Models.MorphTypeKind.Stem,
-            HomographNumber = HomographNumber ?? 0,
+            HomographNumber = HomographNumber,
         });
     }
 }
