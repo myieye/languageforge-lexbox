@@ -21,19 +21,22 @@ async function openProject(page: Page): Promise<DemoProjectPage> {
 
 async function addEntry(page: Page, texts: {form?: string; gloss?: string; definition?: string}): Promise<string> {
   return page.evaluate(async ({form, gloss, definition}) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const [first] = await demoApi.getEntries({offset: 0, count: 1} as never);
     const id = crypto.randomUUID();
-    const senseId = crypto.randomUUID();
-    await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
+    await demoApi.createEntry({
+      ...first,
       id,
       lexemeForm: form ? {seh: form} : {},
       citationForm: {},
+      components: [],
+      complexForms: [],
       senses: [{
-        id: senseId, entryId: id, order: 1, gloss: gloss ? {ur: gloss} : {}, exampleSentences: [], semanticDomains: [], pictures: [],
+        ...first.senses[0], id: crypto.randomUUID(), entryId: id, exampleSentences: [], semanticDomains: [], pictures: [],
+        gloss: gloss ? {ur: gloss} : {},
         definition: definition ? {en: {spans: [{text: definition, ws: 'en'}]}} : {},
       }],
-      note: {}, literalMeaning: {}, morphType: 'Stem', components: [], complexForms: [], complexFormTypes: [], publishIn: [],
-      homographNumber: 0,
-    } as never, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
     return id;
   }, texts);
 }
