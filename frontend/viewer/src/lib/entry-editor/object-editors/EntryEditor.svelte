@@ -28,6 +28,7 @@
   import {t} from 'svelte-i18n-lingui';
   import {pt} from '$lib/views/view-text';
   import {Button} from '$lib/components/ui/button';
+  import {tick} from 'svelte';
   import {watch} from 'runed';
   import FabContainer from '$lib/components/fab/fab-container.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
@@ -135,11 +136,18 @@
     return [];
   }
 
+  /** The button that had the focus is gone after a deletion, and without a focus the next Tab or shortcut is a guess. */
+  async function focusAddButton(parentId: string) {
+    await tick();
+    editorElem?.querySelector<HTMLElement>(`[data-add-to="${parentId}"] button`)?.focus({preventScroll: true});
+  }
+
   async function deleteSense(sense: ISense) {
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
     if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label)) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
+    await focusAddButton(entry.id);
   }
   function moveSense(sense: ISense, i: number) {
     entry.senses.splice(entry.senses.indexOf(sense), 1);
@@ -153,6 +161,7 @@
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
     entry = entry; // examples are not updated without this
+    await focusAddButton(sense.id);
   }
   function moveExample(sense: ISense, example: IExampleSentence, i: number) {
     sense.exampleSentences.splice(sense.exampleSentences.indexOf(example), 1);
@@ -267,7 +276,7 @@
             </Editor.SubGrid>
           {/if}
           {#if showExamples && !readonly && canAddExample}
-            <div class="col-span-full flex justify-end mt-4">
+            <div class="col-span-full flex justify-end mt-4" data-add-to={sense.id}>
               <Button onclick={() => addExample(sense)} icon="i-mdi-plus" size="xs">
                 {$t`Add Example`}
               </Button>
@@ -284,7 +293,7 @@
           <AddSenseFab onclick={addSense} />
         </FabContainer>
       {:else}
-        <div class="col-span-full flex justify-end">
+        <div class="col-span-full flex justify-end" data-add-to={entry.id}>
           <AddSenseButton onclick={addSense} />
         </div>
       {/if}
