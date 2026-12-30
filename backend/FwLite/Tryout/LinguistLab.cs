@@ -60,7 +60,7 @@ public class LinguistLab(World w, int seed, bool keep)
                     if (e.CustomFields is not null) { result.CustomFields ??= new(); foreach (var (f, t) in e.CustomFields.Texts) { if (!result.CustomFields.Texts.TryGetValue(f, out var x)) result.CustomFields.Texts[f] = x = new(); Join(x, t); } }
                     if (combine is not null && sense!.CustomFields is not null) { var into = result.Senses.Single(x => x.Id == combine.Values.Single()); into.CustomFields ??= new(); foreach (var (f, t) in sense.CustomFields.Texts) { if (!into.CustomFields.Texts.TryGetValue(f, out var x)) into.CustomFields.Texts[f] = x = new(); Join(x, t); } }
                     await api.MergeEntries(e, o, result, combine); _merged.Add(e.Id); return;
-                case 2: if (o.Id == e.Id) return; L($"variant of {N(o)}:");
+                case 2: if (o.Id == e.Id || e.VariantOf.Any(v => v.MainEntryId == o.Id)) return; L($"variant of {N(o)}:");
                 {
                     var c = $"variant{seed}x{++_n}z"; var a = e.Copy(); var types = await api.GetVariantTypes().ToArrayAsync(); var type = Pick(types);
                     a.VariantOf.Add(new() { VariantEntryId = e.Id, MainEntryId = o.Id, MainSenseId = o.Senses.Count > 0 && _random.Next(3) == 0 ? Pick(o.Senses).Id : null, Types = [new() { Id = type.Id }], Comment = new() { ["en"] = new RichString(c, "en") } });
