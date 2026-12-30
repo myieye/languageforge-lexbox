@@ -1,5 +1,6 @@
 <script lang="ts">
   import {AppNotification} from './notifications';
+  import {notificationOffset} from './notification-offset.svelte';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IAppUpdateEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IAppUpdateEvent';
   import type {IUserNotificationEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IUserNotificationEvent';
@@ -82,5 +83,7 @@ and prevent those clicks from dismissing the dialog.
 -->
 <Toaster
   class="pointer-events-auto"
+  offset={{bottom: 24 + notificationOffset.bottom}}
+  mobileOffset={{bottom: 16 + notificationOffset.bottom}}
   onpointerdown={e => {e.stopPropagation();}}
 />

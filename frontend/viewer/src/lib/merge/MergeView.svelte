@@ -4,6 +4,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import {Skeleton} from '$lib/components/ui/skeleton';
   import type {IEntry} from '$lib/dotnet-types';
+  import {keepNotificationsAbove} from '$lib/notifications/notification-offset.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -49,6 +50,9 @@
   let hasLeft = false;
   onDestroy(() => hasLeft = true);
   let heading = $state<HTMLElement>();
+  let footerHeight = $state(0);
+  // The message about the last merge would cover the buttons
+  $effect(() => keepNotificationsAbove(footerHeight));
 
   watch([() => entryId, () => otherId], () => {
     merge = undefined;
@@ -198,7 +202,7 @@
   </div>
 
   <p class="sr-only" aria-live="polite">{announcement}</p>
-  <footer class="border-t bg-background p-3 md:px-4">
+  <footer bind:offsetHeight={footerHeight} class="border-t bg-background p-3 md:px-4">
     {#if merge && !missing && changedElsewhere}
       <!-- Here and not above the words: the button is what the user looks at, and the page can be long -->
       <Alert.Root class="mx-auto mb-3 max-w-3xl" data-testid="merge-changed"><Icon icon="i-mdi-information-outline" /><Alert.Description class="text-foreground">{$t`This was just changed somewhere else. Please check again before you merge.`}</Alert.Description></Alert.Root>
