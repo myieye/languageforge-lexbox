@@ -14,7 +14,7 @@
   }
 </script>
 <Select.Root type="multiple" bind:value={() => selected, select}>
-  <Select.Trigger multiple class="flex-1">
+  <Select.Trigger multiple class="flex-1 min-w-fit max-w-full">
     {#if selected.length === 0}
       <span class="text-muted-foreground">{$t`Writing System`}</span>
     {:else if selected.length === writingSystems.length}
