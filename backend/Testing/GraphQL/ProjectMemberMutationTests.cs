@@ -171,6 +171,21 @@ public class ProjectMemberMutationTests(TestingServicesFixture testing) : IAsync
             .Should().Equal(new { ProjectId = _projects[1], UserId = _member });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddingManyPeopleOnlyForgetsTheRemovalOfThoseItAdds(bool linksEnabled)
+    {
+        // a manager who removes someone right after they were read here as a member leaves the same record
+        await using var db = NewDbContext();
+        foreach (var user in new[] { _member, _newcomer })
+            await db.Database.ExecuteSqlAsync($"""INSERT INTO "RemovedProjectMembers" ("ProjectId", "UserId") VALUES ({_projects[0]}, {user})""");
+
+        await Mutate(StartServer(linksEnabled), BulkAdd(_projects[0], $"{_member:N}@example.test", $"{_newcomer:N}@example.test"));
+
+        (await db.RemovedProjectMembers.Where(r => r.ProjectId == _projects[0]).Select(r => r.UserId).ToListAsync()).Should().Equal(_member);
+    }
+
     [Fact]
     public async Task DoesNotWaitForTheProjectWhenLinksAreSwitchedOff()
     {

@@ -156,6 +156,7 @@ public class ProjectMutations
         List<UserProjectRole> CreatedMembers = [];
         List<UserProjectRole> ExistingMembers = [];
         List<Guid> createdUserIds = [];
+        List<Guid> addedUserIds = [];
         await using var transaction = await projectLinkService.BeginAddingMembers(dbContext, input.ProjectId);
         var existingUsers = await dbContext.Users.Include(u => u.Projects).Where(u => input.Usernames.Contains(u.Username) || input.Usernames.Contains(u.Email)).ToArrayAsync();
         var byUsername = existingUsers.Where(u => u.Username is not null).ToDictionary(u => u.Username!);
@@ -198,12 +199,13 @@ public class ProjectMutations
                 else
                 {
                     AddedMembers.Add(new UserProjectRole(user.Username ?? user.Email!, input.Role));
+                    addedUserIds.Add(user.Id);
                     // Not yet a member, so add a membership. We don't want to touch existing memberships, which might have other roles
                     user.Projects.Add(new ProjectUsers { Role = input.Role, ProjectId = input.ProjectId, UserId = user.Id });
                 }
             }
         }
-        await ProjectLinkService.ForgetRemoval(dbContext, input.ProjectId, [..existingUsers.Select(u => u.Id)]);
+        await ProjectLinkService.ForgetRemoval(dbContext, input.ProjectId, [..addedUserIds]);
         await dbContext.SaveChangesAsync();
         await transaction.CommitAsync();
         foreach (var createdUserId in createdUserIds)
