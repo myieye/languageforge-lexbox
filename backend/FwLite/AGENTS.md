@@ -267,6 +267,10 @@ dotnet test backend/FwLite/FwLiteProjectSync.Tests/FwLiteProjectSync.Tests.cspro
 
 To debug a sync bug: reproduce it in `FwLiteProjectSync.Tests/`, then run a dry-run sync (`SyncDryRun`/`ImportDryRun`, recorded via `RecordingMiniLcmApi`) to see the changes it would make before stepping through `CrdtFwdataProjectSyncService.Sync()`.
 
+### One edit is saved whole or not at all
+
+An `Update*(before, after)` writes a commit per step. Wrap such a method in `HarmonyChangeWriter.SaveTogether`, or an error, a kill or a sync between two steps leaves half of the edit. Inside it every `LcmCrdtDbContext` shares one connection, so later steps see earlier ones; don't run steps in parallel and don't catch a failed write.
+
 ---
 
 ## Adding a New Harmony Change

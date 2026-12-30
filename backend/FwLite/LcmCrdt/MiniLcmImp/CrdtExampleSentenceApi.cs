@@ -76,7 +76,7 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         ExampleSentence after,
         IMiniLcmApi api)
     {
-        await ExampleSentenceSync.Sync(entryId, senseId, before, after, api);
+        await harmonyChangeWriter.SaveTogether(() => ExampleSentenceSync.Sync(entryId, senseId, before, after, api));
         return await GetExampleSentence(entryId, senseId, after.Id) ?? throw NotFoundException.ForType<ExampleSentence>(after.Id);
     }
 

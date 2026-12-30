@@ -1,4 +1,5 @@
 using System.Data;
+using LcmCrdt.Data;
 using Microsoft.Extensions.Options;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -11,7 +12,8 @@ public class HarmonyChangeWriter(
     CommitMetadataInterceptor commitMetadataInterceptor,
     IOptions<LcmCrdtConfig> config,
     CurrentProjectService projectService,
-    CurrentAuthorService currentAuthorService
+    CurrentAuthorService currentAuthorService,
+    LcmCrdtDbContextFactory dbContextFactory
 )
 {
     // read on use, not at construction, so services that inject this writer can be built before the project context is set
@@ -50,6 +52,22 @@ public class HarmonyChangeWriter(
     {
         AssertWritable();
         await dataModel.AddManyChanges(ClientId, changes, commitMetadata: NewMetadata);
+    }
+
+    /// <summary>
+    /// For an edit that takes several writes: either all of them are saved, or none, also if the app is killed.
+    /// Nobody else sees or syncs any of it before that. They stay commits of their own.
+    /// </summary>
+    public async Task SaveTogether(Func<Task> write)
+    {
+        if (dbContextFactory.IsInTransaction)
+        {
+            await write();
+            return;
+        }
+        // before the transaction, or a write that has this lock would wait for our transaction while we wait for the lock
+        using var locked = await dataModel.LockForTransaction();
+        await dbContextFactory.InTransaction(write);
     }
 
     /// <summary>

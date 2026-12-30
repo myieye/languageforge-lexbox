@@ -1,0 +1,252 @@
+using FwLiteShared.Events;
+using FwLiteShared.Services;
+using MiniLcm.Exceptions;
+using Microsoft.Extensions.Logging.Abstractions;
+using MiniLcm.Project;
+using SIL.Harmony.Core;
+
+namespace LcmCrdt.Tests.SaveAtOnce;
+
+/// <summary>An update has many steps, and each writes. Either all of them are saved, or none.</summary>
+public class SaveAtOnceTests : IAsyncLifetime
+{
+    /// <summary>The last call that <see cref="Edited(Entry)"/> leads to</summary>
+    public const string LastStep = nameof(IMiniLcmApi.AddPublication);
+
+    private static readonly Publication Main = new() { Id = new("0b7a2c55-2f9e-4d0c-8d6c-6f2f0f8c9a01"), Name = { ["en"] = "Main" } };
+
+    private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create(fileBacked: true);
+    private Entry _entry = null!;
+    private CrdtMiniLcmApi Api => _fixture.Api;
+
+    public async Task InitializeAsync()
+    {
+        await _fixture.InitializeAsync();
+        await Api.CreatePublication(Main);
+        _entry = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "before" },
+            Senses =
+            [
+                new Sense
+                {
+                    Id = Guid.NewGuid(),
+                    Gloss = { ["en"] = "first" },
+                    ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("before", "en") } }],
+                },
+                new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "second" } },
+            ],
+        });
+    }
+
+    public Task DisposeAsync() => _fixture.DisposeAsync();
+
+    /// <summary>With new senses that are placed next to each other and a sense that moves, so later steps need what earlier ones wrote</summary>
+    public static Entry Edited(Entry before)
+    {
+        var after = before.Copy();
+        after.LexemeForm["en"] = "after";
+        after.Senses =
+        [
+            after.Senses[1],
+            new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "new 1" } },
+            new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "new 2" } },
+            after.Senses[0],
+            new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "new 3" } },
+        ];
+        after.PublishIn.Add(Main);
+        return after;
+    }
+
+    private static Sense Edited(Sense before)
+    {
+        var after = before.Copy();
+        after.Gloss["en"] = "after";
+        after.ExampleSentences.Add(new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("new", "en") } });
+        return after;
+    }
+
+    private static ExampleSentence Edited(ExampleSentence before)
+    {
+        var after = before.Copy();
+        after.Sentence["en"] = new RichString("after", "en");
+        after.Translations.Add(new Translation { Id = Guid.NewGuid(), Text = { ["en"] = new RichString("new", "en") } });
+        return after;
+    }
+
+    private IMiniLcmApi FailingAt(string step) => InterceptedApi.Create(Api, method =>
+    {
+        if (method == step) throw new TimeoutException(step);
+    });
+
+    private async Task ShouldSaveNothing(Func<Task> save)
+    {
+        var syncState = await _fixture.DataModel.GetSyncState();
+        var before = await Api.GetEntry(_entry.Id);
+
+        await save.Should().ThrowAsync<Exception>();
+
+        (await Api.GetEntry(_entry.Id)).Should().BeEquivalentTo(before);
+        (await _fixture.DataModel.GetChanges(syncState)).MissingFromClient.Should().BeEmpty("a sync would send them");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_WithAPublicationSomeoneDeleted_SavesNothing()
+    {
+        await Api.DeletePublication(Main.Id);
+
+        await ShouldSaveNothing(() => Api.UpdateEntry(_entry, Edited(_entry)));
+    }
+
+    [Fact]
+    public async Task UpdateEntry_ThatFailsAtTheLastStep_SavesNothing()
+    {
+        await ShouldSaveNothing(() => Api.UpdateEntry(_entry, Edited(_entry), FailingAt(LastStep)));
+    }
+
+    [Fact]
+    public async Task UpdateSense_ThatFailsAtTheLastStep_SavesNothing()
+    {
+        var sense = _entry.Senses[0];
+        await ShouldSaveNothing(() => Api.UpdateSense(_entry.Id, sense, Edited(sense), FailingAt(nameof(IMiniLcmApi.SubmitCreateExampleSentence))));
+    }
+
+    [Fact]
+    public async Task UpdateExampleSentence_ThatFailsAtTheLastStep_SavesNothing()
+    {
+        var sense = _entry.Senses[0];
+        var example = sense.ExampleSentences[0];
+        await ShouldSaveNothing(() => Api.UpdateExampleSentence(_entry.Id, sense.Id, example, Edited(example), FailingAt(nameof(IMiniLcmApi.AddTranslation))));
+    }
+
+    [Fact]
+    public async Task AfterAFailure_TheSameUpdateCanBeSaved()
+    {
+        var after = Edited(_entry);
+        await ShouldSaveNothing(() => Api.UpdateEntry(_entry, after.Copy(), FailingAt(LastStep)));
+
+        await Api.UpdateEntry(_entry, after.Copy());
+
+        await ShouldHaveSaved(Api, after);
+    }
+
+    [Fact]
+    public async Task LaterStepsSeeWhatEarlierOnesWrote()
+    {
+        var after = Edited(_entry);
+
+        var saved = await Api.UpdateEntry(_entry, after.Copy());
+
+        saved.Senses.Select(s => s.Id).Should().Equal(after.Senses.Select(s => s.Id));
+        await ShouldHaveSaved(Api, after);
+        await _fixture.DataModel.RegenerateSnapshots();
+        await ShouldHaveSaved(Api, after);
+    }
+
+    [Fact]
+    public async Task Components_KeepTheirOrder()
+    {
+        var parts = new List<Entry>();
+        for (var i = 0; i < 3; i++) parts.Add(await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = $"part {i}" } }));
+        var after = _entry.Copy();
+        after.Components = [.. parts.Select(p => ComplexFormComponent.FromEntries(after, p))];
+
+        var saved = await Api.UpdateEntry(_entry, after);
+
+        saved.Components.OrderBy(c => c.Order).Select(c => c.ComponentEntryId).Should().Equal(parts.Select(p => p.Id));
+        saved.Components.Select(c => c.Order).Should().OnlyHaveUniqueItems();
+    }
+
+    [Theory]
+    [InlineData(KilledWhileSaving.Update)]
+    [InlineData(KilledWhileSaving.Create)]
+    public async Task WhenTheAppIsKilledHalfway_NothingIsSaved(string action)
+    {
+        var id = action == KilledWhileSaving.Update ? _entry.Id : Guid.NewGuid();
+        var syncState = await _fixture.DataModel.GetSyncState();
+
+        await KilledWhileSaving.Run(action, _fixture.DbPath!, id);
+
+        await using var reopened = await SecondWindow.Open(_fixture.DbPath!);
+        if (action == KilledWhileSaving.Update) (await reopened.Api.GetEntry(id)).Should().BeEquivalentTo(_entry);
+        else (await reopened.Api.GetEntry(id)).Should().BeNull();
+        (await reopened.DataModel.GetChanges(syncState)).MissingFromClient.Should().BeEmpty();
+        await reopened.Api.UpdateEntry(_entry, Edited(_entry));
+    }
+
+    [Fact]
+    public async Task DuringAnUpdate_OthersReadTheOldWord_AndTheirWritesAndSyncsWait()
+    {
+        await using var other = await SecondWindow.Open(_fixture.DbPath!);
+        await using var remote = MiniLcmApiFixture.Create();
+        await remote.InitializeAsync();
+        var fromRemote = await remote.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "from someone else" } });
+        var remoteCommits = (await remote.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient
+            .Where(c => c.ChangeEntities.Any(e => e.EntityId == fromRemote.Id)).ToArray();
+        var syncState = await other.DataModel.GetSyncState();
+        using var atLastStep = new SemaphoreSlim(0);
+        using var goOn = new SemaphoreSlim(0);
+        var after = Edited(_entry);
+
+        var update = Task.Run(() => Api.UpdateEntry(_entry, after.Copy(), InterceptedApi.Create(Api, method =>
+        {
+            if (method != LastStep) return;
+            atLastStep.Release();
+            goOn.Wait();
+        })));
+        (await atLastStep.WaitAsync(TimeSpan.FromSeconds(30))).Should().BeTrue();
+
+        (await other.Api.GetEntry(_entry.Id)).Should().BeEquivalentTo(_entry);
+        (await _fixture.Api.GetEntry(_entry.Id)).Should().BeEquivalentTo(_entry, "it isn't saved yet in the same window either");
+        (await other.DataModel.GetChanges(syncState)).MissingFromClient.Should().BeEmpty("a sync must not send half an update");
+        var write = Task.Run(() => other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "from another window" } }));
+        var sync = Task.Run(() => ((ISyncable)other.DataModel).AddRangeFromSync(remoteCommits));
+        var sameWindow = Task.Run(() => Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "from the same window" } }));
+        await Task.Delay(500);
+        new Task[] { write, sync, sameWindow }.Should().NotContain(t => t.IsCompleted);
+
+        goOn.Release();
+        await Task.WhenAll(update, write, sync, sameWindow).WaitAsync(TimeSpan.FromSeconds(20));
+
+        await ShouldHaveSaved(other.Api, after);
+        (await Api.GetEntry((await write).Id)).Should().NotBeNull();
+        (await Api.GetEntry((await sameWindow).Id)).Should().NotBeNull();
+        (await Api.GetEntry(fromRemote.Id)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task TheViewer_IsToldOnceEverythingIsSaved()
+    {
+        using var globalBus = new GlobalEventBus(NullLogger<GlobalEventBus>.Instance);
+        var bus = new ProjectEventBus(globalBus, NullLogger<ProjectEventBus>.Instance);
+        var project = new CrdtProject("sena-3", _fixture.DbPath!);
+        var api = new MiniLcmApiNotifyWrapperFactory(bus).Create(Api, project);
+        await using var other = await SecondWindow.Open(_fixture.DbPath!);
+        var read = new List<Task<Entry?>>();
+        using var _ = bus.OnEntriesChanged(project).Subscribe(_ => read.Add(Task.Run(() => other.Api.GetEntry(_entry.Id))));
+
+        await api.UpdateEntry(_entry, Edited(_entry));
+
+        var entry = await read.Should().ContainSingle().Subject;
+        entry!.PublishIn.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ActivityShowsTheStepsAsBefore()
+    {
+        var syncState = await _fixture.DataModel.GetSyncState();
+
+        await Api.UpdateEntry(_entry, Edited(_entry));
+
+        var commits = (await _fixture.DataModel.GetChanges(syncState)).MissingFromClient;
+        commits.Should().HaveCountGreaterThan(1).And.OnlyContain(c => c.ChangeEntities.Count == 1);
+    }
+
+    private static async Task ShouldHaveSaved(CrdtMiniLcmApi api, Entry expected)
+    {
+        var saved = (await api.GetEntry(expected.Id))!;
+        saved.LexemeForm["en"].Should().Be(expected.LexemeForm["en"]);
+        saved.Senses.Select(s => s.Gloss["en"]).Should().Equal(expected.Senses.Select(s => s.Gloss["en"]));
+        saved.PublishIn.Select(p => p.Id).Should().Equal(expected.PublishIn.Select(p => p.Id));
+    }
+}
