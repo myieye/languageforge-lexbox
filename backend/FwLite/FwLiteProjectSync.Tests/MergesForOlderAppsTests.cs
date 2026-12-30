@@ -4,6 +4,7 @@ using LcmCrdt.Changes.Merging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MiniLcm;
 using MiniLcm.Models;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -104,6 +105,60 @@ public class MergesForOlderAppsTests(SyncFixture fixture) : MergeSyncTestsBase(f
         MergeInFieldWorks("A", "B");
 
         (await SyncTwice()).Should().Be(expected);
+    }
+
+    /// <summary>FieldWorks's own merge keeps the form of the merged word, moves and a delete don't</summary>
+    [Fact]
+    public async Task AMergeMadeInLiteIsRepeatedInFieldWorks()
+    {
+        await MergeInLite("A", "B");
+
+        (await SyncTwice()).Should().Be("B(b1:eb a1:ea a2) C(c1)");
+        Allomorphs(LexEntry("B")).Should().Equal("A");
+    }
+
+    /// <summary>The word stays when Lite merged another one into it that FieldWorks didn't know when it merged it</summary>
+    [Theory]
+    [InlineData(true, "A(a1) B(b1:eb:ea a2)")]
+    [InlineData(false, "B(b1:eb:ea a2 c1) C()")]
+    public async Task LiteMergedOrMovedSomethingIntoTheSource(bool isMerged, string expected)
+    {
+        if (isMerged) await MergeInLite("C", "A", ("c1", "a1"));
+        else await Crdt.MoveSense(Id("A"), Id("c1"), new(null, null), MoveKind.Reparent);
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncTwice()).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task UndoOfWhatLiteMergedIntoTheSourceBefore()
+    {
+        await MergeInLite("C", "A", ("c1", "a1"));
+        await SyncTwice();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2)");
+        await Crdt.UndoMergeEntries(Id("C"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2) C(c1)");
+    }
+
+    /// <summary>The merge is in the CRDT already, with a comment and a meaning that only Lite has. The delete that the next sync writes doesn't take that along</summary>
+    [Fact]
+    public async Task SwitchedOffAfterASyncThatDidNotSaveItsSnapshot_KeepsWhatWasMerged()
+    {
+        var snapshot = await SavedSnapshot();
+        await Comment("A", "t1");
+        await AddSense(Crdt, "A", Sense("a3", "e3"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        IsOn = true;
+        await Fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        IsOn = false;
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2 a3:e3) C(c1)");
+        (await SubjectOf("t1")).Should().Be("B");
+        await Crdt.UndoMergeEntries(Id("A"));
+        (await SyncTwice()).Should().Be("A(a1:ea a2 a3:e3) B(b1:eb) C(c1)");
+        (await SubjectOf("t1")).Should().Be("A");
     }
 
     private async Task<IChange[]> StoredChanges()

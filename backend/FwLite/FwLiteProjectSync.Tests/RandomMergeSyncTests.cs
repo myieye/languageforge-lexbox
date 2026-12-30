@@ -45,6 +45,22 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     [InlineData(8)]
     [InlineData(9)]
     public Task WhenMergesAreRepeatedOnlySometimes_BothSidesAreTheSame(int seed) => Run(seed, withKills: true, withDeletes: true, isSwitched: true);
+
+    /// <summary>While merges of FieldWorks reach Lite as moves and a delete. Comments are deleted with the word then, so this doesn't look for them</summary>
+    [Theory]
+    [InlineData(10)]
+    [InlineData(11)]
+    public Task WhenMergesAreNotRepeated_NothingButCommentsIsLost(int seed) => Run(seed, withKills: true, withDeletes: false, isOff: true);
+
+    /// <summary>
+    /// The same, and each side only adds words to notes and glosses, never to the same one in one round. So all of them must be there in the end.
+    /// Lite doesn't merge here, because then it chooses which texts stay
+    /// </summary>
+    [Theory]
+    [InlineData(12, false)]
+    [InlineData(13, true)]
+    [InlineData(14, true)]
+    public Task WhenMergesAreNotRepeated_NoTextIsLost(int seed, bool withKills) => Run(seed, withKills, withDeletes: false, isOff: true, onlyAddsTexts: true);
 }
 
 /// <summary>
@@ -70,8 +86,15 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     private readonly Dictionary<string, List<(string Who, string Text)>> _edits = [];
     private readonly HashSet<string> _mergedSinceLastRound = [];
 
-    protected async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false)
+    private bool _isOff;
+    private bool _onlyAddsTexts;
+    private readonly List<string> _typed = [];
+    private readonly Dictionary<Guid, string> _typedBy = [];
+
+    protected async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false, bool isOff = false, bool onlyAddsTexts = false)
     {
+        (_isOff, _onlyAddsTexts) = (isOff, onlyAddsTexts);
+        if (isOff) Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = false;
         List<string> failures = [];
         for (var i = 0; i < Histories; i++)
         {
@@ -103,7 +126,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     protected async Task RunHistory(int randomSeed, bool withKills, bool withDeletes, bool isSwitched = false)
     {
         Random = new Random(randomSeed);
-        foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced }) collection.Clear();
+        foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced, _typed }) collection.Clear();
         _combinedInFieldWorks.Clear();
         _edits.Clear();
         _mergedSinceLastRound.Clear();
@@ -116,6 +139,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         await Synced();
         for (var round = 0; round < Rounds; round++)
         {
+            _typedBy.Clear();
             for (var i = Random.Next(2, 7); i > 0; i--)
             {
                 if (Random.Next(2) == 0) await LiteDoesSomething(withDeletes);
@@ -215,7 +239,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     protected async Task LiteDoesSomething(bool withDeletes)
     {
         var action = Random.Next(withDeletes ? 12 : 10);
-        if (action < 4)
+        if (_onlyAddsTexts && action < 5) await Edit(Crdt, LiteApp, "Lite", delete: false);
+        else if (action < 4)
         {
             await MergeAnyInLite();
         }
@@ -332,7 +357,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 Log($"{who} adds {example} to {Names[into]}");
                 break;
             case 3:
-                await EditTexts(api, who, name);
+                if (_onlyAddsTexts) await AddTexts(entry, api, who);
+                else await EditTexts(api, who, name);
                 break;
             case 6 or 7:
                 await AddCustomText(api, who, entry);
@@ -355,6 +381,24 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
                 Log($"{who} links {name}{(isVariant ? "~" : ">")}{toSense ?? Names[other.Id]}");
                 break;
         }
+    }
+
+    private async Task AddTexts(Entry entry, IMiniLcmApi api, string who)
+    {
+        var note = Random.Next(2) == 0;
+        var sense = entry.Senses.FirstOrDefault();
+        if (!note && sense is null) return;
+        var id = note ? entry.Id : sense!.Id;
+        if (_typedBy.TryGetValue(id, out var other) && other != who) return;
+        _typedBy[id] = who;
+        var text = NextName("text") + ".";
+        await Edit(api, Names[entry.Id], e =>
+        {
+            if (note) e.Note["en"] = new RichString(e.Note.TryGetValue("en", out var old) ? old.GetPlainText() + ", " + text : text, "en");
+            else e.Senses[0].Gloss["en"] += ", " + text;
+        });
+        _typed.Add(text);
+        Log($"{who} types {text} in {Names[id]}");
     }
 
     protected async Task EditTexts(IMiniLcmApi api, string who, string name)
@@ -473,11 +517,14 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         List<string> lost = [];
         foreach (var name in Names.Values.Where(n => n[0] is not 'W' && !there.Contains(n)))
         {
+            if (name[0] == 't' && (_isOff || name.StartsWith("text"))) continue;
             if (name[0] == 't' ? await SubjectOf(name) is { } subject && there.Contains(subject) : name[0] == 's' && await IsPartOfAnother(name)) continue;
             lost.Add(name);
         }
         var customTexts = string.Join(' ', entries.SelectMany(e => e.Senses.Select(s => s.CustomFields).Append(e.CustomFields)).SelectMany(c => c!.Texts.Values).Select(t => t["en"].GetPlainText()));
         lost.AddRange(_fieldWorksTexts.Keys.Where(t => !customTexts.Contains(t)));
+        var texts = string.Join('\n', entries.SelectMany(e => e.Senses.Select(s => s.Gloss["en"]).Append(e.Note.TryGetValue("en", out var note) ? note.GetPlainText() : "")));
+        lost.AddRange(_typed.Where(text => !texts.Contains(text, StringComparison.Ordinal)));
         lost.Should().BeEmpty();
 
         async Task<bool> IsPartOfAnother(string sense)
