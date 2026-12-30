@@ -214,3 +214,30 @@ test('keeps what was typed in the existing word just before', async ({page}) => 
   await expect(page.locator('.highlight')).toBeVisible();
   await expect(field(page, 'citationForm')).toHaveValue('akalumba');
 });
+
+for (const [change, later, added] of [
+  ['typed', {gloss: 'student at a school', definition: 'who learns'}, ['student at a school', 'who learns']],
+  ['typed before Escape', {gloss: 'student at a school', definition: 'who learns'}, ['student at a school', 'who learns']],
+  ['typed before Cancel', {gloss: 'student at a school', definition: 'who learns'}, ['student', undefined]],
+  ['emptied', {gloss: ''}, ['student', undefined]],
+] as const) {
+  test(`what was ${change} while it saves is ${added[1] ? 'saved too' : 'not taken over'}`, async ({page}) => {
+    await delayCreateSense(page);
+    await typeWord(page, 'student');
+    await addButton(page).click();
+    await expect(addButton(page)).toBeDisabled();
+    for (const [id, text] of Object.entries(later)) await field(dialog(page), id).fill(text);
+    if (change === 'typed before Escape') await page.keyboard.press('Escape');
+    if (change === 'typed before Cancel') await dialog(page).getByRole('button', {name: 'Cancel'}).click();
+    await expect(undoButton(page)).toBeVisible();
+    await expect(dialog(page)).toBeHidden();
+    const meanings = () => page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses
+      .map(sense => [sense.gloss.en, sense.definition.en?.spans.map(span => span.text).join('')]), WORD);
+    await page.waitForTimeout(300);
+    await expect.poll(meanings).toEqual([['child', undefined], [...added]]);
+
+    // Nobody else changed it, so Undo doesn't ask
+    await undoButton(page).click();
+    await expect.poll(meanings).toEqual([['child', undefined]]);
+  });
+}
