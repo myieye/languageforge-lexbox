@@ -8,10 +8,12 @@
       return this.#open && startView.asking;
     }
 
-    ask(): void {
+    async ask(): Promise<void> {
       if (this.#asked) return;
       this.#asked = true;
-      this.#open = startView.askOnce();
+      // Shown before it's known whether another window ended the question, so that the card doesn't push the list down later
+      this.#open = true;
+      this.#open = await startView.askOnce();
     }
   }
 
@@ -43,7 +45,7 @@
     // A manager has already chosen for this project
     if (!viewService.ready || viewService.defaultView) return;
     if (projectContext.inParatext || ownChoice.loading || ownChoice.current || !startView.asking) return;
-    question.ask();
+    void question.ask();
   });
 
   const options = $derived([

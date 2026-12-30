@@ -11,6 +11,7 @@ const localProjects = vi.fn<() => Promise<Partial<IProjectModel>[]>>();
 
 beforeEach(() => {
   device = {};
+  localStorage.clear();
   localProjects.mockReset().mockResolvedValue([]);
   services.clear();
   services.set(DotnetService.CombinedProjectsService, {localProjects});
@@ -39,10 +40,15 @@ describe('who is asked', () => {
   it.each([
     ['has opened a page before', () => device.AppLastUrl = '/project/qaa/browse'],
     ['has a project', () => localProjects.mockResolvedValue([{crdt: true}])],
+    ['has only opened FieldWorks projects, before the last page was stored', () => {
+      localStorage.setItem('currentView', 'FieldWorks');
+      localProjects.mockResolvedValue([{crdt: false, fwdata: true}]);
+    }],
   ])('nobody who %s, not even after deleting everything', async (_, use) => {
     use();
     expect((await startApp()).asking).toBe(false);
     delete device.AppLastUrl;
+    localStorage.clear();
     localProjects.mockResolvedValue([]);
     expect((await startApp()).asking).toBe(false);
   });
@@ -69,16 +75,16 @@ describe('who is asked', () => {
 describe('how long it asks', () => {
   it('for three openings of a project, also in one session', async () => {
     const startView = await startApp();
-    expect([1, 2, 3, 4].map(() => startView.askOnce())).toEqual([true, true, true, false]);
+    for (const asks of [true, true, true, false]) expect(await startView.askOnce()).toBe(asks);
     expect((await startApp()).asking).toBe(false);
   });
 
   it('can still be answered in the last opening', async () => {
     let startView = await startApp();
-    startView.askOnce();
-    startView.askOnce();
+    await startView.askOnce();
+    await startView.askOnce();
     startView = await startApp();
-    expect(startView.askOnce()).toBe(true);
+    expect(await startView.askOnce()).toBe(true);
     expect(startView.asking).toBe(true);
     await startView.answer(FW_CLASSIC_VIEW);
     expect((await startApp()).view).toBe(ViewBase.FieldWorks);
@@ -87,7 +93,7 @@ describe('how long it asks', () => {
   it('until it is closed', async () => {
     await (await startApp()).close();
     const startView = await startApp();
-    expect(startView.askOnce()).toBe(false);
+    expect(await startView.askOnce()).toBe(false);
     expect(startView.view).toBeUndefined();
   });
 });
@@ -120,4 +126,47 @@ describe('answer', () => {
     await startView.answer(FW_CLASSIC_VIEW);
     expect((await startApp()).view).toBeUndefined();
   });
+});
+
+describe('with two windows', () => {
+  async function answerInOther(): Promise<StartView> {
+    const window = await startApp();
+    await (await startApp()).answer(FW_CLASSIC_VIEW);
+    return window;
+  }
+
+  it('doesn\'t ask in one what was answered in the other', async () => {
+    const window = await answerInOther();
+    expect(await window.askOnce()).toBe(false);
+    expect(window.view).toBe(ViewBase.FieldWorks);
+    expect((await startApp()).view).toBe(ViewBase.FieldWorks);
+  });
+
+  it('keeps the first answer', async () => {
+    const window = await answerInOther();
+    await window.answer(FW_LITE_VIEW);
+    expect(window.view).toBe(ViewBase.FieldWorks);
+    expect((await startApp()).view).toBe(ViewBase.FieldWorks);
+  });
+
+  it('keeps the answer when the card in the other window is closed, and changes no view there', async () => {
+    const window = await answerInOther();
+    await window.close();
+    expect(window.asking).toBe(false);
+    expect(window.view).toBeUndefined();
+    expect((await startApp()).view).toBe(ViewBase.FieldWorks);
+  });
+});
+
+it('counts for the session when nothing can be stored', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  services.set(DotnetService.PreferencesService, {
+    get: () => Promise.resolve(undefined),
+    set: () => Promise.reject(new Error('full')),
+  });
+  const startView = await startApp();
+  expect(await startView.askOnce()).toBe(true);
+  await startView.answer(FW_CLASSIC_VIEW);
+  expect(startView.view).toBe(ViewBase.FieldWorks);
+  expect(await startView.askOnce()).toBe(false);
 });
