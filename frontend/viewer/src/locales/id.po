@@ -4799,6 +4799,10 @@ msgstr ""
 msgid "The base form of the word"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "The change may not have been saved. Try again when the connection is back."
+msgstr ""
+
 #: src/project/sync/folder-sync-messages.ts
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr ""
@@ -4999,6 +5003,10 @@ msgstr "Gambar ini terlalu besar untuk diunggah. Coba kurangi resolusinya, lalu 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "This picture is too large to upload. Try saving it at a lower JPEG quality and uploading again."
 msgstr "Gambar ini terlalu besar untuk diunggah. Coba simpan dengan kualitas JPEG yang lebih rendah, lalu unggah lagi."
+
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "This picture was deleted"
+msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
 msgid "This plugin can make changes without asking. Click to make it ask again."

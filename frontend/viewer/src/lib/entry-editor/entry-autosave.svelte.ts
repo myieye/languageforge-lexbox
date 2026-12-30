@@ -46,7 +46,7 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
   };
 }
 
-export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[], removed?: Removed) => void {
+export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[], removed?: Removed) => () => void {
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   return (edited, typedTexts, removed) => {
@@ -57,6 +57,6 @@ export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: 
       : removed === 'part' ? gt`Part of "${headword}" was removed or moved while you were changing it`
       : gt`Some of your last changes to "${headword}" were not saved`;
     // A field that is removed is reported at once, and again when its text is saved.
-    AppNotification.error(title, text, text, `not-saved-${edited.id}-${text}`);
+    return AppNotification.error(title, text, text, `not-saved-${edited.id}-${text}`);
   };
 }

@@ -6,17 +6,22 @@
   import {Button} from '$lib/components/ui/button';
   import PictureImage from './PictureImage.svelte';
   import {ACCEPTED_PICTURE_TYPES} from './picture-formats';
-  import {downloadPictureFile} from './picture-actions';
-  import {t} from 'svelte-i18n-lingui';
+  import {downloadPictureFile, mergePicture} from './picture-actions';
+  import {gt, t} from 'svelte-i18n-lingui';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useWritingSystemService} from '$project/data';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
+  import {useDrafts} from '../drafts.svelte';
+  import {mergeEdit, same, type Edit} from '../merge-edit';
   import {watch} from 'runed';
 
   type Props = {
     open: boolean;
     picture: IPicture;
+    /** What an unfinished caption is kept by */
+    draftId: string;
     /** When true the dialog is adding a not-yet-saved picture: title becomes "Add Picture" and the
         Download/Delete buttons are hidden. */
     isNew?: boolean;
@@ -30,24 +35,57 @@
         promise that resolves once the delete — or its cancellation — has settled. */
     onDelete: () => Promise<void>;
   };
-  let {open = $bindable(false), picture, isNew = false, onUploadReplacement, onSubmit, onDelete}: Props = $props();
+  let {open = $bindable(false), picture, draftId, isNew = false, onUploadReplacement, onSubmit, onDelete}: Props = $props();
 
-  useBackHandler({addToStack: () => open, onBack: () => (open = false), key: 'edit-picture-dialog'});
+  useBackHandler({addToStack: () => open, onBack: close, key: 'edit-picture-dialog'});
   const writingSystemService = useWritingSystemService();
   const api = useMiniLcmApi();
 
-  // Buffered, local edits. Nothing here reaches the model until Submit; Cancel just closes and the
-  // next open re-seeds these from the picture, discarding whatever was typed/replaced.
+  const drafts = useDrafts<Edit<IRichMultiString>>('picture');
+  let captionAtOpen: IRichMultiString = {};
+  let mediaUriAtOpen = '';
+  let editor = $state<Editor.Root>();
+
+  // Buffered, local edits. Nothing here reaches the model until Submit. Cancel discards them; closing the
+  // dialog in another way keeps the caption for the next time.
   let caption = $state<IRichMultiString>({});
   let mediaUri = $state('');
   watch(
     () => open,
     () => {
       if (!open) return;
-      caption = structuredClone($state.snapshot(picture.caption ?? {}));
-      mediaUri = picture.mediaUri;
+      const current = $state.snapshot(picture.caption ?? {});
+      const draft = drafts.get(draftId);
+      const {merged, conflicts} = draft ? mergeEdit(draft.before, draft.after, current) : {merged: current, conflicts: []};
+      captionAtOpen = current;
+      caption = structuredClone(merged);
+      mediaUri = mediaUriAtOpen = picture.mediaUri;
+      if (conflicts.length) {
+        const text = conflicts.flatMap((c) => c.texts).join('\n');
+        AppNotification.error(gt`Some of your last changes to "${gt`Caption`}" were not saved`, text, text);
+        drafts.delete(draftId);
+      }
     },
   );
+
+  function keepCaption() {
+    if (!open) return;
+    editor?.commitFields();
+    const after = $state.snapshot(caption);
+    if (same(captionAtOpen, after)) drafts.delete(draftId);
+    else drafts.set(draftId, {before: captionAtOpen, after});
+  }
+  useIdleService().onLeaving(keepCaption);
+
+  function close() {
+    keepCaption();
+    open = false;
+  }
+
+  function discard() {
+    drafts.delete(draftId);
+    open = false;
+  }
 
   // Preview reflects the buffered image (updates when a replacement is chosen, before Submit).
   const preview = $derived<IPicture>({...picture, caption, mediaUri});
@@ -90,6 +128,8 @@
     target.value = '';
     if (!file) return;
     uploading = true;
+    // The draft of a new picture is kept by its file, so it would stay behind
+    drafts.delete(draftId);
     try {
       const uri = await onUploadReplacement(file);
       if (uri) mediaUri = uri;
@@ -103,15 +143,16 @@
     if (submitting) return;
     submitting = true;
     try {
-      const ok = await onSubmit({...$state.snapshot(picture), caption: $state.snapshot(caption), mediaUri});
-      if (ok) open = false;
+      const before = {caption: captionAtOpen, mediaUri: mediaUriAtOpen};
+      const ok = await onSubmit(mergePicture(before, {caption: $state.snapshot(caption), mediaUri}, $state.snapshot(picture)));
+      if (ok) discard();
     } finally {
       submitting = false;
     }
   }
 </script>
 
-<Dialog.Root bind:open>
+<Dialog.Root bind:open={() => open, (value) => { if (!value) close(); }}>
   <Dialog.DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{isNew ? $t`Add Picture` : $t`Edit Picture`}</Dialog.DialogTitle>
@@ -123,12 +164,12 @@
     </div>
 
     <!-- Caption editor. Wrapped in the editor grid so RichMultiWsInput's subgrid rows lay out. -->
-    <Editor.Root>
+    <Editor.Root bind:this={editor}>
       <Editor.Grid>
         <Editor.Field.Root>
           <Editor.Field.Title name={$t`Caption`} />
           <Editor.Field.Body subGrid>
-            <RichMultiWsInput bind:value={caption} writingSystems={writingSystemService.uniqueWritingSystems()} />
+            <RichMultiWsInput bind:value={caption} readonly={submitting} writingSystems={writingSystemService.uniqueWritingSystems()} />
           </Editor.Field.Body>
         </Editor.Field.Root>
       </Editor.Grid>
@@ -148,7 +189,7 @@
           {$t`Delete Picture`}
         </Button>
       {/if}
-      <Button variant="secondary" disabled={submitting} onclick={() => (open = false)}>
+      <Button variant="secondary" disabled={submitting} onclick={discard}>
         {$t`Cancel`}
       </Button>
       <Button loading={submitting} disabled={uploading || deleting || submitting} onclick={() => submit()}>

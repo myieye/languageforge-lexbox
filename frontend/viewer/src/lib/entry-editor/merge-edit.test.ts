@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {changedTexts, mergeEdit} from './merge-edit';
+import {changedTexts, mergeEdit, mergeEdits} from './merge-edit';
 
 type Sense = {id: string; gloss: Record<string, string>; exampleSentences?: {id: string; sentence: object}[]};
 type Entry = {id: string; note: Record<string, object>; senses: Sense[]};
@@ -43,9 +43,26 @@ describe('mergeEdit', () => {
       .toEqual({merged: entry('b', 'a', 'c'), conflicts: [{texts: [], deleted: false}]});
   });
 
+  it('redoes a new order when a sense was added or deleted elsewhere', () => {
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a', 'b'), entry('a', 'c', 'new')))
+      .toEqual({merged: entry('c', 'a', 'new'), conflicts: []});
+  });
+
+  it('leaves a sense that was added elsewhere where it is when it redoes a new order', () => {
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a', 'b'), entry('new', 'a', 'b', 'c')))
+      .toEqual({merged: entry('new', 'c', 'a', 'b'), conflicts: []});
+    expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a', 'b'), entry('a', 'new', 'b', 'c')).merged).toEqual(entry('c', 'new', 'a', 'b'));
+  });
+
+  it('reports a removed component that is still there because its sense moved to another entry', () => {
+    const before = {id: 'e', components: [{complexFormEntryId: 'e', componentEntryId: 'old', componentSenseId: 's'}]};
+    const moved = {id: 'e', components: [{...before.components[0], componentEntryId: 'new'}]};
+    expect(mergeEdit<object>(before, {id: 'e', components: []}, moved)).toEqual({merged: moved, conflicts: [{texts: [], deleted: false}]});
+  });
+
   it('keeps and reports a deleted sense that was changed elsewhere when the rest got a new order', () => {
     expect(mergeEdit(entry('a', 'b', 'c'), entry('c', 'a'), entry('a', 'b elsewhere', 'c')))
-      .toEqual({merged: entry('c', 'a', 'b elsewhere'), conflicts: [{texts: [], deleted: false}]});
+      .toEqual({merged: entry('c', 'b elsewhere', 'a'), conflicts: [{texts: [], deleted: false}]});
   });
 
   it('replaces a field that was cleared before, which the backend stores as missing', () => {
@@ -74,6 +91,42 @@ describe('mergeEdit', () => {
   it('reports everything when the entry is gone', () => {
     expect(mergeEdit<Entry | undefined>(entry('a'), entry('a typed'), undefined))
       .toEqual({merged: undefined, conflicts: [{texts: ['a typed'], deleted: false}]});
+  });
+});
+
+describe('mergeEdits', () => {
+  it('does not report a text that a later edit replaced, or whose sense it deleted', () => {
+    // The second edit was made after a change from elsewhere was shown, so it doesn't start where the first ended
+    const typed = {before: entry('a', 'b'), after: entry('a first', 'b typed')};
+    const later = {before: entry('a first', 'b typed', 'elsewhere'), after: entry('a second', 'elsewhere')};
+    expect(mergeEdits([typed, later], entry('a', 'b', 'elsewhere')))
+      .toEqual({merged: entry('a second', 'elsewhere'), conflicts: []});
+  });
+
+  it('still reports a text that was replaced elsewhere before the user edited the field again', () => {
+    const typed = {before: entry('a'), after: entry('a typed')};
+    const later = {before: entry('a elsewhere'), after: entry('a second')};
+    expect(mergeEdits([typed, later], entry('a elsewhere')))
+      .toEqual({merged: entry('a second'), conflicts: [{texts: ['a typed'], deleted: false}]});
+  });
+
+  it('reports only what differs of an added sense that is there already', () => {
+    const added = {before: entry(), after: {...entry(), senses: [{id: 's', gloss: {en: 'mine'}, exampleSentences: [{id: 'x', sentence: {en: rich('example')}}]}]}};
+    const current = {...entry(), senses: [{...added.after.senses[0], gloss: {en: 'elsewhere'}}]};
+    expect(mergeEdits<Entry>([added], current)).toEqual({merged: current, conflicts: [{texts: ['mine'], deleted: false}]});
+  });
+
+  it('does not report an added sense that is there already as it was typed', () => {
+    const added = {before: entry(), after: entry('a')};
+    const current = {...entry('a', 'elsewhere')};
+    expect(mergeEdits<Entry>([added], current)).toEqual({merged: current, conflicts: []});
+  });
+
+  it('does not bring back what was cleared elsewhere in an added sense that is there already', () => {
+    const sense = {id: 's', gloss: {en: 'gloss'}, partOfSpeech: {id: 'noun'}, exampleSentences: [{id: 'x', sentence: {en: rich('example')}}]};
+    const added = {before: entry(), after: {...entry(), senses: [sense]}};
+    const current = {...entry(), senses: [{id: 's', gloss: {en: 'gloss'}, partOfSpeech: undefined, exampleSentences: []}]};
+    expect(mergeEdits<Entry>([added], current)).toEqual({merged: current, conflicts: [{texts: ['example'], deleted: false}]});
   });
 });
 

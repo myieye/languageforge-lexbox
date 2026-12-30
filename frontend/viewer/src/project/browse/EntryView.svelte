@@ -21,6 +21,7 @@
   import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
+  import {keepFocus} from '$lib/utils/keep-focus';
   import {findFirstTabbable} from '$lib/utils/tabbable';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
@@ -106,8 +107,10 @@
       } while (thisLoad !== lastLoad); // a refresh was started meanwhile, so this may be out of date
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      const entry = autosave.withUnsaved(id, loaded);
-      return snapshotEntry(entry && copy(entry));
+      const withUnsaved = autosave.withUnsaved(id, loaded);
+      const entry = snapshotEntry(withUnsaved && copy(withUnsaved));
+      if (thisLoad <= lastLoadBeforeDeletion) deleted = true;
+      return entry;
     },
   );
 
@@ -126,7 +129,7 @@
     return entry;
   }
 
-  // For entry updates that arrive OUTSIDE the resource fetcher (event bus, restore), we must
+  // For entry updates that arrive OUTSIDE the resource fetcher (event bus), we must
   // push the new value into the resource ourselves via mutate().
   function setEntry(entry: IEntry | undefined): IEntry | undefined {
     snapshotEntry(entry);
@@ -140,32 +143,51 @@
   // changes from elsewhere were missed meanwhile
   onConnectionRestored(() => void refresh());
 
+  // Moving a field in the page would end a composition (e.g. Korean) in it
+  let composingIn: EventTarget | null = null;
+  let refreshAfterComposition = false;
+  function onCompositionEnd() {
+    composingIn = null;
+    if (refreshAfterComposition) void refresh();
+  }
+
   let lastLoad = 0;
+  /** What was loading when the entry was deleted elsewhere can still bring it as it was before. */
+  let lastLoadBeforeDeletion = 0;
   async function refresh() {
     const id = entryId;
     const thisLoad = ++lastLoad;
     const refreshed = await miniLcmApi.getEntry(id);
     // entryId may have changed mid-fetch. With an unsaved edit, this runs again once that is settled.
     if (id !== entryId || thisLoad !== lastLoad || !refreshed || autosave.hasUnsaved(id)) return;
-    if (shownSnapshot?.id === id && entry?.id === id) { // not while still switching to another entry
-      // Only what isn't sent yet: autosave reports the rest
-      const {conflicts} = mergeEdit<ReadonlyDeep<IEntry>>(bases.get(entry) ?? shownSnapshot, entry, refreshed);
-      const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
-      if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts, 'part');
-    }
-    setEntry(refreshed);
+    // A field that was removed never says that its composition ended
+    refreshAfterComposition = !!composingIn && composingIn === document.activeElement;
+    if (refreshAfterComposition) return;
+    const [shown, edited] = [shownSnapshot, entry];
+    keepFocus(() => {
+      setEntry(refreshed);
+      if (thisLoad <= lastLoadBeforeDeletion) deleted = true;
+    });
+    if (shown?.id !== id || edited?.id !== id) return; // was still switching to another entry
+    // Only what isn't sent yet: autosave reports the rest. Only now, because a removed first translation joins its example on blur
+    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(bases.get(edited) ?? shown, edited, shownSnapshot);
+    const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
+    if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts, 'part');
   }
 
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
       deleted = true;
+      lastLoadBeforeDeletion = lastLoad;
     }
   });
 
   async function restore() {
     if (!entry) return;
-    const restoredEntry = await miniLcmApi.createEntry(entry, createEntryOptions.asIs);
-    setEntry(restoredEntry);
+    const {id} = entry;
+    await miniLcmApi.createEntry(entry, createEntryOptions.asIs);
+    // Not the answer: the entry was on screen as soon as it was back, so it can have been edited or left meanwhile
+    if (id === entryId) await refresh();
   }
 
   let entry = $derived(entryResource.current ?? undefined);
@@ -222,6 +244,8 @@
     if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
   });
 </script>
+
+<svelte:document oncompositionstart={(e) => composingIn = e.target} oncompositionend={onCompositionEnd} />
 
 {#snippet preview(entry: IEntry)}
   <div class="md:pb-3">

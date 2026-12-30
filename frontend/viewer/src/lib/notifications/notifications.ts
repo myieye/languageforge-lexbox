@@ -55,10 +55,13 @@ export class AppNotification {
     });
   }
 
-  /** @param id Replaces an open notification that has the same one. */
-  public static error(message: string, detail?: string, clipboardText?: string, id?: string): void {
+  /**
+   * @param id Replaces an open notification that has the same one.
+   * @returns a function that closes the message
+   */
+  public static error(message: string, detail?: string, clipboardText?: string, id?: string): () => void {
     clipboardText ??= `${message}${detail ? `\n\n${detail}` : ''}`;
-    toast.error(message, {
+    const toastId = toast.error(message, {
       id,
       duration: INFINITY,
       description: detail,
@@ -75,6 +78,7 @@ export class AppNotification {
         },
       },
     });
+    return () => toast.dismiss(toastId);
   }
 
   /** A spinner toast the user can't close: the caller updates it in place and ends it with `dismiss` */
