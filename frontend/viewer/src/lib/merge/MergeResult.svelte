@@ -6,6 +6,7 @@
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import {Icon} from '$lib/components/ui/icon';
   import type {ICustomFieldDefinition, ISense} from '$lib/dotnet-types';
+  import {senseNumbers} from '$lib/entry-editor/sense-numbers';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {asString, useWritingSystemService} from '$project/data';
@@ -32,11 +33,12 @@
   const sourceName = $derived(labels.word(merge.source));
   const wordConflicts = $derived(plan.conflicts.filter(conflict => !conflict.senseId));
   const senses = $derived(plan.result.senses);
+  const numbers = $derived(senseNumbers(senses));
   const originals = $derived(new Map([...merge.target.senses, ...merge.source.senses].map(sense => [sense.id, sense])));
 
   const meaning = $derived(pt($t`Sense`, $t`Meaning`, view));
   function nameOf(sense: ISense): string {
-    const number = senses.findIndex(({id}) => id === sense.id) + 1;
+    const number = numbers[senses.findIndex(({id}) => id === sense.id)];
     const text = writingSystemService.viewFirstGlossOrDef(sense, view);
     return [`${meaning} ${number}`, text].filter(Boolean).join(': ');
   }
