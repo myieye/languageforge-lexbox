@@ -4,7 +4,10 @@
   import {DropdownMenu as DropdownMenuPrimitive} from 'bits-ui';
   import type {ComponentProps} from 'svelte';
 
+  const uid = $props.id();
+
   let {
+    id = `menu-${uid}`,
     ref = $bindable(null),
     sideOffset = 4,
     portalProps,
@@ -24,6 +27,11 @@
       'bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-end-2 data-[side=right]:slide-in-from-start-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--bits-dropdown-menu-content-available-height) min-w-32 origin-(--bits-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md outline-none',
       className,
     )}
+    {id}
+    {@attach (menu: HTMLElement) => {
+      // bits-ui 2.16.4 leaves its id off the element, and then takes typed letters for ones typed outside the menu
+      menu.id = id;
+    }}
     {...restProps}
   />
 </DropdownMenuPortal>
