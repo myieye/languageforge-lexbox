@@ -155,7 +155,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
             // A new object belongs to its owner, which lists it, and that is a change of the owner
             if (change.Id.StartsWith(ObjectChange.NewId(""))) continue;
             if (!IsAbout(change.Id)) Report(Side.Sync, $"{change.SubjectWithoutWritingSystem} of another word", change);
-            else if (IsUnseenDamage(change) && !scenario.UnseenIn.Contains(change.SubjectWithoutWritingSystem)) Report(Side.Sync, change.SubjectWithoutWritingSystem, change);
+            else if (IsUnseenDamage(change)) Report(Side.Sync, change.SubjectWithoutWritingSystem, change);
         }
         // What FLEx would have changed too, but sync didn't
         foreach (var change in control.Except(flexChanges)) Report(Side.OnlyFlex, $"{change.SubjectWithoutWritingSystem} (only in FLEx)", change);

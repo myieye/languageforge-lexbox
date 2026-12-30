@@ -13,17 +13,15 @@ namespace SyncChecks.Footprint;
 
 /// <summary>
 /// Edits words of a real project that have all that FwLite doesn't show, see <see cref="HiddenData"/>. Of all the objects in the project, the sync may only change those that the edit is about,
-/// and in them only what <see cref="Scenario.UnseenIn"/> names besides what FwLite supports.
+/// and in them only what FwLite supports. What else it does, or does otherwise than FLEx, is in <see cref="Scenario.Differences"/> with its exact value.
 /// </summary>
 public abstract class WholeProjectTests(ITestOutputHelper output) : FootprintTests(output)
 {
-    protected const string GrammaticalInfo = "LexSense.MorphoSyntaxAnalysis", GrammaticalInfos = "LexEntry.MorphoSyntaxAnalyses";
-
     protected Task Check(Func<RawProject, Scenario> createScenario, [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
         Check(SyncedProject.Sena3WithHiddenData, createScenario, name);
 
-    protected static Scenario Edit(RawObject[] about, Func<IMiniLcmApi, Task> inFwLite, params string[] unseen) =>
-        new() { About = [.. about.Select(o => o.Id)], InFwLite = inFwLite, Edited = null, Expected = null, UnseenIn = unseen };
+    protected static Scenario Edit(RawObject[] about, Func<IMiniLcmApi, Task> inFwLite) =>
+        new() { About = [.. about.Select(o => o.Id)], InFwLite = inFwLite, Edited = null, Expected = null };
 
     protected static RightDifference InSync(RawObject obj, string property, string value, string why) => new(Side.Sync, new(obj.Id, $"{obj.Class}.{property}", value), why);
     protected static RightDifference OnlyInFlex(RawObject obj, string property, string value, string why) => new(Side.OnlyFlex, new(obj.Id, $"{obj.Class}.{property}", value), why);
@@ -257,7 +255,7 @@ public class WholeProjectWordTests(ITestOutputHelper output) : WholeProjectTests
     internal static IEnumerable<RightDifference> TakenApart(RawProject original, RawProject merged, RawObject source, RawObject target, IEnumerable<RawObject> moved)
     {
         const string why = "The word that comes back has a copy";
-        yield return InSync(target, GrammaticalInfos.Split('.')[1], Collection(target.References("MorphoSyntaxAnalyses")), "It only has its own grammatical info again");
+        yield return InSync(target, "MorphoSyntaxAnalyses", Collection(target.References("MorphoSyntaxAnalyses")), "It only has its own grammatical info again");
         foreach (var info in merged.Owned(merged.Objects[target.Id], "MorphoSyntaxAnalyses").Where(i => !target.References("MorphoSyntaxAnalyses").Contains(i.Id)))
             foreach (var deleted in Deleted(merged, info, Side.Sync, "None of its meanings uses it any more")) yield return deleted;
         foreach (var (part, _) in source.Parts.Where(p => p.Key.Property.StartsWith(PropertyPart.CustomFieldPrefix) && p.Key.WritingSystem is not null && p.Value.Value != ""))
@@ -309,13 +307,23 @@ public class WholeProjectWordTests(ITestOutputHelper output) : WholeProjectTests
     public Task CustomTexts_Edited() => Check(files =>
     {
         var word = files.All("LexEntry").First(e => e.HasCustomFields);
+        var edited = "";
         return Edit([word], async api =>
         {
             var entry = await Read(api, word);
             var (field, texts) = entry.CustomFields!.Texts.First();
             var ws = texts.First().Key;
+            edited = ws.Code;
             await api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, [new(field, ws, new RichString("edited", ws))]);
-        }, "LexEntry.(custom field)");
+        }) with
+        {
+            // liblcm also writes the element in another way than the older version that this project comes from
+            ControlInFlex = flex =>
+            {
+                var entry = flex.Get<ILexEntry>(word.Id);
+                flex.Data.SetString(entry.Hvo, flex.Property(entry, word.Parts.Keys.Single(p => p.Property.StartsWith(PropertyPart.CustomFieldPrefix)).Property[PropertyPart.CustomFieldPrefix.Length..]), flex.Text("edited", edited));
+            },
+        };
     });
 
     private static void Merge(ProjectEditor flex, RawObject source, RawObject target) => flex.Get<ILexEntry>(target.Id).MergeObject(flex.Get<ILexEntry>(source.Id), true);
@@ -341,7 +349,12 @@ public class WholeProjectMeaningTests(ITestOutputHelper output) : WholeProjectTe
                 await api.CreateSense(word.Guid, new() { Id = Guid.NewGuid(), Gloss = { [files.Analysis[0]] = "same part of speech" }, PartOfSpeechId = partOfSpeech });
                 await api.CreateSense(word.Guid, new() { Id = Guid.NewGuid(), Gloss = { [files.Analysis[0]] = "none" } });
             }
-        }, GrammaticalInfos);
+        }) with
+        {
+            Differences = _ => words.Select(w => InSync(w, "MorphoSyntaxAnalyses",
+                $"{Collection(w.References("MorphoSyntaxAnalyses"))} {(w == words[^1] ? "new MoInflAffMsa new MoUnclassifiedAffixMsa" : "new MoStemMsa new MoStemMsa")}",
+                "Each new meaning has its own grammatical info: that of the others has a stratum, slots or features that nobody chose for it")),
+        };
     });
 
     [Fact]
@@ -522,7 +535,14 @@ public class WholeProjectLinkTests(ITestOutputHelper output) : WholeProjectTests
     public Task Component_Deleted() => Check(files =>
     {
         var complexForm = HiddenData.ComplexForm(files);
-        return Edit([complexForm], async api => await api.DeleteComplexFormComponent((await Read(api, complexForm)).Components[1]), "LexEntryRef.ShowComplexFormsIn");
+        return Edit([complexForm], async api => await api.DeleteComplexFormComponent((await Read(api, complexForm)).Components[1])) with
+        {
+            Differences = _ =>
+            {
+                var link = files.Owned(complexForm, "EntryRefs")[0];
+                return [InSync(link, "ShowComplexFormsIn", string.Join(' ', link.References("ShowComplexFormsIn").Except([link.References("ComponentLexemes")[1]])), "It can't be shown under a word that isn't part of it")];
+            },
+        };
     });
 
     [Fact]
@@ -536,7 +556,13 @@ public class WholeProjectLinkTests(ITestOutputHelper output) : WholeProjectTests
             var after = before.Copy();
             after.HideMinorEntry = !before.HideMinorEntry;
             await api.UpdateVariant(before, after);
-        }, "LexEntry.EntryRefs", "LexEntryRef(variant).HideMinorEntry");
+        }) with
+        {
+            Differences = _ =>
+            [
+                InSync(word, "EntryRefs", ObjectChange.NewId(RawObject.VariantClass), "The new link"),
+            ],
+        };
     });
 
     [Fact]

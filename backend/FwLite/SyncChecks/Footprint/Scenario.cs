@@ -49,9 +49,6 @@ public record Scenario
     /// <summary>The edit in FwLite, if it needs more than the API that all projects share.</summary>
     public Func<FwLiteProject, Task>? InFwLiteProject { get; init; }
 
-    /// <summary>What may change in the objects of <see cref="About"/> although FwLite can't see it, as <c>Class.Property</c>.</summary>
-    public IReadOnlyList<string> UnseenIn { get; init; } = [];
-
     /// <summary>
     /// With <see cref="About"/>: the differences that are right. Each of them has to be there, and there may be no others.
     /// Gets the files from before the sync, which have what was made first and what was edited in FLEx.
