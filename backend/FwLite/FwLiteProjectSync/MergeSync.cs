@@ -315,7 +315,13 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var entryIds = snapshot.Select(e => e.Id).ToHashSet();
         var both = merged.Where(m => bothIds.Contains(m.Value)).ToLookup(m => entryIds.Contains(m.Key));
         var merges = new MergedEntries(both[true].ToDictionary(), both[false].ToDictionary());
-        var targets = await crdt.GetEntriesByIds([.. snapshot.Where(e => Ids([e]).Any(id => merges.Entries.Values.Contains(id) || merges.Senses.Values.Contains(id))).Select(e => e.Id)]);
+        var targetIds = merges.Entries.Values.ToHashSet();
+        // Not where the snapshot has it: a move, or the undo of another merge, can have taken the sense to another entry since
+        foreach (var id in merges.Senses.Values.Distinct())
+        {
+            if (await crdt.GetSense(id) is { } sense) targetIds.Add(sense.EntryId);
+        }
+        var targets = await crdt.GetEntriesByIds(targetIds);
         return (merges.ApplyTo(snapshot, joinVariants: true), merges.ApplyTo(WithEditedTexts(lastSync, fwData, [.. targets], fwData, merges, _none), joinVariants: true));
 
         static Entry[] WithSense(Entry[] entries, Sense sense) =>
