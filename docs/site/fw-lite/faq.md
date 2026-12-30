@@ -15,7 +15,7 @@ app. The [Lexbox website](/lexbox/) is there for things like
 
 ## Do I need a Lexbox account?
 
-Not to try the app: choose **Create Example Project** to practice on a small dictionary
+Not to try the app: choose **Create example project** to practice on a small dictionary
 that stays on your device. To open a real project you need a
 [Lexbox account](/lexbox/get-an-account), and your project manager has to add you to the
 project.
@@ -110,7 +110,7 @@ If you opened a **FieldWorks project directly** on this computer, there is no hi
 
 Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
 log in and download the project again. Changes that are still only on a broken device
-can't be recovered, so open the app while you are online now and then: open **Sync Changes**
+can't be recovered, so open the app while you are online now and then: open **Sync changes**
 and check that it says **All changes on this device have been sent**.
 
 ## Something is missing or wrong in my project
@@ -139,7 +139,7 @@ computer.
 In the project list, right-click the project (on a phone or tablet, press and hold it) and
 choose **Delete**. This removes only the copy on this device. The project stays on Lexbox
 and you can download it again. Changes that haven't synced yet are lost, so first open
-**Sync Changes** and check that it says **All changes on this device have been sent**.
+**Sync changes** and check that it says **All changes on this device have been sent**.
 
 ## I forgot my password
 
@@ -148,7 +148,7 @@ FieldWorks Lite uses your Lexbox password. Choose **Forgot your password?** on t
 
 ## How do I report a problem or ask for help?
 
-Inside a project, open **Help & More** in the sidebar, then **Feedback & Support**. On the
+Inside a project, open **Help & more** in the sidebar, then **Feedback & support**. On the
 home screen, it's in the ⋮ menu at the top right. From there you can choose **Get
 support** to ask on the [community forum](https://community.software.sil.org/c/fwlite/48),
 **Make a suggestion**, **Report a technical problem**, or **Send us a message** to email
@@ -156,7 +156,7 @@ support** to ask on the [community forum](https://community.software.sil.org/c/f
 device you were using and what you were doing at the time helps a lot.
 
 Include a screenshot or the exact text of any error. If support asks for your log file,
-open **Troubleshoot** (in **Help & More** inside a project, or the ⋮ menu on the home
+open **Troubleshoot** (in **Help & more** inside a project, or the ⋮ menu on the home
 screen) and choose **Share log file**, or **Open log file** and attach it to your email.
 
 ## Is FieldWorks Lite finished?

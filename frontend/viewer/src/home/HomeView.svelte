@@ -151,7 +151,7 @@
             {$t`Updates`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => feedbackOpen = true} icon="i-mdi-message">
-            {$t`Feedback & Support`}
+            {$t`Feedback & support`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => privacyOpen = true} icon="i-mdi-shield-account-outline">
             {$t`Privacy`}
@@ -218,7 +218,7 @@
         </DevContent>
         {#if !localProjects.value.some(p => p.name === exampleProjectName)}
           <HomeRow icon="i-mdi-book-plus-outline"
-                   title={$t`Create Example Project`}
+                   title={$t`Create example project`}
                    busy={createDemoProjectLoading ? $t`Creating...` : undefined}
                    onclick={() => void createDemoProject()}/>
         {/if}
@@ -226,7 +226,7 @@
         <DevContent>
           <HomeRow icon="i-mdi-book-plus-outline"
                    class="border-2 border-dashed border-muted-foreground/40 bg-transparent shadow-none"
-                   title={$t`New Project (Local only)`}
+                   title={$t`New project (local only)`}
                    subtitle={$t`Create a new FieldWorks Lite project`}
                    onclick={() => createProjectDialog?.openDialog()}/>
         </DevContent>
@@ -244,7 +244,7 @@
       <ServersList localProjects={localProjects.value} {refreshProjects}/>
       {#if localProjects.value.some((p) => p.fwdata)}
         <section>
-          <HomeSectionHeading title={$t`Classic FieldWorks Projects`}/>
+          <HomeSectionHeading title={$t`Classic FieldWorks projects`}/>
           {#each localProjects.value.filter((p) => p.fwdata) as project (project.code)}
             <HomeRow href={`/fwdata/${project.code}`}
                      title={project.name}

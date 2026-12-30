@@ -9,7 +9,7 @@ async function openManageCustomViews(page: Page) {
   await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
   await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).click();
   await page.getByRole('button', {name: 'Manage custom views'}).click();
-  const manage = page.getByRole('dialog', {name: 'Manage Custom Views'});
+  const manage = page.getByRole('dialog', {name: 'Manage custom views'});
   await expect(manage).toBeVisible();
   const trash = manage.getByRole('button').filter({has: page.locator('.i-mdi-trash-can-outline')}).first();
   return {manage, trash};
@@ -164,9 +164,9 @@ test.describe('Dialog stacking', () => {
 
   test('Back closes a dialog that stays open when the window narrows to mobile', async ({page}) => {
     await new DemoProjectPage(page).goto();
-    await page.getByRole('button', {name: 'Help & More'}).click();
-    await page.getByRole('button', {name: 'Feedback & Support'}).click();
-    const feedback = page.getByRole('dialog', {name: 'Feedback & Support'});
+    await page.getByRole('button', {name: 'Help & more'}).click();
+    await page.getByRole('button', {name: 'Feedback & support'}).click();
+    const feedback = page.getByRole('dialog', {name: 'Feedback & support'});
     await expect(feedback).toBeVisible();
 
     const url = page.url();
@@ -186,9 +186,9 @@ test.describe('Dialog stacking', () => {
       await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
       const sidebar = page.locator('[data-slot=sidebar][data-overlay]');
       await expect(sidebar).toBeVisible();
-      await sidebar.getByRole('button', {name: 'Help & More'}).click();
-      await sidebar.getByRole('button', {name: 'Feedback & Support'}).click();
-      await expect(page.getByRole('dialog', {name: 'Feedback & Support'})).toBeVisible();
+      await sidebar.getByRole('button', {name: 'Help & more'}).click();
+      await sidebar.getByRole('button', {name: 'Feedback & support'}).click();
+      await expect(page.getByRole('dialog', {name: 'Feedback & support'})).toBeVisible();
       await expect(sidebar).toBeVisible();
 
       // The sidebar's own overlay dims only the page beside it, so it has to fade like a covered layer's
@@ -205,8 +205,8 @@ test.describe('Dialog stacking', () => {
     const {manage} = await openManageCustomViews(page);
     await page.waitForTimeout(400); // let the overlay finish fading in
     await trackMinDim(page);
-    await manage.getByRole('button', {name: 'New Custom View'}).click();
-    await expect(page.getByRole('dialog', {name: 'Create Custom View'})).toBeVisible();
+    await manage.getByRole('button', {name: 'New custom view'}).click();
+    await expect(page.getByRole('dialog', {name: 'New custom view'})).toBeVisible();
     await page.waitForTimeout(500);
     expect(await minDim(page)).toBeGreaterThan(0.4);
   });

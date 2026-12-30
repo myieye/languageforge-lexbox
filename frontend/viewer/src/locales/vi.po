@@ -268,9 +268,9 @@ msgstr "{0} các câu trả lời"
 msgid "{0} resolved"
 msgstr "{0} đã giải quyết"
 
-#. Display name for server
+#. Heading on the home page. {0} = name of a server, like "Lexbox"
 #: src/home/Server.svelte
-msgid "{0} Server"
+msgid "{0} server"
 msgstr "Máy chủ {0}"
 
 #: src/lib/merge/MergeResult.svelte
@@ -724,7 +724,7 @@ msgstr "Thêm thành phần"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Add word"
-#. Dialog button to create new entry
+#. Button in the dialog "New entry": saves what was typed as a new entry. Also the question whether a plugin may add an entry
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -749,7 +749,9 @@ msgstr ""
 msgid "Add example"
 msgstr "Thêm ví dụ"
 
-#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#. Relevant view: Lite
+#. Classic view equivalent: "Add sense"
+#. Button, dialog title, and a kind of change in the activity filter
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
@@ -777,12 +779,12 @@ msgstr ""
 msgid "Add my version"
 msgstr ""
 
-#. Last row in the list of parts of speech, opens a dialog to add a new one or rename an existing one
+#. Last item in the list of parts of speech: opens the dialog in which the project's parts of speech are added and renamed
 #: src/lib/entry-editor/field-editors/PartOfSpeechPicker.svelte
 msgid "Add or rename"
 msgstr ""
 
-#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#. Button that opens the file picker, title of the dialog that follows and its button to save, and a kind of change in the activity filter
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
@@ -800,7 +802,9 @@ msgstr ""
 msgid "Add semantic domain"
 msgstr ""
 
-#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#. Relevant view: Classic
+#. Lite view equivalent: "Add meaning"
+#. Button, dialog title, and a kind of change in the activity filter
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
@@ -852,7 +856,9 @@ msgstr ""
 msgid "Add variant type"
 msgstr ""
 
-#. Dialog title
+#. Relevant view: Lite
+#. Classic view equivalent: "Add entry"
+#. Button in the dialog "New word": saves what was typed as a new word
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Add word"
 msgstr "Thêm Từ"
@@ -1425,8 +1431,6 @@ msgstr ""
 msgid "Caption"
 msgstr "Chú thích"
 
-#: src/home/CreateProjectDialog.svelte
-#: src/lib/author/AuthorNameLine.svelte
 #: src/lib/merge/MergeResult.svelte
 msgid "Change"
 msgstr ""
@@ -1540,10 +1544,6 @@ msgstr "Kiểm tra các từ tương tự..."
 msgid "Checking for updates..."
 msgstr "Đang kiểm tra cập nhật..."
 
-#: src/project/sync/FolderPicker.svelte
-msgid "Choose a folder"
-msgstr ""
-
 #: src/project/add-words/TopicBar.svelte
 #: src/project/add-words/TopicBar.svelte
 msgid "Choose a topic"
@@ -1553,11 +1553,6 @@ msgstr ""
 #: src/lib/activity/change-labels.ts
 msgid "Choose main publication"
 msgstr ""
-
-#. Button label
-#: src/lib/components/ThemePicker.svelte
-msgid "Choose theme"
-msgstr "Chọn chủ đề"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Display as"
@@ -1570,12 +1565,12 @@ msgstr "Hình thức trích dẫn"
 
 #. Section header for projects from FieldWorks
 #: src/home/HomeView.svelte
-msgid "Classic FieldWorks Projects"
+msgid "Classic FieldWorks projects"
 msgstr "Dự án FieldWorks Classic"
 
-#. Button to clear selection
+#. Button (an X) that empties the field
 #: src/lib/components/field-editors/select.svelte
-msgid "clear"
+msgid "Clear"
 msgstr "xóa"
 
 #: src/lib/activity/ChangeTypeFilter.svelte
@@ -1621,7 +1616,7 @@ msgstr "Đóng"
 #. Menu option to close project
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Close Dictionary"
+msgid "Close dictionary"
 msgstr "Đóng Từ điển"
 
 #. Field label in the create-project dialog. The project's short machine-readable identifier (slug), e.g. "my-dictionary".
@@ -1916,11 +1911,6 @@ msgstr ""
 msgid "Create custom view"
 msgstr ""
 
-#. Dialog title when creating a new custom view.
-#: src/lib/views/custom/CreateCustomViewDialog.svelte
-msgid "Create Custom View"
-msgstr "Tạo chế độ xem tùy chỉnh"
-
 #. Button label (view-dependent: "Create entry" in Classic, "Add new word" in Lite)
 #: src/lib/activity/change-labels.ts
 msgid "Create entry"
@@ -1928,7 +1918,7 @@ msgstr "Tạo mục"
 
 #. Button to create sample project
 #: src/home/HomeView.svelte
-msgid "Create Example Project"
+msgid "Create example project"
 msgstr "Tạo Dự án ví dụ"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -1959,9 +1949,9 @@ msgstr ""
 msgid "Create variant type"
 msgstr ""
 
-#. Submit button in the create custom view dialog.
+#. Button in the dialog "New custom view": creates the view
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
-msgid "Create View"
+msgid "Create view"
 msgstr "Tạo chế độ xem"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2172,6 +2162,7 @@ msgstr ""
 msgid "Delete part of speech"
 msgstr ""
 
+#. Button in the dialog "Edit picture": deletes this picture from the meaning
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Delete picture"
 msgstr "Xóa ảnh"
@@ -2314,7 +2305,7 @@ msgstr "Từ điển"
 
 #. View option
 #: src/project/browse/EditorViewOptions.svelte
-msgid "Dictionary Preview"
+msgid "Dictionary preview"
 msgstr "Xem trước từ điển"
 
 #: src/project/sync/WifiSyncSection.svelte
@@ -2416,6 +2407,7 @@ msgstr "Tải xuống {0}"
 msgid "Download page"
 msgstr "Tải xuống trang"
 
+#. Button in the dialog "Edit picture": saves the picture file on the device
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Download picture"
 msgstr "Tải ảnh xuống"
@@ -2441,7 +2433,7 @@ msgstr "Tải dự án không được liệt kê"
 
 #. Button label to download an update when auto-update is unavailable
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Download Update"
+msgid "Download update"
 msgstr "Tải xuống bản cập nhật"
 
 #. Success notification with project name
@@ -2500,6 +2492,8 @@ msgstr ""
 msgid "e.g. th, sw"
 msgstr "ví dụ: th, sw"
 
+#: src/home/CreateProjectDialog.svelte
+#: src/lib/author/AuthorNameLine.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
@@ -2555,17 +2549,15 @@ msgstr ""
 msgid "Edit custom field of word"
 msgstr ""
 
-#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#. Title of the dialog, and a kind of change in the activity filter
 #: src/lib/activity/change-labels.ts
-msgid "Edit custom view"
-msgstr ""
-
-#. Dialog title when editing an existing custom view.
 #: src/lib/views/custom/EditCustomViewDialog.svelte
-msgid "Edit Custom View"
+msgid "Edit custom view"
 msgstr "Chỉnh sửa chế độ xem tùy chỉnh"
 
-#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#. Relevant view: Classic
+#. Lite view equivalent: "Edit word"
+#. Button, title of the dialog it opens, and a kind of change in the activity filter
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/EditEntryDialog.svelte
@@ -2660,7 +2652,9 @@ msgstr ""
 msgid "Edit whole word"
 msgstr ""
 
-#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
+#. Relevant view: Lite
+#. Classic view equivalent: "Edit entry"
+#. Button, title of the dialog it opens, and a kind of change in the activity filter
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/activity/change-labels.ts
 #: src/lib/entry-editor/EditEntryDialog.svelte
@@ -3022,7 +3016,7 @@ msgstr "Không tải lên được tệp"
 #: src/home/HomeView.svelte
 #: src/lib/about/FeedbackDialog.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Feedback & Support"
+msgid "Feedback & support"
 msgstr "Phản hồi & Hỗ trợ"
 
 #. Column header in filters
@@ -3158,7 +3152,7 @@ msgstr "Lọc # từ"
 
 #. Filter dropdown label
 #: src/project/browse/filter/OpFilter.svelte
-msgid "Filter By"
+msgid "Filter by"
 msgstr "Lọc theo"
 
 #. Relevant view: Classic
@@ -3309,8 +3303,9 @@ msgstr "Từ bộ lọc đang hoạt động"
 msgid "Fullscreen"
 msgstr ""
 
+#. Button on the home page: gets a project from a USB drive or a shared folder
 #: src/home/OpenFromFolderItem.svelte
-msgid "Get project from folder..."
+msgid "Get project from folder"
 msgstr ""
 
 #. Button in feedback menu
@@ -3485,8 +3480,9 @@ msgstr "Xin chào! Vui lòng bật âm thanh cho dự án {0} để chúng ta c�
 msgid "Help"
 msgstr ""
 
+#. Heading in the side menu that opens a group: updates, feedback, privacy, troubleshooting
 #: src/project/ProjectSidebar.svelte
-msgid "Help & More"
+msgid "Help & more"
 msgstr "Trợ giúp & Thêm thông tin"
 
 #. Radio button option to hide the Dictionary Preview panel in the entry editor. Paired with "Show" and "Pinned".
@@ -3633,12 +3629,12 @@ msgstr "Mục chưa hoàn chỉnh"
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Install Update"
+msgid "Install update"
 msgstr "Cài đặt bản cập nhật"
 
 #. Button label while installing an update
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Installing Update..."
+msgid "Installing update..."
 msgstr "Đang cài đặt bản cập nhật..."
 
 #: src/lib/plugins/PluginRunView.svelte
@@ -3984,29 +3980,30 @@ msgstr "Tại chỗ và từ xa"
 msgid "Local only"
 msgstr "Chỉ cục bộ"
 
+#. Button, a verb: starts logging in to Lexbox
+#: src/project/sync/FwClassicSyncView.svelte
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "Log in"
+msgstr ""
+
 #: src/home/Server.svelte
 msgid "Log in to download your projects from {0}."
 msgstr ""
 
-#. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
-#: src/project/sync/FwClassicSyncView.svelte
-#: src/project/sync/FwLiteSyncView.svelte
-msgid "Login"
-msgstr "Đăng nhập"
+#. Button on the home page, under the name of a server
+#: src/lib/auth/LoginButton.svelte
+msgid "Log in to see projects"
+msgstr ""
+
+#. Menu item, a verb
+#: src/lib/auth/LoginButton.svelte
+msgid "Log out"
+msgstr ""
 
 #. Toast shown when the user closes or cancels the login dialog before signing in.
 #: src/lib/auth/LoginButton.svelte
 msgid "Login cancelled."
 msgstr "Việc đăng nhập đã bị hủy."
-
-#. Default button label on the login button when not yet authenticated. Clicking opens the login flow for a server.
-#: src/lib/auth/LoginButton.svelte
-msgid "Login to see projects"
-msgstr "Đăng nhập để xem dự án"
-
-#: src/lib/auth/LoginButton.svelte
-msgid "Logout"
-msgstr "Đăng xuất"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Logs and settings"
@@ -4063,16 +4060,11 @@ msgstr "Hãy đảm bảo [các thay đổi của bạn đã được đồng b�
 msgid "Making sure the project is up to date can take a few minutes. Please keep the app open."
 msgstr ""
 
-#. Button label in view picker; opens the manage custom views dialog.
-#. Only visible to project managers.
+#. Button, and the title of the dialog it opens
 #: src/lib/views/custom/ManageCustomViewsButton.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Manage custom views"
 msgstr "Quản lý các chế độ xem tùy chỉnh"
-
-#. Dialog title for managing all custom views (create, edit, delete).
-#: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Manage Custom Views"
-msgstr "Quản lý chế độ xem tùy chỉnh"
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Manager"
@@ -4156,9 +4148,10 @@ msgstr ""
 msgid "Media file details"
 msgstr "Chi tiết tệp phương tiện"
 
+#. Item in the side menu, and the title of its page: all pictures and recordings of the project
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Media Manager"
+msgid "Media manager"
 msgstr "Trình quản lý phương tiện"
 
 #. Title of the dialog for choosing the other word. {0} = a word
@@ -4459,9 +4452,10 @@ msgstr "Không bao giờ"
 msgid "New"
 msgstr "Mới"
 
-#. Button label in the manage custom views dialog; opens the create form.
+#. Button that opens the form for a new custom view, and the title of that dialog
+#: src/lib/views/custom/CreateCustomViewDialog.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "New Custom View"
+msgid "New custom view"
 msgstr "Chế độ xem tùy chỉnh mới"
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are pending changes waiting to be applied. Paired with "No new data".
@@ -4471,7 +4465,7 @@ msgstr "Dữ liệu mới"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "New word"
-#. Dialog title for creating new entry
+#. Button that opens the form for a new entry, and the title of that dialog
 #: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
@@ -4484,12 +4478,14 @@ msgstr "Mục mới"
 msgid "New plugin"
 msgstr ""
 
+#. Button on the home page, and the title of the dialog it opens
 #: src/home/CreateProjectDialog.svelte
-msgid "New Project"
+msgid "New project"
 msgstr "Dự án mới"
 
+#. Button on the home page: a new project that stays on this device and doesn't sync with a server
 #: src/home/HomeView.svelte
-msgid "New Project (Local only)"
+msgid "New project (local only)"
 msgstr "Dự án mới (Chỉ cục bộ)"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
@@ -4498,7 +4494,7 @@ msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "New entry"
-#. Dialog title for creating new word
+#. Button that opens the form for a new word, and the title of that dialog
 #: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
@@ -5123,8 +5119,8 @@ msgstr ""
 
 #. Status message shown after the user clicks "Open in FieldWorks" while the handoff is in progress. "FieldWorks" is a product name — do not translate.
 #: src/lib/components/OpenInFieldWorksButton.svelte
-msgid "Opening in FieldWorks…"
-msgstr "Mở trong FieldWorks…"
+msgid "Opening in FieldWorks..."
+msgstr "Mở trong FieldWorks..."
 
 #. Loading notification shown while a project opens.
 #: src/DotnetProjectView.svelte
@@ -5301,7 +5297,7 @@ msgstr ""
 msgid "Pick what's missing, like a Gloss or an Example sentence."
 msgstr ""
 
-#. Three uses: (1) alt text for a picture image when no caption is available; (2) label on a currently-disabled "+ Picture" add button in the sense editor; (3) title for fullscreen picture viewer dialog
+#. Standalone noun used as {0} in "Delete {0}"
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "picture"
 msgstr "Hình ảnh"
@@ -5566,10 +5562,10 @@ msgid "Publish"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Publish Word in"
+#. Lite view equivalent: "Publish word in"
 #. Field label: selects which publications an entry appears in.
 #: src/lib/views/entity-config.ts
-msgid "Publish Entry in"
+msgid "Publish entry in"
 msgstr "Đăng bài viết trong"
 
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -5577,10 +5573,10 @@ msgid "Publish in"
 msgstr ""
 
 #. Relevant view: Lite
-#. Classic view equivalent: "Publish Entry in"
+#. Classic view equivalent: "Publish entry in"
 #. Field label: selects which publications a word appears in.
 #: src/lib/views/entity-config.ts
-msgid "Publish Word in"
+msgid "Publish word in"
 msgstr "Xuất bản Từ trong"
 
 #. Button that undoes removing the word that was just added
@@ -5745,7 +5741,7 @@ msgstr ""
 
 #. Button to reload project list
 #: src/home/Server.svelte
-msgid "Refresh Projects"
+msgid "Refresh projects"
 msgstr "Làm mới Dự án"
 
 #. Field label in Troubleshoot. Takes the names of release channels or feature flags, separated by commas or spaces. Empty means the production channel (no preview flags).
@@ -6000,6 +5996,7 @@ msgstr ""
 msgid "Replace audio"
 msgstr "Thay thế âm thanh"
 
+#. Button in the dialogs "Add picture" and "Edit picture": opens the file picker to choose another file
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Replace picture"
 msgstr "Thay thế hình ảnh"
@@ -6009,6 +6006,7 @@ msgstr "Thay thế hình ảnh"
 msgid "Reply"
 msgstr "Trả lời"
 
+#. Placeholder in the box for an answer to a comment
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
 msgid "Reply..."
 msgstr "Trả lời..."
@@ -6275,9 +6273,9 @@ msgstr "Lưu âm thanh"
 msgid "Save for the team"
 msgstr ""
 
-#. Submit button in the edit custom view dialog.
+#. Button in the dialog "Edit custom view": saves the view
 #: src/lib/views/custom/EditCustomViewDialog.svelte
-msgid "Save View"
+msgid "Save view"
 msgstr "Lưu chế độ xem"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -6341,6 +6339,11 @@ msgstr "Chọn {0} để xem chi tiết"
 msgid "Select a change to view details"
 msgstr ""
 
+#. Title of a dialog in which the path of a folder is typed
+#: src/project/sync/FolderPicker.svelte
+msgid "Select a folder"
+msgstr ""
+
 #. Validation error when no analysis writing systems are selected in custom view form.
 #: src/lib/views/custom/validation.ts
 msgid "Select at least one analysis writing system"
@@ -6390,6 +6393,11 @@ msgstr ""
 #. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Select the two that are the same word."
+msgstr ""
+
+#. Button that opens the list of colors and of light, dark and system mode
+#: src/lib/components/ThemePicker.svelte
+msgid "Select theme"
 msgstr ""
 
 #. Relevant view: Lite
@@ -6792,11 +6800,13 @@ msgstr ""
 msgid "Standard list"
 msgstr ""
 
+#. Button that opens a box to write the first comment of a new conversation about a word
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "Bắt đầu một cuộc trò chuyện"
 
+#. Placeholder in the box for the first comment of a new conversation
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation..."
 msgstr "Bắt đầu một cuộc trò chuyện..."
@@ -6873,7 +6883,7 @@ msgstr "Đồng bộ"
 #. Dialog title
 #: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
-msgid "Sync Changes"
+msgid "Sync changes"
 msgstr "Đồng bộ các thay đổi"
 
 #. Success message showing change counts
@@ -6903,7 +6913,7 @@ msgstr ""
 msgid "Sync now"
 msgstr ""
 
-#. Tooltip and screen reader text of the dot beside "Sync Changes" in the sidebar, before the first sync has a result
+#. Tooltip and screen reader text of the dot beside "Sync changes" in the sidebar, before the first sync has a result
 #: src/project/ProjectSidebar.svelte
 msgid "Sync status unknown"
 msgstr ""
@@ -6913,16 +6923,18 @@ msgstr ""
 msgid "Sync with {0}"
 msgstr ""
 
+#. Button in the Sync dialog, on a USB drive or shared folder: opens a window to select the folder
 #: src/project/sync/FolderSyncSection.svelte
-msgid "Sync with a folder..."
+msgid "Sync with a folder"
 msgstr ""
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Sync with a USB drive or another folder"
 msgstr ""
 
+#. Button in the Sync dialog, below the folders that were used before: opens a window to select the folder
 #: src/project/sync/FolderSyncSection.svelte
-msgid "Sync with another folder..."
+msgid "Sync with another folder"
 msgstr ""
 
 #. Introductory text for sync status panel
@@ -6985,6 +6997,7 @@ msgstr "Hệ thống"
 msgid "Tailor to this project"
 msgstr ""
 
+#. Button beside "Add picture": opens the camera to add a new picture to a meaning
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Take photo"
 msgstr ""
@@ -7982,8 +7995,9 @@ msgstr "Các tệp đang chờ xử lý đã được tải lên"
 msgid "Uploading pictures is not supported here"
 msgstr "Tính năng tải ảnh lên không được hỗ trợ tại đây"
 
+#. Title in the Sync dialog, for syncing through a USB drive or a shared folder
 #: src/project/SyncDialog.svelte
-msgid "USB Drive / Folder"
+msgid "USB drive / folder"
 msgstr ""
 
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
@@ -8329,7 +8343,7 @@ msgstr ""
 
 #. Column header
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Writing System"
+msgid "Writing system"
 msgstr "Hệ chữ"
 
 #. Field label in the activity change-preview diff for a writing system. "Writing system code" is the technical identifier (e.g. "en", "fr-Latn"), distinct from its display name.
@@ -8352,13 +8366,9 @@ msgstr ""
 #. Section label in custom view form.
 #. Configures which vernacular and analysis writing systems are shown.
 #: src/lib/views/custom/CustomViewForm.svelte
+#: src/project/browse/filter/WsSelect.svelte
 msgid "Writing systems"
 msgstr "Hệ thống chữ viết"
-
-#. Filter section title
-#: src/project/browse/filter/WsSelect.svelte
-msgid "Writing Systems"
-msgstr "Các hệ chữ"
 
 #. Group heading in the Tasks list: tasks for typed (text) languages. Opposite of "Audio" (recorded languages).
 #: src/project/tasks/TaskList.svelte

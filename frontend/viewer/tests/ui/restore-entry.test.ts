@@ -284,7 +284,7 @@ test('the notice goes when the word is restored elsewhere, and when the project 
 
   await deleteFromList(page, projectPage, 'qnoticeb');
   await expect(notice(page)).toBeVisible();
-  await page.getByRole('button', {name: 'Close Dictionary'}).click();
+  await page.getByRole('button', {name: 'Close dictionary'}).click();
   await expect(notice(page)).toHaveCount(0);
 });
 

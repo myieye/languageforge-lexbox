@@ -184,7 +184,7 @@
           <span>{$t`Offline`}</span>
         {:else if syncStatus === SyncStatus.NotLoggedIn && server}
           <LoginButton
-            text={$t`Login`}
+            text={$t`Log in`}
             status={{loggedIn: false, server: server}}
             statusChange={s => onLoginStatusChange(s)}/>
         {:else}

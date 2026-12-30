@@ -51,7 +51,7 @@ export class ProjectPage {
     function changes(count: number) {
       return count === 1 ? '1 change' : `${count} changes`;
     }
-    await this.page.getByRole('button', {name: 'Sync Changes'}).click();
+    await this.page.getByRole('button', {name: 'Sync changes'}).click();
     const dialog = this.page.getByRole('dialog');
     await dialog.getByRole('button', {name: 'FieldWorks Classic (in Lexbox)'}).click();
     await dialog.getByRole('button', {name: 'Sync', exact: true}).click();

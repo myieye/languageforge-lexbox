@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {blurFocusedField, docsScreenshot, openStory} from './docs-screenshot';
 
-// docs/site/fw-lite/how-sync-works.mdx: the Sync Changes dialog: the "Other FieldWorks Lite users" and
+// docs/site/fw-lite/how-sync-works.mdx: the Sync changes dialog: the "Other FieldWorks Lite users" and
 // "FieldWorks Classic (in Lexbox)" method views (file names keep the old tab wording).
 
 test('Other FieldWorks Lite users view', async ({page}) => {

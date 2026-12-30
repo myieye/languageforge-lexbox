@@ -195,8 +195,8 @@ test.describe('Sense complex forms', () => {
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
     await page.getByRole('button', {name: 'Manage custom views'}).click();
-    await page.getByRole('button', {name: 'New Custom View'}).click();
-    const create = page.getByRole('dialog', {name: 'Create Custom View'});
+    await page.getByRole('button', {name: 'New custom view'}).click();
+    const create = page.getByRole('dialog', {name: 'New custom view'});
     const entryBox = create.locator('#field-entry-complexForms');
     const senseBox = create.locator('#field-sense-complexForms');
     await expect(senseBox).toHaveAccessibleName('Part of');
@@ -210,7 +210,7 @@ test.describe('Sense complex forms', () => {
 
     const name = `Sense field not saved ${crypto.randomUUID().slice(0, 6)}`;
     await create.getByPlaceholder('My custom view...').fill(name);
-    await create.getByRole('button', {name: 'Create View'}).click();
+    await create.getByRole('button', {name: 'Create view'}).click();
     await expect(create).toBeHidden();
     const saved = await page.evaluate(async (name) => {
       const views = await window.__PLAYWRIGHT_UTILS__.demoApi.getCustomViews();

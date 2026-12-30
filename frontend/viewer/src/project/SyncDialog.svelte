@@ -63,7 +63,7 @@
   const methodTitles = $derived<Record<SyncMethod, string>>({
     lite: $t`Other FieldWorks Lite users`,
     classic: $t`FieldWorks Classic (in Lexbox)`,
-    folder: $t`USB Drive / Folder`,
+    folder: $t`USB drive / folder`,
     nearby: 'Nearby devices',
   });
   let uploadDialog = $state<UploadToLexboxDialog>();
@@ -102,7 +102,7 @@
   }
 </script>
 
-<ResponsiveDialog bind:open={() => openQueryParam.current, (open) => open ? openQueryParam.current = true : close()} disableBackHandler title={$t`Sync Changes`} hideTitleOnMobile hideTitle={!!shown && hasChoice}
+<ResponsiveDialog bind:open={() => openQueryParam.current, (open) => open ? openQueryParam.current = true : close()} disableBackHandler title={$t`Sync changes`} hideTitleOnMobile hideTitle={!!shown && hasChoice}
   contentProps={{ class: 'sm:min-w-140 grid-rows-[auto_1fr] items-center' }}>
   <div>
     {#if !shown}

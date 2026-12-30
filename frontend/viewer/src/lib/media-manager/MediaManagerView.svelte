@@ -131,7 +131,7 @@
   <div class="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
     <div class="flex min-w-0 items-center gap-2">
       <SidebarTrigger icon="i-mdi-menu" class="aspect-square shrink-0 p-0" />
-      <h1 class="truncate text-lg font-semibold sm:text-xl">{$t`Media Manager`}</h1>
+      <h1 class="truncate text-lg font-semibold sm:text-xl">{$t`Media manager`}</h1>
     </div>
     <div class="grid grid-cols-2 gap-2 sm:ms-auto sm:flex sm:flex-wrap sm:items-center">
       <Button

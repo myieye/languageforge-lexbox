@@ -73,7 +73,7 @@ export class HomePage {
 
   async downloadProject(server: Server, projectCode: string) {
     // Refresh the list to ensure any newly-available project appears
-    const refreshBtn = this.serverSection(server).getByRole('button', {name: 'Refresh Projects'});
+    const refreshBtn = this.serverSection(server).getByRole('button', {name: 'Refresh projects'});
     if (await refreshBtn.isVisible().catch(() => false)) await refreshBtn.click();
 
     const projectRow = this.serverProjects(server).filter({hasText: projectCode}).first();

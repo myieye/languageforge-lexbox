@@ -96,7 +96,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       const row = downloadRow(page, 'Example Dictionary');
       await expect(row).toBeVisible();
       await change(page, {hold: ['serverProjects'], unreachable: ['lexbox']});
-      const refresh = lexboxSection(page).getByRole('button', {name: 'Refresh Projects'});
+      const refresh = lexboxSection(page).getByRole('button', {name: 'Refresh projects'});
       await refresh.click();
       await expect(refresh).toBeDisabled();
       await expect(row).toBeVisible();
@@ -116,7 +116,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       expect(await forced()).toBe(0);
 
       await change(page, {fail: ['serverProjects']});
-      await lexboxSection(page).getByRole('button', {name: 'Refresh Projects'}).click();
+      await lexboxSection(page).getByRole('button', {name: 'Refresh projects'}).click();
       await expect(lexboxSection(page).getByRole('status')).toContainText('Can\'t reach Lexbox');
       await expect(row).toHaveCount(0);
       expect(await forced()).toBe(1);
@@ -141,7 +141,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(lexboxSection(page).getByRole('status')).toContainText('Can\'t reach Lexbox');
       await change(page, {unreachable: [], servers: [loggedOut]});
       await lexboxSection(page).getByRole('button', {name: 'Try again'}).click();
-      await expect(lexboxSection(page).getByRole('button', {name: 'Login to see projects'})).toBeVisible();
+      await expect(lexboxSection(page).getByRole('button', {name: 'Log in to see projects'})).toBeVisible();
       await expect(lexboxSection(page).getByText('no projects')).toHaveCount(0);
     });
 
@@ -155,7 +155,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(page.locator('#other')).toContainText('Log in to download your projects from Other.');
       // e.g. in another window
       await change(page, {servers: [loggedIn, {...loggedIn, ...other}]});
-      await lexboxSection(page).getByRole('button', {name: 'Refresh Projects'}).click();
+      await lexboxSection(page).getByRole('button', {name: 'Refresh projects'}).click();
       await expect(page.locator('#other').getByRole('button', {name: 'Late Project'})).toBeVisible();
     });
 
@@ -166,7 +166,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await page.getByRole('menuitem', {name: 'Logout'}).or(page.getByRole('button', {name: 'Logout'})).click();
       await expect(downloadRow(page, 'Sena 3')).toHaveCount(0);
       await change(page, {hold: ['serverProjects'], remote: {lexbox: [training]}});
-      await lexboxSection(page).getByRole('button', {name: 'Login to see projects'}).click();
+      await lexboxSection(page).getByRole('button', {name: 'Log in to see projects'}).click();
       await expect(placeholders(page)).toBeVisible();
       await expect(downloadRow(page, 'Sena 3')).toHaveCount(0);
       await release(page, 'serverProjects');
@@ -177,7 +177,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await openHome(page, {remote, servers: [loggedOut]});
       await expect(lexboxSection(page)).toContainText('Log in to download your projects from Lexbox.');
       await change(page, {hold: ['serverProjects']});
-      await lexboxSection(page).getByRole('button', {name: 'Login to see projects'}).click();
+      await lexboxSection(page).getByRole('button', {name: 'Log in to see projects'}).click();
       // not "no projects": that was the answer for nobody
       await expect(placeholders(page)).toBeVisible();
       await expect(lexboxSection(page).getByText('no projects')).toHaveCount(0);
@@ -190,7 +190,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(lexboxSection(page)).toContainText('Log in to download your projects from Lexbox.');
       await context.setOffline(true);
       await expect(lexboxSection(page)).toContainText('You appear to be offline. Connect to the internet to log in.');
-      await expect(lexboxSection(page).getByRole('button', {name: 'Login to see projects'})).toBeVisible();
+      await expect(lexboxSection(page).getByRole('button', {name: 'Log in to see projects'})).toBeVisible();
     });
 
     test('tells "everything is here" from "there is nothing"', async ({page}) => {
@@ -281,8 +281,8 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
 
     test('first start: the example project says when it is being created', async ({page}) => {
       await openHome(page, {servers: [loggedOut], hold: ['createDemoProject']});
-      await page.getByRole('button', {name: 'Create Example Project'}).click();
-      await expect(page.getByRole('button', {name: /Create Example Project.*Creating\.\.\./})).toBeVisible();
+      await page.getByRole('button', {name: 'Create example project'}).click();
+      await expect(page.getByRole('button', {name: /Create example project.*Creating\.\.\./})).toBeVisible();
       await release(page, 'createDemoProject');
       await expect(localRow(page, 'Example-Project')).toBeVisible();
     });
@@ -301,12 +301,12 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(localRow(page, 'Sena 3')).toHaveAccessibleName('Sena 3 (sena-3) Syncs with Lexbox');
       await expect(downloadRow(page, 'Example Dictionary')).toHaveAccessibleName('Example Dictionary (example-dictionary) Download');
       await expect(localRow(page, 'Old Lexicon')).toBeVisible();
-      for (const name of ['Local', 'Lexbox Server', 'Classic FieldWorks Projects']) {
+      for (const name of ['Local', 'Lexbox Server', 'Classic FieldWorks projects']) {
         await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       }
       await localRow(page, 'Sena 3').focus();
       await page.keyboard.press('Tab');
-      await expect(page.getByRole('button', {name: 'Create Example Project'})).toBeFocused();
+      await expect(page.getByRole('button', {name: 'Create example project'})).toBeFocused();
       await page.keyboard.press('Shift+Tab');
       await expect(localRow(page, 'Sena 3')).toBeFocused();
     });

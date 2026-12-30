@@ -370,7 +370,7 @@ test.describe('in the view form', () => {
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
     await page.getByRole('button', {name: 'Manage custom views'}).click();
     await page.getByRole('button', {name: `Edit ${view}`}).click();
-    return page.getByRole('dialog', {name: 'Edit Custom View'});
+    return page.getByRole('dialog', {name: 'Edit custom view'});
   }
 
   test('fields can be ticked and moved, and unknown ids stay', async ({page}) => {
@@ -385,7 +385,7 @@ test.describe('in the view form', () => {
     await page.getByRole('menuitem', {name: /2:/}).click();
     await expect(form.getByText('Region moved to position 2 of 2')).toBeAttached();
     await expect(form.getByRole('button', {name: 'Move Region'})).toBeFocused();
-    await form.getByRole('button', {name: 'Save View'}).click();
+    await form.getByRole('button', {name: 'Save view'}).click();
     await expect(form).toHaveCount(0);
 
     const saved = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getCustomViews()).find(v => v.name === 'Fields')!);
