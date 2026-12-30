@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Data.Common;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using LinqToDB.Interceptors;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -15,6 +16,7 @@ public class CustomSqliteFunctionInterceptor : IDbConnectionInterceptor, IConnec
     public const string ContainsFunction = "contains";
     public const string StartsWithFunction = "startsWith";
     public const string HeadwordMatchRankFunction = "headwordMatchRank";
+    public const string GlossMatchRankFunction = "glossMatchRank";
     public const string MatchesTextFunction = "matchesText";
 
     public void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
@@ -79,11 +81,31 @@ public class CustomSqliteFunctionInterceptor : IDbConnectionInterceptor, IConnec
                     ? StringExtensions.NoHeadwordMatch
                     : WithChars(str, value, matchDiacritics, StringExtensions.HeadwordMatchRank));
 
+        sqliteConnection.CreateFunction(GlossMatchRankFunction,
+            (byte[]? gloss, string? search, bool matchDiacritics) =>
+                gloss is null || search is null ? null : GlossMatchRank(gloss, search, matchDiacritics));
+
         sqliteConnection.CreateFunction(MatchesTextFunction,
             (byte[]? str, byte[]? value, int comparison, int options) =>
                 str is not null && value is not null && WithChars(str, value, (comparison, options),
                     static (source, search, arg) =>
                         TextFilter.Matches(source, search, (TextComparison)arg.comparison, (CompareOptions)arg.options)));
+    }
+
+    // Takes the whole multi-string, because linq2db can't take a minimum over the values of a collection's JSON
+    private static int? GlossMatchRank(byte[] glossJson, string search, bool matchDiacritics)
+    {
+        int? best = null;
+        var reader = new Utf8JsonReader(glossJson);
+        while (reader.Read())
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName) continue;
+            var ws = reader.GetString()!;
+            reader.Read();
+            if (StringExtensions.GlossMatchRank(reader.GetString(), search, matchDiacritics) is { } rank
+                && !(rank >= best) && !new WritingSystemId(ws).IsAudio) best = rank;
+        }
+        return best;
     }
 
     private delegate T CharsFunc<in TArg, out T>(ReadOnlySpan<char> source, ReadOnlySpan<char> search, TArg arg);
