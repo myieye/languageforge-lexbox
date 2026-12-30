@@ -1,5 +1,4 @@
 import {expect, test} from '@playwright/test';
-import type {IEntry} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 for (const viewport of [{width: 1280, height: 720}, {width: 390, height: 780}]) {
