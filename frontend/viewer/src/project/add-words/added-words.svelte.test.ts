@@ -539,9 +539,9 @@ describe('taking a word off', () => {
     it('a word that is corrected to its text is not lost', async () => {
       const words = open();
       await words.start();
-      const first = words.addText('nyumba');
+      const first = words.addText(undefined, 'nyumba');
       await settled(words);
-      const next = words.begin('nyumb');
+      const next = words.begin(undefined, 'nyumb');
       words.remove(first);
       words.change(next, 'nyumba');
       words.setGloss(next, '');
