@@ -217,6 +217,22 @@
       entry.senses = [sense];
   }
 
+  /** The button that was pressed is gone, so the focus needs a new place. */
+  async function focusSense(selector: string) {
+    await tick();
+    [...dialogContent?.querySelectorAll<HTMLElement>(selector) ?? []].find(element => element.checkVisibility())?.focus();
+  }
+
+  function onSenseRemoved() {
+    sense = undefined;
+    void focusSense('[data-no-sense] button');
+  }
+
+  function onSenseAdded() {
+    addSense();
+    void focusSense('[data-new-sense] [data-field-id] :is(input, button, [contenteditable="true"])');
+  }
+
   function onClosing() {
     if (requester) {
       requester.resolve(undefined);
@@ -269,17 +285,21 @@
               onchange={onEntryFieldChanged}
               publishInDescription={entryTemplate?.publishIn?.length ? publishInNote : undefined} />
             {#if sense}
-              <Editor.SubGrid>
-                <ObjectHeader type="sense">
-                  <Button onclick={() => sense = undefined} size="icon" variant="secondary" icon="i-mdi-trash-can" />
-                </ObjectHeader>
+              <Editor.SubGrid data-new-sense>
+                <ObjectHeader type="sense" />
                 <SenseEditorPrimitive bind:sense
                   partOfSpeechDescription={partOfSpeechIsFromTemplate ? fromActiveFilter : undefined}
                   semanticDomainsDescription={semanticDomainIsFromTemplate ? fromActiveFilter : undefined} />
+                <!-- Below the fields, so that it isn't a Tab stop between the word and its gloss -->
+                <div class="col-span-full flex justify-end">
+                  <Button onclick={onSenseRemoved} size="xs" variant="ghost" icon="i-mdi-trash-can">
+                    {pt($t`Remove sense`, $t`Remove meaning`, viewService.currentView)}
+                  </Button>
+                </div>
               </Editor.SubGrid>
             {:else}
-              <div class="col-span-full flex justify-end">
-                <AddSenseButton onclick={addSense} />
+              <div class="col-span-full flex justify-end" data-no-sense>
+                <AddSenseButton onclick={onSenseAdded} />
               </div>
             {/if}
           </Editor.Grid>

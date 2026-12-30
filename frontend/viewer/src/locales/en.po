@@ -3974,6 +3974,20 @@ msgstr "Remove audio"
 msgid "Remove from project"
 msgstr "Remove from project"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Remove sense"
+#. Button under the fields of the meaning in the New Word dialog: removes the meaning from the word being created
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Remove meaning"
+msgstr "Remove meaning"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Remove meaning"
+#. Button under the fields of the sense in the New Entry dialog: removes the sense from the entry being created
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Remove sense"
+msgstr "Remove sense"
+
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "removed"
