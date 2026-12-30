@@ -24,7 +24,7 @@
   import {useWritingSystemService, usePublications} from '$project/data';
   import {useDialogsService} from '$lib/services/dialogs-service.js';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
-  import {isSubmitEnter} from '$lib/utils/submit-on-enter';
+  import {isComposing, isSubmitEnter} from '$lib/utils/submit-on-enter';
   import {hasPrimaryModifier, primaryShortcut} from '$lib/utils/platform';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {pt, tvt} from '$lib/views/view-text';
@@ -181,25 +181,37 @@
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
-      creatingId = entrySnapshot.id;
+      creating.add(entrySnapshot.id);
       storeDraft(drafts.get(entrySnapshot.id)?.sent); // until it's there
       if (startAnother) {
-        await saveAndStartAnother(entrySnapshot);
+        void saveAndStartAnother(entrySnapshot).catch(showConnectionLost);
         return;
       }
-      await saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(entrySnapshot)));
+      await save(entrySnapshot);
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
       resolve(entrySnapshot);
       requester = undefined;
       open = false;
     } catch (error) {
-      if (!(error instanceof ConnectionLostError)) throw error;
-      errors = [pt($t`The entry may not have been added. Try again when the connection is back.`, $t`The word may not have been added. Try again when the connection is back.`, viewService.currentView)];
+      showConnectionLost(error);
     } finally {
-      creatingId = undefined;
       loading = false;
     }
+  }
+
+  function showConnectionLost(error: unknown) {
+    if (!(error instanceof ConnectionLostError)) throw error;
+    errors = [pt($t`The entry may not have been added. Try again when the connection is back.`, $t`The word may not have been added. Try again when the connection is back.`, viewService.currentView)];
+  }
+
+  /** One save after the other, so that the words keep their order */
+  let saves: Promise<unknown> = Promise.resolve();
+  function save(newEntry: IEntry): Promise<void> {
+    const saved = saves.then(() => saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(newEntry))))
+      .finally(() => creating.delete(newEntry.id));
+    saves = saved.catch(() => undefined);
+    return saved;
   }
 
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
@@ -215,7 +227,7 @@
 
   /** Empties the form at once, so that nothing typed while the word is being saved is lost. */
   async function saveAndStartAnother(newEntry: IEntry) {
-    const saving = saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(newEntry)));
+    const saving = save(newEntry);
     const {lexemeForm: _, ...template} = requested.entry;
     requested = {...requested, entry: template};
     startNew();
@@ -235,8 +247,8 @@
     }
   }
 
-  /** The word that is being added, or whose meaning is, also after the dialog closed */
-  let creatingId: string | undefined;
+  /** The words that are being added, or whose meaning is, also after the dialog closed */
+  const creating = new Set<string>(); // eslint-disable-line svelte/prefer-svelte-reactivity -- only read on opening
 
   /** Instead of creating a second word */
   async function addMeaningTo(target: IEntry): Promise<void> {
@@ -267,7 +279,7 @@
         if (draft) drafts.set(id, {...draft, sentMeaning});
       };
       storeDraft(drafts.get(id)?.sent); // until it's there
-      creatingId = id;
+      creating.add(id);
       const result = await unlessConnectionLost(() => addedMeanings.add(target, typed, {sent: drafts.get(id)?.sentMeaning, onSending: noteSentMeaning}));
       if ('gone' in result) {
         if (requester === request) errors = [goneMessage(result.mergedInto)];
@@ -293,7 +305,7 @@
       if (!(error instanceof ConnectionLostError)) throw error;
       if (requester === request) errors = [pt($t`The sense may not have been added. Try again when the connection is back.`, $t`The meaning may not have been added. Try again when the connection is back.`, viewService.currentView)];
     } finally {
-      creatingId = undefined;
+      creating.delete(id);
       loading = false;
     }
   }
@@ -381,7 +393,7 @@
 
       allowAnother = !!options?.allowAnother;
       lastAdded = undefined;
-      const unfinished = drafts.newestFirst.filter(draft => draft.entry.id !== creatingId);
+      const unfinished = drafts.newestFirst.filter(draft => !creating.has(draft.entry.id));
       const {lexemeForm} = newEntry;
       const wanted = lexemeForm
         ? unfinished.find(({entry, request}) => same(lexemeForm, request.entry.lexemeForm) || same(lexemeForm, entry.lexemeForm))
@@ -510,7 +522,7 @@
 
   // Everywhere in the dialog: after picking a part of speech, the focus is on its picker. Hence also before the picker sees it.
   function handleKeydownCapture(event: KeyboardEvent) {
-    if (!allowAnother || event.key !== 'Enter' || !hasPrimaryModifier(event) || event.isComposing) return;
+    if (!allowAnother || event.key !== 'Enter' || !hasPrimaryModifier(event) || isComposing(event)) return;
     if (event.repeat) event.preventDefault();
     else void createEntry(event, true);
   }
