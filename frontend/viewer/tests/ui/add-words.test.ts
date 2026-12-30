@@ -371,6 +371,24 @@ test.describe('on a computer', () => {
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce'], ['zzmwezi', 'moon']]);
   });
 
+  test('the app closes before a word with a topic is saved: it is saved at the next start', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.getByRole('button', {name: 'Select a topic'}).click();
+    await page.locator('[data-topic]').first().click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.createEntry = () => new Promise(() => {}); });
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await ui.gloss.fill('fierce');
+    await ui.gloss.press('Enter');
+    await expect(ui.card).toContainText('fierce');
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect.poll(() => find(page, ({lexemeForm}) => Object.values(lexemeForm).includes('zzkali'))).toMatchObject(
+      [{senses: [{gloss: {en: 'fierce'}, semanticDomains: [{}]}]}]);
+  });
+
   test('a lost connection while looking for the word keeps it', async ({page}) => {
     const ui = await openPage(page, true);
     await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
