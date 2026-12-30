@@ -2,6 +2,10 @@
   export type EntryTemplate = Partial<Pick<IEntry, 'publishIn'>>;
   // should not include partOfSpeechId, because the editor doesn't read that it only sets it
   export type SenseTemplate = Partial<Pick<ISense, 'partOfSpeech' | 'semanticDomains'>>;
+  export type NewEntryOptions = {
+    /** Offer to add one word after another. The caller gets the last one. */
+    allowAnother?: boolean;
+  };
 </script>
 
 <script lang="ts">
@@ -20,6 +24,8 @@
   import {useDialogsService} from '$lib/services/dialogs-service.js';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {isSubmitEnter} from '$lib/utils/submit-on-enter';
+  import {hasPrimaryModifier, primaryShortcut} from '$lib/utils/platform';
+  import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {pt} from '$lib/views/view-text';
   import * as Editor from '$lib/components/editor';
   import Icon from '$lib/components/ui/icon/icon.svelte';
@@ -49,10 +55,14 @@
   dialogsService.invokeNewEntryDialog = openWithValue;
   const api = useMiniLcmApi();
   const saveHandler = useSaveHandler();
+  const platform = usePlatformFeaturesService();
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
   let addMainPublicationPromise: Promise<void> | undefined;
+  let allowAnother = $state(false);
+  /** The last word that was added while the dialog stayed open */
+  let lastAdded = $state.raw<IEntry>();
 
   // Watch for changes in the open state to detect when the dialog is closed
   $effect(() => {
@@ -110,7 +120,7 @@
 
   const storedEntry = $derived({...entry, lexemeForm: morphType.storedLexemeForm});
 
-  async function createEntry(e: Event) {
+  async function createEntry(e: Event, startAnother = false) {
     e.preventDefault();
     e.stopPropagation();
     // we might already be creating something
@@ -133,6 +143,10 @@
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
+      if (startAnother) {
+        await saveAndStartAnother(entrySnapshot);
+        return;
+      }
       await saveHandler.handleSave(() => api.createEntry(entrySnapshot, createEntryOptions.asIs));
       requester.resolve(entrySnapshot);
       requester = undefined;
@@ -140,6 +154,27 @@
     } finally {
       loading = false;
     }
+  }
+
+  /** Clears the form first, so that nothing typed while the word is being saved is lost. */
+  async function saveAndStartAnother(newEntry: IEntry) {
+    const unsaved = {entry, sense};
+    const {lexemeForm: _, ...template} = entryTemplate ?? {};
+    startNew(template, senseTemplate);
+    await tick();
+    focusFirstField();
+    try {
+      await saveHandler.handleSave(() => api.createEntry(newEntry, createEntryOptions.asIs));
+      lastAdded = newEntry;
+    } catch (error) {
+      ({entry, sense} = unsaved);
+      throw error;
+    }
+  }
+
+  function focusFirstField() {
+    dialogContent?.scrollTo({top: 0});
+    dialogContent?.querySelector<HTMLElement>('[data-field-id] input')?.focus();
   }
 
   let errors: string[] = $state([]);
@@ -176,24 +211,30 @@
     }
   });
 
-  function openWithValue(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>): Promise<IEntry | undefined> {
+  function openWithValue(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>, options?: NewEntryOptions): Promise<IEntry | undefined> {
     return new Promise<IEntry | undefined>((resolve) => {
       if (requester) requester.resolve(undefined);
       requester = { resolve };
 
-      entryTemplate = newEntry;
-      senseTemplate = newSense;
-
-      const tmpEntry = defaultEntry();
-      publishInIsFromTemplate = undefined;
-      entry = {...tmpEntry, ...newEntry, senses: [], id: tmpEntry.id};
-      morphType.reset();
-      addMainPublicationPromise = addMainPublication(entry.id);
-      addSense();
-
-      errors = [];
+      allowAnother = !!options?.allowAnother;
+      lastAdded = undefined;
+      startNew(newEntry, newSense);
       open = true;
     });
+  }
+
+  function startNew(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>) {
+    entryTemplate = newEntry;
+    senseTemplate = newSense;
+
+    const tmpEntry = defaultEntry();
+    publishInIsFromTemplate = undefined;
+    entry = {...tmpEntry, ...newEntry, senses: [], id: tmpEntry.id};
+    morphType.reset();
+    addMainPublicationPromise = addMainPublication(entry.id);
+    addSense();
+
+    errors = [];
   }
 
   // Add the project's main publication to a new entry; the user can remove it when the publish-in field is shown.
@@ -219,11 +260,18 @@
 
   function onClosing() {
     if (requester) {
-      requester.resolve(undefined);
+      requester.resolve(lastAdded);
       requester = undefined;
     }
     entry = defaultEntry();
     addMainPublicationPromise = undefined;
+  }
+
+  // Everywhere in the dialog: after picking a part of speech, the focus is on its picker. Hence also before the picker sees it.
+  function handleKeydownCapture(event: KeyboardEvent) {
+    if (!allowAnother || event.key !== 'Enter' || !hasPrimaryModifier(event) || event.isComposing) return;
+    if (event.repeat) event.preventDefault();
+    else void createEntry(event, true);
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -246,7 +294,7 @@
 <Dialog.Root bind:open={open}>
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
-  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown}
+  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onkeydowncapture={handleKeydownCapture}
     class="sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
@@ -255,6 +303,13 @@
       headword lists widen the dialog instead of truncating -->
     <div class="min-w-0">
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
+      {#if allowAnother}
+        <p role="status" class="text-sm text-muted-foreground">
+          {#if lastAdded}
+            {$t`Added "${writingSystemService.viewBestHeadword(lastAdded, viewService.currentView) || $t`Untitled`}"`}
+          {/if}
+        </p>
+      {/if}
       <OverrideFields shownFields={[
         'lexemeForm', 'citationForm',
         ...(morphType.showPicker ? ['morphType'] as const : []),
@@ -296,7 +351,13 @@
       </div>
     {/if}
     <Dialog.DialogFooter>
-      <Button onclick={() => open = false} variant="secondary">{$t`Cancel`}</Button>
+      <Button onclick={() => open = false} variant="secondary">{lastAdded ? $t`Close` : $t`Cancel`}</Button>
+      {#if allowAnother}
+        <Button onclick={e => createEntry(e, true)} variant="secondary" disabled={loading}
+          aria-keyshortcuts="Control+Enter Meta+Enter" title={platform.features.hasHardwareKeyboard ? primaryShortcut('Enter') : undefined}>
+          {$t`Add and start another`}
+        </Button>
+      {/if}
       <Button onclick={e => createEntry(e)} {loading}>
         {pt($t`Create Entry`, $t`Add Word`, viewService.currentView)}
       </Button>
