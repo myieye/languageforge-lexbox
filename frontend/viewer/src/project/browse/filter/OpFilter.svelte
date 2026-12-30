@@ -51,7 +51,7 @@
   <Select.Trigger class={isEmptyOp(value) ? 'flex-1' : 'w-13'} downIcon={null} aria-label={selected?.label}>
     <Icon icon={selected?.icon ?? 'i-mdi-close'}/>
     {#if selected && isEmptyOp(value)}
-      <span class="flex-1 text-start">{selected.label}</span>
+      <span class="flex-1 min-w-0 truncate text-start">{selected.label}</span>
     {/if}
   </Select.Trigger>
   <Select.Content>
