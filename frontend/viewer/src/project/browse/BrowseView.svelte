@@ -153,6 +153,8 @@
     });
   });
 
+  /** The word that Next or Previous went to last */
+  let steppedTo = $state<string>();
   const step = {
     to: (direction: 1 | -1) => {
       // On a phone, Back would close the comments and bring back the word they were opened for.
@@ -161,6 +163,7 @@
     },
     can: (direction: 1 | -1) => !!entriesList?.canStep(direction),
     place: () => entriesList?.place(),
+    reached: (id: string) => steppedTo === id,
   };
 
   const reviewsInUse = useReviewsInUse();
@@ -205,7 +208,7 @@
         <!-- relative: the button for a new word stays above the row of letters -->
         <div class="relative flex min-h-0 flex-1 flex-col p-2 md:p-4 md:pr-0">
           <div class="md:mr-3" bind:this={listHeader}>
-            <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
+            <SearchFilter bind:this={searchFilter} onArrowDown={(from) => entriesList?.enter(from)} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
             <div class="my-2 flex flex-wrap items-center gap-2">
               <SortMenu bind:choice={query.sort} autoField={autoSortField} />
               {#if glossOrder}
@@ -249,7 +252,7 @@
                          onClearFilters={() => query.filters = clearedFilters(query.filters)}
                          onShowAll={showAll}
                          letterFinder
-                         onSelectEntry={(e, senseId) => select(e ? rowIdOf(e.id, senseId) : '')}
+                         onSelectEntry={(e, senseId, stepped) => { steppedTo = stepped ? e?.id : undefined; select(e ? rowIdOf(e.id, senseId) : ''); }}
                          previewDictionary={entryMode === 'preview'}/>
           {/if}
         </div>

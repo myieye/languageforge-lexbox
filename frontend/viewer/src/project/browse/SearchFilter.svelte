@@ -52,10 +52,13 @@
     matchDiacritics = $bindable(false),
     moreFieldsMode = $bindable('off'),
     filtersActive,
+    onArrowDown,
   }: {
     matchDiacritics?: boolean;
     moreFieldsMode?: SearchMoreFieldsMode;
     filtersActive: boolean;
+    /** Down in the search box, where it does nothing by itself */
+    onArrowDown?: (searchBox: Element) => void;
   } = $props();
 
   const browseState = useBrowseState();
@@ -73,6 +76,13 @@
   function focusSearch() {
     inputRef?.focus();
     inputRef?.select();
+  }
+
+  function onSearchKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' || event.isComposing) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !inputRef) return;
+    event.preventDefault();
+    onArrowDown?.(inputRef);
   }
 
   const viewBase = $derived(viewService.currentView.base);
@@ -116,7 +126,7 @@
 
 <div class="flex items-center gap-0.5">
   <Sidebar.Trigger icon="i-mdi-menu" class="aspect-square p-0" />
-  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter`, [LETTERS_ATTRIBUTE]: ALL_VERNACULAR }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
+  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter`, [LETTERS_ATTRIBUTE]: ALL_VERNACULAR, onkeydown: onSearchKeydown }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
     {#snippet after()}
       {#if query.search}
         <XButton onclick={() => query.search = ''} class="bg-transparent"/>

@@ -12,6 +12,10 @@
   const features = useFeatures();
   const viewService = useViewService();
 
+  function alt(key: string): string {
+    return isApplePlatform() ? `⌥${key}` : `Alt+${key}`;
+  }
+
   /** A new shortcut belongs here and in docs/site/fw-lite/keyboard.md */
   const groups = $derived([
     {
@@ -21,6 +25,11 @@
           ? [{keys: [primaryShortcut('E')], action: pt($t`New Entry`, $t`New Word`, viewService.currentView)}]
           : []),
         {keys: [primaryShortcut('F')], action: $t`Search`},
+        {keys: ['↓', '↑'], action: $t`From the search box to the results, and through them`},
+        {
+          keys: [alt('PgDn'), alt('PgUp')],
+          action: pt($t`Next or previous entry, in the same field`, $t`Next or previous word, in the same field`, viewService.currentView),
+        },
       ],
     },
     ...(features.write
@@ -47,6 +56,7 @@
       name: $t`Everywhere`,
       shortcuts: [
         {keys: ['Tab', isApplePlatform() ? '⇧Tab' : 'Shift+Tab'], action: $t`Next or previous field`},
+        ...(features.write ? [{keys: [alt('↓')], action: $t`Go to the special letters`}] : []),
         {keys: ['Esc'], action: $t`Close a list or dialog`},
         {keys: [primaryShortcut('B')], action: $t`Show or hide the sidebar`},
         {keys: [primaryShortcut('/')], action: $t`Show these shortcuts`},

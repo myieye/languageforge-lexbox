@@ -24,6 +24,7 @@
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {keepFocus} from '$lib/utils/keep-focus';
   import {findFirstTabbable} from '$lib/utils/tabbable';
+  import {findField, focusedField, type FieldPlace} from '$lib/utils/field-place';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
@@ -77,7 +78,13 @@
     showClose?: boolean;
     showComments?: boolean;
     /** Previous and next in the word list. Left out when there is no list to step through. */
-    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean, place: () => {number: number, count: number} | undefined};
+    step?: {
+      to: (direction: 1 | -1) => void,
+      can: (direction: 1 | -1) => boolean,
+      place: () => {number: number, count: number} | undefined,
+      /** Whether that word was opened this way, and not picked in the list or just added */
+      reached: (entryId: string) => boolean,
+    };
     /** Given while the list shows only words to review: what to do after marking one. */
     reviewing?: {next: () => void, open: (entryId: string) => void, left?: number};
   } = $props();
@@ -431,6 +438,14 @@
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
   let stepButtons = $state<HTMLElement>();
+  // Whoever goes through the words to fill in one field stays in that field
+  let fieldToKeep: FieldPlace | undefined;
+  watch.pre(() => entryId, (_id, previousId) => {
+    const stepped = step?.reached(entryId);
+    const field = stepped ? focusedField(editorRef) : undefined;
+    // Stepping on before the last word has loaded: no field has the focus then
+    if (!stepped || field || loadedEntryId === previousId) fieldToKeep = field;
+  });
   watch([() => [loadedEntryId, senseId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     // the last entry is still shown; this runs again once the selected one is
     if (entry?.id !== entryId) return;
@@ -440,7 +455,8 @@
     if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement) && !reviewBar?.hasFocus()) {
       // by field, since a sense starts with buttons to move and delete it; the view can hide some fields
       const fields = senseElement ? [...senseElement.querySelectorAll<HTMLElement>('[data-field-id]')] : [editorRef];
-      fields.map(field => findFirstTabbable(field)).find(field => !!field)?.focus({preventScroll: !!senseElement});
+      const kept = fieldToKeep && findField(senseElement ?? editorRef, fieldToKeep);
+      (kept ?? fields.map(field => findFirstTabbable(field)).find(field => !!field))?.focus({preventScroll: !!senseElement});
     }
   });
 

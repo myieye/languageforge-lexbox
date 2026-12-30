@@ -3687,6 +3687,10 @@ msgstr "From a USB drive or shared folder"
 msgid "From active filter"
 msgstr "From active filter"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "From the search box to the results, and through them"
+msgstr "From the search box to the results, and through them"
+
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
 msgid "Fullscreen"
@@ -3807,6 +3811,10 @@ msgstr "Go to main entry"
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to main word"
 msgstr "Go to main word"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Go to the special letters"
+msgstr "Go to the special letters"
 
 #. Link in the activity view: goes to the entry that is a variant of another one
 #: src/lib/activity/ActivityItemChangePreview.svelte
@@ -4968,8 +4976,16 @@ msgid "Next milestone: {0}. {1} to go."
 msgstr "Next milestone: {0}. {1} to go."
 
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous entry, in the same field"
+msgstr "Next or previous entry, in the same field"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Next or previous field"
 msgstr "Next or previous field"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous word, in the same field"
+msgstr "Next or previous word, in the same field"
 
 #. Accessible label for the arrow button that shows the next picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte

@@ -3692,6 +3692,10 @@ msgstr ""
 msgid "From active filter"
 msgstr "Kutoka kwa kichuja kilichoanzishwa"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "From the search box to the results, and through them"
+msgstr ""
+
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
 msgid "Fullscreen"
@@ -3811,6 +3815,10 @@ msgstr ""
 #. Link in the activity view. The main word is the one a variant belongs to
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to main word"
+msgstr ""
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Go to the special letters"
 msgstr ""
 
 #. Link in the activity view: goes to the entry that is a variant of another one
@@ -4973,7 +4981,15 @@ msgid "Next milestone: {0}. {1} to go."
 msgstr "Hatua inayofuata: {0}. {1} bado."
 
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous entry, in the same field"
+msgstr ""
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Next or previous field"
+msgstr ""
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous word, in the same field"
 msgstr ""
 
 #. Accessible label for the arrow button that shows the next picture in the fullscreen viewer

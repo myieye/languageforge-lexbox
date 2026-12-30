@@ -14,7 +14,12 @@ The app has this list too: press **Ctrl+/**, or choose **Help & More** and then
 | Press | To |
 |---|---|
 | **Ctrl+F** | search |
+| **↓** in the search box | go to the results. **↑** and **↓** go through them, **Enter** opens a word |
+| **Alt+Page Down**, **Alt+Page Up** (**Option** on a Mac) | go to the next or previous word |
 | **Ctrl+E** | add a new word |
+
+The next word opens at the same field. So to fill in one field of many words, such as the
+gloss, go to it in the first word, and then press **Alt+Page Down** after each.
 
 ## Add many words in a row
 
@@ -38,5 +43,6 @@ This works for parts of speech, semantic domains and all other lists to choose f
 | Press | To |
 |---|---|
 | **Tab**, **Shift+Tab** | go to the next or previous field |
+| **Alt+↓** (**Option+↓** on a Mac) | go to the [special letters](/fw-lite/special-letters) |
 | **Esc** | close a list or dialog |
 | **Ctrl+B** | show or hide the sidebar |
