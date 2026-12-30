@@ -90,6 +90,7 @@ msgid "\"{0}\" was added for everyone on this project."
 msgstr "\"{0}\" was added for everyone on this project."
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/project/add-words/added-words.svelte.ts
 msgid "\"{0}\" was deleted while you were changing it"
 msgstr "\"{0}\" was deleted while you were changing it"
 
