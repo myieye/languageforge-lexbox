@@ -390,7 +390,7 @@
               </ResponsiveMenu.Item>
             {/if}
             <ResponsiveMenu.Item icon="i-mdi-download" onSelect={onSaveAs}>
-              {$t`Save As`}
+              {$t`Save as`}
             </ResponsiveMenu.Item>
           </ResponsiveMenu.Content>
         </ResponsiveMenu.Root>

@@ -117,7 +117,7 @@
   <div class="flex flex-row mb-2 items-end mr-2 md:mr-0">
     <div class="sub-title my-0!">
       {#if server}
-        {$t`${server.displayName} Server`}
+        {$t`${server.displayName} server`}
       {:else}
         <div class="h-2 w-28 bg-secondary/50 rounded-full animate-pulse"></div>
       {/if}
@@ -125,7 +125,7 @@
     <div class="grow"></div>
     {#if status?.loggedIn}
       <Button icon="i-mdi-refresh"
-              title={$t`Refresh Projects`}
+              title={$t`Refresh projects`}
               {loading}
               class="mr-2"
               variant="ghost"

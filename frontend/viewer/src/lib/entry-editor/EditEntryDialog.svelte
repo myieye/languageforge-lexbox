@@ -13,7 +13,7 @@
 
   const api = useMiniLcmApi();
   const viewService = useViewService();
-  let entryLabel = $derived(pt($t`Entry`, $t`Word`, viewService.currentView));
+  let entryLabel = $derived(pt($t`entry`, $t`word`, viewService.currentView));
   let {
     entryId,
     open = $bindable(false),
@@ -57,7 +57,7 @@
   <Dialog.DialogContent>
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>
-        {currentMode === 'view' ? $t`View ${entryLabel}` : $t`Update ${entryLabel}`}
+        {currentMode === 'view' ? $t`View ${entryLabel}` : pt($t`Edit entry`, $t`Edit word`, viewService.currentView)}
       </Dialog.DialogTitle>
     </Dialog.DialogHeader>
     {#if entryResource.loading}
@@ -78,7 +78,7 @@
       {:else}
         <Button onclick={() => open = false} variant="secondary">{$t`Cancel`}</Button>
         <Button onclick={() => updateEntry()} disabled={updating || !entry || entryResource.loading} loading={updating}>
-          {$t`Update ${entryLabel}`}
+          {$t`Save`}
         </Button>
       {/if}
     </Dialog.DialogFooter>

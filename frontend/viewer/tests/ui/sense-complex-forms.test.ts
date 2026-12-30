@@ -59,6 +59,31 @@ test.describe('Sense complex forms', () => {
     await expect(sense2Field).not.toContainText('second');
   });
 
+  test('the dialog says whether the word or its only meaning is linked, also when the meaning has no text', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await page.evaluate(async (morphType) => {
+      const id = crypto.randomUUID();
+      await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
+        id, lexemeForm: {seh: 'qblank'}, citationForm: {}, note: {}, literalMeaning: {}, morphType, homographNumber: 0,
+        components: [], complexForms: [], complexFormTypes: [], publishIn: [],
+        senses: [{id: crypto.randomUUID(), entryId: id, gloss: {}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
+      }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    }, MorphTypeKind.Stem);
+    await projectPage.selectEntryByFilter('qblank');
+
+    const dialog = page.getByRole('dialog');
+    const fields = page.locator('[data-field-id="complexForms"]');
+    await expect(fields).toHaveCount(2);
+    const [entryField, senseField] = [fields.nth(0), fields.nth(1)];
+    await entryField.getByRole('button', {name: 'Link a whole word'}).click();
+    await expect(dialog).toHaveAccessibleDescription('qblank becomes part of the word you select.');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await senseField.getByRole('button', {name: 'Link a whole word'}).click();
+    await expect(dialog).toHaveAccessibleDescription('qblank (1) becomes part of the word you select.');
+  });
+
   test('adding a complex form from a sense links it to that sense', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
@@ -67,12 +92,12 @@ test.describe('Sense complex forms', () => {
 
     const [, sense1Field] = await complexFormFields(page);
     // The demo opens in the FieldWorks Lite view, which uses its simpler wording
-    await sense1Field.getByRole('button', {name: 'Part of'}).click();
+    await sense1Field.getByRole('button', {name: 'Link a whole word'}).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toHaveAccessibleDescription('Meaning 1: first');
+    await expect(dialog).toHaveAccessibleDescription(`cfpart${seeded.entryLinked.slice(-6)} (1 · first) becomes part of the word you select.`);
     await dialog.getByPlaceholder('Find word...').fill(seeded.unlinked);
     await dialog.getByText(seeded.unlinked, {exact: true}).click();
-    await dialog.getByRole('button', {name: 'Select Word'}).click();
+    await dialog.getByRole('button', {name: 'Select word'}).click();
     await expect(dialog).toBeHidden();
 
     await expect(sense1Field).toContainText(seeded.unlinked);
@@ -107,11 +132,11 @@ test.describe('Sense complex forms', () => {
     await expect(sense2Field).toContainText(seeded.senseLinked);
 
     // A whole-entry link to a complex form already linked through a sense is allowed
-    await entryField.getByRole('button', {name: 'Part of'}).click();
+    await entryField.getByRole('button', {name: 'Link a whole word'}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('Find word...').fill(seeded.senseLinked);
     await dialog.getByText(seeded.senseLinked, {exact: true}).click();
-    await dialog.getByRole('button', {name: 'Select Word'}).click();
+    await dialog.getByRole('button', {name: 'Select word'}).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => page.evaluate(async (id) => {
       const entry = await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id);
@@ -135,8 +160,8 @@ test.describe('Sense complex forms', () => {
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
     await page.getByRole('button', {name: 'Manage custom views'}).click();
-    await page.getByRole('button', {name: 'New Custom View'}).click();
-    const create = page.getByRole('dialog', {name: 'Create Custom View'});
+    await page.getByRole('button', {name: 'New custom view'}).click();
+    const create = page.getByRole('dialog', {name: 'New custom view'});
     const entryBox = create.locator('#field-entry-complexForms');
     const senseBox = create.locator('#field-sense-complexForms');
     await expect(senseBox).toHaveAccessibleName('Part of');
@@ -150,7 +175,7 @@ test.describe('Sense complex forms', () => {
 
     const name = `Sense field not saved ${crypto.randomUUID().slice(0, 6)}`;
     await create.getByPlaceholder('My custom view...').fill(name);
-    await create.getByRole('button', {name: 'Create View'}).click();
+    await create.getByRole('button', {name: 'Create view'}).click();
     await expect(create).toBeHidden();
     const saved = await page.evaluate(async (name) => {
       const views = await window.__PLAYWRIGHT_UTILS__.demoApi.getCustomViews();

@@ -53,25 +53,32 @@
   }
 
   function disableEntry(e: IEntry): false | { disableSenses?: true, reason: string } {
-    if (e.id === entry.id) return { reason: pt($t`Current Entry`, $t`Current Word`, viewService.currentView), disableSenses: true };
-    if (entry.components.some((c) => c.componentEntryId === e.id && !c.componentSenseId)) return { reason: pt($t`Component`, $t`Part`, viewService.currentView) };
-    if (entry.complexForms.some((cf) => cf.complexFormEntryId === e.id)) return { reason: pt($t`Complex Form`, $t`Part of`, viewService.currentView), disableSenses: true };
+    if (e.id === entry.id) return { reason: pt($t`Current entry`, $t`Current word`, viewService.currentView), disableSenses: true };
+    if (entry.components.some((c) => c.componentEntryId === e.id && !c.componentSenseId)) return { reason: $t`Component` };
+    if (entry.complexForms.some((cf) => cf.complexFormEntryId === e.id)) return { reason: pt($t`Complex form`, $t`Whole word`, viewService.currentView), disableSenses: true };
     return false;
   }
 
   function disableSense(s: ISense, e: IEntry): false | string {
-    if (entry.components.some((c) => c.componentEntryId === e.id && c.componentSenseId === s.id)) return pt($t`Component`, $t`Part of`, viewService.currentView);
+    if (entry.components.some((c) => c.componentEntryId === e.id && c.componentSenseId === s.id)) return $t`Component`;
     return false;
   }
+
+  const title = $derived($t`Link a component`);
+  const pickerDescription = $derived.by(() => {
+    const view = viewService.currentView;
+    const headword = writingSystemService.viewBestHeadwordWithHomograph(entry, view) || $t`Untitled`;
+    return pt($t`The entry or sense you select becomes a component of ${headword}.`, $t`The word or meaning you select becomes part of ${headword}.`, view);
+  });
 </script>
 
 <EntryOrSenseItemList bind:items={value} {readonly} orderable {onchange} getEntryId={(e) => e.componentEntryId} getHeadword={componentLabel}>
   {#snippet actions()}
-    <EntryOrSensePicker title={$t`Add component`} pick={(e) => addComponent(e)}
+    <EntryOrSensePicker {title} description={pickerDescription} pick={(e) => addComponent(e)}
       {disableEntry} {disableSense}>
       {#snippet trigger({ props })}
         <Button {...props} icon="i-mdi-plus" size="xs">
-          {$t`Component`}
+          {title}
         </Button>
       {/snippet}
     </EntryOrSensePicker>

@@ -76,7 +76,7 @@ export const entityConfig = {
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Note_field.htm',
     },
     publishIn: {
-      label: vt(msg`Publish Entry in`, msg`Publish Word in`),
+      label: vt(msg`Publish entry in`, msg`Publish word in`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Publication_Settings_flds/Publish_In_(Publication_Settings).htm',
     },
   },

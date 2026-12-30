@@ -185,7 +185,7 @@ export const SCENARIOS: Scenario[] = [
         t1: 'liteCopy',
         check: ['liteCopy'],
         badge: 'done',
-        text: 'You never have to remember what you changed offline. To be sure it all went out, open Sync Changes, tap Other FieldWorks Lite users and check that it says Up to date.',
+        text: 'You never have to remember what you changed offline. To be sure it all went out, open Sync changes, tap Other FieldWorks Lite users and check that it says Up to date.',
       },
     ],
   },
@@ -302,7 +302,7 @@ export const TRIGGER_INFO: Record<LegId, {title: string; body: string}> = {
   },
   leg2: {
     title: 'Sync in FieldWorks Classic (in Lexbox)',
-    body: 'In FieldWorks Lite: Sync Changes → FieldWorks Classic (in Lexbox) → Sync. Not Auto syncing under Other FieldWorks Lite users, which only moves changes between your device and Lexbox. People in the FieldWorks Lite beta also have “Sync FieldWorks Lite” on the project page on lexbox.org.',
+    body: 'In FieldWorks Lite: Sync changes → FieldWorks Classic (in Lexbox) → Sync. Not Auto syncing under Other FieldWorks Lite users, which only moves changes between your device and Lexbox. People in the FieldWorks Lite beta also have “Sync FieldWorks Lite” on the project page on lexbox.org.',
   },
   leg3: {
     title: 'Send/Receive',

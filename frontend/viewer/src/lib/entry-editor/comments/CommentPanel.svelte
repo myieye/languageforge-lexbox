@@ -114,7 +114,7 @@
 
 <div class="flex h-full min-h-0 flex-col overflow-hidden bg-background">
   {#if !showThreadDetail}
-    <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
       <div class="flex items-center gap-2">
         {#if onClose}
           <XButton class="size-6" onclick={onClose} />
@@ -124,7 +124,7 @@
       <div class="flex items-center gap-1.5">
         {#if canComment}
           <Button size="xs" icon="i-mdi-plus" class="h-7 px-2.5 text-xs" onclick={startAdding}>
-            {$t`Conversation`}
+            {$t`Start a conversation`}
           </Button>
         {/if}
       </div>
@@ -139,7 +139,7 @@
               <Textarea
                 autofocus
                 bind:value={newThreadText}
-                placeholder={$t`Start a conversation…`}
+                placeholder={$t`Start a conversation...`}
                 rows={3}
                 disabled={saving}
                 class="max-h-40 overflow-y-auto text-sm"
