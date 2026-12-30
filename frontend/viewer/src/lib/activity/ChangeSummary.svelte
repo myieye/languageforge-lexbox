@@ -220,7 +220,7 @@
   {/if}
 {:else if fact.kind === 'customFieldText'}
   {@const label = info?.target?.text ?? $t`custom field`}
-  {fact.action === 'clear' ? $t`Cleared ${label}` : $t`Changed ${label}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}
+  {#if fact.action === 'clear'}{$t`Cleared ${label}`}{#if fact.audio}{@render audioNote()}{:else if fact.ws}{@render wsAbbr(fact.ws)}{/if}{:else if fact.audio}{$t`Set ${label}`}{@render audioNote()}{:else}{@const value = fact.value ?? ''}{#if fact.ws}<T msg="Set # to #" cmt="First # is a field label plus writing-system abbreviation, second # is the new value">{label}{@render wsAbbr(fact.ws)}{#snippet second()}{@render chip(value, true)}{/snippet}</T>{:else}{$t`Set ${label} to`}{@render chip(value)}{/if}{/if}
 {:else if fact.kind === 'setDefaultTranslation'}
   {$t`Set default translation`}
 {:else if fact.kind === 'createObject'}
