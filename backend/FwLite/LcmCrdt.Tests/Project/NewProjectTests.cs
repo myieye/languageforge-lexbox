@@ -62,6 +62,58 @@ public class NewProjectTests : IAsyncLifetime
         writingSystems.Vernacular.Select(ws => (ws.WsId.Code, ws.Name)).Should().Equal(("qaa-x-myvillag", "My village"));
     }
 
+    [Fact]
+    public async Task ADictionaryIsNotListedUntilItIsComplete()
+    {
+        var listed = true;
+        await Projects.CreateProjectFromTemplate(new("Sena", "sena-seh", AfterCreate: (_, _) =>
+        {
+            listed = Projects.ListProjects().Any();
+            return Task.CompletedTask;
+        }), "seh");
+
+        listed.Should().BeFalse();
+        Projects.ListProjects().Should().ContainSingle();
+        Directory.GetFiles(_projectPath).Should().NotContain(file => file.EndsWith(CrdtProjectsService.UnfinishedExtension));
+    }
+
+    [Fact]
+    public async Task AStartThatWasKilledHalfwayCanBeRepeated()
+    {
+        var killed = Path.Join(_projectPath, "killed");
+        Directory.CreateDirectory(killed);
+        await Projects.CreateProjectFromTemplate(new("Sena", "sena-seh", AfterCreate: (_, _) =>
+        {
+            // what is on the disk if the app stops here
+            foreach (var file in Directory.GetFiles(_projectPath)) File.Copy(file, Path.Join(killed, Path.GetFileName(file)));
+            return Task.CompletedTask;
+        }), "seh");
+        await using var restarted = new ServiceCollection()
+            .AddTestLcmCrdtClient()
+            .Configure<LcmCrdtConfig>(config => config.ProjectPath = killed)
+            .BuildServiceProvider();
+        var projects = restarted.GetRequiredService<CrdtProjectsService>();
+
+        projects.ListProjects().Should().BeEmpty();
+        projects.UnusedProjectCode("Sena", "seh").Should().Be("sena-seh");
+        var project = await projects.CreateProjectFromTemplate(new("Sena", "sena-seh"), "seh");
+
+        projects.ListProjects().Should().ContainSingle();
+        await using var scope = restarted.CreateAsyncScope();
+        var writingSystems = await (await scope.ServiceProvider.OpenCrdtProject(project)).GetWritingSystems();
+        writingSystems.Vernacular.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AStartThatFailsLeavesNothing()
+    {
+        var create = () => Projects.CreateProjectFromTemplate(new("Sena", "sena-seh", AfterCreate: (_, _) => throw new IOException("disk full")), "seh");
+
+        await create.Should().ThrowAsync<IOException>();
+
+        Directory.GetFiles(_projectPath).Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("Sena", "seh", "sena-seh")]
     [InlineData("  My  Dictionary! ", "seh", "my-dictionary-seh")]

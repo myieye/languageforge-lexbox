@@ -130,12 +130,13 @@ public partial class CrdtProjectsService(
             {
                 var code = Path.GetFileName(dir);
                 var dbPath = LcmCrdtConfig.ProjectFolderDbPath(projectPath, code);
-                if (File.Exists(dbPath) && seenCodes.Add(code)) yield return (code, dbPath);
+                if (File.Exists(dbPath) && !IsUnfinished(dbPath) && seenCodes.Add(code)) yield return (code, dbPath);
             }
         }
 
         foreach (var file in Directory.EnumerateFiles(projectPath, "*.sqlite"))
         {
+            if (IsUnfinished(file)) continue;
             var code = Path.GetFileNameWithoutExtension(file);
             if (seenCodes.Add(code))
                 yield return (code, file);
@@ -208,7 +209,9 @@ public partial class CrdtProjectsService(
         UserProjectRole? Role = null,
         // Exact db path to create the project at, used verbatim instead of computing "{Path}/{Code}.sqlite".
         // May be a sqlite URI (tests use an in-memory shared-cache db). Mutually exclusive with Path.
-        string? DbPath = null);
+        string? DbPath = null,
+        // Not listed until AfterCreate is done. If the app stops before that, the next project with this code replaces it.
+        bool HideUntilFinished = false);
 
     public async Task<CrdtProject> CreateExampleProject(string name)
     {
@@ -244,6 +247,8 @@ public partial class CrdtProjectsService(
         var callerAfterCreate = request.AfterCreate;
         return await CreateProject(request with
         {
+            // nothing would ever add the rest of the template
+            HideUntilFinished = request.DbPath is null,
             AfterCreate = async (provider, project) =>
             {
                 var api = provider.GetRequiredService<IMiniLcmApi>();
@@ -288,6 +293,12 @@ public partial class CrdtProjectsService(
         };
         // the default location must also check the other layout, otherwise the same code could exist twice
         var existsInOtherLayout = request is { DbPath: null, Path: null } && ProjectExists(code);
+        var unfinishedMarker = sqliteFile + UnfinishedExtension;
+        if (File.Exists(unfinishedMarker) && !existsInOtherLayout)
+        {
+            await EnsureDeleteProject(sqliteFile);
+            File.Delete(unfinishedMarker);
+        }
         if (File.Exists(sqliteFile) || existsInOtherLayout)
         {
             var alreadyExists = $"Project already exists at '{sqliteFile}'";
@@ -297,6 +308,8 @@ public partial class CrdtProjectsService(
 
         if (request is { DbPath: null, Path: null } && config.Value.UseProjectFolders)
             Directory.CreateDirectory(Path.GetDirectoryName(sqliteFile)!);
+
+        if (request.HideUntilFinished) await File.Create(unfinishedMarker).DisposeAsync();
 
         var crdtProject = new CrdtProject(code, sqliteFile);
         await using var serviceScope = provider.CreateAsyncScope();
@@ -318,6 +331,7 @@ public partial class CrdtProjectsService(
             await (request.AfterCreate?.Invoke(serviceScope.ServiceProvider, crdtProject) ?? Task.CompletedTask);
             // Run EF migrate + FTS regenerate-if-missing (same path as opening an existing project).
             await currentProjectService.SetupProjectContext(crdtProject);
+            if (request.HideUntilFinished) File.Delete(unfinishedMarker);
         }
         catch (Exception e)
         {
@@ -333,6 +347,7 @@ public partial class CrdtProjectsService(
                 _ = EnsureDeleteProject(sqliteFile, suppressException: true);
             }
 
+            if (request.HideUntilFinished && !File.Exists(sqliteFile)) File.Delete(unfinishedMarker);
             throw;
         }
 
@@ -466,6 +481,10 @@ public partial class CrdtProjectsService(
     // source of truth — keep these in sync so a code valid here is also valid on the server.
     [GeneratedRegex(@"^[a-z\d][a-z-\d]*$")]
     public static partial Regex ProjectCode();
+
+    internal const string UnfinishedExtension = ".unfinished";
+
+    private static bool IsUnfinished(string dbPath) => File.Exists(dbPath + UnfinishedExtension);
 
     private const int MaxCodeLengthFromName = 40;
 

@@ -56,6 +56,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     LanguageCatalog languageCatalog,
     IServiceProvider serviceProvider)
 {
+    private readonly SemaphoreSlim _createProjectLock = new(1, 1);
     private IProjectProvider? FwDataProjectProvider => projectProviders.FirstOrDefault(p => p.DataFormat == ProjectDataFormat.FwData);
     [JSInvokable]
     public bool SupportsFwData() => FwDataProjectProvider is not null;
@@ -244,11 +245,20 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
             var author = authorServer is null ? (await FindLexboxAccount())?.User
                 : await oAuthClientFactory.GetClient(authorServer).GetCachedUser()
                     ?? throw new InvalidOperationException($"Not logged in to {authorServer.DisplayName}");
-            var project = await crdtProjectsService.CreateProjectFromTemplate(
-                new(name, crdtProjectsService.UnusedProjectCode(name, words.Code), Role: UserProjectRole.Manager,
-                    AuthenticatedUser: author?.Name, AuthenticatedUserId: author?.Id),
-                words, meanings);
-            return project.Name;
+            // Two windows could pick the same unused code
+            await _createProjectLock.WaitAsync();
+            try
+            {
+                var project = await crdtProjectsService.CreateProjectFromTemplate(
+                    new(name, crdtProjectsService.UnusedProjectCode(name, words.Code), Role: UserProjectRole.Manager,
+                        AuthenticatedUser: author?.Name, AuthenticatedUserId: author?.Id),
+                    words, meanings);
+                return project.Name;
+            }
+            finally
+            {
+                _createProjectLock.Release();
+            }
         });
     }
 

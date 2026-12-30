@@ -87,6 +87,8 @@ public class LanguageCatalog
         {
             // Only accents: in other scripts these marks are vowels
             if (c is >= '\u0300' and <= '\u036F') continue;
+            // e.g. people type kiche for K’iche’, and sena malawi for "Sena, Malawi"
+            if (c is '\'' or '`' or '‘' or '’' or '\u02BB' or '\u02BC' or 'ꞌ' or ',') continue;
             normalized.Append(char.ToLowerInvariant(c));
         }
         return normalized.ToString();
@@ -102,9 +104,9 @@ public class LanguageCatalog
         [
             .. tags
                 .Where(tag => tag.Name is not null && !tag.Tag.StartsWith('_'))
-                // The scripts and regions of a language share its code. The entry of the code itself has the best names.
+                // The scripts and regions of a language share its code. The entry of the code itself has the best names. Chinese has none, only one per country.
                 .GroupBy(tag => tag.Tag.Split('-')[0])
-                .Select(group => ToLanguage(group.Key, group.OrderBy(tag => tag.Tag.Length).ToArray()))
+                .Select(group => ToLanguage(group.Key, group.OrderBy(tag => tag.Tag.Length).ThenByDescending(tag => tag.Names?.Length).ToArray()))
                 .OfType<Language>()
         ];
     }

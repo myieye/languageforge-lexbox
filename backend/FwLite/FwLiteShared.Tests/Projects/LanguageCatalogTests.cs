@@ -27,6 +27,12 @@ public class LanguageCatalogTests(LanguageCatalogTests.Fixture fixture) : IClass
     [InlineData("deu", "de")]
     [InlineData("swh", "sw")]
     [InlineData("en", "en")]
+    [InlineData("Mandarin", "zh")]
+    [InlineData("cmn", "zh")]
+    [InlineData("中文", "zh")]
+    [InlineData("kiche", "quc")]
+    [InlineData("K\u02bciche\u02bc", "quc")]
+    [InlineData("sena malawi", "swk")]
     public void FindsALanguageFirst(string query, string code)
     {
         Search(query).First().Code.Should().Be(code);
@@ -47,10 +53,19 @@ public class LanguageCatalogTests(LanguageCatalogTests.Fixture fixture) : IClass
         Search("chisena").Should().Contain(l => l.Code == "seh" && l.Name == "Sena" && l.MatchedName == "Chisena");
     }
 
+    [Fact]
+    public void AMemberOfAMacrolanguageIsNotListedTwice()
+    {
+        Search("swahili").Should().NotContain(l => l.Code == "swh");
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
     [InlineData("a")]
+    [InlineData("'")]
+    [InlineData(",")]
+    [InlineData("''")]
     [InlineData("no language has this name")]
     [InlineData("qaa")]
     [InlineData("unlisted")]
