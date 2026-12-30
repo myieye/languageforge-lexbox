@@ -1,6 +1,6 @@
 // Choosing instead of typing: parts of speech, semantic domains, links between words, and a meaning for a word that exists.
 import {wait} from './app.mjs';
-import {tokens} from './model.mjs';
+import {tidy, tokens} from './model.mjs';
 
 const pick = (list, r) => list[Math.floor(r * list.length)];
 const uuid = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/;
@@ -116,9 +116,13 @@ export const lists = {
     await row.waitFor({timeout: this.healthy ? 3000 : 9000}).catch(() => {});
     if (!(await this.click(row))) { await this.p.keyboard.press('Escape'); await wait(200); return 'no word ' + text; }
     await wait(300);
+    let meaning;
     if (s.field === 'components' && sense < 0.5) { // a meaning instead of the word
       const senses = this.dialog().locator('[data-collapsible-content] :is([role=row],button)').filter({hasText: /\w/}), n = await senses.count();
-      if (n > 1) await this.click(senses.nth(1 + Math.floor(sense * 2 * (n - 1))));
+      if (n > 1) {
+        const row = senses.nth(1 + Math.floor(sense * 2 * (n - 1))), shown = await row.innerText({timeout: 500}).catch(() => '');
+        if (await this.click(row)) meaning = shown;
+      }
     }
     const button = this.dialog().getByRole('button', {name: /^Select (word|entry|meaning|sense)$/});
     if (how > 0.9 || !(await this.click(button))) { await this.click(this.dialog().getByRole('button', {name: 'Cancel'})); await wait(200); return 'cancelled'; }
@@ -143,9 +147,12 @@ export const lists = {
       const other = key.split(/[/.]/).find((id) => uuid.test(id) && id !== here && this.model.places.has(id + '/lexemeForm/seh'));
       if (other && ![...this.model.allowed(other + '/lexemeForm/seh')].some((v) => v.includes(text)))
         this.problems.push({kind: 'linked with another word', place: key, expected: text, found: [...this.model.allowed(other + '/lexemeForm/seh')].join()});
+      const part = key.split('.')[1];
+      if (s.field === 'components' ? !!part !== !!meaning || part && !tidy(meaning).includes([...this.model.allowed(part + '/gloss/en')][0]) : part !== (s.ofWord ? undefined : s.id))
+        this.problems.push({kind: 'linked with another meaning', place: key, expected: meaning ?? (s.ofWord ? 'the whole word' : s.id), found: part ?? 'the whole word'});
       this.chosen(key, '', 'part');
     }
-    return `${s.field} ${text}: ${added}`;
+    return `${s.field} ${text}${meaning ? ', meaning ' + tidy(meaning) : ''}: ${added}`;
   },
   async unlink([which]) {
     const s = pick((await this.spots('[data-field-id="components"] [aria-haspopup=menu],[data-field-id="complexForms"] [aria-haspopup=menu]')).filter((s) => s.id), which);
@@ -186,6 +193,7 @@ export const lists = {
     if (!(await button.count())) { await this.click(this.dialog().locator('li button').filter({hasText: text}).first()); await wait(300); }
     item.trying = true;
     item.becomes = {kind: 'meaning', parent: target};
+    if (more < 0.5 && this.healthy) done += ', ' + await this.freeze([0.2]);
     if (!(await this.click(button))) { item.trying = false; item.becomes = undefined; return done + ', no button'; }
     if (more < 0.5) done += ', then ' + await this.type([0, 1, 0, 0], 'gloss'); // goes on typing
     if (this.healthy) for (let i = 0; i < 30 && await this.dialogTitle(); i++) await wait(50);

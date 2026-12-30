@@ -345,12 +345,16 @@ export class Robot {
     this.taskLeft('submitted'); // goes to the next one
     if (/^\W*Restore/.test(on) && this.model.removed.has(id)) this.model.restore(id);
     await this.p.keyboard.press('Enter'); }
-  async submit() {
+  async submit(r) {
     const title = await this.dialogTitle();
     if (!title) return this.sendComment();
     const button = this.dialog().getByRole('button', {name: /^((add|new|create) (word|entry|meaning|sense|example|picture)|save)$/i}).last();
     if (this.p.robot.item) this.p.robot.item.trying = true;
+    // goes on typing while it is being saved
+    const more = r?.[1] < 0.3 && this.healthy && this.p.robot.item && !/picture|caption/.test(this.p.robot.item.kind);
+    if (more) await this.freeze([0.2]);
     if (!(await this.click(button))) { if (this.p.robot.item) this.p.robot.item.trying = false; return 'no button'; }
+    if (more && await this.dialogTitle() === title) return 'then ' + await this.type([r[0], 1, 0, 0]);
     if (this.healthy) for (let i = 0; i < 40 && (await this.dialogTitle()) === title; i++) await wait(50);
     if (await this.dialogTitle() === title && this.p.robot.item) this.p.robot.item.unanswered = true;
   }

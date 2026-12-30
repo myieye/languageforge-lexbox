@@ -56,7 +56,13 @@ async function look(robot, item) {
     await open(item.entry);
     await press(p.getByRole('button', {name: /^Comments/}).first());
     await wait(800);
-    return ' ' + await p.evaluate(() => [...document.querySelectorAll('textarea')].map((e) => e.value).join(' ') + document.body.innerText);
+    let all = '';
+    for (let i = 0; i < 6; i++) { // each about something else; the others are listed as "Draft"
+      all += ' ' + await p.evaluate(() => [...document.querySelectorAll('textarea')].map((e) => e.value).join(' '));
+      if (tokens(item.values.get('text')).every((t) => all.includes(t)) || !(await robot.click(p.getByRole('button', {name: /^Draft /}).last()))) break;
+      await wait(400);
+    }
+    return all;
   }
   const entries = await robot.app.api(robot.code, 'GET', 'entries?count=100000');
   const entry = entries.find((e) => e.id === item.parent || e.senses.some((s) => s.id === item.parent || s.pictures.some((x) => x.id === item.target)));
