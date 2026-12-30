@@ -264,6 +264,31 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
     }
 
     [Fact]
+    public async Task ProjectActivity_ChangeInfo_NamesTheDefaultView_EvenAfterDelete()
+    {
+        var id = Guid.NewGuid();
+        await DataModel.AddChange(ClientId, new CreateCustomViewChange(id, new CustomView { Id = id, Name = "My View" }), Meta());
+        await DataModel.AddChange(ClientId, new SetViewAssignmentChange(ViewAssignment.EveryoneId, id.ToString()), Meta());
+        (await Target()).Should().Be("My View");
+        (await Service.ProjectActivity(0, 1, new ActivityQuery())).Single().ChangeName.Should().Be("Set default view");
+        (await Service.ListActivityChangeTypes()).Should().Contain(t => t.Label == "Set default view");
+
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<CustomView>(id), Meta());
+        (await Target()).Should().Be("My View");
+
+        async Task<string?> Target() => (await Service.ProjectActivity(0, 100, new ActivityQuery()))
+            .SelectMany(a => a.Changes).Single(c => c.Entity.Change is SetViewAssignmentChange).Info.Target?.Text;
+    }
+
+    [Theory, InlineData("FieldWorks"), InlineData("Later"), InlineData(null), InlineData("5f0c1f0e-7f39-4d5e-8a55-0d3f5a0c9b11")]
+    public async Task ProjectActivity_ChangeInfo_LeavesTheDefaultViewUnnamed_WhenItIsNoCustomView(string? viewId)
+    {
+        await DataModel.AddChange(ClientId, new SetViewAssignmentChange(ViewAssignment.EveryoneId, viewId), Meta());
+        (await Service.ProjectActivity(0, 100, new ActivityQuery()))
+            .SelectMany(a => a.Changes).Single(c => c.Entity.Change is SetViewAssignmentChange).Info.Target.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ProjectActivity_ChangeInfo_NamesPluginSubject_EvenAfterDelete()
     {
         var id = Guid.NewGuid();

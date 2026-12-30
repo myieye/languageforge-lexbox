@@ -586,6 +586,16 @@
       Id PK
     Foreign keys: 
       VariantType {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+  EntityType: ViewAssignment
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      DeletedAt (DateTimeOffset?)
+      SnapshotId (no field, Guid?) Shadow FK Index
+      ViewId (string)
+    Keys: 
+      Id PK
+    Foreign keys: 
+      ViewAssignment {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       SnapshotId Unique
     Annotations: 
@@ -593,6 +603,7 @@
       Relational:Schema: 
       Relational:SqlQuery: 
       Relational:TableName: VariantType
+      Relational:TableName: ViewAssignment
       Relational:ViewName: 
       Relational:ViewSchema: 
   EntityType: WritingSystem

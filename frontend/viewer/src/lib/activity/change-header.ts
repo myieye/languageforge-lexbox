@@ -4,6 +4,9 @@ import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt
 import type {AnchorText} from '$lib/entry-editor/diff-view/anchor-text';
 import {isCommentType, isObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 
+/** The view assignment for everyone in the project, which is its default view. The backend's `ViewAssignment.EveryoneId` */
+export const EVERYONE_VIEW_ASSIGNMENT_ID = '7a82333b-75cd-41cc-ace5-1a9652551cb8';
+
 /** How the activity preview names a change: each kind gets its own header. */
 export type ChangeKind = 'entry' | 'sense' | 'example' | 'complexFormComponent' | 'variant' | 'object' | 'comment' | 'unknown';
 

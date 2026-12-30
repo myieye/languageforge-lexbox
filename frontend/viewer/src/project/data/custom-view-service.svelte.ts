@@ -1,6 +1,7 @@
 import {type ICustomView} from '$lib/dotnet-types';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
-import type {ResourceReturn} from 'runed';
+import type {DetachedResourceReturn} from '$project/detached-resource';
+import type {DefaultViewId} from '$lib/views/default-view';
 
 const symbol = Symbol.for('fw-lite-custom-view-service');
 
@@ -11,13 +12,18 @@ export function useCustomViewService(): CustomViewService {
 
 export class CustomViewService {
   #projectContext: ProjectContext;
-  #customViewsResource: ResourceReturn<ICustomView[], unknown, true>;
+  #customViewsResource: DetachedResourceReturn<ICustomView[]>;
+  #defaultViewResource: DetachedResourceReturn<DefaultViewId>;
 
   constructor(projectContext: ProjectContext) {
     this.#projectContext = projectContext;
     this.#customViewsResource = projectContext.apiResource([], async (api) => {
       if (!this.#projectContext.features.customViews) return [];
       return api.getCustomViews();
+    });
+    this.#defaultViewResource = projectContext.apiResource<DefaultViewId>(undefined, async (api) => {
+      if (!this.#projectContext.features.customViews) return undefined;
+      return (await api.getDefaultView()) ?? null;
     });
   }
 
@@ -26,6 +32,51 @@ export class CustomViewService {
     return this.#customViewsResource.current
       .toSorted((a, b) => a.name.localeCompare(b.name));
   });
+
+  /** The view for people who haven't chosen one. Undefined when it isn't known, see {@link DefaultViewId} */
+  defaultViewId: DefaultViewId = $derived.by(() => {
+    if (!this.#projectContext.features.customViews) return undefined;
+    return this.#defaultViewResource.current;
+  });
+
+  defaultViewFailed: boolean = $derived.by(() => !!this.#defaultViewResource.error);
+
+  /** Whether the views and the default have arrived, failed, or don't exist in this project */
+  settled: boolean = $derived.by(() => {
+    if (!this.#projectContext.featuresSettled) return false;
+    if (!this.#projectContext.features.customViews) return true;
+    // Reading them starts loading both at once
+    void this.#customViewsResource.current;
+    void this.#defaultViewResource.current;
+    return [this.#customViewsResource, this.#defaultViewResource].every((r) => r.loaded || !!r.error);
+  });
+
+  async refresh(): Promise<void> {
+    if (!this.#projectContext.features.customViews) return;
+    await Promise.all([this.#customViewsResource.refetch(), this.#defaultViewResource.refetch()]);
+  }
+
+  /**
+   * What the project says at this moment. Leaves {@link current} alone, so that no field moves in an open word.
+   * The default is undefined when it couldn't be read.
+   */
+  async newest(): Promise<{customViews: ICustomView[]; defaultViewId: DefaultViewId}> {
+    if (!this.#projectContext.features.customViews) return {customViews: [], defaultViewId: undefined};
+    try {
+      const api = this.#projectContext.api;
+      const [customViews, defaultViewId] = await Promise.all([api.getCustomViews(), api.getDefaultView()]);
+      this.#defaultViewResource.mutate(defaultViewId ?? null);
+      return {customViews, defaultViewId: defaultViewId ?? null};
+    } catch (error) {
+      console.warn('Could not read the default view', error);
+      return {customViews: [], defaultViewId: undefined};
+    }
+  }
+
+  async setDefaultView(viewId: string): Promise<void> {
+    await this.#projectContext.api.setDefaultView(viewId);
+    this.#defaultViewResource.mutate(viewId);
+  }
 
   async add(customView: ICustomView): Promise<ICustomView> {
     const created = await this.#projectContext.api.createCustomView(customView);

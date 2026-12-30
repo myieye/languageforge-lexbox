@@ -95,9 +95,10 @@ If someone else deletes the word or meaning while you record, you can still down
 
 :::tip[Used FieldWorks Classic before?]
 FieldWorks Lite says *word* and *meaning* where FieldWorks Classic says *entry* and
-*sense*, and its default view hides some fields. To see more fields, with their FieldWorks
+*sense*, and its **FieldWorks Lite** view hides some fields. To see more fields, with their FieldWorks
 Classic names, select <AppIcon name="layers" label="view options" /> above the word
-list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic fields aren't in FieldWorks Lite yet.
+list, then under **View** choose **FieldWorks Classic**. See
+[Choose which fields you see](/fw-lite/views). Some FieldWorks Classic fields aren't in FieldWorks Lite yet.
 Fields that your team added itself are: see [Use custom fields](/fw-lite/custom-fields).
 
 <Screenshot name="view-options" width={271} alt="The view options, with FieldWorks Lite and FieldWorks Classic under View" />

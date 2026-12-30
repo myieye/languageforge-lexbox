@@ -658,6 +658,12 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(found ? (JSON.parse(JSON.stringify(found)) as ICustomView) : undefined);
   }
 
+  // In the session storage, so that it's still there when a test opens the project again
+  async getDefaultView(): Promise<string | undefined> {
+    await delay(Number(sessionStorage.getItem('demo-default-view-delay') ?? 0));
+    return sessionStorage.getItem('demo-default-view') ?? undefined;
+  }
+
   private _entries = entries;
   private _variantTypes = variantTypes;
 
@@ -1127,6 +1133,12 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   deleteCustomView(_id: string): Promise<void> {
     this._customViews = this._customViews.filter(v => v.id !== _id);
+    return Promise.resolve();
+  }
+
+  setDefaultView(viewId: string | undefined): Promise<void> {
+    if (viewId) sessionStorage.setItem('demo-default-view', viewId);
+    else sessionStorage.removeItem('demo-default-view');
     return Promise.resolve();
   }
 

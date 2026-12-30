@@ -2802,5 +2802,8 @@
     "$type": "RemoveReversalSenseChange",
     "SenseId": "aa0f0283-4dd0-a23c-e51d-0e9f208f3891",
     "EntityId": "3e746fc7-99ac-2c52-c67c-b874f3c3213b"
+    "$type": "SetViewAssignmentChange",
+    "ViewId": "invoice",
+    "EntityId": "4d4bda28-bdfd-9cad-5e80-de4ae858280d"
   }
 ]

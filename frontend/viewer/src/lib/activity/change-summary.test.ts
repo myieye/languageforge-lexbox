@@ -325,6 +325,19 @@ describe('describeChange', () => {
       .toEqual([{kind: 'commentThread', action: 'reopen'}]);
   });
 
+  it('names the default view, and says when there is none any more', () => {
+    const everyone = '7a82333b-75cd-41cc-ace5-1a9652551cb8';
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', ViewId: 'FieldWorks', EntityId: everyone})))
+      .toEqual([{kind: 'setDefaultView', viewId: 'FieldWorks'}]);
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', viewId: null, entityId: everyone})))
+      .toEqual([{kind: 'setDefaultView', viewId: undefined}]);
+  });
+
+  it('does not call a view for somebody else the default view', () => {
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', ViewId: 'FieldWorks', Role: 'Editor', EntityId: 'someone'})))
+      .toEqual([{kind: 'editObject', object: 'viewAssignment'}]);
+  });
+
   it('handles every backend change type (generated list)', () => {
     const unhandled = knownChangeTypes.filter((type) =>
       describeChange(changeEntity({'$type': type})).some((fact) => fact.kind === 'unknown'));

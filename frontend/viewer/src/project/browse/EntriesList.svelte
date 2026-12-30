@@ -113,8 +113,8 @@
   const loaderOptions = {
     query: () => ({search, sort, gridifyFilter, matchDiacritics}),
     renderedRows,
-    // the sort writing system can default to the view's first vernacular, which isn't known until these load
-    ready: () => writingSystemService.loaded,
+    // the sort writing system can default to the view's first vernacular, and the view also filters and shows the rows
+    ready: () => writingSystemService.loaded && viewService.ready,
   };
   let entryLoader = $derived(!miniLcmApi ? undefined : untrack(() => new EntryLoaderService(miniLcmApi, loaderOptions)));
   watch(

@@ -8,8 +8,8 @@ async function openManageCustomViews(page: Page) {
   await projectPage.goto();
   await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
   await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).click();
-  await page.getByRole('button', {name: 'Manage custom views'}).click();
-  const manage = page.getByRole('dialog', {name: 'Manage Custom Views'});
+  await page.getByRole('button', {name: 'Manage views'}).click();
+  const manage = page.getByRole('dialog', {name: 'Manage Views'});
   await expect(manage).toBeVisible();
   const trash = manage.getByRole('button').filter({has: page.locator('.i-mdi-trash-can-outline')}).first();
   return {manage, trash};

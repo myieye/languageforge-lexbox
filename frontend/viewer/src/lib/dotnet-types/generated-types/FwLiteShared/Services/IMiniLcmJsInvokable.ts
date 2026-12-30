@@ -51,6 +51,7 @@ export interface IMiniLcmJsInvokable
 	getVariantTypes() : Promise<IVariantType[]>;
 	getCustomViews() : Promise<ICustomView[]>;
 	getCustomView(id: string) : Promise<ICustomView | undefined>;
+	getDefaultView() : Promise<string | undefined>;
 	getComplexFormType(id: string) : Promise<IComplexFormType | undefined>;
 	getMorphTypes() : Promise<IMorphTypeWithEntryCount[]>;
 	countEntries(query?: string, options?: IFilterQueryOptions) : Promise<number>;
@@ -86,6 +87,7 @@ export interface IMiniLcmJsInvokable
 	createCustomView(customView: ICustomView) : Promise<ICustomView>;
 	updateCustomView(customView: ICustomView) : Promise<ICustomView>;
 	deleteCustomView(id: string) : Promise<void>;
+	setDefaultView(viewId?: string) : Promise<void>;
 	getPlugins() : Promise<IPlugin[]>;
 	getPlugin(id: string) : Promise<IPlugin | null>;
 	createPlugin(plugin: IPlugin) : Promise<IPlugin>;

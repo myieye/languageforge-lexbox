@@ -12,13 +12,14 @@ import type {
   ISemanticDomain,
   IUserComment,
   IVariantType,
+  IViewAssignment,
   IWritingSystem,
 } from '$lib/dotnet-types';
 import type {EntityType} from '$lib/views/entity-config';
 
 // 'text' is diffed character by character; the other scalars are replaced whole.
 export type DiffRow = {label: string} & (
-  | {kind: 'text' | 'multiString' | 'richMultiString' | 'boolean' | 'wsType' | 'viewBase' | 'wsList' | 'stringList' | 'threadStatus'}
+  | {kind: 'text' | 'multiString' | 'richMultiString' | 'boolean' | 'wsType' | 'viewBase' | 'view' | 'wsList' | 'stringList' | 'threadStatus'}
   | {kind: 'viewFields'; entity: EntityType}
 );
 
@@ -46,6 +47,7 @@ export const objectDiffRows: {
   ReversalEntry: DiffRows<IReversalEntry>;
   CustomView: DiffRows<ICustomView>;
   CustomFieldDefinition: DiffRows<ICustomFieldDefinition>;
+  ViewAssignment: DiffRows<IViewAssignment>;
   Plugin: DiffRows<IPlugin>;
 } = {
   PartOfSpeech: {name, id: null, deletedAt: null, predefined: null},
@@ -121,6 +123,7 @@ export const objectDiffRows: {
     id: null,
     deletedAt: null,
   },
+  ViewAssignment: {viewId: {label: msg`View`, kind: 'view'}, id: null, deletedAt: null},
   Plugin: {
     name: {label: msg`Name`, kind: 'text'},
     description: {label: msg`Description`, kind: 'text'},

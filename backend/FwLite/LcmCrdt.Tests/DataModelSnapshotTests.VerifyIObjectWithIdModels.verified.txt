@@ -66,6 +66,8 @@
   {
     DerivedType: VariantType,
     TypeDiscriminator: VariantType
+    DerivedType: ViewAssignment,
+    TypeDiscriminator: ViewAssignment
   },
   {
     DerivedType: WritingSystem,

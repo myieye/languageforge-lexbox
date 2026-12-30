@@ -64,6 +64,7 @@ export type ChangeType =
   | 'SetPartOfSpeechChange'
   | 'UndoMerge:Entry'
   | 'UndoMerge:Sense'
+  | 'SetViewAssignmentChange'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
@@ -162,6 +163,7 @@ export const knownChangeTypes = [
   'SetPartOfSpeechChange',
   'UndoMerge:Entry',
   'UndoMerge:Sense',
+  'SetViewAssignmentChange',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
   'create:pendingUpload',

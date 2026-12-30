@@ -108,6 +108,10 @@ msgstr ""
 msgid "(no headword)"
 msgstr ""
 
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "(unavailable view)"
+msgstr ""
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(unknown)"
 msgstr "(tidak diketahui)"
@@ -1889,6 +1893,10 @@ msgstr ""
 msgid "Couldn't load results for this search. Showing the previous results."
 msgstr ""
 
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Couldn't load the default view."
+msgstr ""
+
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Couldn't load the plugin file."
 msgstr ""
@@ -2131,7 +2139,11 @@ msgid "custom views"
 msgstr ""
 
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Custom views are shared with everyone in this project. Each person chooses which view they use."
+msgid "Custom views"
+msgstr ""
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Custom views are shared with everyone in this project. Everyone can choose another view."
 msgstr ""
 
 #. Theme option
@@ -2151,6 +2163,19 @@ msgstr "Papan pemuka gagal dimuatkan"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Decline"
+msgstr ""
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Default"
+msgstr ""
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Default view"
+msgstr ""
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Default view changed. Others get it when they next open the project."
 msgstr ""
 
 #. Field label
@@ -4030,6 +4055,7 @@ msgid "Loading projects..."
 msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Loading..."
 msgstr "Memuat..."
@@ -4129,16 +4155,13 @@ msgstr "Pastikan [perubahan anda diselaraskan]({0}) ke Lexbox."
 msgid "Making sure the project is up to date can take a few minutes. Please keep the app open."
 msgstr ""
 
-#. Button label in view picker; opens the manage custom views dialog.
-#. Only visible to project managers.
 #: src/lib/views/custom/ManageCustomViewsButton.svelte
-msgid "Manage custom views"
-msgstr "Kelola paparan tersuai"
+msgid "Manage views"
+msgstr ""
 
-#. Dialog title for managing all custom views (create, edit, delete).
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Manage Custom Views"
-msgstr "Kelola Paparan Tersuai"
+msgid "Manage Views"
+msgstr ""
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Manager"
@@ -4821,6 +4844,10 @@ msgstr "Tiada"
 msgid "Not allowed to use the internet"
 msgstr ""
 
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Not available ({0})"
+msgstr ""
+
 #. List of possible duplicates (words that look alike): tab, and the button that says that the two words of a set are different words
 #: src/lib/merge/DuplicateSetCard.svelte
 #: src/lib/merge/DuplicatesView.svelte
@@ -4872,6 +4899,10 @@ msgstr ""
 
 #: src/lib/entry-editor/UnsavedAlert.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
+msgstr ""
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Not set ({0})"
 msgstr ""
 
 #: src/lib/merge/MergeResult.svelte
@@ -5334,6 +5365,10 @@ msgstr ""
 msgid "Pending"
 msgstr "Tertunda"
 
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "People see this view until they choose another one on their device."
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Permissions"
 msgstr ""
@@ -5595,6 +5630,10 @@ msgstr "Projek {0} tidak ditemui pada {1}"
 #: src/home/Server.svelte
 msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
 msgstr "Projek {0} pada {1} belum disediakan untuk FieldWorks Lite"
+
+#: src/project/browse/ViewPicker.svelte
+msgid "Project default"
+msgstr ""
 
 #: src/DotnetProjectView.svelte
 msgid "Project not found"
@@ -5975,6 +6014,10 @@ msgstr ""
 #. Activity-log line for a sense-picture change. A leading chip shows the sense (subject). Paired with "Added picture", "Updated picture", "Reordered pictures".
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Removed picture"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Removed the default view"
 msgstr ""
 
 #. Activity-log line, followed by the name of the type, e.g. "Plural"
@@ -6600,9 +6643,17 @@ msgstr ""
 msgid "Set as the main publication"
 msgstr ""
 
+#: src/lib/activity/change-labels.ts
+msgid "Set default view"
+msgstr ""
+
 #. Activity-log line. The FieldWorks homograph number (disambiguates entries with the same headword) was set; a chip with the number follows.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set homograph number to"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Set the default view"
 msgstr ""
 
 #. Sidebar menu item
@@ -7411,6 +7462,10 @@ msgstr ""
 msgid "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to make this change to your dictionary:"
 msgstr ""
 
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "This is the default view. People who haven't chosen a view will see {0}."
+msgstr ""
+
 #. Explains why the app asks for the user's name: it is shown on their edits and comments.
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
@@ -7660,6 +7715,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/lib/merge/DuplicatesView.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
 #: src/project/add-words/WordCard.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
@@ -8146,12 +8202,17 @@ msgid "Version"
 msgstr ""
 
 #. Button label
+#: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
 msgstr "Lihat"
 
 #: src/lib/entry-editor/EditEntryDialog.svelte
 msgid "View {0}"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "view assignment"
 msgstr ""
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).

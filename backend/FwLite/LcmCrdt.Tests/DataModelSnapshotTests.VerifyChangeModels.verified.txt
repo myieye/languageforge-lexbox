@@ -290,6 +290,8 @@
   {
     DerivedType: SetReversalEntryParentChange,
     TypeDiscriminator: SetParentChange:ReversalEntry
+    DerivedType: SetViewAssignmentChange,
+    TypeDiscriminator: SetViewAssignmentChange
   },
   {
     DerivedType: UpdateSensePictureChange,

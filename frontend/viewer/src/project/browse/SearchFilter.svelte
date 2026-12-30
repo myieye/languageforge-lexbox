@@ -98,7 +98,9 @@
 <Hotkey key="f" onHotkey={focusSearch} />
 
 {#snippet placeholder()}
-  {#if stats.current?.totalEntryCount !== undefined}
+  {#if !viewService.ready}
+    <!-- says "words" or "entries", depending on the view -->
+  {:else if stats.current?.totalEntryCount !== undefined}
     <ViewT view={viewService.currentView} classic={$t`Filter # entries`} lite={$t`Filter # words`}>
       <span class="font-bold">
         {formatNumber(stats.current.totalEntryCount)}

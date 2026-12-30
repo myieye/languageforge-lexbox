@@ -7,6 +7,7 @@
   import ManageCustomViewsButton from '$lib/views/custom/ManageCustomViewsButton.svelte';
   import TurnOnAudioButton from '$lib/components/audio/TurnOnAudioButton.svelte';
   import Markdown from 'svelte-exmarkdown';
+  import {onMount} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {isCustomView} from '$lib/views/view-data';
   import {ViewBase} from '$lib/dotnet-types';
@@ -22,9 +23,10 @@
     return isCustomView(view) && customFieldService.current.some((field) => field.valuesAreSynced)
       && ![...view.entryFields, ...view.senseFields, ...view.exampleFields].some((field) => field.show && isCustomFieldId(field.fieldId));
   });
+  onMount(() => void viewService.refreshDefaultView());
 
   function getCurrentView() {
-    return viewService.currentView.id;
+    return viewService.ready ? viewService.currentView.id : '';
   }
   function setCurrentView(id: string) {
     viewService.selectView(id);
@@ -64,6 +66,9 @@
         {view.name}
         {#if isCustomView(view)}
           <span class="text-muted-foreground">({view.base === ViewBase.FieldWorks ? 'Classic' : 'Lite'})</span>
+        {/if}
+        {#if view.id === viewService.defaultView?.id}
+          <span class="text-muted-foreground">· {$t`Project default`}</span>
         {/if}
       </span>
     </RadioGroup.Option>

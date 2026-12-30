@@ -368,7 +368,7 @@ test.describe('in the view form', () => {
   async function openForm(page: Page, view: string): Promise<Locator> {
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
-    await page.getByRole('button', {name: 'Manage custom views'}).click();
+    await page.getByRole('button', {name: 'Manage views'}).click();
     await page.getByRole('button', {name: `Edit ${view}`}).click();
     return page.getByRole('dialog', {name: 'Edit Custom View'});
   }
@@ -396,7 +396,7 @@ test.describe('in the view form', () => {
     await openAmbuk(page);
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
-    await page.getByRole('button', {name: 'Manage custom views'}).click();
+    await page.getByRole('button', {name: 'Manage views'}).click();
     await page.getByRole('button', {name: /create|new/i}).filter({visible: true}).last().click();
     const form = page.getByRole('dialog', {name: 'Create custom view'});
     await form.getByRole('checkbox', {name: 'Region'}).click();

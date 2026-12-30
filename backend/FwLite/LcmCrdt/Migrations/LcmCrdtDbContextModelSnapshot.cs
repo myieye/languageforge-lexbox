@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228215448_IndexSnapshotLookups";
+    public override string LastMigrationId => "20261229235557_AddViewAssignment";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -870,6 +870,29 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("VariantType");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.ViewAssignment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ViewId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("ViewAssignment");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.WritingSystem", b =>
             {
                 b.Property<Guid>("Id")
@@ -1272,6 +1295,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.VariantType", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.ViewAssignment", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.ViewAssignment", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 

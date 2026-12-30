@@ -58,6 +58,7 @@ public static class LcmCrdtKernel
     public const int HomographsModelVersion = LinksModelVersion;
     public const int CustomFieldsModelVersion = 5;
     public const int ReversalEntriesModelVersion = 6;
+    public const int ViewAssignmentsModelVersion = 7;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -398,6 +399,7 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(writingSystemArrayConverter);
             })
+            .Add<ViewAssignment>()
             .Add<Plugin>(builder =>
             {
                 builder.Property(p => p.MediaUri)
@@ -591,7 +593,10 @@ public static class LcmCrdtKernel
                 .Change<SetReversalEntryParentChange>()
                 .Change<Changes.SetOrderChange<ReversalEntry>>()
                 .Change<AddReversalSenseChange>()
-                .Change<RemoveReversalSenseChange>());
+                .Change<RemoveReversalSenseChange>())
+            // the number is provisional: the reviewed mark takes 7 if it's merged first
+            .Add(ViewAssignmentsModelVersion, "View assignments", v => v
+                .Change<SetViewAssignmentChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

@@ -37,7 +37,7 @@
     onloaded: (loaded: boolean) => void;
   } & HTMLAttributes<HTMLDivElement> = $props();
 
-  initViewService();
+  const viewService = initViewService();
   initEntryAutosave();
   const features = useFeatures();
   const projectContext = useProjectContext();
@@ -92,7 +92,7 @@
         <BrowseView/>
       </Route>
       <Route path="/tasks">
-        {#if features.write}
+        {#if features.write && viewService.ready}
           <TasksView/>
         {:else if projectContext.featuresLoaded}
           {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
@@ -106,18 +106,18 @@
         {/if}
       </Route>
       <Route path="/dashboard">
-        <DashboardView/>
+        {#if viewService.ready}<DashboardView/>{/if}
       </Route>
       {#if features.mergeEntries}
         <Route path="/merge">
-          <MergeView/>
+          {#if viewService.ready}<MergeView/>{/if}
         </Route>
         <Route path="/duplicates">
-          <DuplicatesView/>
+          {#if viewService.ready}<DuplicatesView/>{/if}
         </Route>
       {/if}
       <Route path="/activity">
-        <ActivityView />
+        {#if viewService.ready}<ActivityView />{/if}
       </Route>
       {#if features.plugins}
         <Route path="/plugins">

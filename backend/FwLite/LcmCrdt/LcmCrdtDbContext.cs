@@ -34,6 +34,7 @@ public class LcmCrdtDbContext(
     public IQueryable<PartOfSpeech> PartsOfSpeech => Set<PartOfSpeech>().AsNoTracking();
     public IQueryable<Publication> Publications => Set<Publication>().AsNoTracking();
     public IQueryable<CustomView> CustomViews => Set<CustomView>().AsNoTracking();
+    public IQueryable<ViewAssignment> ViewAssignments => Set<ViewAssignment>().AsNoTracking();
     public IQueryable<Plugin> Plugins => Set<Plugin>().AsNoTracking();
     public IQueryable<ReversalEntry> ReversalEntries => Set<ReversalEntry>().AsNoTracking();
     public IQueryable<ReversalEntrySense> ReversalEntrySenses => Set<ReversalEntrySense>().AsNoTracking();

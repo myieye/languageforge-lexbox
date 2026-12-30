@@ -254,6 +254,11 @@ public partial interface IMiniLcmWriteApi
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
     }
+    /// <param name="viewId"><see cref="ViewAssignment.ViewId"/></param>
+    Task SetDefaultView(string? viewId)
+    {
+        throw new NotSupportedException("Custom views are only supported by CRDT projects");
+    }
     #endregion
 
     #region Plugin

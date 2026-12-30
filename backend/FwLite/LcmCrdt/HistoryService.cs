@@ -292,6 +292,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         };
     }
 
+    // This version only writes assignments for everyone
+    private const string SetDefaultView = "Set default view";
+
     public static string ChangeTypeLabel(Type changeType)
     {
         if (changeType.IsGenericType && changeType.Name.Contains("JsonPatch", StringComparison.Ordinal))
@@ -308,6 +311,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             return $"Reorder{changeType.GetGenericArguments()[0].Name}".Humanize();
         if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(SetCustomFieldTextChange<>))
             return $"Edit{changeType.GetGenericArguments()[0].Name}CustomField".Humanize();
+        if (changeType == typeof(SetViewAssignmentChange)) return SetDefaultView;
         var changeName = changeType.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }
@@ -525,6 +529,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         else if (change is ISetCustomFieldTextChange) return $"Edit{change.EntityType?.Name}CustomField".Humanize();
         else if (type.Name.StartsWith("MergeChange`")) return $"Merge{change.EntityType?.Name}".Humanize();
         else if (type.Name.StartsWith("UndoMergeChange`")) return $"UndoMergeOf{change.EntityType?.Name}".Humanize();
+        else if (change is SetViewAssignmentChange && change.EntityId == ViewAssignment.EveryoneId) return SetDefaultView;
         var changeName = type.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }
