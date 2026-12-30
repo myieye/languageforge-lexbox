@@ -1,5 +1,6 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {DemoProjectPage} from './demo-project.page';
+import {fakeProject, openHome} from './home-fakes';
 
 /** The finger stays until the menu is open. No contextmenu event arrives in the emulation, so the menu's own timer opens it. */
 async function hold(page: Page, row: Locator, browserName: string) {
@@ -39,6 +40,14 @@ test.describe('on a phone', () => {
     await expect(word).toBeHidden();
     await row.tap();
     await expect(word).toBeVisible();
+  });
+
+  test('holding a project on the home screen opens its menu and not the project', async ({page, browserName}) => {
+    await openHome(page, {local: [fakeProject('Sena 3')]});
+    await hold(page, page.getByRole('link', {name: 'Sena 3'}), browserName);
+    await page.waitForTimeout(500);
+    await expect(page).not.toHaveURL(/project/);
+    await expect(page.getByRole('menuitem', {name: 'Delete'})).toBeVisible();
   });
 });
 

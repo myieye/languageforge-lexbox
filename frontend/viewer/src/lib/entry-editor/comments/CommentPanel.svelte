@@ -202,7 +202,7 @@
     </div>
 
     {#if newSubject}
-      <div bind:this={newThreadBox} class="flex shrink-0 flex-col gap-2 border-b border-border px-3.5 py-3" transition:slide>
+      <div bind:this={newThreadBox} class="min-h-0 overflow-y-auto border-b border-border px-3.5 py-3" transition:slide>
         {#if canComment}
           <div class="flex items-start gap-2">
             <CommentAuthorAvatar authorName={commentAuthor.current?.name} authorId={commentAuthor.current?.id} size="md" class="mt-1 shrink-0" />

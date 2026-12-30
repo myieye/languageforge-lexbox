@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test';
+import {openHome} from './home-fakes';
 
 test('User guide opens the page about what is on the screen', async ({page}) => {
   await page.goto('/testing/project-view/browse');
@@ -14,4 +15,13 @@ test('User guide opens the page about what is on the screen', async ({page}) => 
   await guide.click();
   await expect((await opened).getByText('The guide')).toBeVisible();
   await expect(page).toHaveURL(/\/tasks$/);
+});
+
+test('User guide opens from the menu of the home screen', async ({page}) => {
+  await openHome(page);
+  await page.context().route('https://docs.lexbox.org/**', route => route.fulfill({body: 'The guide'}));
+  await page.locator('header button:has(.i-mdi-dots-vertical)').click();
+  const opened = page.waitForEvent('popup');
+  await page.getByRole('menuitem', {name: 'User guide'}).click();
+  await expect(await opened).toHaveURL('https://docs.lexbox.org/fw-lite/');
 });

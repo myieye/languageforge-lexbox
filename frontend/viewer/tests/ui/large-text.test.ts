@@ -58,6 +58,26 @@ test('nothing is cut off on a small phone with the largest text', async ({page})
   expect(await cutOffTexts(page)).toEqual([]);
 });
 
+test('nothing is cut off with the largest text in long semantic domains and in the picker', async ({page}) => {
+  await enlargeText(page);
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  const {id: entryId} = await project.api.createEntryWithForms({seh: '0000'});
+  await page.evaluate(async (entryId) => {
+    await window.__PLAYWRIGHT_UTILS__.demoApi.createSense(entryId, {id: crypto.randomUUID(), entryId, gloss: {en: 'hen'}, definition: {}, exampleSentences: [], pictures: [], semanticDomains: [
+      {id: crypto.randomUUID(), code: '6.3.1', name: {en: 'Domesticated animal kept for its eggs or meat'}, abbreviation: {}, description: {}, predefined: true},
+    ]});
+  }, entryId);
+  await project.entriesList.entryRows.filter({hasText: '0000'}).tap();
+  const domain = page.locator('[data-field-id="semanticDomains"]').getByText('Domesticated animal');
+  await domain.scrollIntoViewIfNeeded();
+  expect(await cutOffTexts(page)).toEqual([]);
+
+  await page.getByRole('button', {name: 'Link a whole word'}).first().tap();
+  await expect(page.getByRole('dialog').getByRole('button', {name: 'Select Word'})).toBeInViewport({ratio: 1});
+  expect(await cutOffTexts(page)).toEqual([]);
+});
+
 for (const view of ['dashboard', 'tasks', 'activity', 'add-words', 'duplicates']) {
   test(`nothing is cut off with the largest text: ${view}`, async ({page}) => {
     await enlargeText(page);
@@ -74,4 +94,51 @@ test('nothing is cut off with the largest text: home', async ({page}) => {
   await expect(page.getByText('Example Dictionary')).toBeVisible();
   await expect(page.locator('header button').last()).toBeInViewport({ratio: 1});
   expect(await cutOffTexts(page)).toEqual([]);
+});
+
+test('nothing is cut off with the largest text in the screens to merge two words', async ({page}) => {
+  await enlargeText(page);
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await page.evaluate(async () => {
+    const {demoApi: api, setMerging} = window.__PLAYWRIGHT_UTILS__;
+    await setMerging(true);
+    for (const gloss of ['hen', 'coward']) {
+      const [entryId, senseId] = [crypto.randomUUID(), crypto.randomUUID()];
+      await api.createEntry({
+        id: entryId, lexemeForm: {seh: '0000'}, citationForm: {}, literalMeaning: {}, note: {}, morphType: 'Stem', homographNumber: 0,
+        components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
+        senses: [{id: senseId, entryId, gloss: {en: gloss}, definition: {}, exampleSentences: [], pictures: [], semanticDomains: [
+          {id: crypto.randomUUID(), code: '6.3.1', name: {en: 'Domesticated animal'}, abbreviation: {}, description: {}, predefined: true},
+        ]}],
+      } as never, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    }
+  });
+  await project.entriesList.entryRows.filter({hasText: '0000'}).first().tap();
+  await page.locator('header button:has(.i-mdi-dots-vertical)').last().tap();
+  await page.getByRole('button', {name: 'Merge with another word'}).tap();
+  const other = page.getByTestId('merge-candidate').first();
+  await expect(other).toContainText('0000');
+  expect(await cutOffTexts(page)).toEqual([]);
+
+  await other.tap();
+  await expect(page.getByTestId('merge-preview')).toContainText(/(6\.3\.1 - Domesticated animal.*){2}/s);
+  await page.getByRole('button', {name: 'Join with another meaning'}).last().scrollIntoViewIfNeeded();
+  expect(await cutOffTexts(page)).toEqual([]);
+});
+
+test('a new comment can be sent with the largest text', async ({page}) => {
+  await enlargeText(page);
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
+  await project.entriesList.entryRows.first().tap();
+  await page.getByRole('button', {name: /^Comments/}).first().tap();
+  await page.getByRole('button', {name: 'Start a conversation'}).tap();
+  await page.getByRole('textbox', {name: /^About/}).fill('Is this the word for a hen, or for every bird that people keep?');
+  const send = page.getByRole('button', {name: 'Comment', exact: true});
+  await send.scrollIntoViewIfNeeded();
+  await expect(send).toBeInViewport({ratio: 1});
+  // Not by moving the panel's own title out of sight, which no finger can do
+  await expect(page.getByRole('heading', {name: 'Comments'})).toBeInViewport({ratio: 1});
 });
