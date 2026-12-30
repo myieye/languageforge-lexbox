@@ -2228,7 +2228,7 @@ msgid "File name:"
 msgstr "File name:"
 
 #. Error message when file is missing
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "File not found"
 msgstr "File not found"
@@ -3449,7 +3449,7 @@ msgstr "Not in this project. Try one on your data, then add it or make it your o
 msgid "Not logged in"
 msgstr "Not logged in"
 
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Not logged in, unable to download"
 msgstr "Not logged in, unable to download"
 
@@ -3532,7 +3532,7 @@ msgid "Offline"
 msgstr "Offline"
 
 #. Error when offline and trying to download audio
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Offline, unable to download"
 msgstr "Offline, unable to download"
 
@@ -3750,6 +3750,7 @@ msgstr "Pause audio"
 #. Tooltip and screen-reader name for the button that pauses a field's audio recording.
 #. {0} is the field label and writing system, e.g. "Word: seh"
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/project/browse/row-media/RowPlayButton.svelte
 msgid "Pause audio ({0})"
 msgstr "Pause audio ({0})"
 
@@ -3859,6 +3860,7 @@ msgstr "Play audio"
 #. Tooltip and screen-reader name for the button that plays a field's audio recording.
 #. {0} is the field label and writing system, e.g. "Word: seh"
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/project/browse/row-media/RowPlayButton.svelte
 msgid "Play audio ({0})"
 msgstr "Play audio ({0})"
 
@@ -4169,6 +4171,7 @@ msgstr "Record Word or Display as"
 
 #: src/lib/components/dictionary/UnwrittenWord.svelte
 #: src/project/add-words/AddWordsView.svelte
+#: src/project/browse/EntryRow.svelte
 msgid "Recorded word"
 msgstr "Recorded word"
 
@@ -5560,7 +5563,7 @@ msgid "Unknown error"
 msgstr "Unknown error"
 
 #. Generic error message with error code
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Unknown error {0}"
 msgstr "Unknown error {0}"
 

@@ -45,6 +45,14 @@ add next belong to it. The arrow goes to the next topic, and the cross takes the
 - **A red mark on a word:** it isn't saved yet. Press the word, then the red button with the arrow.
   The recording or photo stays on this device until it is saved.
 
+## Find a word again
+
+In the word list, each word shows its photo and a button with a loudspeaker. Press the button to hear
+the word, and the row to open it. That stays so after somebody has written the word down.
+
+A photo from another device shows here once it was downloaded: open the word and press
+**Load picture**. A recording is downloaded when you play it.
+
 ## Write the words down later
 
 In the word list, a word without text is called **Recorded word** or **Photo without a word**.

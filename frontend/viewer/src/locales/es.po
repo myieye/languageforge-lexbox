@@ -2233,7 +2233,7 @@ msgid "File name:"
 msgstr "Nombre del fichero:"
 
 #. Error message when file is missing
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "File not found"
 msgstr "Archivo no encontrado"
@@ -3454,7 +3454,7 @@ msgstr ""
 msgid "Not logged in"
 msgstr "No conectado"
 
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Not logged in, unable to download"
 msgstr ""
 
@@ -3537,7 +3537,7 @@ msgid "Offline"
 msgstr "Fuera de línea"
 
 #. Error when offline and trying to download audio
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Offline, unable to download"
 msgstr "Desconectado, no se puede descargar"
 
@@ -3755,6 +3755,7 @@ msgstr ""
 #. Tooltip and screen-reader name for the button that pauses a field's audio recording.
 #. {0} is the field label and writing system, e.g. "Word: seh"
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/project/browse/row-media/RowPlayButton.svelte
 msgid "Pause audio ({0})"
 msgstr ""
 
@@ -3864,6 +3865,7 @@ msgstr ""
 #. Tooltip and screen-reader name for the button that plays a field's audio recording.
 #. {0} is the field label and writing system, e.g. "Word: seh"
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/project/browse/row-media/RowPlayButton.svelte
 msgid "Play audio ({0})"
 msgstr ""
 
@@ -4174,6 +4176,7 @@ msgstr "Grabar Palabra o Mostrar como"
 
 #: src/lib/components/dictionary/UnwrittenWord.svelte
 #: src/project/add-words/AddWordsView.svelte
+#: src/project/browse/EntryRow.svelte
 msgid "Recorded word"
 msgstr ""
 
@@ -5565,7 +5568,7 @@ msgid "Unknown error"
 msgstr "Error desconocido"
 
 #. Generic error message with error code
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Unknown error {0}"
 msgstr "Error desconocido {0}"
 
