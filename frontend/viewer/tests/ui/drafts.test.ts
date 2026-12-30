@@ -583,7 +583,7 @@ test.describe('A half-filled new word', () => {
     await page.getByRole('button', {name: 'Component'}).click();
     const picker = dialog.first();
     await picker.getByPlaceholder(/Find/).fill('zzpicked');
-    await picker.getByRole('button', {name: 'Add new word'}).click();
+    await picker.getByRole('button', {name: /^(add )?new word$/i}).click();
     const newWord = page.getByRole('dialog', {name: 'New Word'});
     await holdNextWord(page);
     await newWord.getByRole('button', {name: 'Add word'}).click();
@@ -620,7 +620,7 @@ test.describe('A half-filled new word', () => {
     const citation = dialog.locator('[data-field-id="citationForm"] input').first();
     const add = async () => {
       await expect(async () => { // the first time only shows the morph type of an affix
-        await form.press('Enter', {timeout: 500});
+        if (await form.isVisible()) await form.press('Enter', {timeout: 500});
         await expect(isCreating.or(page.locator('body:not(:has([role=dialog]))'))).toBeAttached({timeout: 500});
       }).toPass();
     };
