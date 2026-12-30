@@ -24,7 +24,11 @@ public class SenseParentSyncTests : IAsyncLifetime
     private FwDataMiniLcmApi FwDataApi => _fixture.FwDataApi;
     private CrdtMiniLcmApi CrdtApi => _fixture.CrdtApi;
 
-    public Task InitializeAsync() => _fixture.InitializeAsync();
+    public Task InitializeAsync()
+    {
+        _fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = true;
+        return _fixture.InitializeAsync();
+    }
     public Task DisposeAsync() => _fixture.DisposeAsync();
 
     [Fact]

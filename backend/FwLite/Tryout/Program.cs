@@ -34,6 +34,7 @@ ServiceProvider Services(string crdtDir)
     s.AddFwDataBridge();
     s.AddLcmCrdtClient();
     s.AddFwLiteProjectSync();
+    s.Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = true);
     s.AddScoped<IServerHttpClientProvider, NoServer>();
     s.AddSingleton<TableMedia>();
     s.AddSingleton<IMediaAdapter>(p => p.GetRequiredService<TableMedia>());

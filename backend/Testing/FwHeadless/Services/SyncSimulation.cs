@@ -625,8 +625,8 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
     }
 
     private sealed class InterruptibleMerge(SyncSimulation simulation, MiniLcmImport import, ILogger<CrdtFwdataProjectSyncService> logger,
-        MiniLcmApiValidationWrapperFactory validation, CrdtProjectsService projects, FwDataFactory factory)
-        : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory)
+        MiniLcmApiValidationWrapperFactory validation, CrdtProjectsService projects, FwDataFactory factory, IOptions<FwLiteProjectSyncConfig> config)
+        : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory, config)
     {
         public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
             Func<LexemeFormRecord, Task>? beforeSave = null)
