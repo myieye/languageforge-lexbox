@@ -168,8 +168,8 @@ public class SyncResultsProcessorTests
 
     public static TheoryData<IChange, bool> CustomFieldChanges() => new()
     {
-        { new CreateCustomFieldDefinitionChange(Guid.NewGuid(), "LexSense", "String", "Speaker", "Speaker", null, -1, true), true },
-        { new EditCustomFieldDefinitionChange(Guid.NewGuid(), "Renamed", null, -1, true), true },
+        { new CreateCustomFieldDefinitionChange(Guid.NewGuid(), "LexSense", "String", "Speaker", "Speaker", null, -1, null, null, true), true },
+        { new EditCustomFieldDefinitionChange(Guid.NewGuid(), "Renamed", null, -1, null, null, true), true },
         { new DeleteChange<CustomFieldDefinition>(Guid.NewGuid()), true },
         { new SetCustomFieldTextChange<Sense>(Guid.NewGuid(), Guid.NewGuid(), "en", new RichString("text", "en")), false },
         { new DeleteChange<Entry>(Guid.NewGuid()), false },
