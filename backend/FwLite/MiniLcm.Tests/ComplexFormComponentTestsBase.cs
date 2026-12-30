@@ -89,6 +89,34 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task ComplexFormComponentHeadwords_FollowTextsAndTheOrderOfLanguages()
+    {
+        await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "es", Name = "es", Abbreviation = "es", Font = "Arial" });
+        var word = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "es", "es" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, word));
+        (await Name()).Should().Be("es");
+
+        await SetText("en", "en");
+        (await Name()).Should().Be("en");
+
+        await SetText("en", " ");
+        (await Name()).Should().Be("es");
+
+        await SetText("en", "en");
+        await Api.MoveWritingSystem("es", WritingSystemType.Vernacular, new(null, "en"));
+        (await Name()).Should().Be("es");
+
+        async Task<string?> Name() => (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle().Subject.ComponentHeadword;
+        async Task SetText(WritingSystemId ws, string text)
+        {
+            var before = (await Api.GetEntry(word.Id))!;
+            var after = before.Copy();
+            after.LexemeForm[ws] = text;
+            await Api.UpdateEntry(before, after);
+        }
+    }
+
+    [Fact]
     public async Task ComplexFormComponentHeadwords_UpdateWhenReferencedEntriesChange()
     {
         // a suffix component so the headword carries a morph token ("-s"), not just the bare form

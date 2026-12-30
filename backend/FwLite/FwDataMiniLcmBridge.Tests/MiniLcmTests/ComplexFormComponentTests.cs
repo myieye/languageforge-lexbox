@@ -1,6 +1,8 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Media;
+using MiniLcm.Models;
 
 namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
 
@@ -10,6 +12,20 @@ public class ComplexFormComponentTests(ProjectLoaderFixture fixture): ComplexFor
     protected override Task<IMiniLcmApi> NewApi()
     {
         return Task.FromResult<IMiniLcmApi>(fixture.NewProjectApi("complex-form-component-test", "en", "en"));
+    }
+
+    [Fact]
+    public async Task ComplexFormComponentHeadwords_AreNeverTheFileNameOfARecording()
+    {
+        const string audio = "en-Zxxx-x-audio";
+        await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = audio, Name = audio, Abbreviation = audio, Font = "Arial" });
+        var file = await Api.SaveFile(new MemoryStream("sound"u8.ToArray()), new LcmFileMetadata("a.wav", "audio/wav"));
+        var word = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { audio, file.MediaUri!.Value.ToString() } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries((await Api.GetEntry(_complexFormEntryId))!, word));
+
+        var link = (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle().Subject;
+
+        link.ComponentHeadword.Should().Be(Entry.UnknownHeadword);
     }
 }
 
