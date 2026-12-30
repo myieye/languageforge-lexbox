@@ -135,27 +135,57 @@ public static class EntrySync
     }
 
     /// <summary>Changes nothing but the order of the entry's senses.</summary>
-    public static async Task<int> ReorderSenses(Entry entry, IList<Sense> ordered, IMiniLcmApi api)
+    /// <param name="subsenses">
+    /// They are moved rather than another sense, although that can be more changes: a sense that is moved here stays where it is
+    /// when an older move or merge arrives from an offline device, and the ones around it wouldn't.
+    /// </param>
+    public static async Task<int> ReorderSenses(Entry entry, IList<Sense> ordered, IReadOnlySet<Guid> subsenses, IMiniLcmApi api)
     {
         if (entry.Senses.Select(s => s.Id).SequenceEqual(ordered.Select(s => s.Id))) return 0;
-        return await SeparateSharedPositions(entry, api)
-            + await DiffCollection.DiffOrderable(entry.Senses, ordered, new SensesDiffApi(api, entry.Id, SyncContext.For(entry, entry)));
+        var stays = FindSensesThatStay(entry.Senses, ordered, subsenses);
+        var start = 0;
+        for (var i = 0; i <= ordered.Count; i++)
+        {
+            if (i < ordered.Count && !stays.Contains(ordered[i].Id)) continue;
+            await PlaceBetweenNeighbours(start, i - 1);
+            start = i + 1;
+        }
+        return ordered.Count - stays.Count;
+
+        // The middle one first: one after the other, each would halve the space that is left, and after about 50 there is none
+        async Task PlaceBetweenNeighbours(int first, int last)
+        {
+            if (first > last) return;
+            var middle = (first + last) / 2;
+            await api.SubmitMoveSense(entry.Id, ordered[middle].Id, new BetweenPosition(ordered.ElementAtOrDefault(first - 1)?.Id, ordered.ElementAtOrDefault(last + 1)?.Id));
+            await PlaceBetweenNeighbours(first, middle - 1);
+            await PlaceBetweenNeighbours(middle + 1, last);
+        }
     }
 
     /// <summary>
-    /// Two devices can give their senses the same position, and nothing can be put between those, so the new order needs them apart.
+    /// As many top level senses as possible that are in the right order already, and then as many subsenses.
+    /// Only one of those that share a position, which two devices can give them: nothing can be put between them.
     /// </summary>
-    private static async Task<int> SeparateSharedPositions(Entry entry, IMiniLcmApi api)
+    private static HashSet<Guid> FindSensesThatStay(IList<Sense> before, IList<Sense> ordered, IReadOnlySet<Guid> subsenses)
     {
-        var changes = 0;
-        for (var i = 1; i < entry.Senses.Count; i++)
+        var positions = before.ToDictionary(s => s.Id, s => s.Order);
+        // for each sense, the best chain that ends with it
+        var chains = new (int Weight, int Previous)[ordered.Count];
+        var best = -1;
+        for (var i = 0; i < ordered.Count; i++)
         {
-            if (entry.Senses[i].Order > entry.Senses[i - 1].Order) continue;
-            var next = entry.Senses.FirstOrDefault(s => s.Order > entry.Senses[i].Order);
-            await api.SubmitMoveSense(entry.Id, entry.Senses[i].Id, new BetweenPosition(entry.Senses[i - 1].Id, next?.Id));
-            changes++;
+            var previous = -1;
+            for (var j = 0; j < i; j++)
+            {
+                if (positions[ordered[j].Id] < positions[ordered[i].Id] && (previous < 0 || chains[j].Weight > chains[previous].Weight)) previous = j;
+            }
+            chains[i] = ((previous < 0 ? 0 : chains[previous].Weight) + (subsenses.Contains(ordered[i].Id) ? 1 : ordered.Count + 1), previous);
+            if (best < 0 || chains[i].Weight > chains[best].Weight) best = i;
         }
-        return changes;
+        HashSet<Guid> stays = [];
+        for (var i = best; i >= 0; i = chains[i].Previous) stays.Add(ordered[i].Id);
+        return stays;
     }
 
     public static UpdateObjectInput<Entry>? EntryDiffToUpdate(Entry beforeEntry, Entry afterEntry)

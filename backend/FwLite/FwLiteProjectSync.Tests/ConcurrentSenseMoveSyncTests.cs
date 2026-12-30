@@ -1,9 +1,11 @@
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt.Harmony;
+using LcmCrdt.Tests.Utils;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 
@@ -128,6 +130,46 @@ public class ConcurrentSenseMoveSyncTests : IAsyncLifetime
         expected.Insert(parentIndex + 1, subsense.Id);
         LexSense(subsense).Owner.Guid.Should().Be(senses[parentIndex].Id);
         lexEntry.AllSenses.Select(s => s.Guid).Should().Equal(expected);
+        (await crdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(expected);
+        (await _fixture.SyncService.Sync(crdtApi, fwDataApi, await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    /// <summary>
+    /// An older app moves a sense without its subsenses. The sync then puts those behind it, and not the senses around it,
+    /// whose places another device can have changed before that.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AMoveThatArrivesLate_KeepsItsPlaceAmongSensesThatNobodyMoved()
+    {
+        var fwDataApi = _fixture.FwDataApi;
+        var crdtApi = _fixture.CrdtApi;
+        Sense NewSense(string gloss) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = gloss } };
+        var (parent, second, last) = (NewSense("parent"), NewSense("second"), NewSense("last"));
+        Sense[] subsenses = [NewSense("a"), NewSense("b"), NewSense("c")];
+        var entry = await fwDataApi.CreateEntry(new Entry { LexemeForm = { ["en"] = "entry" }, Senses = [parent, .. subsenses, second, last] });
+        var lexEntry = fwDataApi.EntriesRepository.GetObject(entry.Id);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move senses", "Move senses back", fwDataApi.Cache.ServiceLocator.ActionHandler, () =>
+        {
+            foreach (var (i, sense) in subsenses.Index()) lexEntry.SensesOS[0].SensesOS.Insert(i, lexEntry.AllSenses.Single(s => s.Guid == sense.Id));
+        });
+        await _fixture.SyncService.Import(crdtApi, fwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var orders = (await crdtApi.GetEntry(entry.Id))!.Senses.ToDictionary(s => s.Id, s => s.Order);
+        var offline = DateTimeOffset.UtcNow;
+        await Task.Delay(20);
+
+        await crdtApi.MoveSense(entry.Id, parent.Id, new BetweenPosition(second.Id, last.Id));
+        await _fixture.SyncService.Sync(crdtApi, fwDataApi, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await ((ISyncable)_fixture.Services.GetRequiredService<DataModel>()).AddRangeFromSync([
+            SyncedCommit.Create(offline, new LcmCrdt.Changes.SetOrderChange<Sense>(last.Id, (orders[subsenses[2].Id] + orders[second.Id]) / 2))
+        ]);
+        await _fixture.SyncService.Sync(crdtApi, fwDataApi, snapshot);
+
+        Guid[] expected = [last.Id, second.Id, parent.Id, .. subsenses.Select(s => s.Id)];
+        lexEntry.AllSenses.Select(s => s.Guid).Should().Equal(expected);
+        subsenses.Should().OnlyContain(s => lexEntry.AllSenses.Single(l => l.Guid == s.Id).Owner.Guid == parent.Id);
         (await crdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(expected);
         (await _fixture.SyncService.Sync(crdtApi, fwDataApi, await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }

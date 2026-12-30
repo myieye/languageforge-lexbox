@@ -165,7 +165,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         foreach (var entry in currentCrdtEntries)
         {
             var arranged = senseTree.Arrange(entry);
-            crdtChanges += await EntrySync.ReorderSenses(entry, arranged, crdtApi);
+            crdtChanges += await EntrySync.ReorderSenses(entry, arranged, senseTree.Subsenses(entry), crdtApi);
             entry.Senses = arranged;
         }
         writableFwdata?.PrepareSenseTree(senseTree.LeavingSenses(currentCrdtEntries), senseTree.RestoredSubsenses(currentCrdtEntries));
