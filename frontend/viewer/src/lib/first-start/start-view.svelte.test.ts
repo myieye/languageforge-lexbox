@@ -27,6 +27,12 @@ async function startApp(): Promise<StartView> {
   return startView;
 }
 
+async function openProject(): Promise<StartView> {
+  const startView = await startApp();
+  await startView.askOnce();
+  return startView;
+}
+
 describe('who is asked', () => {
   it('somebody who has never used the app', async () => {
     expect((await startApp()).asking).toBe(true);
@@ -100,29 +106,42 @@ describe('how long it asks', () => {
 
 describe('answer', () => {
   it.each([[FW_LITE_VIEW, ViewBase.FwLite], [FW_CLASSIC_VIEW, ViewBase.FieldWorks]])('remembers a built-in view', async (view, expected) => {
-    await (await startApp()).answer(view);
+    await (await openProject()).answer(view);
     const startView = await startApp();
     expect(startView.view).toBe(expected);
     expect(startView.asking).toBe(false);
   });
 
   it('ends the question with a custom view, which says nothing about other projects', async () => {
-    const startView = await startApp();
+    const startView = await openProject();
     await startView.answer({...FW_CLASSIC_VIEW, id: '5f0c1f0e-7f39-4d5e-8a55-0d3f5a0c9b11'});
     expect(startView.asking).toBe(false);
     expect(startView.view).toBeUndefined();
   });
 
   it('only counts while the question is open', async () => {
-    const startView = await startApp();
+    const startView = await openProject();
     await startView.answer(FW_LITE_VIEW);
     await startView.answer(FW_CLASSIC_VIEW);
     expect(startView.view).toBe(ViewBase.FwLite);
   });
 
+  it('doesn\'t count without the question on the screen, as in Paratext or after the last opening that asks', async () => {
+    let startView = await startApp();
+    await startView.answer(FW_CLASSIC_VIEW);
+    expect(startView.view).toBeUndefined();
+    expect((await startApp()).asking).toBe(true);
+
+    startView = await openProject();
+    for (const asks of [true, true, false]) expect(await startView.askOnce()).toBe(asks);
+    await startView.answer(FW_CLASSIC_VIEW);
+    expect(startView.view).toBeUndefined();
+    expect((await startApp()).view).toBeUndefined();
+  });
+
   it('never changes the view of somebody who used the app before', async () => {
     device.AppLastUrl = '/';
-    const startView = await startApp();
+    const startView = await openProject();
     await startView.answer(FW_CLASSIC_VIEW);
     expect((await startApp()).view).toBeUndefined();
   });
@@ -130,8 +149,8 @@ describe('answer', () => {
 
 describe('with two windows', () => {
   async function answerInOther(): Promise<StartView> {
-    const window = await startApp();
-    await (await startApp()).answer(FW_CLASSIC_VIEW);
+    const window = await openProject();
+    await (await openProject()).answer(FW_CLASSIC_VIEW);
     return window;
   }
 

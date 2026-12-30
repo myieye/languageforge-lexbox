@@ -13,6 +13,8 @@ type StoredStartView = `${ViewBase}` | `ask:${number}` | 'closed' | 'existing';
 export class StartView {
   #stored = $state<StoredStartView>();
   #loaded: Promise<void> | undefined;
+  /** Whether the open project shows the question */
+  #asked = false;
 
   /** The answer, if there is one. */
   get view(): ViewBase | undefined {
@@ -58,7 +60,8 @@ export class StartView {
   /** For each opening of a project. The question can still be answered after the last one that asks. */
   async askOnce(): Promise<boolean> {
     const left = this.asking ? Number(this.#stored!.slice('ask:'.length)) : 0;
-    if (left <= 0) return false;
+    this.#asked = left > 0;
+    if (!this.#asked) return false;
     const stored = await this.#store(`ask:${left - 1}`);
     // Answered in this window in the meantime
     if (!this.asking) return false;
@@ -66,9 +69,9 @@ export class StartView {
     return this.asking;
   }
 
-  /** Any choice of a view answers the question, wherever it is made. A custom view says nothing about other projects. */
+  /** While the question shows, any choice of a view answers it, wherever it is made. A custom view says nothing about other projects. */
   async answer(view: View): Promise<void> {
-    if (!this.asking) return;
+    if (!this.asking || !this.#asked) return;
     const answer = view.id === view.base.toString() ? view.base : 'closed';
     this.#stored = answer;
     this.#stored = await this.#store(answer);
