@@ -205,10 +205,11 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             }
         }
 
-        // Nobody wanted to delete a sense or part that Lite moved here and that is still at its old place in FieldWorks. When FieldWorks moved it too, it goes there
+        // Nobody wanted to delete a sense or part that Lite moved here and that is still at its old place in FieldWorks. When FieldWorks moved it too, or the sense that it is in now, it goes there
         var (parentsBefore, parentsInFwData) = (Parents(snapshot), Parents(fwData));
         bool HasMovedIn(IEnumerable<(Guid Id, Guid ParentId)> now) => now.Any(part => parentsInFwData.TryGetValue(part.Id, out var inFwData)
-            && (!parentsBefore.TryGetValue(part.Id, out var before) || (before == inFwData && before != part.ParentId)));
+            && (!parentsBefore.TryGetValue(part.Id, out var before) || (before == inFwData && before != part.ParentId))
+            && !(parentsInFwData.TryGetValue(part.ParentId, out var entryId) && parentsBefore.GetValueOrDefault(part.ParentId) != entryId));
 
         List<Entry> keptEntries = [];
         foreach (var entry in goneEntries)
@@ -218,7 +219,12 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 || HasMovedIn(ParentsIn(current))
                 // Something that was new in the CRDT isn't in the snapshot
                 || (Contents(current).Except(Contents(entry)).Any() && await crdt.Merges.HasMerged(entry.Id));
-            if (isKept) keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(WithoutMovedParts)] });
+            if (!isKept) continue;
+            keptEntries.Add(entry with
+            {
+                Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(WithoutMovedParts)],
+                Components = [.. entry.Components.Select(WithEntryOfItsSense)],
+            });
         }
         List<(Guid EntryId, Sense Sense)> keptSenses = [];
         foreach (var (entry, sense) in goneSenses)
@@ -250,23 +256,37 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             return copy;
         }
 
-        // Each in its place, or the first diff would move it
-        Entry WithKeptSenses(Entry entry)
+        ComplexFormComponent WithEntryOfItsSense(ComplexFormComponent component)
         {
-            var senses = entry.Senses.ToList();
-            var order = snapshotEntries[entry.Id].Senses.Select(s => s.Id).ToList();
-            foreach (var (_, sense) in keptSenses.Where(s => s.EntryId == entry.Id))
+            if (component.ComponentSenseId is not { } senseId || !parentsInFwData.TryGetValue(senseId, out var entryId) || entryId == component.ComponentEntryId) return component;
+            var copy = component.Copy();
+            copy.ComponentEntryId = entryId;
+            return copy;
+        }
+
+        Entry WithKeptSenses(Entry entry) => entry with
+        {
+            Senses = InTheirPlaces(entry.Senses, snapshotEntries[entry.Id].Senses, s => s.Id, keptSenses.Where(s => s.EntryId == entry.Id).Select(s => s.Sense)),
+        };
+
+        // The first diff would move them if they were anywhere else
+        static List<T> InTheirPlaces<T, TKey>(IEnumerable<T> items, IEnumerable<T> old, Func<T, TKey> getKey, IEnumerable<T> kept)
+        {
+            var result = items.ToList();
+            var order = old.Select(getKey).ToList();
+            foreach (var item in kept)
             {
-                var before = order[..order.IndexOf(sense.Id)];
-                senses.Insert(senses.FindLastIndex(s => before.Contains(s.Id)) + 1, sense);
+                var previous = order[..order.IndexOf(getKey(item))];
+                result.Insert(result.FindLastIndex(i => previous.Contains(getKey(i))) + 1, item);
             }
-            return entry with { Senses = senses };
+            return result;
         }
 
         // FieldWorks deleted these with the entry or sense
         Entry WithLinksTo(Entry entry, Entry before) => entry with
         {
-            Components = [.. entry.Components, .. before.Components.Where(c => kept.Contains(c.ComponentSenseId ?? c.ComponentEntryId))],
+            Components = InTheirPlaces(entry.Components, before.Components, c => (c.ComponentEntryId, c.ComponentSenseId),
+                before.Components.Where(c => kept.Contains(c.ComponentSenseId ?? c.ComponentEntryId))),
             VariantOf = [.. entry.VariantOf, .. before.VariantOf.Where(v => kept.Contains(v.Ends().TargetId))],
         };
     }
