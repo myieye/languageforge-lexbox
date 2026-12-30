@@ -90,7 +90,7 @@ The app shows its own short "What's new" list after an update, from `frontend/vi
 git diff <PREV_TAG> <TAG> -- frontend/viewer/src/lib/whats-new/entries.ts   # pre-release mode: the commit from Step 1 instead of <TAG>
 ```
 
-Every added line is a headline the team chose: put it at the top of the forum notes and keep it in the Android notes, if it applies there. If one of your New Features has no line there, say so in one sentence after the blocks, because it is too late for this build but not for the next one. Don't add it yourself, and don't hold up the notes for it.
+Every added line whose id isn't in `releasedBefore` is a headline the team chose: put it at the top of the forum notes and keep it in the Android notes, if it applies there. If one of your New Features has no line there, say so in one sentence after the blocks, because it is too late for this build but not for the next one. Don't add it yourself, and don't hold up the notes for it.
 
 ## Step 4: Filter ruthlessly
 
