@@ -163,7 +163,7 @@ test.describe('Adding one word after another', () => {
     await page.getByRole('row').filter({hasNotText: 'Add to dictionary'}).first().click();
     await page.locator('[data-field-id="components"]').getByRole('button').first().click();
     await page.getByRole('dialog').getByRole('textbox').fill('zzcomponent');
-    await page.getByRole('dialog').getByRole('button', {name: /Add new word|Add to dictionary|zzcomponent/}).first().click();
+    await page.getByRole('dialog').getByRole('button', {name: /New word|Add to dictionary|zzcomponent/}).first().click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole('button', {name: 'Add and start another'})).toHaveCount(0);
     // in the field: WebKit focuses it late

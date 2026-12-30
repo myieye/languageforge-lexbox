@@ -34,8 +34,8 @@ test.describe('Comments on a meaning or example', () => {
   });
 
   const open = () => projectPage.selectEntryByFilter('aaacomments');
-  const box = (page: Page) => page.getByPlaceholder('Start a conversation…');
-  const reply = (page: Page) => page.getByPlaceholder('Reply…').filter({visible: true});
+  const box = (page: Page) => page.getByPlaceholder('Start a conversation...');
+  const reply = (page: Page) => page.getByPlaceholder('Reply...').filter({visible: true});
   const send = (page: Page) => page.getByRole('button', {name: 'Comment', exact: true});
   const heading = (page: Page, name: string) => page.getByRole('heading', {name, level: 3, exact: true});
   const row = (page: Page, text: string) => page.getByRole('button', {name: new RegExp(text)});

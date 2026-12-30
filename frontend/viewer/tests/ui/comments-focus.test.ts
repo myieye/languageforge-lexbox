@@ -28,8 +28,8 @@ test('the focus goes back to the meaning whose comments were opened', async ({pa
   await page.getByRole('row').filter({hasNotText: 'Add to dictionary'}).first().click();
   const meaning = page.getByRole('button', {name: /^Comment on meaning/}).first();
   await meaning.press('Enter');
-  await expect(page.getByPlaceholder('Start a conversation…')).toBeFocused();
+  await expect(page.getByPlaceholder('Start a conversation...')).toBeFocused();
   await page.getByRole('complementary').getByRole('button').first().press('Enter');
-  await expect(page.getByPlaceholder('Start a conversation…')).toHaveCount(0);
+  await expect(page.getByPlaceholder('Start a conversation...')).toHaveCount(0);
   await expect(meaning).toBeFocused();
 });
