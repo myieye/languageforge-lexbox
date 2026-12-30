@@ -152,6 +152,10 @@ public async Task<int> PendingCommitCount(FwDataProject project, string? project
    - Check `HttpClientAuthHandler.cs` for token issues
    - Logs may not clearly indicate auth problems
 
+4. **Untracked files in the project folder**
+   - Send/Receive only ever adds to `ConfigurationSettings/`, `SharedSettings/` and `WritingSystemStore/`, then commits whatever is there. `SendReceiveHelpers.RemoveDeletedSettings` clears deletions from the first one
+   - Never purge untracked files: the `.fwdata` file itself is one
+
 ---
 
 ## 🔴 The Real Complexity is in FwLite
