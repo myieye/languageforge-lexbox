@@ -2,6 +2,10 @@
   export type EntryTemplate = Partial<Pick<IEntry, 'publishIn'>>;
   // should not include partOfSpeechId, because the editor doesn't read that it only sets it
   export type SenseTemplate = Partial<Pick<ISense, 'partOfSpeech' | 'semanticDomains'>>;
+  export type NewEntryOptions = {
+    /** The caller opens the new word */
+    opensEntry?: boolean;
+  };
 </script>
 
 <script lang="ts">
@@ -71,6 +75,7 @@
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
+  let opensEntry = false;
   let hasMainPublication = false;
   let addMainPublicationPromise: Promise<void> | undefined;
 
@@ -159,6 +164,7 @@
       const added = saveTypedSince(entrySnapshot);
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
+      if (opensEntry) dialogsService.addedEntryId = added.id;
       resolve(added);
       requester = undefined;
       open = false;
@@ -244,10 +250,12 @@
     }
   });
 
-  function openWithValue(newEntry: Partial<IEntry>, newSense?: Request['sense']): Promise<IEntry | undefined> {
+  function openWithValue(newEntry: Partial<IEntry>, newSense?: Request['sense'], options?: NewEntryOptions): Promise<IEntry | undefined> {
     return new Promise<IEntry | undefined>((resolve) => {
       if (requester) requester.resolve(undefined);
       requester = { resolve };
+      opensEntry = !!options?.opensEntry;
+      dialogsService.addedEntryId = undefined;
 
       const unfinished = drafts.newestFirst.filter(draft => draft.entry.id !== creatingId);
       const {lexemeForm} = newEntry;
@@ -386,6 +394,7 @@
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onOpenAutoFocus={focusFirstField}
+    onCloseAutoFocus={(event) => { if (dialogsService.addedEntryId) event.preventDefault(); }}
     class="sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
