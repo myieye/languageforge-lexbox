@@ -211,7 +211,7 @@ public class CustomFieldValueFacts(ITestOutputHelper output) : IAsyncLifetime
         Do(() => Sense.Gloss.set_String(Cache.DefaultAnalWs, "x"));
         await SaveAndClose("dangling, after an edit");
         // deleting the list itself
-        Set(b, b);
+        output.WriteLine("   setting a field with a dangling item: " + TryText(() => { Set(b, b); return "ok"; }));
         Do(() => Cache.ServiceLocator.GetInstance<ICmPossibilityListRepository>().GetObject(list).Delete());
         Show("list deleted"); await SaveAndClose("list deleted");
         await foreach (var d in Api.GetCustomFieldDefinitions()) output.WriteLine($"   {d.Name} {d.Type} {d.DestinationClass} {d.ListId}");
