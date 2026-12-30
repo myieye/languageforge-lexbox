@@ -265,3 +265,34 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
   await next.click();
   await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '1 of 10 done');
 });
+
+test('leaving a task on a phone while its list still scrolls to the picked word shows no error', async ({page}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({width: 375, height: 700});
+  await page.goto(tasksUrl);
+  await page.locator('[data-task-id="missing-semantic-domain"]').first().click();
+  const list = page.locator('[role="table"]');
+  await expect(list.locator('[role="row"]:not([data-skeleton])').first()).toBeVisible();
+
+  const scrolled = await list.evaluate(async table => {
+    const view = table.getBoundingClientRect();
+    // cut off at the bottom, so the list centers it
+    const row = [...table.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton])')]
+      .find(elem => elem.getBoundingClientRect().bottom > view.bottom)!;
+    const before = row.getBoundingClientRect().top;
+    row.click();
+    for (let frame = 0; frame < 30 && row.isConnected && row.getBoundingClientRect().top === before; frame++) {
+      await new Promise(requestAnimationFrame);
+    }
+    const moved = row.getBoundingClientRect().top !== before;
+    history.go(-2);
+    return moved;
+  });
+  expect(scrolled).toBe(true);
+  await expect(page.getByRole('heading', {name: 'All tasks'})).toBeVisible();
+
+  // longer than the list waits to see whether it moved
+  await page.waitForTimeout(600);
+  expect(errors).toEqual([]);
+});
