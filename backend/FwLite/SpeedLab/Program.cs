@@ -570,7 +570,7 @@ internal static class SqlTrace
             lock (Seen) if (!Seen.Add(handle.DangerousGetHandle())) return;
             SQLitePCL.raw.sqlite3_profile(handle, (_, sql, ns) =>
             {
-                if (print()) Console.WriteLine($"[{ns / 1e6,8:0.00} ms] {sql.utf8_to_string().ReplaceLineEndings(" ")}");
+                if (print()) Console.WriteLine($"[{ns / 1e6,8:0.00} ms] {sql.utf8_to_string().ReplaceLineEndings("⏎")}");
             }, null);
         }
     }
