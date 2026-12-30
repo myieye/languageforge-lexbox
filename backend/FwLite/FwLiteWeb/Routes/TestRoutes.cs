@@ -38,6 +38,24 @@ public static class TestRoutes
                 var createdEntry = await api.CreateEntry(entry, CreateEntryOptions.WithMainPublication);
                 eventBus.PublishEntryChanged(projectContext.Project, createdEntry.Id);
             });
+        // Lab only: a sync without a server, and what the screens are told after it
+        group.MapPost("/lab-exchange", async (IServiceProvider services, IServiceScopeFactory scopes, FwLiteShared.Sync.SyncResultsProcessor processor, string db) =>
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("srv", db));
+            var r = await processor.SyncWith(scope.ServiceProvider.GetRequiredService<SIL.Harmony.DataModel>());
+            await processor.ApplyCommentReadStatus(r);
+            await processor.SendNotifications(r);
+            return new { got = r.MissingFromLocal.Length, sent = r.MissingFromRemote.Length };
+        });
+        group.MapPost("/lab-comments", async (IMiniLcmApi api, Guid id) =>
+        {
+            var entry = (await api.GetEntry(id))!;
+            var texts = new List<string>();
+            foreach (var (type, subject) in entry.Senses.Select(s => (SubjectType.Sense, s.Id)).Prepend((SubjectType.Entry, id)))
+                await foreach (var thread in api.GetCommentThreads(type, subject, true)) texts.Add($"{type}: {string.Join(" / ", thread.Comments?.Select(c => c.Text) ?? [])}");
+            return texts;
+        });
         return group;
     }
 }

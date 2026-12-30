@@ -68,6 +68,18 @@ async function openMerge(page: Page) {
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
 }
 
+test('numbers the meanings below another one as the word itself does', async ({page}) => {
+  const [stays, ...others] = words();
+  stays.senses[1].parentSenseId = 's1';
+  await start(page, [stays, ...others]);
+  await openMerge(page);
+
+  await expect(page.getByTestId('merge-preview')).toContainText('1.1');
+  await expect(page.getByRole('heading', {name: /^Meaning /})).toHaveText(['Meaning 1: child', 'Meaning 1.1: beginner', 'Meaning 2: Child; young one']);
+  await page.getByRole('button', {name: 'Same meaning as...'}).last().click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Meaning 1: child', 'Meaning 1.1: beginner']);
+});
+
 test('merges a duplicate, combines the same meaning, and undoes it', async ({page}) => {
   await start(page);
   const before = [await getEntry(page, STAYS), await getEntry(page, GOES)];
