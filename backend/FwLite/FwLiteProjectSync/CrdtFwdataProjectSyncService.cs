@@ -123,7 +123,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         // last, when both sides have all senses: FieldWorks owns the tree, FW Lite only keeps a copy
         var senseParentChanges = await crdt.CopySenseParents(fwdata.GetSenseParents());
-        if (projectSnapshot is not null) syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + senseParentChanges.Count };
+        // The same for what only FieldWorks changes in custom fields
+        var valueChanges = await crdt.CopyCustomFieldValues(await fwdata.GetListItems(), fwdata.GetCustomFieldNumbersAndItems());
+        if (projectSnapshot is not null) syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + senseParentChanges.Count + valueChanges.Count };
 
         if (!dryRun)
         {
@@ -136,6 +138,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(senseParentChanges.Select(change =>
             new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopySenseParents), $"Set parent of sense {change.EntityId} to {change.ParentSenseId?.ToString() ?? "none"}")));
+        ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(valueChanges.Select(change =>
+            new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopyCustomFieldValues), $"{change.GetType().Name} of {change.EntityId}")));
         LogRecordedRun(crdtApi, "crdt");
         LogRecordedRun(fwdataApi, "fwdata");
         return new DryRunSyncResult(syncResult.CrdtChanges, syncResult.FwdataChanges,

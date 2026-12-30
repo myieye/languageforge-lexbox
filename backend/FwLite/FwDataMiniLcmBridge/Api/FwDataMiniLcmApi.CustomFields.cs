@@ -3,6 +3,7 @@ using FwDataMiniLcmBridge.Api.UpdateProxy;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using SIL.LCModel;
+using SIL.LCModel.Application;
 using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Infrastructure;
@@ -64,7 +65,7 @@ public partial class FwDataMiniLcmApi
                 DestinationClass = metadata.GetDstClsId(flid) == 0 ? null : metadata.GetDstClsName(flid),
                 ListId = metadata.GetFieldListRoot(flid) is var list && list == Guid.Empty ? null : list,
             };
-            definition.ValuesAreSynced = ReadCustomFieldValues && definition.IsText;
+            definition.ValuesAreSynced = ReadCustomFieldValues && (definition.IsText || definition.IsNumber || definition.HasItems);
             yield return (definition, flid);
         }
     }
@@ -89,6 +90,8 @@ public partial class FwDataMiniLcmApi
         var values = new CustomFieldValues();
         foreach (var (field, flid) in CustomFields(obj.ClassID))
         {
+            if (field.IsNumber) values.SetNumber(field.Id, ReadNumber(obj, flid));
+            if (field.HasItems) values.SetItems(field.Id, ReadItems(obj, flid));
             if (!field.IsText) continue;
             var texts = field.Type switch
             {
@@ -99,6 +102,99 @@ public partial class FwDataMiniLcmApi
             if (texts.Count > 0) values.Texts[field.Id] = texts;
         }
         return values;
+    }
+
+    /// <summary>
+    /// The values that only FieldWorks changes, by entry, sense or example sentence. Objects without any are left out
+    /// </summary>
+    public Dictionary<Guid, CustomFieldValues> GetCustomFieldNumbersAndItems()
+    {
+        var all = new Dictionary<Guid, CustomFieldValues>();
+        Read(EntriesRepository.AllInstances(), LexEntryTags.kClassId);
+        Read(SenseRepository.AllInstances(), LexSenseTags.kClassId);
+        Read(ExampleSentenceRepository.AllInstances(), LexExampleSentenceTags.kClassId);
+        return all;
+
+        void Read(IEnumerable<ICmObject> objects, int classId)
+        {
+            var fields = CustomFields(classId).Where(f => f.Definition.IsNumber || f.Definition.HasItems).ToArray();
+            if (fields.Length == 0) return;
+            foreach (var obj in objects)
+            {
+                var values = new CustomFieldValues();
+                foreach (var (field, flid) in fields)
+                {
+                    if (field.IsNumber) values.SetNumber(field.Id, ReadNumber(obj, flid));
+                    else values.SetItems(field.Id, ReadItems(obj, flid));
+                }
+                if (values.Numbers is not null || values.Items is not null) all[obj.Guid] = values;
+            }
+        }
+    }
+
+    /// <summary>The items of every list that a custom field uses, parents first, without those that FW Lite has as objects of their own</summary>
+    public async Task<ListItem[]> GetListItems()
+    {
+        var lists = new[] { LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId }
+            .SelectMany(CustomFields).Where(f => f.Definition.HasItems).Select(f => f.Definition.ListId!.Value).Distinct();
+        var repository = Cache.ServiceLocator.GetInstance<ICmPossibilityListRepository>();
+        // A list that is gone took its items along
+        var items = lists.SelectMany(id => repository.TryGetObject(id, out var list) ? list.PossibilitiesOS.SelectMany(i => WithChildren(i, list.Guid, null)) : []).ToArray();
+        if (items.Length == 0) return [];
+        var known = (await GetPartsOfSpeech().Select(o => o.Id)
+            .Concat(GetSemanticDomains().Select(o => o.Id))
+            .Concat(GetPublications().Select(o => o.Id))
+            .Concat(GetComplexFormTypes().Select(o => o.Id))
+            .Concat(GetVariantTypes().Select(o => o.Id))
+            .Concat(GetMorphTypes().Select(o => o.Id))
+            .ToHashSetAsync());
+        return [.. items.Where(i => !known.Contains(i.Id))];
+    }
+
+    private IEnumerable<ListItem> WithChildren(ICmPossibility item, Guid listId, Guid? parentId)
+    {
+        yield return new ListItem
+        {
+            Id = item.Guid, ListId = listId, ParentId = parentId, Name = FromLcmMultiString(item.Name), Abbreviation = FromLcmMultiString(item.Abbreviation)
+        };
+        foreach (var descendant in item.SubPossibilitiesOS.SelectMany(i => WithChildren(i, listId, item.Guid))) yield return descendant;
+    }
+
+    /// <summary>
+    /// As it is in the file. liblcm's own way to read a date throws when the number isn't a date
+    /// </summary>
+    private int ReadNumber(ICmObject obj, int flid)
+    {
+        lock (Cache)
+        {
+            return CustomProperties(Cache).GetValueOrDefault(Tuple.Create(obj, flid)) switch
+            {
+                int number => number,
+                GenDate date => date.ToInt(),
+                _ => 0
+            };
+        }
+    }
+
+    /// <summary>
+    /// When an item is deleted, liblcm leaves its id in fields with room for one, for good, and its own way to read them throws from then on.
+    /// A file joined from two people's work can have such ids in any field
+    /// </summary>
+    private Guid[] ReadItems(ICmObject obj, int flid)
+    {
+        lock (Cache)
+        {
+            var value = CustomProperties(Cache).GetValueOrDefault(Tuple.Create(obj, flid));
+            Guid[] ids = value switch
+            {
+                null => [],
+                ICmObject item => [item.Guid],
+                ICmObjectId id => [id.Guid],
+                ILcmVector items => items.ToGuidArray(),
+                _ => throw new NotSupportedException($"Custom field {flid} of {obj.Guid} holds a {value.GetType()}")
+            };
+            return [.. ids.Where(id => Cache.ServiceLocator.ObjectRepository.TryGetObject(id, out _))];
+        }
     }
 
     /// <summary>
@@ -168,6 +264,29 @@ public partial class FwDataMiniLcmApi
             if (field.Type != CustomFieldType.SingleText) WriteMultiText(obj, flid, field, ws, text);
             // A new text replaces the old one, and if it can't be written yet, the old one must stay
             else if (text is { IsEmpty: false } || !texts.Any(t => t.FieldId == fieldId && t.Text is { IsEmpty: false })) WriteSingleText(obj, flid, ws, text);
+        }
+    }
+
+    /// <summary>
+    /// Only for a new object, such as a word that was deleted, synced and then restored in FW Lite. Nothing can be there yet that this overwrites.
+    /// What FieldWorks can't hold any more is left out, and the sync then takes it out of FW Lite too
+    /// </summary>
+    private void WriteNumbersAndItemsOfNewObject(ICmObject obj, CustomFieldValues? values)
+    {
+        if (values?.Numbers is null && values?.Items is null) return;
+        var data = (ISilDataAccessManaged)Cache.DomainDataByFlid;
+        foreach (var (field, flid) in CustomFields(obj.ClassID))
+        {
+            if (values.Numbers?.GetValueOrDefault(field.Id) is { } number and not 0)
+            {
+                if (field.Type == CustomFieldType.Integer) data.SetInt(obj.Hvo, flid, number);
+                else if (field.Type == CustomFieldType.GenDate && GenDateNumber.Read(number) is not null) data.SetGenDate(obj.Hvo, flid, new GenDate(number));
+            }
+            if (!field.HasItems || values.Items?.GetValueOrDefault(field.Id) is not { } ids) continue;
+            int[] items = [.. ids.Select(id => Cache.ServiceLocator.ObjectRepository.TryGetObject(id, out var item) ? item.Hvo : 0).Where(hvo => hvo != 0)];
+            if (items.Length == 0) continue;
+            if (field.IsSingleItem) data.SetObjProp(obj.Hvo, flid, items[0]);
+            else data.Replace(obj.Hvo, flid, 0, 0, items, items.Length);
         }
     }
 

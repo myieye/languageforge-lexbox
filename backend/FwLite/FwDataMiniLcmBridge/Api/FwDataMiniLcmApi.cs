@@ -1720,6 +1720,7 @@ public partial class FwDataMiniLcmApi(
                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);
                     WriteCustomFieldTexts(lexEntry, CustomFieldValues.All(entry.CustomFields));
+                    WriteNumbersAndItemsOfNewObject(lexEntry, entry.CustomFields);
                     lexEntry.HomographNumber = entry.HomographNumber;
                     EntriesRepository.CorrectHomographNumbers(lexEntry);
 
@@ -2684,6 +2685,7 @@ public partial class FwDataMiniLcmApi(
         UpdateLcmMultiString(lexSense.Gloss, sense.Gloss);
         UpdateLcmMultiString(lexSense.Definition, sense.Definition);
         WriteCustomFieldTexts(lexSense, CustomFieldValues.All(sense.CustomFields));
+        WriteNumbersAndItemsOfNewObject(lexSense, sense.CustomFields);
         foreach (var senseSemanticDomain in sense.SemanticDomains)
         {
             var lcmSemanticDomain = GetLcmSemanticDomain(senseSemanticDomain.Id);
@@ -2913,6 +2915,7 @@ public partial class FwDataMiniLcmApi(
         InsertExampleSentence(lexSense, lexExampleSentence, between);
         UpdateLcmMultiString(lexExampleSentence.Example, exampleSentence.Sentence);
         WriteCustomFieldTexts(lexExampleSentence, CustomFieldValues.All(exampleSentence.CustomFields));
+        WriteNumbersAndItemsOfNewObject(lexExampleSentence, exampleSentence.CustomFields);
         foreach (var translation in exampleSentence.Translations)
         {
             CreateExampleSentenceTranslation(lexExampleSentence, translation);

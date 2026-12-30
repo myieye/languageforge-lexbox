@@ -92,6 +92,7 @@ public class MiniLcmRepository(
     public IQueryable<Variant> Variants => dbContext.Variants.Where(v => v.MainEntryId != v.VariantEntryId);
     public IQueryable<VariantType> VariantTypes => dbContext.VariantTypes;
     public IQueryable<CustomFieldDefinition> CustomFieldDefinitions => dbContext.CustomFieldDefinitions;
+    public IQueryable<ListItem> ListItems => dbContext.ListItems;
     public IQueryable<MorphType> MorphTypes => dbContext.MorphTypes;
     public IQueryable<Sense> Senses => dbContext.Senses;
     public IQueryable<ExampleSentence> ExampleSentences => dbContext.ExampleSentences;

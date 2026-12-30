@@ -46,6 +46,16 @@ public record CustomFieldDefinition : IObjectWithId<CustomFieldDefinition>
     [JsonIgnore]
     public bool IsText => Type is CustomFieldType.SingleText or CustomFieldType.PlainMultiText or CustomFieldType.RichMultiText;
 
+    [JsonIgnore]
+    public bool IsNumber => Type is CustomFieldType.Integer or CustomFieldType.GenDate;
+
+    /// <summary>Without a list the values could be any object</summary>
+    [JsonIgnore]
+    public bool HasItems => IsSingleItem || Type is CustomFieldType.Items && ListId is not null;
+
+    [JsonIgnore]
+    public bool IsSingleItem => Type is CustomFieldType.SingleItem && ListId is not null;
+
     /// <summary>
     /// The same on every device and in FieldWorks projects opened directly. A field deleted and remade with the same name
     /// and type has the same id, one of another type or class doesn't.
@@ -92,4 +102,11 @@ public static class CustomFieldType
     public const string PlainMultiText = "MultiUnicode";
     /// <summary>Formatted text per writing system. FieldWorks's dialog can't create it</summary>
     public const string RichMultiText = "MultiString";
+    /// <summary>A whole number</summary>
+    public const string Integer = "Integer";
+    /// <summary>A date that can be approximate or incomplete, see <see cref="GenDateNumber"/></summary>
+    public const string GenDate = "GenDate";
+    public const string SingleItem = "RA";
+    /// <summary>In no order: FieldWorks keeps a set</summary>
+    public const string Items = "RC";
 }

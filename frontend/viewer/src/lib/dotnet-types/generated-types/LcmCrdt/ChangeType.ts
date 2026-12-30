@@ -12,12 +12,16 @@ export type ChangeType =
   | 'AddTranslationChange'
   | 'AddVariantChange'
   | 'AddVariantTypeChange'
+  | 'ChangeCustomFieldItems:Entry'
+  | 'ChangeCustomFieldItems:ExampleSentence'
+  | 'ChangeCustomFieldItems:Sense'
   | 'CreateCommentThreadChange'
   | 'CreateComplexFormType'
   | 'CreateCustomFieldDefinitionChange'
   | 'CreateCustomViewChange'
   | 'CreateEntryChange'
   | 'CreateExampleSentenceChange'
+  | 'CreateListItemChange'
   | 'CreateMorphTypeChange'
   | 'CreatePartOfSpeechChange'
   | 'CreatePluginChange'
@@ -33,6 +37,7 @@ export type ChangeType =
   | 'DeleteWithMerged:Sense'
   | 'EditCustomFieldDefinitionChange'
   | 'EditCustomViewChange'
+  | 'EditListItemChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
   | 'Merge:Entry'
@@ -50,6 +55,9 @@ export type ChangeType =
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
   | 'SetCommentThreadStatusChange'
+  | 'SetCustomFieldNumber:Entry'
+  | 'SetCustomFieldNumber:ExampleSentence'
+  | 'SetCustomFieldNumber:Sense'
   | 'SetCustomFieldText:Entry'
   | 'SetCustomFieldText:ExampleSentence'
   | 'SetCustomFieldText:Sense'
@@ -77,6 +85,7 @@ export type ChangeType =
   | 'delete:CustomView'
   | 'delete:Entry'
   | 'delete:ExampleSentence'
+  | 'delete:ListItem'
   | 'delete:PartOfSpeech'
   | 'delete:Plugin'
   | 'delete:Publication'
@@ -112,12 +121,16 @@ export const knownChangeTypes = [
   'AddTranslationChange',
   'AddVariantChange',
   'AddVariantTypeChange',
+  'ChangeCustomFieldItems:Entry',
+  'ChangeCustomFieldItems:ExampleSentence',
+  'ChangeCustomFieldItems:Sense',
   'CreateCommentThreadChange',
   'CreateComplexFormType',
   'CreateCustomFieldDefinitionChange',
   'CreateCustomViewChange',
   'CreateEntryChange',
   'CreateExampleSentenceChange',
+  'CreateListItemChange',
   'CreateMorphTypeChange',
   'CreatePartOfSpeechChange',
   'CreatePluginChange',
@@ -133,6 +146,7 @@ export const knownChangeTypes = [
   'DeleteWithMerged:Sense',
   'EditCustomFieldDefinitionChange',
   'EditCustomViewChange',
+  'EditListItemChange',
   'EditPluginChange',
   'EditUserCommentChange',
   'Merge:Entry',
@@ -150,6 +164,9 @@ export const knownChangeTypes = [
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
   'SetCommentThreadStatusChange',
+  'SetCustomFieldNumber:Entry',
+  'SetCustomFieldNumber:ExampleSentence',
+  'SetCustomFieldNumber:Sense',
   'SetCustomFieldText:Entry',
   'SetCustomFieldText:ExampleSentence',
   'SetCustomFieldText:Sense',
@@ -177,6 +194,7 @@ export const knownChangeTypes = [
   'delete:CustomView',
   'delete:Entry',
   'delete:ExampleSentence',
+  'delete:ListItem',
   'delete:PartOfSpeech',
   'delete:Plugin',
   'delete:Publication',

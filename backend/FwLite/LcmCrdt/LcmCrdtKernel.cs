@@ -60,6 +60,7 @@ public static class LcmCrdtKernel
     public const int ReversalEntriesModelVersion = 6;
     public const int ReviewedMarkModelVersion = 7;
     public const int SubsensesModelVersion = 8;
+    public const int CustomFieldValuesModelVersion = 9;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -475,7 +476,8 @@ public static class LcmCrdtKernel
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
                         json => JsonSerializer.Deserialize<List<VariantTypeRef>>(json, (JsonSerializerOptions?)null) ?? new());
             })
-            .Add<CustomFieldDefinition>();
+            .Add<CustomFieldDefinition>()
+            .Add<ListItem>();
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
         // (see model versions below); the default Throw would stop every older client from syncing.
@@ -609,7 +611,17 @@ public static class LcmCrdtKernel
             .Add(ReviewedMarkModelVersion, "Reviewed mark", v => v
                 .Change<SetReviewMarkChange>())
             .Add(SubsensesModelVersion, "Subsenses", v => v
-                .Change<SetSenseParentChange>());
+                .Change<SetSenseParentChange>())
+            .Add(CustomFieldValuesModelVersion, "Numbers, dates and list items in custom fields", v => v
+                .Change<CreateListItemChange>()
+                .Change<EditListItemChange>()
+                .Change<DeleteChange<ListItem>>()
+                .Change<SetCustomFieldNumberChange<Entry>>()
+                .Change<SetCustomFieldNumberChange<Sense>>()
+                .Change<SetCustomFieldNumberChange<ExampleSentence>>()
+                .Change<ChangeCustomFieldItemsChange<Entry>>()
+                .Change<ChangeCustomFieldItemsChange<Sense>>()
+                .Change<ChangeCustomFieldItemsChange<ExampleSentence>>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

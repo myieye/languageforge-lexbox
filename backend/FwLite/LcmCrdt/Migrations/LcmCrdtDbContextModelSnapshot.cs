@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229233000_AddParentSenseId";
+    public override string LastMigrationId => "20261230023513_AddListItems";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -461,6 +461,40 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ExampleSentence");
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.ListItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Abbreviation")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ListId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("ListItem");
             });
 
         modelBuilder.Entity("MiniLcm.Models.MorphType", b =>
@@ -1210,6 +1244,14 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.ExampleSentence", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.ListItem", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.ListItem", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 

@@ -28,6 +28,7 @@ public class LcmCrdtDbContext(
     public IQueryable<Variant> Variants => Set<Variant>().AsNoTracking();
     public IQueryable<VariantType> VariantTypes => Set<VariantType>().AsNoTracking();
     public IQueryable<CustomFieldDefinition> CustomFieldDefinitions => Set<CustomFieldDefinition>().AsNoTracking();
+    public IQueryable<ListItem> ListItems => Set<ListItem>().AsNoTracking();
     public IQueryable<ComplexFormType> ComplexFormTypes => Set<ComplexFormType>().AsNoTracking();
     public IQueryable<MorphType> MorphTypes => Set<MorphType>().AsNoTracking();
     public IQueryable<Sense> Senses => Set<Sense>().AsNoTracking();

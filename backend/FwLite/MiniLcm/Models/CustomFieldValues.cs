@@ -23,11 +23,54 @@ public class CustomFieldValues
         set => _texts = value?.Where(t => t.Value is not null).ToDictionary() ?? [];
     }
 
-    public CustomFieldValues Copy() => new() { Texts = Texts.ToDictionary(t => t.Key, t => t.Value.Copy()) };
+    /// <summary>
+    /// By field id, for the types that FieldWorks keeps as a whole number: Integer and GenDate, see <see cref="GenDateNumber"/>.
+    /// 0 is left out: FieldWorks writes it for every object that has no value, so there it means both
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<Guid, int>? Numbers { get; set; }
 
-    public Guid[] GetReferences() => [.. Texts.Keys.Order()];
+    /// <summary>By field id, for fields that take their values from a list: the ids of the items, in the order of the ids, because FieldWorks keeps none</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<Guid, Guid[]>? Items { get; set; }
 
-    public void RemoveReference(Guid id) => Texts.Remove(id);
+    public CustomFieldValues Copy() => new()
+    {
+        Texts = Texts.ToDictionary(t => t.Key, t => t.Value.Copy()),
+        Numbers = Numbers?.ToDictionary(),
+        Items = Items?.ToDictionary(i => i.Key, i => i.Value.ToArray())
+    };
+
+    /// <summary>The fields and the list items, so that deleting either takes it out here</summary>
+    public Guid[] GetReferences() =>
+        [.. Texts.Keys.Concat(Numbers?.Keys ?? Enumerable.Empty<Guid>()).Concat(Items?.SelectMany(i => i.Value.Append(i.Key)) ?? []).Distinct().Order()];
+
+    public void RemoveReference(Guid id)
+    {
+        Texts.Remove(id);
+        SetNumber(id, null);
+        if (Items is null) return;
+        Items.Remove(id);
+        foreach (var (fieldId, items) in Items.Where(i => i.Value.Contains(id)).ToArray()) SetItems(fieldId, items.Where(i => i != id));
+        if (Items?.Count == 0) Items = null;
+    }
+
+    /// <summary>Changes that are stored for good are applied with this, so what it does can never change</summary>
+    public void SetNumber(Guid fieldId, int? number)
+    {
+        if (number is null or 0) Numbers?.Remove(fieldId);
+        else (Numbers ??= [])[fieldId] = number.Value;
+        if (Numbers?.Count == 0) Numbers = null;
+    }
+
+    /// <summary>Changes that are stored for good are applied with this, so what it does can never change</summary>
+    public void SetItems(Guid fieldId, IEnumerable<Guid> items)
+    {
+        Guid[] sorted = [.. items.Distinct().Order()];
+        if (sorted.Length == 0) Items?.Remove(fieldId);
+        else (Items ??= [])[fieldId] = sorted;
+        if (Items?.Count == 0) Items = null;
+    }
 
     /// <summary>Changes that are stored for good are applied with this, so what it does can never change</summary>
     public void SetText(CustomFieldDefinition field, WritingSystemId ws, RichString? text)

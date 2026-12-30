@@ -8,5 +8,7 @@ import type {IRichMultiString} from '$lib/dotnet-types/i-multi-string';
 export interface ICustomFieldValues
 {
 	texts: { [key:string]: IRichMultiString };
+	numbers?: { [key:string]: number };
+	items?: { [key:string]: string[] };
 }
 /* eslint-enable */

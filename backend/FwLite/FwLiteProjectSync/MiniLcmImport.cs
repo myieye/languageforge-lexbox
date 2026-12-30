@@ -36,7 +36,9 @@ public class MiniLcmImport(
                 {
                     var crdtApi = validationWrapperFactory.CreateForSync(provider.GetRequiredService<IMiniLcmApi>());
                     await ImportProject(crdtApi, fwDataApi, fwDataApi.EntryCount);
-                    await ((CrdtMiniLcmApi)provider.GetRequiredService<IMiniLcmApi>()).CopySenseParents(fwDataApi.GetSenseParents());
+                    var crdt = (CrdtMiniLcmApi)provider.GetRequiredService<IMiniLcmApi>();
+                    await crdt.CopySenseParents(fwDataApi.GetSenseParents());
+                    await crdt.CopyCustomFieldValues(await fwDataApi.GetListItems(), fwDataApi.GetCustomFieldNumbersAndItems());
                 }));
             var timeSpent = Stopwatch.GetElapsedTime(startTime);
             logger.LogInformation("Import of {ProjectName} complete, took {TimeSpend}",

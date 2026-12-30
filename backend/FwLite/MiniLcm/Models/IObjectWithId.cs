@@ -13,6 +13,7 @@ namespace MiniLcm.Models;
 [JsonDerivedType(typeof(ComplexFormType), nameof(ComplexFormType))]
 [JsonDerivedType(typeof(ComplexFormComponent), nameof(ComplexFormComponent))]
 [JsonDerivedType(typeof(VariantType), nameof(VariantType))]
+[JsonDerivedType(typeof(ListItem), nameof(ListItem))]
 [JsonDerivedType(typeof(Variant), nameof(Variant))]
 [JsonDerivedType(typeof(CustomFieldDefinition), nameof(CustomFieldDefinition))]
 [JsonDerivedType(typeof(ReversalEntry), nameof(ReversalEntry))]
