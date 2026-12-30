@@ -22,14 +22,15 @@ public static class ExampleSentenceSync
         Guid senseId,
         ExampleSentence beforeExampleSentence,
         ExampleSentence afterExampleSentence,
-        IMiniLcmApi api)
+        IMiniLcmApi api,
+        SyncContext? context = null)
     {
         var updateObjectInput = DiffToUpdate(beforeExampleSentence, afterExampleSentence);
         if (updateObjectInput is not null)
             await api.SubmitUpdateExampleSentence(entryId, senseId, beforeExampleSentence.Id, updateObjectInput);
         var translationChanges = await DiffCollection.Diff(beforeExampleSentence.Translations,
             afterExampleSentence.Translations,
-            new TranslationDiffApi(api, entryId, senseId, beforeExampleSentence.Id));
+            new TranslationDiffApi(api, entryId, senseId, beforeExampleSentence.Id, context));
         return (updateObjectInput is not null ? 1 : 0) + translationChanges;
     }
 
@@ -61,7 +62,7 @@ public static class ExampleSentenceSync
         return new UpdateObjectInput<Translation>(patchDocument);
     }
 
-    private class TranslationDiffApi(IMiniLcmApi api, Guid entryId, Guid senseId, Guid exampleId): CollectionDiffApi<Translation, Guid>
+    private class TranslationDiffApi(IMiniLcmApi api, Guid entryId, Guid senseId, Guid exampleId, SyncContext? context): CollectionDiffApi<Translation, Guid>
     {
         public override async Task<int> Add(Translation value)
         {
@@ -69,10 +70,16 @@ public static class ExampleSentenceSync
             return 1;
         }
 
-        public override async Task<int> Remove(Translation value)
+        public override Task<int> Remove(Translation value)
         {
-            await api.RemoveTranslation(entryId, senseId, exampleId, value.Id);
-            return 1;
+            // FieldWorks deletes the object, so one that was moved has to be in its new example first. Then it isn't here to be deleted
+            return context?.StillExists(value) == true ? context.HandleDelete(Delete) : Delete();
+
+            async Task<int> Delete()
+            {
+                await api.RemoveTranslation(entryId, senseId, exampleId, value.Id);
+                return 1;
+            }
         }
 
         public override async Task<int> Replace(Translation before, Translation after)
@@ -103,7 +110,7 @@ public static class ExampleSentenceSync
             if (context.ExistedBefore(example) is { } before)
             {
                 await api.SubmitMoveExampleSentence(entryId, senseId, example.Id, position, MoveKind.Reparent);
-                return 1 + await Sync(entryId, senseId, before, example, api);
+                return 1 + await Sync(entryId, senseId, before, example, api, context);
             }
             await api.SubmitCreateExampleSentence(entryId, senseId, example, position);
             return 1;
@@ -126,7 +133,7 @@ public static class ExampleSentenceSync
 
         public Task<int> Replace(ExampleSentence beforeExampleSentence, ExampleSentence afterExampleSentence)
         {
-            return Sync(entryId, senseId, beforeExampleSentence, afterExampleSentence, api);
+            return Sync(entryId, senseId, beforeExampleSentence, afterExampleSentence, api, context);
         }
     }
 }

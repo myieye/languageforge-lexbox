@@ -152,7 +152,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        crdtChanges += await RepeatedTranslationIds.Replace(currentFwDataEntries, crdtEntries, crdtApi);
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, crdtEntries, fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

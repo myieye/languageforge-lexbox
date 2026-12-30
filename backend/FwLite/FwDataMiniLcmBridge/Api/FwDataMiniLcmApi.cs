@@ -1817,6 +1817,14 @@ public class FwDataMiniLcmApi(
     internal ICmTranslation CreateExampleSentenceTranslation(ILexExampleSentence parent, Translation translation)
     {
         if (translation.Id == default) translation.Id = Guid.NewGuid();
+        // It was moved here. It stays the same object, because it can have a type that isn't in MiniLcm
+        if (Cache.ServiceLocator.ObjectRepository.TryGetObject(translation.Id, out var existing) && existing is ICmTranslation moved)
+        {
+            parent.TranslationsOC.Add(moved);
+            foreach (var ws in moved.Translation.AvailableWritingSystemIds) moved.Translation.set_String(ws, (ITsString?)null);
+            UpdateLcmMultiString(moved.Translation, translation.Text);
+            return moved;
+        }
         var freeTranslationType = CmPossibilityRepository.GetObject(CmPossibilityTags.kguidTranFreeTranslation);
         var cmTranslation = CmTranslationFactory.Create(parent, freeTranslationType, translation.Id);
         UpdateLcmMultiString(cmTranslation.Translation, translation.Text);

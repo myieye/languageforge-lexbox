@@ -245,7 +245,7 @@ Assume any object owned by an entry or sense can show up under a different paren
 - **Move Sense to a New Entry**, promote/demote: senses move.
 - Drag-and-drop in the entry editor moves an item of an owning sequence to another owner of the same field (`SliceTreeNode.OnDragDrop` → `MoveOwnSeq`), so likely examples and pictures too.
 
-Sync supports moving senses, examples and pictures. A moved translation still throws `MoveNotSupportedException` (`SyncContext.VerifyNoUnsupportedMoves`), but FLEx can't move one: `Translations` is an owning collection, so a drag-and-drop move fails, and no merge or LIFT import re-owns a translation (Chorus merge and Bulk Edit unchecked).
+Sync supports moving senses, examples, pictures and translations. FLEx itself can't move a translation, but Send/Receive can: when Chorus merges a moved sense with an edit in it, both entries keep the sense, and `FixFwData` gives one of two equal ids a new one. So an example can come with a new id and its translation with the old one. FieldWorks can have a translation in only one example, so before the second diff `RepeatedTranslationIds` gives one that is in two examples of the CRDT another id.
 
 On CRDT a picture is part of its sense's row, so a picture move is a remove plus a same-id create carrying the data as of the sync. An edit or delete another client made to the picture under its old sense doesn't follow it, and two concurrent moves leave it in both senses. Fixing that needs one change that edits both senses (harmony#48); FW Lite can't reparent a picture yet, so it can't happen today.
 
