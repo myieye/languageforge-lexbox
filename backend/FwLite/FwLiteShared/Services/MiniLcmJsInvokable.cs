@@ -461,6 +461,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<EntryComments> GetEntryComments(Guid entryId)
+    {
+        return _wrappedApi.GetEntryComments(entryId);
+    }
+
+    [JSInvokable]
     public Task<CommentThread?> GetCommentThread(Guid id)
     {
         return _wrappedApi.GetCommentThread(id);
@@ -488,6 +494,12 @@ public class MiniLcmJsInvokable(
     public ValueTask<UserComment[]> GetUnreadCommentsForSubject(SubjectType subjectType, Guid subjectId)
     {
         return _wrappedApi.GetUnreadCommentsForSubject(subjectType, subjectId).ToArrayAsync();
+    }
+
+    [JSInvokable]
+    public ValueTask<UserComment[]> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        return _wrappedApi.GetUnreadCommentsForEntry(entryId).ToArrayAsync();
     }
 
     [JSInvokable]

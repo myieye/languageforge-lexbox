@@ -1,6 +1,7 @@
 import {randomId} from '$lib/utils';
 import {useProjectContext} from '$project/project-context.svelte';
 import {useDrafts, type Drafts} from '../drafts.svelte';
+import type {CommentSubject} from './comment-subjects';
 
 type CommentDraft = {
   text: string;
@@ -10,9 +11,11 @@ type CommentDraft = {
   threadId: string;
   /** Set once it was sent. */
   sentText?: string;
+  /** What a new conversation is about, to find it even if that is deleted meanwhile. */
+  about?: Pick<CommentSubject, 'type' | 'id'> & {entryId: string};
 };
 
-/** By the id of the word for a new conversation, of the conversation for a reply, or of the comment that is edited. */
+/** By the id of the word, meaning or example for a new conversation, of the conversation for a reply, or of the comment that is edited. */
 class CommentDrafts {
   constructor(private readonly drafts: Drafts<CommentDraft>) {}
 
@@ -27,6 +30,17 @@ class CommentDrafts {
   write(id: string, text: string): void {
     if (text) this.writeEdit(id, text);
     else this.delete(id);
+  }
+
+  writeNew(about: NonNullable<CommentDraft['about']>, text: string): void {
+    this.write(about.id, text);
+    const draft = this.drafts.get(about.id);
+    if (draft && !draft.about) this.drafts.set(about.id, {...draft, about});
+  }
+
+  /** What is written about in an entry, latest first. */
+  newIn(entryId: string): NonNullable<CommentDraft['about']>[] {
+    return this.drafts.newestFirst.flatMap(({about}) => about?.entryId === entryId ? about : []);
   }
 
   /** An existing comment can be emptied, which must not bring back its old text. */

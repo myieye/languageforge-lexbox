@@ -37,8 +37,8 @@
   import {firstTruthy} from '$lib/utils';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
-  import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
-  import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
+  import {EntryCommentSummary} from '$lib/entry-editor/comments/entry-comment-summary.svelte';
+  import type {SubjectComments} from '$lib/entry-editor/comments/SubjectCommentsButton.svelte';
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import VariantOfLine from '$lib/entry-editor/VariantOfLine.svelte';
@@ -409,34 +409,40 @@
 
   let commentsButton = $state<HTMLElement | null>(null);
   let commentsPanel = $state<HTMLElement>();
+  /** The button of a meaning or example that opened the comments */
+  let subjectCommentsButton: Element | null = null;
   /** With the focus: the panel comes after the whole word in the Tab order, and closing it removes the button that was pressed. */
   async function toggleComments(show: boolean): Promise<void> {
+    const opener = !show && subjectCommentsButton instanceof HTMLElement ? subjectCommentsButton : undefined;
+    subjectCommentsButton = null;
     showComments = show;
     await tick();
-    (show ? commentsPanel?.querySelector('button') : commentsButton)?.focus();
+    (show ? commentsPanel?.querySelector('button') : opener?.isConnected ? opener : commentsButton)?.focus();
   }
 
-  const entryUnreadResource = resource(
-    () => (features.comments ? dedupedEntryId : undefined),
-    async (id): Promise<IUserComment[]> => {
-      if (!id) return [];
-      return miniLcmApi.getUnreadCommentsForSubject(SubjectType.Entry, id);
-    },
-    {initialValue: [] satisfies IUserComment[]},
-  );
-  const entryUnreadCount = $derived(entryUnreadResource.current.length);
+  const commentSummary = new EntryCommentSummary(() => dedupedEntryId);
+  const entryUnreadCount = $derived(commentSummary.unread.length);
+  let requestedSubjectId = $state<string>();
 
   watch(
     () => showCommentDialog,
     (isOpen) => {
-      if (isOpen && features.comments) void entryUnreadResource.refetch();
+      if (isOpen && features.comments) void commentSummary.refetch();
+      if (!isOpen) requestedSubjectId = undefined;
     },
   );
 
-  // Keep this entry's unread indicator live when comments arrive via sync
-  eventBus.onCommentsChanged(() => {
-    if (features.comments) void entryUnreadResource.refetch();
-  });
+  const subjectComments: SubjectComments = {
+    get canComment() { return !!features.commentWrite; },
+    of: (id) => commentSummary.of(id),
+    show: (id) => {
+      if (!showComments) subjectCommentsButton = document.activeElement;
+      requestedSubjectId = id;
+      showComments = true;
+      // Below xl the comments take the space that it was in
+      if (!IsExtraLarge.value) setTimeout(() => editor?.show(id));
+    },
+  };
 
   // Entry and comments share the space instead of the comments floating over the entry:
   // side by side once there's room, stacked below xl.
@@ -618,6 +624,7 @@
                 readonly={!features.write || deleted || bringingBack.has(entry.id)}
                 {senseIdToShow}
                 onsenseshown={onSenseShown}
+                comments={features.comments ? subjectComments : undefined}
                 onchange={(changed) => save(changed.entry)}
                 ondelete={(deleted) => save(deleted.entry)} />
             {/key}
@@ -644,10 +651,13 @@
             <!-- Another word, another panel: a comment started for one word must not end up on the next. -->
             <CommentDialog
               bind:open={() => showCommentDialog, (v) => void toggleComments(v)}
-              subjectType={SubjectType.Entry}
-              subjectId={entry.id}
-              unreadComments={entryUnreadResource.current}
-              onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+              {entry}
+              bind:requestedSubjectId
+              unreadComments={commentSummary.unread}
+              onThreadsChange={() => void commentSummary.refetch()}
+              onUnreadCommentsChange={(comments) => commentSummary.setUnread(comments)}
+              canShowSubject={(id) => !!editor?.canShow(id)}
+              onShowSubject={(id) => editor?.show(id)}
               class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
             />
           </div>

@@ -4,6 +4,7 @@
   import { Reorderer } from '$lib/components/reorderer';
   import {Button} from '$lib/components/ui/button';
   import {t} from 'svelte-i18n-lingui';
+  import type {Snippet} from 'svelte';
 
   type Props<T> = {
     items: T[];
@@ -15,6 +16,8 @@
     readonly: boolean;
     onmove?: (newIndex: number) => void;
     ondelete?: () => void;
+    /** Shown before the others, also when the item can't be edited. */
+    children?: Snippet;
   };
 
   let {
@@ -27,6 +30,7 @@
     readonly,
     onmove,
     ondelete,
+    children,
   }: Props<T> = $props();
 
   const features = useFeatures();
@@ -35,8 +39,9 @@
   const item = $derived(items[i]);
 </script>
 
-{#if !readonly || features.history}
+{#if !readonly || features.history || children}
 <div class="flex gap-2">
+  {@render children?.()}
   {#if !readonly}
     <Reorderer
       direction="vertical"

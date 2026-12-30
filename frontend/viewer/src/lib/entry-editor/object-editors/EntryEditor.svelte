@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type {IEntry, IExampleSentence, ISense} from '$lib/dotnet-types';
+  import type {SubjectComments} from '../comments/SubjectCommentsButton.svelte';
 
   export type Props = {
     entry: IEntry;
@@ -15,6 +16,8 @@
     senseIdToShow?: string;
     /** Without an element when the view hides it */
     onsenseshown?: (element?: Element) => void;
+    /** Left out where there is no place to show comments. */
+    comments?: SubjectComments;
   };
 </script>
 <script lang="ts">
@@ -24,6 +27,7 @@
   import {cn, defaultExampleSentence, defaultSense} from '$lib/utils';
   import {asString, useWritingSystemService} from '$project/data';
   import EntityListItemActions from '../EntityListItemActions.svelte';
+  import SubjectCommentsButton from '../comments/SubjectCommentsButton.svelte';
   import AddSenseFab from './AddSenseFab.svelte';
   import ExampleEditorPrimitive from './ExampleEditorPrimitive.svelte';
   import SenseEditorPrimitive from './SenseEditorPrimitive.svelte';
@@ -33,6 +37,8 @@
   import {pt} from '$lib/views/view-text';
   import {Button} from '$lib/components/ui/button';
   import {watch} from 'runed';
+  import {tick} from 'svelte';
+  import {prefersReducedMotion} from 'svelte/motion';
   import FabContainer from '$lib/components/fab/fab-container.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import DevContent from '$lib/layout/DevContent.svelte';
@@ -63,6 +69,7 @@
     ondelete,
     senseIdToShow,
     onsenseshown,
+    comments,
   }: Props = $props();
 
   const dialogService = useDialogsService();
@@ -300,6 +307,26 @@
     if (senseToShow) highlighted = {entity: senseToShow};
   });
 
+  /** Brings a sense or example into view and highlights it. False if the view hides it. */
+  export function show(id: string): boolean {
+    const entity = findShown(id);
+    if (!entity) return false;
+    highlighted = {entity};
+    void tick().then(() => editorElem?.querySelector('.highlight')
+      ?.scrollIntoView({block: 'start', behavior: prefersReducedMotion.current ? 'auto' : 'smooth'}));
+    return true;
+  }
+
+  export function canShow(id: string): boolean {
+    return !!findShown(id);
+  }
+
+  function findShown(id: string): ISense | IExampleSentence | undefined {
+    if (!showSenses) return undefined;
+    return entry.senses.find(s => s.id === id)
+      ?? (showExamples ? entry.senses.flatMap(s => s.exampleSentences).find(e => e.id === id) : undefined);
+  }
+
   function isBottomInView(element: Element): boolean {
     const elementRect = element.getBoundingClientRect();
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
@@ -347,7 +374,11 @@
                 getNumbers={() => siblings.map(s => numbers[entry.senses.indexOf(s)])}
                 readonly={sensesReadonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
-                ondelete={() => deleteSense(sense)} id={sense.id} />
+                ondelete={() => deleteSense(sense)} id={sense.id}>
+              {#if comments}
+                <SubjectCommentsButton {comments} subjectId={sense.id} type="sense" number={senseNumber} />
+              {/if}
+            </EntityListItemActions>
           </ObjectHeader>
 
           <SenseEditorPrimitive bind:sense={() => sense, replaceSense} bind:entry {readonly} {modalMode} onchange={() => onSenseChange(sense)}/>
@@ -356,7 +387,7 @@
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
               {#each sense.exampleSentences as example, j (example.id)}
                 {@const exampleNumber = j + 1}
-                <Editor.SubGrid class={cn(example.id === highlighted?.entity.id && 'highlight')}>
+                <Editor.SubGrid class={cn('scroll-mt-16', example.id === highlighted?.entity.id && 'highlight')}>
                   <div id="example{i + 1}-{j + 1}"></div> <!-- shouldn't be in the sticky header -->
                   <ObjectHeader type="example" index={j + 1}>
                     <EntityListItemActions i={j} readonly={examplesReadonly}
@@ -365,7 +396,11 @@
                                            getDisplayName={example => writingSystemService.firstSentenceOrTranslationVal(example)}
                                            onmove={(newIndex) => moveExample(sense, example, newIndex)}
                                            ondelete={() => deleteExample(sense, example)}
-                                           id={example.id}/>
+                                           id={example.id}>
+                      {#if comments}
+                        <SubjectCommentsButton {comments} subjectId={example.id} type="example" number={j + 1} />
+                      {/if}
+                    </EntityListItemActions>
                   </ObjectHeader>
 
                   <ExampleEditorPrimitive

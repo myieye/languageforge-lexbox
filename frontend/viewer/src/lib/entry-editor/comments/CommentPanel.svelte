@@ -15,6 +15,9 @@
   import CommentThread from './CommentThread.svelte';
   import {useCommentDrafts} from './comment-drafts.svelte';
   import type {ThreadView} from './types';
+  import type {CommentSubject} from './comment-subjects';
+  import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
+  import {tick} from 'svelte';
   import {slide} from 'svelte/transition';
   import {SvelteSet} from 'svelte/reactivity';
 
@@ -26,7 +29,13 @@
     threadViews,
     newThreadText = $bindable(''),
     editingCommentId,
-    addingComment = $bindable(false),
+    newSubject,
+    subjects,
+    otherDrafts,
+    onStartAdding,
+    onCancelAdding,
+    canShowSubject,
+    onShowSubject,
     expandedThreadIds = new SvelteSet<string>(),
     mobileThreadId = $bindable<string | null>(null),
     arrivals = new Set<string>(),
@@ -48,7 +57,16 @@
     threadViews: ThreadView[];
     newThreadText?: string;
     editingCommentId?: string;
-    addingComment?: boolean;
+    /** What the box for a new conversation is about. No box without it. */
+    newSubject?: CommentSubject;
+    /** Of the entry, in order. The first is the word itself. */
+    subjects: CommentSubject[];
+    /** What else has an unsent new conversation. */
+    otherDrafts: CommentSubject[];
+    onStartAdding: (subjectId: string) => void;
+    onCancelAdding: () => void;
+    canShowSubject?: (subjectId: string) => boolean;
+    onShowSubject?: (subjectId: string) => void;
     expandedThreadIds?: SvelteSet<string>;
     mobileThreadId?: string | null;
     unreadThreadIds?: Set<string>;
@@ -70,6 +88,15 @@
 
   const openThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Open));
   const resolvedThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Closed));
+  const unreadResolvedThreads = $derived(resolvedThreads.filter((tv) => unreadThreadIds.has(tv.thread.id)));
+  const groups = $derived(subjects
+    .map((subject) => ({subject, threads: openThreads.filter((tv) => tv.thread.subjectId === subject.id)}))
+    .filter(({threads}) => threads.length));
+  /** Comments on the word alone need no headings */
+  const showSubjects = $derived(threadViews.some((tv) => tv.thread.subjectType !== SubjectType.Entry));
+  function subjectOf({thread}: ThreadView): CommentSubject | undefined {
+    return subjects.find(({id}) => id === thread.subjectId);
+  }
   const mobileThreadView = $derived(
     mobileThreadId ? threadViews.find((tv) => tv.thread.id === mobileThreadId) : undefined,
   );
@@ -92,12 +119,34 @@
   }
 
   function startAdding(): void {
-    addingComment = true;
+    onStartAdding(subjects[0].id);
   }
 
-  function cancelAdding(): void {
-    newThreadText = '';
-    addingComment = false;
+  let panelRef = $state<HTMLElement>();
+  let newThreadRef = $state<HTMLTextAreaElement | null>(null);
+  let newThreadBox = $state<HTMLElement>();
+  let resolvedOpen = $state(false);
+
+  export function focusNewThread(): void {
+    newThreadRef?.focus();
+  }
+
+  /** The box it was written in is gone, and the focus with it. Not if the user is somewhere else already. */
+  export function focusStartedThread(threadId: string): void {
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && !newThreadBox?.contains(focused)) return;
+    panelRef?.querySelector<HTMLElement>(`[data-thread-id="${CSS.escape(threadId)}"] button`)?.focus();
+  }
+
+  /** Brings the conversations about something into view: the open ones, or else those that were resolved. Unread ones are shown either way. */
+  export async function showSubject(subjectId: string): Promise<void> {
+    if (!groups.some(({subject}) => subject.id === subjectId) || unreadResolvedThreads.some((tv) => tv.thread.subjectId === subjectId)) {
+      resolvedOpen = true;
+      await tick();
+    }
+    const element = panelRef?.querySelector<HTMLElement>(`[data-subject-id="${CSS.escape(subjectId)}"]`);
+    element?.scrollIntoView({block: 'start'});
+    element?.querySelector<HTMLElement>('[tabindex]')?.focus({preventScroll: true});
   }
 
   function submitNewThread(): void {
@@ -110,7 +159,28 @@
   }
 </script>
 
-<div class="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+{#snippet thread(threadView: ThreadView, subject?: string)}
+  <CommentThread
+    {threadView}
+    {subject}
+    {canComment}
+    {canResolve}
+    {saving}
+    {editingCommentId}
+    {arrivals}
+    hasUnread={unreadThreadIds.has(threadView.thread.id)}
+    expanded={!useThreadDetail && expandedThreadIds.has(threadView.thread.id)}
+    onToggle={() => toggleExpanded(threadView.thread.id)}
+    onResolve={() => onResolve(threadView)}
+    onMarkUnread={() => void onMarkUnread?.(threadView.thread.id)}
+    onReply={(text) => onReply(threadView, text)}
+    {onStartEdit}
+    {onCancelEdit}
+    {onSaveEdit}
+  />
+{/snippet}
+
+<div bind:this={panelRef} class="flex h-full min-h-0 flex-col overflow-hidden bg-background">
   {#if !showThreadDetail}
     <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
       <div class="flex items-center gap-2">
@@ -128,14 +198,17 @@
       </div>
     </div>
 
-    {#if addingComment}
-      <div class="flex shrink-0 flex-col gap-2 border-b border-border px-3.5 py-3" transition:slide>
+    {#if newSubject}
+      <div bind:this={newThreadBox} class="flex shrink-0 flex-col gap-2 border-b border-border px-3.5 py-3" transition:slide>
         {#if canComment}
           <div class="flex items-start gap-2">
             <CommentAuthorAvatar authorName={commentAuthor.current?.name} authorId={commentAuthor.current?.id} size="md" class="mt-1 shrink-0" />
             <div class="flex flex-1 flex-col gap-1.5">
+              <p dir="auto" class="truncate text-xs text-muted-foreground" title={newSubject.label}>{$t`About: ${newSubject.label}`}</p>
               <Textarea
                 autofocus={!newThreadText}
+                bind:ref={newThreadRef}
+                aria-label={$t`About: ${newSubject.label}`}
                 bind:value={newThreadText}
                 placeholder={$t`Start a conversation...`}
                 rows={3}
@@ -149,7 +222,7 @@
                 }}
               />
               <div class="flex justify-end gap-1.5">
-                <Button variant="outline" size="sm" onclick={cancelAdding} disabled={saving}>
+                <Button variant="outline" size="sm" onclick={onCancelAdding} disabled={saving}>
                   {$t`Cancel`}
                 </Button>
                 <Button size="sm" onclick={submitNewThread} disabled={!newThreadText.trim()} loading={saving}>
@@ -196,6 +269,11 @@
         {/if}
       </div>
 
+      {#if showSubjects}
+        <p dir="auto" class="shrink-0 truncate border-b border-border px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground">
+          {subjectOf(mobileThreadView)?.label}
+        </p>
+      {/if}
       <div class="min-h-0 flex-1 overflow-y-auto px-2 py-3.5">
         <div class="flex flex-col">
           {#each mobileThreadView.comments as comment, index (comment.id)}
@@ -226,8 +304,17 @@
       {/if}
     </div>
   {:else}
-    <div class="min-h-0 flex-1 overflow-y-auto p-3">
-      <div class="flex flex-col gap-2.5">
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      {#if canComment}
+        {#each otherDrafts as subject (subject.id)}
+          <button type="button" onclick={() => onStartAdding(subject.id)}
+            class="flex w-full cursor-pointer items-center gap-2 border-b border-border px-4 py-2 text-start text-xs hover:bg-accent">
+            <span class="shrink-0 text-primary">{$t`Draft`}</span>
+            <span dir="auto" class="min-w-0 flex-1 truncate">{subject.label}</span>
+          </button>
+        {/each}
+      {/if}
+      <div class="flex flex-col gap-2.5 p-3">
         {#if loading && !threadViews.length}
           <p class="pt-8 text-center text-[13px] text-muted-foreground">{$t`Loading comments...`}</p>
         {:else}
@@ -245,28 +332,34 @@
               </p>
             {/if}
           {:else}
-            {#each openThreads as threadView (threadView.thread.id)}
-              <CommentThread
-                {threadView}
-                {canComment}
-                {canResolve}
-                {saving}
-                {editingCommentId}
-                {arrivals}
-                hasUnread={unreadThreadIds.has(threadView.thread.id)}
-                expanded={!useThreadDetail && expandedThreadIds.has(threadView.thread.id)}
-                onToggle={() => toggleExpanded(threadView.thread.id)}
-                onResolve={() => onResolve(threadView)}
-                onMarkUnread={() => void onMarkUnread?.(threadView.thread.id)}
-                onReply={(text) => onReply(threadView, text)}
-                {onStartEdit}
-                {onCancelEdit}
-                {onSaveEdit}
-              />
+            {#each groups as {subject, threads} (subject.id)}
+              {#if showSubjects}
+                <div class="flex items-center gap-1 not-first:mt-1.5" data-subject-id={subject.id}>
+                  <h3 dir="auto" tabindex="-1" class="min-w-0 flex-1 text-[13px] font-medium text-muted-foreground outline-none">
+                    {#if onShowSubject && canShowSubject?.(subject.id)}
+                      <button type="button" title={subject.label} onclick={() => onShowSubject(subject.id)}
+                        class="block max-w-full cursor-pointer truncate py-1 text-start underline-offset-2 hover:underline">
+                        {subject.label}
+                      </button>
+                    {:else}
+                      <span title={subject.label} class="block truncate py-1">{subject.label}</span>
+                    {/if}
+                  </h3>
+                  {#if canComment && !subject.deleted}
+                    <Button variant="ghost" size="icon-xs" icon="i-mdi-plus" class="text-muted-foreground"
+                      title={$t`Start a conversation`}
+                      aria-label={`${$t`Start a conversation`}: ${subject.label}`}
+                      onclick={() => onStartAdding(subject.id)} />
+                  {/if}
+                </div>
+              {/if}
+              {#each threads as threadView (threadView.thread.id)}
+                {@render thread(threadView)}
+              {/each}
             {/each}
           {/if}
           {#if resolvedThreads.length > 0}
-            <Collapsible.Root class={cn(openThreads.length > 0 && 'mt-1')}>
+            <Collapsible.Root bind:open={resolvedOpen} class={cn(openThreads.length > 0 && 'mt-1')}>
               <Collapsible.Trigger
                 class="flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
               >
@@ -275,27 +368,16 @@
                   class="size-3.5 shrink-0 transition-transform"
                 />
                 {$t`${resolvedThreads.length} resolved`}
+                {#if unreadResolvedThreads.length}
+                  <span class="size-2 shrink-0 rounded-full bg-primary" aria-label={$t`Unread`} title={$t`Unread`}></span>
+                {/if}
               </Collapsible.Trigger>
               <Collapsible.Content class="overflow-hidden">
                 <div class="mt-2.5 flex flex-col gap-2.5">
                   {#each resolvedThreads as threadView (threadView.thread.id)}
-                    <CommentThread
-                      {threadView}
-                      {canComment}
-                      {canResolve}
-                      {saving}
-                      {editingCommentId}
-                      {arrivals}
-                      hasUnread={unreadThreadIds.has(threadView.thread.id)}
-                      expanded={!useThreadDetail && expandedThreadIds.has(threadView.thread.id)}
-                      onToggle={() => toggleExpanded(threadView.thread.id)}
-                      onResolve={() => onResolve(threadView)}
-                      onMarkUnread={() => void onMarkUnread?.(threadView.thread.id)}
-                      onReply={(text) => onReply(threadView, text)}
-                      {onStartEdit}
-                      {onCancelEdit}
-                      {onSaveEdit}
-                    />
+                    <div data-subject-id={threadView.thread.subjectId}>
+                    {@render thread(threadView, showSubjects ? subjectOf(threadView)?.label : undefined)}
+                    </div>
                   {/each}
                 </div>
               </Collapsible.Content>

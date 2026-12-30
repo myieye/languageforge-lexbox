@@ -21,3 +21,15 @@ test('the focus goes to the comments when they open, and back when they close', 
   await expect(close).toHaveCount(0);
   await expect(comments).toBeFocused();
 });
+
+test('the focus goes back to the meaning whose comments were opened', async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
+  await page.getByRole('row').filter({hasNotText: 'Add to dictionary'}).first().click();
+  const meaning = page.getByRole('button', {name: /^Comment on meaning/}).first();
+  await meaning.press('Enter');
+  await expect(page.getByPlaceholder('Start a conversation…')).toBeFocused();
+  await page.getByRole('complementary').getByRole('button').first().press('Enter');
+  await expect(page.getByPlaceholder('Start a conversation…')).toHaveCount(0);
+  await expect(meaning).toBeFocused();
+});

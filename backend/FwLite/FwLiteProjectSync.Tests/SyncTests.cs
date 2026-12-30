@@ -209,6 +209,32 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task CommentsStayInFwLite_AndOutliveTheSenseThatFieldWorksDeletes()
+    {
+        await _syncService.Import(_fixture.CrdtApi, _fixture.FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await _fixture.Services.GetRequiredService<CurrentProjectService>().UpdateLastUser("author", "author");
+        var sense = (await _fixture.CrdtApi.GetEntry(_testEntry.Id))!.Senses.Single();
+        var comments = new[] { (SubjectType.Sense, sense.Id), (SubjectType.ExampleSentence, sense.ExampleSentences.Single().Id) };
+        foreach (var (type, id) in comments)
+            await _fixture.CrdtApi.CreateCommentThread(new CommentThread { SubjectType = type, SubjectId = id }, new UserComment { Text = "why?" });
+
+        var onlyComments = await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, snapshot);
+        onlyComments.CrdtChanges.Should().Be(0);
+        onlyComments.FwdataChanges.Should().Be(0);
+
+        await _fixture.FwDataApi.DeleteSense(_testEntry.Id, sense.Id);
+        await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, await _fixture.RegenerateAndGetSnapshot());
+
+        (await _fixture.CrdtApi.GetEntry(_testEntry.Id))!.Senses.Should().BeEmpty();
+        var left = await _fixture.CrdtApi.GetEntryComments(_testEntry.Id);
+        left.Threads.Select(t => (t.SubjectType, t.SubjectId)).Should().BeEquivalentTo(comments);
+        left.DeletedSenses.Should().ContainSingle();
+        left.DeletedExamples.Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task SyncFailsWithMismatchedProjectIds()
     {
         var fixture = SyncFixture.Create();
