@@ -234,21 +234,27 @@ test.describe('Adding an allomorph', () => {
     expect(await saved(page)).toEqual([{form: {seh: 'im'}, morphType: MorphTypeKind.Prefix}]);
   });
 
-  test('says what is wrong and adds nothing', async ({page}) => {
-    await open(page, [allomorph('im')]);
-    await addButton(page).click();
-    await submit(page);
-    await expect(dialog(page).getByRole('alert')).toHaveText('Allomorph is required');
-
-    for (const [text, message] of [
-      ['-', "can't be used this way"], ['-im', 'type "im-"'], ['[C]', 'needs an environment'],
-      ['im', 'already has this form'], ['allomain', 'already has this form'],
-    ]) {
+  for (const [text, message] of [
+    ['', 'Allomorph is required'],
+    ['-', "can't be used this way"],
+    ['-im', 'type "im-"'],
+    ['[C]', 'needs an environment'],
+    ['im', 'already has this form'],
+    ['allomain', 'already has this form'],
+  ]) {
+    test(`says what is wrong with "${text}" and adds nothing`, async ({page}) => {
+      await open(page, [allomorph('im')]);
+      await addButton(page).click();
       await formInput(page).fill(text);
       await submit(page);
       await expect(dialog(page)).toContainText(message);
-    }
+      expect(await saved(page)).toHaveLength(1);
+    });
+  }
 
+  test('says that a writing system lacks its lexeme form and adds nothing', async ({page}) => {
+    await open(page, [allomorph('im')]);
+    await addButton(page).click();
     await formInput(page).fill('in');
     await formInput(page, 'Chw').fill('in');
     await submit(page);
