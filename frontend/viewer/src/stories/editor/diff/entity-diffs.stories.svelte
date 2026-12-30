@@ -63,7 +63,7 @@
     senseFields: [{fieldId: 'gloss'}],
     exampleFields: [],
   };
-  const viewAfter: ICustomView = {...viewBefore, entryFields: [{fieldId: 'lexemeForm'}], senseFields: [{fieldId: 'gloss'}, {fieldId: 'definition'}], analysis: []};
+  const viewAfter: ICustomView = {...viewBefore, entryFields: [{fieldId: 'lexemeForm', isReadOnly: true}], senseFields: [{fieldId: 'gloss'}, {fieldId: 'definition'}], analysis: []};
 </script>
 
 <Story name="Entities and objects">

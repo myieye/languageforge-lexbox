@@ -125,6 +125,10 @@ msgstr "{0} (FieldWorks Lite)"
 msgid "{0} (FieldWorks)"
 msgstr "{0} (FieldWorks)"
 
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "{0} (read-only)"
+msgstr ""
+
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} activity types"
 msgstr "{0} types d'activité"
@@ -677,6 +681,10 @@ msgstr "Systèmes d'écriture d'analyse"
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Analytics are turned off."
 msgstr "Les analyses sont désactivées."
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "and which fields are read-only"
+msgstr ""
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Another FieldWorks Lite window is already sharing a project. Stop sharing it there first."

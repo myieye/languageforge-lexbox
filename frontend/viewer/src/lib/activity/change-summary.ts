@@ -55,7 +55,7 @@ export type ChangeFact =
   // The project's default view. Without a `viewId` it was taken away.
   | {kind: 'setDefaultView'; viewId?: string}
   | {kind: 'createObject'; object: ObjectKind; label?: string}
-  | {kind: 'editObject'; object: ObjectKind; label?: string}
+  | {kind: 'editObject'; object: ObjectKind; label?: string; readOnlyFields?: boolean}
   // A decoded field edit on a vocab object. `field` is humanized from the patch path (vocab objects have no field-label config).
   | {kind: 'editObjectField'; object: ObjectKind; field: string; ws?: string; value?: string; cleared?: boolean}
   | {kind: 'deleteObject'; object: ObjectKind}
@@ -241,6 +241,8 @@ function patchOpToObjectField(object: ObjectKind, op: unknown): ChangeFact | und
   return {kind: 'editObjectField', object, field, ws, value};
 }
 
+const READ_ONLY_LISTS = ['readOnlyEntryFields', 'readOnlySenseFields', 'readOnlyExampleFields'];
+
 /** Handlers for non-prefixed change types, keyed by `$type`. */
 const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateEntryChange: (c) => [{kind: 'create', entity: 'entry', label: firstAlternative(prop(c, 'lexemeForm')) ?? firstAlternative(prop(c, 'citationForm'))}],
@@ -301,7 +303,11 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateWritingSystemChange: (c) => [{kind: 'createObject', object: 'writingSystem', label: labelOf(prop(c, 'name'))}],
   CreateMorphTypeChange: (c) => [{kind: 'createObject', object: 'morphType', label: labelOf(prop(c, 'name'))}],
   CreateCustomViewChange: (c) => [{kind: 'createObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
-  EditCustomViewChange: (c) => [{kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
+  // The marks are left out of an edit that doesn't touch them
+  EditCustomViewChange: (c) => [{
+    kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name')),
+    ...(READ_ONLY_LISTS.some((list) => prop(c, list)) && {readOnlyFields: true}),
+  }],
   // An assignment with another id is for somebody that only a later version knows
   SetViewAssignmentChange: (c) => prop(c, 'entityId') === EVERYONE_VIEW_ASSIGNMENT_ID
     ? [{kind: 'setDefaultView', viewId: (prop(c, 'viewId') as string | null) ?? undefined}]

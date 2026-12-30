@@ -73,9 +73,10 @@
   }
 
   // The label the entry editor shows for a custom view's field, or the raw id for a field entityConfig doesn't know.
-  function viewFieldLabel(entity: EntityType, fieldId: string): string {
+  function viewFieldLabel(entity: EntityType, {fieldId, isReadOnly}: IViewField): string {
     const field = findField(entity, fieldId);
-    return field ? pt($tvt(field.label), viewService.currentView) : fieldId;
+    const label = field ? pt($tvt(field.label), viewService.currentView) : fieldId;
+    return isReadOnly ? $t`${label} (read-only)` : label;
   }
 </script>
 
@@ -96,7 +97,8 @@
             <DiffMultiString before={old as IMultiString} after={now as IMultiString} writingSystems={analysisWss} />
           {:else if row.kind === 'viewFields'}
             <DiffMultiSelect before={old as IViewField[]} after={now as IViewField[]} sortValuesBy="selectionOrder"
-                             idSelector={(f) => f.fieldId} labelSelector={(f) => viewFieldLabel(row.entity, f.fieldId)} />
+                             idSelector={(f) => f.isReadOnly ? `${f.fieldId}!` : f.fieldId}
+                             labelSelector={(f) => viewFieldLabel(row.entity, f)} />
           {:else if row.kind === 'wsList'}
             <!-- No list means every writing system, which an empty list would otherwise look like -->
             <DiffMultiSelect before={wsList(b, old)} after={wsList(a, now)} sortValuesBy="selectionOrder"
