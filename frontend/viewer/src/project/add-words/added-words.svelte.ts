@@ -11,8 +11,11 @@ import {delay} from '$lib/utils/time';
 import {generatedMediaFilename} from '$lib/utils/media-filename';
 import {useWritingSystemService} from '$project/data';
 import {useEventListener} from 'runed';
+import {gt} from 'svelte-i18n-lingui';
+import {AppNotification} from '$lib/notifications/notifications';
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {useProjectContext} from '$project/project-context.svelte';
+import {hasMoreThanAdded} from './more-than-added';
 import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
 
 export interface WordLanguages {
@@ -521,7 +524,10 @@ export class AddedWords {
     for (const word of this.words) if (word.status === 'failed') this.retry(word);
   }
 
-  /** Only hides it: the word is deleted once the way back is gone, so a closed app keeps it. */
+  /**
+   * Only hides it: the word is deleted once the way back is gone, so a closed app keeps it.
+   * It comes back if the dictionary has more in it by then, because this page doesn't show that.
+   */
   remove(word: AddedWord): void {
     this.commitRemoval();
     this.removed = word;
@@ -548,7 +554,14 @@ export class AddedWords {
     await word.running;
     try {
       // Also when saving failed: the answer may have been lost, not the word
-      if (await this.#options.api().getEntry(word.id)) {
+      const entry = await this.#options.api().getEntry(word.id);
+      if (entry && hasMoreThanAdded(word.data, entry)) {
+        await this.#forget(word);
+        this.words = [word, ...this.words];
+        AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
+        return;
+      }
+      if (entry) {
         await this.#options.saveHandler.handleSave(() => this.#options.api().deleteEntry(word.id));
       }
       await this.#forget(word);
