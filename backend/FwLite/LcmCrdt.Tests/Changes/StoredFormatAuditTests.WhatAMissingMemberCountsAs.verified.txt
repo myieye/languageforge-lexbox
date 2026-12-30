@@ -85,6 +85,9 @@
     EntryFields: [],
     ExampleFields: [],
     Name: "",
+    ReadOnlyEntryFields: left out again,
+    ReadOnlyExampleFields: left out again,
+    ReadOnlySenseFields: left out again,
     SenseFields: [],
     Vernacular: null
   },
@@ -240,6 +243,9 @@
     EntryFields: needed (unreadable),
     ExampleFields: needed (unreadable),
     Name: needed (unreadable),
+    ReadOnlyEntryFields: left out again,
+    ReadOnlyExampleFields: left out again,
+    ReadOnlySenseFields: left out again,
     SenseFields: needed (unreadable),
     Vernacular: null
   },
@@ -423,6 +429,11 @@
     EntryId: "00000000-0000-0000-0000-000000000000",
     Removed: left out again,
     Seen: left out again
+  },
+  SetViewAssignmentChange: {
+    $type: needed (JsonException),
+    EntityId: "00000000-0000-0000-0000-000000000000",
+    ViewId: null
   },
   UndoMerge:Entry: {
     $type: needed (JsonException),
