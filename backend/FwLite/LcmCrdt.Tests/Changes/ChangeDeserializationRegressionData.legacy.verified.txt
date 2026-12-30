@@ -1823,8 +1823,6 @@
       "Label": "Universal",
       "Help": "Agent",
       "WsSelector": 1670738805,
-      "DestinationClass": null,
-      "ListId": null,
       "ValuesAreSynced": false,
       "EntityId": "a32edc5e-2c2b-0ed8-9eb6-d4ae2da8eb0b"
     }
