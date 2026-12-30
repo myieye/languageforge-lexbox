@@ -1686,7 +1686,6 @@ msgstr "Change which sense it is under"
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
-#: src/lib/activity/ChangeSummary.svelte
 msgid "Changed {0}"
 msgstr "Changed {0}"
 
@@ -7398,10 +7397,12 @@ msgstr "Separated"
 
 #. Activity-log line. {0} = field label; used when the new value is an audio recording (an audio marker chip follows instead of a text value). Compare "Set {0} to", which shows a text value chip.
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/activity/ChangeSummary.svelte
 msgid "Set {0}"
 msgstr "Set {0}"
 
 #. Activity-log line. {0} = field label (e.g. "Definition"); a chip with the new value follows. Used when there is no writing-system qualifier.
+#: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set {0} to"
@@ -7409,6 +7410,7 @@ msgstr "Set {0} to"
 
 #. First # is a field label plus writing-system abbreviation, second # is the new value
 #. First # is a field label plus writing-system abbreviation, second # is the new value
+#: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set # to #"

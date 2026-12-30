@@ -65,7 +65,7 @@ export type ChangeFact =
   // A type of a variant link, named by the target
   | {kind: 'variantType'; action: 'add' | 'remove'}
   // A text in a custom field, named by the target
-  | {kind: 'customFieldText'; action: 'set' | 'clear'; ws?: string}
+  | {kind: 'customFieldText'; action: 'set' | 'clear'; ws?: string; value?: string; audio?: boolean}
   | {kind: 'setDefaultTranslation'}
   // A sense picture (a develop feature): added/removed/updated one, or reordered the list. Subject is the sense.
   | {kind: 'sensePicture'; action: 'add' | 'remove' | 'update' | 'reorder'}
@@ -339,7 +339,12 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
 export const explicitlyHandledChangeTypes: readonly string[] = Object.keys(TYPED_HANDLERS);
 
 function customFieldTextFact(change: unknown): ChangeFact[] {
-  return [{kind: 'customFieldText', action: displayValue(prop(change, 'text')) ? 'set' : 'clear', ws: displayValue(prop(change, 'ws'))}];
+  const ws = displayValue(prop(change, 'ws'));
+  const value = displayValue(prop(change, 'text'));
+  const audio = !!ws && isAudioWs(ws);
+  if (!value) return [{kind: 'customFieldText', action: 'clear', ...(audio ? {audio} : {ws})}];
+  if (audio || isMediaUri(value)) return [{kind: 'customFieldText', action: 'set', audio: true}];
+  return [{kind: 'customFieldText', action: 'set', ws, value}];
 }
 
 function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
