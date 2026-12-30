@@ -489,12 +489,38 @@ describe('taking a word off', () => {
       await vi.waitFor(() => expect(entries.size + stored.size).toBe(0));
     });
 
-    it('it stays when trying again was pressed after that failed', async () => {
+    it('it is deleted when that failed and the connection is back', async () => {
       const words = await removed();
       failNext.deleteEntry = 'before';
       words.commitRemoval();
       await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed'}]));
       words.retryAll();
+      expect(words.words).toEqual([]);
+      await vi.waitFor(() => expect(entries.size + stored.size).toBe(0));
+    });
+
+    it.each(['at once', 'after the removal failed'])('the same word typed again is not lost (%s)', async (when) => {
+      const words = await removed();
+      if (when !== 'at once') {
+        failNext.deleteEntry = 'before';
+        words.commitRemoval();
+        await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed'}]));
+      }
+      const again = words.begin('nyumba');
+      words.setGloss(again, 'house');
+      await again.answer;
+      await settled(words);
+      words.retryAll();
+      await settled(await restart());
+      expect(only()).toMatchObject({lexemeForm: {seh: 'nyumba'}, senses: [{gloss: {en: 'house'}}]});
+    });
+
+    it('it stays when trying again was pressed after that failed', async () => {
+      const words = await removed();
+      failNext.deleteEntry = 'before';
+      words.commitRemoval();
+      await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed'}]));
+      words.retry(words.words[0]);
       await settled(words);
       await settled(await restart());
       only();
