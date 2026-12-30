@@ -86,6 +86,32 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         bundle.MorphRA.Owner.Should().Be(b);
     }
 
+    /// <summary>
+    /// A known limit: nothing says afterwards what came from which word. The app says so before the undo.
+    /// The meanings do take all of theirs back, because they were only moved
+    /// </summary>
+    [Fact]
+    public async Task UndoAfterASync_LeavesWhatOnlyFieldWorksKnowsOfTheWord_WithTheOtherOne()
+    {
+        var ws = FwData.Cache.DefaultAnalWs;
+        FwData.Do(() =>
+        {
+            LexEntry("A").PronunciationsOS.Add(Create<ILexPronunciationFactory>().Create());
+            LexEntry("A").Bibliography.set_String(ws, "of A");
+            LexSense("a1").AnthroNote.set_String(ws, "of a1");
+        });
+        await MergeInLite("A", "B");
+        await SyncTwice();
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec)");
+        LexSense("a1").AnthroNote.get_String(ws).Text.Should().Be("of a1");
+        LexEntry("A").PronunciationsOS.Should().BeEmpty();
+        LexEntry("B").PronunciationsOS.Should().ContainSingle();
+        LexEntry("B").Bibliography.get_String(ws).Text.Should().Be("of A");
+        Allomorphs(LexEntry("B")).Should().Equal("A");
+    }
+
     /// <summary>liblcm repoints them. Their own sync is on another branch</summary>
     [Fact]
     public async Task ReversalEntries_GoAlong()
@@ -840,6 +866,19 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
         (await SyncTwice()).Should().Be(withTheEntry ? "B(b1:eb b2:late a1:ea) C(c1:ec)" : "A(a1:ea:late) B(b1:eb b2) C(c1:ec)");
         (await SubjectOf("ta2")).Should().Be(withTheEntry ? "b2" : "a1");
+    }
+
+    /// <summary>Its words in another text don't make it a merge. Then what Lite wrote doesn't go there</summary>
+    [Fact]
+    public async Task WhatLiteAddedToAMeaningThatWasDeleted_DoesntGoToOneWithTheSameWords()
+    {
+        await Crdt.CreateExampleSentence(Id("A"), Id("a2"), new() { Id = New("late"), Sentence = { { "en", new RichString("x", "en") } } });
+        await Edit(Crdt, "A", e => e.Senses[1].Gloss["en"] = "a2 edited");
+        await FwData.DeleteSense(Id("A"), Id("a2"));
+        await Edit(FwData, "A", e => e.Senses[0].Gloss["en"] = "not a2");
+
+        (await SyncTwice()).Should().Be("A(a1:ea) B(b1:eb b2) C(c1:ec)");
+        (await Entry(FwData, "A")).Senses[0].Gloss["en"].Should().Be("not a2");
     }
 
     [Theory]
