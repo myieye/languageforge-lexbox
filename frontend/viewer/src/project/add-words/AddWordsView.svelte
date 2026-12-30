@@ -118,6 +118,7 @@
     endChoosing(); // nobody else would
     player.pause();
     words.commitRemoval();
+    words.known = undefined;
   });
 </script>
 
