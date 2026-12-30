@@ -27,6 +27,45 @@ public enum MorphTypeKind
     DiscontiguousPhrase,
 }
 
+public static class MorphTypeKindExtensions
+{
+    /// <summary>
+    /// FieldWorks stores affixes and everything else (stems) as different kinds of object
+    /// </summary>
+    public static bool IsAffix(this MorphTypeKind kind)
+    {
+        return kind switch
+        {
+            MorphTypeKind.Circumfix => true,
+            MorphTypeKind.Infix => true,
+            MorphTypeKind.Prefix => true,
+            MorphTypeKind.Simulfix => true,
+            MorphTypeKind.Suffix => true,
+            MorphTypeKind.Suprafix => true,
+            MorphTypeKind.InfixingInterfix => true,
+            MorphTypeKind.PrefixingInterfix => true,
+            MorphTypeKind.SuffixingInterfix => true,
+            _ => false,
+        };
+    }
+
+    /// <summary>
+    /// Whether an existing entry's morph type can change without FieldWorks losing data.
+    /// Between stems and affixes FieldWorks replaces the form and its grammatical info,
+    /// and a circumfix has extra parts. An entry without a morph type (Unknown) has a stem form, so it can become any stem.
+    /// Mirrored in the viewer: morph-type-change.ts
+    /// </summary>
+    public static bool CanChangeTo(this MorphTypeKind from, MorphTypeKind to)
+    {
+        if (from == to) return true;
+        if (from is MorphTypeKind.Circumfix) return false;
+        if (to is MorphTypeKind.Unknown or MorphTypeKind.Circumfix) return false;
+        return from.IsAffix() == to.IsAffix();
+    }
+
+    public static bool IsRoot(this MorphTypeKind kind) => kind is MorphTypeKind.Root or MorphTypeKind.BoundRoot;
+}
+
 public class MorphType : IPossibility, IObjectWithId<MorphType>
 {
     public virtual Guid Id { get; set; }

@@ -37,6 +37,8 @@
     idSelector: ConditionalKeys<Value, Primitive> | ((value: Value) => Primitive);
     labelSelector: ConditionalKeys<Value, string> | ((value: Value) => string);
     groupSelector?: (value: Value) => string;
+    /** Options with a reason are shown with it, but can't be picked */
+    disabledReason?: (value: Value) => string | undefined;
     placeholder?: string;
     filterPlaceholder?: string;
     emptyResultsPlaceholder?: string;
@@ -52,6 +54,7 @@
     idSelector,
     labelSelector,
     groupSelector,
+    disabledReason,
     placeholder,
     filterPlaceholder,
     emptyResultsPlaceholder,
@@ -273,15 +276,22 @@
           {#each group.options as option (getId(option))}
             {@const label = getLabel(option)}
             {@const selected = !!value && getId(value) === getId(option)}
+            {@const reason = disabledReason?.(option)}
             <CommandItem
+              disabled={!!reason}
               keywords={[label.toLocaleLowerCase()]}
               value={itemValue(option)}
               onSelect={() => selectValue(option)}
-              class={cn(OPTION_ROW, label || 'text-muted-foreground')}
-              aria-label={label}
+              class={cn(OPTION_ROW, label || 'text-muted-foreground', 'data-disabled:opacity-100')}
+              aria-label={reason ? `${label} (${reason})` : label}
               aria-checked={selected}
             >
-              <span class="min-w-0 flex-1 break-words">{label || $t`Untitled`}</span>
+              <span class="min-w-0 flex-1 break-words">
+                <span class={cn(reason && 'opacity-50')}>{label || $t`Untitled`}</span>
+                {#if reason}
+                  <span class="block text-xs text-muted-foreground">{reason}</span>
+                {/if}
+              </span>
               <OptionIndicator state={selected} />
             </CommandItem>
           {/each}
