@@ -196,6 +196,19 @@ public static class SharedWordEdits
     private static void AddPicture(LcmCache cache, SharedWord word, string by) =>
         cache.AddPicture(word, NewPicture(by), Part.S0, NewPictureFile(cache, word, by), $"new caption by {by}");
 
+    /// <summary>Whether the text or recording that <paramref name="by"/> gave the main form is in the lexeme form or an allomorph</summary>
+    public static bool IsInAForm(LcmCache cache, SharedWord word, string by)
+    {
+        var entry = cache.WordOf(word, Part.M);
+        return entry.AlternateFormsOS.Prepend(entry.LexemeFormOA).Any(form =>
+        {
+            if (form.Form.get_String(cache.Ws("seh")).Text == $"{word.Case} main by {by}") return true;
+            var recording = form.Form.get_String(cache.Ws(SharedWord.Audio)).Text;
+            var path = string.IsNullOrEmpty(recording) ? null : cache.PathOf(SharedWord.Recordings, recording);
+            return File.Exists(path) && File.ReadAllText(path) == $"recording by {by}";
+        });
+    }
+
     private static string NewRecording(LcmCache cache, SharedWord word, string by) =>
         Path.GetFileName(cache.AddFile(word, SharedWord.Recordings, $"new by {by}.wav", $"recording by {by}"));
 
