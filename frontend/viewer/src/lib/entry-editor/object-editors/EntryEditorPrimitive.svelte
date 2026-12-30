@@ -85,7 +85,7 @@
     const label = pt($tvt(entityConfig.entry.citationForm.label), viewService.currentView);
     for (const {wsId, isAudio} of lexemeFormWritingSystems) {
       const citationForm = entry.citationForm[wsId]?.trim();
-      if (isAudio || !citationForm) continue;
+      if (isAudio || !citationForm || citationForm === entry.lexemeForm[wsId]?.trim()) continue;
       if (writingSystemService.headword(entry, wsId) === writingSystemService.headword({...entry, citationForm: {}}, wsId)) continue;
       notes[wsId] = {message: `${label}:`, value: citationForm, severity: 'info'};
     }

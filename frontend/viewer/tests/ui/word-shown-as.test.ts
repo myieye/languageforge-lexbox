@@ -47,7 +47,9 @@ test('it says nothing when the view shows the field', async ({page}) => {
   await expect(shownAs(page)).toHaveCount(0);
 });
 
-test('it says nothing when only the marker of an affix differs', async ({page}) => {
-  await openWord(page, {fields: ['lexemeForm'], word: 'ambuk', citationForm: 'ambuk-', morphType: MorphTypeKind.Prefix});
-  await expect(shownAs(page)).toHaveCount(0);
-});
+for (const citationForm of ['ambuk-', 'ambuk']) {
+  test(`it says nothing for the prefix ambuk that is displayed as ${citationForm}`, async ({page}) => {
+    await openWord(page, {fields: ['lexemeForm'], word: 'ambuk', citationForm, morphType: MorphTypeKind.Prefix});
+    await expect(shownAs(page)).toHaveCount(0);
+  });
+}
