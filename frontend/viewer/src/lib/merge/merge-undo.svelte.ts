@@ -46,7 +46,9 @@ export class MergeUndo {
         void this.undo(mergedId).then(onundone);
         return {dismiss: true};
       },
-    }, {type: 'success', description: gt`You can also undo it later in the history of the word that stayed.`});
+    }, {type: 'success', description: this.projectContext.projectData?.fwProjectId
+      ? gt`You can also undo it later in the history of the word that stayed. Once FieldWorks Classic has the merge, some of its information can't come back.`
+      : gt`You can also undo it later in the history of the word that stayed.`});
     const unsubscribe = this.eventBus.onProjectEntriesChanged(this.projectContext.projectCode, ({changedEntryIds}) => {
       if (changedEntryIds.includes(mergedId)) void this.#checkStillMerged(mergedId, name);
     });
