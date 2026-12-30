@@ -1,4 +1,5 @@
 # notes-losttext (start 13:42), claude/lab-lost-text on lab-reader25 + lab-ci25
+
 - A: 2/252 and 2/253 fail the same on ed81b7891, so older. Shortest chain: FieldWorks writes a custom text on a sense, all sync, somebody uses "Restore this version" on that sense from before the text. 253: the same after another sense with the text was merged into it. Rule of #302/#325 (dialog shows the text going, undo brings it back), not a concurrent merge. Test now takes out exactly the texts that the dialog showed; 24 cases in RestoredCustomTextsSyncTests (entry/sense, writer, merger, known or not): pass, unknown texts stay, undo brings back.
 - 400 more histories: /tmp/run/lt/loop.sh, results loop.txt (seeds 1 and 2, 300-499).
 - Random histories run on CI instead (slots were full 20 min): throwaway branch claude/lab-lost-text-random, run 52767298779, 300-539 for seeds 1,2,3 = 720.

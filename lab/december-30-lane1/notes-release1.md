@@ -1,4 +1,5 @@
 # Release 1 with #324 and #164
+
 - 07:50 b24fg: #164 merged without conflict (a6a5d57ff, not pushed yet). Measuring worktrees: gw-dev (develop), gw-p324 (acabbae25), gw-set (942f49f14).
 - Harness: /tmp/run/r1/Race, console program with the real FwHeadless services; built as backend/Race in each worktree (excluded from git).
 - By reading: FwHeadless has one queue, but the sync-harmony route and creating projects run beside it.

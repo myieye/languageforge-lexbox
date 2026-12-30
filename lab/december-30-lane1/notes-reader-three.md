@@ -1,4 +1,5 @@
 # notes: reader three (start 15:17)
+
 - worktrees r3 (claude/lab-reader-three, from lab-lost-text), r3-293, r3-383, r3-308 (local branches of the same names push to the PR branches)
 - Lab merged: homograph-dynamic, faster-link-lookups, room-between-items, subsenses-read-only, lab-old-rewrites. Head 97965f668.
 - Risk list A, before the tests: real 0 from FieldWorks (import, sync); half-way import; other callers of CreateEntryChange (only 3, all in CrdtEntryApi); restore of a version writes no number (keeps current); undelete emits once more, same result; merge keeps the target's number; create+patch 0 in different commits (harmless); batch of 10,000 is still commits of 100; other default writing system; morph types; first sync writes to FieldWorks.

@@ -1,5 +1,7 @@
 # notes-lostpeople (start 13:20)
+
 Worktrees: lost (claude/lab-lost-people), lost-list, lost-dev, lost-cf, lost-ro, lost-al, lost-rv. Ports 5931..5937. Scripts in scratchpad/lost.
+
 - 1: claude/photo-and-sound-in-list on claude/add-words (#365). Every word with a photo or recording shows them, written ones too (or the person who knew it by the photo loses it). Dictionary preview: only unwritten ones. Photos: only on this device, rows that stay 150 ms, 3 at once, shrunk to 192px, 200 kept. Long press played the sound at first: fixed.
 - 6: claude/lite-words-on-dashboard from develop. 8: claude/add-meaning-in-page from develop (replaces #350's need).
 - PRs: #379 photo-and-sound-in-list 7b4ef144c (base #365), #380 history-of-meanings d4ec076c9 (base #302), #381 lite-words-on-dashboard ee0c1d392, #382 add-meaning-in-page f720ddba7 (both develop).

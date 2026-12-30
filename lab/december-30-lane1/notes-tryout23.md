@@ -1,6 +1,9 @@
 # Notes: tryout 23 (started 03:23 UTC Dec 30)
+
 Worktree /home/user/wt/tryout23, branch claude/lab-tryout-23 = everything + lab-tryout-22. Harness scratchpad t23 (ports 5750/5760, vite 5770). Tryout has new steps: replay, sub, nest, rev, tree.
+
 ## Findings
+
 - OK: backend killed while typing (page stays, or all killed), merge/undo killed at 28 random moments (all or nothing), exchange killed 10x, Add words killed 6x (word typed < 0.3 s before can be gone), replay same.
 - OK: switch projects while typing, both ways; search + rename out of the filter + next; gloss order with edits; letters; review round with offline edits.
 - OK: subsenses: parent deleted offline while FW moves/renames; merge with subsenses + FW tree change + undo.

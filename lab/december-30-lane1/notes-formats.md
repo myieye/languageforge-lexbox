@@ -1,4 +1,5 @@
 # formats audit
+
 - worktree /home/user/wt/formats, branch claude/lab-formats from lab-batch24-final ed81b7891
 - inventory done by reading; tests being added in LcmCrdt.Tests/Changes/StoredFormatAuditTests.cs
 - done: README lab-notes/formats/README.md, tests StoredFormatAuditTests (98 theory cases + verified file), ReviewMarkAndSenseParentUpgradeTests (2). All green locally, filtered run only.

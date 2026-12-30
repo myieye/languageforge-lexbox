@@ -1,4 +1,5 @@
 # restorelate
+
 - B DONE: #364 claude/late-popstate 0a16de2bd (base develop). Cause: awaitPopstate gave up after 1 s; late popstate of our own history.back() counted as Back and closed the question. Reproduced in Chromium (history.back delayed 1.3 s, Discard clicked after 2.5 s): 3 of 4 fail, now pass. CI artifact 18148745091 of a sibling test shows the same page (dialog open, question gone).
 - A: worktree /home/user/wt/late (branch restorelate, on #143). Choice being built: follow-up after a sync (EntryRestoreService.RestoreLateParts), only by the author of the restore or of the part, in the sync that joins the two. Prototypes: LATE=a (sync before restore), LATE=b (cascade back in SnapshotWorker, not to be committed), c = follow-up. Table: /tmp/run/late-table.txt
 - dn polling starves against blocking flock waiters: use /tmp/run/late-q.sh <slot> <script> <log>.

@@ -1,5 +1,7 @@
 # notes-reader25 (start 10:31)
+
 Risk list before tests: R1 ties; R2 weights; R3 id missing in ordered -> KeyNotFound; R4 stale order/list not in stored order; R5 many moves; R6 halving >50 moves between two that stay runs out of double precision; R7 late offline reorder of subsenses lost since sync moves them now; R8 dry run; R9 loops in Parents; R10 moved between read and move; R11 sena-3 first sync 0; R12 second sync empty
+
 - FAULT 1 (fixed, combined): ReorderSenses halves the gap per sense; >~50 subsenses run out of double precision and share positions (test 60 and 120 failed first). Bisects now, and senses with a shared position are just not in the chain.
 - sim (/tmp/run/rd25/sim.py): 11968 cases, late move vs on time: plain wrong top order 483, weighted 0; subsense order wrong plain 445, weighted 1107.
 - 12 expectations read one by one: each is #308's rule.

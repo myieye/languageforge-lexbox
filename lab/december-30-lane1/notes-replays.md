@@ -1,4 +1,5 @@
 # notes-replays (start 14:25), claude/lab-replays on 8fd9eb162
+
 - Filter DisplayName~commit also runs the neighbour (before: commit); use `DisplayName~after: "commit`. Runs use a copy of the build in /home/user/wt/replays-bin, scripts /tmp/run/replays-*.{sh,py}; replays-raw.py/-w.py/-v.py show what FieldWorks did to objects, without texts.
 - False alarm of the check itself: "DateModified (nothing else changed)" for LexEntry (c53a530d84e1, 416f0dcfee43) and ReversalIndex. The object did lose something: a variant link or a reversal entry's sense that FieldWorks deleted. WithoutDeleted hid that change. Fixed in RawComparison with tests.
 - Empty LexEntryRef: FieldWorks' empty complex form / variant refs (no type, no target) aren't shown in Lite, so creating or deleting one stays behind.

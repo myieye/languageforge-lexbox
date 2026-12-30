@@ -1,8 +1,9 @@
 # Gaps of the pull requests (helper prgaps)
+
 Scripts in /tmp/run/gap: only.txt (commits only in #149/batch 25), cover.py -> cover.txt (which pull request has the lines), miss.py COMMIT REV.
 Task 1 to place: 704b23033->#288 (fix + MergeBesideUndo test; random tree test needs #308), 7948ec51d->#320, bc5607d4b->#344, abbb2d4fa->#329 and #331,
 141461ab1+f2cef4176->#304, a05bb7f70/b703c7bd6/72b7f45c1/006c7425f/492a6eec4 (develop parts)->#264, media parts ->#222
-Done 1: 288 f82a28fc4 (fix + new test, up to 293 319 342 298 362 357), 320 9a8e1a68c+c8bf5691d, 344 237a16dae, 264 c97861bb5, 304 eda7bb095 (up to 309 363), 131 a8c117060. 
+Done 1: 288 f82a28fc4 (fix + new test, up to 293 319 342 298 362 357), 320 9a8e1a68c+c8bf5691d, 344 237a16dae, 264 c97861bb5, 304 eda7bb095 (up to 309 363), 131 a8c117060.
 Stay combined: random tree test and upgrade test of 704b23033 (#288+#308; helper OlderApp only from #304 on), 492a/9a9c/6bc7 media tests with custom fields (#222 with #197?), rest already on their branch.
 2: claude/add-words-needs = #197+#133+#251+#193+#174 merged; claude/add-words on top. BEWARE: playwright without FwLite__DevAssetsPort uses another helper's server on 5173.
 2 done: #365 (claude/add-words 9b65e2c43 on claude/add-words-needs), CI started by hand (run list by branch). #316's body still to be changed: replaced by #365.

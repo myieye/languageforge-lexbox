@@ -1,12 +1,14 @@
 # notes-tryout25 (start 11:33)
+
 Worktrees tryout25 (new, claude/lab-tryout-25), tryout25old (develop). Harness: scratchpad to25: new.sh/hs.sh/app.sh <dev> <new|old> <world>, stand-in server :5891 (Postgres :5449), vite 5870 new / 5871 old.
+
 - P1 OK: project made by develop with unsent changes + saved view/list mode: same after the update; prefs kept. Both edited (merge, custom fields, variants, reviewed, read-only view, default view, subsenses from FW, old deletes/reorders among them), old updated: 0 differences, .fwdata same, second sync 0/0.
 - P1 what the old one sees: merged word stays there, survivor without what came (gloss "house", no example); changes shown as "Unknown"/"Preview not available". What it types into texts of the merged word stays hidden (known limit); new meanings/examples do arrive at the survivor.
 - P1 view edited in both offline: field that the new one added is gone (list of the last writer); read-only mark kept.
 - Mixed old/new soak seed 11 (6 rounds, B updates in round 4): nothing lost, replay same. P2: 15 words by photo+voice on a phone all saved right; list shows 14 equal rows 'Recorded word' (no picture, no play button). P5: RTL, Adlam, Thai, stacked marks, 4500 letters, composition with syncs meanwhile and Next word: saved and same in fwdata.
 - !! soak seed 77 (B updates in round 5): A and B differ in homograph numbers of 5 equal words, each same after its own replay
 - FAULT 1 (wrong data, for ever): new CreateEntryChange leaves HomographNumber out; develop's build stores it as 0; after its update it doesn't number such words: devices differ, also after replays. Kept world: worlds/_homo
-- FAULT 2?: two variant links of the same pair in Lite (nyama variant of nyumba twice): the sync with FieldWorks throws 'same key' (seed 304). How can people get there?  -> no: only my harness handed in the same link twice; Lite drops repeated links
+- FAULT 2?: two variant links of the same pair in Lite (nyama variant of nyumba twice): the sync with FieldWorks throws 'same key' (seed 304). How can people get there? -> no: only my harness handed in the same link twice; Lite drops repeated links
 - FAULT 1 FIXED f8f53ece3 on claude/homograph-dynamic (#293) and lab branch; test failed first, 62/62. Verifying in the real app (soak 77 again).
 - Soak 77 with the fix, real app: A/B 0 differences (5 before). All 119 kinds of stored changes go through develop's build unchanged (its JSON options, names and values compared).
 - Linguist lab (new LinguistLab.cs: variants, components, merges, undo, restore, older versions, subsenses/allomorphs/moves in FieldWorks, FW project opened directly; replay, all devices, fwdata, second sync): seeds 100-122, 200-229, 300-313, 400-410: no fault; the "gone" ones read: loops through merges, same field on two devices, or my harness.

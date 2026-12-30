@@ -1,4 +1,5 @@
 # notes-ci25 (start 11:59), claude/lab-ci25 on claude/lab-reader25 702d824cc
+
 - E2E 4 rows: not just "no room". virtua adds its buffer only once measured rows > viewport and checks that only on a row resize. Card comes after the first 4-5 grey rows -> list shrinks -> no buffer until a scroll. Demo test with 'demo-default-view-held' failed the same way (4 rows), itemSize fixes it.
 - Single device tests pass because the first one leaves a project behind, so the device counts as existing.
 - Next E2E failure would have been "removed from the project": says "No access to this project" since #348. Fixed.

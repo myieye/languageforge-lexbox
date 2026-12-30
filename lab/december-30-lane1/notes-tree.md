@@ -1,5 +1,7 @@
 # Notes: tree of senses (started 05:05 UTC Dec 30)
+
 Worktree /home/user/wt/tree (branch wtree = claude/subsenses-read-only).
+
 - Job 3 later: #143 has 907b430c7 (already in #144, #302) and 2ebe13ef2 (merge up is mine). Merge claude/lab-tryout-22 40f657926 into batch25 too; conflict with variant links: keep the lab's side.
 - Design: sync arranges Lite's flat order by FieldWorks' tree (SenseTree.Arrange), writes that order to Lite, then to FieldWorks. FwData API never derives a parent from neighbours.
 - Table BEFORE (SenseMoveTableTests, on 80c5745bd): any place in list, up to 5 senses: 1042 cases, tree changed 427, Lite differs from FW after sync 451 (2nd sync changes them). No stored parents (up to 4): 202, tree 66, differs 87. With FW tree edits: 288+629 cases, tree 31+133, differs 77+213. New sense: 96, 35 become subsenses. FW project opened directly: 202, 66 wrong. Screen moves of whole groups: 310, 0 wrong. Lost 0, hangs 0.

@@ -1,5 +1,7 @@
 # Independent read of the late parts step (#143, 426a70e91 + b07262408)
+
 Own risk list, written before reading tests or the author's notes:
+
 1. Same link twice: the dropped twin comes back after the kept one was removed on purpose.
 2. A dropped loop link comes back after the other link of the loop was removed.
 3. Two devices write the same undelete; between them the part was deleted, moved or reordered: the second write undoes that.
@@ -17,6 +19,7 @@ Own risk list, written before reading tests or the author's notes:
 15. Endless rounds: does any case write at every sync?
 
 ## State (13:30)
+
 - Heads made here, not pushed until tests pass: worktrees /home/user/wt/late143 (#143), late-restore-entry-screens (#144), late-restore-version (#302), late-restore-in-history (#231), late325 (#325), late-lab-... (lab). #303 pushed: 19dbccee6 (constructors in the sync result tests; it began there in ad381513c, not in debfa7cd9).
 - Fault 1 (risk 1, test failed first): two people add the same link, the kept one is removed on purpose, the dropped twin came back.
 - Fault 2: a sync with more than 32,766 added parts: "too many SQL variables", caught and logged, so late parts silently stayed lost and the sync date was set.
@@ -29,6 +32,7 @@ Own risk list, written before reading tests or the author's notes:
 - Limit: folder or device syncs without Lexbox get no second chance when the app is closed between the sync and the search.
 
 ## End (14:45)
+
 - Heads: #143 78d969a04, #144 01b13aaae, #302 78ac0e1d2, #231 a4010ec2f, #303 19dbccee6, #325 adeac1156, lab d95a1b961 (on everything 5f0d5495a). Tools: claude/lab-reader-late.
 - CI, .NET build and tests green on #143 8b270747c, #144 6a635c6e9, #302 46d87ed6c, #231 c1326cd8f, #303 19dbccee6; the newer heads only add tests. Red in the viewer: long-select and entries-list in WebKit (#139). Queued: #325 (52769927061), lab (52769920107), new #143 and #144 runs.
 - Lab at 9580bb90d: 102 restore and sync tests + 15 with FieldWorks pass locally. Its GetEntryIdsWithLostParts also follows stored states, because a merge changes parents without a change that names them; no random histories were run there.

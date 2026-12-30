@@ -1,6 +1,7 @@
 # Reader of #308 at b11fab784
 
 ## Own risk list (written before tests and notes)
+
 1. Senses with the SAME position in Lite (two offline devices both add a sense: max+1 twice; old data). Arrange needs C between P and Q, but nothing fits between equal positions: OrderPicker gives P+1 = behind Q. Then every sync writes the same useless change, forever, and Lite never matches FW.
 2. First sync / every sync writes order changes on words nobody touched. Only words with subsenses should be affected.
 3. FW tree edit + Lite move at once; two devices' offline moves; needs one more sync, but must settle.
@@ -14,6 +15,7 @@
 11. Time: a JSON diff for each of 20,000 words in ReorderSenses; 60 senses.
 
 ## Results (07:30 UTC)
+
 - Fault 1 (risk 1), fixed: shared positions. Without the fix 4 of 1,050 random cases differ after one sync and settle at the second; with it 0. bcffa7d9f, comments 235af2380. Batch 25: 43e19d186, c9e818f1a.
 - Planted (env R308M, /tmp/run/r308/mutants.patch): A no climbing past a deleted parent 1 failure, B Lite doesn't get the order 20, C no PrepareSenseTree 5, D index 0 rule 7, E restored parents 2, G parent-first rule 2, H my fix 1. F old move rule: 6 of 7 table tests, 11 in total; one hangs in LCM and is stopped after 1 minute.
 - sena-3 before #308 -> first sync 8 changes (parents of 8 subsenses, 8 words), 0 positions, 0 in FieldWorks; second and third sync 0. 0e0dc02d7: the same.

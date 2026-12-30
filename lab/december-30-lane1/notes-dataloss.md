@@ -1,5 +1,7 @@
 # dataloss job (A: #324 into groundwork, B: killed sync + undo, C: links of a moved meaning)
+
 Worktrees gw, try, atomic, restore under /home/user/wt.
+
 - A DONE: claude/lab-groundwork-together 671df2820. 216 sync worker tests, 43 bridge tests, #324's sync test pass. CI fork-fwlite, fork-api started, unread.
 - B: reproduced (seed 5 history 7: s275 s277 s280). The state: FwData + Lite have both merges, snapshot old, no pending_merge record; Lite undoes; next sync deletes the word again.
   Only FwHeadless syncs with FieldWorks. Apps only import. FwLiteProjectSync's command line and LcmDebugger do sync without a record: developer tools.

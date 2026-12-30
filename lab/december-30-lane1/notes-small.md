@@ -1,4 +1,5 @@
 # notes-small: started Wed Dec 30 07:28:20 UTC 2026, worktree /home/user/wt/small
+
 - 07:4x: read liblcm source by raw URL (task asked). One gh code search on sillsdev/FieldWorks went out before I noticed the brief limits GitHub to the two forks; not used further, FieldWorks source not read by me.
 - 6: already fixed (43b3c9b46/af72bb0dc on #316, in lab branch), Playwright test exists; will run it.
 - 7: fixed by #322, which is in the lab branch (flex-wrap). 4: restore never undoes a merge (reads only VersionRestoreService); checking the note

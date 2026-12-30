@@ -1,4 +1,5 @@
 # notes: old rewrites
+
 - worktrees: or-dev (develop), or-nov (develop before Harmony rc.498, Nov 30), or-293 (homograph-dynamic, local branch or-293), or-top (claude/lab-old-rewrites from tryout-25)
 - Finding 1: Harmony keeps unknown members only since #178 (Nov 27; in develop since Dec 1, 1c2066769). Model versions in develop since Oct 23. So builds Oct 23 to Nov 30 drop IsNumberedInReplay.
 - Decision: no new member. 0 means "number it in replay" when authored at version >= 4 (int, JSON same as develop's). Import: patches wrong FieldWorks numbers after creating.

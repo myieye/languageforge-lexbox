@@ -1,4 +1,5 @@
 # notes-batch26 (start 14:33), worktree /home/user/wt/b26, branch claude/lab-batch26
+
 - Tag b26-before-losttext: everything but claude/lab-lost-text (pushed). Local head has it too; pushed once its notes say it is final.
 - Merged in order: lab-ci25, lab-restore-late, lab-tryout-25, lab-old-rewrites, own heads, lab-lost-people 4fa5bd68d, lab-lost-text.
 - Replays list: ci25's (lane 3's d730f351d is in it, f72d946e4's block for 46de7b5cf060 is cured by #308 ba600305d).
