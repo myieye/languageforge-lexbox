@@ -1,5 +1,6 @@
 import {expect, test, type BrowserContext, type Page} from '@playwright/test';
 import type {IEntry} from '$lib/dotnet-types';
+import type {StoredWord} from '$project/add-words/word-store';
 
 /**
  * Walks through random histories of the page for adding words, in one or two windows, and checks what the dictionary
@@ -250,8 +251,12 @@ class History {
       await expect(page.getByRole('dialog')).toBeHidden();
       return `from zzmeaning${first}`;
     }],
-    'reload': [2, page => this.#load(page, () => page.reload())],
+    'reload': [2, async (page) => {
+      await this.#isKept(page);
+      await this.#load(page, () => page.reload());
+    }],
     'close the window': [1, async (page) => {
+      await this.#isKept(page);
       this.windows.splice(this.windows.indexOf(page), 1);
       await page.close();
       if (!this.windows.length) await this.open();
@@ -319,19 +324,33 @@ class History {
     expect(this.log.filter(line => line.startsWith('error'))).toEqual([]);
   }
 
-  #unsaved(page: Page): Promise<string[]> {
+  /** Closing takes a person longer than storing an answer takes the page. For text without that moment: add-words-windows. */
+  async #isKept(page: Page) {
+    await expect.poll(async () => {
+      const kept = [...this.dictionary.entries.values(), ...await this.#stored(page)].map(word => JSON.stringify(word)).join();
+      return [...this.answers].filter(([part, {entered}]) => entered && !new RegExp(`${part}\\b`).test(kept)).map(([part]) => part);
+    }, {timeout: 3000, intervals: [20], message: 'It is stored at once'}).toEqual([]);
+  }
+
+  async #unsaved(page: Page): Promise<string[]> {
+    return (await this.#stored(page)).map(({word, id}) => word ?? id);
+  }
+
+  /** What the device keeps until it is saved, with what is in the files */
+  #stored(page: Page): Promise<{id: string; word?: string; files: string[]}[]> {
     return page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('fw-lite-add-words');
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error!);
       });
-      const words = database.objectStoreNames.length ? await new Promise<{word?: string; id: string}[]>((resolve) => {
+      const words = database.objectStoreNames.length ? await new Promise<StoredWord[]>((resolve) => {
         const request = database.transaction('words').objectStore('words').getAll();
-        request.onsuccess = () => resolve(request.result as {id: string}[]);
+        request.onsuccess = () => resolve(request.result as StoredWord[]);
       }) : [];
       database.close();
-      return words.map(({word, id}) => word ?? id);
+      return Promise.all(words.map(async ({id, word, recording, photo}) =>
+        ({id, word, files: await Promise.all([recording, photo].map(file => new Blob(file?.pieces).text()))})));
     });
   }
 }
