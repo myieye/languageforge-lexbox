@@ -96,7 +96,7 @@ async function createWords(prefix: string, count: number): Promise<string[]> {
 
 async function filterMissing(label: string): Promise<void> {
   await page.getByRole('button', {name: 'Toggle filters'}).click();
-  await page.getByRole('button', {name: 'Entries missing...'}).click();
+  await page.getByRole('button', {name: 'Words missing...'}).click();
   await page.getByRole('option', {name: label}).click();
   await page.keyboard.press('Escape');
 }
@@ -145,7 +145,7 @@ test.describe('Words hidden by a filter', () => {
       await api.createSense(entry.id, {id: crypto.randomUUID(), entryId: entry.id, gloss: {en: 'x'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []});
     }, first);
 
-    await filterMissing('Senses');
+    await filterMissing('Meanings');
     await expect(headwords()).toHaveCount(2);
     await expect(resultsLine()).toContainText(/2 words\s*·\s*1 hidden by filters\./);
     await resultsLine().getByRole('button', {name: 'Clear filters'}).click();
@@ -175,7 +175,7 @@ test.describe('Words hidden by a filter', () => {
   });
 
   test('without results, Clear filters goes only once it is known to bring nothing back', async () => {
-    await filterMissing('Senses');
+    await filterMissing('Meanings');
     // Holds the counts without the user's filter, which say how many it hides
     await page.evaluate(() => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
@@ -208,7 +208,7 @@ test.describe('Words hidden by a filter', () => {
   test('without results, Clear filters stays when it uncovers a word that the view hides', async () => {
     await applyMorphTypeFilter();
     await projectPage.api.createEntryWithForms({seh: 'qtwice'}, MorphTypeKind.Suffix);
-    await filterMissing('Senses');
+    await filterMissing('Meanings');
     const status = projectPage.entriesList.table.getByRole('status');
     await listSearch().fill('qtwice');
     await expect(status).toContainText('Filters are on.');
@@ -272,7 +272,7 @@ test.describe('Words hidden by a filter', () => {
     await createWords('qsort', 2);
     await projectPage.api.createEntryWithForms({seh: 'qsort3'}, MorphTypeKind.Suffix);
     await listSearch().fill('qsort');
-    await expect(resultsLine()).toContainText('hidden by this view.');
+    await expect(resultsLine()).toContainText(/^\s*2 words\s*·\s*1 hidden by this view\./);
     await resultsLine().evaluate(line => {
       const changes = window as unknown as {lineTexts: string[]};
       changes.lineTexts = [];
@@ -296,7 +296,7 @@ test.describe('The list is as it was left', () => {
   async function setUp(): Promise<void> {
     await createWords('qkept', 3);
     await listSearch().fill('qkept');
-    await filterMissing('Senses');
+    await filterMissing('Meanings');
     await page.getByTestId('sort-menu-trigger').click();
     await page.getByText('Headword Z-A').click(); // a menu on desktop, a drawer on a phone
     await expect(headwords()).toHaveText(['qkept3', 'qkept2', 'qkept1']);
@@ -488,7 +488,7 @@ test.describe('Next and previous word', () => {
   test('go on from its place when an edit takes the word out of the filtered list', async () => {
     await createWords('qleave', 4);
     await listSearch().fill('qleav');
-    await filterMissing('Senses');
+    await filterMissing('Meanings');
     await expect(headwords()).toHaveCount(4);
     await headwords().nth(1).click();
     await expect(openHeadword('qleave2')).toBeVisible();

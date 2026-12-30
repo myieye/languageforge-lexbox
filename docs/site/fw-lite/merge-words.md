@@ -16,7 +16,8 @@ words in FieldWorks Classic.
 
 1. Open one of the two words, choose the ⋮ menu and then **Merge with another word**.
 2. Choose the other word. Words with the same spelling come first, then similar words and words
-   with a similar meaning. You can also search for any other word.
+   with a similar meaning. Those that can't be merged come last, each with the reason. You can also
+   search for any other word.
 3. You now see the word as it will be, under **After the merge**. Where the two words differ, choose
    what to keep.
 4. Choose **Merge words**.
