@@ -1,5 +1,6 @@
 <script lang="ts">
   import {AppNotification} from './notifications';
+  import {notificationOffset} from './notification-offset.svelte';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IAppUpdateEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IAppUpdateEvent';
   import type {IUserNotificationEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IUserNotificationEvent';
@@ -88,5 +89,7 @@ which are at its bottom and top right. Phones show them in full width, so there 
   position={isDialogOpen() ? 'top-left' : 'bottom-right'}
   mobileOffset={isDialogOpen() ? {top: '4rem'} : undefined}
   class="pointer-events-auto"
+  offset={{bottom: 24 + notificationOffset.bottom}}
+  mobileOffset={{bottom: 16 + notificationOffset.bottom}}
   onpointerdown={e => {e.stopPropagation();}}
 />
