@@ -88,13 +88,13 @@ test.describe('an answer stays with the meaning it was given for', () => {
     await expect.poll(() => collected(page, ['zzwater', 'zzmoon'])).toEqual([['zza', {en: 'zzwater'}]]);
   });
 
-  test('typed text, when another window has moved on in the list', async ({page}) => {
+  test('typed text, when another window has moved on in the list', async ({page, context}) => {
     const ui = await openList(page, 'zzwater\nzzmoon', true);
     await ui.word.fill('zza');
-    await page.evaluate(() => {
-      const key = Object.keys(localStorage).find(name => name.endsWith(':place'))!;
-      localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key)!), index: 1}));
-    });
+    const other = await context.newPage();
+    await openPage(other, true);
+    await other.getByRole('button', {name: 'Next', exact: true}).click();
+    await expect(other.getByTestId('prompt')).toHaveText('zzmoon');
     await page.reload();
     await expect(ui.prompt).toHaveText('zzmoon');
     await expect(ui.word).toHaveValue('');
@@ -102,15 +102,18 @@ test.describe('an answer stays with the meaning it was given for', () => {
     await expect(ui.word).toHaveValue('zza');
   });
 
-  test('typed text, when another window types at the same time', async ({page}) => {
+  test('typed text, when another window types at the same time', async ({page, context}) => {
     const ui = await openList(page, 'zzwater\nzzmoon', true);
     await ui.word.fill('zza');
-    await page.evaluate(() => {
-      const key = Object.keys(localStorage).find(name => name.startsWith('word-list-draft') && localStorage.getItem(name)!.includes('zza'))!;
-      localStorage.setItem(key, localStorage.getItem(key)!.replace('zza', 'zzb'));
-    });
+    const other = await context.newPage();
+    const {word} = await openPage(other, true);
+    await expect(other.getByTestId('prompt')).toHaveText('zzwater');
+    await expect(word).toHaveValue('');
+    await word.fill('zzb');
     await ui.next.click();
     await expect.poll(() => collected(page, ['zzwater', 'zzmoon'])).toEqual([['zza', {en: 'zzwater'}]]);
+    await other.getByRole('button', {name: 'Next', exact: true}).click();
+    await expect.poll(() => collected(other, ['zzwater', 'zzmoon'])).toEqual([['zzb', {en: 'zzwater'}]]);
   });
 
   test('a photo that takes long to prepare', async ({page}) => {
