@@ -13,7 +13,11 @@ public record EditContext(Guid[] PartsOfSpeech, SemanticDomain[] Domains, Guid[]
 /// <param name="Changes">What it changes, as <see cref="WordState"/> names it: a value, or a whole object with "-", "+", or an order with "order"</param>
 /// <param name="InFlex">Null for what only FwLite can do. The last argument is who edits, so that no two people enter the same.</param>
 /// <param name="InFwLite">Null for what only FieldWorks can do</param>
-public record WordEdit(string Name, string Changes, Action<LcmCache, SharedWord, EditContext, string>? InFlex, Func<IMiniLcmApi, SharedWord, EditContext, Task>? InFwLite);
+public record WordEdit(string Name, string Changes, Action<LcmCache, SharedWord, EditContext, string>? InFlex, Func<IMiniLcmApi, SharedWord, EditContext, Task>? InFwLite)
+{
+    /// <summary>For a command of liblcm that makes its own undo step</summary>
+    public bool HasOwnTask { get; init; }
+}
 
 public static class SharedWordEdits
 {
@@ -35,11 +39,11 @@ public static class SharedWordEdits
         new("subsense-gloss", "S1a.gloss.en", (c, w, _, by) => c.SenseOf(w, Part.S1a).Gloss.set_String(c.Ws("en"), $"subgloss by {by}"), (a, w, _) => EditSense(a, w, Part.S1a, s => s.Gloss["en"] = $"subgloss by {L}")),
 
         // Grammatical info and lists
-        new("part-of-speech", "S0.pos", (c, w, p, by) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[by == "x" ? 1 : 2]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[3])),
+        new("part-of-speech", "S0.pos", (c, w, p, by) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[Number(by)]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[3])),
         new("part-of-speech-same", "S0.pos", (c, w, p, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[1]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[1])),
         new("part-of-speech-cleared", "S0.pos", (c, w, _, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), null), (a, w, _) => a.SetSensePartOfSpeech(w[Part.S0], null)),
         new("part-of-speech-S1", "S1.pos", (c, w, p, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S1), p.PartsOfSpeech[1]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S1], p.PartsOfSpeech[0])),
-        new("domain-added", "S0.domain+", (c, w, p, by) => c.SenseOf(w, Part.S0).SemanticDomainsRC.Add((ICmSemanticDomain)c.ServiceLocator.GetObject(p.Domains[by == "x" ? 1 : 2].Id)), (a, w, p) => a.AddSemanticDomainToSense(w[Part.S0], p.Domains[1])),
+        new("domain-added", "S0.domain+", (c, w, p, by) => c.SenseOf(w, Part.S0).SemanticDomainsRC.Add((ICmSemanticDomain)c.ServiceLocator.GetObject(p.Domains[by == "y" ? 2 : 1].Id)), (a, w, p) => a.AddSemanticDomainToSense(w[Part.S0], p.Domains[1])),
         new("domain-removed", "S0.domain-", (c, w, p, _) => c.SenseOf(w, Part.S0).SemanticDomainsRC.Remove((ICmSemanticDomain)c.ServiceLocator.GetObject(p.Domains[0].Id)), (a, w, p) => a.RemoveSemanticDomainFromSense(w[Part.S0], p.Domains[0].Id)),
         new("publication-removed", "M.publication-", (c, w, p, _) => c.WordOf(w, Part.M).DoNotPublishInRC.Add((ICmPossibility)c.ServiceLocator.GetObject(p.Publications[0])), (a, w, p) => a.RemovePublication(w[Part.M], p.Publications[0])),
 
@@ -56,7 +60,9 @@ public static class SharedWordEdits
         new("sense-with-subsenses-deleted", "S1-", (c, w, _, _) => c.SenseOf(w, Part.S1).Delete(), (a, w, _) => a.DeleteSense(w[Part.M], w[Part.S1])),
         new("subsense-deleted", "S1a-", (c, w, _, _) => c.SenseOf(w, Part.S1a).Delete(), (a, w, _) => a.DeleteSense(w[Part.M], w[Part.S1a])),
         new("subsenses-swapped", "M.order", (c, w, _, _) => c.SenseOf(w, Part.S1).SensesOS.Insert(0, c.SenseOf(w, Part.S1b)), (a, w, _) => a.MoveSense(w[Part.M], w[Part.S1b], new BetweenPosition(w[Part.S1], w[Part.S1a]))),
-        new("sense-to-other-word", "S0@", (c, w, _, _) => c.WordOf(w, Part.O).SensesOS.Add(c.SenseOf(w, Part.S0)), (a, w, _) => a.MoveSense(w[Part.O], w[Part.S0], new BetweenPosition(w[Part.O0], null), MoveKind.Reparent)),
+        // FieldWorks has no command for this, but for the next one
+        new("sense-to-other-word", "S0@", null, (a, w, _) => a.MoveSense(w[Part.O], w[Part.S0], new BetweenPosition(w[Part.O0], null), MoveKind.Reparent)),
+        new("sense-to-new-word", "S0@", (c, w, _, _) => c.WordOf(w, Part.M).MoveSenseToCopy(c.SenseOf(w, Part.S0)), null) { HasOwnTask = true },
         new("subsense-added", "S+", (c, w, _, by) => AddSense(c, w, by == "x" ? Part.NewSubsenseX : Part.NewSubsenseY, c.SenseOf(w, Part.S0), $"new subgloss by {by}"), null),
         new("subsense-to-other-sense", "S1a^", (c, w, _, _) => c.SenseOf(w, Part.S0).SensesOS.Add(c.SenseOf(w, Part.S1a)), null),
         new("subsense-promoted", "S1a^", (c, w, _, _) => c.WordOf(w, Part.M).SensesOS.Add(c.SenseOf(w, Part.S1a)), null),
@@ -67,7 +73,7 @@ public static class SharedWordEdits
         new("example", "X0.sentence.seh", (c, w, _, by) => c.Get<ILexExampleSentence>(w, Part.X0).Example.set_String(c.Ws("seh"), TsStringUtils.MakeString($"example by {by}", c.Ws("seh"))), (a, w, _) => EditExample(a, w, x => x.Sentence["seh"] = new RichString($"example by {L}", "seh"))),
         new("translation", "X0.T0.en", (c, w, _, by) => c.Get<ICmTranslation>(w, Part.T0).Translation.set_String(c.Ws("en"), TsStringUtils.MakeString($"translation by {by}", c.Ws("en"))),
             (a, w, _) => a.UpdateTranslation(w[Part.M], w[Part.S0], w[Part.X0], w[Part.T0], new UpdateObjectInput<Translation>().Set(t => t.Text["en"], Text($"translation by {L}")))),
-        new("example-added", "X+", (c, w, _, by) => c.ServiceLocator.GetInstance<ILexExampleSentenceFactory>().Create(w[by == "x" ? Part.NewExampleX : Part.NewExampleY], c.SenseOf(w, Part.S0)).Example.set_String(c.Ws("seh"), TsStringUtils.MakeString($"new example by {by}", c.Ws("seh"))),
+        new("example-added", "X+", (c, w, _, by) => c.ServiceLocator.GetInstance<ILexExampleSentenceFactory>().Create(w[NewExample(by)], c.SenseOf(w, Part.S0)).Example.set_String(c.Ws("seh"), TsStringUtils.MakeString($"new example by {by}", c.Ws("seh"))),
             (a, w, _) => a.CreateExampleSentence(w[Part.M], w[Part.S0], new ExampleSentence { Id = w[Part.NewExampleL], Sentence = { ["seh"] = new RichString($"new example by {L}", "seh") } })),
         new("example-deleted", "X0-", (c, w, _, _) => c.Get<ILexExampleSentence>(w, Part.X0).Delete(), (a, w, _) => a.DeleteExampleSentence(w[Part.M], w[Part.S0], w[Part.X0])),
         new("examples-swapped", "S0.order", (c, w, _, _) => c.SenseOf(w, Part.S0).ExamplesOS.Insert(0, c.Get<ILexExampleSentence>(w, Part.X1)), (a, w, _) => a.MoveExampleSentence(w[Part.M], w[Part.S0], w[Part.X1], new BetweenPosition(null, w[Part.X0]))),
@@ -76,8 +82,8 @@ public static class SharedWordEdits
         // Links
         new("component-added", "M<O+", (c, w, _, _) => c.WordOf(w, Part.M).AddComponent(c.WordOf(w, Part.O)), (a, w, _) => a.CreateComplexFormComponent(new() { Id = Guid.NewGuid(), ComplexFormEntryId = w[Part.M], ComponentEntryId = w[Part.O] })),
         new("component-removed", "M<K-", (c, w, _, _) => c.WordOf(w, Part.M).EntryRefsOS.Single().ComponentLexemesRS.Remove(c.WordOf(w, Part.K)), async (a, w, _) => await a.DeleteComplexFormComponent((await Word(a, w, Part.M)).Components.Single())),
-        new("complex-form-type", "M.type", (c, w, p, by) => c.WordOf(w, Part.M).EntryRefsOS.Single().ComplexEntryTypesRS.Add((ILexEntryType)c.ServiceLocator.GetObject(p.ComplexFormTypes[by == "x" ? 1 : 2])), (a, w, p) => a.AddComplexFormType(w[Part.M], p.ComplexFormTypes[3])),
-        new("variant-added", "M~O+", (c, w, p, by) => c.WordOf(w, Part.M).MakeVariantOf(c.WordOf(w, Part.O), (ILexEntryType)c.ServiceLocator.GetObject(p.VariantTypes[by == "x" ? 0 : 1])),
+        new("complex-form-type", "M.type", (c, w, p, by) => c.WordOf(w, Part.M).EntryRefsOS.Single().ComplexEntryTypesRS.Add((ILexEntryType)c.ServiceLocator.GetObject(p.ComplexFormTypes[Number(by)])), (a, w, p) => a.AddComplexFormType(w[Part.M], p.ComplexFormTypes[3])),
+        new("variant-added", "M~O+", (c, w, p, by) => c.WordOf(w, Part.M).MakeVariantOf(c.WordOf(w, Part.O), (ILexEntryType)c.ServiceLocator.GetObject(p.VariantTypes[Number(by) - 1])),
             async (a, w, p) => await a.CreateVariant(new() { Id = Guid.NewGuid(), VariantEntryId = w[Part.M], MainEntryId = w[Part.O], Types = [(await a.GetVariantType(p.VariantTypes[2]))!.ToRef()] })),
         new("variant-removed", "K~V-", (c, w, _, _) => c.WordOf(w, Part.K).EntryRefsOS.Single().Delete(), async (a, w, _) => await a.DeleteVariant((await Word(a, w, Part.K)).VariantOf.Single())),
         new("variant-comment", "K~V.comment", (c, w, _, by) => c.WordOf(w, Part.K).EntryRefsOS.Single().Summary.set_String(c.Ws("en"), TsStringUtils.MakeString($"comment by {by}", c.Ws("en"))), async (a, w, _) =>
@@ -103,18 +109,23 @@ public static class SharedWordEdits
         }, null),
 
         // Only FieldWorks can edit these
-        new("reversal-renamed", "R.form", (c, w, _, by) => c.ReversalEntriesOf(w).Single().ReversalForm.set_String(c.Ws("en"), $"{w.Case} reversal by {by}"), null),
+        new("reversal-renamed", "R.form", (c, w, _, by) => c.ReversalEntryOf(w).ReversalForm.set_String(c.Ws("en"), $"{w.Case} reversal by {by}"), null),
         new("reversal-added", "R+", (c, w, _, by) => w.AddReversalEntry(c, $"new reversal by {by}", Part.S0), null),
-        new("reversal-deleted", "R-", (c, w, _, _) => c.ReversalEntriesOf(w).Single().Delete(), null),
+        new("reversal-deleted", "R-", (c, w, _, _) => c.ReversalEntryOf(w).Delete(), null),
         new("reversal-to-other-sense", "R.senses", (c, w, _, _) =>
         {
-            var senses = c.ReversalEntriesOf(w).Single().SensesRS;
+            var senses = c.ReversalEntryOf(w).SensesRS;
             senses.RemoveAt(0);
             senses.Add(c.SenseOf(w, Part.S2));
         }, null),
     ];
 
-    private static Part NewSense(string by) => by == "x" ? Part.NewSenseX : Part.NewSenseY;
+    // "l" is somebody who does in FieldWorks what the FwLite user does, for comparison
+    private static int Number(string by) => by switch { "x" => 1, "y" => 2, _ => 3 };
+
+    private static Part NewSense(string by) => by switch { "x" => Part.NewSenseX, "y" => Part.NewSenseY, _ => Part.NewSenseL };
+
+    private static Part NewExample(string by) => by switch { "x" => Part.NewExampleX, "y" => Part.NewExampleY, _ => Part.NewExampleL };
 
     private static void AddSense(LcmCache cache, SharedWord word, Part part, ICmObject owner, string gloss)
     {

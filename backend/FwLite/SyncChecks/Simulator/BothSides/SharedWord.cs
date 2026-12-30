@@ -73,16 +73,20 @@ public record SharedWord(int Case)
         form.MorphTypeRA = word.LexemeFormOA.MorphTypeRA;
         cache.SetCustomText(word, "custom");
         cache.WordOf(this, Part.K).MakeVariantOf(cache.WordOf(this, Part.V), null);
-        AddReversalEntry(cache, "reversal", Part.S0);
+        ReversalEntry = AddReversalEntry(cache, "reversal", Part.S0);
     }
 
-    // Its text says which case it is of, because liblcm chooses the id
-    public void AddReversalEntry(LcmCache cache, string form, Part sense)
+    /// <summary>The one it starts with. liblcm chooses the id.</summary>
+    public Guid ReversalEntry { get; private set; }
+
+    // Its text says which case it is of
+    public Guid AddReversalEntry(LcmCache cache, string form, Part sense)
     {
         var entry = cache.ServiceLocator.GetInstance<IReversalIndexEntryFactory>().Create();
         cache.EnglishReversalIndex.EntriesOC.Add(entry);
         entry.ReversalForm.set_String(cache.Ws("en"), $"{Case} {form}");
         entry.SensesRS.Add(cache.SenseOf(this, sense));
+        return entry.Guid;
     }
 }
 
@@ -100,8 +104,7 @@ public static class SharedWordInFlex
 
         public IReversalIndex EnglishReversalIndex => cache.LangProject.LexDbOA.ReversalIndexesOC.Single(index => index.WritingSystem == "en");
 
-        public IEnumerable<IReversalIndexEntry> ReversalEntriesOf(SharedWord word) =>
-            cache.EnglishReversalIndex.EntriesOC.Where(entry => entry.ReversalForm.get_String(cache.Ws("en")).Text?.StartsWith($"{word.Case} ") == true).ToArray();
+        public IReversalIndexEntry ReversalEntryOf(SharedWord word) => (IReversalIndexEntry)cache.ServiceLocator.GetObject(word.ReversalEntry);
 
         public void SetCustomText(ILexEntry word, string text) =>
             cache.DomainDataByFlid.SetString(word.Hvo, cache.MetaDataCacheAccessor.GetFieldId("LexEntry", "Singular", true), TsStringUtils.MakeString(text, cache.Ws("en")));

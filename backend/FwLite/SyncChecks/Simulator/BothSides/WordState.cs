@@ -32,7 +32,8 @@ public record WordState(Dictionary<string, string> Values, Dictionary<string, st
             if (SharedWord.Parse(entry.Id) is not { } word)
             {
                 // A copy that got an id of its own
-                if (entry.LexemeForm["seh"].Split(' ') is [var number, "main" or "other" or "component", ..] && int.TryParse(number, out var copied)) Of(copied).Add($"copy of word {entry.LexemeForm["seh"]}", "here");
+                if (entry.LexemeForm["seh"].Split(' ') is [var number, "main" or "other" or "component" or "variant" or "allomorph", ..] && int.TryParse(number, out var copied))
+                    Of(copied).AddWord(entry, "new word with " + string.Join("+", entry.Senses.Select(sense => NameOrCopy(sense.Id, sense.Gloss["en"]))));
                 continue;
             }
             Of(word.Case).AddWord(entry, word.Part.ToString());

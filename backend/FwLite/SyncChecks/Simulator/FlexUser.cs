@@ -35,6 +35,14 @@ public class FlexUser(string name, string folder, HgHub hub, IProjectLoader load
         cache.ActionHandlerAccessor.Commit();
     }
 
+    /// <summary>For what liblcm makes an undo step of its own for</summary>
+    public void EditWithoutTask(Action<LcmCache> edit)
+    {
+        using var cache = loader.LoadCache(_project);
+        edit(cache);
+        cache.ActionHandlerAccessor.Commit();
+    }
+
     /// <summary>Does something with our own API that would be tedious with liblcm, such as making many words.</summary>
     public async Task EditWithApi(Func<FwDataMiniLcmApi, Task> edit)
     {

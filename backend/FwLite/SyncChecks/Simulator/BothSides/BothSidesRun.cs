@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MiniLcm;
 using MiniLcm.Models;
+using SIL.LCModel;
 using SyncChecks.Checks;
 using SyncChecks.RawFwData;
 
@@ -19,6 +20,10 @@ public enum Timing
     AfterTheSync,
     /// <summary>A second FieldWorks user edits the same word and sends first, so Chorus merges those two before the sync.</summary>
     AfterAnotherFlexUser,
+    /// <summary>For comparison: two FieldWorks users, one of whom does what the FwLite user does, and is the second to send like the server in <see cref="DuringTheSync"/>.</summary>
+    OnlyFlexXFirst,
+    /// <summary>The same for <see cref="AfterTheSync"/></summary>
+    OnlyFlexXSecond,
 }
 
 /// <param name="ByAnother">What a second FieldWorks user does, in <see cref="Timing.AfterAnotherFlexUser"/> only</param>
@@ -34,11 +39,13 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
     private readonly Stopwatch _time = Stopwatch.StartNew();
     private readonly Dictionary<Guid, string> _reversalNames = [];
 
+    private bool OnlyFlex => timing is Timing.OnlyFlexXFirst or Timing.OnlyFlexXSecond;
+
     private Rules Rules => timing switch
     {
         // Whoever comes to Chorus second has the last word, and an edit brings back what was deleted
-        Timing.DuringTheSync or Timing.WhileAMergeWaits => new(FlexWinsTexts: false, DeleteWins: false),
-        Timing.AfterTheSync => new(FlexWinsTexts: true, DeleteWins: false),
+        Timing.DuringTheSync or Timing.WhileAMergeWaits or Timing.OnlyFlexXFirst => new(FlexWinsTexts: false, DeleteWins: false),
+        Timing.AfterTheSync or Timing.OnlyFlexXSecond => new(FlexWinsTexts: true, DeleteWins: false),
         _ => new(FlexWinsTexts: true, DeleteWins: true),
     };
 
@@ -53,7 +60,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         Log("words are sent");
         await Merge();
         Log("first sync");
-        var y = timing == Timing.AfterAnotherFlexUser ? await simulation.AddFlexUser("y") : null;
+        var y = timing == Timing.AfterAnotherFlexUser || OnlyFlex ? await simulation.AddFlexUser("y") : null;
         var l = await simulation.AddFwLiteUser("l");
 
         var context = await Context(l.Api);
@@ -62,17 +69,16 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         foreach (var word in cases)
             foreach (var difference in Differences(before[word.Word.Case], beforeInFwLite[word.Word.Case])) findings.Add((word, $"BEFORE {difference}"));
 
-        x.Edit(cache => { foreach (var word in cases) Try(word, word.InFlex, edit => edit.InFlex!(cache, word.Word, context, "x")); });
-        y?.Edit(cache => { foreach (var word in cases) Try(word, word.ByAnother, edit => edit.InFlex!(cache, word.Word, context, "y")); });
+        EditInFlex(x, "x", word => word.InFlex);
+        if (y is not null) EditInFlex(y, OnlyFlex ? "l" : "y", word => OnlyFlex ? word.InFwLite : word.ByAnother);
         foreach (var word in cases)
         {
-            if (word.InFwLite is not { } edit) continue;
+            if (OnlyFlex || word.InFwLite is not { } edit) continue;
             try { await edit.InFwLite!(l.Api, word.Word, context); }
             catch (Exception e) { throw new InvalidOperationException($"{word}: {edit.Name} in FwLite", e); }
         }
         var afterX = await ReadFlex(x);
-        var afterY = y is null ? null : await ReadFlex(y);
-        var afterL = Read(await l.ReadAll());
+        var afterL = OnlyFlex ? await ReadFlex(y!) : Read(await l.ReadAll());
         Log("edited");
 
         switch (timing)
@@ -109,8 +115,20 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 await x.CommitBeforePulling();
                 await y!.SendReceive();
                 await x.SendReceive();
+                // How Chorus merges two FieldWorks users isn't up to us, so for the sync they are one
+                afterX = await ReadFlex(x);
                 await l.Sync();
                 await Merge();
+                break;
+            case Timing.OnlyFlexXFirst:
+                await y!.CommitBeforePulling();
+                await x.SendReceive();
+                await y.SendReceive();
+                break;
+            case Timing.OnlyFlexXSecond:
+                await x.CommitBeforePulling();
+                await y!.SendReceive();
+                await x.SendReceive();
                 break;
         }
         Log("met");
@@ -147,17 +165,16 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
             var id = word.Word.Case;
             var old = before[id];
             List<Author> authors = [];
-            AddAuthor("x", true, word.InFlex, afterX);
-            AddAuthor("l", false, word.InFwLite, afterL);
-            if (afterY is not null) AddAuthor("y", true, word.ByAnother, afterY);
+            AddAuthor("x", true, word.InFlex is not null || word.ByAnother is not null, afterX);
+            AddAuthor("l", false, word.InFwLite is not null, afterL);
             findings.AddRange(new WordJudge(old, [.. authors], State(flex, id), Rules).Judge().Select(finding => ((WordCase?)word, finding)));
             findings.AddRange(Differences(State(flex, id), State(fwLite, id)).Select(difference => ((WordCase?)word, $"SIDES DIFFER {difference}")));
             findings.AddRange(Differences(State(fwLite, id), State(newDevice, id)).Select(difference => ((WordCase?)word, $"NEW DEVICE DIFFERS {difference}")));
             findings.AddRange(Differences(State(newDevice, id), State(replayed, id)).Select(difference => ((WordCase?)word, $"REPLAY DIFFERS {difference}")));
 
-            void AddAuthor(string name, bool inFlex, WordEdit? edit, Dictionary<int, WordState> after)
+            void AddAuthor(string name, bool inFlex, bool edited, Dictionary<int, WordState> after)
             {
-                if (edit is null) return;
+                if (!edited) return;
                 if (!Differences(old, State(after, id)).Any()) findings.Add((word, $"NOTHING CHANGED by {name}"));
                 authors.Add(new Author(name, inFlex, State(after, id)));
             }
@@ -172,19 +189,33 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
             foreach (var step in simulation.Server.Steps.NotReached) findings.Add((null, $"NEVER CAME TO {step}"));
         }
 
+        void EditInFlex(FlexUser user, string by, Func<WordCase, WordEdit?> choose)
+        {
+            // One undo step for all takes a fraction of the time
+            user.Edit(cache => EditAll(cache, ownTask: false));
+            if (cases.Any(word => choose(word)?.HasOwnTask == true)) user.EditWithoutTask(cache => EditAll(cache, ownTask: true));
+
+            void EditAll(LcmCache cache, bool ownTask)
+            {
+                foreach (var word in cases)
+                {
+                    if (choose(word) is not { } edit || edit.HasOwnTask != ownTask) continue;
+                    try { edit.InFlex!(cache, word.Word, context, by); }
+                    catch (Exception e)
+                    {
+                        Log($"{word}: {edit.Name} by {by} in FieldWorks: {e}");
+                        throw;
+                    }
+                }
+            }
+        }
+
         (int, int) CountCommits() => (simulation.Lexbox.Commits.Count, simulation.HgHub.CountCommits(SimulatedProject.Code));
     }
 
     private void Log(string what) => log($"{timing} {_time.Elapsed.TotalSeconds:0} s: {what}");
 
     private static WordState State(Dictionary<int, WordState> states, int word) => states.GetValueOrDefault(word) ?? new WordState([], []);
-
-    private static void Try(WordCase word, WordEdit? edit, Action<WordEdit> action)
-    {
-        if (edit is null) return;
-        try { action(edit); }
-        catch (Exception e) { throw new InvalidOperationException($"{word}: {edit.Name} in FieldWorks", e); }
-    }
 
     private Dictionary<int, WordState> Read(ProjectSnapshot project) => WordState.ReadAll(project, _reversalNames);
 
@@ -203,11 +234,13 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         await user.EditWithApi(async api =>
         {
             var context = await Context(api);
+            var publications = await api.GetPublications().ToListAsync();
+            var type = await api.GetComplexFormType(context.ComplexFormTypes[0]);
             foreach (var word in cases)
                 foreach (var entry in word.Word.Entries(context.PartsOfSpeech[0], context.Domains[0]))
                 {
-                    entry.PublishIn = await api.GetPublications().ToListAsync();
-                    entry.ComplexFormTypes = entry.Components.Count == 0 ? [] : [(await api.GetComplexFormType(context.ComplexFormTypes[0]))!];
+                    entry.PublishIn = [.. publications];
+                    entry.ComplexFormTypes = entry.Components.Count == 0 ? [] : [type!];
                     await api.CreateEntry(entry);
                 }
         });
@@ -216,7 +249,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
             foreach (var word in cases)
             {
                 word.Word.AddWhatOnlyFlexHas(cache);
-                _reversalNames[cache.ReversalEntriesOf(word.Word).Single().Guid] = "0";
+                _reversalNames[word.Word.ReversalEntry] = "0";
             }
         });
     }
