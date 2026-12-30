@@ -1558,7 +1558,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         string[] comeFromFieldWorks =
         [
             "CreateReversalEntryChange.SenseIds", "AddReversalSenseChange.SenseId", "AddReversalSenseChange.AfterSenseId", "RemoveReversalSenseChange.SenseId",
-            "SetSenseParentChange.ParentSenseId",
+            "SetParentChange:Sense.ParentId",
         ];
 
         string[] stayWithTheirWord = ["SetReviewMarkChange.EntryId", "SetReviewMarkChange.Seen"];
