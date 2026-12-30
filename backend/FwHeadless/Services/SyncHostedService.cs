@@ -271,6 +271,19 @@ public class SyncWorker(
 {
     public async Task<SyncJobResult> ExecuteSync(CancellationToken stoppingToken, bool onlyHarmony = false)
     {
+        try
+        {
+            return await ExecuteSyncInternal(stoppingToken, onlyHarmony);
+        }
+        catch (UnreadableFwDataException e)
+        {
+            logger.LogError(e, "The sync stopped because the FieldWorks project can't be read completely");
+            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
+        }
+    }
+
+    private async Task<SyncJobResult> ExecuteSyncInternal(CancellationToken stoppingToken, bool onlyHarmony)
+    {
         using var activity = FwHeadlessActivitySource.Value.StartActivity();
         activity?.SetTag("app.project_id", projectId);
         logger.LogInformation("About to execute sync request for {projectId}", projectId);
@@ -337,19 +350,6 @@ public class SyncWorker(
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
         }
         await using var deferCloseFwData = fwDataFactory.DeferCloseAsync(fwDataProject);
-        if (!onlyHarmony)
-        {
-            try
-            {
-                fwdataApi.ReadWholeLexicon();
-            }
-            catch (UnreadableFwDataException e)
-            {
-                logger.LogError(e, "Refusing to merge: the FieldWorks project can't be read completely");
-                activity?.SetStatus(ActivityStatusCode.Error, e.Message);
-                return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
-            }
-        }
         //always do this as existing projects need to run this even if they didn't S&R due to no pending changes
         //except in a Harmony sync after a reset: a repo that wasn't checked yet may be older, and files that it doesn't have would be deleted for everyone
         var syncMedia = !onlyHarmony || await metadataService.GetRepoResetAsync(projectId) is null;
@@ -402,7 +402,7 @@ public class SyncWorker(
                 ? await ImportFwData(miniLcmApi, fwdataApi)
                 : await MergeInFork(crdtProject, fwdataApi, projectSnapshot, projectCode);
         }
-        catch (Exception e) when (e is WritingSystemCodeException or MissingWritingSystemException or UnreadableFwDataException)
+        catch (Exception e) when (e is WritingSystemCodeException or MissingWritingSystemException)
         {
             activity?.SetStatus(ActivityStatusCode.Error, e.Message);
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
