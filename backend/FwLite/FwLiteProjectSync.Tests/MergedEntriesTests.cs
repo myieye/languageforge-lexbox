@@ -42,6 +42,73 @@ public class MergedEntriesTests
         merges.Senses.Should().ContainKey(A1.Id);
     }
 
+    /// <summary>People also copy a text and delete the meaning, or write one that has its words. Only a merge joins them like this</summary>
+    [Theory]
+    [InlineData("b1; b2", true)]
+    [InlineData("b1", false)]
+    [InlineData("b1, b2", false)]
+    [InlineData("b2; b1", false)]
+    [InlineData("b2", false)]
+    [InlineData("b1; not b2", false)]
+    [InlineData("b1; b2; more", false)]
+    public void AMeaningWithOnlyTexts_WasMerged_IfAnotherTextIsExactlyTheTwo(string glossAfter, bool isMerge)
+    {
+        Find([], [B1, B2], [B1.With(s => s.Gloss["en"] = glossAfter)]).Senses
+            .Should().Equal(isMerge ? new Dictionary<Guid, Guid> { [B2.Id] = B1.Id } : []);
+    }
+
+    [Fact]
+    public void AMeaningWithOnlyTexts_WasDeleted_IfTheOtherHadItsTextsBefore()
+    {
+        var same = B1.With(s => s.Gloss["en"] = "b1; b2");
+        Find([], [same, B2], [same]).Senses.Should().BeEmpty();
+        Find([], [B1, B1.With(s => s.Id = B2.Id)], [B1]).Senses.Should().BeEmpty();
+        Find([], [B1.With(s => s.Gloss.Values.Clear()), B2], [B1.With(s => s.Gloss["en"] = "b2")]).Senses.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("b3", "b1; b2; b3", true)]
+    [InlineData("b3", "b1; b3; b2", true)]
+    [InlineData("b3", "b1; b2; b2", false)]
+    [InlineData("b2", "b1; b2; b2", true)]
+    [InlineData("b2", "b1; b2", false)]
+    public void TwoMeaningsWithOnlyTexts_InTheSameOne(string second, string glossAfter, bool areBothMerged)
+    {
+        var b3 = new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = second } };
+        Find([], [B1, B2, b3], [B1.With(s => s.Gloss["en"] = glossAfter)]).Senses.Keys.Should().BeEquivalentTo(areBothMerged ? [B2.Id, b3.Id] : Array.Empty<Guid>());
+    }
+
+    /// <summary>One gloss can be several words, which other deleted meanings had each</summary>
+    [Fact]
+    public void ATextThatSeveralCanHaveMade_TellsNothing()
+    {
+        Sense[] gone = [.. new[] { "x; y", "x", "y" }.Select(gloss => new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = gloss } })];
+        Find([], [B1, .. gone], [B1.With(s => s.Gloss["en"] = "b1; x; y")]).Senses.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ManyMeaningsWithTheSameText_AreQuick()
+    {
+        Sense[] gone = [.. Enumerable.Range(0, 30).Select(_ => new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "x" } })];
+        Find([], [B1, .. gone], [B1.With(s => s.Gloss["en"] = "b1; " + string.Join("; ", Enumerable.Repeat("x", 29)))]).Senses.Should().BeEmpty();
+    }
+
+    /// <summary>A merge takes all of them along. When somebody tidied one text up, another one still tells</summary>
+    [Theory]
+    [InlineData("b1, b2", "one; two", true, true)]
+    [InlineData("b1; b2", "one", true, false)]
+    [InlineData("b1; b2", "one; two", false, false)]
+    public void AMeaningWithOnlyTexts_WasDeleted_IfSomethingOfItIsMissing(string gloss, string definition, bool withDomain, bool isMerge)
+    {
+        var domain = new SemanticDomain { Id = Guid.NewGuid(), Code = "1" };
+        Sense b1 = B1.With(s => s.Definition["en"] = new RichString("one", "en")),
+            b2 = B2.With(s => (s.Definition["en"], s.SemanticDomains) = (new RichString("two", "en"), [domain]));
+
+        var merges = Find([], [b1, b2], [b1.With(s => (s.Gloss["en"], s.Definition["en"], s.SemanticDomains) = (gloss, new RichString(definition, "en"), withDomain ? [domain] : []))]);
+
+        merges.Senses.Should().HaveCount(isMerge ? 1 : 0);
+    }
+
     /// <summary>
     /// Somebody moved its meanings to another word and deleted it. "snow" isn't a form of "snow storm". In a second writing system
     /// FieldWorks joins the two texts with a space when the first one is the same in both.
@@ -147,7 +214,7 @@ public class MergedEntriesTests
     }
 
     /// <summary>
-    /// One without examples and pictures is only known by its texts. It isn't in the result, but the word still counts.
+    /// One without examples and pictures is only known by its texts, if the other one has got them.
     /// Without the texts only when its headword is an allomorph now: then somebody edited them after the merge
     /// </summary>
     [Theory]
@@ -161,7 +228,7 @@ public class MergedEntriesTests
 
         var merges = Find([A1, movedWithoutTexts], [B1], [B1.With(s => s.Gloss["en"] = glossAfter), movedWithoutTexts], homographs);
 
-        merges.Senses.Should().BeEmpty();
+        merges.Senses.Should().Equal(glossAfter == "b1" ? [] : new Dictionary<Guid, Guid> { [A1.Id] = B1.Id });
         merges.Entries.Should().HaveCount(isMerge ? 1 : 0);
     }
 }

@@ -45,7 +45,9 @@
     play(word);
     announcement = $t`Recording saved`;
   });
-  const busy = $derived(recorder.state !== 'idle');
+  let preparingPhoto = $state(false);
+  // What is being recorded or photographed belongs to what is on the screen now
+  const busy = $derived(recorder.state !== 'idle' || preparingPhoto);
   // A recording that starts a new word isn't on the card yet
   const cardWord = $derived(busy && words.current?.soundUrl ? undefined : words.current);
   const needsSound = $derived(canRecord && !busy && !!words.current?.photoUrl && !words.current.soundUrl);
@@ -75,13 +77,22 @@
   }
 
   let fileInput = $state<HTMLInputElement>();
+  let endChoosing = () => {};
+  function chooseFile() {
+    endChoosing(); // an older browser doesn't say that nothing was chosen
+    void words.capture(() => new Promise<void>(resolve => (endChoosing = resolve)));
+    fileInput?.click();
+  }
+
   let openingCamera = $state(false);
   async function takePhoto() {
-    if (!platform.features.supportsImageCapture) return fileInput?.click();
+    if (!platform.features.supportsImageCapture) return chooseFile();
     openingCamera = true;
     try {
-      const result = await platform.service.captureImage();
-      if (result) await addPhoto(new File([await result.image.arrayBuffer()], result.fileName ?? 'photo.jpg', {type: result.contentType}));
+      await words.capture(async () => {
+        const result = await platform.service.captureImage();
+        if (result) await addPhoto(new File([await result.image.arrayBuffer()], result.fileName ?? 'photo.jpg', {type: result.contentType}));
+      });
     } finally {
       openingCamera = false;
     }
@@ -89,11 +100,14 @@
 
   async function addPhoto(file: File) {
     let photo: File;
+    preparingPhoto = true;
     try {
       photo = await prepareWordPhoto(file);
     } catch {
       AppNotification.display($t`This file can't be used as a photo`, {type: 'error'});
       return;
+    } finally {
+      preparingPhoto = false;
     }
     words.addPhoto(photo);
     announcement = $t`Photo saved`;
@@ -107,7 +121,7 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-  <!-- While recording there is only one thing to press -->
+  <!-- While recording there is only one thing to press, and nothing while a photo is being prepared -->
   <header class="flex items-center gap-2 p-2" inert={busy}>
     <SidebarTrigger icon="i-mdi-menu" class="aspect-square shrink-0 p-0" />
     <h1 class="sr-only">{$t`Add words`}</h1>
@@ -144,7 +158,7 @@
     </div>
   </div>
 
-  <footer class="flex flex-col items-center gap-2 border-t p-3 pb-5">
+  <footer inert={preparingPhoto} class="flex flex-col items-center gap-2 border-t p-3 pb-5">
     <div class="flex items-center justify-center gap-8">
       <Button variant="secondary" size="icon" class={cn('max-h-none max-w-none size-16 rounded-full', platform.features.hasHardwareKeyboard && 'invisible')}
         icon="i-mdi-keyboard" iconProps={{class: 'size-8'}} title={$t`Type a word`} aria-pressed={typing}
@@ -180,5 +194,6 @@
     <p class="sr-only" role="status">{announcement}</p>
   </footer>
   <input bind:this={fileInput} type="file" accept={ACCEPTED_PICTURE_TYPES} capture="environment" class="hidden" data-testid="photo-file"
-    onchange={({currentTarget}) => { const file = currentTarget.files?.[0]; currentTarget.value = ''; if (file) void addPhoto(file); }} />
+    onchange={({currentTarget}) => { const file = currentTarget.files?.[0]; currentTarget.value = ''; if (file) void words.capture(() => addPhoto(file)); endChoosing(); }}
+    oncancel={() => endChoosing()} />
 </div>

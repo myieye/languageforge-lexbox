@@ -3,7 +3,7 @@ import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture, typ
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {flushSync} from 'svelte';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {AddedWords} from './added-words.svelte';
+import {AddedWords, type AddedWord} from './added-words.svelte';
 import type {StoredWord, WordStore} from './word-store';
 
 let entries: Map<string, IEntry>;
@@ -45,7 +45,8 @@ const api = {
 
 const store: WordStore = {
   all: (project) => Promise.resolve([...stored.values()].filter(word => word.project === project)),
-  put: (word) => Promise.resolve(void stored.set(word.id, {...word})),
+  // The browser refuses what it can't clone, such as a proxy from $state. A copy would turn the files into other objects here.
+  put: (word) => Promise.resolve(void (structuredClone({...word, recording: undefined, photo: undefined}), stored.set(word.id, {...word}))),
   delete: (id) => Promise.resolve(void stored.delete(id)),
 };
 
@@ -477,6 +478,16 @@ describe('the word on the card was changed by somebody else, and then it gets so
     deleting.mockRestore();
   });
 
+  it('a word with a topic stays on the device until it is saved', async () => {
+    const domains = $state([{id: 'topic', code: '2.1', name: {en: 'Body'}}] as unknown as ISemanticDomain[]);
+    const words = open();
+    words.topic = domains[0];
+    failNext.createEntry = 'before';
+    words.addText('ulimi');
+    await settled(words);
+    expect([...stored.values()]).toMatchObject([{word: 'ulimi', topic: {id: 'topic', code: '2.1'}}]);
+  });
+
   it('a meaning typed after the topic was moved to another word with its meaning is not lost', async () => {
     const words = open();
     words.topic = {id: 'topic'} as ISemanticDomain;
@@ -492,4 +503,220 @@ describe('the word on the card was changed by somebody else, and then it gets so
 
 it('the card shows an affix with its hyphen', () => {
   expect(open().addText('ku', MorphTypeKind.Suffix, '-ku').word).toBe('-ku');
+});
+
+describe('nobody knows yet whether the dictionary has a typed word', () => {
+  const ulimi = () => ({id: 'old', senses: [{gloss: {en: 'Tongue'}}]}) as unknown as IEntry;
+
+  /** A search with a late answer */
+  function search() {
+    let answer!: (found: IEntry[]) => void;
+    const found = new Promise<IEntry[]>(resolve => (answer = resolve));
+    return {find: () => found, answer};
+  }
+
+  async function typeTwo(words: AddedWords) {
+    const searches = [search(), search()];
+    const added = ['moto', 'mwezi'].map((text, i) => {
+      const word = words.begin(searches[i].find, text);
+      words.setGloss(word, `${text} meaning`);
+      return word;
+    });
+    await Promise.resolve();
+    return {added, searches};
+  }
+
+  for (const [what, take] of [['photo', (words: AddedWords) => words.addPhoto(photo())], ['recording', (words: AddedWords) => record(words)]] as const) {
+    it(`a ${what} goes to the last one typed`, async () => {
+      const words = open();
+      const {added, searches} = await typeTwo(words);
+      expect(take(words)).toBe(added[1]);
+      expect(words.current).toBe(added[1]);
+      searches.forEach(({answer}) => answer([]));
+      await Promise.all(added.map(({answer}) => answer));
+      await settled(words);
+      const saved = [...entries.values()].map(({lexemeForm, senses}) => [lexemeForm.seh, senses.length, senses[0].gloss.en, senses[0].pictures.length + Number(!!lexemeForm['seh-Zxxx-x-audio'])]);
+      expect(saved.sort()).toEqual([['moto', 1, 'moto meaning', 0], ['mwezi', 1, 'mwezi meaning', 1]]);
+      expect(words.current).toBe(added[1]);
+      expect(stored.size).toBe(0);
+    });
+  }
+
+  it('a late answer changes neither the word on the card nor what is on it', async () => {
+    const words = open();
+    const {added, searches} = await typeTwo(words);
+    words.current = undefined; // it is done
+    const next = words.addPhoto(photo());
+    searches.forEach(({answer}) => answer([]));
+    await Promise.all(added.map(({answer}) => answer));
+    await settled(words);
+    expect(words.current).toBe(next);
+    expect(next.word).toBeUndefined();
+    expect(entries.size).toBe(3);
+  });
+
+  it('it gets the topic that was chosen when it was typed', async () => {
+    const words = open();
+    words.topic = {id: 'first'} as ISemanticDomain;
+    const {find, answer} = search();
+    const word = words.begin(find, 'moto');
+    words.topic = {id: 'second'} as ISemanticDomain;
+    answer([]);
+    await word.answer;
+    await settled(words);
+    expect(only().senses[0].semanticDomains).toEqual([{id: 'first'}]);
+  });
+
+  it('the device keeps a complete one, and forgets it when the dictionary has it', async () => {
+    const words = open();
+    const {find, answer} = search();
+    const word = words.begin(find, 'ulimi');
+    words.setGloss(word, 'tongue');
+    expect([...stored.values()]).toMatchObject([{word: 'ulimi', gloss: 'tongue'}]);
+    answer([ulimi()]);
+    await word.answer;
+    expect(word.existing).toHaveLength(1);
+    expect(words.words).toEqual([]);
+    expect(words.current).toBeUndefined();
+    expect(stored.size + entries.size).toBe(0);
+  });
+
+  it('the word before is on the card again when the dictionary has the ones after it', async () => {
+    const words = open();
+    const before = words.addText('moto');
+    const searches = [search(), search()];
+    const added = searches.map(({find}) => words.begin(find, 'ulimi'));
+    expect(words.current).toBe(added[1]);
+    searches.forEach(({answer}) => answer([ulimi()]));
+    await added[1].answer;
+    expect(words.current).toBe(before);
+    expect(words.words).toEqual([before]);
+  });
+
+  it('one that the dictionary has with another meaning is added', async () => {
+    const words = open();
+    const {find, answer} = search();
+    const word = words.begin(find, 'ulimi');
+    words.setGloss(word, 'language');
+    answer([ulimi()]);
+    await word.answer;
+    await settled(words);
+    expect(only().senses[0].gloss.en).toBe('language');
+  });
+
+  it('one that the dictionary has is added after all when it got a photo', async () => {
+    const words = open();
+    const {find, answer} = search();
+    const word = words.begin(find, 'ulimi');
+    words.addPhoto(photo());
+    answer([ulimi()]);
+    await word.answer;
+    words.setGloss(word, 'tongue');
+    await settled(words);
+    expect(word.existing).toBeUndefined();
+    expect(only()).toMatchObject({lexemeForm: {seh: 'ulimi'}, senses: [{gloss: {en: 'tongue'}, pictures: [{}]}]});
+  });
+
+  for (const [length, count] of [[2000, 1], [100, 0]]) {
+    it(`the answer comes during a recording of ${length} ms`, async () => {
+      const words = open();
+      const {find, answer} = search();
+      const word = words.begin(find, 'ulimi');
+      let end!: () => void;
+      void words.capture(() => new Promise<void>(resolve => (end = resolve)));
+      answer([ulimi()]);
+      await new Promise(resolve => setTimeout(resolve));
+      const recording = words.beginRecording('audio/webm');
+      recording.add(new Blob(['sound']));
+      await new Promise(resolve => setTimeout(resolve));
+      recording.end(length);
+      end();
+      await word.answer;
+      await settled(words);
+      expect([entries.size, words.words.length, stored.size]).toEqual([count, count, 0]);
+      if (count) expect(only().lexemeForm).toMatchObject({'seh': 'ulimi', 'seh-Zxxx-x-audio': expect.any(String) as string});
+    });
+  }
+
+  it('a slip of the finger does not take a complete one off the device', async () => {
+    const words = open();
+    words.setGloss(words.begin(search().find, 'moto'), 'fire');
+    record(words, 100);
+    await Promise.resolve();
+    expect([...stored.values()]).toMatchObject([{word: 'moto', gloss: 'fire'}]);
+    expect([...stored.values()][0].recording).toBeUndefined();
+  });
+
+  it('a corrected text counts, whatever the answer for the first one is', async () => {
+    const words = open();
+    const first = search();
+    const word = words.begin(first.find, 'ulimi');
+    words.change(word, () => Promise.resolve([]), 'ulima');
+    first.answer([ulimi()]);
+    await word.answer;
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('ulima');
+  });
+
+  it('one that is removed and put back is added', async () => {
+    const words = open();
+    const {find, answer} = search();
+    const word = words.begin(find, 'moto');
+    words.remove(word);
+    answer([]);
+    await word.answer;
+    expect(entries.size).toBe(0);
+    words.putBack();
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('moto');
+  });
+});
+
+describe('goes on with a word after the app was closed', () => {
+  const texts = (word: AddedWord) => ({...word.data, recording: undefined, photo: undefined, saved: undefined});
+
+  async function saveAndClose() {
+    const words = open();
+    const word = words.addText('moto');
+    await settled(words);
+    return texts(word);
+  }
+
+  it('a photo goes to it, although the backend has not found it yet', async () => {
+    const data = await saveAndClose();
+    const words = open();
+    const word = await words.resume(data);
+    expect(words.addPhoto(photo())).toBe(word);
+    words.setGloss(word, 'fire');
+    await settled(words);
+    expect(only()).toMatchObject({lexemeForm: {seh: 'moto'}, senses: [{gloss: {en: 'fire'}, pictures: [{}]}]});
+  });
+
+  it('a corrected text is saved', async () => {
+    const data = await saveAndClose();
+    const words = open();
+    const word = await words.resume(data);
+    words.setWord(word, 'moto moto');
+    await word.answer;
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('moto moto');
+  });
+
+  it('a word that somebody deleted is only added again with a meaning', async () => {
+    const data = await saveAndClose();
+    entries.clear();
+    let words = open();
+    let word = await words.resume(data);
+    await word.answer;
+    expect(words.words).toEqual([]);
+    expect(entries.size).toBe(0);
+
+    words = open();
+    word = await words.resume(data);
+    words.setGloss(word, 'fire');
+    await word.answer;
+    await settled(words);
+    expect(only()).toMatchObject({lexemeForm: {seh: 'moto'}, senses: [{gloss: {en: 'fire'}}]});
+    expect(only().id).not.toBe(data.id);
+  });
 });
