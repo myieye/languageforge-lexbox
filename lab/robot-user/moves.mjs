@@ -141,6 +141,7 @@ export const moves = {
         if (how > 0.8) await this.leave([0.9]);
       } finally {
         Object.assign(this, mine);
+        (this.second.edits ??= []).push(...robot.edits);
         robot.edits = pending;
       }
     } else done = 'did not get there';

@@ -62,6 +62,7 @@ export class Model {
   /** {kind, parent, values: Map(field/ws -> text), status: open | submitted | kept | dropped | maybe} */
   items = [];
   removed = new Map();
+  removedMarks = new Map();
   /** Marks that have to be somewhere, or in a message: of merged words, whose texts move and are joined */
   somewhere = new Set();
   /** Places of merged words, or of what a version was restored of */
@@ -118,7 +119,8 @@ export class Model {
   /** @param object as JSON, to know which of the new objects are in it */
   remove(id, object, {sure = true} = {}) {
     const inIt = tokens(JSON.stringify(object ?? ''));
-    inIt.forEach((t) => this.somewhere.delete(t));
+    inIt.forEach((t) => { this.somewhere.delete(t); this.typedOver.add(t); });
+    this.removedMarks.set(id, inIt);
     for (const item of this.items) if (['submitted', 'open'].includes(item.status) && !/message|comment/.test(item.kind)
       && (item.parent === id || object && JSON.stringify(object).includes(item.parent ?? '-') || inIt.some((t) => [...item.values.values()].join().includes(t)))) item.status = 'maybe';
     const kept = [];
@@ -136,6 +138,7 @@ export class Model {
   restore(id) {
     for (const [k, v] of this.removed.get(id) ?? []) if (k.includes('/component/')) this.allow(k, ...v); else this.places.set(k, new Set([...v, ...(this.places.get(k)?.size > 1 ? this.places.get(k) : [])]));
     this.removed.delete(id);
+    this.removedMarks.get(id)?.forEach((t) => this.typedOver.delete(t));
   }
   /** From now on it only matters that every text is still somewhere */
   loosen(ids) {

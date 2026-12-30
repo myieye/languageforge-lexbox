@@ -221,6 +221,7 @@ export class Robot {
   /** Text that nobody left, or that the app couldn't store before it died, may be gone. */
   async lose(p, {all}) {
     this.keptAtEnd = await this.drafts(p);
+    if (this.second && await this.unsaved(p, this.second.code)) for (const {key, before} of this.second.edits ?? []) this.second.model.allow(key, before);
     const x = p.robot.pending;
     p.robot.pending = undefined;
     if (x) this.model.allow(x.key, x.after);
