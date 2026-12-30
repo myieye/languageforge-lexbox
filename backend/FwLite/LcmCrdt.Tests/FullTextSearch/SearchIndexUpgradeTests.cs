@@ -91,7 +91,7 @@ public class SearchIndexUpgradeTests : IAsyncLifetime
     {
         var entry = await CreateEntryWithANote();
         var db = _fixture.DbContext;
-        await db.GetService<IMigrator>().MigrateAsync("20261229222809_AddCustomFieldsToEntrySearchTable");
+        await db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().Single(m => m.EndsWith("_AddCustomFieldsToEntrySearchTable")));
         await db.Database.ExecuteSqlAsync($"INSERT INTO EntrySearchRecord(Id, Headword, LexemeForm, CitationForm, Definition, Gloss, Example, Translation, CustomFields, FoldedCore, FoldedExtra) VALUES ({entry.Id}, 'word', 'word', '', '', '', '', '', '', '', '')");
 
         (await OpenAndSearch("wander")).Should().Equal(entry.Id);
