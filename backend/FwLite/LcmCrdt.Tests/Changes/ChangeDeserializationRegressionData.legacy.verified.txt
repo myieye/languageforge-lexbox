@@ -1783,5 +1783,49 @@
       },
       "EntityId": "2c502649-3304-0b5f-931b-33be6af4048b"
     }
+  },
+  {
+    "Input": {
+      "$type": "CreateCustomFieldDefinitionChange",
+      "Class": "networks",
+      "Type": "purple",
+      "Name": "leverage",
+      "Label": "Hollow",
+      "Help": "Spring",
+      "WsSelector": -589603055,
+      "ValuesAreSynced": true,
+      "EntityId": "bcbb0f50-809b-043a-6f86-669c734148d2"
+    },
+    "Output": {
+      "$type": "CreateCustomFieldDefinitionChange",
+      "Class": "networks",
+      "Type": "purple",
+      "Name": "leverage",
+      "Label": "Hollow",
+      "Help": "Spring",
+      "WsSelector": -589603055,
+      "DestinationClass": null,
+      "ListId": null,
+      "ValuesAreSynced": true,
+      "EntityId": "bcbb0f50-809b-043a-6f86-669c734148d2"
+    }
+  },
+  {
+    "Input": {
+      "$type": "EditCustomFieldDefinitionChange",
+      "Label": "Usability",
+      "Help": "3rd generation",
+      "WsSelector": 1801105310,
+      "ValuesAreSynced": true,
+      "EntityId": "94f89d60-d81f-7de0-79c2-614d35133349"
+    },
+    "Output": {
+      "$type": "EditCustomFieldDefinitionChange",
+      "Label": "Usability",
+      "Help": "3rd generation",
+      "WsSelector": 1801105310,
+      "ValuesAreSynced": true,
+      "EntityId": "94f89d60-d81f-7de0-79c2-614d35133349"
+    }
   }
 ]

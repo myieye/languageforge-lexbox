@@ -15,6 +15,8 @@ public class CreateCustomFieldDefinitionChange(
     string label,
     string? help,
     int wsSelector,
+    string? destinationClass,
+    Guid? listId,
     bool valuesAreSynced) : CreateChange<CustomFieldDefinition>(entityId), ISelfNamedType<CreateCustomFieldDefinitionChange>
 {
     public string Class { get; } = @class;
@@ -23,6 +25,8 @@ public class CreateCustomFieldDefinitionChange(
     public string Label { get; } = label;
     public string? Help { get; } = help;
     public int WsSelector { get; } = wsSelector;
+    public string? DestinationClass { get; } = destinationClass;
+    public Guid? ListId { get; } = listId;
     public bool ValuesAreSynced { get; } = valuesAreSynced;
 
     public override ValueTask<CustomFieldDefinition> NewEntity(Commit commit, IChangeContext context)
@@ -36,25 +40,33 @@ public class CreateCustomFieldDefinitionChange(
             Label = Label,
             Help = Help,
             WsSelector = WsSelector,
+            DestinationClass = DestinationClass,
+            ListId = ListId,
             ValuesAreSynced = ValuesAreSynced
         });
     }
 }
 
 /// <summary>
+/// Carries all that can change on a field that keeps its id. That includes the list and its class: FieldWorks can't edit those, but a field
+/// remade with others has the same id, and a create does nothing to a field that exists.
 /// A member that is missing means unchanged, so that a later app can add one here without an older app emptying it: give a new one a type that
-/// can be missing, and list the change again in a model version. For <see cref="Help"/> null is a value, the others are never null
+/// can be missing, and list the change again in a model version. For an <see cref="Optional{T}"/> null is a value, the others are never null
 /// </summary>
 public class EditCustomFieldDefinitionChange(
     Guid entityId,
     string? label = null,
     Optional<string?> help = default,
     int? wsSelector = null,
+    Optional<string?> destinationClass = default,
+    Optional<Guid?> listId = default,
     bool? valuesAreSynced = null) : EditChange<CustomFieldDefinition>(entityId), ISelfNamedType<EditCustomFieldDefinitionChange>
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Label { get; } = label;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<string?> Help { get; } = help;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? WsSelector { get; } = wsSelector;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<string?> DestinationClass { get; } = destinationClass;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Optional<Guid?> ListId { get; } = listId;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? ValuesAreSynced { get; } = valuesAreSynced;
 
     public override ValueTask ApplyChange(CustomFieldDefinition entity, IChangeContext context)
@@ -62,6 +74,8 @@ public class EditCustomFieldDefinitionChange(
         entity.Label = Label ?? entity.Label;
         entity.Help = Help.Or(entity.Help);
         entity.WsSelector = WsSelector ?? entity.WsSelector;
+        entity.DestinationClass = DestinationClass.Or(entity.DestinationClass);
+        entity.ListId = ListId.Or(entity.ListId);
         entity.ValuesAreSynced = ValuesAreSynced ?? entity.ValuesAreSynced;
         return ValueTask.CompletedTask;
     }
