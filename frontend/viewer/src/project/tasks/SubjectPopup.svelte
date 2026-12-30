@@ -20,6 +20,9 @@
   import {findObject, objectOf, withSubject, type SubjectObject} from './task-edit.svelte';
   import type {Overrides} from '$lib/views/view-data';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
+  import {useProjectContext} from '$project/project-context.svelte';
+  import {useProjectEventBus} from '$lib/services/event-bus';
+  import {watch} from 'runed';
   import {pt} from '$lib/views/view-text';
   import {onDestroy, untrack} from 'svelte';
   import type {ReadonlyDeep} from 'type-fest';
@@ -44,6 +47,7 @@
   } = $props();
   // Fixed, because saving on destroy needs it after it is gone. Keyed by its id in TaskView.
   const task = untrack(() => currentTask);
+  const projectContext = useProjectContext();
   const viewService = useViewService();
   const shownFields = $derived([...task.subjectFields, ...task.optionalFields ?? []]);
   const autosave = useEntryAutosave();
@@ -74,6 +78,33 @@
     }
     subjectIndex = 0;
   });
+
+  /** The entry with what somebody else changed while something was being typed */
+  let newer: ReadonlyDeep<IEntry> | undefined;
+  let typing = false;
+  watch(() => subject, () => {
+    typing = false;
+  });
+  useProjectEventBus().onEntriesChanged(({changedEntryIds}) => {
+    if (entry && changedEntryIds.includes(entry.id)) void refresh(entry.id);
+  });
+
+  async function refresh(id: string) {
+    const loaded = await projectContext.api.getEntry(id);
+    if (!loaded || entry?.id !== id || !savedEntry || !subject) return;
+    const current = autosave.withUnsaved(id, loaded) ?? loaded;
+    if (same(current, savedEntry)) return; // what was saved here
+    const saved = savedObject();
+    // or what was typed before Skip is in it
+    if (typing || isTouched() || (saved && !same(saved, $state.snapshot(objectOf(subject))))) {
+      newer = current;
+      return;
+    }
+    const object = structuredClone(findObject(current, subject)) as SubjectObject | undefined;
+    if (object) setObject(subject, object);
+    savedEntry = current;
+    untouched.set(subject, $state.snapshot(objectOf(subject)));
+  }
 
   let editor = $state<Editor.Root>();
 
@@ -108,9 +139,13 @@
         skipped.set(key, {before: current, after: merged});
       });
     }
-    if (subject.exampleSentence) subject.exampleSentence = merged as IExampleSentence;
-    else if (subject.sense) subject.sense = merged as ISense;
-    else subject.entry = merged as IEntry;
+    setObject(subject, merged as SubjectObject);
+  }
+
+  function setObject(subject: TaskSubject, object: SubjectObject) {
+    if (subject.exampleSentence) subject.exampleSentence = object as IExampleSentence;
+    else if (subject.sense) subject.sense = object as ISense;
+    else subject.entry = object as IEntry;
   }
 
   function isTouched(): boolean {
@@ -128,9 +163,16 @@
 
   function save() {
     if (!subject || !savedEntry) return;
-    const after = withSubject(savedEntry, subject);
+    let before = savedEntry;
+    let after = withSubject(before, subject);
     skipped.delete(skippedKey(subject));
-    if (!same(savedEntry, after)) autosave.save(savedEntry, after);
+    if (newer?.id === before.id) {
+      const {merged, conflicts} = mergeEdit(before, after, newer);
+      if (conflicts.length) notifyNotSaved(before, conflicts.flatMap(c => c.texts));
+      [before, after] = [newer, merged];
+    }
+    newer = undefined;
+    if (!same(before, after)) autosave.save(before, after);
     savedEntry = after;
     untouched.set(subject, $state.snapshot(objectOf(subject)));
   }
@@ -242,7 +284,7 @@
         </p>
         <!-- Not #if and #key: a removed field still reads its subject, which is gone from `subject` by then -->
         {#each subject ? [subject] : [] as shown (shown)}
-          <form bind:this={form} onsubmit={(e) => {e.preventDefault(); void onNext()}}>
+          <form bind:this={form} oninput={() => (typing = true)} onkeydown={() => (typing = true)} onsubmit={(e) => {e.preventDefault(); void onNext()}}>
             <!--        lets us submit by pressing enter on any field-->
             <input type="submit" style="display: none;"/>
             <Editor.Root bind:this={editor}>
