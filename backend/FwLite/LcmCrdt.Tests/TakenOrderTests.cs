@@ -104,6 +104,31 @@ public class TakenOrderTests : IAsyncLifetime
         async Task AssertOrder() => (await _fixture.Api.GetEntry(_entryId))!.Senses.Select(s => s.Id).Should().Equal([.. added, _senseIds[3], _senseIds[1], _senseIds[2]]);
     }
 
+    /// <summary>FieldWorks puts many beside a sense that is in another entry by now. If each took half of what is left, about 50 would use up all numbers.</summary>
+    [Theory]
+    [InlineData(0, -1, "after the previous one")]
+    [InlineData(-1, 1, "before the next one")]
+    [InlineData(null, -1, "first")]
+    public async Task ManySensesBesideOneThatIsGone_KeepTheirOrder(int? previous, int next, string where)
+    {
+        await AddSenses(1, 2, 3, 4);
+        List<Guid> expected = [.. _senseIds];
+        var added = Enumerable.Range(0, 70).Select(_ => Guid.NewGuid()).ToArray();
+        expected.InsertRange(previous is null ? 0 : 1, added);
+
+        for (var i = 0; i < added.Length; i++)
+        {
+            var between = new BetweenPosition(i == 0 ? Id(previous) : added[i - 1], Id(next)) { MoreToCome = added.Length - 1 - i };
+            await _fixture.Api.SubmitCreateSense(_entryId, new Sense { Id = added[i] }, between);
+        }
+
+        var senses = (await _fixture.Api.GetEntry(_entryId))!.Senses;
+        senses.Select(s => s.Order).Should().OnlyHaveUniqueItems();
+        senses.Select(s => s.Id).Should().Equal(expected, where);
+
+        Guid? Id(int? index) => index is null ? null : index < 0 ? Guid.NewGuid() : _senseIds[index.Value];
+    }
+
     /// <summary>FieldWorks puts d and e beside a component that was removed here. That one is gone, which doesn't mean that they were put first or last.</summary>
     [Theory]
     [InlineData(1, 0, 1, "a,d,e,c")] // between a and b, b is gone
