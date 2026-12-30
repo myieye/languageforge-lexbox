@@ -74,12 +74,13 @@ test('Bad connection and an ended login: nothing typed is lost, and the app says
   await expectWord(manager, loggedOut);
 });
 
-for (const {name, takeAway, giveBack, canEdit} of [
+for (const {name, takeAway, giveBack, canEdit, status} of [
   {
     name: 'lowered to viewer',
     takeAway: () => lexbox.changeRole('editor', projectCode, 'OBSERVER'),
     giveBack: () => lexbox.changeRole('editor', projectCode, 'EDITOR'),
     canEdit: false,
+    status: 'Sync failed',
   },
   {
     name: 'removed from the project',
@@ -87,6 +88,7 @@ for (const {name, takeAway, giveBack, canEdit} of [
     giveBack: () => lexbox.addMember('editor', projectCode, 'EDITOR'),
     // Their copy stays theirs, see ARefusal_KeepsTheRole_WhenTheUserIsNoLongerAMember
     canEdit: true,
+    status: 'No access to this project',
   },
 ]) {
   test(`A person ${name} keeps the unsent work, and sends it when allowed again`, async ({manager, editor}) => {
@@ -104,7 +106,7 @@ for (const {name, takeAway, giveBack, canEdit} of [
     await editor.launch();
     await editor.login('editor');
     await editor.openProject();
-    await expect(syncButton(editor)).toContainText('Sync failed');
+    await expect(syncButton(editor)).toContainText(status);
     await openSyncDialog(editor);
     await expect(syncDialog(editor)).toContainText(/\d changes on this device haven't been sent yet\./);
     await editor.page.keyboard.press('Escape');

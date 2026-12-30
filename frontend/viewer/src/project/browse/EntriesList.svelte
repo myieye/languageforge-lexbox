@@ -109,6 +109,8 @@
 
   let vList = $state<VListHandle>();
   const BUFFER_PX = 450;
+  // Without it, virtua leaves out the buffer until it has measured a full screen of rows, and never adds it if the list shrinks before that
+  const ROW_PX = 86;
 
   function renderedRows(): [first: number, last: number] {
     if (!vList) return [0, 0];
@@ -944,6 +946,7 @@
             onscroll={onListMoved}
             onresize={onListMoved}
             onscrollend={() => follower.onScrollEnd()}
+            itemSize={ROW_PX}
             bufferSize={BUFFER_PX}>
         {#snippet children(index: number)}
           {@const entry = results?.entries.get(index)}

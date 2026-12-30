@@ -71,7 +71,7 @@ export class Device {
     await this.projectPage.waitFor();
   }
 
-  /** Somebody new is asked for a view above the list, which leaves room for only a few words */
+  /** Somebody new is asked for a view above the list */
   async openFirstProject(): Promise<void> {
     await this.gotoProject();
     const question = this.page.getByRole('region', {name: 'How should your dictionary look?'});
