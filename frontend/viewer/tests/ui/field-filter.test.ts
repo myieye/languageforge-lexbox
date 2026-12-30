@@ -107,3 +107,32 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     });
   });
 }
+
+test.describe('Filter by one field with the largest text of a phone', () => {
+  test.skip(({browserName}) => browserName !== 'chromium', 'Only Chromium can imitate the text size of a phone');
+  test.use({isMobile: true, hasTouch: true, viewport: {width: 360, height: 640}});
+
+  test('the field and its languages can be read', async ({page}) => {
+    // Android's web view enlarges texts, but no boxes. Chromium does the same for text-size-adjust.
+    await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = 'html { text-size-adjust: 200% !important; }';
+      document.documentElement.append(style);
+    }));
+    await new DemoProjectPage(page).goto();
+    await page.getByRole('button', {name: 'Toggle filters'}).tap();
+    const field = page.getByLabel(/^Field: /);
+    for (const name of ['Word', 'Definition', 'Example translation']) {
+      if (name !== 'Word') {
+        await field.tap();
+        await page.getByRole('option', {name, exact: true}).tap();
+        await expect(page.getByRole('option')).toHaveCount(0);
+      }
+      await field.scrollIntoViewIfNeeded();
+      const label = field.getByText(name, {exact: true});
+      expect(await label.evaluate(element => getComputedStyle(element).fontSize)).toBe('28px');
+      expect(await label.evaluate(element => element.scrollWidth - element.clientWidth), name).toBeLessThanOrEqual(0);
+      for (const select of [field, page.getByRole('button', {name: /^Any w/i})]) await expect(select).toBeInViewport({ratio: 1});
+    }
+  });
+});
