@@ -448,6 +448,9 @@ public class MiniLcmRepository(
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
 
+    public async Task<bool> IsCommitSynced(Guid commitId) =>
+        (await EntityFrameworkQueryableExtensions.SingleOrDefaultAsync(((ICrdtDbContext)dbContext).Commits.AsNoTracking(), c => c.Id == commitId))?.SyncDate() is not null;
+
     public async Task<MergeChange<Entry>> GetMerge(Guid entryId, Guid commitId) =>
         (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entryId)))
         .Select(c => c.Change).OfType<MergeChange<Entry>>().First();
