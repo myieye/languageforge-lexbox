@@ -34,58 +34,72 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
 
     public enum Field { Note, LiteralMeaning, CitationForm, Gloss, Definition }
 
+    private static readonly Field[] _fields = [Field.Note, Field.LiteralMeaning, Field.CitationForm, Field.Gloss];
+
+    /// <param name="inDefinition">or in all the others at once</param>
     /// <param name="beforeA">the text of A at the last sync. After that Lite makes <paramref name="a"/> of it</param>
     /// <param name="beforeB">the text of B at the last sync. After that Lite makes <paramref name="b"/> of it</param>
     /// <param name="fwB">what FieldWorks wrote in B after the merge, or null</param>
     [Theory]
     [MemberData(nameof(Texts))]
-    public async Task TextsTypedInTheMergedOne(Field field, string beforeA, string a, string beforeB, string b, string? fwB, string expected)
+    public async Task TextsTypedInTheMergedOne(bool inDefinition, string beforeA, string a, string beforeB, string b, string? fwB, string expected)
     {
+        Field[] fields = inDefinition ? [Field.Definition] : _fields;
         // A meaning without any text isn't recognized as merged
-        if (field == Field.Gloss) await SetText(FwData, "A", Field.Definition, "text");
-        await SetText(FwData, "A", field, beforeA);
-        await SetText(FwData, "B", field, beforeB);
+        if (!inDefinition) await SetText(FwData, "A", Field.Definition, "text");
+        await SetTexts(FwData, "A", beforeA);
+        await SetTexts(FwData, "B", beforeB);
         await Sync();
-        await SetText(Crdt, "A", field, a);
-        await SetText(Crdt, "B", field, b);
+        await SetTexts(Crdt, "A", a);
+        await SetTexts(Crdt, "B", b);
         MergeInFieldWorks("A", "B", ("a1", "b1"));
-        if (fwB is not null) await SetText(FwData, "B", field, fwB);
+        if (fwB is not null) await SetTexts(FwData, "B", fwB);
 
         // Also when the first sync doesn't get to save its snapshot
         if (beforeA == "") await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
         (await SyncTwice()).Should().Be(Merged);
 
-        var separator = field is Field.Gloss or Field.Definition ? "; " : " ";
-        (await GetText(Crdt, "B", field)).Should().Be(expected.Replace(" + ", separator));
-        (await GetText(FwData, "B", field)).Should().Be(expected.Replace(" + ", separator));
+        foreach (var field in fields)
+        {
+            var separator = field is Field.Gloss or Field.Definition ? "; " : " ";
+            (await GetText(Crdt, "B", field)).Should().Be(expected.Replace(" + ", separator), field.ToString());
+            (await GetText(FwData, "B", field)).Should().Be(expected.Replace(" + ", separator), field.ToString());
+        }
+
+        async Task SetTexts(IMiniLcmApi api, string name, string text)
+        {
+            foreach (var field in fields) await SetText(api, name, field, text);
+        }
     }
 
     /// <summary>" + " is how FieldWorks joins that text, "; " how Lite does</summary>
-    public static TheoryData<Field, string, string, string, string, string?, string> Texts()
+    public static TheoryData<bool, string, string, string, string, string?, string> Texts()
     {
-        TheoryData<Field, string, string, string, string, string?, string> cases = [];
-        foreach (var field in Enum.GetValues<Field>())
+        TheoryData<bool, string, string, string, string, string?, string> cases = [];
+        foreach (var inDefinition in new[] { false, true })
         {
             // B has none, so A's is written there
-            cases.Add(field, "", "typed", "", "", null, "typed");
-            cases.Add(field, "old", "typed", "", "", null, "typed");
-            cases.Add(field, "old", "", "", "", null, "old");
-            cases.Add(field, "old", "old", "", "", null, "old");
+            cases.Add(inDefinition, "", "typed", "", "", null, "typed");
+            cases.Add(inDefinition, "old", "typed", "", "", null, "typed");
+            cases.Add(inDefinition, "old", "", "", "", null, "old");
+            cases.Add(inDefinition, "old", "old", "", "", null, "old");
             // B has one, which always stays
-            cases.Add(field, "", "typed", "own", "own", null, "own; typed");
-            cases.Add(field, "old", "typed", "own", "own", null, "own + typed");
-            cases.Add(field, "", "own", "own", "own", null, "own");
-            cases.Add(field, "own", "typed", "own", "own", null, "own; typed");
+            cases.Add(inDefinition, "", "typed", "own", "own", null, "own; typed");
+            cases.Add(inDefinition, "old", "typed", "own", "own", null, "own + typed");
+            cases.Add(inDefinition, "", "own", "own", "own", null, "own");
+            cases.Add(inDefinition, "own", "typed", "own", "own", null, "own; typed");
             // Lite changed both
-            cases.Add(field, "", "typed", "", "mine", null, "mine; typed");
-            cases.Add(field, "", "same", "", "same", null, "same");
-            cases.Add(field, "", "typed", "own", "mine", null, "mine; typed");
+            cases.Add(inDefinition, "", "typed", "", "mine", null, "mine; typed");
+            cases.Add(inDefinition, "", "same", "", "same", null, "same");
+            cases.Add(inDefinition, "", "typed", "own", "mine", null, "mine; typed");
             // The merge joined A's to B's, and Lite changed B's
-            cases.Add(field, "old", "old", "own", "mine", null, "mine + old");
-            cases.Add(field, "old", "typed", "own", "mine", null, "mine + typed");
+            cases.Add(inDefinition, "old", "old", "own", "mine", null, "mine + old");
+            cases.Add(inDefinition, "old", "typed", "own", "mine", null, "mine + typed");
+            // The merge gave A's to B, and Lite typed B's first one
+            cases.Add(inDefinition, "old", "old", "", "mine", null, "mine; old");
             // FieldWorks changed it too
-            cases.Add(field, "", "typed", "", "", "new", "new; typed");
-            cases.Add(field, "", "typed", "own", "own", "new", "new; typed");
+            cases.Add(inDefinition, "", "typed", "", "", "new", "new; typed");
+            cases.Add(inDefinition, "", "typed", "own", "own", "new", "new; typed");
         }
         return cases;
     }
@@ -148,17 +162,22 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
         (await Show(FwData)).Should().Be("B(b1:eb:ea+p a2) C(c1)");
     }
 
+    /// <summary>And not the one that A had before, which FieldWorks took away after the merge</summary>
     [Fact]
     public async Task ADomainAddedToAMergedMeaning()
     {
-        var domain = new SemanticDomain { Id = Guid.NewGuid(), Code = "1.1", Abbreviation = new() { { "en", "1.1" } }, Name = new() { { "en", "Sky" } } };
-        await FwData.CreateSemanticDomain(domain);
+        SemanticDomain Domain(string code) => new() { Id = Guid.NewGuid(), Code = code, Abbreviation = new() { { "en", code } }, Name = new() { { "en", code } } };
+        var (old, added) = (Domain("1.1"), Domain("1.2"));
+        await FwData.CreateSemanticDomain(old);
+        await FwData.CreateSemanticDomain(added);
+        await FwData.AddSemanticDomainToSense(Id("a1"), old);
         await Sync();
-        await Crdt.AddSemanticDomainToSense(Id("a1"), domain);
+        await Crdt.AddSemanticDomainToSense(Id("a1"), added);
         MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await FwData.RemoveSemanticDomainFromSense(Id("b1"), old.Id);
 
         (await SyncTwice()).Should().Be(Merged);
-        (await Entry(FwData, "B")).Senses[0].SemanticDomains.Should().ContainSingle(d => d.Id == domain.Id);
+        (await Entry(FwData, "B")).Senses[0].SemanticDomains.Select(d => d.Id).Should().Equal(added.Id);
     }
 
     [Theory]
@@ -213,6 +232,44 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
         MergeInFieldWorks("A", "B");
 
         (await SyncTwice()).Should().Be("B(a1:ea a2 b1:eb) C(c1)");
+    }
+
+    /// <summary>Somebody who deletes a word doesn't want what is in it in another one, not even when a part of it went there</summary>
+    [Theory]
+    [InlineData("deletes it", "B(b1:eb) C(c1)", "own")]
+    [InlineData("deletes it and gives B its text", "B(b1:eb) C(c1)", "own old")]
+    [InlineData("moves one meaning", "B(b1:eb a1:ea) C(c1)", "own")]
+    [InlineData("moves all meanings", "B(b1:eb a1:ea a2) C(c1)", "own")]
+    [InlineData("moves the meanings to two words", "B(b1:eb a1:ea) C(c1 a2)", "own")]
+    [InlineData("moves the example", "B(b1:eb:ea) C(c1)", "own")]
+    public async Task AWordThatWasOnlyDeletedInFieldWorks(string fieldWorks, string expected, string note)
+    {
+        await SetText(FwData, "A", Field.Note, "old");
+        await SetText(FwData, "B", Field.Note, "own");
+        await Sync();
+        await SetText(Crdt, "A", Field.Note, "typed");
+        await SetText(Crdt, "A", Field.Gloss, "typed");
+        await AddSense(Crdt, "A", Sense("a3", "e3"));
+        switch (fieldWorks)
+        {
+            case "deletes it and gives B its text": await SetText(FwData, "B", Field.Note, "own old"); break;
+            case "moves one meaning": await MoveInFieldWorks("a1", "B"); break;
+            case "moves all meanings":
+                await MoveInFieldWorks("a1", "B");
+                await MoveInFieldWorks("a2", "B");
+                break;
+            case "moves the meanings to two words":
+                await MoveInFieldWorks("a1", "B");
+                await MoveInFieldWorks("a2", "C");
+                break;
+            case "moves the example": await FwData.MoveExampleSentence(Id("B"), Id("b1"), Id("ea"), new(null, null), MoveKind.Reparent); break;
+        }
+        await FwData.DeleteEntry(Id("A"));
+
+        (await SyncTwice()).Should().Be(expected);
+        (await GetText(FwData, "B", Field.Note)).Should().Be(note);
+
+        Task MoveInFieldWorks(string sense, string entry) => FwData.MoveSense(Id(entry), Id(sense), new(null, null), MoveKind.Reparent);
     }
 
     [Fact]
