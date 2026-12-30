@@ -1,6 +1,8 @@
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.LocalSync;
+using MiniLcm.Media;
+using SIL.Harmony.Resource;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
 namespace LcmCrdt.Tests.LocalSync;
@@ -39,16 +41,35 @@ public class OlderChangeNotificationTests : IAsyncLifetime
         await Edit(_other, entry, toTheSense, "es");
         await Edit(_local, entry, toTheSense, "fr");
 
-        var events = new List<EntriesChangedEvent>();
-        using (_local.GetService<ProjectEventBus>().OnEntriesChanged(_local.GetService<CurrentProjectService>().Project).Subscribe(events.Add))
-        {
-            var identity = await _other.GetService<ProjectIdentityService>().GetIdentity();
-            (await _local.GetService<LocalSyncService>().SyncWith(OverOther(), identity)).Synced.Should().BeTrue();
-        }
+        var events = await EventsOfASync();
 
         var synced = (await _local.Api.GetEntry(entry.Id))!;
         (toTheSense ? synced.Senses[0].Gloss : synced.LexemeForm).Values.Should().HaveCount(3);
         events.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
+
+    /// <summary>A file isn't part of a word, and must not stop the event for the words that arrive with it</summary>
+    [Fact]
+    public async Task AFileDeletedOnBothDevices_DoesNotStopTheEventForAWord()
+    {
+        var entry = await _other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        var fileId = Guid.NewGuid();
+        await _other.DataModel.AddChange(Guid.NewGuid(), new CreateRemoteResourceChange<LcmFileMetadata>(fileId, "remote"));
+        await _local.DataModel.SyncWith(OverOther());
+        await Edit(_other, entry, false, "fr");
+        await _other.DataModel.AddChange(Guid.NewGuid(), new DeleteRemoteResourceChange<LcmFileMetadata>(fileId));
+        await _local.DataModel.AddChange(Guid.NewGuid(), new DeleteRemoteResourceChange<LcmFileMetadata>(fileId));
+
+        (await EventsOfASync()).Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
+
+    private async Task<List<EntriesChangedEvent>> EventsOfASync()
+    {
+        var events = new List<EntriesChangedEvent>();
+        using var _ = _local.GetService<ProjectEventBus>().OnEntriesChanged(_local.GetService<CurrentProjectService>().Project).Subscribe(events.Add);
+        var identity = await _other.GetService<ProjectIdentityService>().GetIdentity();
+        (await _local.GetService<LocalSyncService>().SyncWith(OverOther(), identity)).Synced.Should().BeTrue();
+        return events;
     }
 
     private static async Task Edit(MiniLcmApiFixture device, Entry entry, bool theSense, string ws)

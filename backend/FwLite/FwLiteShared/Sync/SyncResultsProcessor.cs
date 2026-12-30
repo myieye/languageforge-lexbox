@@ -131,7 +131,8 @@ public class SyncResultsProcessor(
         var withSnapshot = commits.SelectMany(c => c.Snapshots, (_, snapshot) => snapshot.EntityId).ToHashSet();
         foreach (var id in commits.SelectMany(c => c.ChangeEntities, (_, change) => change.EntityId).Distinct())
         {
-            if (!withSnapshot.Contains(id)) yield return await dataModel.GetLatest<IObjectWithId>(id);
+            // Not every object is one of ours: a file is Harmony's
+            if (!withSnapshot.Contains(id)) yield return await dataModel.GetLatest<object>(id) as IObjectWithId;
         }
     }
 
