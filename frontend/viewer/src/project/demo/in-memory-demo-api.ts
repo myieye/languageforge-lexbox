@@ -55,6 +55,8 @@ import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteSha
 import {initProjectStorage} from '$lib/storage';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
+import type {IReversalIndex} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IReversalIndex';
+import type {IReversalIndexRow} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IReversalIndexRow';
 import {foldText} from '$lib/utils/text-match';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
@@ -76,6 +78,13 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex => !ex.translations?.length)),
   'PublishIn=null': e => !e.publishIn?.length,
 };
+
+export interface DemoReversalEntry {
+  id: string;
+  text?: string;
+  senseIds?: string[];
+  subentries?: DemoReversalEntry[];
+}
 
 /** The demo plays the role of the server; it mirrors the backend's 10 MB upload limit. */
 const DEMO_FILE_SIZE_LIMIT = 10 * 1024 * 1024;
@@ -566,6 +575,56 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       }
     }
     return entries;
+  }
+
+  /** By index writing system. Empty, as in most projects, until a test sets some. */
+  #reversalIndexes: Record<string, DemoReversalEntry[]> = {};
+
+  /** Test-only, and tells the app like a sync does. A sync without Lexbox only tells that entries changed. */
+  setReversalIndexes(indexes: Record<string, DemoReversalEntry[]>, from: 'lexbox' | 'another device' = 'lexbox') {
+    this.#reversalIndexes = indexes;
+    if (from === 'lexbox') this.#projectEventBus.notifySynced();
+    else this.#projectEventBus.notifyEntriesChanged();
+  }
+
+  getReversalIndexes(): Promise<IReversalIndex[]> {
+    function count(entries: DemoReversalEntry[]): number {
+      return entries.reduce((sum, e) => sum + 1 + count(e.subentries ?? []), 0);
+    }
+    return Promise.resolve(Object.entries(this.#reversalIndexes)
+      .map(([writingSystem, entries]) => ({writingSystem, entryCount: count(entries)}))
+      .filter(index => index.entryCount));
+  }
+
+  async findReversalEntries(writingSystem: string, query: string, matchDiacritics: boolean): Promise<string[]> {
+    await delay(100);
+    const search = foldText(query.trim(), {matchDiacritics});
+    function matches(entry: DemoReversalEntry): boolean {
+      return foldText(entry.text ?? '', {matchDiacritics}).includes(search) || !!entry.subentries?.some(matches);
+    }
+    return (this.#reversalIndexes[writingSystem] ?? []).filter(matches)
+      .sort((a, b) => Number(!a.text) - Number(!b.text) || (a.text ?? '').localeCompare(b.text ?? '', writingSystem))
+      .map(entry => entry.id);
+  }
+
+  async getReversalIndexRows(writingSystem: string, ids: string[]): Promise<IReversalIndexRow[]> {
+    await delay(100);
+    const byId = new Map((this.#reversalIndexes[writingSystem] ?? []).map(entry => [entry.id, entry]));
+    return ids.map(id => byId.get(id)).filter(entry => !!entry).map(entry => this.#toReversalRow(entry));
+  }
+
+  #toReversalRow({id, text, senseIds = [], subentries = []}: DemoReversalEntry): IReversalIndexRow {
+    const words = senseIds.flatMap(senseId => this._entries.flatMap(entry => entry.senses.filter(sense => sense.id === senseId).map(sense => ({
+      entryId: entry.id,
+      senseId,
+      lexemeForm: entry.lexemeForm,
+      citationForm: entry.citationForm,
+      morphType: entry.morphType,
+      homographNumber: entry.homographNumber,
+      gloss: sense.gloss,
+      definition: sense.definition,
+    }))));
+    return {id, text, words, subentries: subentries.map(subentry => this.#toReversalRow(subentry))};
   }
 
   async getEntriesByIds(ids: string[]): Promise<IEntry[]> {

@@ -53,7 +53,9 @@ public class SyncResultsProcessor(
                 changedEntryIds.Add(entryId.Value);
             }
 
-            if (changedEntryIds.Count == 0 && deletedEntryIds.Count == 0) return;
+            // they belong to no single entry, so then the event can come without ids
+            var reversalEntriesChanged = syncResults.MissingFromLocal.SelectMany(c => c.Snapshots).Any(s => s.Entity.DbObject is ReversalEntry);
+            if (changedEntryIds.Count == 0 && deletedEntryIds.Count == 0 && !reversalEntriesChanged) return;
             changeEventBus.PublishEntriesChanged(currentProjectService.Project, [.. changedEntryIds], [.. deletedEntryIds]);
         }
         catch (Exception e)

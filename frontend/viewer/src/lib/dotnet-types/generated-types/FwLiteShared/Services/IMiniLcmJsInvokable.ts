@@ -15,6 +15,8 @@ import type {IFilterQueryOptions} from '../../MiniLcm/IFilterQueryOptions';
 import type {IIndexQueryOptions} from '../../MiniLcm/IIndexQueryOptions';
 import type {IEntry} from '../../MiniLcm/Models/IEntry';
 import type {IQueryOptions} from '../../MiniLcm/IQueryOptions';
+import type {IReversalIndex} from '../../MiniLcm/Models/IReversalIndex';
+import type {IReversalIndexRow} from '../../MiniLcm/Models/IReversalIndexRow';
 import type {ISense} from '../../MiniLcm/Models/ISense';
 import type {IExampleSentence} from '../../MiniLcm/Models/IExampleSentence';
 import type {IWritingSystem} from '../../MiniLcm/Models/IWritingSystem';
@@ -49,6 +51,9 @@ export interface IMiniLcmJsInvokable
 	searchEntries(query: string, options?: IQueryOptions) : Promise<IEntry[]>;
 	getEntry(id: string) : Promise<IEntry | undefined>;
 	getEntriesByIds(ids: string[]) : Promise<IEntry[]>;
+	getReversalIndexes() : Promise<IReversalIndex[]>;
+	findReversalEntries(writingSystem: string, query: string, matchDiacritics: boolean) : Promise<string[]>;
+	getReversalIndexRows(writingSystem: string, ids: string[]) : Promise<IReversalIndexRow[]>;
 	getSense(entryId: string, id: string) : Promise<ISense | undefined>;
 	getPartOfSpeech(id: string) : Promise<IPartOfSpeech | undefined>;
 	getSemanticDomain(id: string) : Promise<ISemanticDomain | undefined>;

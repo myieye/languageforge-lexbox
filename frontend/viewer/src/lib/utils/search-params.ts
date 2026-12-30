@@ -5,6 +5,11 @@ export enum BrowseParam {
   CommentsOpen = 'commentsOpen',
 }
 
+export enum ReversalParam {
+  WritingSystem = 'ws',
+  Search = 'q',
+}
+
 export enum ActivityParam {
   CommitId = 'commitId',
   CommitOpen = 'commitOpen',

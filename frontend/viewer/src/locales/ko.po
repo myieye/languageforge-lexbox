@@ -217,6 +217,10 @@ msgstr "{num, plural, other {# 새 FieldWorks Classic 커밋}}"
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, other {# 새 FieldWorks Lite 커밋}}"
 
+#: src/project/reversal/ReversalList.svelte
+msgid "{num, plural, one {# result} other {# results}}"
+msgstr ""
+
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# 읽지 않은 댓글} other {# 읽지 않은 댓글들}}"
@@ -226,6 +230,14 @@ msgstr "{num, plural, one {# 읽지 않은 댓글} other {# 읽지 않은 댓글
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# 남은 단어 수} other {# 남은 단어 수}}"
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "{num, plural, one {Show # more below this} other {Show # more below this}}"
+msgstr ""
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "{num, plural, one {Show # more subentry} other {Show # more subentries}}"
+msgstr ""
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -376,6 +388,7 @@ msgstr "이미 비슷한 단어가 있습니다"
 #. Relevant view: Lite
 #. Classic view equivalent: "an entry"
 #: src/project/browse/BrowseView.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "a word"
 msgstr "한 마디"
 
@@ -646,6 +659,7 @@ msgstr ""
 #. Lite view equivalent: "a word"
 #. Placeholder/suggestion in search field
 #: src/project/browse/BrowseView.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "an entry"
 msgstr "항목"
 
@@ -1030,6 +1044,10 @@ msgstr "클래식 FieldWorks 프로젝트"
 msgid "clear"
 msgstr "clear"
 
+#: src/project/reversal/ReversalView.svelte
+msgid "Clear"
+msgstr ""
+
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "Clear filter"
@@ -1241,6 +1259,7 @@ msgstr "Lexbox에서 FieldWorks Classic의 상태를 확인할 수 없었습니�
 
 #. Notice above the entries list when a search failed; the list still shows the results of the search before it
 #: src/project/browse/EntriesList.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
 msgstr ""
 
@@ -1528,6 +1547,7 @@ msgstr "세부 정보"
 
 #. Shown under "No words found" when the "Match diacritics exactly" search setting is on. Diacritics are accent and tone marks on letters, e.g. á, à, ã.
 #: src/project/browse/EntriesListEmptyState.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Diacritics must match exactly."
 msgstr ""
 
@@ -2033,6 +2053,16 @@ msgstr "미디어 파일을 불러오지 못했습니다."
 msgid "Failed to load metadata"
 msgstr "메타데이터를 불러오지 못했습니다."
 
+#: src/project/reversal/ReversalList.svelte
+#: src/project/reversal/ReversalList.svelte
+msgid "Failed to load reversal entries"
+msgstr ""
+
+#: src/project/reversal/ReversalList.svelte
+#: src/project/reversal/ReversalList.svelte
+msgid "Failed to load the meaning index"
+msgstr ""
+
 #. Error message with URL
 #: src/lib/services/url-opener.ts
 msgid "Failed to open URL: {0}"
@@ -2221,6 +2251,7 @@ msgstr "필터..."
 
 #. Header in entry filter panel
 #: src/project/browse/SearchFilter.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "Filters"
 msgstr "필터"
 
@@ -2492,6 +2523,7 @@ msgstr ""
 
 #. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
 #: src/project/browse/EntriesListEmptyState.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Ignore diacritics"
 msgstr ""
 
@@ -2571,6 +2603,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Keep previewing"
+msgstr ""
+
+#: src/project/reversal/ReversalView.svelte
+msgid "Language: {0}"
 msgstr ""
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
@@ -2706,6 +2742,7 @@ msgstr "로딩 중..."
 
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Loading..."
 msgstr "로딩 중..."
 
@@ -2804,6 +2841,7 @@ msgstr "수동 업데이트가 필요합니다. 제공된 지침을 따르세요
 
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "Match diacritics exactly"
 msgstr ""
 
@@ -2834,6 +2872,11 @@ msgstr ""
 #. Subtitle of the Add Example and Add complex form dialogs naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}: {1}"
+msgstr ""
+
+#: src/project/ProjectSidebar.svelte
+#: src/project/reversal/ReversalView.svelte
+msgid "Meaning index"
 msgstr ""
 
 #. Relevant view: Lite
@@ -3136,6 +3179,10 @@ msgstr "항목을 찾을 수 없습니다."
 msgid "No file to upload"
 msgstr "업로드할 파일이 없습니다."
 
+#: src/project/reversal/ReversalItem.svelte
+msgid "No form"
+msgstr ""
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "기록을 찾을 수 없습니다."
@@ -3154,6 +3201,14 @@ msgstr "항목을 찾을 수 없습니다."
 msgid "No later changes"
 msgstr ""
 
+#: src/project/reversal/ReversalItem.svelte
+msgid "No linked senses"
+msgstr ""
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "No linked words"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "No longer changes the dictionary"
 msgstr ""
@@ -3168,6 +3223,14 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "No longer uses the internet"
+msgstr ""
+
+#: src/project/reversal/ReversalList.svelte
+msgid "No meanings found"
+msgstr ""
+
+#: src/project/reversal/ReversalList.svelte
+msgid "No meanings found in {0}"
 msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
@@ -3198,6 +3261,14 @@ msgstr "사진 없음"
 msgid "No plugins yet"
 msgstr ""
 
+#: src/project/reversal/ReversalList.svelte
+msgid "No reversal entries found"
+msgstr ""
+
+#: src/project/reversal/ReversalList.svelte
+msgid "No reversal entries found in {0}"
+msgstr ""
+
 #. Sync status label shown in the sync panel when no server is associated with this project.
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "No server"
@@ -3222,6 +3293,10 @@ msgstr "유사한 항목이 없습니다."
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "No similar words found"
 msgstr "유사한 단어가 없습니다."
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "No text"
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
@@ -4112,6 +4187,11 @@ msgstr ""
 msgid "reversal entry"
 msgstr ""
 
+#: src/project/ProjectSidebar.svelte
+#: src/project/reversal/ReversalView.svelte
+msgid "Reversal index"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr ""
@@ -4235,6 +4315,14 @@ msgstr "사전 검색"
 msgid "Search index rebuilt"
 msgstr ""
 
+#: src/project/reversal/ReversalView.svelte
+msgid "Search meanings"
+msgstr ""
+
+#: src/project/reversal/ReversalView.svelte
+msgid "Search reversal entries"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "See all {0} examples"
 msgstr ""
@@ -4251,6 +4339,7 @@ msgstr "{0} 선택"
 
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "Select {0} to view details"
 msgstr "자세한 내용을 보려면 {0} 을 선택하세요."
 
@@ -4438,6 +4527,10 @@ msgstr ""
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Show"
 msgstr "표시"
+
+#: src/project/reversal/ReversalItem.svelte
+msgid "Show {0} more"
+msgstr ""
 
 #. Expand button with count
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -4992,6 +5085,14 @@ msgstr ""
 msgid "This plugin runs from an entry's menu. Pick an entry to preview it with."
 msgstr ""
 
+#: src/project/reversal/ReversalView.svelte
+msgid "This project has no meaning index"
+msgstr ""
+
+#: src/project/reversal/ReversalView.svelte
+msgid "This project has no reversal entries"
+msgstr ""
+
 #. Help message
 #: src/lib/components/OpenInFieldWorksButton.svelte
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
@@ -5040,6 +5141,7 @@ msgstr "이 단어는 이미 존재할 수도 있습니다"
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "Toggle filters"
 msgstr "필터 토글"
 
@@ -5112,6 +5214,8 @@ msgstr ""
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/reversal/ReversalList.svelte
+#: src/project/reversal/ReversalList.svelte
 msgid "Try again"
 msgstr "다시 시도"
 
@@ -5281,6 +5385,7 @@ msgstr ""
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
+#: src/project/reversal/ReversalItem.svelte
 msgid "Untitled"
 msgstr "제목 없음"
 
@@ -5484,6 +5589,7 @@ msgstr "이곳에 어떤 내용을 보고 싶으신가요?"
 
 #. Help text under the "Match diacritics exactly" switch. You may replace the example letters with ones that fit your language.
 #: src/project/browse/SearchFilter.svelte
+#: src/project/reversal/ReversalView.svelte
 msgid "When off, a, á, à and ã count as the same letter."
 msgstr ""
 
