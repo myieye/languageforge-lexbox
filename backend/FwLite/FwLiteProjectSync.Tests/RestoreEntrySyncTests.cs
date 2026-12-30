@@ -156,6 +156,41 @@ public class RestoreEntrySyncTests : IAsyncLifetime
         (await Sync()).Should().Be((0, 0));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddedInFieldWorksWhileDeletedInLite_IsRestoredInItsPlace(bool last)
+    {
+        var id = await CreateSyncedEntry();
+        await FwData.CreateSense(id, new Sense { Gloss = { ["en"] = "second" } });
+        var first = (await FwData.GetEntry(id))!.Senses[0];
+        await FwData.CreateExampleSentence(id, first.Id, new ExampleSentence { Sentence = { ["en"] = new RichString("example 2", "en") } });
+        await Sync();
+        var before = (await FwData.GetEntry(id))!;
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await Crdt.DeleteEntry(id);
+        var (senses, examples) = (before.Senses, before.Senses[0].ExampleSentences);
+        for (var i = 0; i < 2; i++)
+        {
+            await FwData.CreateSense(id, new Sense { Gloss = { ["en"] = $"added {i}" } }, last ? new(senses[^1].Id, null) : new(senses[0].Id, senses[1].Id));
+            await FwData.CreateExampleSentence(id, first.Id, new ExampleSentence { Sentence = { ["en"] = new RichString($"added {i}", "en") } },
+                last ? new(examples[^1].Id, null) : new(examples[0].Id, examples[1].Id));
+        }
+        var edited = (await FwData.GetEntry(id))!;
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await Restore(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        foreach (var restored in new[] { await Crdt.GetEntry(id), await FwData.GetEntry(id) })
+        {
+            restored!.Senses.Select(s => s.Id).Should().Equal(edited.Senses.Select(s => s.Id));
+            restored.Senses[0].ExampleSentences.Select(e => e.Id).Should().Equal(edited.Senses[0].ExampleSentences.Select(e => e.Id));
+        }
+        (await Sync()).Should().Be((0, 0));
+    }
+
     [Fact]
     public async Task LinkedSenseMovedInFieldWorksWhileDeletedInLite_DoesNotBlockTheSync()
     {

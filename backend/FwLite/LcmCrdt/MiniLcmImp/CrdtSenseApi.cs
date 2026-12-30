@@ -6,11 +6,12 @@ using LinqToDB.Async;
 using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
     public async Task<Sense?> GetSense(Guid senseId)
     {
@@ -35,7 +36,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        sense.Order = await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
+        sense.Order = await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), dataModel.GetLatest<Sense>, between);
         await harmonyChangeWriter.AddChanges(await CreateSenseChanges(entryId, sense, repo.SemanticDomains).ToArrayAsync());
     }
 
@@ -134,9 +135,9 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, position)));
     }
 
-    private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
+    private async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
     {
-        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
+        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), dataModel.GetLatest<Sense>, between);
     }
 
     public async Task DeleteSense(Guid entryId, Guid senseId)

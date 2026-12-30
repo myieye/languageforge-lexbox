@@ -1960,6 +1960,7 @@ msgstr ""
 #. Sentence/phrase showing usage of a word
 #. Appears under each Sense/Meaning; can have multiple examples per meaning
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/restore/use-restore-entry.ts
 #: src/project/tasks/tasks-service.ts
 msgid "Example sentence"
 msgstr "Phrase exemplaire"
@@ -2844,6 +2845,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 msgid "Meaning"
 msgstr "Signification"
@@ -3605,6 +3607,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 msgid "Picture"
 msgstr "Image"
 
@@ -4148,6 +4151,14 @@ msgstr ""
 msgid "Restored {0}"
 msgstr ""
 
+#: src/lib/restore/use-restore-entry.ts
+msgid "Restored without these, because they are in another entry now:"
+msgstr ""
+
+#: src/lib/restore/use-restore-entry.ts
+msgid "Restored without these, because they are in another word now:"
+msgstr ""
+
 #. Title of a warning after restoring a deleted entry/word; a list like "Publication: Main Dictionary" follows
 #: src/lib/restore/use-restore-entry.ts
 msgid "Restored without these, because they no longer exist:"
@@ -4366,6 +4377,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 msgid "Sense"
 msgstr "Sens"

@@ -2,6 +2,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -81,7 +82,7 @@
     return entry;
   }
 
-  // For entry updates that arrive OUTSIDE the resource fetcher (event bus, restore), we must
+  // For entry updates that arrive OUTSIDE the resource fetcher (event bus), we must
   // push the new value into the resource ourselves via mutate().
   function setEntry(entry: IEntry | undefined): IEntry | undefined {
     snapshotEntry(entry);
@@ -90,11 +91,14 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
-      if (id === entryId && refreshed) setEntry(refreshed); // entryId may have changed mid-fetch
-    });
+    if (id === entryId && restoring.get(id) !== 'saving') void refresh();
   });
+
+  async function refresh() {
+    const id = entryId;
+    const refreshed = await miniLcmApi.getEntry(id);
+    if (id === entryId && refreshed && restoring.get(id) !== 'saving') setEntry(refreshed); // entryId may have changed mid-fetch
+  }
 
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
@@ -120,19 +124,23 @@
     });
   });
 
+  // The entry is back before all of the text is. Typed in then, that text would be replaced.
+  const restoring = new SvelteMap<string, 'saving' | 'loading'>();
   async function restore() {
     const id = entryId;
     const before = latestPersistedSnapshot as IEntry | undefined;
     const onScreen = entry && $state.snapshot(entry);
-    let restored: IEntry;
-    if (historyService.loaded) {
-      restored = await restoreEntry(id);
+    if (!historyService.loaded && !onScreen) return;
+    restoring.set(id, 'saving');
+    try {
+      await restoreEntry(id, historyService.loaded ? undefined : onScreen);
       // text that was typed when the entry was deleted elsewhere, so it was never saved
-      if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
-    } else if (onScreen) {
-      restored = await restoreEntry(id, onScreen);
-    } else return;
-    if (id === entryId) setEntry(restored);
+      if (historyService.loaded && before && onScreen) await miniLcmApi.updateEntry(before, onScreen);
+      restoring.set(id, 'loading');
+      if (id === entryId) await refresh();
+    } finally {
+      restoring.delete(id);
+    }
   }
 
   let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
@@ -276,7 +284,7 @@
                 bind:this={editor}
                 bind:ref={editorRef}
                 bind:entry
-                readonly={!features.write || deleted}
+                readonly={!features.write || deleted || restoring.has(entry.id)}
                 {...entryPersistence.entryEditorProps} />
             {/key}
           </div>
