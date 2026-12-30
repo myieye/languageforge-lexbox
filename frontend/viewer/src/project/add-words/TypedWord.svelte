@@ -173,9 +173,13 @@
     const letGo = answered ? undefined : words.hold(about, gloss, ...parts(lookedFor));
     looked = undefined;
     lookedFor = '';
-    setDraft({...EMPTY_DRAFT, added: undefined});
+    draft = EMPTY_DRAFT;
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
     finishing = result.then((answer) => finish(answer, gloss, about)).catch(logError).finally(letGo);
+    // The app can be closed right now, so the text stays stored until the word is
+    const here = place;
+    void (letGo ? Promise.resolve() : finishing).then(() => words.stored)
+      .then(() => storeDraft(words, here, here === place ? draft : EMPTY_DRAFT));
   }
 
   function finish({typed, existing, added}: Looked, gloss: string, about?: ListPrompt): void {

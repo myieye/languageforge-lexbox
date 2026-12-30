@@ -56,3 +56,17 @@ test('half-typed text stays in its window until that is closed', async ({context
   await c.page.reload();
   await expect(c.word).toHaveValue(first === 'zzkal' ? 'zzmwe' : 'zzkal');
 });
+
+test('a word survives when the app is killed at the Enter that adds it', async ({context}) => {
+  const {page, ...ui} = await openWindow(context);
+  await ui.word.fill('zzkali');
+  await ui.gloss.fill('fierce');
+  await ui.gloss.evaluate((field) => {
+    // A slow device: nothing gets into the database any more
+    IDBDatabase.prototype.transaction = () => ({objectStore: () => ({put: () => ({}), delete: () => ({})})}) as never;
+    field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    location.reload();
+  });
+  await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+  await expect.poll(async () => await ui.word.inputValue() === 'zzkali' || (await added(page)).length === 1).toBe(true);
+});

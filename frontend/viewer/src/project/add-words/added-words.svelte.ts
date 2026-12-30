@@ -142,6 +142,8 @@ export class AddedWords {
   /** While working through a word list. New words get its meaning, and no topic. */
   prompt = $state.raw<ListPrompt>();
   readonly project: string;
+  /** Until then, what was added last isn't safe from closing the app */
+  stored: Promise<void> = Promise.resolve();
   #release!: () => void;
   readonly #closed = new Promise<void>(resolve => (this.#release = resolve));
   readonly #abort = new AbortController();
@@ -373,12 +375,9 @@ export class AddedWords {
     }
   }
 
-  async #store(data: StoredWord): Promise<void> {
-    try {
-      await this.#options.store.put(data);
-    } catch (error) {
-      logError(error); // full or blocked: the word is still saved to the project
-    }
+  #store(data: StoredWord): Promise<void> {
+    // full or blocked: the word is still saved to the project
+    return this.stored = this.#options.store.put(data).catch(logError);
   }
 
   async #forget(word: {id: string}): Promise<void> {
