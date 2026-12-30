@@ -31,8 +31,8 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
-  import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
-  import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
+  import {EntryCommentSummary} from '$lib/entry-editor/comments/entry-comment-summary.svelte';
+  import type {SubjectComments} from '$lib/entry-editor/comments/SubjectCommentsButton.svelte';
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
@@ -184,27 +184,28 @@
   let deleted = $state(false);
   const showCommentDialog = $derived(showComments && features.comments);
 
-  const entryUnreadResource = resource(
-    () => (features.comments ? dedupedEntryId : undefined),
-    async (id): Promise<IUserComment[]> => {
-      if (!id) return [];
-      return miniLcmApi.getUnreadCommentsForSubject(SubjectType.Entry, id);
-    },
-    {initialValue: [] satisfies IUserComment[]},
-  );
-  const entryUnreadCount = $derived(entryUnreadResource.current.length);
+  const commentSummary = new EntryCommentSummary(() => dedupedEntryId);
+  const entryUnreadCount = $derived(commentSummary.unread.length);
+  let requestedSubjectId = $state<string>();
 
   watch(
     () => showCommentDialog,
     (isOpen) => {
-      if (isOpen && features.comments) void entryUnreadResource.refetch();
+      if (isOpen && features.comments) void commentSummary.refetchUnread();
+      if (!isOpen) requestedSubjectId = undefined;
     },
   );
 
-  // Keep this entry's unread indicator live when comments arrive via sync
-  eventBus.onCommentsChanged(() => {
-    if (features.comments) void entryUnreadResource.refetch();
-  });
+  const subjectComments: SubjectComments = {
+    get canComment() { return !!features.commentWrite; },
+    of: (id) => commentSummary.of(id),
+    show: (id, button) => {
+      requestedSubjectId = id;
+      showComments = true;
+      // Below xl the comments may cover it
+      setTimeout(() => button.scrollIntoView({block: 'nearest'}));
+    },
+  };
 
   // Entry and comments share the space instead of the comments floating over the entry:
   // side by side once there's room, stacked below xl.
@@ -322,6 +323,7 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted}
+                comments={features.comments ? subjectComments : undefined}
                 onchange={(changed) => save(changed.entry)}
                 ondelete={(deleted) => save(deleted.entry)} />
             {/key}
@@ -345,10 +347,12 @@
         >
           <CommentDialog
             bind:open={() => showCommentDialog, (v) => showComments = v}
-            subjectType={SubjectType.Entry}
-            subjectId={entry.id}
-            unreadComments={entryUnreadResource.current}
-            onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+            {entry}
+            bind:requestedSubjectId
+            unreadComments={commentSummary.unread}
+            onUnreadCommentsChange={(comments) => commentSummary.setUnread(comments)}
+            canShowSubject={(id) => !!editor?.canShow(id)}
+            onShowSubject={(id) => editor?.show(id)}
             class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
           />
         </ResizablePane>

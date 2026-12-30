@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type {IEntry, IExampleSentence, ISense} from '$lib/dotnet-types';
+  import type {SubjectComments} from '../comments/SubjectCommentsButton.svelte';
 
   export type Props = {
     entry: IEntry;
@@ -11,6 +12,8 @@
     onchange?: (changed: { entry: IEntry, sense?: ISense, example?: IExampleSentence }) => void;
     ondelete?: (deleted: { entry: IEntry, sense?: ISense, example?: IExampleSentence }) => void;
     ref?: HTMLElement | null;
+    /** Left out where there is no place to show comments. */
+    comments?: SubjectComments;
   };
 </script>
 <script lang="ts">
@@ -20,6 +23,7 @@
   import {cn, defaultExampleSentence, defaultSense} from '$lib/utils';
   import {asString, useWritingSystemService} from '$project/data';
   import EntityListItemActions from '../EntityListItemActions.svelte';
+  import SubjectCommentsButton from '../comments/SubjectCommentsButton.svelte';
   import AddSenseFab from './AddSenseFab.svelte';
   import ExampleEditorPrimitive from './ExampleEditorPrimitive.svelte';
   import SenseEditorPrimitive from './SenseEditorPrimitive.svelte';
@@ -29,6 +33,8 @@
   import {pt} from '$lib/views/view-text';
   import {Button} from '$lib/components/ui/button';
   import {watch} from 'runed';
+  import {tick} from 'svelte';
+  import {prefersReducedMotion} from 'svelte/motion';
   import FabContainer from '$lib/components/fab/fab-container.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import DevContent from '$lib/layout/DevContent.svelte';
@@ -50,6 +56,7 @@
     canAddExample = true,
     onchange,
     ondelete,
+    comments,
   }: Props = $props();
 
   const dialogService = useDialogsService();
@@ -224,6 +231,26 @@
     }
   });
 
+  /** Brings a sense or example into view and highlights it. False if the view hides it. */
+  export function show(id: string): boolean {
+    const entity = findShown(id);
+    if (!entity) return false;
+    highlighted = {entity};
+    void tick().then(() => editorElem?.querySelector('.highlight')
+      ?.scrollIntoView({block: 'start', behavior: prefersReducedMotion.current ? 'auto' : 'smooth'}));
+    return true;
+  }
+
+  export function canShow(id: string): boolean {
+    return !!findShown(id);
+  }
+
+  function findShown(id: string): ISense | IExampleSentence | undefined {
+    if (!showSenses) return undefined;
+    return entry.senses.find(s => s.id === id)
+      ?? (showExamples ? entry.senses.flatMap(s => s.exampleSentences).find(e => e.id === id) : undefined);
+  }
+
   function isBottomInView(element: Element): boolean {
     const elementRect = element.getBoundingClientRect();
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
@@ -259,7 +286,11 @@
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
                 {readonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
-                ondelete={() => deleteSense(sense)} id={sense.id} />
+                ondelete={() => deleteSense(sense)} id={sense.id}>
+              {#if comments}
+                <SubjectCommentsButton {comments} subjectId={sense.id} type="sense" number={i + 1} />
+              {/if}
+            </EntityListItemActions>
           </ObjectHeader>
 
           <SenseEditorPrimitive bind:sense={() => sense, replaceSense} bind:entry {readonly} {modalMode} onchange={() => onSenseChange(sense)}/>
@@ -275,7 +306,11 @@
                                            getDisplayName={example => writingSystemService.firstSentenceOrTranslationVal(example)}
                                            onmove={(newIndex) => moveExample(sense, example, newIndex)}
                                            ondelete={() => deleteExample(sense, example)}
-                                           id={example.id}/>
+                                           id={example.id}>
+                      {#if comments}
+                        <SubjectCommentsButton {comments} subjectId={example.id} type="example" number={j + 1} />
+                      {/if}
+                    </EntityListItemActions>
                   </ObjectHeader>
 
                   <ExampleEditorPrimitive

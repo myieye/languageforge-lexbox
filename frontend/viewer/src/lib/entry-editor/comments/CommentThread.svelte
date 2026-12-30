@@ -19,6 +19,7 @@
 
   let {
     threadView,
+    subject,
     canComment,
     canResolve,
     saving,
@@ -35,6 +36,8 @@
     onMarkUnread,
   }: {
     threadView: ThreadView;
+    /** Given where no heading says what it is about. */
+    subject?: string;
     canComment: boolean;
     canResolve: boolean;
     saving: boolean;
@@ -92,6 +95,9 @@
         />
       {/if}
       <div class="min-w-0 flex-1">
+        {#if subject}
+          <p dir="auto" class="m-0 truncate text-xs font-medium">{subject}</p>
+        {/if}
         {#if !expanded && firstComment}
           <p class="m-0 truncate text-xs text-muted-foreground">
             {firstComment.text}
