@@ -11,12 +11,12 @@ The backend was the build of batch 26 at a21553e76. Not checked: a project on Le
 | add-words.md | The real name of the start button, no Plugins (beta), gloss sort instead of Possible duplicates (not in Lexbox projects), screenshot `add-words` | #349 (list), #316 / #365 (page and screenshot) |
 | allomorphs.md | "Classic FieldWorks projects" | #328, or #332 which renamed it |
 | comments.md | No section about comments on a meaning (beta); what the button looks like; comments of a deleted word | #354 for the section, the rest #186 |
-| faq.md | No "start a new dictionary" (beta); **Restore** above a word that is still open; a project that isn't on Lexbox isn't backed up | the dictionary's own pull request, #144 for Restore |
-| getting-started.md, index.md | No link to "Start a new dictionary"; "Add many words" was missing in the guide's list | the dictionary's own pull request, #316 / #365 |
+| faq.md | No "start a new dictionary" (beta); **Restore** above a word that is still open; a project that isn't on Lexbox isn't backed up | #331, #144 for Restore |
+| getting-started.md, index.md | No link to "Start a new dictionary"; "Add many words" was missing in the guide's list | #331, #316 / #365 |
 | keyboard.md | "Help & more" | #351, or #332 |
 | merge-words.md | Only what a FieldWorks project on the computer can do. No undo, no merging by teammates in FW Lite | #298, #280 |
 | review-words.md | No bullet about merging and undoing it; the text that the app really shows | #309 |
-| start-a-dictionary.md | Removed, the feature is in beta | the dictionary's own pull request |
+| start-a-dictionary.md | Removed, the feature is in beta | #331 |
 | views.md | "New custom view", "Create view", "Save view" | #334, or #332 |
 | `project-word-open`, `sync-*`, `view-options`, `home-*`, `word-changed-since` | Retaken | #332 changed most labels in them; retake once at the end |
 | `tests/docs-screenshots/*.ts` | `word-changed-since` had stopped working (the demo needs a history now), `sync-lexbox-tab` could be taken while loading, `project-word-open` shows a project as on Lexbox | #309, #7, #298 |
