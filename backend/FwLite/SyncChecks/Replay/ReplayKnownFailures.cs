@@ -112,10 +112,6 @@ public static class ReplayKnownFailures
             (Damaged, "LexEntry.(custom field) (EmptyVsMissing)", [("f84968209677", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "A linked entry has no headword in the first vernacular writing system. LinqToDB logs \"Mapper has switched to slow mode\", because it can't read a text as bytes. What it then reads is right. The simulator lists it too.",
-            (ErrorLogged, "LinqToDB.Data.DataConnection", [("f84968209677", 4), ("ebc1e2ee26cf", 4), ("755231cf4c83", 4)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",
             (Damaged, "ReversalIndex.DateModified (nothing else changed)", [("b6e15dc63109", 2), ("4cebe65071e9", 2), ("6ec6a25d6087", 2)])),
 
@@ -131,10 +127,6 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a variant reference without a main entry. FwLite doesn't show it, so sync can't create it.",
             (NotApplied, "LexEntryRef(variant).(created)", [("2612c66affb0", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "The first variant link that is read has no headword in the default writing system. SQLite has no type for the empty value, so linq2db logs an error at the first link that has one, and reads that query more slowly. The values are right.",
-            (ErrorLogged, "LinqToDB.Data.DataConnection", [("fad224e434ea", 4), ("9fa123437514", 4), ("4cebe65071e9", 4), ("e1173e162cf7", 4), ("2612c66affb0", 4), ("b6e15dc63109", 4), ("73f56f17d9d2", 4)])),
     ];
 
     private static IEnumerable<KnownFailure> SameBug(string issue, string situation,
