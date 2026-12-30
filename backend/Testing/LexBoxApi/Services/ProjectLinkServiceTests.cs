@@ -50,7 +50,9 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         return await action(ServiceWith(db));
     }
 
-    private static ProjectLinkService ServiceWith(LexBoxDbContext db) => new(db, Keys, Options.Create(new ProjectLinksConfig { Enabled = true }));
+    // slow, so that a slow test doesn't get tries back
+    private readonly ProjectLinkLimits _limits = new(TimeSpan.FromDays(1));
+    private ProjectLinkService ServiceWith(LexBoxDbContext db) => new(db, Keys, _limits, Options.Create(new ProjectLinksConfig { Enabled = true }));
 
     private Task<ManagedProjectLink> CreateLink(CreateProjectLinkInput? input = null, Guid? by = null)
         => Request(s => s.CreateLink(_projectId, by ?? _manager, input ?? new()));
@@ -725,7 +727,53 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         opened.Should().Match<ProjectLinkView>(v => v.Answer == CanJoin && v.LinkId == link.Id && v.ProjectId == _projectId);
         (await Request(s => s.JoinOpenedLink(link.Id, stranger))).Should().Be(LinkNotFound);
         (await Request(s => s.JoinOpenedLink(link.Id, user))).Should().Be(Joined);
-        (await Request(s => s.GetOpenedLinks(user))).Should().BeEmpty();
+        (await Request(s => s.GetOpenedLinks(user))).Should().ContainSingle().Which.Answer.Should().Be(AlreadyMember);
+        (await Request(s => s.GetOpenedLinks(stranger))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SomeoneWhoAskedWithoutTheKeySeesTheAnswerWhenTheyComeBack()
+    {
+        var link = await CreateLink(new() { RequiresApproval = true });
+        var users = await AddUsers(2);
+        foreach (var user in users)
+        {
+            await Open(link, user);
+            (await Request(s => s.JoinOpenedLink(link.Id, user))).Should().Be(Waiting);
+            (await Request(s => s.GetOpenedLinks(user))).Should().ContainSingle().Which.Should()
+                .Match<ProjectLinkView>(v => v.Answer == Waiting && v.LinkId == link.Id);
+        }
+
+        await Request(s => s.Approve(_projectId, _manager, link.Id, users[0]));
+        await Request(async s =>
+        {
+            await s.Decline(_projectId, _manager, link.Id, users[1]);
+            return true;
+        });
+
+        (await Request(s => s.GetOpenedLinks(users[0]))).Should().ContainSingle().Which.Answer.Should().Be(AlreadyMember);
+        (await Request(s => s.GetOpenedLinks(users[1]))).Should().Equal(new ProjectLinkView(Declined));
+
+        // they opened the link of another project before they were declined, and can still join there
+        var (otherProject, otherLink) = (Guid.NewGuid(), Guid.NewGuid());
+        _db.Add(new Project
+        {
+            Id = otherProject, Code = $"links-{otherProject:N}", Name = "Other", IsConfidential = false, LastCommit = null,
+            RetentionPolicy = RetentionPolicy.Dev, Type = ProjectType.FLEx, Organizations = [], Users = [new() { UserId = _manager, Role = ProjectRole.Manager }]
+        });
+        _db.Add(new ProjectLink
+        {
+            Id = otherLink, ProjectId = otherProject, CreatedById = _manager, Role = ProjectRole.Observer, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
+            MaxPeople = 1, RequiresApproval = false
+        });
+        _db.Add(new ProjectLinkUse { LinkId = otherLink, UserId = users[1], Status = ProjectLinkUseStatus.Opened, UpdatedDate = DateTimeOffset.UtcNow.AddHours(-1) });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        (await Request(s => s.GetOpenedLinks(users[1]))).Select(v => v.Answer).Should().Equal(CanJoin, Declined);
+        await _db.Projects.Where(p => p.Id == otherProject).ExecuteDeleteAsync();
+
+        await Request(s => Turn(s, false));
+        (await Request(s => s.GetOpenedLinks(users[0]))).Should().BeEmpty();
     }
 
     [Theory]
@@ -792,6 +840,57 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TwoManagersCanRemoveSomeoneWhoJoinsAtTheSameMoment()
+    {
+        await CreateLink();
+        var user = await AddUser();
+        await using var other = NewDbContext();
+        await using var transaction = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Projects" WHERE "Id" = {_projectId} FOR NO KEY UPDATE""");
+        // the first one doesn't find a member yet, the second one does
+        var first = Task.Run(() => Remove(user));
+        await WaitForPeopleWhoWaitForTheProject(1);
+        _db.Add(new ProjectUsers { ProjectId = _projectId, UserId = user, Role = ProjectRole.EditorLite });
+        await _db.SaveChangesAsync();
+        var second = Task.Run(() => Remove(user));
+        await WaitForPeopleWhoWaitForTheProject(2);
+
+        await transaction.CommitAsync();
+
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(20));
+        (await _db.ProjectUsers.CountAsync(pu => pu.ProjectId == _projectId && pu.UserId == user)).Should().Be(0);
+        (await _db.RemovedProjectMembers.CountAsync(r => r.ProjectId == _projectId && r.UserId == user)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AServerThatFreezesWhileItHoldsTheProjectOnlyHoldsUpOthersForAWhile()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        await using var frozen = NewDbContext();
+        await ServiceWith(frozen).BeginAddingMembers(frozen, _projectId);
+
+        // a request gives up after 30 seconds
+        (await Join(link, user).WaitAsync(TimeSpan.FromSeconds(20))).Should().Be(Joined);
+
+        await FluentActions.Awaiting(() => frozen.Projects.CountAsync()).Should().ThrowAsync<Exception>("it must not go on without the lock");
+    }
+
+    private async Task WaitForPeopleWhoWaitForTheProject(int count)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var waiting = await _db.Database.SqlQuery<int>($"""
+                SELECT count(*)::int AS "Value" FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"Projects"%FOR NO KEY UPDATE%'
+                """).SingleAsync();
+            if (waiting == count) return;
+            await Task.Delay(50);
+        }
+        throw new TimeoutException($"There are never {count} waiting for the project");
+    }
+
+    [Fact]
     public async Task NobodyJoinsAfterALinkWasTurnedOff()
     {
         var link = await CreateLink(new() { MaxPeople = 100 });
@@ -844,5 +943,106 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         joining.IsCompleted.Should().BeFalse();
         await transaction.CommitAsync();
         (await joining).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task SomeoneWhoOpensALinkTooOftenHasToWaitButNobodyElse()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        for (var i = 0; i < ProjectLinkLimits.TriesPerPerson; i++) (await Open(link, user)).Answer.Should().Be(CanJoin);
+
+        (await Open(link, user)).Should().Be(new ProjectLinkView(TooManyTries));
+        (await Join(link, user)).Should().Be(TooManyTries);
+        (await Request(s => s.JoinOpenedLink(link.Id, user))).Should().Be(TooManyTries);
+        (await Request(s => s.GetOpenedLinks(user))).Should().Equal(new ProjectLinkView(TooManyTries));
+
+        (await RoleOf(user)).Should().BeNull();
+        (await Open(link, null)).Answer.Should().Be(LoginRequired);
+        (await Join(link, await AddUser())).Should().Be(Joined);
+    }
+
+    [Fact]
+    public async Task PeopleWhoAreNotLoggedInShareTheTriesOfALinkButCanStillLogInAndJoin()
+    {
+        var link = await CreateLink();
+        // a workshop of 100 people who each open it three times
+        for (var i = 0; i < ProjectLinkLimits.TriesPerLinkWithoutLogin; i++) (await Open(link, null)).Answer.Should().Be(LoginRequired);
+
+        (await Open(link, null)).Should().Be(new ProjectLinkView(TooManyTries));
+
+        var user = await AddUser();
+        (await Open(link, user)).Answer.Should().Be(CanJoin);
+        (await Join(link, user)).Should().Be(Joined);
+        (await Open(await CreateLink(), null)).Answer.Should().Be(LoginRequired);
+    }
+
+    [Fact]
+    public async Task OnlySoManyNewLinksADayButTurningOffAlwaysWorks()
+    {
+        var link = await CreateLink(new() { RequiresApproval = true });
+        for (var i = 1; i < ProjectLinkService.MaxNewLinksPerProject; i++) link = await CreateLink(new() { RequiresApproval = true });
+        var user = await AddUser();
+        await Join(link, user);
+
+        await FluentActions.Awaiting(() => CreateLink()).Should().ThrowAsync<TooManyProjectLinksException>();
+
+        // also after using up every other limit
+        for (var i = 0; i <= ProjectLinkLimits.TriesPerPerson; i++) await Open(link, _manager);
+        (await Request(s => Turn(s, false))).TurnedOff.Should().BeTrue();
+        (await Request(s => Turn(s, true))).Id.Should().Be(link.Id);
+        (await Request(s => s.Approve(_projectId, _manager, link.Id, user))).Should().Be(Joined);
+
+        await _db.ProjectLinks.Where(l => l.ProjectId == _projectId)
+            .ExecuteUpdateAsync(l => l.SetProperty(x => x.CreatedDate, DateTimeOffset.UtcNow.AddDays(-1)));
+        (await CreateLink()).Id.Should().NotBe(link.Id);
+    }
+
+    [Fact]
+    public async Task ThePersonLimitForNewLinksCountsAllTheirProjects()
+    {
+        var other = await AddUser();
+        _db.ProjectUsers.Add(new ProjectUsers { ProjectId = _projectId, UserId = other, Role = ProjectRole.Manager });
+        var deletedProject = new Project
+        {
+            Code = $"links-{Guid.NewGuid():N}", Name = "Deleted", IsConfidential = false, LastCommit = null, RetentionPolicy = RetentionPolicy.Dev,
+            Type = ProjectType.FLEx, Organizations = [], Users = [], DeletedDate = DateTimeOffset.UtcNow
+        };
+        _db.Projects.Add(deletedProject);
+        _db.ProjectLinks.AddRange(Enumerable.Range(0, ProjectLinkService.MaxNewLinksPerPerson).Select(_ => new ProjectLink
+        {
+            ProjectId = deletedProject.Id, CreatedById = _manager, Role = ProjectRole.Observer, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1), MaxPeople = 1,
+            RequiresApproval = false, ReplacedAt = DateTimeOffset.UtcNow
+        }));
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        try
+        {
+            await FluentActions.Awaiting(() => CreateLink()).Should().ThrowAsync<TooManyProjectLinksException>();
+            (await CreateLink(by: other)).TurnedOff.Should().BeFalse();
+        }
+        finally
+        {
+            await _db.Projects.IgnoreQueryFilters().Where(p => p.Id == deletedProject.Id).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ManagersWhoMakeLinksAtOnceKeepToTheLimit()
+    {
+        var results = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(async () =>
+        {
+            try
+            {
+                await CreateLink();
+                return true;
+            }
+            catch (TooManyProjectLinksException)
+            {
+                return false;
+            }
+        })));
+
+        results.Count(made => made).Should().Be(ProjectLinkService.MaxNewLinksPerProject);
     }
 }

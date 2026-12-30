@@ -7,11 +7,13 @@
   import type {Keep, MergeConflict} from './merge-plan';
   import {useMergeLabels, wsIdOf} from './merge-labels';
 
-  const {conflict, targetName, sourceName, onchoose}: {
+  const {conflict, targetName, sourceName, keptAsAllomorph = false, onchoose}: {
     conflict: MergeConflict;
     /** Whose value it is, e.g. "nyumba₁" */
     targetName: string;
     sourceName: string;
+    /** Then the value that isn't chosen isn't lost */
+    keptAsAllomorph?: boolean;
     onchoose: (key: string, keep: Keep) => void;
   } = $props();
 
@@ -26,7 +28,7 @@
     {keep: 'target' as const, text: labels.value(conflict, 'target'), from: targetName},
     {keep: 'source' as const, text: labels.value(conflict, 'source'), from: sourceName},
   ]);
-  function isLost(keep: Keep): boolean {
+  function isNotChosen(keep: Keep): boolean {
     return keep !== 'both' && conflict.keep !== 'both' && conflict.keep !== keep && !!conflict[keep];
   }
 </script>
@@ -50,9 +52,9 @@
           <label class="flex min-h-11 cursor-pointer items-start gap-3 px-3 py-2.5">
             <RadioGroup.Item value={keep} class="mt-0.5" />
             <span class="min-w-0 grow">
-              <span class={cn('block wrap-anywhere', isLost(keep) && 'line-through decoration-destructive')} lang={wsIdOf(conflict, keep)} dir="auto" data-ws={wsIdOf(conflict, keep)}>{text}</span>
+              <span class={cn('block wrap-anywhere', isNotChosen(keep) && !keptAsAllomorph && 'line-through decoration-destructive')} lang={wsIdOf(conflict, keep)} dir="auto" data-ws={wsIdOf(conflict, keep)}>{text}</span>
               <span class="block text-xs text-muted-foreground wrap-anywhere">
-                {from}{#if isLost(keep)}&nbsp;· <span class="font-medium text-foreground">{$t`Will be lost`}</span>{/if}
+                {from}{#if isNotChosen(keep)}&nbsp;· <span class="font-medium text-foreground">{keptAsAllomorph ? $t`Kept as an allomorph` : $t`Will be lost`}</span>{/if}
               </span>
             </span>
           </label>

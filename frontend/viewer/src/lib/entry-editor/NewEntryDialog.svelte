@@ -31,6 +31,7 @@
   import * as Editor from '$lib/components/editor';
   import Icon from '$lib/components/ui/icon/icon.svelte';
   import DuplicateCheckSection from './duplicate-check/DuplicateCheckSection.svelte';
+  import CitationFormField from './field-editors/CitationFormField.svelte';
   import EntryEditorPrimitive from './object-editors/EntryEditorPrimitive.svelte';
   import ObjectHeader from './object-editors/ObjectHeader.svelte';
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
@@ -357,6 +358,8 @@
   const entryTemplate = $derived(request.entry);
   const senseTemplate = $derived(request.sense);
   const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
+  // Few words need a citation form while they are being added, and above the meaning it is a Tab stop for every language between the word and its gloss
+  const citationFormBelow = $derived(fields.includes('lexemeForm') && fields.includes('citationForm'));
   const showSense = $derived(view.senseFields.some(({fieldId}) => fields.includes(fieldId)));
   // The searched text's writing system shows too, even if the view hides it
   const lexemeFormWs = $derived(writingSystemService.filterWs(writingSystemService.vernacular, view.vernacular
@@ -511,6 +514,22 @@
       entry.senses = [sense];
   }
 
+  /** The button that was pressed is gone, so the focus needs a new place. */
+  async function focusSense(selector: string) {
+    await tick();
+    [...dialogContent?.querySelectorAll<HTMLElement>(selector) ?? []].find(element => element.getClientRects().length)?.focus();
+  }
+
+  function onSenseRemoved() {
+    sense = undefined;
+    void focusSense('[data-no-sense] button');
+  }
+
+  function onSenseAdded() {
+    addSense();
+    void focusSense('[data-new-sense] [data-field-id] :is(input, button, [contenteditable="true"])');
+  }
+
   function onClosing() {
     if (requester) {
       requester.resolve(lastAdded);
@@ -575,26 +594,35 @@
           {#if lastAdded}{$t`Added "${headwordOf(lastAdded)}"`}{/if}
         </p>
       {/if}
-      <OverrideFields shownFields={[...fields, ...(morphType.showPicker ? ['morphType'] as const : [])]}
+      <OverrideFields shownFields={[...fields.filter(id => id !== 'citationForm' || !citationFormBelow), ...(morphType.showPicker ? ['morphType'] as const : [])]}
         overrides={{vernacular: view.vernacular, analysis: view.analysis}}>
         <Editor.Root bind:this={editor}>
           <Editor.Grid>
-            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry {lexemeFormNotes} {lexemeFormWs}
+            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry citationFormElsewhere={citationFormBelow} {lexemeFormNotes} {lexemeFormWs}
               onchange={onEntryFieldChanged}
               publishInDescription={entryTemplate?.publishIn?.length ? publishInNote : undefined} />
             {#if sense}
-              <Editor.SubGrid>
-                <ObjectHeader type="sense">
-                  <Button onclick={() => sense = undefined} size="icon" variant="secondary" icon="i-mdi-trash-can" title={pt($t`Remove sense`, $t`Remove meaning`, viewService.currentView)} />
-                </ObjectHeader>
+              <Editor.SubGrid data-new-sense>
+                <ObjectHeader type="sense" />
                 <SenseEditorPrimitive bind:sense
                   partOfSpeechDescription={partOfSpeechIsFromTemplate ? fromActiveFilter : undefined}
                   semanticDomainsDescription={semanticDomainIsFromTemplate ? fromActiveFilter : undefined} />
+                <!-- Below the fields, so that it isn't a Tab stop between the word and its gloss -->
+                <div class="col-span-full flex justify-end">
+                  <Button onclick={onSenseRemoved} size="xs" variant="ghost" icon="i-mdi-trash-can">
+                    {pt($t`Remove sense`, $t`Remove meaning`, viewService.currentView)}
+                  </Button>
+                </div>
               </Editor.SubGrid>
             {:else if showSense}
-              <div class="col-span-full flex justify-end">
-                <AddSenseButton onclick={addSense} />
+              <div class="col-span-full flex justify-end" data-no-sense>
+                <AddSenseButton onclick={onSenseAdded} />
               </div>
+            {/if}
+            {#if citationFormBelow}
+              <Editor.SubGrid style="grid-template-areas: 'citationForm citationForm citationForm'">
+                <CitationFormField bind:value={entry.citationForm} onchange={() => onEntryFieldChanged(entry, 'citationForm')} />
+              </Editor.SubGrid>
             {/if}
           </Editor.Grid>
         </Editor.Root>

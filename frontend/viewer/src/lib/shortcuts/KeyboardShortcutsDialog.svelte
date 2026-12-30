@@ -22,7 +22,7 @@
       name: pt($t`Entries`, $t`Words`, viewService.currentView),
       shortcuts: [
         ...(features.write
-          ? [{keys: [primaryShortcut('E')], action: pt($t`New Entry`, $t`New Word`, viewService.currentView)}]
+          ? [{keys: [primaryShortcut('E')], action: pt($t`New entry`, $t`New word`, viewService.currentView)}]
           : []),
         {keys: [primaryShortcut('F')], action: $t`Search`},
         {keys: ['↓', '↑'], action: $t`From the search box to the results, and through them`},

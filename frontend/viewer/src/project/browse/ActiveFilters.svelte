@@ -66,7 +66,7 @@
     if (filters.partOfSpeech) list.push({label: nameOf(filters.partOfSpeech), remove: () => filters.partOfSpeech = undefined});
     if (filters.publication) list.push({label: nameOf(filters.publication), remove: () => filters.publication = undefined});
     const missing = missingOptions.find(({id}) => id === filters.missing);
-    if (missing) list.push({label: $t`Missing: ${$t(missing.label)}`, remove: () => filters.missing = undefined});
+    if (missing) list.push({label: $t`Missing: ${pt($tvt(missing.label), view)}`, remove: () => filters.missing = undefined});
     const comments = commentOptions.find(({id}) => id === filters.comments);
     if (comments) list.push({label: $t(comments.label), remove: () => filters.comments = undefined});
     if (filters.needsReview) list.push({label: $t`To review`, remove: () => filters.needsReview = undefined});

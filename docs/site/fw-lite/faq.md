@@ -16,8 +16,7 @@ app. The [Lexbox website](/lexbox/) is there for things like
 ## Do I need a Lexbox account?
 
 Not to try the app: choose **Create example project** to practice on a small dictionary
-that stays on your device. You can also
-[start a new dictionary](/fw-lite/start-a-dictionary) without one (beta). To open a project that is on Lexbox you need a
+that stays on your device. To open a project that is on Lexbox you need a
 [Lexbox account](/lexbox/get-an-account), and your project manager has to add you to the
 project.
 
@@ -61,7 +60,7 @@ again afterwards.
 ## I deleted a word by mistake. Can I get it back?
 
 Yes, if you can edit the project. When you delete a word from the word list, a message says so. Choose
-**Restore** in it. If the message is gone, open **Activity**, choose the line that says the word was
+**Restore** in it. If the word is still open, **Restore** is also above it. If both are gone, open **Activity**, choose the line that says the word was
 deleted, and choose **Restore** there. The word comes back with its meanings, example sentences and links
 to other words, and with any changes that others made to it in the meantime. If you open a
 link to a deleted word, **Restore** is offered there too.
@@ -124,12 +123,9 @@ only partly translated.
 
 ## Is my work safe if my phone or computer breaks?
 
-A dictionary that you [started in FieldWorks Lite](/fw-lite/start-a-dictionary) is only on your
-device, so it isn't.
-
 For projects on Lexbox, anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
-log in and download the project again. Changes that are still only on a broken device
-can't be recovered, so open the app while you are online now and then: open **Sync changes**
+log in and download the project again. A project that isn't on Lexbox is only on your device, so it isn't safe. Neither are changes
+that haven't been sent yet, so open the app while you are online now and then. Open **Sync changes**
 and check that it says **All changes on this device have been sent**.
 
 ## Something is missing or wrong in my project

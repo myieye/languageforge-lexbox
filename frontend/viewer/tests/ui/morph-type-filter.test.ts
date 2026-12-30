@@ -30,7 +30,7 @@ test('Lite morph type preset follows the view and Reset', async ({page}) => {
   });
 
   await test.step('Show all clears it, Reset brings it back', async () => {
-    await page.getByRole('button', {name: 'Show all'}).click();
+    await page.getByRole('button', {name: 'Show all'}).last().click();
     await expect(morphTypeTrigger(page, 'Any morph type')).toBeVisible();
     await expect(hint).toBeHidden();
     await expect(morphTypeTrigger(page, 'Any morph type')).toBeFocused();
@@ -44,7 +44,7 @@ test('Lite morph type preset follows the view and Reset', async ({page}) => {
   });
 
   await test.step('Picking a kind or a group header updates the selection', async () => {
-    await page.getByRole('button', {name: 'Show all'}).click();
+    await page.getByRole('button', {name: 'Show all'}).last().click();
     await morphTypeTrigger(page, 'Any morph type').click();
     // Each kind shows how many entries use it; the demo project's entries are mostly stems
     const stemOption = page.getByRole('option', {name: /^stem \(\d+\)$/});
@@ -79,7 +79,7 @@ test('a morph type is offered once a word uses it, and stays while it is selecte
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   await page.getByRole('button', {name: 'Toggle filters'}).click();
-  await page.getByRole('button', {name: 'Show all'}).click();
+  await page.getByRole('button', {name: 'Show all'}).last().click();
   await expect(morphTypeTrigger(page, 'Any morph type')).toBeVisible();
   const {id} = await projectPage.api.createEntryWithForms({seh: 'qcircumfix'});
   await setMorphType(page, id, 'Circumfix');
@@ -106,7 +106,7 @@ test('a morph type that comes into use belongs to the groups that stayed selecte
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   await page.getByRole('button', {name: 'Toggle filters'}).click();
-  await page.getByRole('button', {name: 'Show all'}).click();
+  await page.getByRole('button', {name: 'Show all'}).last().click();
   await morphTypeTrigger(page, 'Any morph type').click();
   await page.getByRole('option', {name: 'Affixes'}).click();
   await expect(page.getByRole('option', {name: 'Affixes'})).not.toHaveAttribute('aria-selected', 'true');

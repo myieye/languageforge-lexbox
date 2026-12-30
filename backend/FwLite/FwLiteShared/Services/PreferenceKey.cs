@@ -14,4 +14,6 @@ public enum PreferenceKey
     LocalAuthorName,
     SidebarOpen,
     StartView,
+    PendingOpenProject,
+    InstallReferrerReadFor,
 }

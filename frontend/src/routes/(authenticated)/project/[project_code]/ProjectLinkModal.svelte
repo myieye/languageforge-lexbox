@@ -33,6 +33,7 @@
   let waiting = $state<WaitingPerson[]>([]);
   let notAdded = $state('');
   let making = $state(false);
+  let tooManyLinks = $state(false);
   let busy = $state(false);
 
   let role = $state<ProjectRole.EditorLite | ProjectRole.Observer>(ProjectRole.EditorLite);
@@ -55,15 +56,24 @@
   async function open(): Promise<void> {
     await load();
     making = !link;
+    tooManyLinks = false;
     notAdded = '';
     requiresApproval = project.isConfidential !== false;
     await modal?.openModal(true, true);
   }
 
-  async function change(action: () => Promise<ManagedProjectLink>): Promise<void> {
+  async function change(action: () => Promise<ManagedProjectLink | undefined>): Promise<void> {
     busy = true;
+    tooManyLinks = false;
     try {
-      link = await action();
+      const changed = await action();
+      if (!changed) {
+        await load();
+        making = !link; // so that they can still turn it off
+        tooManyLinks = true;
+        return;
+      }
+      link = changed;
       waiting = link.waiting ? waiting : [];
       making = false;
     } catch (error) {
@@ -201,6 +211,11 @@
           </p>
         {/if}
       {/if}
+      {#if tooManyLinks}
+        <p class="text-error" role="alert">
+          {link ? $t('project_page.invite_link.too_many_links') : $t('project_page.invite_link.too_many_links_none')}
+        </p>
+      {/if}
     </div>
     {#snippet actions()}
       {#if link && !making}
@@ -209,7 +224,10 @@
             {link.turnedOff ? $t('project_page.invite_link.turn_on') : $t('project_page.invite_link.turn_off')}
           </Button>
         {/if}
-        <Button onclick={() => (making = true)}>{$t('project_page.invite_link.make_new')}</Button>
+        <Button onclick={() => {
+          making = true;
+          tooManyLinks = false;
+        }}>{$t('project_page.invite_link.make_new')}</Button>
       {:else}
         <Button variant="btn-primary" loading={busy} onclick={create}>{$t('project_page.invite_link.make')}</Button>
       {/if}

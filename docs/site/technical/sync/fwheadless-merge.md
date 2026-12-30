@@ -98,6 +98,12 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
+A move in FieldWorks Lite can arrive late, for example from a device that was offline, when the entry or sense that something was moved into
+has already been deleted in FieldWorks. Harmony then deletes what was moved, but FieldWorks still has it in its old place, and nobody deleted it.
+So [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/LateMoves.cs) first creates it again in Harmony
+as it was at the last merge, with its links to complex forms; what FieldWorks Lite changed in it since then is lost.
+It doesn't do that when somebody in FieldWorks Lite deleted it, or what it was in at that time.
+
 **When FieldWorks swaps a lexeme form.** "Swap Lexeme Form with Allomorph" makes another object the lexeme form, but FieldWorks Lite
 only stores the lexeme form's text, not which form it is. So the snapshot also has the id of each word's lexeme form. Before the entries are
 compared, [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/LexemeFormSwaps.cs)
@@ -137,6 +143,13 @@ fields. Create them again in FieldWorks with the same name and type (`String` is
 When somebody merged two entries or senses, the same merge is made on the other side, instead of moves and a delete.
 Otherwise whatever only the other side knows about would be deleted: allomorphs, pronunciations and links from texts in
 FieldWorks, comments and new senses in FieldWorks Lite.
+
+FwHeadless does this for merges made in FieldWorks only when `FwLiteProjectSync__RepeatFieldWorksMergesInCrdt` is `true`. It is off by
+default because apps from before FieldWorks Lite could merge can't read such a merge: they keep showing the merged entry, and nobody else sees
+a note typed there. While it is off, the merge reaches FieldWorks Lite as moves and a delete. Every app understands those, but they delete the
+comments on the merged entry, and what was typed in it or added to it since the last sync, and nobody can undo the merge in FieldWorks Lite.
+Turn it on when hardly any such app is left. It can be switched at any time: only merges that are synced from then on are affected.
+Merges made in FieldWorks Lite are always repeated in FieldWorks.
 
 - From FieldWorks Lite, step 2 starts with FieldWorks's own merge. The values that were chosen in FieldWorks Lite are written after it.
 - FieldWorks keeps no record of a merge. An entry that is gone counts as merged when all of its senses that still exist are

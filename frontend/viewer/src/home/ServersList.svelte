@@ -5,6 +5,8 @@
   import RetryMessage from './RetryMessage.svelte';
   import HomeRowPlaceholders from './HomeRowPlaceholders.svelte';
   import HomeSectionHeading from './HomeSectionHeading.svelte';
+  import {projectDownloads} from '$lib/open-project/project-downloads.svelte';
+  import {watch} from 'runed';
   import Server from './Server.svelte';
 
   interface Props {
@@ -64,6 +66,8 @@
       if (loader.value?.unreachable || loader.failed) void loader.load();
     }
   }
+
+  watch(() => projectDownloads.homeVersion, () => void refreshAll(), {lazy: true});
 </script>
 
 <svelte:window ononline={retryUnreachable}/>

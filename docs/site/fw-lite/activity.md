@@ -32,4 +32,5 @@ time it was linked to a component, a complex form or a variant, or such a link w
 went away because the other word was deleted, you see when it was added, and the other word is
 marked as deleted.
 
-Each meaning and example has a history of its own, behind its clock button.
+Each meaning and example has a history of its own, behind its clock button. The first row shows what the
+word or meaning was made with, even if it is called something else today.

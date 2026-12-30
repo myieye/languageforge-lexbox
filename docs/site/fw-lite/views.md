@@ -73,7 +73,8 @@ Managers can make as many views as the team needs, for example one with only the
 its recording.
 
 1. Select <AppIcon name="layers" label="view options" />, then **Manage views**.
-2. Choose **New Custom View**, give it a name, and select its fields and writing systems.
+2. Choose **New custom view**, give it a name, and select its fields and writing systems.
+3. Choose **Create view**.
 
 Everyone in the project can choose it. To give it to everyone who hasn't chosen a view, make
 it the **Default view**.
@@ -85,7 +86,7 @@ For example, the people who record words can see the gloss but not change it by 
 1. Select <AppIcon name="layers" label="view options" />, then **Manage views**.
 2. Select <AppIcon name="pencil" label="Edit" /> next to the custom view.
 3. Next to the field, open the list that says **Can be edited**, and select **Read-only**.
-4. Choose **Save View**.
+4. Choose **Save view**.
 
 This guides people, but it doesn't protect the field. Anyone can choose another view and change
 it there. They can also still delete whole words, or restore an older version.

@@ -3,6 +3,7 @@ using LexBoxApi.Config;
 using LexBoxApi.Controllers;
 using LexBoxApi.Services.ProjectLinks;
 using LexCore.Exceptions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace Testing.LexBoxApi.Services;
@@ -11,7 +12,7 @@ public class ProjectLinksSwitchedOffTests
 {
     private static readonly ProjectLinkKeys Keys = new(Options.Create(JwtOptions.TestingOptions));
     // no database: when switched off, nothing may even look there
-    private readonly ProjectLinkService _service = new(null!, Keys, Options.Create(new ProjectLinksConfig()));
+    private readonly ProjectLinkService _service = new(null!, Keys, null!, Options.Create(new ProjectLinksConfig()));
 
     [Fact]
     public async Task ALinkIsNotFound()
@@ -32,6 +33,12 @@ public class ProjectLinksSwitchedOffTests
         await _service.Invoking(s => s.GetWaitingPeople(Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
         await _service.Invoking(s => s.Approve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
         await _service.Invoking(s => s.Decline(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid())).Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task ManagersGetNoMail()
+    {
+        await new ProjectLinkMailer(null!, null!, null!, Options.Create(new ProjectLinksConfig()), NullLogger<ProjectLinkMailer>.Instance).MailManagers();
     }
 
     [Fact]

@@ -68,7 +68,7 @@ test('Merge and undo: what others edit meanwhile, offline and in FieldWorks, is 
   expect(await fieldWorks.getEntry(stays.id)).not.toContain('goes');
 
   // Everybody agrees, so there's nothing left to do
-  expect(await syncWithFieldWorks(manager.page, manager.lexbox, projectCode)).toEqual({fwdataChanges: 0, crdtChanges: 0});
+  expect(await syncWithFieldWorks(manager.page, manager.lexbox, projectCode)).toEqual({fwdataChanges: 0, crdtChanges: 0, refusedMerges: 0});
   await expectSameEntry(stays.id, manager, editor);
   await expectSameEntry(goes.id, manager, editor);
 });

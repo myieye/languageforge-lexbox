@@ -56,7 +56,7 @@ test('A recording and pictures added on either device work on the other one and 
 
   // Lexbox's own name has no port, unlike the devices' names for it, so this sync changes the addresses of the files. They still work.
   expect((await syncWithFieldWorks(manager.page, manager.lexbox, projectCode)).fwdataChanges).toBe(0);
-  expect(await syncWithFieldWorks(manager.page, manager.lexbox, projectCode)).toEqual({fwdataChanges: 0, crdtChanges: 0});
+  expect(await syncWithFieldWorks(manager.page, manager.lexbox, projectCode)).toEqual({fwdataChanges: 0, crdtChanges: 0, refusedMerges: 0});
   await expectSameEntry(id, manager, editor);
   for (const device of [manager, editor]) {
     await device.openEntry(id);
