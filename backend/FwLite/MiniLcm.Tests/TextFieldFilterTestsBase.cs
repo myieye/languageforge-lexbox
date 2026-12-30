@@ -104,6 +104,20 @@ public abstract class TextFieldFilterTestsBase : MiniLcmTestBase
         (await Filter($"{field}[en fr]#di*bankriv")).Should().BeEmpty("a match never spans two texts");
     }
 
+    [Theory]
+    [MemberData(nameof(RepeatedFields))]
+    public async Task AWritingSystemWhoseNameStartsLikeAnother_IsntTakenForIt(string field)
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "en-GB", Name = "en-GB", Abbreviation = "en-GB", Font = "Arial", Type = WritingSystemType.Analysis });
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "en-GB", Name = "en-GB", Abbreviation = "en-GB", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await Create("british", null, Texts(("en-GB", "colour")));
+        (await Filter($"{field}[en fr]=")).Should().Equal("blank", "british", "oneLacks");
+        (await Filter($"{field}[en fr]#di*colour")).Should().BeEmpty();
+        (await Filter($"{field}[en-GB fr]=")).Should().Equal("blank", "halves", "oneLacks");
+        (await Filter($"{field}[en-GB fr]#di*driver")).Should().BeEmpty();
+        (await Filter($"{field}[en-GB fr]#di*colour")).Should().Equal("british");
+    }
+
     [Fact]
     public async Task FindsTextInNotes()
     {

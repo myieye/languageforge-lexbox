@@ -111,6 +111,9 @@ the FieldWorks Classic view), or **Is empty in an example** for an example field
 examples is then listed if one of them lacks the text in all the languages you chose. A word without
 any example isn't: for those, choose **Example sentences** under **Incomplete entries**.
 
+A recording doesn't count as text here, so a meaning whose definition was only recorded is listed as
+empty. Fields that your team added are different: there, a recording is enough.
+
 ## Find words that seem to be missing
 
 The line above the word list says how many words it shows. When a filter leaves some out, it
