@@ -213,6 +213,28 @@ test.describe('on a computer', () => {
     await expect.poll(async () => (await find(page, ({lexemeForm}) => lexemeForm.seh === 'zzkali')).length).toBe(2);
   });
 
+  test('the same word and meaning twice without a pause is one word', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.evaluate(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      for (const name of ['createEntry', 'updateEntry'] as const) {
+        const call = demoApi[name].bind(demoApi) as (...args: unknown[]) => Promise<IEntry>;
+        demoApi[name] = async (...args: unknown[]) => {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          return call(...args);
+        };
+      }
+    });
+    for (let i = 0; i < 2; i++) {
+      await ui.word.fill('zzkali');
+      await ui.word.press('Enter');
+      await ui.gloss.fill('fierce');
+      await ui.gloss.press('Enter');
+    }
+    await expect(page.getByText('"zzkali" (fierce) is already in the dictionary.')).toBeVisible();
+    expect(await find(page, ({lexemeForm}) => lexemeForm.seh === 'zzkali')).toHaveLength(1);
+  });
+
   test('meanings that differ in an accent are two', async ({page}) => {
     const ui = await openPage(page, true);
     for (const gloss of ['péché', 'pêche']) {

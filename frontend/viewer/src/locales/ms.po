@@ -3204,6 +3204,10 @@ msgstr "Medan"
 msgid "FieldWorks Classic (in Lexbox)"
 msgstr ""
 
+#: src/lib/merge/UndoMergeNote.svelte
+msgid "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number or a date in the same field, one of them can't come back."
+msgstr ""
+
 #: src/home/HomeView.svelte
 msgid "FieldWorks Lite collects usage data to help us improve it."
 msgstr "FieldWorks Lite mengumpul data penggunaan untuk membantu kami memperbaikinya."
@@ -8660,6 +8664,10 @@ msgstr "Anda sedang menggunakan versi terkini."
 #. Under the message "Merged {0} into {1}". "History" is an item in a word's menu
 #: src/lib/merge/merge-undo.svelte.ts
 msgid "You can also undo it later in the history of the word that stayed."
+msgstr ""
+
+#: src/lib/merge/merge-undo.svelte.ts
+msgid "You can also undo it later in the history of the word that stayed. Once FieldWorks Classic has the merge, some of its information can't come back."
 msgstr ""
 
 #: src/project/browse/ReadonlyChip.svelte

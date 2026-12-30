@@ -1,5 +1,5 @@
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
-import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture} from '$lib/dotnet-types';
+import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture, type ISemanticDomain} from '$lib/dotnet-types';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {flushSync} from 'svelte';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
@@ -7,6 +7,7 @@ import {AddedWords} from './added-words.svelte';
 import type {StoredWord, WordStore} from './word-store';
 
 let entries: Map<string, IEntry>;
+let mergedInto: Map<string, string>;
 let stored: Map<string, StoredWord>;
 let failNext: Record<string, 'before' | 'after' | undefined>;
 let files: string[];
@@ -34,6 +35,7 @@ const api = {
     entries.set(after.id, structuredClone(after));
   }),
   createPicture: (entryId: string, _: string, picture: IPicture) => call('createPicture', () => entries.get(entryId)!.senses[0].pictures.push(picture)),
+  getMergedInto: (id: string) => Promise.resolve(mergedInto.get(id)),
   deleteEntry: (id: string) => Promise.resolve(void entries.delete(id)),
   saveFile: (_: Blob, {filename}: {filename: string}) => call('saveFile', () => {
     files.push(filename);
@@ -106,6 +108,7 @@ const only = () => {
 
 beforeEach(() => {
   entries = new Map();
+  mergedInto = new Map();
   stored = new Map();
   failNext = {};
   files = [];
@@ -368,4 +371,102 @@ describe('taking a word off', () => {
     expect(entries.size).toBe(0);
     expect(words.words).toEqual([]);
   });
+});
+
+describe('the word on the card was changed by somebody else, and then it gets something new', () => {
+  it.each(['photo', 'recording'] as const)('a %s for a word that is gone makes it a new word', async (part) => {
+    const words = open();
+    const word = words.addText('mphasa');
+    words.setGloss(word, 'mat');
+    await settled(words);
+    const goneId = only().id;
+    entries.clear();
+    if (part === 'photo') words.addPhoto(photo());
+    else record(words);
+    await settled(words);
+    const entry = only();
+    expect(entry.id).not.toBe(goneId);
+    expect(entry).toMatchObject({lexemeForm: {seh: 'mphasa'}, senses: [{gloss: {en: 'mat'}}]});
+    if (part === 'photo') expect(entry.senses[0].pictures).toHaveLength(1);
+    else expect(entry.lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
+    expect(words.words).toEqual([word]);
+    expect(stored.size).toBe(0);
+
+    words.remove(word);
+    words.commitRemoval();
+    await vi.waitFor(() => expect(entries.size).toBe(0));
+  });
+
+  it('a meaning for a word that was merged is not lost', async () => {
+    const words = open();
+    const word = words.addText('mphasa');
+    await settled(words);
+    mergedInto.set(word.id, 'another');
+    entries.clear();
+    words.setGloss(word, 'mat');
+    await settled(words);
+    expect(only()).toMatchObject({lexemeForm: {seh: 'mphasa'}, senses: [{gloss: {en: 'mat'}}]});
+  });
+
+  it('a photo for a meaning that is in another word now comes with a new meaning', async () => {
+    const words = open();
+    const word = words.addText('mpeni');
+    words.setGloss(word, 'knife');
+    await settled(words);
+    const [moved] = only().senses.splice(0);
+    words.addPhoto(photo());
+    await settled(words);
+    const [sense] = only().senses;
+    expect(sense.id).not.toBe(moved.id);
+    expect(sense).toMatchObject({gloss: {en: 'knife'}});
+    expect(sense.pictures).toHaveLength(1);
+  });
+
+  it('the new word shares no id with the old one, whose parts are in another word now', async () => {
+    const words = open();
+    words.addPhoto(photo());
+    await settled(words);
+    const before = only();
+    mergedInto.set(before.id, 'another');
+    entries.clear();
+    record(words);
+    await settled(words);
+    const [sense] = only().senses;
+    expect(sense.id).not.toBe(before.senses[0].id);
+    expect(sense.pictures).toMatchObject([{mediaUri: before.senses[0].pictures[0].mediaUri}]);
+    expect(sense.pictures[0].id).not.toBe(before.senses[0].pictures[0].id);
+  });
+
+  it('is on the device under its new id before the old one is forgotten', async () => {
+    const words = open();
+    const word = words.addText('mphasa');
+    await settled(words);
+    const goneId = word.id;
+    entries.clear();
+    let storedThen: string[] = [];
+    const deleting = vi.spyOn(store, 'delete').mockImplementation((id) => {
+      if (id === goneId) storedThen = [...stored.keys()];
+      return Promise.resolve(void stored.delete(id));
+    });
+    words.addPhoto(photo());
+    await settled(words);
+    expect(storedThen).toContain(word.id);
+    deleting.mockRestore();
+  });
+
+  it('a meaning typed after the topic was moved to another word with its meaning is not lost', async () => {
+    const words = open();
+    words.topic = {id: 'topic'} as ISemanticDomain;
+    const word = words.addText('mpeni');
+    await settled(words);
+    const [moved] = only().senses.splice(0);
+    words.setGloss(word, 'knife');
+    await settled(words);
+    expect(only().senses).toMatchObject([{gloss: {en: 'knife'}, semanticDomains: [{id: 'topic'}]}]);
+    expect(only().senses[0].id).not.toBe(moved.id);
+  });
+});
+
+it('the card shows an affix with its hyphen', () => {
+  expect(open().addText('ku', MorphTypeKind.Suffix, '-ku').word).toBe('-ku');
 });
