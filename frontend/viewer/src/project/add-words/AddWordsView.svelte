@@ -135,9 +135,11 @@
 
   onDestroy(() => {
     left = true;
+    endChoosing(); // nobody else would
     list.leave();
     player.pause();
     words.commitRemoval();
+    words.known = undefined;
   });
 </script>
 

@@ -42,12 +42,16 @@ const store: WordStore = {
   delete: id => Promise.resolve(void stored.delete(id)),
 };
 
+/** What the dictionary has with a typed text */
+let find: () => Promise<IEntry[]>;
+
 function open() {
   let words!: AddedWords;
   let list!: WordList;
   $effect.root(() => {
     words = new AddedWords({
       api: () => api,
+      find: () => find(),
       project: 'crdt:demo',
       languages: () => ({word: 'seh', gloss: 'en', recording: 'seh-Zxxx-x-audio'}),
       languagesReady: () => Promise.resolve(),
@@ -323,7 +327,9 @@ it('gives no meaning to a word that was typed before the list was opened', async
   list.close();
   const {prompt} = words;
   let answer!: (found: IEntry[]) => void;
-  const word = words.begin(prompt, () => new Promise(resolve => (answer = resolve)), 'a');
+  const found = new Promise<IEntry[]>(resolve => (answer = resolve));
+  find = () => found;
+  const word = words.begin(prompt, 'a');
   words.setGloss(word, '');
   await Promise.resolve();
   expect([...stored.values()].map(({gloss}) => gloss)).toEqual([undefined]);
@@ -332,6 +338,19 @@ it('gives no meaning to a word that was typed before the list was opened', async
   await word.answer;
   await settled(words);
   expect(saved()).toEqual([['a', []]]);
+});
+
+it('a known word that is added all the same is on the card', async () => {
+  const {words} = await start(['water', 'moon']);
+  find = () => Promise.resolve([{id: 'old', senses: [{id: 'sense', gloss: {en: 'water'}, semanticDomains: []}]}] as unknown as IEntry[]);
+  const word = words.begin(words.prompt, 'maji');
+  words.setGloss(word, '');
+  await word.answer;
+  expect(words.words).toEqual([]);
+  expect(words.known).toMatchObject({text: 'maji', added: false, prompt: {gloss: 'water', language: 'en'}});
+  expect(words.addText(words.known!.prompt, 'maji')).toBe(words.current);
+  await settled(words);
+  expect(saved()).toEqual([['maji', [{en: 'water'}]]]);
 });
 
 it('belongs to the new list at once, also while the dictionary is still read', async () => {
