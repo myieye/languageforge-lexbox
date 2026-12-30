@@ -41,7 +41,7 @@ public class CrdtVariantApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
 
     public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi api)
     {
-        await VariantSync.Sync(before, after, api);
+        await harmonyChangeWriter.SaveTogether(() => VariantSync.Sync(before, after, api));
         await using var repo = await repoFactory.CreateRepoAsync();
         return await repo.FindVariant(after) ?? throw NotFoundException.ForType<Variant>(after.VariantEntryId);
     }

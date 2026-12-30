@@ -129,6 +129,28 @@ public class SaveAtOnceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpdateVariant_ThatFailsAtTheLastStep_SavesNothing()
+    {
+        var other = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        var before = await Api.CreateVariant(Variant.FromEntries(other, _entry));
+        var after = before.Copy();
+        after.Comment["en"] = new RichString("typed", "en");
+        after.Types = [(await Api.GetVariantTypes().FirstAsync()).ToRef()];
+        var events = new List<EntriesChangedEvent>();
+        var api = NotifyingApi(events.Add);
+
+        await ShouldSaveNothing(() => api.UpdateVariant(before, after, InterceptedApi.Create(api, method =>
+        {
+            if (method == nameof(IMiniLcmApi.AddVariantType)) throw new TimeoutException(method);
+        })));
+
+        events.Should().BeEmpty();
+        var saved = await Api.UpdateVariant(before, after);
+        saved.Comment["en"].GetPlainText().Should().Be("typed");
+        saved.Types.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task AfterAFailure_TheSameUpdateCanBeSaved()
     {
         var after = Edited(_entry);

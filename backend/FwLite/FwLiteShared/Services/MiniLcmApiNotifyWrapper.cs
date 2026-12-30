@@ -243,7 +243,7 @@ public partial class MiniLcmApiNotifyWrapper(
     async Task<Variant> IMiniLcmWriteApi.UpdateVariant(Variant before, Variant after, IMiniLcmApi? api)
     {
         await using var _ = BeginTrackingChanges();
-        var result = await _api.UpdateVariant(before, after, api ?? this);
+        var result = await SavedTogether(_api.UpdateVariant(before, after, api ?? this));
         NotifyVariantChanged(result);
         return result;
     }
