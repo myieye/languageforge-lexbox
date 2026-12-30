@@ -9,6 +9,9 @@ const styledNote: Spans = [
   {text: 'two', ws: 'en', bold: 'On'},
 ];
 
+/** Longer than the history waits before it starts a new undo step */
+const newUndoStep = 600;
+
 test.describe('Typing with an input method in a rich-text field', () => {
   test.skip(({browserName}) => browserName !== 'chromium', 'Only Chromium lets a test drive an input method');
 
@@ -223,6 +226,38 @@ test.describe('Typing with an input method in a rich-text field', () => {
     await page.keyboard.press('ControlOrMeta+z');
     await expectSaved(page, note, 'en', styledNote);
   });
+
+  for (const how of ['typing', 'composing']) {
+    test(`deleting a styled text while composing, then ${how}, can be undone`, async ({page}) => {
+      const spans = [{text: 'ab', ws: 'de', bold: 'On'}];
+      const note = await openNote(page, spans);
+      await selectText(page, note, 2, 0);
+      // a phone's keyboard composes the word before the caret again
+      await cdp.send('Input.imeSetComposition', {
+        text: 'a',
+        selectionStart: 1,
+        selectionEnd: 1,
+        replacementStart: 0,
+        replacementEnd: 2,
+      });
+      await page.evaluate(() => document.execCommand('delete'));
+      await expect(note).toHaveText('');
+      await compose('');
+      await page.waitForTimeout(newUndoStep);
+
+      if (how === 'typing') await page.keyboard.type('kaba');
+      else await composeKaba();
+      await expect(note).toHaveText('kaba');
+      await page.waitForTimeout(newUndoStep);
+
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ControlOrMeta+z');
+      await expect(note).toHaveText('ab');
+      await expect(note.locator('.customized')).toHaveText('ab');
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ControlOrMeta+y');
+      await expect(note).toHaveText('kaba');
+      await expectSaved(page, note, 'en', [{text: 'kaba', ws: 'en'}]);
+    });
+  }
 
   test('undo in a never-filled field', async ({page}) => {
     const note = await openNote(page, []);
