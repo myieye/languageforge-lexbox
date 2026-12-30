@@ -18,7 +18,7 @@ test('nothing scrolls behind the buttons of the filters, and they speak of words
     return {scrolled: box.scrollTop, contentTop: box.getBoundingClientRect().top};
   });
   expect(scrolled).toBeGreaterThan(50);
-  for (const button of [reset, drawer.getByRole('button', {name: 'Close'})]) {
+  for (const button of [reset, drawer.locator('button').filter({has: page.locator('.i-mdi-close')}).first()]) {
     const box = (await button.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(contentTop + 1);
   }
