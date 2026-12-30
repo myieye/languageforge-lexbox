@@ -219,6 +219,11 @@ test.describe('Words hidden by a filter', () => {
     await expect(headwords()).toHaveText(['-qtwice']);
   });
 
+  test('an active filter is named in the words of the view', async () => {
+    await filterMissing('Meanings');
+    await expect(page.getByTestId('active-filters').getByRole('button')).toHaveText(['Missing: Meanings']);
+  });
+
   test('the active filters are named, and each can be removed by itself', async () => {
     const active = page.getByTestId('active-filters');
     const names = active.getByRole('button');
