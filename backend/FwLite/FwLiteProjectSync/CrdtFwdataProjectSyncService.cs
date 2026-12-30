@@ -191,7 +191,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),
             WithoutOtherVariantTypes(merged.Crdt, crdtVariantTypes), fwdataApi);
 
-        return new SyncResult(crdtChanges, fwdataChanges);
+        return new SyncResult(crdtChanges, fwdataChanges, merged.Refused);
     }
 
     /// <summary>

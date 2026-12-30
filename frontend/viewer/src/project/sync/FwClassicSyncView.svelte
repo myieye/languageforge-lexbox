@@ -74,7 +74,13 @@
       success: (result) => {
         const fwdataChangesText = $plural(result.syncResult?.fwdataChanges ?? 0, {one: '# change', other: '# changes'});
         const crdtChangesText = $plural(result.syncResult?.crdtChanges ?? 0, {one: '# change', other: '# changes'});
-        return $t`Sync complete. ${fwdataChangesText} were applied to FieldWorks Classic. ${crdtChangesText} were applied to FieldWorks Lite.`;
+        const complete = $t`Sync complete. ${fwdataChangesText} were applied to FieldWorks Classic. ${crdtChangesText} were applied to FieldWorks Lite.`;
+        const refusedMerges = result.syncResult?.refusedMerges;
+        if (!refusedMerges) return complete;
+        return `${complete} ${$plural(refusedMerges, {
+          one: '# merge could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.',
+          other: '# merges could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.',
+        })}`;
       },
       // TODO: Custom component that can expand or collapse the stacktrace
     });

@@ -345,10 +345,11 @@ public class SyncWorker(
             return ServerNeedsUpdate(e);
         }
 
-        logger.LogInformation("{ImportOrSync} result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}",
+        logger.LogInformation("{ImportOrSync} result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}, RefusedMerges: {RefusedMerges}",
             projectSnapshot is null ? "Import" : "Sync",
             result.CrdtChanges,
-            result.FwdataChanges);
+            result.FwdataChanges,
+            result.RefusedMerges);
 
         if (result.FwdataChanges == 0)
         {
