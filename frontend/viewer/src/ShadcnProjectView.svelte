@@ -5,6 +5,7 @@
   import TasksView from './project/tasks/TasksView.svelte';
   import DashboardView from './project/dashboard/DashboardView.svelte';
   import {initViewService} from '$lib/views/view-service.svelte';
+  import {initEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
   import DialogsProvider from '$lib/DialogsProvider.svelte';
   import {navigate, Route, useLocation, useRouter} from 'svelte-routing';
   import ActivityView from '$lib/activity/ActivityView.svelte';
@@ -13,7 +14,7 @@
   import PluginStudioView from '$lib/plugins/studio/PluginStudioView.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import type {HTMLAttributes} from 'svelte/elements';
-  import {useIdleService} from '$lib/services/idle-service';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectContext} from '$project/project-context.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
@@ -28,6 +29,7 @@
   } & HTMLAttributes<HTMLDivElement> = $props();
 
   initViewService();
+  initEntryAutosave();
   const features = useFeatures();
   const projectContext = useProjectContext();
 
