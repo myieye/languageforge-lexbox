@@ -61,6 +61,7 @@ public class ReferencesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         ["CustomView.ExampleFields.FieldId"] = "a fixed name of a field",
         ["CustomView.Vernacular.WsId"] = ByValue,
         ["CustomView.Analysis.WsId"] = ByValue,
+        ["ViewAssignment.ViewId"] = "readers ignore a view that is gone, and see it again when it comes back",
         ["Plugin.MediaUri"] = File,
         ["WritingSystem.WsId"] = OwnId,
         ["MorphType.Kind"] = OwnId,

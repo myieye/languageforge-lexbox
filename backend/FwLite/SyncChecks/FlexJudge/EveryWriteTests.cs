@@ -28,6 +28,7 @@ public class EveryWriteTests
         [nameof(IMiniLcmApi.CreateCustomView)] = NotInFieldWorks,
         [nameof(IMiniLcmApi.UpdateCustomView)] = NotInFieldWorks,
         [nameof(IMiniLcmApi.DeleteCustomView)] = NotInFieldWorks,
+        [nameof(IMiniLcmApi.SetDefaultView)] = NotInFieldWorks,
         [nameof(IMiniLcmApi.CreatePlugin)] = NotInFieldWorks,
         [nameof(IMiniLcmApi.UpdatePlugin)] = NotInFieldWorks,
         [nameof(IMiniLcmApi.DeletePlugin)] = NotInFieldWorks,
