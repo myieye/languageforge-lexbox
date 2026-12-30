@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Media;
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -160,7 +161,7 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
     }
 
     [Fact]
-    public async Task RecordingsWithoutAFileHere_ArentJoined()
+    public async Task RecordingsWithoutAFileHere_ArentJoined_InCustomFieldsToo()
     {
         CreateCustomFields(CellarPropertyType.MultiUnicode, CellarPropertyType.String);
         var (cache, data) = (FwData.Cache, FwData.Cache.DomainDataByFlid);
@@ -168,8 +169,8 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
         var metaData = cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
         int CustomField(CellarPropertyType type) => metaData.GetFields(LexEntryTags.kClassId, true, (int)CellarPropertyTypeFilter.All)
             .Single(f => metaData.IsCustom(f) && metaData.GetFieldType(f) == (int)type);
-        SetRecordings("A", "other.wav");
-        SetRecordings("B", "own.wav");
+        SetAll("A", "missing-other.wav");
+        SetAll("B", "missing-own.wav");
         var (a, b) = (await Entry(FwData, "A"), await Entry(FwData, "B"));
 
         await FwData.MergeEntries(a, b, b.Copy(), new Dictionary<Guid, Guid> { [Id("a1")] = Id("b1") }, true);
@@ -180,9 +181,9 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
             entry.CitationForm.get_String(audio), entry.LexemeFormOA.Form.get_String(audio), LexSense("b1").Definition.get_String(audio),
             data.get_MultiStringAlt(entry.Hvo, CustomField(CellarPropertyType.MultiUnicode), audio),
             data.get_StringProp(entry.Hvo, CustomField(CellarPropertyType.String))
-        }.Select(t => t.Text).Should().AllBe("own.wav");
+        }.Select(t => t.Text).Should().AllBe("missing-own.wav");
 
-        void SetRecordings(string name, string fileName) => NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        void SetAll(string name, string fileName) => NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
         {
             var (lexEntry, text) = (LexEntry(name), TsStringUtils.MakeString(fileName, audio));
             lexEntry.CitationForm.set_String(audio, text);
@@ -192,6 +193,83 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
             data.SetString(lexEntry.Hvo, CustomField(CellarPropertyType.String), text);
         });
     }
+
+    /// <summary>Other tests leave files with the usual names</summary>
+    /// <param name="homographs">Then FieldWorks merges the two headwords as well</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecordingsWithoutAFileHere_ArentJoined(bool homographs)
+    {
+        if (homographs) await Edit(FwData, "A", e => e.LexemeForm["en"] = "B");
+        SetRecordings("A", "missing-other.wav");
+        SetRecordings("B", "missing-own.wav");
+        var (a, b) = (await Entry(FwData, "A"), await Entry(FwData, "B"));
+
+        await FwData.MergeEntries(a, b, b.Copy(), new Dictionary<Guid, Guid> { [Id("a1")] = Id("b1") });
+
+        RecordingsOfB().Should().AllBe("missing-own.wav");
+        LexEntry("B").AlternateFormsOS.Should().HaveCount(homographs ? 0 : 1);
+    }
+
+    /// <summary>Both words have the same allomorph</summary>
+    [Fact]
+    public async Task RecordingsOfARepeatedAllomorph_ArentJoined()
+    {
+        var audio = FwData.Cache.WritingSystemFactory.GetWsFromStr(AudioWs);
+        FwData.Do(() =>
+        {
+            foreach (var name in new[] { "A", "B" })
+            {
+                var allomorph = Create<IMoStemAllomorphFactory>().Create();
+                LexEntry(name).AlternateFormsOS.Add(allomorph);
+                allomorph.MorphTypeRA = LexEntry(name).LexemeFormOA.MorphTypeRA;
+                allomorph.Form.SetVernacularDefaultWritingSystem("same");
+                allomorph.Form.set_String(audio, TsStringUtils.MakeString($"missing-{name}.wav", audio));
+            }
+        });
+        var (a, b) = (await Entry(FwData, "A"), await Entry(FwData, "B"));
+
+        await FwData.MergeEntries(a, b, b.Copy());
+
+        LexEntry("B").AlternateFormsOS.Where(f => f.Form.VernacularDefaultWritingSystem.Text == "same")
+            .Select(f => f.Form.get_String(audio).Text).Should().Equal("missing-B.wav");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARecordingThatWasChosen_IsKept_AlsoWithoutItsFileHere(bool homographs)
+    {
+        if (homographs) await Edit(FwData, "A", e => e.LexemeForm["en"] = "B");
+        await Recording("own.wav");
+        SetRecordings("A", "missing-other.wav");
+        SetRecordings("B", "own.wav");
+        var (a, b) = (await Entry(FwData, "A"), await Entry(FwData, "B"));
+        var result = b.Copy();
+        (result.CitationForm[AudioWs], result.LexemeForm[AudioWs]) = (a.CitationForm[AudioWs], a.LexemeForm[AudioWs]);
+        result.Senses[0].Definition[AudioWs] = a.Senses[0].Definition[AudioWs];
+
+        await FwData.MergeEntries(a, b, result, new Dictionary<Guid, Guid> { [Id("a1")] = Id("b1") });
+
+        RecordingsOfB().Should().AllBe("missing-other.wav");
+    }
+
+    private string[] RecordingsOfB()
+    {
+        var audio = FwData.Cache.WritingSystemFactory.GetWsFromStr(AudioWs);
+        var entry = LexEntry("B");
+        return [entry.CitationForm.get_String(audio).Text, entry.LexemeFormOA.Form.get_String(audio).Text, LexSense("b1").Definition.get_String(audio).Text];
+    }
+
+    private void SetRecordings(string name, string fileName) => NonUndoableUnitOfWorkHelper.Do(FwData.Cache.ActionHandlerAccessor, () =>
+    {
+        var audio = FwData.Cache.WritingSystemFactory.GetWsFromStr(AudioWs);
+        var (lexEntry, text) = (LexEntry(name), TsStringUtils.MakeString(fileName, audio));
+        lexEntry.CitationForm.set_String(audio, text);
+        lexEntry.LexemeFormOA.Form.set_String(audio, text);
+        lexEntry.SensesOS[0].Definition.set_String(audio, text);
+    });
 
     private async Task Merge(bool inLite)
     {

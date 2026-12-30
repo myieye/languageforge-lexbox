@@ -458,7 +458,7 @@
       <VariantOfLine {entry} class="px-4 pb-2 max-md:text-center md:mb-2" />
       {#if merged.state === 'merged'}
         <div class="mb-2 px-2">
-          <MergedEntryAlert into={merged.entry} unsaved={unsent.length > 0} onundo={undoMerge} />
+          <MergedEntryAlert mergedId={entryId} into={merged.entry} unsaved={unsent.length > 0} onundo={undoMerge} />
         </div>
       {:else if deleted && merged.state}
         <div class="mb-2 px-2">
@@ -544,7 +544,7 @@
       </div>
       {#if merged.state === 'merged'}
         <div class="px-2">
-          <MergedEntryAlert into={merged.entry} onundo={undoMerge} />
+          <MergedEntryAlert mergedId={entryId} into={merged.entry} onundo={undoMerge} />
         </div>
       {:else if deletedEntry.current}
         <DeletedEntryAlert deletionSynced={deletedEntry.current.deletionSynced} {restore} />

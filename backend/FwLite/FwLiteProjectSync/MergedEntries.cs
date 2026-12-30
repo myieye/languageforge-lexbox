@@ -15,7 +15,8 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
     /// beside another headword: only a merge does that, so it is one also when somebody moved, edited or deleted some of the rest before the sync.
     /// An overlooked merge syncs as moves and a delete, which deletes what only the CRDT knows of the entry: comments, and what was added since the last sync.
     /// Two senses only count as combined if the texts are there too: an example that was moved before its sense was deleted looks the same otherwise.
-    /// A sense without examples and pictures is only looked for in its own entry, or the one that it was merged into.
+    /// One without examples and pictures is only looked for in its own entry, or the one that it was merged into. There a text must be exactly
+    /// what FieldWorks makes of the two: people also copy a text before they delete a sense, or write one that has its words.
     /// </summary>
     /// <param name="formsOf">the headword and allomorphs of an entry in FieldWorks</param>
     /// <param name="hasCustomTextsOf">whether the first one has the custom texts of the second one</param>
@@ -63,15 +64,21 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
         foreach (var entry in before.Where(e => entries.ContainsKey(e.Id))) FindByTexts(entry, entriesAfter[entries[entry.Id]]);
         return new(entries, senses);
 
-        // A sense without examples and pictures leaves only one sign: another one has got its texts
+        // A sense without examples and pictures leaves only one sign: another one has got all it had, with a text joined as only a merge does
         void FindByTexts(Entry entry, Entry into)
         {
-            foreach (var sense in entry.Senses.Where(s => !sensesAfter.ContainsKey(s.Id) && !PartsOf(s).Any()))
+            var gone = entry.Senses.Where(s => !sensesAfter.ContainsKey(s.Id)).ToArray();
+            foreach (var sense in gone.Where(s => !PartsOf(s).Any()))
             {
-                if (TheOnly(into.Senses.Where(s => sensesBefore.TryGetValue(s.Id, out var old) && !HasTextsOf(old, sense) && HasTextsOf(s, sense)).Select(s => s.Id)) is { } intoId)
+                if (TheOnly(into.Senses.Where(s => sensesBefore.TryGetValue(s.Id, out var old) && HasBecomePartOf(s, old, sense, gone)).Select(s => s.Id)) is { } intoId)
                     senses[sense.Id] = intoId;
             }
         }
+
+        bool HasBecomePartOf(Sense into, Sense intoBefore, Sense sense, Sense[] gone) =>
+            HasTextsOf(into, sense) && sense.SemanticDomains.All(d => into.SemanticDomains.Any(o => o.Id == d.Id))
+            && (MergedTexts.IsAnyJoined(into.Gloss, intoBefore.Gloss, sense.Gloss, [.. gone.Select(s => s.Gloss)])
+                || MergedTexts.IsAnyJoined(into.Definition, intoBefore.Definition, sense.Definition, [.. gone.Select(s => s.Definition)]));
 
         static IEnumerable<Guid> PartsOf(Sense sense) => sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));
         static Guid? TheOnly(IEnumerable<Guid> ids) => ids.Distinct().Take(2).ToArray() is [var id] && id != Guid.Empty ? id : null;
