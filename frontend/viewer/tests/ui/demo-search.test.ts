@@ -27,7 +27,7 @@ test('the demo project puts exact glosses first', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   // in the wanted order; the shorter the word, the later it should be
-  const glosses = {ddddd: 'patq', cccc: 'p\u00E1tq', bbb: 'hut; patq', aa: 'patqs', a: 'the longer patq'};
+  const glosses = {ddddd: 'patq', cccc: 'p\u00E1tq', bbbb: 'hut; patq', ccc: 'to patq', aa: 'patqs', a: 'the longer patq'};
   for (const [word, gloss] of Object.entries(glosses).reverse()) await projectPage.api.createEntryWithForms({seh: word}, undefined, gloss);
 
   await projectPage.entriesList.searchInput.fill('patq');

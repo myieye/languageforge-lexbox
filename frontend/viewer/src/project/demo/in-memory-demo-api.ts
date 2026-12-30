@@ -115,11 +115,16 @@ function headwordMatchRank(headword: string, query: string, matchDiacritics = fa
   return exact === 0 ? 0 : exact > 0 ? 1 : 2;
 }
 
-/** GlossMatchRank in StringExtensions.cs: an exact gloss, an exact one in a list, then the less there is besides the query. */
+/** GlossMatchRank in StringExtensions.cs: an exact gloss, an exact one in a list, then the less there is besides the query, which counts more inside another word. */
 function glossMatchRank(gloss: string, query: string, matchDiacritics = false): number | undefined {
   function lettersBesides(text: string, matchDiacritics: boolean): number {
     const [folded, search] = [text.trim(), query].map(value => foldText(value, {matchDiacritics}));
-    return folded.includes(search) ? folded.length - search.length : Infinity;
+    let fewest = Infinity;
+    for (let start = folded.indexOf(search); start >= 0; start = folded.indexOf(search, start + 1)) {
+      const insideWord = /[\p{L}\p{M}\p{N}]$/u.test(folded.slice(0, start)) || /^[\p{L}\p{M}\p{N}]/u.test(folded.slice(start + search.length));
+      fewest = Math.min(fewest, folded.length - search.length + (insideWord ? 5 : 0));
+    }
+    return fewest;
   }
   const whole = lettersBesides(gloss, matchDiacritics);
   if (whole === Infinity) return undefined;
