@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {DemoProjectPage} from './demo-project.page';
@@ -110,6 +111,30 @@ test('what is being typed is saved when another view makes its field read-only',
     await selectView(page, 'FieldWorks Classic');
   }
 });
+
+for (const [change, view] of [['makes its field read-only', 'Test view'], ['hides its field', 'Without them']]) {
+  test(`what is being typed is saved when another view ${change}, without a blur or change event`, async ({page}) => {
+    const {entryId} = await openWord(page, id => id === 'lexemeForm' || id === 'note');
+    await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
+      id: crypto.randomUUID(), name: 'Without them', base,
+      entryFields: [{fieldId: 'citationForm'}], senseFields: [{fieldId: 'gloss'}], exampleFields: [],
+    }), ViewBase.FwLite);
+    const saved = () => page.evaluate(async id => JSON.stringify(await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id)), entryId);
+    // WebKit doesn't always send them when a focused field is taken away
+    await page.evaluate(() => ['blur', 'focusout', 'change'].forEach(type => window.addEventListener(type, (event) => {
+      if (event.target instanceof HTMLElement && event.target.matches('[data-field-id] :is(input, .ProseMirror)')) event.stopImmediatePropagation();
+    }, true)));
+
+    for (const [fieldId, text] of [['lexemeForm', 'typed word'], ['note', 'typed note']]) {
+      await selectView(page, 'FieldWorks Classic');
+      await page.locator(`[data-field-id="${fieldId}"] :is(input, [contenteditable])`).first().click();
+      await page.keyboard.type(text);
+      expect(await saved()).not.toContain(text);
+      await selectView(page, view);
+      await expect.poll(saved).toContain(text);
+    }
+  });
+}
 
 test('a link in a read-only field can be followed but not removed', async ({page}) => {
   const {entryId} = await openWord(page, id => id !== 'citationForm');
@@ -240,6 +265,47 @@ test('what a task shows beside its own field stays read-only, and so does the wi
   await expect(popup.locator('[data-field-id="gloss"] input:not([readonly])')).toHaveCount(0);
   await expect(popup.locator('[data-field-id="gloss"] button:has(.i-mdi-lock-outline)').first()).toBeVisible();
   await expect(popup.locator('[data-field-id="definition"] [contenteditable=true]').first()).toBeVisible();
+});
+
+test('a meaning stays when its examples are all that the view shows, and they are read-only', async ({page}) => {
+  await openWord(page, () => true);
+  await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
+    id: crypto.randomUUID(), name: 'Only examples', base,
+    entryFields: [{fieldId: 'lexemeForm'}], senseFields: [], exampleFields: [{fieldId: 'sentence', isReadOnly: true}],
+  }), ViewBase.FwLite);
+  await selectView(page, 'Only examples');
+  await expect(page.locator('[data-field-id="sentence"]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-field-id="gloss"]:visible')).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /Add (Meaning|Example)/})).toHaveCount(0);
+  await expect(page.locator('button:has(.i-mdi-trash-can):visible')).toHaveCount(0);
+});
+
+test('saving a view says what the form opened with, so that marks from elsewhere stay', async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  await page.evaluate(async ({base, role}) => {
+    const {addCustomView, setProjectRole, demoApi} = window.__PLAYWRIGHT_UTILS__;
+    setProjectRole(role);
+    await addCustomView({
+      id: crypto.randomUUID(), name: 'Mine', base,
+      entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'note', isReadOnly: true}], senseFields: [{fieldId: 'gloss'}], exampleFields: [],
+    });
+    const update = demoApi.updateCustomView.bind(demoApi);
+    demoApi.updateCustomView = (view, before) => {
+      (window as {sent?: unknown}).sent = JSON.parse(JSON.stringify({view, before}));
+      return update(view, before);
+    };
+  }, {base: ViewBase.FwLite, role: UserProjectRole.Manager});
+  await page.locator('button:has(.i-mdi-layers)').first().click();
+  await page.getByRole('button', {name: 'Manage views'}).click();
+  await page.getByRole('button', {name: 'Edit Mine'}).click();
+  const edit = page.getByRole('dialog', {name: 'Edit Custom View'});
+  await edit.getByRole('button', {name: 'Gloss: can be edited'}).click();
+  await edit.getByRole('button', {name: 'Save View'}).click();
+  await expect(edit).toBeHidden();
+  const {view, before} = await page.evaluate(() => (window as unknown as {sent: Record<'view' | 'before', ICustomView>}).sent);
+  expect(view.senseFields).toEqual([{fieldId: 'gloss', isReadOnly: true}]);
+  expect(before?.senseFields).toEqual([{fieldId: 'gloss'}]);
+  expect(before?.entryFields).toEqual([{fieldId: 'lexemeForm'}, {fieldId: 'note', isReadOnly: true}]);
 });
 
 for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) {

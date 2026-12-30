@@ -3338,7 +3338,7 @@ msgid "Fields"
 msgstr "Bidang"
 
 #: src/project/tasks/TaskList.svelte
-msgid "Fields that are read-only in the view \"{0}\" have no tasks here."
+msgid "Fields that are read-only in the view \"{0}\" have no tasks here. To see them, choose another view."
 msgstr ""
 
 #: src/project/SyncDialog.svelte
@@ -6838,7 +6838,7 @@ msgid "See your account, other projects or the rest of the app"
 msgstr ""
 
 #: src/lib/views/custom/CustomViewForm.svelte
-msgid "Select \"{0}\" behind a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
+msgid "Select \"{0}\" next to a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
 msgstr ""
 
 #. Dialog title with field name
