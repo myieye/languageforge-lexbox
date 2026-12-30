@@ -27,9 +27,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return (DryRunSyncResult)await Sync(crdtApi, fwdataApi, projectSnapshot, true);
     }
 
-    /// <param name="beforeSave">Called when everything is merged, before FwData is saved. Not called in a dry run.</param>
+    /// <param name="beforeSave">
+    /// Called when everything is merged, before FwData is saved. Not called in a dry run.
+    /// Gets what belongs in <see cref="ProjectSnapshot.LexemeForms"/> of the next snapshot.
+    /// </param>
     public virtual async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
-        Func<Task>? beforeSave = null)
+        Func<LexemeFormRecord, Task>? beforeSave = null)
     {
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot, beforeSave);
     }
@@ -44,7 +47,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return await SyncOrImportInternal(crdtApi, fwdataApi, dryRun, projectSnapshot: null);
     }
 
-    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, Func<Task>? beforeSave = null)
+    private async Task<SyncResult> SyncOrImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, bool dryRun, ProjectSnapshot? projectSnapshot, Func<LexemeFormRecord, Task>? beforeSave = null)
     {
         using var activity = FwLiteProjectSyncActivitySource.Value.StartActivity();
         if (crdtApi is not CrdtMiniLcmApi crdt) // maybe the argument type should be changed?
@@ -107,13 +110,14 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             }
         }
 
+        var swaps = new LexemeFormSwaps(crdt, crdtApi, fwdata, fwdataApi as RecordingMiniLcmApi, logger);
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, swaps);
 
         if (!dryRun)
         {
-            if (beforeSave is not null) await beforeSave();
+            if (beforeSave is not null) await beforeSave(swaps.GetRecord());
             fwdata.Save();
             return syncResult;
         }
@@ -130,7 +134,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, LexemeFormSwaps swaps)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -156,8 +160,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await MorphTypeSync.Sync(projectSnapshot.MorphTypes, currentFwDataMorphTypes, crdtApi);
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
+        var (snapshotEntries, swapChanges) = await swaps.Sync(projectSnapshot);
+        crdtChanges += swapChanges.CrdtChanges;
+        fwdataChanges += swapChanges.FwdataChanges;
+
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
-        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
+        crdtChanges += await EntrySync.SyncFull(snapshotEntries, currentFwDataEntries, crdtApi);
         fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);

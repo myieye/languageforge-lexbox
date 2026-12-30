@@ -21,32 +21,32 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
         return await JsonSerializer.DeserializeAsync<ProjectSnapshot>(file, harmonyConfig.Value.JsonSerializerOptions);
     }
 
-    public virtual async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup)
+    public virtual async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup, LexemeFormRecord? lexemeForms = null)
     {
-        await SaveProjectSnapshot(project, await TakeProjectSnapshot(crdtApi), keepBackup);
+        await SaveProjectSnapshot(project, await TakeProjectSnapshot(crdtApi, lexemeForms), keepBackup);
     }
 
     /// <summary>
     /// Writes a snapshot that isn't the project's yet, see <see cref="ReplaceProjectSnapshot"/>
     /// </summary>
-    public async Task WriteProjectSnapshot(IMiniLcmReadApi crdtApi, string path)
+    public async Task WriteProjectSnapshot(IMiniLcmReadApi crdtApi, string path, LexemeFormRecord lexemeForms)
     {
-        await WriteProjectSnapshot(path, await TakeProjectSnapshot(crdtApi));
+        await WriteProjectSnapshot(path, await TakeProjectSnapshot(crdtApi, lexemeForms));
     }
 
     /// <summary>
-    /// Moves a snapshot written by <see cref="WriteProjectSnapshot(IMiniLcmReadApi, string)"/> into place
+    /// Moves a snapshot written by <see cref="WriteProjectSnapshot(IMiniLcmReadApi, string, LexemeFormRecord)"/> into place
     /// </summary>
     public void ReplaceProjectSnapshot(FwDataProject project, string newSnapshotPath)
     {
         File.Move(newSnapshotPath, SnapshotPath(project), overwrite: true);
     }
 
-    private static Task<ProjectSnapshot> TakeProjectSnapshot(IMiniLcmReadApi crdtApi)
+    private static async Task<ProjectSnapshot> TakeProjectSnapshot(IMiniLcmReadApi crdtApi, LexemeFormRecord? lexemeForms)
     {
         if (crdtApi is not CrdtMiniLcmApi)
             throw new InvalidOperationException("CrdtApi must be of type CrdtMiniLcmApi to regenerate project snapshot.");
-        return crdtApi.TakeProjectSnapshot();
+        return await crdtApi.TakeProjectSnapshot() with { LexemeForms = lexemeForms };
     }
 
     public async Task<bool> RegenerateProjectSnapshotAtCommit(SnapshotAtCommitService snapshotService, FwDataProject project, Guid commitId,

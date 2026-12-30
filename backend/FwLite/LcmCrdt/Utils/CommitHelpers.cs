@@ -1,3 +1,4 @@
+using LcmCrdt.Harmony;
 using SIL.Harmony.Core;
 
 namespace LcmCrdt.Utils;
@@ -10,6 +11,11 @@ public static class CommitHelpers
     public const string TemplateProp = "Template";
     // Author of the commits FwHeadless's merge writes. Mirrored by FIELDWORKS_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string FieldWorksAuthorName = "FieldWorks";
+    /// <summary>
+    /// The client id for commits of FwHeadless's merge, the same in every project. Apps look for it, so it can never change.
+    /// Unlike the author name, it isn't on the server's media commits. Merges without it aren't seen by <see cref="LexemeFormEdit"/>.
+    /// </summary>
+    public static readonly Guid FieldWorksClientId = new("4727b351-ef31-429d-9ab0-21a58faa8ea1");
 
     public static DateTimeOffset? SyncDate(this CommitBase commit)
     {
