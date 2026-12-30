@@ -1,4 +1,5 @@
 using FluentAssertions.Execution;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 
@@ -50,6 +51,69 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         component.ComponentSenseId.Should().BeNull();
         component.ComplexFormHeadword.Should().Be("complex form");
         component.ComponentHeadword.Should().Be("component");
+    }
+
+    // "aa" comes first in the alphabet, "es" in the list
+    [Theory]
+    [InlineData("en", "", "en", "-en")]
+    [InlineData("es", "", "es", "-es")]
+    [InlineData("aa es", "", "es", "-es")]
+    [InlineData("en", "es", "en", "-en")]
+    [InlineData("es", "en", "en", "en")]
+    [InlineData("es", "aa", "es", "-es")]
+    [InlineData("aa en-Zxxx-x-audio", "", "aa", "-aa")]
+    public async Task ComplexFormComponentHeadwords_AreInTheFirstLanguageThatHasOne(string lexemeForms, string citationForms, string stem, string suffix)
+    {
+        foreach (var ws in new[] { "en-Zxxx-x-audio", "es", "aa" })
+        {
+            await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = ws, Name = ws, Abbreviation = ws, Font = "Arial" });
+        }
+        MultiString Texts(string writingSystems)
+        {
+            var texts = new MultiString();
+            // a recording that isn't there: FieldWorks projects leave it out
+            foreach (var ws in writingSystems.Split(' ', StringSplitOptions.RemoveEmptyEntries)) texts[ws] = ws.EndsWith("audio") ? MediaUri.NotFound.ToString() : ws;
+            return texts;
+        }
+        Entry NewWord(MorphTypeKind morphType) => new()
+        {
+            Id = Guid.NewGuid(), LexemeForm = Texts(lexemeForms), CitationForm = Texts(citationForms), MorphType = morphType,
+        };
+        var complexForm = await Api.CreateEntry(NewWord(MorphTypeKind.Stem));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, await Api.CreateEntry(NewWord(MorphTypeKind.Suffix))));
+
+        var link = (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+
+        link.ComplexFormHeadword.Should().Be(stem);
+        link.ComponentHeadword.Should().Be(suffix);
+    }
+
+    [Fact]
+    public async Task ComplexFormComponentHeadwords_FollowTextsAndTheOrderOfLanguages()
+    {
+        await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "es", Name = "es", Abbreviation = "es", Font = "Arial" });
+        var word = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "es", "es" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, word));
+        (await Name()).Should().Be("es");
+
+        await SetText("en", "en");
+        (await Name()).Should().Be("en");
+
+        await SetText("en", " ");
+        (await Name()).Should().Be("es");
+
+        await SetText("en", "en");
+        await Api.MoveWritingSystem("es", WritingSystemType.Vernacular, new(null, "en"));
+        (await Name()).Should().Be("es");
+
+        async Task<string?> Name() => (await Api.GetEntry(_complexFormEntryId))!.Components.Should().ContainSingle().Subject.ComponentHeadword;
+        async Task SetText(WritingSystemId ws, string text)
+        {
+            var before = (await Api.GetEntry(word.Id))!;
+            var after = before.Copy();
+            after.LexemeForm[ws] = text;
+            await Api.UpdateEntry(before, after);
+        }
     }
 
     [Fact]
