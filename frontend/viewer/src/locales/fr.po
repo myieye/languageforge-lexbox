@@ -3468,6 +3468,10 @@ msgstr ""
 msgid "Find a topic"
 msgstr ""
 
+#: src/lib/whats-new/entries.ts
+msgid "Find a word through its meaning in English or another language"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
 #. Search field placeholder in picker
@@ -4346,6 +4350,10 @@ msgstr ""
 #: src/project/browse/EntryMenu.svelte
 #: src/project/review/ReviewBar.svelte
 msgid "Mark reviewed"
+msgstr ""
+
+#: src/lib/whats-new/entries.ts
+msgid "Mark the words you have checked, and see which ones still need checking"
 msgstr ""
 
 #. List of possible duplicates (words that look alike): shown where a set was, with Undo

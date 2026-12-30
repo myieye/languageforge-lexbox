@@ -3463,6 +3463,10 @@ msgstr "Find a semantic domain by typing an ordinary word"
 msgid "Find a topic"
 msgstr "Find a topic"
 
+#: src/lib/whats-new/entries.ts
+msgid "Find a word through its meaning in English or another language"
+msgstr "Find a word through its meaning in English or another language"
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
 #. Search field placeholder in picker
@@ -4342,6 +4346,10 @@ msgstr "Mark or unmark as reviewed"
 #: src/project/review/ReviewBar.svelte
 msgid "Mark reviewed"
 msgstr "Mark reviewed"
+
+#: src/lib/whats-new/entries.ts
+msgid "Mark the words you have checked, and see which ones still need checking"
+msgstr "Mark the words you have checked, and see which ones still need checking"
 
 #. List of possible duplicates (words that look alike): shown where a set was, with Undo
 #: src/lib/merge/DuplicatesView.svelte
