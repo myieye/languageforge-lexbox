@@ -96,11 +96,11 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     internal readonly record struct ReplayWindow(CheckpointCommit? ResumeFrom, SortedSet<Commit> Commits);
 
     /// <summary>
-    /// Doesn't wait in the app's transaction while the app holds the lock for it, see <see cref="LockForTransaction"/>.
+    /// Doesn't wait when <see cref="IsInLockedTransaction"/>, because the app has the lock then.
     /// </summary>
     public AwaitableDisposable<IDisposable> Lock()
     {
-        if (_lock.IsHeldForTransaction && IsInTransaction) return new(Task.FromResult<IDisposable>(new HeldByApp()));
+        if (IsInLockedTransaction) return new(Task.FromResult<IDisposable>(new HeldByApp()));
         return _lock.Lock.LockAsync();
     }
 
@@ -171,6 +171,9 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     public bool IsInTransaction => _dbContext.Database.CurrentTransaction is not null;
+
+    /// <summary>in the app's transaction, while the app holds the lock for it, see <see cref="LockForTransaction"/></summary>
+    public bool IsInLockedTransaction => _lock.IsHeldForTransaction && IsInTransaction;
 
 
     public async Task<(Commit? oldestChange, Commit[] newCommits)> FilterExistingCommits(ICollection<Commit> commits)

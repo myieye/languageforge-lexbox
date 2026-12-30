@@ -4,6 +4,7 @@ using MiniLcm.Exceptions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm.Project;
+using MiniLcm.SyncHelpers;
 using SIL.Harmony.Core;
 
 namespace LcmCrdt.Tests.SaveAtOnce;
@@ -148,6 +149,26 @@ public class SaveAtOnceTests : IAsyncLifetime
         var saved = await Api.UpdateVariant(before, after);
         saved.Comment["en"].GetPlainText().Should().Be("typed");
         saved.Types.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task UpdateSense_ThatIsInAnotherEntryByNow_SavesNothing()
+    {
+        var other = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "other" } });
+        var sense = _entry.Senses[0];
+        await Api.MoveSense(other.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await ShouldSaveNothing(() => Api.UpdateSense(_entry.Id, sense, Edited(sense)));
+    }
+
+    [Fact]
+    public async Task UpdateExampleSentence_ThatIsInAnotherSenseByNow_SavesNothing()
+    {
+        var sense = _entry.Senses[0];
+        var example = sense.ExampleSentences[0];
+        await Api.MoveExampleSentence(_entry.Id, _entry.Senses[1].Id, example.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await ShouldSaveNothing(() => Api.UpdateExampleSentence(_entry.Id, sense.Id, example, Edited(example)));
     }
 
     [Fact]
@@ -377,6 +398,26 @@ public class SaveAtOnceTests : IAsyncLifetime
         const int sqliteBusy = 5;
         refused!.SqliteErrorCode.Should().Be(sqliteBusy);
         await ShouldHaveSaved(Api, after);
+    }
+
+    [Fact]
+    public async Task AWriteThatWaitedForAnUpdate_GetsALaterTime()
+    {
+        // a server that knows a later time of this device would take the write for one that it has
+        await using var other = await SecondWindow.Open(_fixture.DbPath!);
+        var syncState = await _fixture.DataModel.GetSyncState();
+        Task<Entry>? write = null;
+
+        await Api.UpdateEntry(_entry, Edited(_entry), InterceptedApi.Create(Api, _ =>
+        {
+            if (write is not null) return;
+            write = Task.Run(() => other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "waited" } }));
+            Thread.Sleep(300);
+        }));
+        var waited = await write!;
+
+        var commits = (await _fixture.DataModel.GetChanges(syncState)).MissingFromClient;
+        commits.OrderBy(c => c.CompareKey).Last().ChangeEntities.Should().Contain(c => c.EntityId == waited.Id);
     }
 
     [Fact]
