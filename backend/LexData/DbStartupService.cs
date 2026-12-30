@@ -100,7 +100,14 @@ public class DbStartupService : IHostedService
     {
         const long migrationLock = 7_276_041_532;
         var databaseCreator = dbContext.Database.GetService<IRelationalDatabaseCreator>();
-        if (!await databaseCreator.ExistsAsync(cancellationToken)) await databaseCreator.CreateAsync(cancellationToken);
+        try
+        {
+            if (!await databaseCreator.ExistsAsync(cancellationToken)) await databaseCreator.CreateAsync(cancellationToken);
+        }
+        catch (PostgresException e) when (e is { SqlState: PostgresErrorCodes.DuplicateDatabase })
+        {
+            //another pod was faster
+        }
         await dbContext.Database.OpenConnectionAsync(cancellationToken);
         try
         {
