@@ -60,9 +60,12 @@ public class LookupTypesTests
     private static IEnumerable<string> References(Type type)
     {
         var o = (IObjectWithId)Faker.Generate(type)!;
+        if (o is IHasCustomFields withFields) withFields.CustomFields = new() { Texts = { [Guid.NewGuid()] = new() } };
         var properties = type.GetProperties().Where(p => p.Name != nameof(IObjectWithId.Id) && p.GetIndexParameters().Length == 0)
-            .Select(p => (p.Name, Ids: Ids(p.GetValue(o)))).ToArray();
-        return o.GetReferences().Select(id => $"{type.Name}.{properties.FirstOrDefault(p => p.Ids.Contains(id)).Name ?? "something else"}").Distinct();
+            .Select(p => (p.Name, Type: p.PropertyType, Value: p.GetValue(o))).ToArray();
+        properties.Where(p => p.Value is null && (p.Type == typeof(Guid?) || p.Type.GetMethod(nameof(IObjectWithId.GetReferences)) is not null)).Select(p => p.Name)
+            .Should().BeEmpty($"what {type.Name} refers to by these can only be seen when they are set");
+        return o.GetReferences().Select(id => $"{type.Name}.{properties.FirstOrDefault(p => Ids(p.Value).Contains(id)).Name ?? "something else"}").Distinct();
     }
 
     private static Guid[] Ids(object? value) => value switch
