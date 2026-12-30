@@ -116,6 +116,21 @@ public abstract class SearchExtraFieldsTestsBase : MiniLcmTestBase
         (await Search("ta", ExtraSearchFields.Notes | ExtraSearchFields.ExcludeCoreMatches)).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(ExtraSearchFields.All)]
+    [InlineData(ExtraSearchFields.Notes)]
+    public async Task ALongNoteDoesNotMoveItsWord_AndAMatchInANoteAloneComesLast(ExtraSearchFields fields)
+    {
+        var text = new RichString(string.Join(" ", Enumerable.Repeat("ask an older speaker", 50)));
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Note = { ["en"] = text }, Senses = [new() { Gloss = { ["en"] = "lion" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new() { Gloss = { ["en"] = "lion" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "a" }, Note = { ["en"] = new RichString("lion") } });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "cccc" }, Senses = [new() { Gloss = { ["en"] = "a kind of mountain lion" } }] });
+
+        (await Search("lion", fields)).Should().Equal("aa", "bbb", "cccc", "a");
+        (await Search("lion", ExtraSearchFields.None)).Should().Equal("aa", "bbb", "cccc");
+    }
+
     [Fact]
     public async Task Notes_AreFoundLikeOtherTexts_ButNotByTheAddressOfARecording()
     {
