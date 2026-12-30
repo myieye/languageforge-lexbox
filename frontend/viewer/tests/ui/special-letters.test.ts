@@ -255,7 +255,7 @@ test.describe('Special letters', () => {
 
   test('works for picking an entry', async ({page}) => {
     await openEntry();
-    await page.getByRole('button', {name: 'Component', exact: true}).click();
+    await page.getByRole('button', {name: 'Link a component', exact: true}).click();
     const dialog = page.getByRole('dialog');
     const search = dialog.getByRole('textbox').first();
     await expect(search).toBeFocused();
@@ -322,7 +322,7 @@ test.describe('Special letters', () => {
 
     test('is above the keyboard when picking an entry', async ({page}) => {
       await openEntry();
-      await page.getByRole('button', {name: 'Component', exact: true}).click();
+      await page.getByRole('button', {name: 'Link a component', exact: true}).click();
       const search = page.getByRole('dialog').getByRole('textbox').first();
       await search.click();
       await search.fill('z');
