@@ -1632,6 +1632,7 @@ msgid "Download page"
 msgstr "Page de téléchargement"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Download Picture"
 msgstr "Télécharger une image"
 
