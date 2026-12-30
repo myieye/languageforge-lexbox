@@ -2865,6 +2865,7 @@ msgstr "Página de descarga"
 
 #. Button in the dialog "Edit picture": saves the picture file on the device
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Download picture"
 msgstr "Descargar foto"
 
@@ -3210,15 +3211,15 @@ msgid "Entries that nobody has reviewed, or that changed since."
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with examples"
-msgstr "Entradas con ejemplos"
-
-#: src/project/dashboard/DashboardView.svelte
-msgid "Entries with grammatical info."
+msgid "Entries with examples for every sense"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with semantic domains"
+msgid "Entries with grammatical info. for every sense"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains for every sense"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
@@ -6154,6 +6155,7 @@ msgstr ""
 
 #. Stands in the word list for a word that has a photo and no text or recording yet
 #: src/lib/components/dictionary/UnwrittenWord.svelte
+#: src/lib/components/dictionary/unwritten-word.ts
 #: src/project/add-words/AddWordsView.svelte
 #: src/project/add-words/ExistingWords.svelte
 msgid "Photo without a word"
@@ -6594,6 +6596,7 @@ msgstr "Grabar Palabra o Mostrar como"
 
 #. Stands in the word list for a word that has a recording and no text yet
 #: src/lib/components/dictionary/UnwrittenWord.svelte
+#: src/lib/components/dictionary/unwritten-word.ts
 #: src/project/add-words/AddWordsView.svelte
 #: src/project/browse/EntryRow.svelte
 msgid "Recorded word"
@@ -8280,6 +8283,10 @@ msgstr ""
 msgid "The other device's copy of this project shares no writing system with yours."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/picture-actions.ts
+msgid "The picture was not saved, because its meaning was deleted"
+msgstr ""
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "The plugin “{0}” is asking to make this change to your dictionary:"
 msgstr ""
@@ -8353,6 +8360,10 @@ msgstr ""
 #. Under the title "Link a component". {0} = headword of the open word
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 msgid "The word or meaning you select becomes part of {0}."
+msgstr ""
+
+#: src/project/add-words/added-words.svelte.ts
+msgid "The word stays in the dictionary, because something was added to it there."
 msgstr ""
 
 #. Relevant view: Lite
@@ -9136,6 +9147,7 @@ msgstr ""
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/components/dictionary/unwritten-word.ts
 #: src/lib/components/field-editors/badge-list.svelte
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
@@ -9144,8 +9156,6 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
-#: src/lib/entry-editor/entry-autosave.svelte.ts
-#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
@@ -9627,14 +9637,12 @@ msgstr ""
 msgid "Words that nobody has reviewed, or that changed since."
 msgstr ""
 
-#. Title of a card on the dashboard: how many words have a part of speech. Lite view
 #: src/project/dashboard/DashboardView.svelte
-msgid "Words with a part of speech"
+msgid "Words with a part of speech for every meaning"
 msgstr ""
 
-#. Title of a card on the dashboard: how many words have at least one example sentence. Lite view
 #: src/project/dashboard/DashboardView.svelte
-msgid "Words with examples"
+msgid "Words with examples for every meaning"
 msgstr ""
 
 #. Title of a card on the dashboard: how many words have at least one meaning. Lite view; the Classic view says 'Entries with senses'
@@ -9642,9 +9650,8 @@ msgstr ""
 msgid "Words with meanings"
 msgstr ""
 
-#. Title of a card on the dashboard: how many words have at least one semantic domain. Lite view
 #: src/project/dashboard/DashboardView.svelte
-msgid "Words with semantic domains"
+msgid "Words with semantic domains for every meaning"
 msgstr ""
 
 #: src/project/add-words/AddWordsView.svelte

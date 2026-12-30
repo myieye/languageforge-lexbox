@@ -1,0 +1,22 @@
+import {goP,go,step,wait,shot,toasts,S,all,word,diff,act,dlg,pid,restart,killBrowser,kb} from './lib.mjs';
+// the newcomer completes the collected words on the phone, in the editor and in tasks, and closes at bad moments
+const P=5812,C='farm';let b=await all(P,'Harmony',C);
+const D=async l=>{const n=await all(P,'Harmony',C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,300));b=n;return n};
+const idOf=w=>Object.keys(b).find(i=>word(b[i])===w);
+const srvUp=async()=>{for(let i=0;i<60;i++){try{const x=await fetch(`http://localhost:${P}/api/mini-lcm/Harmony/${C}/entries?count=1`);if(x.ok)return}catch{}await wait(500)}};
+let p;const reopen=async u=>{p=await goP(P,u,'p6');await wait(4500)};
+const url=w=>`/project/${C}/browse?entryId=${idOf(w)}&entryOpen=true`;
+const f=(id,n=0,i=0)=>p.locator(`[data-field-id="${id}"]`).nth(n).locator('input:not([type=checkbox]),[contenteditable=true]').nth(i);
+const ty=async(l,s)=>{await l.tap();await wait(150);await p.keyboard.press('End');await p.keyboard.type(s,{delay:25})};
+await reopen(url('w1x0'));
+await step(p,'6 definition, then browser killed 0.4 s after leaving',async()=>{await ty(f('definition'),'def one');await ty(f('gloss'),' g1');await wait(400);killBrowser(p);await wait(1200)});await D('def one, maybe g1');
+await reopen(url('w1x0'));await step(p,'6 back',async()=>[await f('gloss').inputValue(),await toasts(p)]);await D('back');
+await step(p,'6 type, Back button of the phone',async()=>{await ty(f('gloss'),' g2');await p.goBack();await wait(1200);return p.url().slice(-60)});await D('g2');
+await p.goto(`http://localhost:${P}`+url('w1x1'));await wait(3000);
+await step(p,'6 type, reload at once',async()=>{await ty(f('gloss'),' g3');await p.reload();await wait(3500);return [await f('gloss').inputValue(),await toasts(p)]});await D('g3');
+await step(p,'6 frozen backend: type in two fields, go to another word, type, kill both',async()=>{const s=pid(P);process.kill(s,'SIGSTOP');await ty(f('gloss'),' g4');await ty(f('definition'),'d4');await p.getByRole('button',{name:/Close|Back/}).first().tap().catch(()=>{});await wait(700);await shot(p,'p6_f');const t=await toasts(p);process.kill(s,'SIGKILL');killBrowser(p);await wait(1500);return t});
+restart('B',P);await srvUp();await wait(3000);await reopen(url('w1x1'));await step(p,'6 after both killed',async()=>{await wait(2000);await shot(p,'p6_g');return [await f('gloss').inputValue(),await toasts(p)]});await D('g4 d4?');
+await step(p,'6 new word dialog half filled, app killed',async()=>{await p.goto(`http://localhost:${P}/project/${C}/browse`);await wait(3000);await p.getByRole('button',{name:'New word'}).first().tap();await wait(1200);await p.getByRole('dialog').locator('[data-field-id="lexemeForm"] input').first().tap();await p.keyboard.type('halfword',{delay:20});await p.getByRole('dialog').locator('[data-field-id="gloss"] input').first().tap();await p.keyboard.type('half gloss',{delay:20});await wait(700);killBrowser(p);await wait(1200)});
+await reopen(`/project/${C}/browse`);await step(p,'6 new word again',async()=>{await p.getByRole('button',{name:'New word'}).first().tap();await wait(1500);await shot(p,'p6_n');const v=await p.getByRole('dialog').locator('input').evaluateAll(x=>x.map(e=>e.value).filter(Boolean));const s=pid(P);process.kill(s,'SIGSTOP');const d=p.getByRole('dialog');if(!v.includes('halfword')){await d.locator('[data-field-id="lexemeForm"] input').first().fill('halfword');await d.locator('[data-field-id="gloss"] input').first().fill('half gloss')}await d.getByRole('button',{name:/^Add word/}).last().tap();await wait(1500);await p.reload();await wait(1500);process.kill(s,'SIGCONT');await wait(6000);await shot(p,'p6_n2');return [v,await toasts(p),(await p.locator('body').innerText()).replace(/\s+/g,' ').slice(0,200)]});await D('halfword once?');
+await step(p,'6 tasks',async()=>{await p.goto(`http://localhost:${P}/project/${C}/tasks`);await wait(3000);await shot(p,'p6_t');return (await p.locator('main').last().innerText()).replace(/\s+/g,' ').slice(0,600)});
+await p.b.close();

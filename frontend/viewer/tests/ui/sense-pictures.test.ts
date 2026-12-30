@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {expect, test, type Locator, type Page} from '@playwright/test';
 
 import type {IEntry, IPicture} from '$lib/dotnet-types';
@@ -719,6 +720,68 @@ test.describe('Sense pictures', () => {
     await dialog.getByRole('button', {name: 'Save'}).click();
     await expect(page.locator('[data-sonner-toast]').filter({hasText: 'This picture was deleted'})).toBeVisible();
     await expect(dialog.locator('.ProseMirror').first()).toHaveText('late caption');
+  });
+
+  test('says so when the meaning is deleted elsewhere while a new picture is open, and shows the caption to copy', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    const picturesField = page.locator('[data-field-id="pictures"]').first();
+    await picturesField.locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: TEST_PNG});
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.type('typed caption');
+
+    await page.evaluate(async () => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const [entry] = await demoApi.searchEntries('ambuka');
+      await demoApi.deleteSense(entry.id, entry.senses[0].id);
+    });
+
+    await expect(dialog).toHaveCount(0);
+    const toast = page.locator('[data-sonner-toast]');
+    await expect(toast).toContainText('The picture was not saved, because its meaning was deleted');
+    await expect(toast).toContainText('typed caption');
+    const downloading = page.waitForEvent('download');
+    await toast.getByRole('button', {name: 'Download picture'}).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe('photo.png');
+    expect(await readFile(await download.path())).toEqual(TEST_PNG);
+    await expect(toast).toBeVisible(); // the first try can fail or be cancelled
+  });
+
+  test('offers the replacement of a picture whose meaning is deleted elsewhere before it is saved', async ({page}) => {
+    const {dialog} = await openEditor(page);
+    await dialog.locator('input[type="file"]').setInputFiles({name: 'better.png', mimeType: 'image/png', buffer: TEST_PNG});
+    await expect(dialog.getByRole('button', {name: 'Save'})).toBeEnabled();
+
+    await page.evaluate(async () => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const [entry] = await demoApi.searchEntries('ambuka');
+      await demoApi.deleteSense(entry.id, entry.senses[0].id);
+    });
+    const downloading = page.waitForEvent('download');
+    await page.locator('[data-sonner-toast]').getByRole('button', {name: 'Download picture'}).click();
+    expect((await downloading).suggestedFilename()).toBe('better.png');
+  });
+
+  test('says nothing of a deleted meaning when another word is opened over the dialog', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.selectEntryByFilter('ambuka');
+    const picturesField = page.locator('[data-field-id="pictures"]').first();
+    await picturesField.locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: TEST_PNG});
+    await expect(page.getByRole('dialog')).toBeVisible();
+    const other = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('nyumba'))[0].id);
+    await page.evaluate((id) => {
+      const url = new URL(location.href);
+      url.searchParams.set('entryId', id);
+      history.pushState(null, '', url);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, other);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.waitForTimeout(500);
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   });
 
   test('Cancel also discards a caption that was kept before the new picture was replaced', async ({page}) => {

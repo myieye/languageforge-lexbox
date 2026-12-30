@@ -3,6 +3,7 @@ import {gt} from 'svelte-i18n-lingui';
 import type {ReadonlyDeep} from 'type-fest';
 
 import type {IEntry} from '$lib/dotnet-types';
+import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
 import {AppNotification} from '$lib/notifications/notifications';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {useViewService} from '$lib/views/view-service.svelte';
@@ -42,7 +43,7 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
   const viewService = useViewService();
   return (entry) => {
     if (!autosave.interrupted || !autosave.hasUnsaved(entry.id)) return;
-    const title = writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || gt`Untitled`;
+    const title = writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || unwrittenName(entry, writingSystemService.vernacular);
     AppNotification.display(
       gt`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`,
       {type: 'warning', timeout: 'long'},
@@ -56,7 +57,7 @@ export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   return (edited, typedTexts, removed) => {
-    const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView) || gt`Untitled`;
+    const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView) || unwrittenName(edited, writingSystemService.vernacular);
     const text = typedTexts.join('\n');
     const title =
       removed === 'all' ? gt`"${headword}" was deleted while you were changing it`
