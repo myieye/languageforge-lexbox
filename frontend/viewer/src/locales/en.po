@@ -8350,6 +8350,10 @@ msgstr "The word may not have been added. Try again when the connection is back.
 msgid "The word or meaning you select becomes part of {0}."
 msgstr "The word or meaning you select becomes part of {0}."
 
+#: src/project/add-words/added-words.svelte.ts
+msgid "The word stays in the dictionary, because something was added to it there."
+msgstr "The word stays in the dictionary, because something was added to it there."
+
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry you select becomes a variant of {0}."
 #. Under the title "Add variant". {0} = headword of the current word

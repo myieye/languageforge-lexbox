@@ -1,5 +1,6 @@
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture, type ISemanticDomain} from '$lib/dotnet-types';
+import {defaultSense} from '$lib/utils';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {ConnectionLostError} from '$lib/services/backend-connection';
 import {flushSync} from 'svelte';
@@ -393,6 +394,43 @@ describe('taking a word off', () => {
     await vi.waitFor(() => expect(only().lexemeForm.seh).toBe('mwezi'));
   });
 
+  it.each<[string, (entry: IEntry) => void]>([
+    ['a note', entry => { entry.note.en = {spans: [{text: 'a note', ws: 'en'}]}; }],
+    ['a meaning', entry => { entry.senses.push({...defaultSense(entry.id), gloss: {en: 'home'}}); }],
+    ['a gloss in another language', entry => { entry.senses[0].gloss.fr = 'maison'; }],
+    ['a definition', entry => { entry.senses[0].definition.en = {spans: [{text: 'where people live', ws: 'en'}]}; }],
+    ['a caption', entry => { entry.senses[0].pictures[0].caption.en = {spans: [{text: 'our house', ws: 'en'}]}; }],
+    ['a custom field', entry => { entry.customFields = {texts: {field: {en: {spans: [{text: 'custom', ws: 'en'}]}}}}; }],
+  ])('a word that got %s in the dictionary stays', async (_, change) => {
+    const words = open();
+    const word = words.addText(undefined, 'nyumba');
+    words.setGloss(word, 'house');
+    words.addPhoto(photo());
+    record(words);
+    await settled(words);
+    change(only());
+    words.remove(word);
+    words.commitRemoval();
+    await vi.waitFor(() => expect(words.words).toEqual([word]));
+    only();
+    expect(word.status).toBe('saved');
+  });
+
+  it('a word with everything that this page can add is deleted', async () => {
+    const words = open();
+    words.topic = {id: 'topic', code: '6.5', name: {en: 'Working with buildings'}, abbreviation: {}, description: {}, predefined: true};
+    const word = words.addText(undefined, 'nyumba');
+    words.setGloss(word, 'house');
+    words.addPhoto(photo());
+    record(words);
+    await settled(words);
+    expect(only().senses[0]).toMatchObject({pictures: [{}], semanticDomains: [{id: 'topic'}]});
+    words.remove(word);
+    words.commitRemoval();
+    await vi.waitFor(() => expect(entries.size).toBe(0));
+    expect(words.words).toEqual([]);
+  });
+
   it('a word that somebody else deleted does not come back', async () => {
     const words = open();
     const word = words.addText(undefined, 'nyumba');
@@ -427,6 +465,55 @@ describe('the word on the card was changed by somebody else, and then it gets so
     words.remove(word);
     words.commitRemoval();
     await vi.waitFor(() => expect(entries.size).toBe(0));
+  });
+
+  it('a word for a photo that got one in the dictionary becomes a word of its own', async () => {
+    const words = open();
+    const word = words.addPhoto(photo());
+    await settled(words);
+    const other = only();
+    other.lexemeForm.seh = 'mkono';
+    other.senses[0].gloss.en = 'arm';
+    words.addText(undefined, 'dzanja');
+    words.setGloss(word, 'hand');
+    await settled(words);
+    const all = [...entries.values()];
+    expect(all.map(({lexemeForm, senses}) => [lexemeForm.seh, ...senses.map(({gloss, pictures}) => [gloss.en, pictures.length])]))
+      .toEqual([['mkono', ['arm', 1]], ['dzanja', ['hand', 1]]]);
+    expect(all[1].id).toBe(word.id);
+    expect(words.words).toEqual([word]);
+  });
+
+  it('a recording does not replace the one that somebody else made', async () => {
+    const words = open();
+    words.addText(undefined, 'mkono');
+    await settled(words);
+    only().lexemeForm['seh-Zxxx-x-audio'] = 'media/theirs';
+    record(words);
+    await settled(words);
+    const recordings = [...entries.values()].map(({lexemeForm}) => lexemeForm['seh-Zxxx-x-audio']);
+    expect(recordings).toEqual(['media/theirs', expect.stringMatching(/flac$/)]);
+  });
+
+  it('a meaning comes beside the one that somebody else wrote', async () => {
+    const words = open();
+    const word = words.addText(undefined, 'mkono');
+    words.addPhoto(photo());
+    await settled(words);
+    only().senses[0].gloss.en = 'arm';
+    words.setGloss(word, 'hand');
+    await settled(words);
+    expect(only().senses.map(({gloss}) => gloss.en)).toEqual(['arm', 'hand']);
+  });
+
+  it('the same word from somebody else stays one', async () => {
+    const words = open();
+    words.addPhoto(photo());
+    await settled(words);
+    only().lexemeForm.seh = 'mkono';
+    words.addText(undefined, 'mkono');
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('mkono');
   });
 
   it('a meaning for a word that was merged is not lost', async () => {
