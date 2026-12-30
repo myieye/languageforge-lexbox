@@ -46,7 +46,6 @@ import {
   type IPlugin,
   ViewBase,
   MorphTypeKind,
-  SortField,
 } from '$lib/dotnet-types';
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
