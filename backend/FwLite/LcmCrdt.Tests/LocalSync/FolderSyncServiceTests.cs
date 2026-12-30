@@ -216,4 +216,22 @@ public class FolderSyncServiceTests : IAsyncLifetime
 
         (await _b.GetService<SyncRepository>().GetLatestSyncedCommitDate()).Should().BeNull("b has never synced with Lexbox");
     }
+
+    [Fact]
+    public async Task ARestoredWord_GetsBackWhatOthersAddedMeanwhile_InTheSameSync()
+    {
+        var word = await _a.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await SyncWithFolder(_a, _folder.Path);
+        await SyncWithFolder(_b, _folder.Path);
+        await _a.Api.DeleteEntry(word.Id);
+        await _b.Api.CreateSense(word.Id, new Sense { Gloss = { ["en"] = "fruit" } });
+        await SyncWithFolder(_b, _folder.Path);
+        await _a.GetService<EntryRestoreService>().RestoreEntry(word.Id);
+
+        (await SyncWithFolder(_a, _folder.Path)).Synced.Should().BeTrue();
+        await SyncWithFolder(_b, _folder.Path);
+
+        (await _a.Api.GetEntry(word.Id))!.Senses.Should().ContainSingle();
+        (await _b.Api.GetEntry(word.Id))!.Senses.Should().ContainSingle();
+    }
 }

@@ -105,8 +105,9 @@ public class SyncService(
             }
             logger.LogInformation("Synced project {ProjectName} with server", project.Name);
             UpdateSyncStatus(SyncStatus.Success);
+            syncResults = await syncResultsProcessor.RestoreLateParts(remoteModel, syncResults, syncedCommits: null);
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
-            await syncRepository.UpdateSyncDate(syncDate);
+            if (syncResults.IsSynced) await syncRepository.UpdateSyncDate(syncDate);
             await TryRefreshUserRole(server, project, refreshServerProjects);
             // Best-effort: if the push listener failed to start at project-open (e.g. user was offline), this
             // restarts it now that we know auth + network are healthy. If it's already running, the cache

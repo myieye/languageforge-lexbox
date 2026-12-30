@@ -68,8 +68,9 @@ Some things may not come back:
   publication. FieldWorks Lite lists what it left out.
 - Information that only FieldWorks Classic knows, such as pronunciations and variants, if the
   deletion has already reached it. If you notice a mistake, restore the word soon.
-- A meaning, example sentence or link that someone added to the word while offline, if it reaches you
-  only after you restored the word. Ask them to add it again.
+
+What someone else added to the word, or moved into it, may not be there right away if it hasn't reached
+you yet. It comes back when your device or theirs syncs.
 
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
 You can only choose **Restore** while the deleted word is still open, or in the message after you
