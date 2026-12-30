@@ -130,6 +130,24 @@ public class AllomorphTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task AnInfixHasItsPositionsAmongItsEnvironments()
+    {
+        var entry = await NewEntry("um", MorphTypeKind.Infix);
+        var position = NewEnvironment("/ [C] _");
+        var environment = NewEnvironment("/ _ [V]");
+        var infix = (IMoAffixAllomorph)AddAffix(entry, "im", MorphTypeKind.Infix);
+        Edit(() =>
+        {
+            infix.PhoneEnvRC.Add(environment);
+            infix.PositionRS.Add(position);
+            infix.PositionRS.Add(environment); // FieldWorks allows the same one in both, and twice
+            infix.PositionRS.Add(position);
+        });
+
+        (await Read(entry))[1].Environments.Select(env => env.Text).Should().BeEquivalentTo("/ _ [V]", "/ [C] _");
+    }
+
+    [Fact]
     public async Task NoSuchEntry()
     {
         (await Api.GetAllomorphs(Guid.NewGuid()).ToArrayAsync()).Should().BeEmpty();

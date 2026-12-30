@@ -27,8 +27,10 @@ public partial class FwDataMiniLcmApi
                 _ => AllomorphKind.Affix,
             },
             IsAbstract = form.IsAbstract,
-            // null for an affix process
+            // AllomorphEnvironments is null for an affix process
             Environments = [.. (form.AllomorphEnvironments ?? Enumerable.Empty<IPhEnvironment>())
+                .Concat((form as IMoAffixAllomorph)?.PositionRS ?? Enumerable.Empty<IPhEnvironment>())
+                .Distinct()
                 .Select(env => new AllomorphEnvironment
                 {
                     Id = env.Guid,

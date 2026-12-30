@@ -32,7 +32,8 @@ The allomorphs are in the same order as in FieldWorks Classic. Each line shows:
 
 - **The form**, in each of your writing systems.
 - **Where it is used**, for example `/ _ [V]` for "before a vowel". FieldWorks Classic calls
-  this an environment. If your project gives the environment a name, that is shown too.
+  this an environment. If your project gives the environment a name, that is shown too. For an
+  infix, this includes its position.
 - **Its morph type**, if it isn't the same as the entry's.
 - **Abstract**, if it is marked as an abstract form.
 
