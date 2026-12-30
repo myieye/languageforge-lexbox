@@ -21,6 +21,7 @@
   }: Props = $props();
 
   const writingSystemService = useWritingSystemService();
+  const partOfSpeech = $derived(sense.partOfSpeech && writingSystemService.pickBestAlternative(sense.partOfSpeech.name, 'analysis').trim());
 </script>
 
 <ListItem {...rest}>
@@ -30,9 +31,9 @@
   </div>
   <div class="flex justify-between items-baseline">
     <p class="text-muted-foreground">{writingSystemService.firstDef(sense).padStart(1, '–')}</p>
-    {#if sense.partOfSpeech}
-      <Badge>
-        {writingSystemService.pickBestAlternative(sense.partOfSpeech.name, 'analysis')}
+    {#if partOfSpeech}
+      <Badge class="max-w-1/2 shrink">
+        <span class="truncate" title={partOfSpeech}>{partOfSpeech}</span>
       </Badge>
     {/if}
   </div>

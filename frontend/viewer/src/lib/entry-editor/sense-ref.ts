@@ -1,4 +1,4 @@
-import type {ISense} from '$lib/dotnet-types';
+import type {IEntry, ISense} from '$lib/dotnet-types';
 import type {WritingSystemService} from '$project/data';
 import type {View} from '$lib/views/view-data';
 import type {ReadonlyDeep} from 'type-fest';
@@ -51,9 +51,34 @@ export function senseLabelInEntry(
   return typeof found === 'object' ? senseLabel(writingSystemService, view, found) : undefined;
 }
 
-/** "nyumba₂ (2 · house)", or whichever part exists. */
-export function linkLabel(headword: string | undefined, senseLabel: string | undefined): string | undefined {
-  return headword && senseLabel ? `${headword} (${senseLabel})` : headword || senseLabel;
+export type LinkLabelParts = {headword?: string; number?: number; partOfSpeech?: string; text?: string};
+
+/** What a link to an entry, or to one of its senses, shows. The part of speech only if the view has that field. */
+export function linkLabelParts(
+  writingSystemService: WritingSystemService,
+  view: View,
+  entry: IEntry,
+  senseId: string | undefined,
+): LinkLabelParts {
+  const headword = writingSystemService.viewBestHeadwordWithHomograph(entry, view);
+  const found = senseInEntry(entry, senseId);
+  if (typeof found !== 'object') return {headword};
+  const {sense, number} = found;
+  const showPartOfSpeech = view.senseFields.some(f => f.fieldId === 'partOfSpeechId' && f.show);
+  return {
+    headword,
+    number,
+    partOfSpeech: showPartOfSpeech && sense.partOfSpeech
+      ? writingSystemService.pickBestAlternative(sense.partOfSpeech.name, 'analysis').trim() || undefined
+      : undefined,
+    text: writingSystemService.viewFirstGlossOrDef(sense, view) || undefined,
+  };
+}
+
+/** "nyumba₂ (2 · Noun · house)", or whichever parts exist. LinkLabel.svelte is the same with markup. */
+export function linkLabel({headword, number, partOfSpeech, text}: LinkLabelParts): string | undefined {
+  const sense = [number, partOfSpeech, text].filter(Boolean).join(' · ');
+  return headword && sense ? `${headword} (${sense})` : headword || sense || undefined;
 }
 
 /** "Sense 2: house", numbered like the sense headers, for a dialog that adds something to the sense. */

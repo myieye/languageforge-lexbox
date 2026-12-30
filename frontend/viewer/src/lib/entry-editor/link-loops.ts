@@ -4,7 +4,7 @@ import {pt} from '$lib/views/view-text';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useWritingSystemService} from '$project/data';
 import {gt} from 'svelte-i18n-lingui';
-import {linkLabel, senseLabelInEntry} from './sense-ref';
+import {linkLabel, linkLabelParts} from './sense-ref';
 
 /**
  * Whether `toId` already leads to `fromId`, over components and "variant of" links alike. Links to a sense count as
@@ -41,7 +41,7 @@ export function useRefuseLink() {
       closesLoop(fromId, toId, ids => api.getEntriesByIds(ids)),
     ]);
     if (!current || (sense && !current.senses.some(s => s.id === sense.id))) {
-      const deleted = linkLabel(headword, senseLabelInEntry(writingSystemService, view, picked, sense?.id)) ?? headword;
+      const deleted = linkLabel({...linkLabelParts(writingSystemService, view, picked, sense?.id), headword}) ?? headword;
       return gt`Can't link ${deleted}, because it was deleted.`;
     }
     if (!isLoop) return undefined;

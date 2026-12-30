@@ -60,7 +60,7 @@
       }}
     >
       <span class="justify-self-end">{i + 1}:</span>
-      <span class="max-w-52 overflow-x-clip text-ellipsis whitespace-nowrap">{reorderName}</span>
+      <span class="max-w-52 sm:max-w-80 overflow-x-clip text-ellipsis whitespace-nowrap">{reorderName}</span>
       {#if i === displayIndex || i === currIndex}
         <Icon icon="i-mdi-chevron-double-left" class={cn('size-4', i === displayIndex && 'text-primary')} />
       {/if}
