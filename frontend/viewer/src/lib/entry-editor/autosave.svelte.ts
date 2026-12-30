@@ -104,7 +104,7 @@ export class Autosave<T extends {id: string}> {
     for (const id of [...this.#unsaved.keys()]) void this.#recover(id);
   }
 
-  async #recover(id: string): Promise<void> {
+  async #recover(id: string, refused?: UnsavedEdit<T>): Promise<void> {
     let current: T | undefined;
     try {
       current = await unlessConnectionLost(() => this.options.load(id));
@@ -114,6 +114,7 @@ export class Autosave<T extends {id: string}> {
     }
     const edits = this.#unsaved.get(id);
     if (!edits || !isInterrupted(edits)) return;
+    if (refused && same(refused.before, current)) throw new Error('A save was refused, though nobody changed what it began with'); // or it would be tried for ever
     const {merged, conflicts} = mergeEdits<T | undefined>(edits, current);
     if (conflicts.length) this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts), whatIsRemoved(current, conflicts));
     if (!current || !merged || same(current, merged)) {
@@ -134,7 +135,7 @@ export class Autosave<T extends {id: string}> {
         if (!this.#unsaved.get(id)?.includes(edit)) return; // redone already, with an edit before it
         edit.status = 'unanswered';
         this.#keep(id, this.#unsaved.get(id)!);
-        await this.#recover(id);
+        await this.#recover(id, edit);
         return;
       }
       // The backend accepts an edit to a part that was deleted, and drops it.
