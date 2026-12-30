@@ -447,4 +447,314 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         await Api.CreateComplexFormType(complexFormType);
         await Api.RemoveComplexFormType(_complexFormEntryId, Guid.NewGuid());
     }
+
+    private static readonly Guid UnspecifiedComplexFormTypeId = new("fec038ed-6a8c-4fa5-bc96-a4f515a98c50");
+
+    private async Task EnsureUnspecifiedComplexFormTypeExists()
+    {
+        if (await Api.GetComplexFormType(UnspecifiedComplexFormTypeId) is not null) return;
+        await Api.CreateComplexFormType(new() { Id = UnspecifiedComplexFormTypeId, Name = new() { { "en", "Unspecified Complex Form" } } });
+    }
+
+    [Fact]
+    public async Task FirstComponent_MakesTheEntryAnUnspecifiedComplexForm()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+
+        var entry = await Api.GetEntry(_complexFormEntryId);
+        entry!.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(UnspecifiedComplexFormTypeId);
+    }
+
+    [Fact]
+    public async Task FirstComponent_KeepsTypesTheEntryAlreadyHas()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var compound = await Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "compound" } } });
+        await Api.AddComplexFormType(_complexFormEntryId, compound.Id);
+
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+
+        var entry = await Api.GetEntry(_complexFormEntryId);
+        entry!.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(compound.Id);
+    }
+
+    [Fact]
+    public async Task SecondComponent_LeavesAnOldComplexFormWithoutAType()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        await BaseApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+        var secondComponent = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "second" } } });
+
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, secondComponent));
+
+        (await ComplexFormTypeIds()).Should().BeEmpty();
+    }
+
+    private async Task<Guid[]> ComplexFormTypeIds() =>
+        [.. (await Api.GetEntry(_complexFormEntryId))!.ComplexFormTypes.Select(t => t.Id)];
+
+    private async Task<ComplexFormType> CreateType(string name) =>
+        await Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", name } } });
+
+    /// <summary>The way the editor saves</summary>
+    private async Task SetTypesInTheEditor(params Guid[] typeIds)
+    {
+        var before = (await Api.GetEntry(_complexFormEntryId))!;
+        var after = before.Copy();
+        after.ComplexFormTypes = [.. (await Api.GetComplexFormTypes().ToArrayAsync()).Where(t => typeIds.Contains(t.Id))];
+        var updated = await Api.UpdateEntry(before, after);
+        updated.ComplexFormTypes.Select(t => t.Id).Should().BeEquivalentTo(await ComplexFormTypeIds());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemovingTheLastType_MakesAComplexFormUnspecified(bool inTheEditor)
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var compound = await CreateType("compound");
+        await Api.AddComplexFormType(_complexFormEntryId, compound.Id);
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+
+        if (inTheEditor) await SetTypesInTheEditor();
+        else await Api.RemoveComplexFormType(_complexFormEntryId, compound.Id);
+
+        (await ComplexFormTypeIds()).Should().Equal(UnspecifiedComplexFormTypeId);
+    }
+
+    [Fact]
+    public async Task RemovingOneOfTwoTypes_AddsNone()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var compound = await CreateType("compound");
+        var idiom = await CreateType("idiom");
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+        await SetTypesInTheEditor(compound.Id, idiom.Id);
+
+        await SetTypesInTheEditor(idiom.Id);
+
+        (await ComplexFormTypeIds()).Should().Equal(idiom.Id);
+    }
+
+    [Fact]
+    public async Task RemovingUnspecified_KeepsItWhileThereAreComponents()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+
+        await SetTypesInTheEditor();
+        (await ComplexFormTypeIds()).Should().Equal(UnspecifiedComplexFormTypeId);
+
+        var component = (await Api.GetEntry(_complexFormEntryId))!.Components.Single();
+        await Api.DeleteComplexFormComponent(component);
+        await SetTypesInTheEditor();
+        (await ComplexFormTypeIds()).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReplacingAType_LeavesOnlyTheNewOne(bool inOneStep)
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var compound = await CreateType("compound");
+        var idiom = await CreateType("idiom");
+        await Api.AddComplexFormType(_complexFormEntryId, compound.Id);
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+
+        if (!inOneStep) await SetTypesInTheEditor();
+        await SetTypesInTheEditor(idiom.Id);
+
+        (await ComplexFormTypeIds()).Should().Equal(idiom.Id);
+    }
+
+    [Fact]
+    public async Task TheFirstRealType_ReplacesUnspecified()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var compound = await CreateType("compound");
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+
+        await SetTypesInTheEditor(UnspecifiedComplexFormTypeId, compound.Id);
+        (await ComplexFormTypeIds()).Should().Equal(compound.Id);
+
+        await SetTypesInTheEditor(UnspecifiedComplexFormTypeId, compound.Id);
+        (await ComplexFormTypeIds()).Should().BeEquivalentTo([UnspecifiedComplexFormTypeId, compound.Id]);
+    }
+
+    [Fact]
+    public async Task RemoveComplexFormType_WithoutTheWrapper_AddsNone()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var compound = await CreateType("compound");
+        await Api.AddComplexFormType(_complexFormEntryId, compound.Id);
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(_complexFormEntry, _componentEntry));
+
+        await BaseApi.RemoveComplexFormType(_complexFormEntryId, compound.Id);
+
+        (await ComplexFormTypeIds()).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(MorphTypeKind.Root, MorphTypeKind.Stem)]
+    [InlineData(MorphTypeKind.BoundRoot, MorphTypeKind.BoundStem)]
+    [InlineData(MorphTypeKind.Particle, MorphTypeKind.Particle)]
+    public async Task FirstComponent_TurnsARootIntoAStem(MorphTypeKind morphType, MorphTypeKind expected)
+    {
+        var complexForm = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "root" } }, MorphType = morphType });
+
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _componentEntry));
+
+        (await Api.GetEntry(complexForm.Id))!.MorphType.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task CreatingAnEntryWithComponents_MakesItAnUnspecifiedComplexForm()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var complexForm = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "new complex form" } }, MorphType = MorphTypeKind.Root };
+        complexForm.Components = [ComplexFormComponent.FromEntries(complexForm, _componentEntry)];
+
+        await Api.CreateEntry(complexForm);
+
+        var entry = await Api.GetEntry(complexForm.Id);
+        using var _ = new AssertionScope();
+        entry!.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(UnspecifiedComplexFormTypeId);
+        entry.MorphType.Should().Be(MorphTypeKind.Stem);
+    }
+
+    [Fact]
+    public async Task CreatingAComponentOfABareEntry_MakesThatEntryAnUnspecifiedComplexForm()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var component = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "new component" } } };
+        component.ComplexForms = [ComplexFormComponent.FromEntries(_complexFormEntry, component)];
+
+        await Api.CreateEntry(component);
+
+        var entry = await Api.GetEntry(_complexFormEntryId);
+        entry!.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(UnspecifiedComplexFormTypeId);
+    }
+
+    [Fact]
+    public async Task FirstComponentAddedByUpdatingTheEntry_MakesItAnUnspecifiedComplexForm()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var complexForm = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", "edited" } }, MorphType = MorphTypeKind.Root });
+        var edited = complexForm.Copy();
+        edited.Components = [ComplexFormComponent.FromEntries(edited, _componentEntry)];
+
+        await Api.UpdateEntry(complexForm, edited);
+
+        var entry = await Api.GetEntry(complexForm.Id);
+        using var _ = new AssertionScope();
+        entry!.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(UnspecifiedComplexFormTypeId);
+        entry.MorphType.Should().Be(MorphTypeKind.Stem);
+    }
+
+    [Fact]
+    public async Task FirstComponentOfARootThatAlreadyHasAType_TurnsItIntoAStem()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var compound = await Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "compound" } } });
+        var complexForm = await Api.CreateEntry(new() { LexemeForm = { { "en", "root" } }, MorphType = MorphTypeKind.Root, ComplexFormTypes = [compound] });
+        var edited = complexForm.Copy();
+        edited.Components = [ComplexFormComponent.FromEntries(edited, _componentEntry)];
+
+        var updated = await Api.UpdateEntry(complexForm, edited);
+
+        using var _ = new AssertionScope();
+        updated.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(compound.Id);
+        updated.MorphType.Should().Be(MorphTypeKind.Stem);
+    }
+
+    [Fact]
+    public async Task FirstComponentAndATypeInOneEdit_KeepsThatType()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var compound = await Api.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "compound" } } });
+        var edited = _complexFormEntry.Copy();
+        edited.ComplexFormTypes = [compound];
+        edited.Components = [ComplexFormComponent.FromEntries(edited, _componentEntry)];
+
+        var updated = await Api.UpdateEntry(_complexFormEntry, edited);
+
+        updated.ComplexFormTypes.Should().ContainSingle().Which.Id.Should().Be(compound.Id);
+    }
+
+    [Fact]
+    public async Task FirstComponentInAProjectWithoutTheUnspecifiedType_OnlyTurnsARootIntoAStem()
+    {
+        if (await Api.GetComplexFormType(UnspecifiedComplexFormTypeId) is not null) await Api.DeleteComplexFormType(UnspecifiedComplexFormTypeId);
+        var complexForm = await Api.CreateEntry(new() { LexemeForm = { { "en", "root" } }, MorphType = MorphTypeKind.Root });
+
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _componentEntry));
+
+        var entry = await Api.GetEntry(complexForm.Id);
+        using var _ = new AssertionScope();
+        entry!.Components.Should().ContainSingle();
+        entry.ComplexFormTypes.Should().BeEmpty();
+        entry.MorphType.Should().Be(MorphTypeKind.Stem);
+    }
+
+    [Fact]
+    public async Task CreatingAnEntryWithoutItsComponents_KeepsItBare()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var complexForm = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "deferred" } }, MorphType = MorphTypeKind.Root };
+        complexForm.Components = [ComplexFormComponent.FromEntries(complexForm, _componentEntry)];
+
+        await Api.CreateEntry(complexForm, CreateEntryOptions.WithoutComplexFormsAndComponents);
+
+        var entry = await Api.GetEntry(complexForm.Id);
+        using var _ = new AssertionScope();
+        entry!.ComplexFormTypes.Should().BeEmpty();
+        entry.MorphType.Should().Be(MorphTypeKind.Root);
+    }
+
+    [Fact]
+    public async Task RestoringADeletedComplexForm_GivesItBackAsItWas()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var complexForm = await CreateOldComplexForm();
+
+        await Api.DeleteEntry(complexForm.Id);
+        // what the viewer's restore does
+        await Api.CreateEntry(complexForm, CreateEntryOptions.AsIs);
+
+        await ShouldStillBeAnOldComplexForm(complexForm.Id);
+    }
+
+    [Fact]
+    public async Task RestoringTheOnlyComponent_LeavesTheComplexFormAsItWas()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var complexForm = await CreateOldComplexForm();
+        var component = (await Api.GetEntry(_componentEntryId))!;
+
+        await Api.DeleteEntry(component.Id);
+        await Api.CreateEntry(component, CreateEntryOptions.AsIs);
+
+        await ShouldStillBeAnOldComplexForm(complexForm.Id);
+    }
+
+    /// <summary>a root with a component and without a type, as older apps and FieldWorks projects have them</summary>
+    private async Task<Entry> CreateOldComplexForm()
+    {
+        var complexForm = await BaseApi.CreateEntry(new() { LexemeForm = { { "en", "old" } }, MorphType = MorphTypeKind.Root });
+        await BaseApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, _componentEntry));
+        await ShouldStillBeAnOldComplexForm(complexForm.Id);
+        return (await Api.GetEntry(complexForm.Id))!;
+    }
+
+    private async Task ShouldStillBeAnOldComplexForm(Guid id)
+    {
+        var entry = await Api.GetEntry(id);
+        using var _ = new AssertionScope();
+        entry!.Components.Should().ContainSingle();
+        entry.ComplexFormTypes.Should().BeEmpty();
+        entry.MorphType.Should().Be(MorphTypeKind.Root);
+    }
 }
