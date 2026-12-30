@@ -2,10 +2,13 @@ using System.Diagnostics.CodeAnalysis;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.CustomJsonPatches;
+using LcmCrdt.Objects;
 using LcmCrdt.Utils;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
@@ -241,6 +244,140 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         await SyncShouldGive("From(moved last)");
     }
 
+    /// <summary>The server stopped after it had created the sense again, so the snapshot is still the old one</summary>
+    [Fact]
+    public async Task AfterAStopHalfway_TheRestStillComesBack()
+    {
+        await Import("From(first moved:example)", "Into(own)", "Complex()");
+        await FwData.CreateComplexFormComponent(new ComplexFormComponent { ComplexFormEntryId = Id("Complex"), ComponentEntryId = Id("From"), ComponentSenseId = Id("moved") });
+        await Sync();
+        var moved = (await Crdt.GetSense(Id("From"), Id("moved")))!;
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+        await Receive(time, (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)));
+        using (AsFwHeadless()) await Crdt.CreateSense(Id("From"), moved, new(Id("first"), null));
+
+        await SyncShouldGive("Complex() From(first moved:example)");
+        (await FwData.GetEntry(Id("From")))!.ComplexForms.Select(c => (c.ComplexFormEntryId, c.ComponentSenseId)).Should().Equal((Id("Complex"), Id("moved")));
+    }
+
+    /// <summary>FieldWorks edited it too. Where both changed the same, FieldWorks wins as always.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatFwLiteChangedInItMeanwhile_IsKept(bool movedBeforeTheSync)
+    {
+        await Import("From(moved:example)", "Into(own)");
+        await FwData.CreatePicture(Id("From"), Id("moved"), new Picture { Id = Id("removed"), MediaUri = new MediaUri(Guid.NewGuid(), "localhost"), Caption = { ["en"] = new RichString("removed", "en") } });
+        await FwData.CreatePicture(Id("From"), Id("moved"), new Picture { Id = Id("kept"), MediaUri = new MediaUri(Guid.NewGuid(), "localhost"), Caption = { ["en"] = new RichString("kept", "en") } });
+        await Sync();
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync);
+        await FwData.UpdateSense(Id("From"), Id("moved"), new UpdateObjectInput<Sense>().Set(s => s.Definition["en"], new RichString("FieldWorks", "en")).Set(s => s.Gloss["fr"], "FieldWorks"));
+
+        await Receive(time,
+        [
+            (Id("moved"), new RemoveSensePictureChange(Id("removed"), Id("moved"))),
+            (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)),
+            .. new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "FW Lite").Set(s => s.Gloss["fr"], "FW Lite").Patch.ToChanges(Id("moved")).Select(c => (Id("moved"), c)),
+            (Id("example"), new JsonPatchExampleSentenceChange(Id("example"), new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["en"], new RichString("FW Lite", "en")).Patch)),
+        ]);
+
+        await SyncShouldGive("From(moved:example)");
+        foreach (var api in new[] { FwData, Crdt })
+        {
+            var sense = (await api.GetSense(Id("From"), Id("moved")))!;
+            sense.Gloss.Values.Values.Should().BeEquivalentTo("FW Lite", "FieldWorks");
+            sense.Definition["en"].GetPlainText().Should().Be("FieldWorks");
+            sense.Pictures.Select(p => p.Id).Should().Equal(Id("kept"));
+            sense.ExampleSentences.Single().Sentence["en"].GetPlainText().Should().Be("FW Lite");
+        }
+    }
+
+    [Theory]
+    [InlineData("Existing")]
+    [InlineData("New")]
+    public async Task ExamplesThatWereDeletedOrMovedBefore_DontComeBackWithWhatFieldWorksMovedElsewhere(string elsewhere)
+    {
+        await Import("From(moved:example:gone:away sense:gone-too)", "Into(own)", "Existing(other)");
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+        if (elsewhere == "New") await FwData.CreateEntry(new Entry { Id = Id("New"), LexemeForm = { ["en"] = "New" } });
+        await FwData.MoveSense(Id(elsewhere), Id("moved"), new(null, null), MoveKind.Reparent);
+
+        await Receive(time,
+            (Id("gone"), new DeleteChange<ExampleSentence>(Id("gone"))),
+            (Id("away"), new MoveExampleSentenceToSenseChange(Id("away"), Id("other"), 1)),
+            (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)),
+            (Id("From"), new DeleteChange<Entry>(Id("From"))));
+
+        await SyncShouldGive(elsewhere == "New" ? "Existing(other:away) New(moved:example)" : "Existing(other:away moved:example)");
+    }
+
+    /// <summary>But not what FieldWorks or FW Lite deleted</summary>
+    [Fact]
+    public async Task AnExampleThatWasAddedInFwLiteBeforeTheMove_StaysInTheSense()
+    {
+        await Import("From(moved:example:deleted-before:deleted-now)", "Into(own)");
+        await FwData.DeleteExampleSentence(Id("From"), Id("moved"), Id("deleted-before"));
+        await Sync();
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+        await FwData.DeleteExampleSentence(Id("From"), Id("moved"), Id("deleted-now"));
+
+        await Receive(time,
+            (Id("deleted-in-lite"), new CreateExampleSentenceChange(new ExampleSentence { Id = Id("deleted-in-lite"), Order = 3 }, Id("moved"))),
+            (Id("deleted-in-lite"), new DeleteChange<ExampleSentence>(Id("deleted-in-lite"))),
+            (Id("added"), new CreateExampleSentenceChange(new ExampleSentence { Id = Id("added"), Order = 2, Sentence = { ["en"] = new RichString("added", "en") } }, Id("moved"))),
+            (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)));
+
+        await SyncShouldGive("From(moved:example:added)");
+    }
+
+    [Fact]
+    public async Task ExamplesThatWereMovedInFwLiteBefore_StayWhereTheyWerePut()
+    {
+        await Import("From(moved:one:to-second second:to-moved:two last:to-gone)", "Into(own)");
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+
+        await Receive(time,
+            (Id("to-moved"), new MoveExampleSentenceToSenseChange(Id("to-moved"), Id("moved"), 3)),
+            (Id("to-second"), new MoveExampleSentenceToSenseChange(Id("to-second"), Id("second"), 3)),
+            (Id("to-gone"), new MoveExampleSentenceToSenseChange(Id("to-gone"), Id("own"), 3)),
+            (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)),
+            (Id("second"), new MoveSenseToEntryChange(Id("second"), Id("Into"), 3)));
+
+        await SyncShouldGive("From(moved:one:to-moved second:two:to-second last:to-gone)");
+    }
+
+    [Fact]
+    public async Task PicturesThatFieldWorksMovedOrDeletedMeanwhile_AreWhereItHasThem()
+    {
+        await Import("From(moved last)", "Into(own)");
+        foreach (var name in new[] { "stays", "goes", "deleted" })
+            await FwData.CreatePicture(Id("From"), Id("moved"), new Picture { Id = Id(name), MediaUri = new MediaUri(Guid.NewGuid(), "localhost") });
+        await Sync();
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+        await FwData.MovePicture(Id("From"), Id("last"), Id("goes"), new(null, null), MoveKind.Reparent);
+        await FwData.DeletePicture(Id("From"), Id("moved"), Id("deleted"));
+
+        await Receive(time, (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)));
+
+        await SyncShouldGive("From(moved last)");
+        foreach (var api in new[] { FwData, Crdt })
+            (await api.GetEntry(Id("From")))!.Senses.Select(s => s.Pictures.Select(p => p.Id).Single()).Should().Equal(Id("stays"), Id("goes"));
+    }
+
+    /// <summary>A device that was offline for longer sends its part only after the sense is back</summary>
+    [Fact]
+    public async Task AMoveThatArrivesAfterItCameBack_ChangesNothingMore()
+    {
+        await Import("From(moved:example last)", "Into(own)", "Other()");
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+        await Receive(time, (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)));
+        await SyncShouldGive("From(moved:example last) Other()");
+
+        await Receive(time.AddTicks(10), (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 3)));
+
+        await SyncShouldGive("From(moved:example last) Other()");
+    }
+
     private Guid Id(string name)
     {
         if (!_ids.TryGetValue(name, out var id)) _ids[name] = id = Guid.NewGuid();
@@ -298,10 +435,12 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         public ReceivedCommit(Guid id, HybridDateTime time) : base(id, time) => HybridDateTime = time;
     }
 
+    private IDisposable AsFwHeadless() =>
+        fixture.Services.GetRequiredService<CommitMetadataInterceptor>().Intercept(metadata => metadata.AuthorName = CommitHelpers.FieldWorksAuthorName);
+
     private async Task<SyncResult> Sync()
     {
-        // As FwHeadless does
-        using var stamp = fixture.Services.GetRequiredService<CommitMetadataInterceptor>().Intercept(metadata => metadata.AuthorName = CommitHelpers.FieldWorksAuthorName);
+        using var stamp = AsFwHeadless();
         var snapshot = await fixture.Services.GetRequiredService<ProjectSnapshotService>().GetProjectSnapshot(fixture.FwDataApi.Project);
         var result = await fixture.SyncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot!);
         await fixture.RegenerateAndGetSnapshot();

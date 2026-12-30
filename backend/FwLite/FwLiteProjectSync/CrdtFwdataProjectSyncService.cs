@@ -151,8 +151,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
-        crdtChanges += await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
-        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
+        var lateMoves = await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
+        crdtChanges += lateMoves.Changes + lateMoves.ToDeleteAgain.Length + await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
+        foreach (var example in lateMoves.ToDeleteAgain) await crdtApi.DeleteExampleSentence(Guid.Empty, example.SenseId, example.Id);
         fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
