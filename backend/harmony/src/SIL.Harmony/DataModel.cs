@@ -46,6 +46,18 @@ public class DataModel : ISyncable, IAsyncDisposable
 
 
     /// <summary>
+    /// For an app that stores several calls to <see cref="AddChange"/>, <see cref="AddChanges"/> or <see cref="AddManyChanges"/>
+    /// together or not at all. It takes this lock, opens a transaction, makes the calls with contexts that use that transaction,
+    /// commits, and then releases the lock. Other writes and syncs wait meanwhile.
+    /// When one of the calls throws, the app must roll back: what the call wrote before that is still in the transaction.
+    /// </summary>
+    public async Task<IDisposable> LockForTransaction()
+    {
+        await using var repo = await _crdtRepositoryFactory.CreateRepository();
+        return await repo.LockForTransaction();
+    }
+
+    /// <summary>
     /// add a change to the model, snapshots will be updated
     /// </summary>
     /// <param name="clientId">
@@ -78,12 +90,12 @@ public class DataModel : ISyncable, IAsyncDisposable
         using var locked = await repo.Lock();
         repo.ClearChangeTracker();
 
-        await using var transaction = await repo.BeginTransactionAsync();
+        await using var transaction = repo.IsInTransaction ? null : await repo.BeginTransactionAsync();
         await TakeStoredTime(repo);
         var commits = chunks.Select(chunk => NewCommit(clientId, chunk.Metadata, chunk.Changes)).ToArray();
         var replayWindow = await repo.AddCommits(commits);
         await UpdateSnapshots(repo, replayWindow, ReplayPolicy.StrictFor(commits));
-        await transaction.CommitAsync();
+        if (transaction is not null) await transaction.CommitAsync();
     }
 
     /// <inheritdoc cref="AddChange"/>

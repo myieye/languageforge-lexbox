@@ -87,7 +87,8 @@ public static class LcmCrdtKernel
         // Expose it as a Harmony projected-entity interceptor so CRDT writing-system changes (raw-SQL
         // projection, no EF change tracking) invalidate the cached writing-system lists used for collations.
         services.AddSingleton<IProjectedEntityInterceptor>(sp => sp.GetRequiredService<SetupCollationInterceptor>());
-        services.AddDbContextFactory<LcmCrdtDbContext>(ConfigureDbOptions, ServiceLifetime.Scoped);
+        services.AddDbContextFactory<LcmCrdtDbContext, LcmCrdtDbContextFactory>(ConfigureDbOptions, ServiceLifetime.Scoped);
+        services.AddScoped(sp => (LcmCrdtDbContextFactory)sp.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>());
         services.RemoveAll<LcmCrdtDbContext>();//we don't want to be able to inject these directly as they will leak.
         services.AddOptions<LcmCrdtConfig>().BindConfiguration("LcmCrdt");
 

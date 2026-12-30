@@ -107,8 +107,8 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after, IMiniLcmApi api)
     {
-        await SenseSync.Sync(entryId, before, after, api,
-            SyncContext.For(before, after, deferDeletes: false));
+        await harmonyChangeWriter.SaveTogether(() => SenseSync.Sync(entryId, before, after, api,
+            SyncContext.For(before, after, deferDeletes: false)));
         return await GetSense(entryId, after.Id) ?? throw NotFoundException.ForType<Sense>(after.Id);
     }
 

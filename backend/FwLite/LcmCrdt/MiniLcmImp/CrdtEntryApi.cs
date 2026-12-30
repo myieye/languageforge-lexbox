@@ -381,7 +381,7 @@ public class CrdtEntryApi(
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api)
     {
         _shown.Value = before;
-        await EntrySync.SyncFull(before, after, api);
+        await harmonyChangeWriter.SaveTogether(() => EntrySync.SyncFull(before, after, api));
         var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
         return updatedEntry;
     }
