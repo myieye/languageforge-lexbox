@@ -28,6 +28,10 @@ msgstr "…and {0} more changes"
 msgid "\"{0}\" ({1}) is already in the dictionary."
 msgstr "\"{0}\" ({1}) is already in the dictionary."
 
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" ({1}) is already in the dictionary. This one was added too."
+msgstr "\"{0}\" ({1}) is already in the dictionary. This one was added too."
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” added an entry"
 msgstr "“{0}” added an entry"
@@ -43,6 +47,10 @@ msgstr "“{0}” changed an entry"
 #: src/project/add-words/TypedWord.svelte
 msgid "\"{0}\" is already in the dictionary."
 msgstr "\"{0}\" is already in the dictionary."
+
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" is already in the dictionary. This one was added too."
+msgstr "\"{0}\" is already in the dictionary. This one was added too."
 
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
