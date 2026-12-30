@@ -874,6 +874,62 @@ test.describe('An entry edited in a dialog', () => {
     expect(await api.getEntryLexeme(id)).toBe('!!newer');
   });
 
+  for (const isSaved of [true, false]) {
+    test(`Cancel does not undo a change from elsewhere that arrives while ${isSaved ? 'it undoes the own one' : 'the own one is still being saved'}`, async ({page}) => {
+      const {id, dialog, lexeme} = await openDialog(page);
+      const {api} = new DemoProjectPage(page);
+      await lexeme.fill('!!changed');
+      const hidePage = () => page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      if (isSaved) {
+        await hidePage();
+        await expect.poll(() => api.getEntryLexeme(id)).toBe('!!changed');
+        await page.waitForTimeout(300);
+      }
+      // Their change is stored before any save that is sent from here on
+      await page.evaluate((id) => {
+        const demoApi = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const updateEntry = demoApi.updateEntry.bind(demoApi);
+        const updateIfUnchanged = demoApi.updateEntryIfUnchanged.bind(demoApi);
+        let theirs: Promise<unknown> | undefined;
+        const theirsFirst = () => theirs ??= (async () => {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          const entry = (await demoApi.getEntry(id))!;
+          await updateEntry(entry, {...entry, lexemeForm: {seh: '!!newer'}});
+        })();
+        demoApi.updateEntry = async (before, after) => {
+          await theirsFirst();
+          return updateEntry(before, after);
+        };
+        demoApi.updateEntryIfUnchanged = async (before, after) => {
+          await theirsFirst();
+          return updateIfUnchanged(before, after);
+        };
+      }, id);
+      if (!isSaved) await hidePage();
+      await dialog.getByRole('button', {name: 'Cancel'}).click();
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => api.getEntryLexeme(id)).toBe('!!newer');
+      await page.waitForTimeout(500);
+      expect(await api.getEntryLexeme(id)).toBe('!!newer');
+    });
+  }
+
+  test('a meaning that just got a photo here can be deleted', async ({page}) => {
+    const {id, dialog} = await openDialog(page);
+    await dialog.locator('[data-field-id="pictures"] input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')});
+    const addPicture = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: /^(Add|Replace) picture$/i})});
+    await addPicture.getByRole('button', {name: /^(Add picture|Submit)$/}).click();
+    const senses = () => page.evaluate(async (id) => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses.map(s => s.pictures.length), id);
+    await expect.poll(senses).toEqual([1]);
+    await dialog.locator('button:has(.i-mdi-trash-can)').first().click();
+    await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+    await expect(dialog.locator('[data-field-id="pictures"]')).toHaveCount(0);
+    await dialog.getByRole('button', {name: /^(Save|Update Word)$/}).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(senses).toEqual([]);
+  });
+
   test('is not undone by Cancel while it loads the next time', async ({page}) => {
     const {id, dialog, lexeme} = await openDialog(page);
     const {api} = new DemoProjectPage(page);
