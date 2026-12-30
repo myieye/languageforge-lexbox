@@ -1,0 +1,8 @@
+import {go,step,wait,shot,toasts,S,all,word,diff,act,find,field,dlg,api,manage} from './lib.mjs';
+const P=5911,C='senafw',K='FwData';let b=await all(P,K,C);const D=async l=>{const n=await all(P,K,C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,700));b=n};
+const p=await go(P,'/fwdata/'+C+'/browse');await p.locator('[role=table] [role=row]').first().waitFor({timeout:60000});await wait(1500);const k=p.keyboard;
+const T=async l=>(await l.innerText()).replace(/\s+/g,' ').slice(0,900);
+const menu=async re=>{await p.locator('button:has(.i-mdi-dots-vertical)').first().click();await wait(400);await p.getByRole('menuitem',{name:re}).click();await wait(1200)};
+await p.getByText('Possible duplicates',{exact:true}).first().click();await wait(4000);
+for(const i of [1,2,3]){await step(p,'f2 merge '+i,async()=>{await p.locator('main').last().getByRole('button',{name:/^\W*Merge$/}).nth(i===1?0:0).click();await wait(2000);await shot(p,'f2_a'+i);const o=[p.url(),(await p.locator('main').last().innerText()).replace(/\s+/g,' ').slice(0,1200)];const m=p.getByRole('button',{name:/^\W*Merge/});o.push(await m.allInnerTexts());await m.last().click();await wait(2500);await shot(p,'f2_b'+i);o.push(await toasts(p),p.url(),(await p.getByRole('dialog').allInnerTexts()).map(x=>x.slice(0,300)));const d=p.getByRole('alertdialog').or(p.getByRole('dialog'));if(await d.count()){await d.last().getByRole('button',{name:/Merge/}).last().click();await wait(2000)}o.push(await toasts(p),p.url());return o});await D('merge'+i);if(!p.url().includes('dup')){await p.getByText('Possible duplicates',{exact:true}).first().click();await wait(3000)}}
+await p.b.close();

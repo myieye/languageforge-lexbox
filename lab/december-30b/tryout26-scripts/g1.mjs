@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import {go,step,wait,shot,toasts,S,all,word,diff,act,find,field,dlg,api,tabTo} from './lib.mjs';
+const P=5911,C='big';let b=await all(P,'Harmony',C);const D=async l=>{const n=await all(P,'Harmony',C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,900));b=n};fs.writeFileSync('big.before.json',JSON.stringify(b));
+const p=await go(P,'/',{ctx:{locale:'fr-FR'}});await wait(3000);const k=p.keyboard;await shot(p,'g1_home');
+const T=async l=>(await l.innerText()).replace(/\s+/g,' ').slice(0,900);
+const es=Object.values(b);const ar=es.filter(e=>e.lex.ar&&e.lex.ar.length>=5);
+await step(p,'g1 open',async()=>{const t=Date.now();await p.getByText('big',{exact:true}).first().click();await p.locator('[role=table] [role=row]').first().waitFor({timeout:60000});const d=Date.now()-t;await wait(1500);return [d,await T(p.locator('body'))]});
+const f=()=>p.locator('input.real-input').first();
+const open=async(q,n=0)=>{await f().fill(q);await wait(1300);const r=p.locator('[role=table] [role=row]');const c=await r.count();await r.nth(n).click();await field(p,'lexemeForm').first().waitFor();await wait(700);return c};
+await step(p,'g1 rtl word',async()=>{const e=ar[100];const c=await open(e.lex.ar);await shot(p,'g1_ar');return [c,e.lex,await field(p,'lexemeForm').locator('input').evaluateAll(x=>x.map(i=>[i.value,getComputedStyle(i).direction,i.dir,i.lang]))]});
+await step(p,'g1 rtl edit',async()=>{const i=field(p,'lexemeForm').locator('input').first();await i.click();await k.press('End');await k.type('ةء');await k.press('Tab');const g=field(p,'gloss').locator('input').first();await g.click();await k.press('End');await k.type(' (نهاية)');await field(p,'definition').locator('[contenteditable=true]').first().click();await k.press('End');await k.type(' + fin ');await k.type('شمس 12');await field(p,'lexemeForm').locator('input').first().click();await wait(1200)});await D('rtl edit');
+const long=Object.entries(b).find(([,e])=>(e.note.en??'').length>3000);
+await step(p,'g1 long text',async()=>{const c=await open(long[1].lex.sw);await shot(p,'g1_long');const n=field(p,'note').locator('[contenteditable=true]').first();await n.scrollIntoViewIfNeeded();await n.click();const t=Date.now();await k.press('Control+End');await k.type(' THE END',{delay:20});const d=Date.now()-t;await k.press('Control+Home');await k.type('START ');await field(p,'lexemeForm').locator('input').first().click();await wait(1500);await shot(p,'g1_long2');return [c,d]});
+{const n=await all(P,'Harmony',C);const o=b[long[0]].note.en,m=n[long[0]].note.en;console.log('  long note ok?',m==='START '+o+' THE END',o.length,m.length,JSON.stringify(m.slice(0,30)),JSON.stringify(m.slice(-30)));const only=diff(b,n).length;console.log('  other diffs',only);b=n}
+await step(p,'g1 open def only touch',async()=>{const n=field(p,'definition').locator('[contenteditable=true]').first();await n.click();await field(p,'lexemeForm').locator('input').first().click();await wait(1000)});await D('touch only');
+await step(p,'g1 no headword',async()=>{const none=es.filter(e=>!e.lex.ar).length,nn=es.filter(e=>!Object.keys(e.lex).length).length;await f().fill('');await wait(1000);await k.press('Home');const r=await p.locator('[role=table] [role=row]').evaluateAll(x=>x.slice(0,6).map(e=>e.innerText.replace(/\s+/g,' ')));await shot(p,'g1_top');return [none,nn,r]});
+await step(p,'g1 search gloss number',async()=>{const c=await open('gloss 199');await shot(p,'g1_199');const i=field(p,'lexemeForm').locator('input').nth(1);const v=await field(p,'lexemeForm').locator('input').evaluateAll(x=>x.map(i=>i.value));return [c,v,await p.locator('h1,h2').first().innerText()]});
+await p.b.close();

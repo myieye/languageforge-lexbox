@@ -1,0 +1,18 @@
+import {goP,kb,step,wait,shot,toasts,S,all,diff,act,pid,restart,field,killBrowser} from './lib.mjs';
+const P=5912,C='kula';let b=await all(P,'Harmony',C);const D=async l=>{const n=await all(P,'Harmony',C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,300));b=n};
+let p=await goP(P,'/project/kula/browse','k');await wait(6000);
+const open=async w=>{const f=p.locator('input.real-input').first();if(!await f.isVisible().catch(()=>false)){await p.goto('http://localhost:5912/project/kula/browse');await wait(4000)}await p.locator('input.real-input').first().fill(w);await wait(1200);await p.locator('[role=table] [role=row]').first().tap();await wait(1300)};
+const G=()=>field(p,'gloss').locator('input').first(),N=()=>field(p,'note').locator('[contenteditable=true]').first();
+await step(p,'k1 type gloss, still in it, browser killed after 4 s',async()=>{await open('nyumba');await G().tap();await kb(p,true);await p.keyboard.press('End');await p.keyboard.type(' KILL1',{delay:40});await wait(4000);killBrowser(p);await wait(1500)});await D('after kill');
+p=await goP(P,'/project/kula/browse','k');await wait(6000);
+await step(p,'k1 back',async()=>{await wait(2000);await open('nyumba');return [await G().inputValue(),await toasts(p)]});await D('back');
+await step(p,'k2 field left, server killed, browser killed',async()=>{const s=pid(P);process.kill(s,'SIGSTOP');await G().tap();await p.keyboard.press('End');await p.keyboard.type(' KILL2');await N().tap();await p.keyboard.type('note KILL2 ');await field(p,'lexemeForm').locator('input').first().tap();await wait(1000);process.kill(s,'SIGKILL');await wait(500);killBrowser(p);await wait(1500)});
+restart('B',P);await wait(12000);p=await goP(P,'/project/kula/browse','k');await wait(8000);await D('k2 back');
+await step(p,'k2 toasts',async()=>[await toasts(p)]);
+await step(p,'k3 add meaning half typed, browser killed',async()=>{await kb(p,false);await open('mbuzi');const a=p.getByRole('button',{name:/Add meaning/});await a.scrollIntoViewIfNeeded();await a.tap();await wait(800);await p.keyboard.type('half meaning');await wait(6000);killBrowser(p);await wait(1500)});
+p=await goP(P,'/project/kula/browse','k');await wait(6000);await D('k3');
+await step(p,'k3 again',async()=>{await open('mbuzi');const a=p.getByRole('button',{name:/Add meaning/});await a.scrollIntoViewIfNeeded();await a.tap();await wait(1000);await shot(p,'k3');return [await p.getByRole('dialog').locator('input').evaluateAll(x=>x.map(i=>i.value))]});
+await p.keyboard.press('Escape');
+await step(p,'k4 new word half typed, reload during frozen server',async()=>{await p.goto('http://localhost:5912/project/kula/browse');await wait(4000);await p.getByRole('button',{name:/New word/}).first().tap();await wait(900);await p.getByRole('dialog').locator('input').first().tap();await p.keyboard.type('nusu');await wait(300);const s=pid(P);process.kill(s,'SIGSTOP');await p.getByRole('dialog').locator('[data-field-id=gloss] input').first().tap();await p.keyboard.type('half');await p.getByRole('dialog').getByRole('button',{name:/Add word/}).tap();await wait(2500);await shot(p,'k4a');process.kill(s,'SIGCONT');const r=p.reload();await r;await wait(7000);return [p.url(),await toasts(p)]});await D('k4');
+await step(p,'k4 new again',async()=>{if(!await p.getByRole('dialog').count())await p.getByRole('button',{name:/New word/}).first().tap();await wait(1200);await shot(p,'k4');return (await p.getByRole('dialog').locator('input').evaluateAll(x=>x.map(i=>i.value))).concat([(await p.getByRole('dialog').innerText()).slice(0,150)])});
+await p.b.close();

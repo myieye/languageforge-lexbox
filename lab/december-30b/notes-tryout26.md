@@ -1,0 +1,25 @@
+# tryout26 (start 09:18). Workdir /tmp/claude-0/-home-user/cd34954e-63ab-58cf-8362-b1ec21d20617/scratchpad/t26; wt /home/user/wt/tryout26; A 5911, B 5912, vite 5921, pids in $S/pids
+- P1: 40 words from the search box, gloss/domain/POS typed: stored = typed, 40 s. (Enter within ~150 ms of Down, before the row has focus, is ignored: annoying)
+- P1: 3 words in a row with locked database 6 s: all 3. 50 s: one fails, is offered again as unfinished word
+- P1 sync sena-3: 63 changes, all wanted; second sync 0/0. Marks: as pressed. Edits with locked db 45 s: saved; false message 'not saved: <older text>' stays though the longer text was saved (annoying)
+- P2: words typed, topic, take back, photo, recording, server killed right after Enter: all kept (IndexedDB), also when the browser is killed too
+- **[wrong data] Add words, stalled backend: type word 1 + meaning, word 2 + meaning, then photo (or recording) before the backend answered the search for word 1: the photo ends up on WORD 1, not on the last typed one. Repro c5.mjs f2 wp / f3 wr. Cause: TypedWord.look() waits for the search, addPhoto makes a word without text and makes it current; the late answer for word 1 goes through addText -> #target(!data.word) and takes that one. Fix idea: note at typing time which text is still awaited, and let a photo/recording made meanwhile belong to the LAST awaited one; addText of an earlier one makes its own word. Branch: add-words* (held).
+- **[LOST DATA, FIXED in claude/lab-tryout-26 ea74f1ace] Add words with a topic chosen: nothing is kept on the device (DataCloneError: topic is a $state proxy). Topic, freeze/kill backend, type 3 words + photo + recording, close the app: all gone. Without topic all kept. Tests seen failing. Belongs on add-words* (held; add-words-two-windows aa2a89b5b still has it): cherry-pick.
+- P2 sync kula (B): only wanted (26 words, 3 pictures, 4 recordings); second 0/0
+- P3: view+lock+default, delete/restore word, restore older version, undo a middle change, comment on meaning 2 (kept when the meaning is deleted): stored as asked
+- P3 merge in FieldWorks project (mpfuma, mulungu/Mulungu): .fwdata has only the merge (plus the known empty Singular)
+- [annoying, briefly blocked] merging one pair after another on "Possible duplicates": the "Merged ..." message lies over Cancel and "Merge words" of the next pair (1280x800); it stays while the mouse is on it
+- [confusing] merge page, FieldWorks project: the lexeme form not chosen is crossed out with "Will be lost", but it is kept as an allomorph (stored so, and the summary below says so)
+- P3 sync sena-3: only the wanted 3 writes, second 0/0; the deleted+restored word kept its text analysis
+- P4 (2,000 words, ar/sw/hi/am, French, 40 texts of 10,000 characters): edits at both ends of a long text, Arabic, a word given to an untitled entry, new words: stored exactly. Opens in 0.3 s.
+- [annoying] a long definition isn't cut in the word list: one row fills the whole list (10,000 characters). EntryRow.svelte, also develop
+- [annoying] right-to-left words are typed in left-to-right boxes (dir isn't set on the fields; only "Add words" has dir=auto): full stops/brackets land on the wrong side. Also develop
+- [annoying] French: "Details" is "Détails du produit", "History" is "L'histoire" (Crowdin); many new texts still English
+- P4 sync big: only wanted (6 writes), second 0/0
+- [by design] an edit/new-meaning draft that is not saved is only in session storage: lost if backend AND tab die within the same moment; text in a field nobody left is lost if the browser is killed (4 s later)
+- Checked and dismissed: typed text ignored on a phone after tapping from a gloss into a note: only with two taps within 0.3 s (double tap in the test). Reload with a frozen backend keeps edits and a half-typed word; 'Continuing your unfinished word' after it was saved after all doesn't make a second word
+- Task "Definition" on the phone, one frozen moment, Back while typing: stored right; last sync only wanted, second 0/0
+- [annoying] task on a phone with the keyboard open (390x400): the word itself is scrolled away, only the question and the field are visible
+- Not tried: real phone/WebKit, real Lexbox, FieldWorks itself, two people at once, adding a photo/recording inside an existing word on the phone, sync after the merge in the FieldWorks project
+- Scripts: /tmp/run/tryout26-scripts (c5.mjs = the two faults of Add words; seedbig.patch = the 2,000-word project)
+- CI run 52732343548 on claude/lab-tryout-26 (ea74f1ace), queued at the hand-back

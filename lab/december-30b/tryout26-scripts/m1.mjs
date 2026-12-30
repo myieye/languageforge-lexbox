@@ -1,0 +1,17 @@
+import {go,step,wait,shot,toasts,S,all,word,diff,act,find,field,dlg,api,manage} from './lib.mjs';
+const P=5911,C='sena-3';let b=await all(P,'Harmony',C);const D=async l=>{const n=await all(P,'Harmony',C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,700));b=n};
+const p=await go(P,'/project/'+C+'/browse');await p.locator('[role=table] [role=row]').first().waitFor({timeout:60000});await wait(1500);const k=p.keyboard;
+const T=async l=>(await l.innerText()).replace(/\s+/g,' ').slice(0,900);
+const menu=async re=>{await p.locator('button:has(.i-mdi-dots-vertical)').first().click();await wait(400);await p.getByRole('menuitem',{name:re}).click();await wait(1200)};
+await step(p,'m1 view',async()=>{await manage(p);await dlg(p).getByRole('button',{name:/New custom view|Create view|New view/i}).first().click();await wait(800);await dlg(p).getByRole('textbox').first().fill('Reviewers');await shot(p,'m1_v');const x=await T(dlg(p));const locks=await dlg(p).getByRole('button',{name:/can be edited/i}).evaluateAll(x=>x.map(e=>e.getAttribute('aria-label')));return [x,locks]});
+await step(p,'m1 lock+save',async()=>{for(const n of ['Word','Part of speech','Semantic domains'])await dlg(p).getByRole('button',{name:new RegExp('^'+n+': can be edited','i')}).click({timeout:3000}).catch(e=>console.log('no',n));await dlg(p).getByRole('button',{name:/Create View|Save View/i}).click();await wait(1500);return T(dlg(p))});
+await step(p,'m1 default',async()=>{await dlg(p).getByRole('combobox').or(dlg(p).locator('[aria-haspopup=listbox]')).first().click();await wait(500);await p.getByRole('option',{name:/Reviewers/}).click();await wait(1000);const t=await T(dlg(p));await k.press('Escape');return t});
+await p.reload();await wait(5000);
+await step(p,'m1 ro',async()=>{await find(p,'khumi');await wait(800);return p.locator('[data-field-id]').evaluateAll(x=>x.map(e=>e.dataset.fieldId+':'+[...e.querySelectorAll('input,[contenteditable]')].map(i=>i.readOnly||i.disabled||i.getAttribute('contenteditable')==='false'?'ro':'rw').join(',')))});
+await step(p,'m1 edits',async()=>{for(const s of [' one',' two',' three']){const g=field(p,'gloss').locator('input').nth(1);await g.click();await k.press('End');await k.type(s);await field(p,'definition').locator('[contenteditable=true]').first().click();await wait(700)}});await D('edits');
+await step(p,'m1 history',async()=>{await menu(/^.*History/);await wait(1500);await shot(p,'m1_h');return T(dlg(p))});
+await k.press('Escape');await wait(500);
+await step(p,'m1 comment meaning',async()=>{const c=p.getByRole('button',{name:/comment/i});return c.evaluateAll(x=>x.map(e=>e.getAttribute('aria-label')||e.title||e.innerText))});
+await step(p,'m1 delete',async()=>{await menu(/Delete/);await shot(p,'m1_d');const d=p.getByRole('alertdialog').or(dlg(p)).last();const t=await T(d);await d.getByRole('button',{name:/Delete/}).last().click();await wait(1500);await shot(p,'m1_d2');return [t,await toasts(p)]});await D('deleted');
+await step(p,'m1 activity',async()=>{await p.getByText('Activity',{exact:true}).first().click();await wait(3000);await shot(p,'m1_act');return T(p.locator('main').last())});
+await p.b.close();

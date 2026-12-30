@@ -1,0 +1,20 @@
+import {goP,kb,step,wait,shot,toasts,S,all,diff,act,pid,restart,dlg,api,killBrowser} from './lib.mjs';
+const P=5912,C='kula';let b=await all(P,'Harmony',C);const D=async l=>{const n=await all(P,'Harmony',C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,420));b=n};
+let p=await goP(P,'/project/kula/browse','c');await wait(6000);await shot(p,'c1_browse');
+const type=async(w,g)=>{const i=p.locator('#add-word');await i.tap();await kb(p,true);await p.keyboard.type(w,{delay:40});await p.keyboard.press('Enter');await p.keyboard.type(g,{delay:40});await p.keyboard.press('Enter')};
+const items=async()=>[await p.getByTestId('word-card').innerText().catch(()=>'-'),await p.getByTestId('word-card').getAttribute('data-status',{timeout:300}).catch(()=>'-'),await p.getByTestId('added-words').locator('button').evaluateAll(x=>x.map(e=>e.innerText.trim()+'/'+e.getAttribute('aria-label')+'/'+e.dataset.status))];
+
+const go2=async(at='/project/kula/add-words')=>{p=await goP(P,at,'c');await wait(5000)};
+await step(p,'c2 open',async()=>{await p.locator('button:has(.i-mdi-menu)').first().tap();await wait(700);await p.getByText('Add words',{exact:true}).last().tap();await wait(1500);await p.getByTitle('Type a word').tap({timeout:2000}).catch(()=>{});return [p.url(),await items()]});
+await step(p,'c2 topic',async()=>{await p.getByTitle(/Select a topic|Change the topic/).tap();await wait(800);await p.locator('[data-topic]').nth(1).tap();await wait(600);await p.locator('[data-topic]').nth(0).tap();await wait(600)});
+await step(p,'c2 type, kill server, type, photo, record',async()=>{const srv=pid(P);process.kill(srv,'SIGSTOP');await type('ulimi','tongue');await type('mkono','arm');await type('mguu','leg');await kb(p,false);await p.getByTestId('photo-file').setInputFiles(S+'/T/media/photo.jpg');await wait(600);await p.getByTitle('This word is done').tap();const r=p.getByRole('button',{name:'Record a word'});await r.tap();await wait(1800);await p.getByRole('button',{name:'Stop recording'}).tap();await wait(1500);await p.getByTitle('This word is done').tap();await wait(300);await p.locator('#add-word').tap();await p.keyboard.type('half typed');await wait(2500);await shot(p,'c2_dead');process.kill(srv,'SIGKILL');return [await items(),await toasts(p),(await p.locator('body').innerText()).replace(/\s+/g,' ').slice(0,300)]});
+await step(p,'c2 kill browser',async()=>{killBrowser(p);await wait(1500)}).catch(()=>{});
+restart('B',P);await wait(11000);await D('after restart, before browser');
+await go2();await step(p,'c2 back',async()=>{await wait(6000);await shot(p,'c2_back');return [p.url(),await items(),await toasts(p),await p.locator('input').evaluateAll(x=>x.map(e=>e.value))]});await D('back');
+await step(p,'c2 fin',async()=>{await p.locator('#add-word').tap();await p.keyboard.press('Enter');await p.keyboard.type('done');await p.keyboard.press('Enter');await wait(1500);return items()});await D('fin');
+await step(p,'c2 remove then kill browser',async()=>{await type('pundamilia','zebra');await wait(1500);await kb(p,false);await p.getByTitle('Remove this word').tap();await wait(300);killBrowser(p);await wait(1500)});await D('removed+killed');
+await go2();await step(p,'c2 after removal kill',async()=>[await items()]);await D('x');
+await step(p,'c2 record, kill browser while recording',async()=>{await p.getByRole('button',{name:'Record a word'}).tap();await wait(3500);killBrowser(p);await wait(1500)});
+await go2();await step(p,'c2 rec back',async()=>{await wait(7000);return [await items(),await toasts(p)]});await D('interrupted recording');
+await step(p,'c2 type and freeze server',async()=>{await p.getByTitle('Type a word').tap({timeout:2000}).catch(()=>{});const s=pid(P);process.kill(s,'SIGSTOP');await type('jicho','eye');await type('sikio','ear');await wait(500);await kb(p,false);const a=await items();await p.getByTitle('Remove this word').tap();await type('pua','nose');await wait(500);const b=await items();process.kill(s,'SIGCONT');await wait(6000);return [a,b,await items()]});await D('frozen');
+await p.b.close();

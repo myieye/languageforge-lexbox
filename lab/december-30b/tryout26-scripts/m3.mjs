@@ -1,0 +1,12 @@
+import {go,step,wait,shot,toasts,S,all,word,diff,act,find,field,dlg,api,manage} from './lib.mjs';
+const P=5911,C='sena-3';let b=await all(P,'Harmony',C);const D=async l=>{const n=await all(P,'Harmony',C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,700));b=n};
+const p=await go(P,'/project/'+C+'/browse');await p.locator('[role=table] [role=row]').first().waitFor({timeout:60000});await wait(1500);const k=p.keyboard;
+const T=async l=>(await l.innerText()).replace(/\s+/g,' ').slice(0,900);
+const menu=async re=>{await p.locator('button:has(.i-mdi-dots-vertical)').first().click();await wait(400);await p.getByRole('menuitem',{name:re}).click();await wait(1200)};
+await step(p,'m3 restore',async()=>{await p.getByText('Activity',{exact:true}).first().click();await wait(3000);await p.getByText(/Deleted word/).first().click();await wait(1200);await p.getByRole('button',{name:/^Restore/}).first().click();await wait(1500);await shot(p,'m3_r');const d=p.getByRole('alertdialog').or(p.getByRole('dialog'));if(await d.count()){const t=await T(d.last());await d.last().getByRole('button',{name:/Restore/}).last().click();await wait(1500);return [t,await toasts(p)]}return toasts(p)});await D('restored');
+await p.getByText('Browse',{exact:true}).first().click();await wait(1000);
+await step(p,'m3 locked fields',async()=>{await find(p,'khumi');await wait(800);return [await p.getByTestId('review-bar').innerText().catch(()=>''),await p.locator('[data-field-id]').evaluateAll(x=>x.map(e=>e.dataset.fieldId+':'+[...e.querySelectorAll('input,[contenteditable],button')].map(i=>i.readOnly||i.disabled||i.getAttribute('contenteditable')==='false'?'ro':'rw').join(',')))]});
+await step(p,'m3 meaning history',async()=>{await p.getByRole('button',{name:/History of Meaning 1/}).click();await wait(1500);await shot(p,'m3_h');return T(dlg(p))});
+await step(p,'m3 older version',async()=>{const items=dlg(p).getByText(/Set Gloss/);const n=await items.count();await items.nth(1).click();await wait(1000);await shot(p,'m3_h2');return [n,await dlg(p).getByRole('button').evaluateAll(x=>x.map(e=>e.innerText.trim()||e.getAttribute('aria-label')))]});
+await step(p,'m3 restore older',async()=>{await dlg(p).getByRole('button',{name:/Restore/}).first().click();await wait(1200);await shot(p,'m3_h3');const t=await T(dlg(p));const c=dlg(p).getByRole('button',{name:/Restore|Apply|Save/});return [t,await c.allInnerTexts()]});await D('older');
+await p.b.close();
