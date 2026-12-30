@@ -84,6 +84,14 @@ test('Back leaves a view without changes, or a saved one, without asking', async
   await expect(manage).toBeVisible();
   await page.waitForTimeout(600); // drawer slide-in
 
+  await manage.getByRole('button', {name: 'Edit My words'}).tap();
+  const edit = page.getByRole('dialog', {name: 'Edit Custom View'});
+  await expect(edit).toBeVisible();
+  await goBack(page, 'edit-custom-view-dialog');
+  await expect(edit).toHaveCount(0);
+  await expect(manage).toBeVisible();
+  await page.waitForTimeout(600); // drawer slide-in
+
   await manage.getByRole('button', {name: 'New Custom View'}).tap();
   await create.getByRole('textbox').fill('For children');
   await create.getByRole('button', {name: 'Create View'}).tap();
