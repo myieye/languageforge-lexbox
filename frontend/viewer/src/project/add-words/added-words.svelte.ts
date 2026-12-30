@@ -550,8 +550,8 @@ export class AddedWords {
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
       }
-      if (entry) {
-        await this.#options.saveHandler.handleSave(() => unlessConnectionLost(() => this.#options.api().deleteEntry(word.id)));
+      if (entry && !(await this.#options.saveHandler.handleSave(() => unlessConnectionLost(() => this.#options.api().deleteEntryIfUnchanged(entry))))) {
+        return await this.#deleteUnlessChanged(word); // it changed since it was read
       }
       await this.#forget(word);
       word.release();
@@ -646,14 +646,15 @@ export class AddedWords {
     data.sent = [...data.sent ?? [], ...[word, marked, gloss, recording?.mediaUri].filter(text => text !== undefined && !data.sent?.includes(text)) as string[]];
     void this.#store({...data});
     if (existing) {
-      const sense = existing.senses.find(({id}) => id === data.senseId);
+      const before = existing;
+      const after = this.#filled(saving, structuredClone(before), true);
+      if (JSON.stringify(before) !== JSON.stringify(after) && !(await unlessConnectionLost(() => api.updateEntryIfUnchanged(before, after)))) {
+        return this.#saveWhatIsMissing(data); // somebody else changed it since it was read
+      }
+      const sense = before.senses.find(({id}) => id === data.senseId);
       if (sense && this.#isNew(saving, 'photo') && !sense.pictures.some(({id}) => id === data.pictureId)) {
         await unlessConnectionLost(() => api.createPicture(data.id, data.senseId, pictureOf(saving)));
       }
-      const before = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? existing;
-      if (this.#wasFilledIn(saving, before)) return this.#saveWhatIsMissing(data);
-      const after = this.#filled(saving, structuredClone(before), true);
-      if (JSON.stringify(before) !== JSON.stringify(after)) await unlessConnectionLost(() => api.updateEntry(before, after));
     } else {
       await unlessConnectionLost(() => api.createEntry(this.#filled(saving, defaultEntry(), false), createEntryOptions.withMainPublication));
     }

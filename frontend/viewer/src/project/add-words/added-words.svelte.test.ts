@@ -1,6 +1,7 @@
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture, type ISemanticDomain} from '$lib/dotnet-types';
 import {defaultSense} from '$lib/utils';
+import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {AppNotification} from '$lib/notifications/notifications';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {ConnectionLostError} from '$lib/services/backend-connection';
@@ -39,9 +40,19 @@ const api = {
     if (morphTypeChangeProblem(entries.get(after.id)!, after.morphType)) throw new Error('Cannot change the morph type');
     entries.set(after.id, structuredClone(after));
   }),
+  updateEntryIfUnchanged: async (before: IEntry, after: IEntry) => {
+    const {merged, conflicts} = mergeEdit(before, after, entries.get(after.id)!);
+    if (conflicts.length) return null;
+    await api.updateEntry(before, merged);
+    return merged;
+  },
   createPicture: (entryId: string, _: string, picture: IPicture) => call('createPicture', () => entries.get(entryId)!.senses[0].pictures.push(picture)),
   addSemanticDomainToSense: (senseId: string, {id}: ISemanticDomain) => call('addSemanticDomainToSense', () => topics.push([senseId, id])),
-  deleteEntry: (id: string) => call('deleteEntry', () => void entries.delete(id)),
+  deleteEntryIfUnchanged: (seen: IEntry) => call('deleteEntry', () => {
+    if (!same(seen, entries.get(seen.id) ?? seen)) return false;
+    entries.delete(seen.id);
+    return true;
+  }),
   saveFile: (_: Blob, {filename}: {filename: string}) => call('saveFile', () => {
     files.push(filename);
     return {result: 'SavedLocally', mediaUri: `media/${filename}`};
@@ -680,13 +691,12 @@ describe('the word on the card was changed by somebody else, and then it gets so
     const words = open();
     record(words);
     await settled(words);
-    vi.spyOn(api, 'createPicture').mockImplementationOnce((id, _, picture) => {
-      entries.get(id)!.senses[0].pictures.push(picture);
-      entries.get(id)!.lexemeForm.seh = 'kiti';
-      return Promise.resolve(picture);
-    });
     words.setGloss(words.current!, 'chair');
     await settled(words);
+    vi.spyOn(api, 'updateEntryIfUnchanged').mockImplementationOnce((before, after) => {
+      entries.get(after.id)!.lexemeForm.seh = 'kiti'; // after the last look at the word
+      return api.updateEntryIfUnchanged(before, after);
+    });
     words.addPhoto(photo());
     words.addText('benchi');
     await settled(words);
