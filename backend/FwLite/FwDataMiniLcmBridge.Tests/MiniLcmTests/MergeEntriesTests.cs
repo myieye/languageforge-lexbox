@@ -152,6 +152,31 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         Allomorphs(Lex(Target)).Should().Equal("target");
     }
 
+    /// <summary>The page for merging says which forms become an allomorph, and which texts are lost</summary>
+    [Theory]
+    [InlineData("target", "cible", "source", "but")]
+    [InlineData("source", "but", "target", "cible")]
+    [InlineData("target", "but", "source", "but")]
+    [InlineData("source", "cible", "target", "cible")]
+    public async Task TheOtherLexemeForm_IsAnAllomorphInAllItsWritingSystems(string english, string french, string otherEnglish, string otherFrench)
+    {
+        await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "fr", Name = "French", Abbreviation = "fr", Font = "Arial" });
+        await Api.UpdateEntry(Target.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["fr"], "cible"));
+        await Api.UpdateEntry(Source.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["fr"], "but"));
+        await Reload();
+
+        await Merge(result =>
+        {
+            result.LexemeForm["en"] = english;
+            result.LexemeForm["fr"] = french;
+        });
+
+        var handle = FwDataApi.GetWritingSystemHandle("fr", WritingSystemType.Vernacular);
+        var allomorph = Lex(Target).AlternateFormsOS.Should().ContainSingle().Subject;
+        (allomorph.Form.VernacularDefaultWritingSystem.Text, allomorph.Form.get_String(handle).Text).Should().Be((otherEnglish, otherFrench));
+        (FormOf(Lex(Target)), Lex(Target).LexemeFormOA.Form.get_String(handle).Text).Should().Be((english, french));
+    }
+
     /// <summary>
     /// An allomorph of the entry that goes can be spelled like the headword that stays in the first writing system only.
     /// The headword gets the texts that were chosen for it, so what the allomorph has beyond them has to stay somewhere.

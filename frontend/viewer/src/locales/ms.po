@@ -3985,6 +3985,10 @@ msgid "Keep the other word"
 msgstr ""
 
 #: src/lib/merge/MergeResult.svelte
+msgid "Kept as an allomorph: {0}"
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
 msgid "Kept, but not shown here: {0}"
 msgstr ""
 

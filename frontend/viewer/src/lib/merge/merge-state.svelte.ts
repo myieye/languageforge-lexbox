@@ -9,10 +9,11 @@ export class MergeState {
   #choices = $state.raw<MergeChoices>({});
   #groups = $state.raw<string[][]>([]);
   #customFields = $state.raw<readonly ICustomFieldDefinition[]>([]);
+  #headwordWsId = $state.raw<string>();
 
   target = $derived(this.#firstStays ? this.#first : this.#second);
   source = $derived(this.#firstStays ? this.#second : this.#first);
-  plan = $derived(planMerge(this.target, this.source, {choices: this.#choices, groups: this.#groups, customFields: this.#customFields}));
+  plan = $derived(planMerge(this.target, this.source, {choices: this.#choices, groups: this.#groups, customFields: this.#customFields, headwordWsId: this.#headwordWsId}));
 
   /** Pairs that look like the same meaning and aren't combined, as [stays, goes] */
   alike = $derived.by(() => {
@@ -22,8 +23,9 @@ export class MergeState {
       senses.filter(({id}) => !own.includes(id)).filter(b => looksLikeSameMeaning(a, b)).map(b => [a.id, b.id] as const));
   });
 
-  constructor(first: IEntry, second: IEntry, customFields: readonly ICustomFieldDefinition[] = []) {
+  constructor(first: IEntry, second: IEntry, customFields: readonly ICustomFieldDefinition[] = [], headwordWsId?: string) {
     this.#customFields = customFields;
+    this.#headwordWsId = headwordWsId;
     this.#first = first;
     this.#second = second;
     this.#firstStays = shouldStay(first, second);
