@@ -39,7 +39,7 @@
   async function onDelete() {
     // The prompt names this entry, so delete this one even if `entry` changes while it is open.
     const {id} = entry;
-    if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), headword)) return;
+    if (!await dialogsService.promptDelete(pt($t`entry`, $t`word`, viewService.currentView), headword)) return;
     await miniLcmApi.deleteEntry(id);
     projectEventBus.notifyEntryDeleted(id);
   }
@@ -69,7 +69,7 @@
   <ResponsiveMenu.Content>
     {#if features.write}
       <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onDelete}>
-        {pt($t`Delete Entry`, $t`Delete Word`, viewService.currentView)}
+        {pt($t`Delete entry`, $t`Delete word`, viewService.currentView)}
       </ResponsiveMenu.Item>
     {/if}
     {#if features.history}
@@ -79,7 +79,7 @@
     {/if}
     {#if multiWindowService}
       <ResponsiveMenu.Item icon="i-mdi-open-in-new" onSelect={() => void multiWindowService.openEntryInNewWindow(entry.id)}>
-        {$t`Open in new Window`}
+        {$t`Open in new window`}
       </ResponsiveMenu.Item>
     {/if}
     {#if features.openWithFlex && (appLauncher || !IsMobile.value)}

@@ -3,7 +3,7 @@ import {expect, test, type Locator} from '@playwright/test';
 import {DemoProjectPage} from './demo-project.page';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 
-/** Add Meaning / Add Example dialogs: what blocks a submit and what discards the draft. Saving is covered in entry-edit-persists. */
+/** Add meaning / Add example dialogs: what blocks a submit and what discards the draft. Saving is covered in entry-edit-persists. */
 test.describe('Add sense/example dialog', () => {
   let projectPage: DemoProjectPage;
   let entryId: string;
@@ -32,8 +32,8 @@ test.describe('Add sense/example dialog', () => {
     await dialog.getByRole('button', {name: 'Cancel'}).click();
     await expect(dialog).toBeHidden();
 
-    await page.getByRole('button', {name: 'Add Example'}).first().click();
-    await dialog.getByRole('button', {name: 'Add Example'}).click();
+    await page.getByRole('button', {name: 'Add example'}).first().click();
+    await dialog.getByRole('button', {name: 'Add example'}).click();
     await expect(dialog.getByText('Sentence is required')).toBeVisible();
 
     await expectNoSenseAdded();

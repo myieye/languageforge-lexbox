@@ -148,7 +148,7 @@
       <Icon icon="i-mdi-cloud-off-outline" class="size-10 m-4" />
     {:else if syncStatus === SyncStatus.NotLoggedIn && server}
       <LoginButton
-        text={$t`Login`}
+        text={$t`Log in`}
         status={{ loggedIn: false, server: server }}
         statusChange={(s) => onLoginStatusChange(s)}
       />

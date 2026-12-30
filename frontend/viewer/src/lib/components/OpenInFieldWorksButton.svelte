@@ -36,7 +36,7 @@
     }
 
     AppNotification.promise(triggerOpenInFlex(), {
-      loading: $t`Opening in FieldWorks…`,
+      loading: $t`Opening in FieldWorks...`,
       success: $t`This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen.`,
       error: $t`Unable to open in FieldWorks`,
       action: {

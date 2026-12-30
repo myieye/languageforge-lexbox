@@ -9,7 +9,7 @@ test.describe('home screen', () => {
 
 test('home screen, logged out', async ({page}) => {
   const pane = await openStory(page, 'home-home-view--logged-out');
-  await expect(pane.getByRole('button', {name: 'Login to see projects'})).toBeVisible();
+  await expect(pane.getByRole('button', {name: 'Log in to see projects'})).toBeVisible();
   await docsScreenshot(page, 'home-logged-out', pane);
 });
 

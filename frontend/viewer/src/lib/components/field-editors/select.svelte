@@ -209,7 +209,7 @@
       {#if clearable === true || clearable === 'button'}
         <XButton
           onclick={() => selectValue(undefined)}
-          aria-label={$t`clear`}
+          aria-label={$t`Clear`}
           class={cn('pointer-events-auto bg-transparent', value || 'invisible')}
         />
       {/if}

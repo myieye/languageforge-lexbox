@@ -31,14 +31,14 @@
       {#snippet child({props})}
         <Link {...props} to="browse?{entryBrowseParams(entryId)}">
           <Icon icon="i-mdi-book-arrow-right-outline" />
-          {$t`Go to ${pt($t`Entry`, $t`Word`, viewService.currentView)}`}
+          {pt($t`Go to entry`, $t`Go to word`, viewService.currentView)}
         </Link>
       {/snippet}
     </DropdownMenu.Item>
     {#if multiWindowService}
       <DropdownMenu.Item class="cursor-pointer" onclick={() => multiWindowService.openEntryInNewWindow(entryId)}>
         <Icon icon="i-mdi-open-in-new" />
-        {$t`Open in new Window`}
+        {$t`Open in new window`}
       </DropdownMenu.Item>
     {/if}
   {/snippet}

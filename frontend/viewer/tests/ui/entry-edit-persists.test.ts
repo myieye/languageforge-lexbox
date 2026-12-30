@@ -89,14 +89,14 @@ test.describe('Entry edit persistence', () => {
     const initialExampleCount = await exampleCount();
     await projectPage.selectEntryByFilter(headword);
 
-    await page.getByRole('button', {name: 'Add Example'}).first().click();
+    await page.getByRole('button', {name: 'Add example'}).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     const sentence = `new-example-${Date.now().toString().slice(-6)}`;
     const sentenceEditor = dialog.locator('[data-field-id="sentence"] [contenteditable="true"]').first();
     await sentenceEditor.click();
     await sentenceEditor.pressSequentially(sentence);
-    await dialog.getByRole('button', {name: 'Add Example'}).click();
+    await dialog.getByRole('button', {name: 'Add example'}).click();
     await expect(dialog).toBeHidden();
 
     await expect.poll(exampleCount, {timeout: 5000}).toBe(initialExampleCount + 1);

@@ -209,7 +209,7 @@
         transition:slide={{duration: 150}}>
         {#if duplicatesResource.loading && !matches}
           <Loading class="size-4" />
-          {pt($t`Checking for similar entries…`, $t`Checking for similar words…`, viewService.currentView)}
+          {pt($t`Checking for similar entries...`, $t`Checking for similar words...`, viewService.currentView)}
         {:else if duplicatesResource.error}
           <!-- inline, not AppNotification.error: this search re-fires per typing pause, and a
             failure toast per pause would bury the dialog; the strip already owns a status line -->

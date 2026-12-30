@@ -209,7 +209,7 @@
       {#if searchResource.current.length > displayedEntries.length}
         {@const remainingEntries = searchResource.current.length - displayedEntries.length}
         <Button class="w-full h-14" variant="outline" onclick={showMoreEntries}>
-          {$t`Show ${remainingEntries} more...`}
+          {$t`Show ${remainingEntries} more`}
         </Button>
       {/if}
       {#if displayedEntries.length}
@@ -237,7 +237,7 @@
                 disabled={!!disableEntry?.(selectedEntry)}
                 selected={!selectedSense}
                 onclick={() => select(selectedEntry, undefined)}>
-                <p class="font-medium">{pt($t`Entry Only`, $t`Word only`, viewService.currentView)}</p>
+                <p class="font-medium">{pt($t`Entry only`, $t`Word only`, viewService.currentView)}</p>
                 {#if disabledEntry}
                   <Badge variant="outline" class="border-destructive text-destructive">
                     {disabledEntry.reason}
@@ -276,7 +276,9 @@
         canSubmit={!!(selectedEntry && (!disableEntry || !disableEntry(selectedEntry) || selectedSense))}
         onCancel={() => open = false}
         onSubmit={onPick}
-        submitLabel={$t`Select ${selectedSense ? pt($t`Sense`, $t`Meaning`, viewService.currentView) : pt($t`Entry`, $t`Word`, viewService.currentView)}`}
+        submitLabel={selectedSense
+          ? pt($t`Select sense`, $t`Select meaning`, viewService.currentView)
+          : pt($t`Select entry`, $t`Select word`, viewService.currentView)}
         class="p-4"
       />
 

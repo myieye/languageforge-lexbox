@@ -48,7 +48,7 @@ test.describe('New entry morph type', () => {
     await page.getByRole('option', {name: 'infix', exact: true}).click();
     await expect(lexemeInput(dialog)).toHaveValue('-zed-');
 
-    await dialog.getByRole('button', {name: /create entry/i}).click();
+    await dialog.getByRole('button', {name: /add entry/i}).click();
     await expect(dialog).toBeHidden();
     expect(await createdMorphTypes(page, 'zed')).toEqual(['Infix']);
 
@@ -74,7 +74,7 @@ test.describe('New entry morph type', () => {
 
     await lexemeInput(dialog).fill('-zed');
     await lexemeInput(dialog, 1).fill('zed');
-    await dialog.getByRole('button', {name: /create entry/i}).click();
+    await dialog.getByRole('button', {name: /add entry/i}).click();
     await expect(dialog.getByText(`For morph type suffix, type "-zed".`)).toBeVisible();
     await expect(lexemeInput(dialog, 1)).toBeFocused();
   });

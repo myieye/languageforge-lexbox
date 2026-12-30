@@ -176,7 +176,7 @@
   }
 
   async function deletePicture(pictureId: string): Promise<void> {
-    if (!(await dialogsService.promptDelete($t`Picture`))) return;
+    if (!(await dialogsService.promptDelete($t`picture`))) return;
     busyAction = 'edit';
     try {
       // Close the edit dialog (if open on this picture) *before* deleting so its close animation
@@ -276,7 +276,7 @@
   {/if}
 
   {#if !readonly}
-    <!-- Right-aligned to match the "+ Component" button style. -->
+    <!-- Right-aligned to match the "+ Link a component" button. -->
     <div class="flex flex-wrap justify-end gap-2">
       <Button
         icon="i-mdi-plus"
@@ -285,7 +285,7 @@
         disabled={busyAction !== null}
         onclick={() => fileInputElement?.click()}
       >
-        {$t`Picture`}
+        {$t`Add picture`}
       </Button>
       {#if platformFeatures.features.supportsImageCapture}
         <Button
@@ -295,7 +295,7 @@
           disabled={busyAction !== null}
           onclick={() => takePicture()}
         >
-          {$t`Camera`}
+          {$t`Take photo`}
         </Button>
       {/if}
     </div>

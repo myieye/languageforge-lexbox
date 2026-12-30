@@ -16,7 +16,7 @@ async function swipeDown(page: Page, locator: Locator) {
   await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
 }
 
-test.describe('Manage Custom Views on mobile', () => {
+test.describe('Manage custom views on mobile', () => {
   test.use({hasTouch: true, viewport: {width: 390, height: 844}});
 
   test('opens again after being swiped closed', async ({page, browserName}) => {
@@ -26,7 +26,7 @@ test.describe('Manage Custom Views on mobile', () => {
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
     const viewsButton = page.getByRole('button').filter({has: page.locator('.i-mdi-layers')});
     const manageButton = page.getByRole('button', {name: 'Manage custom views'});
-    const manage = page.getByRole('dialog', {name: 'Manage Custom Views'});
+    const manage = page.getByRole('dialog', {name: 'Manage custom views'});
     async function openManage() {
       // The first tap after a swipe is sometimes ignored
       await expect(async () => {

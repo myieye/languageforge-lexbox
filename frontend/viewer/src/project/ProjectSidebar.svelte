@@ -110,7 +110,7 @@
             {@render ViewButton('plugins', 'i-mdi-puzzle', $t`Plugins`)}
           {/if}
           {#if projectContext.mediaFilesService}
-            {@render ViewButton('media-manager', 'i-mdi-image', $t`Media Manager`)}
+            {@render ViewButton('media-manager', 'i-mdi-image', $t`Media manager`)}
           {/if}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
@@ -158,7 +158,7 @@
                     {/snippet}
                     <div class="flex items-center gap-2">
                       <Icon icon="i-mdi-sync"/>
-                      <span>{$t`Sync Changes`}</span>
+                      <span>{$t`Sync changes`}</span>
                     </div>
                     <div
                       class="size-2 rounded-full"
@@ -191,7 +191,7 @@
         <Sidebar.MenuItem>
           <Sidebar.MenuButton onclick={async () => { if (await confirmLeave()) navigate('/'); }}>
             <Icon icon="i-mdi-close" />
-            <span>{$t`Close Dictionary`}</span>
+            <span>{$t`Close dictionary`}</span>
           </Sidebar.MenuButton>
         </Sidebar.MenuItem>
       </Sidebar.Menu>
@@ -202,7 +202,7 @@
         <Sidebar.GroupLabel>
           {#snippet child({props})}
             <Collapsible.Trigger {...props} class={cn(props.class as string, 'w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
-              <span>{$t`Help & More`}</span>
+              <span>{$t`Help & more`}</span>
               <Icon icon="i-mdi-chevron-down" class="ml-auto transition-transform group-data-[state=open]/help:rotate-180" />
             </Collapsible.Trigger>
           {/snippet}
@@ -219,7 +219,7 @@
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton onclick={() => feedbackOpen = true}>
                   <Icon icon="i-mdi-message" />
-                  <span>{$t`Feedback & Support`}</span>
+                  <span>{$t`Feedback & support`}</span>
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
               <Sidebar.MenuItem>

@@ -12,5 +12,5 @@
 </script>
 
 <Button {onclick} variant="default" size="extended-fab" class="font-semibold" icon="i-mdi-plus-thick">
-  {pt($t`Sense`, $t`Meaning`, viewService.currentView)}
+  {pt($t`Add sense`, $t`Add meaning`, viewService.currentView)}
 </Button>

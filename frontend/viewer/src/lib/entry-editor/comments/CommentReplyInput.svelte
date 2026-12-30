@@ -28,7 +28,7 @@
   let focused = $state(false);
   let textareaEl = $state<HTMLTextAreaElement | null>(null);
 
-  const replyPlaceholder = $derived(placeholder ?? $t`Reply…`);
+  const replyPlaceholder = $derived(placeholder ?? $t`Reply...`);
   const showActions = $derived(focused || value.trim().length > 0);
   const canSend = $derived(Boolean(value.trim()) && !saving);
 

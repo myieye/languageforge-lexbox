@@ -25,8 +25,9 @@ msgstr ""
 msgid "– ({0} changes)"
 msgstr "- ({0}개 변경)"
 
+#. Last line of a list that was cut off
 #: src/lib/plugins/plugin-api-adapter.ts
-msgid "…and {0} more changes"
+msgid "...and {0} more changes"
 msgstr ""
 
 #: src/lib/plugins/PluginSandbox.svelte
@@ -135,6 +136,20 @@ msgstr "{0} 전"
 msgid "{0} authors"
 msgstr "{0} 저자"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "{0} becomes part of the word you select."
+#. Under the title "Link a complex form". {0} = headword of the open entry, sometimes with one of its senses
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "{0} becomes a component of the entry you select."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "{0} becomes a component of the entry you select."
+#. Under the title "Link a whole word". {0} = headword of the open word, sometimes with one of its meanings
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "{0} becomes part of the word you select."
+msgstr ""
+
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} can't be added: this device already has a different project with the same code, {1}."
 msgstr ""
@@ -176,9 +191,9 @@ msgstr "{0} 답글"
 msgid "{0} resolved"
 msgstr "{0} 해결됨"
 
-#. Display name for server
+#. Heading on the home page. {0} = name of a server, like "Lexbox"
 #: src/home/Server.svelte
-msgid "{0} Server"
+msgid "{0} server"
 msgstr "{0} 서버"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
@@ -425,20 +440,7 @@ msgstr ""
 msgid "Add audio"
 msgstr "오디오 추가"
 
-#. Relevant view: Classic
-#. Lite view equivalent: "Add part of"
-#. Button to add compound entry that this entry is a component of (e.g., "sun" is component of "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Add complex form"
-msgstr "복잡한 양식 추가"
-
-#. Button to add component
-#. Adds an existing entry as a component of this compound word
-#. Example: If "sunflower" is a compound, add entries "sun" and "flower" as components
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-msgid "Add component"
-msgstr "구성 요소 추가"
-
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Add entry"
@@ -449,54 +451,44 @@ msgstr ""
 msgid "Add entry “{0}”"
 msgstr ""
 
-#. Button to add example sentence
-#. Adds sentence/phrase showing how a word is used in context
-#. Each example can have translation and source reference
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Example"
+msgid "Add example"
 msgstr "예제 추가"
 
-#. Button label
 #. Relevant view: Lite
-#. Classic view equivalent: "Add Sense"
-#. Small button to add another sense/meaning to a word
+#. Classic view equivalent: "Add sense"
+#. Button, dialog title, and a kind of change in the activity filter
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Meaning"
+msgid "Add meaning"
 msgstr "의미 추가"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Add my version"
 msgstr ""
 
-#. Button in toolbar
-#: src/lib/entry-editor/NewEntryButton.svelte
-msgid "Add new word"
-msgstr "새 단어 추가"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Add complex form"
-#. Button to add compound entry that this entry is a component of (e.g. "sun" is a "part of" "sunflower"; "flower" is a "part of" "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Add part of"
-msgstr "의 일부를 추가합니다."
-
+#. Button that opens the file picker, title of the dialog that follows and its button to save, and a kind of change in the activity filter
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Add Picture"
+#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "Add picture"
 msgstr "사진 추가"
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Add Meaning"
-#. Small button to add another sense/meaning for a word
+#. Lite view equivalent: "Add meaning"
+#. Button, dialog title, and a kind of change in the activity filter
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
 #: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Sense"
+msgid "Add sense"
 msgstr "센스 추가"
 
 #: src/project/tasks/TaskList.svelte
@@ -518,9 +510,11 @@ msgstr "사전에 추가"
 msgid "Add to project"
 msgstr ""
 
-#. Dialog title
+#. Relevant view: Lite
+#. Classic view equivalent: "Add entry"
+#. Button in the dialog "New word": saves what was typed as a new word
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Add Word"
+msgid "Add word"
 msgstr "단어 추가"
 
 #: src/project/dashboard/DashboardView.svelte
@@ -871,7 +865,6 @@ msgstr "찾아보기"
 msgid "Browse view failed"
 msgstr "찾아보기 실패"
 
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Camera"
 msgstr "카메라"
@@ -929,11 +922,6 @@ msgstr "취소"
 msgid "Caption"
 msgstr "설명"
 
-#: src/home/CreateProjectDialog.svelte
-#: src/lib/author/AuthorNameLine.svelte
-msgid "Change"
-msgstr ""
-
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Change anything without asking"
@@ -984,32 +972,23 @@ msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Checking for similar words…"
-#. Status line in the New Entry dialog while searching for possible duplicate entries
+#. Lite view equivalent: "Checking for similar words..."
+#. Status line in the New entry dialog while searching for possible duplicate entries
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
-msgid "Checking for similar entries…"
-msgstr "유사한 항목 확인…"
+msgid "Checking for similar entries..."
+msgstr "유사한 항목 확인..."
 
 #. Relevant view: Lite
-#. Classic view equivalent: "Checking for similar entries…"
-#. Status line in the New Word dialog while searching for possible duplicate words
+#. Classic view equivalent: "Checking for similar entries..."
+#. Status line in the New word dialog while searching for possible duplicate words
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
-msgid "Checking for similar words…"
-msgstr "유사한 단어 확인하기…"
+msgid "Checking for similar words..."
+msgstr "유사한 단어 확인하기..."
 
 #. Status message while checking for updates
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Checking for updates..."
 msgstr "업데이트 확인 중..."
-
-#: src/project/sync/FolderPicker.svelte
-msgid "Choose a folder"
-msgstr ""
-
-#. Button label
-#: src/lib/components/ThemePicker.svelte
-msgid "Choose theme"
-msgstr "테마 선택"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Display as"
@@ -1022,12 +1001,12 @@ msgstr "인용 양식"
 
 #. Section header for projects from FieldWorks
 #: src/home/HomeView.svelte
-msgid "Classic FieldWorks Projects"
+msgid "Classic FieldWorks projects"
 msgstr "클래식 FieldWorks 프로젝트"
 
-#. Button to clear selection
+#. Button (an X) that empties the field
 #: src/lib/components/field-editors/select.svelte
-msgid "clear"
+msgid "Clear"
 msgstr "clear"
 
 #: src/lib/components/field-editors/multi-select.svelte
@@ -1058,7 +1037,7 @@ msgstr "닫기"
 #. Menu option to close project
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Close Dictionary"
+msgid "Close dictionary"
 msgstr "사전 닫기"
 
 #. Activity-log line: a user closed (resolved) a discussion thread. Matches the "Closed" status in the comments dialog.
@@ -1113,16 +1092,11 @@ msgstr ""
 msgid "Compares the version right after this change with the last version before deletion."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Complex form"
 msgstr ""
-
-#. Field label
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Complex Form"
-msgstr "복잡한 양식"
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added complex form type"). Refers to a user-defined classification of compound-word relationships (e.g. "compound", "derivative").
 #: src/lib/activity/ChangeSummary.svelte
@@ -1164,7 +1138,6 @@ msgstr ""
 #. Entry that is a component/part of a compound word (e.g., "sun" is a component of "sunflower")
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Component"
@@ -1198,10 +1171,6 @@ msgstr ""
 #: src/lib/author/NameDialog.svelte
 msgid "Continue"
 msgstr ""
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Conversation"
-msgstr "대화"
 
 #. Success message after copying text
 #: src/lib/components/ui/button/copy-button.svelte
@@ -1306,31 +1275,14 @@ msgstr "만들기"
 msgid "Create a new FieldWorks Lite project"
 msgstr "새로운 FieldWorks Lite 프로젝트 만들기"
 
-#. Dialog title when creating a new custom view.
-#: src/lib/views/custom/CreateCustomViewDialog.svelte
-msgid "Create Custom View"
-msgstr "사용자 지정 뷰 만들기"
-
-#. Button label (view-dependent: "Create entry" in Classic, "Add new word" in Lite)
-#: src/lib/entry-editor/NewEntryButton.svelte
-msgid "Create entry"
-msgstr "항목 만들기"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Add Word"
-#. Dialog button to create new entry
-#: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Create Entry"
-msgstr "항목 만들기"
-
 #. Button to create sample project
 #: src/home/HomeView.svelte
-msgid "Create Example Project"
+msgid "Create example project"
 msgstr "예제 프로젝트 만들기"
 
-#. Submit button in the create custom view dialog.
+#. Button in the dialog "New custom view": creates the view
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
-msgid "Create View"
+msgid "Create view"
 msgstr "보기 만들기"
 
 #. Activity-log line. {0} = singular noun for a vocabulary object type (e.g. "part of speech", "custom view"); a chip with the created item's name follows.
@@ -1357,23 +1309,21 @@ msgid "Current"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Current Word"
+#. Lite view equivalent: "Current word"
 #. Label in picker: marks the entry that is currently being edited
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Current Entry"
+msgid "Current entry"
 msgstr "현재 항목"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Current version"
 msgstr ""
 
-#. Relevant view: Lite
-#. Classic view equivalent: "Current Entry"
-#. Label in picker: marks the word that is currently being edited
+#. Screen readers only: the word that the next recording, photo or text belongs to
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Current Word"
+msgid "Current word"
 msgstr "현재 단어"
 
 #. Radio option in custom view writing system picker.
@@ -1384,13 +1334,9 @@ msgstr "사용자 지정"
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "custom view"
 msgstr ""
-
-#. Label used in delete confirmation prompt for a custom view.
-#: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Custom view"
-msgstr "사용자 지정 보기"
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). User-defined configurations of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
@@ -1446,22 +1392,19 @@ msgstr "삭제"
 msgid "Delete {0}"
 msgstr "삭제 {0}"
 
-#. Relevant view: Classic
-#. Lite view equivalent: "Delete Word"
-#. Menu option: opens confirmation dialog to permanently remove entry
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/project/browse/EntryMenu.svelte
-msgid "Delete Entry"
+msgid "Delete entry"
 msgstr "항목 삭제"
 
+#. Button in the dialog "Edit picture": deletes this picture from the meaning
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Delete Picture"
+msgid "Delete picture"
 msgstr "사진 삭제"
 
-#. Relevant view: Lite
-#. Classic view equivalent: "Delete Entry"
-#. Menu option: opens confirmation dialog to permanently remove word
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/project/browse/EntryMenu.svelte
-msgid "Delete Word"
+msgid "Delete word"
 msgstr "단어 삭제"
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
@@ -1544,7 +1487,7 @@ msgstr "사전"
 
 #. View option
 #: src/project/browse/EditorViewOptions.svelte
-msgid "Dictionary Preview"
+msgid "Dictionary preview"
 msgstr "사전 미리보기"
 
 #: src/project/sync/WifiSyncSection.svelte
@@ -1614,8 +1557,9 @@ msgstr "다운로드 {0}"
 msgid "Download page"
 msgstr "다운로드 페이지"
 
+#. Button in the dialog "Edit picture": saves the picture file on the device
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Download Picture"
+msgid "Download picture"
 msgstr "사진 다운로드"
 
 #. Dialog description
@@ -1640,7 +1584,7 @@ msgstr "미등록 프로젝트 다운로드"
 
 #. Button label to download an update when auto-update is unavailable
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Download Update"
+msgid "Download update"
 msgstr "업데이트 다운로드"
 
 #. Success notification with project name
@@ -1695,6 +1639,8 @@ msgstr ""
 msgid "e.g. th, sw"
 msgstr "예: th, sw"
 
+#: src/home/CreateProjectDialog.svelte
+#: src/lib/author/AuthorNameLine.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
@@ -1720,20 +1666,22 @@ msgstr ""
 msgid "Edit component"
 msgstr ""
 
-#. Dialog title when editing an existing custom view.
+#. Title of the dialog, and a kind of change in the activity filter
 #: src/lib/views/custom/EditCustomViewDialog.svelte
-msgid "Edit Custom View"
+msgid "Edit custom view"
 msgstr "사용자 지정 보기 편집"
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Edit Word"
-#. Button on a change in the activity view; opens the changed entry in an edit dialog
+#. Lite view equivalent: "Edit word"
+#. Button, title of the dialog it opens, and a kind of change in the activity filter
 #: src/lib/activity/EntryActionsButton.svelte
-msgid "Edit Entry"
+#: src/lib/entry-editor/EditEntryDialog.svelte
+msgid "Edit entry"
 msgstr ""
 
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Edit Picture"
+msgid "Edit picture"
 msgstr "사진 편집"
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
@@ -1741,10 +1689,11 @@ msgid "Edit whole word"
 msgstr ""
 
 #. Relevant view: Lite
-#. Classic view equivalent: "Edit Entry"
-#. Button on a change in the activity view; opens the changed word in an edit dialog
+#. Classic view equivalent: "Edit entry"
+#. Button, title of the dialog it opens, and a kind of change in the activity filter
 #: src/lib/activity/EntryActionsButton.svelte
-msgid "Edit Word"
+#: src/lib/entry-editor/EditEntryDialog.svelte
+msgid "Edit word"
 msgstr ""
 
 #. Tooltip/aria-label for the "changed" change-category badge icon on an activity row (paired with "Added", "Removed", "Reordered").
@@ -1838,6 +1787,8 @@ msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Classic is shown
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
+#: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryView.svelte
 msgid "entry"
 msgstr "항목"
@@ -1845,11 +1796,7 @@ msgstr "항목"
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Item type label: dictionary entry (word/headword with definitions)
-#: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/views/entity-config.ts
-#: src/project/browse/EntryMenu.svelte
 msgid "Entry"
 msgstr "항목"
 
@@ -1867,7 +1814,7 @@ msgstr ""
 #. Lite view equivalent: "Word only"
 #. Label for picker when creating relationships: select only the entry itself (not a specific sense/meaning)
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Entry Only"
+msgid "Entry only"
 msgstr "입장 전용"
 
 #. Relevant view: Classic
@@ -1919,6 +1866,7 @@ msgstr ""
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "example"
 msgstr ""
 
@@ -1939,7 +1887,6 @@ msgstr ""
 #. Field label
 #. Sentence/phrase showing usage of a word
 #. Appears under each Sense/Meaning; can have multiple examples per meaning
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/project/tasks/tasks-service.ts
 msgid "Example sentence"
 msgstr "문장 예시"
@@ -2055,7 +2002,7 @@ msgstr "파일 업로드에 실패했습니다."
 #: src/home/HomeView.svelte
 #: src/lib/about/FeedbackDialog.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Feedback & Support"
+msgid "Feedback & support"
 msgstr "피드백 및 지원"
 
 #. Column header in filters
@@ -2187,7 +2134,7 @@ msgstr "필터 # 단어"
 
 #. Filter dropdown label
 #: src/project/browse/filter/OpFilter.svelte
-msgid "Filter By"
+msgid "Filter by"
 msgstr "필터 기준"
 
 #. Relevant view: Classic
@@ -2291,8 +2238,9 @@ msgstr "활성 필터에서"
 msgid "Fullscreen"
 msgstr ""
 
+#. Button on the home page: gets a project from a USB drive or a shared folder
 #: src/home/OpenFromFolderItem.svelte
-msgid "Get project from folder..."
+msgid "Get project from folder"
 msgstr ""
 
 #. Button in feedback menu
@@ -2322,13 +2270,6 @@ msgstr ""
 msgid "Go back to the previous version"
 msgstr ""
 
-#. Button link to navigate to entry
-#. Clicking jumps to an entry (e.g. from change history or a related entry)
-#. {0} = entry/word name (e.g., "Go to banana")
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
-msgid "Go to {0}"
-msgstr "{0}으로 이동"
-
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
 msgstr ""
@@ -2340,16 +2281,11 @@ msgstr ""
 #. Relevant view: Classic
 #. Lite view equivalent: "Go to word"
 #. Tooltip on a possible-duplicate result in the New Entry dialog; clicking closes the dialog and opens that entry
+#: src/lib/activity/EntryActionsButton.svelte
+#: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Go to entry"
 msgstr "항목으로 이동"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Go to Word"
-#. Menu option on a change in the activity view; leaves the activity view and opens the changed entry in the dictionary
-#: src/lib/activity/EntryActionsButton.svelte
-msgid "Go to Entry"
-msgstr ""
 
 #. Button under "Project not found" that returns to the list of projects.
 #: src/DotnetProjectView.svelte
@@ -2363,16 +2299,11 @@ msgstr ""
 #. Relevant view: Lite
 #. Classic view equivalent: "Go to entry"
 #. Tooltip on a possible-duplicate result in the New Word dialog; clicking closes the dialog and opens that word
+#: src/lib/activity/EntryActionsButton.svelte
+#: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Go to word"
 msgstr "단어로 이동"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Go to Entry"
-#. Menu option on a change in the activity view; leaves the activity view and opens the changed word in the dictionary
-#: src/lib/activity/EntryActionsButton.svelte
-msgid "Go to Word"
-msgstr ""
 
 #. Button that closes the "How tasks work" help card in the Tasks list.
 #: src/project/tasks/TaskList.svelte
@@ -2409,8 +2340,9 @@ msgstr ""
 msgid "Headword"
 msgstr "헤드워드"
 
+#. Heading in the side menu that opens a group: updates, feedback, privacy, troubleshooting
 #: src/project/ProjectSidebar.svelte
-msgid "Help & More"
+msgid "Help & more"
 msgstr "도움말 및 기타 정보"
 
 #. Radio button option to hide the Dictionary Preview panel in the entry editor. Paired with "Show" and "Pinned".
@@ -2519,12 +2451,12 @@ msgstr "불완전한 항목"
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Install Update"
+msgid "Install update"
 msgstr "업데이트 설치"
 
 #. Button label while installing an update
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Installing Update..."
+msgid "Installing update..."
 msgstr "업데이트 설치 중..."
 
 #: src/lib/plugins/PluginRunView.svelte
@@ -2635,6 +2567,25 @@ msgstr "Lexeme 양식 또는 인용 양식이 필요합니다."
 msgid "Light"
 msgstr "빛"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Link a whole word"
+#. Button in the field "Complex forms", and the title of the dialog it opens. "a complex form" is the entry that the user picks: the open entry is a component of it
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Link a complex form"
+msgstr ""
+
+#. Both views. Button in the field "Components", and the title of the dialog it opens. "a component" is the word that the user picks: a part of the open word, like "black" in "blackboard"
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "Link a component"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Link a complex form"
+#. Button in the field "Part of", and the title of the dialog it opens. "a whole word" is the word that the user picks: the open word is a part of it, like "black" in "blackboard"
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Link a whole word"
+msgstr ""
+
 #. Section header in the entry list view options popup. Controls whether the entry list shows simple rows or a preview. Options below it: "Simple" and "Preview".
 #: src/project/browse/EntryListViewOptions.svelte
 msgid "List mode"
@@ -2721,26 +2672,27 @@ msgstr "로컬 및 원격"
 msgid "Local only"
 msgstr "로컬 전용"
 
-#. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
+#. Button, a verb: starts logging in to Lexbox
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
-msgid "Login"
-msgstr "로그인"
+msgid "Log in"
+msgstr ""
+
+#. Button on the home page, under the name of a server
+#: src/lib/auth/LoginButton.svelte
+#: src/lib/auth/LoginButton.svelte
+msgid "Log in to see projects"
+msgstr ""
+
+#. Menu item, a verb
+#: src/lib/auth/LoginButton.svelte
+msgid "Log out"
+msgstr ""
 
 #. Toast shown when the user closes or cancels the login dialog before signing in.
 #: src/lib/auth/LoginButton.svelte
 msgid "Login cancelled."
 msgstr "로그인이 취소되었습니다."
-
-#. Default button label on the login button when not yet authenticated. Clicking opens the login flow for a server.
-#: src/lib/auth/LoginButton.svelte
-#: src/lib/auth/LoginButton.svelte
-msgid "Login to see projects"
-msgstr "로그인하여 프로젝트 보기"
-
-#: src/lib/auth/LoginButton.svelte
-msgid "Logout"
-msgstr "로그아웃"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Logs and settings"
@@ -2781,12 +2733,8 @@ msgstr ""
 #. Button label in view picker; opens the manage custom views dialog.
 #. Only visible to project managers.
 #: src/lib/views/custom/ManageCustomViewsButton.svelte
-msgid "Manage custom views"
-msgstr "사용자 지정 보기 관리"
-
-#. Dialog title for managing all custom views (create, edit, delete).
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Manage Custom Views"
+msgid "Manage custom views"
 msgstr "사용자 지정 보기 관리"
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
@@ -2808,15 +2756,13 @@ msgstr ""
 #. Lowercase singular noun interpolated into activity-log lines (e.g. "Added meaning «happy»"). A sense is one meaning of a word.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "meaning"
 msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Sense"
 #. Field label: one meaning/definition of a word
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/views/entity-config.ts
 msgid "Meaning"
@@ -2849,9 +2795,10 @@ msgstr ""
 msgid "Media file details"
 msgstr "미디어 파일 세부 정보"
 
+#. Item in the side menu, and the title of its page: all pictures and recordings of the project
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Media Manager"
+msgid "Media manager"
 msgstr "미디어 매니저"
 
 #: src/lib/plugins/PluginsView.svelte
@@ -3018,9 +2965,10 @@ msgstr "절대로"
 msgid "New"
 msgstr "신규"
 
-#. Button label in the manage custom views dialog; opens the create form.
+#. Button that opens the form for a new custom view, and the title of that dialog
+#: src/lib/views/custom/CreateCustomViewDialog.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "New Custom View"
+msgid "New custom view"
 msgstr "새로운 사용자 지정 보기"
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are pending changes waiting to be applied. Paired with "No new data".
@@ -3029,12 +2977,13 @@ msgid "New data"
 msgstr "새로운 데이터"
 
 #. Relevant view: Classic
-#. Lite view equivalent: "New Word"
-#. Dialog title for creating new entry
+#. Lite view equivalent: "New word"
+#. Button that opens the form for a new entry, and the title of that dialog
+#: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
-msgid "New Entry"
+msgid "New entry"
 msgstr "새 항목"
 
 #: src/lib/plugins/PluginsView.svelte
@@ -3042,12 +2991,14 @@ msgstr "새 항목"
 msgid "New plugin"
 msgstr ""
 
+#. Button on the home page, and the title of the dialog it opens
 #: src/home/CreateProjectDialog.svelte
-msgid "New Project"
+msgid "New project"
 msgstr "새로운 프로젝트"
 
+#. Button on the home page: a new project that stays on this device and doesn't sync with a server
 #: src/home/HomeView.svelte
-msgid "New Project (Local only)"
+msgid "New project (local only)"
 msgstr "새 프로젝트 (로컬 전용)"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
@@ -3055,12 +3006,13 @@ msgid "New version"
 msgstr ""
 
 #. Relevant view: Lite
-#. Classic view equivalent: "New Entry"
-#. Dialog title for creating new word
+#. Classic view equivalent: "New entry"
+#. Button that opens the form for a new word, and the title of that dialog
+#: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
-msgid "New Word"
+msgid "New word"
 msgstr "새 단어"
 
 #. Sort option in activity view — most recent commit first.
@@ -3421,7 +3373,7 @@ msgstr ""
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/project/browse/EntryMenu.svelte
-msgid "Open in new Window"
+msgid "Open in new window"
 msgstr "새 창에서 열기"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -3434,8 +3386,8 @@ msgstr ""
 
 #. Status message shown after the user clicks "Open in FieldWorks" while the handoff is in progress. "FieldWorks" is a product name — do not translate.
 #: src/lib/components/OpenInFieldWorksButton.svelte
-msgid "Opening in FieldWorks…"
-msgstr "FieldWorks에서 열기…"
+msgid "Opening in FieldWorks..."
+msgstr "FieldWorks에서 열기..."
 
 #. Loading notification shown while a project opens.
 #: src/DotnetProjectView.svelte
@@ -3464,23 +3416,10 @@ msgstr ""
 msgid "Other FieldWorks Lite users"
 msgstr ""
 
-#. Relevant view: Lite
-#. Classic view equivalent: "Component"
-#. Column header
-#. Entry that is a component/part of a compound word (e.g., "sun" is a part of "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Part"
-msgstr "Part"
-
 #. Relationship field label
 #. Shows compound entries that this word is a component of (inverse of Components)
 #. Example: "sun" has "Part of": "sunflower"
 #. Related: "Components" (entries that make up this compound)
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 msgid "Part of"
@@ -3545,22 +3484,6 @@ msgstr ""
 msgid "Phone width"
 msgstr ""
 
-#: src/project/tasks/tasks-service.ts
-msgid "Pick a Part of speech"
-msgstr "품사를 선택하세요"
-
-#: src/lib/plugins/studio/StudioPreview.svelte
-msgid "Pick an entry"
-msgstr ""
-
-#: src/project/tasks/tasks-service.ts
-msgid "Pick Grammatical info."
-msgstr "‘문법 정보’를 선택하세요."
-
-#: src/project/tasks/tasks-service.ts
-msgid "Pick one or more Semantic domains"
-msgstr "하나 이상의 의미 영역을 선택하세요"
-
 #. Placeholder beside the Tasks list until the user picks a field. Some fields then show their languages here, others start straight away.
 #: src/project/tasks/TaskList.svelte
 msgid "Pick what's missing to get started."
@@ -3571,11 +3494,14 @@ msgstr ""
 msgid "Pick what's missing, like a Gloss or an Example sentence."
 msgstr ""
 
+#. Standalone noun used as {0} in "Delete {0}"
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "picture"
+msgstr "사진"
+
 #. Three uses: (1) alt text for a picture image when no caption is available; (2) label on a currently-disabled "+ Picture" add button in the sense editor; (3) title for fullscreen picture viewer dialog
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Picture"
 msgstr "사진"
@@ -3611,14 +3537,14 @@ msgid "Play & learn"
 msgstr ""
 
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/plugins/PluginsView.svelte
+#: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "plugin"
 msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
-#: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
-#: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Plugin"
 msgstr ""
 
@@ -3789,10 +3715,10 @@ msgid "Publish"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Publish Word in"
+#. Lite view equivalent: "Publish word in"
 #. Field label: selects which publications an entry appears in.
 #: src/lib/views/entity-config.ts
-msgid "Publish Entry in"
+msgid "Publish entry in"
 msgstr "에 항목 게시"
 
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -3800,10 +3726,10 @@ msgid "Publish in"
 msgstr ""
 
 #. Relevant view: Lite
-#. Classic view equivalent: "Publish Entry in"
+#. Classic view equivalent: "Publish entry in"
 #. Field label: selects which publications a word appears in.
 #: src/lib/views/entity-config.ts
-msgid "Publish Word in"
+msgid "Publish word in"
 msgstr "단어를 다음 위치에 게시"
 
 #. List item under the heading "A plugin can"; it completes that sentence.
@@ -3933,8 +3859,12 @@ msgid "Refresh"
 msgstr "새로 고침"
 
 #. Button to reload project list
-#: src/home/HomeView.svelte
 #: src/home/Server.svelte
+msgid "Refresh projects"
+msgstr "프로젝트 새로 고침"
+
+#. Button to reload project list
+#: src/home/HomeView.svelte
 msgid "Refresh Projects"
 msgstr "프로젝트 새로 고침"
 
@@ -4049,8 +3979,9 @@ msgstr ""
 msgid "Replace audio"
 msgstr "오디오 교체"
 
+#. Button in the dialogs "Add picture" and "Edit picture": opens the file picker to choose another file
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Replace Picture"
+msgid "Replace picture"
 msgstr "사진 교체"
 
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
@@ -4058,9 +3989,10 @@ msgstr "사진 교체"
 msgid "Reply"
 msgstr "답글"
 
+#. Placeholder in the box for an answer to a comment
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
-msgid "Reply…"
-msgstr "답글…"
+msgid "Reply..."
+msgstr "답글..."
 
 #. Button text
 #: src/lib/about/FeedbackDialog.svelte
@@ -4166,7 +4098,9 @@ msgid "Same word"
 msgstr "같은 단어"
 
 #: src/lib/author/NameDialog.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
+#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Save"
 msgstr "저장"
 
@@ -4174,13 +4108,9 @@ msgstr "저장"
 msgid "Save and apply"
 msgstr "저장하고 적용"
 
+#: src/lib/components/field-editors/audio-input.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Save as"
-msgstr "다른 이름으로 저장"
-
-#. Dialog button to save audio with new name
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Save As"
 msgstr "다른 이름으로 저장"
 
 #. Button to save audio file
@@ -4192,9 +4122,9 @@ msgstr "오디오 저장"
 msgid "Save for the team"
 msgstr ""
 
-#. Submit button in the edit custom view dialog.
+#. Button in the dialog "Edit custom view": saves the view
 #: src/lib/views/custom/EditCustomViewDialog.svelte
-msgid "Save View"
+msgid "Save view"
 msgstr "보기 저장"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -4232,11 +4162,6 @@ msgstr ""
 msgid "See your account, other projects or the rest of the app"
 msgstr ""
 
-#. Dialog title with field name
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Select {0}"
-msgstr "{0} 선택"
-
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
 msgid "Select {0} to view details"
@@ -4245,6 +4170,23 @@ msgstr "자세한 내용을 보려면 {0} 을 선택하세요."
 #. Shown in the Activity detail pane when no change (commit) is selected.
 #: src/lib/activity/ActivityView.svelte
 msgid "Select a change to view details"
+msgstr ""
+
+#. Title of a dialog in which the path of a folder is typed
+#: src/project/sync/FolderPicker.svelte
+msgid "Select a folder"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select Grammatical info."
+#. Task: what to do for each meaning. "Part of speech" is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select a Part of speech"
+msgstr ""
+
+#. Button in the plugin preview, while no entry is selected yet
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Select an entry"
 msgstr ""
 
 #. Validation error when no analysis writing systems are selected in custom view form.
@@ -4257,11 +4199,56 @@ msgstr "하나 이상의 분석 작성 시스템을 선택합니다."
 msgid "Select at least one vernacular writing system"
 msgstr "하나 이상의 모국어 쓰기 체계를 선택하세요."
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Select word"
+#. Button that confirms the entry chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select entry"
+msgstr ""
+
 #. Dialog button
 #: src/lib/components/audio/audio-provider.svelte
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Select file"
 msgstr "파일 선택"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Select a Part of speech"
+#. Task: what to do for each sense. "Grammatical info." is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select Grammatical info."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select sense"
+#. Button that confirms the meaning chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select meaning"
+msgstr ""
+
+#. Task: what to do for each meaning. "Semantic domains" is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select one or more Semantic domains"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Select meaning"
+#. Button that confirms the sense chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select sense"
+msgstr ""
+
+#. Button that opens the list of colors and of light, dark and system mode
+#: src/lib/components/ThemePicker.svelte
+msgid "Select theme"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select entry"
+#. Button that confirms the word chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select word"
+msgstr ""
 
 #: src/lib/components/field-editors/multi-select.svelte
 msgid "Selected"
@@ -4301,15 +4288,13 @@ msgstr "메시지 보내기"
 #. Standalone noun (one meaning of a word), interpolated into a reorder activity-log line followed by the sense's gloss, e.g. "Apfel · Reordered sense apple".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "sense"
 msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Meaning"
 #. Field label: one meaning/definition of an entry
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
@@ -4429,8 +4414,8 @@ msgstr "표시"
 
 #. Expand button with count
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Show {0} more..."
-msgstr "보기 {0} 더보기..."
+msgid "Show {0} more"
+msgstr "보기 {0} 더보기"
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
 #: src/project/browse/SearchFilter.svelte
@@ -4563,12 +4548,14 @@ msgid "Specific field"
 msgstr "특정 필드"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "대화를 시작해 보세요"
 
+#. Placeholder in the box for the first comment of a new conversation
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation…"
-msgstr "대화를 시작해 보세요…"
+msgid "Start a conversation..."
+msgstr "대화를 시작해 보세요..."
 
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
@@ -4598,7 +4585,6 @@ msgstr ""
 
 #. Button to confirm selection
 #: src/lib/components/SubmitOrCancel.svelte
-#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Submit"
 msgstr "제출하기"
 
@@ -4614,7 +4600,7 @@ msgstr "동기화"
 #. Dialog title
 #: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
-msgid "Sync Changes"
+msgid "Sync changes"
 msgstr "동기화 변경 사항"
 
 #. Success message showing change counts
@@ -4641,16 +4627,18 @@ msgstr ""
 msgid "Sync with {0}"
 msgstr ""
 
+#. Button in the Sync dialog, on a USB drive or shared folder: opens a window to select the folder
 #: src/project/sync/FolderSyncSection.svelte
-msgid "Sync with a folder..."
+msgid "Sync with a folder"
 msgstr ""
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Sync with a USB drive or another folder"
 msgstr ""
 
+#. Button in the Sync dialog, below the folders that were used before: opens a window to select the folder
 #: src/project/sync/FolderSyncSection.svelte
-msgid "Sync with another folder..."
+msgid "Sync with another folder"
 msgstr ""
 
 #. Introductory text for sync status panel
@@ -4714,6 +4702,11 @@ msgstr "시스템"
 msgid "Tailor to this project"
 msgstr ""
 
+#. Button beside "Add picture": opens the camera to add a new picture to a meaning
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "Take photo"
+msgstr ""
+
 #. Error message
 #: src/project/tasks/TaskView.svelte
 msgid "Task not found: {0}"
@@ -4764,6 +4757,13 @@ msgstr ""
 
 #: src/project/sync/folder-sync-messages.ts
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "The word or meaning you select becomes part of {0}."
+#. Under the title "Link a component". {0} = headword of the open entry
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "The entry or sense you select becomes a component of {0}."
 msgstr ""
 
 #. Relevant view: Classic
@@ -4856,6 +4856,13 @@ msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "The entry or sense you select becomes a component of {0}."
+#. Under the title "Link a component". {0} = headword of the open word
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "The word or meaning you select becomes part of {0}."
 msgstr ""
 
 #. Relevant view: Lite
@@ -5092,10 +5099,6 @@ msgstr "문제 해결"
 msgid "Trusted"
 msgstr ""
 
-#: src/lib/plugins/PluginsView.svelte
-msgid "Try {0}"
-msgstr ""
-
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
@@ -5105,6 +5108,11 @@ msgstr "다시 시도"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Try it"
+msgstr ""
+
+#. Screen reader text of the button "Try it" on an example plugin. {0} = name of the plugin
+#: src/lib/plugins/PluginsView.svelte
+msgid "Try it: {0}"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -5266,6 +5274,8 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
@@ -5276,12 +5286,6 @@ msgstr "제목 없음"
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Up to date"
 msgstr "최신 정보"
-
-#. Dialog button with entry name
-#: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EditEntryDialog.svelte
-msgid "Update {0}"
-msgstr "업데이트 {0}"
 
 #. Status message when an update is available
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -5348,8 +5352,9 @@ msgstr "업로드 대기 중인 파일"
 msgid "Uploading pictures is not supported here"
 msgstr "이곳에서는 사진 업로드가 지원되지 않습니다."
 
+#. Title in the Sync dialog, for syncing through a USB drive or a shared folder
 #: src/project/SyncDialog.svelte
-msgid "USB Drive / Folder"
+msgid "USB drive / folder"
 msgstr ""
 
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
@@ -5429,7 +5434,7 @@ msgstr ""
 
 #. Accessible label for a sense picture; activating it opens the picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
-msgid "View Picture"
+msgid "View picture"
 msgstr "사진 보기"
 
 #: src/lib/about/PrivacyDialog.svelte
@@ -5480,6 +5485,14 @@ msgstr ""
 msgid "Where are my projects?"
 msgstr "내 프로젝트는 어디에 있나요?"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Complex form"
+#. Badge in the list of words to link: this word can't be picked, because the open word is already a part of it
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Whole word"
+msgstr ""
+
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -5520,19 +5533,17 @@ msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
+#: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryView.svelte
 msgid "word"
 msgstr "단어"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Lexeme form" (field) / "Entry" (object)
-#: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
-#: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Word"
 
@@ -5582,7 +5593,7 @@ msgstr ""
 
 #. Column header
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Writing System"
+msgid "Writing system"
 msgstr "쓰기 시스템"
 
 #. Field label in the activity change-preview diff for a writing system. "Writing system code" is the technical identifier (e.g. "en", "fr-Latn"), distinct from its display name.
@@ -5604,12 +5615,8 @@ msgstr ""
 #. Section label in custom view form.
 #. Configures which vernacular and analysis writing systems are shown.
 #: src/lib/views/custom/CustomViewForm.svelte
-msgid "Writing systems"
-msgstr "쓰기 시스템"
-
-#. Filter section title
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Writing Systems"
+msgid "Writing systems"
 msgstr "쓰기 시스템"
 
 #. Group heading in the Tasks list: tasks for typed (text) languages. Opposite of "Audio" (recorded languages).

@@ -146,7 +146,7 @@
             {$t`Updates`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => feedbackOpen = true} icon="i-mdi-message">
-            {$t`Feedback & Support`}
+            {$t`Feedback & support`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => privacyOpen = true} icon="i-mdi-shield-account-outline">
             {$t`Privacy`}
@@ -232,7 +232,7 @@
             </DevContent>
             {#if !projects.some(p => p.name === exampleProjectName)}
               <ListItem icon="i-mdi-book-plus-outline" class="mb-2" onclick={() => createDemoProject()} loading={createDemoProjectLoading}>
-                <span>{$t`Create Example Project`}</span>
+                <span>{$t`Create example project`}</span>
               </ListItem>
             {/if}
             <OpenFromFolderItem {refreshProjects}/>
@@ -241,7 +241,7 @@
                 icon="i-mdi-book-plus-outline"
                 class="mb-2 bg-transparent shadow-none hover:shadow-none border-2 border-dashed border-muted-foreground/40"
                 onclick={() => createProjectDialog?.openDialog()}>
-                <span>{$t`New Project (Local only)`}</span>
+                <span>{$t`New project (local only)`}</span>
                 <span class="text-sm text-muted-foreground">{$t`Create a new FieldWorks Lite project`}</span>
               </ListItem>
             </DevContent>
@@ -250,7 +250,7 @@
         <ServersList localProjects={projects} {refreshProjects}/>
         {#if projects.some((p) => p.fwdata)}
           <div>
-            <p class="sub-title">{$t`Classic FieldWorks Projects`}</p>
+            <p class="sub-title">{$t`Classic FieldWorks projects`}</p>
             <div>
               {#each projects.filter((p) => p.fwdata) as project (project.code)}
                 <Anchor href={`/fwdata/${project.code}`}>

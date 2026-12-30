@@ -17,7 +17,7 @@
   type Props = {
     open: boolean;
     picture: IPicture;
-    /** When true the dialog is adding a not-yet-saved picture: title becomes "Add Picture" and the
+    /** When true the dialog is adding a not-yet-saved picture: title becomes "Add picture" and the
         Download/Delete buttons are hidden. */
     isNew?: boolean;
     /** Uploads a replacement file and returns its mediaUri (or null if rejected). Does NOT touch
@@ -114,7 +114,7 @@
 <Dialog.Root bind:open>
   <Dialog.DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
     <Dialog.DialogHeader>
-      <Dialog.DialogTitle>{isNew ? $t`Add Picture` : $t`Edit Picture`}</Dialog.DialogTitle>
+      <Dialog.DialogTitle>{isNew ? $t`Add picture` : $t`Edit picture`}</Dialog.DialogTitle>
     </Dialog.DialogHeader>
 
     <!-- Picture at the top, centered in the dialog (shows the buffered replacement if any). -->
@@ -137,22 +137,22 @@
     <Dialog.DialogFooter>
       {#if !isNew}
         <Button icon="i-mdi-download" variant="secondary" loading={downloading} disabled={uploading || downloading} onclick={() => downloadPicture()}>
-          {$t`Download Picture`}
+          {$t`Download picture`}
         </Button>
       {/if}
       <Button icon="i-mdi-image-refresh" variant="secondary" loading={uploading} disabled={uploading || deleting || submitting} onclick={() => fileInputElement?.click()}>
-        {$t`Replace Picture`}
+        {$t`Replace picture`}
       </Button>
       {#if !isNew}
         <Button icon="i-mdi-delete" variant="destructive" loading={deleting} disabled={uploading || deleting} onclick={() => deletePicture()}>
-          {$t`Delete Picture`}
+          {$t`Delete picture`}
         </Button>
       {/if}
       <Button variant="secondary" disabled={submitting} onclick={() => (open = false)}>
         {$t`Cancel`}
       </Button>
       <Button loading={submitting} disabled={uploading || deleting || submitting} onclick={() => submit()}>
-        {$t`Submit`}
+        {isNew ? $t`Add picture` : $t`Save`}
       </Button>
     </Dialog.DialogFooter>
 
