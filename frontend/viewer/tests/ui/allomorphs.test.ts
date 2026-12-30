@@ -137,10 +137,28 @@ test.describe('Allomorphs', () => {
 
   test('is not asked for in a Lite project', async ({page}) => {
     const errors: string[] = [];
-    page.on('pageerror', e => errors.push(e.message));
-    await open(page, undefined);
+    page.on('pageerror', e => {
+      // harmless, and the app's global error handler ignores it too
+      if (!e.message.includes('ResizeObserver loop')) errors.push(e.message);
+    });
+    const project = await open(page, undefined);
+    const requests = await page.evaluateHandle(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const requests: string[] = [];
+      const getAllomorphs = demoApi.getAllomorphs.bind(demoApi);
+      demoApi.getAllomorphs = id => {
+        requests.push(id);
+        return getAllomorphs(id);
+      };
+      return requests;
+    });
+    for (const headword of ['allonone', 'allomain']) {
+      await project.selectEntryByFilter(headword);
+      await expect(page.getByRole('heading', {name: headword})).toBeVisible();
+    }
 
     await expect(field(page)).toHaveCount(0);
+    expect(await requests.jsonValue()).toEqual([]);
     expect(errors).toEqual([]);
   });
 });
