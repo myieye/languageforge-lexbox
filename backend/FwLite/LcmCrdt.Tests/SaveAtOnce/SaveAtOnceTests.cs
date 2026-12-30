@@ -215,6 +215,43 @@ public class SaveAtOnceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnUpdate_WaitsForWritesAndSyncs()
+    {
+        var after = Edited(_entry);
+        var otherWrite = await _fixture.DataModel.LockForTransaction();
+
+        var update = Task.Run(() => Api.UpdateEntry(_entry, after.Copy()));
+        await Task.Delay(500);
+        update.IsCompleted.Should().BeFalse();
+        otherWrite.Dispose();
+
+        await update.WaitAsync(TimeSpan.FromSeconds(20));
+        await ShouldHaveSaved(Api, after);
+    }
+
+    [Fact]
+    public async Task WhatWasStartedDuringAnUpdate_CanStillReadAfterIt()
+    {
+        var updated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<Entry?>? read = null;
+        var after = Edited(_entry);
+
+        await Api.UpdateEntry(_entry, after.Copy(), InterceptedApi.Create(Api, method =>
+        {
+            if (method == LastStep) read = ReadLater();
+        }));
+        updated.SetResult();
+
+        (await read!)!.LexemeForm["en"].Should().Be("after");
+
+        async Task<Entry?> ReadLater()
+        {
+            await updated.Task;
+            return await Api.GetEntry(_entry.Id);
+        }
+    }
+
+    [Fact]
     public async Task TheViewer_IsToldOnceEverythingIsSaved()
     {
         using var globalBus = new GlobalEventBus(NullLogger<GlobalEventBus>.Instance);

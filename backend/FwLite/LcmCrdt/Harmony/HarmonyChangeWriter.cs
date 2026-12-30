@@ -65,7 +65,7 @@ public class HarmonyChangeWriter(
             await write();
             return;
         }
-        // before the transaction, or a write that has this lock would wait for our transaction while we wait for the lock
+        // everything that writes waits for this lock first. SQLite's own would block the thread, and give up after 30 seconds
         using var locked = await dataModel.LockForTransaction();
         await dbContextFactory.InTransaction(write);
     }
