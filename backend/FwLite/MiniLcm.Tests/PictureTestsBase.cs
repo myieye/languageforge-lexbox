@@ -153,8 +153,8 @@ public abstract class PictureTestsBase : MiniLcmTestBase
     [Fact]
     public async Task CreatePicture_WithPreviousOnly_InsertsAfterPrevious()
     {
-        // previous is deliberately the last picture: with a picture after it, CRDT picks previous.Order + 1,
-        // which ties with that picture, so the result is only defined when both neighbours are given
+        // previous is deliberately the last picture: with a picture after it, CRDT puts it last,
+        // so the result is only defined when both neighbours are given
         var second = await CreatePicture("second");
 
         var created = await CreatePicture("new", new BetweenPosition(second.Id, null));

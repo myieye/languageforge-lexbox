@@ -19,8 +19,25 @@ public static class OrderPicker
         var items = await siblings.ToListAsync();
         var previousId = between?.Previous;
         var nextId = between?.Next;
-        var previous = previousId is not null ? items.Find(item => item.Id == previousId) : null;
-        var next = nextId is not null ? items.Find(item => item.Id == nextId) : null;
+        return PickFreeOrder(items, item => item.Id, between, movedId);
+    }
+
+    /// <summary>
+    /// For the author of a new position in a list of pictures. Unlike <see cref="PickOrder{T}(List{T}, BetweenPosition?)"/>
+    /// it never picks one that is taken. Only for a position that is stored, never while changes are replayed.
+    /// </summary>
+    /// <param name="movedId">The item that is moved, if it is in the list already</param>
+    public static double PickFreeOrder<T>(List<T> items, BetweenPosition? between, Guid? movedId = null) where T : class, IOrderable =>
+        between is null or { Previous: null, Next: null }
+            ? items.Select(s => s.Order).DefaultIfEmpty().Max() + 1
+            : PickFreeOrder(items, item => item.Id, between, movedId);
+
+    private static double PickFreeOrder<T>(List<T> items, Func<T, Guid> getId, BetweenPosition? between, Guid? movedId) where T : class, IOrderableNoId
+    {
+        var previousId = between?.Previous;
+        var nextId = between?.Next;
+        var previous = previousId is not null ? items.Find(item => getId(item) == previousId) : null;
+        var next = nextId is not null ? items.Find(item => getId(item) == nextId) : null;
 
         // There are various things we chould check for such as whether
         // previous.Order + 1 actually puts it after previous (i.e. there isn't an item at previous.Order + <1)
@@ -36,7 +53,7 @@ public static class OrderPicker
             // so we revert to only using previous
             _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
         };
-        var taken = items.Where(item => item.Id != movedId).Select(item => item.Order).ToList();
+        var taken = items.Where(item => getId(item) != movedId).Select(item => item.Order).ToList();
         if (!taken.Contains(order)) return order;
 
         // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
