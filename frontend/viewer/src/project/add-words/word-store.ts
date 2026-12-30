@@ -18,6 +18,8 @@ export interface StoredWord {
   /** Names the lock of the window that works on it */
   session: string;
   addedAt: number;
+  /** Nobody knows yet whether the dictionary has this text already. It is only saved once that is known, or when it gets a sound or photo. */
+  unchecked?: boolean;
   word?: string;
   morphType?: MorphTypeKind;
   /** The word with the markers of its morph type, for when the entry can't get that type any more */
