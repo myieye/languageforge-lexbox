@@ -34,6 +34,8 @@ public enum Timing
 /// <param name="ByAnother">What a second FieldWorks user does, in <see cref="Timing.AfterAnotherFlexUser"/> only</param>
 public record WordCase(SharedWord Word, WordEdit? InFlex, WordEdit? InFwLite, WordEdit? ByAnother = null)
 {
+    public bool CorrectsAnEarlierForm => InFlex?.Name == "lexeme-form-swapped" && InFwLite?.Name is ("lexeme-form" or "recording-replaced");
+
     public override string ToString() => $"{InFlex?.Name ?? "nothing"} x {InFwLite?.Name ?? "nothing"}{(ByAnother is null ? "" : $" x {ByAnother.Name}")}";
 }
 
@@ -196,6 +198,13 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         foreach (var damage in RawComparison.FindDamage(simulation.ReadHub().Files, x.ReadFiles())) findings.Add((null, $"FLEX USER DIFFERS {damage}"));
         findings.AddRange(simulation.Server.TakeLoggedErrors().Select(error => ((WordCase?)null, $"LOGGED {error}")));
         var flex = await ReadFlex(x);
+        await x.Read(api =>
+        {
+            // WordState doesn't know the allomorphs
+            findings.AddRange(cases.Where(word => word.CorrectsAnEarlierForm && !SharedWordEdits.IsInAForm(api.Cache, word.Word, "l"))
+                .Select(word => ((WordCase?)word, $"NO FORM HAS what l did in {word.InFwLite!.Name}")));
+            return Task.FromResult(true);
+        });
         var fwLite = await ReadFwLite(l);
         var onNewDevice = await simulation.AddFwLiteUser("new device");
         var newDevice = await ReadFwLite(onNewDevice);
