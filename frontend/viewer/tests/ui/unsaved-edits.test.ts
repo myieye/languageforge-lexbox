@@ -568,6 +568,26 @@ test.describe('A deletion elsewhere', () => {
     });
   }
 
+  for (const isReloaded of [false, true]) {
+    test(`names the text that was being typed when the connection drops before it is known whether the entry was merged${isReloaded ? ', and the page reloads' : ''}`, async ({page}) => {
+      await projectPage.selectEntryByFilter(headword);
+      const lexeme = await projectPage.entryView.getLexemeInput();
+      await lexeme.fill('typed');
+      // A call whose connection drops is never answered
+      await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.getMergedInto = () => new Promise(() => {}); });
+      await projectPage.api.deleteEntry(entryId);
+      await expect(lexeme).toHaveAttribute('readonly');
+      await connection(page, 'lost');
+      if (isReloaded) await page.reload(); // the demo has the entry again then, so the text can be saved
+      else {
+        await page.evaluate(() => { delete (window.__PLAYWRIGHT_UTILS__.demoApi as Partial<typeof window.__PLAYWRIGHT_UTILS__.demoApi>).getMergedInto; });
+        await connection(page, 'restored');
+      }
+      if (isReloaded) await expect.poll(() => projectPage.api.getEntryLexeme(entryId).catch(() => '')).toBe('typed');
+      else await expect(page.locator('[data-sonner-toast]').filter({hasText: /were not saved|while you were changing it/})).toContainText('typed');
+    });
+  }
+
   /** Restores the entry as the backend does, but its answer waits until the returned function is called. */
   async function restoreWithLateAnswer(page: Page) {
     await projectPage.selectEntryByFilter(headword);
