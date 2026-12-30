@@ -12,11 +12,11 @@ const oldRegion = 'in the hills, before';
  * With `region`, the same happened to the text of a custom field.
  * The history does what the backend does, for the texts of a word.
  */
-async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false, region = false} = {}): Promise<string> {
+async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false, wordIsSlow = false, region = false, note = oldNote} = {}): Promise<string> {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
-  await page.evaluate(async ({id, note, region, write, newestIsSlow}) => {
+  await page.evaluate(async ({id, note, region, write, newestIsSlow, wordIsSlow}) => {
     const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
     const now = async () => structuredClone(await demoApi.getEntry(id)) as unknown as IEntry;
     const start = await now();
@@ -47,10 +47,17 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
     demoApi.supportedFeatures = async () => ({...await supportedFeatures.call(demoApi), history: true});
     await setWrite(write);
     setHistoryService({
-      getHistory: (objectId: string) => Promise.resolve(((window as {historyOf?: string}).historyOf = objectId) && versions.map((_, i) => ({
-        commitId: `${i}`, entityId: objectId, changeIndex: 0, changeName: `Version ${i + 1}`, timestamp: `2026-10-0${i + 1}T10:00:00Z`,
-        metadata: {extraMetadata: {}}, change: {commitId: `${i}`, entityId: id, index: 0, change: {}},
-      } as unknown as IHistoryLineItem))),
+      getHistory: async (objectId: string) => {
+        (window as {historyOf?: string}).historyOf = objectId;
+        if (wordIsSlow && objectId === id) {
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+          setTimeout(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered = true, 100);
+        }
+        return versions.map((_, i) => ({
+          commitId: `${i}`, entityId: objectId, changeIndex: 0, changeName: `Version ${i + 1}`, timestamp: `2026-10-0${i + 1}T10:00:00Z`,
+          metadata: {extraMetadata: {}}, change: {commitId: `${i}`, entityId: id, index: 0, change: {}},
+        } as unknown as IHistoryLineItem));
+      },
       loadChangeContext: (commitId: string) => Promise.resolve({
         commitId, changeIndex: 0, changeName: 'Edit entry', entityType: 'Entry', affectedEntries: [versions[1]],
         previousSnapshot: versions[Number(commitId) - 1], snapshot: versions[Number(commitId)], currentSnapshot: versions[1],
@@ -64,7 +71,7 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
         return true;
       },
     } as unknown as IHistoryServiceJsInvokable);
-  }, {id: entryId, note: oldNote, region: region && {id: demoCustomFieldIds.region, text: oldRegion}, write, newestIsSlow});
+  }, {id: entryId, note, region: region && {id: demoCustomFieldIds.region, text: oldRegion}, write, newestIsSlow, wordIsSlow});
   await projectPage.selectEntryByFilter(headword);
   return entryId;
 }
@@ -114,6 +121,18 @@ test('going back to an older version says once and truly what goes back', async 
   await expect(review.getByText(/All fields|stay as they are/)).toHaveCount(1);
 });
 
+test('an English text that starts with an Arabic word stays left-to-right in the history', async ({page}) => {
+  await openWordWithHistory(page, {note: 'كتاب is a book.'});
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  for (const [row, change] of [[0, 'Removed'], [1, 'Added']] as const) {
+    await dialog.getByRole('row').nth(row).click();
+    const text = dialog.locator('[data-ws="en"] [dir]').filter({hasText: `${change}: كتاب is a book.`});
+    await expect(text).toBeVisible();
+    await expect(text).toHaveCSS('direction', 'ltr');
+  }
+});
+
 test('the history of a word leads to the histories of its meanings and examples', async ({page}) => {
   const id = await openWordWithHistory(page);
   const senses = await page.evaluate(async id => {
@@ -146,6 +165,22 @@ test('the history of a word leads to the histories of its meanings and examples'
   await expect.poll(historyOf).toBe(id);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+});
+
+test('the slow history of a word does not take the place of that of its meaning', async ({page}) => {
+  await openWordWithHistory(page, {wordIsSlow: true});
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'See history of meanings and examples'}).click();
+  const parts = dialog.getByRole('heading', {name: 'History of meanings and examples'});
+  if (await parts.isVisible()) await dialog.getByRole('row').filter({hasText: 'Meaning 1'}).click();
+  // Only changes of what is shown can be undone here
+  const undo = dialog.getByRole('button', {name: 'Undo this change'});
+  await expect(undo).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered)).toBeUndefined();
+
+  await page.waitForFunction(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered);
+  await expect(undo).toBeVisible();
 });
 
 test('an older version can be chosen, and cancelled step by step', async ({page}) => {

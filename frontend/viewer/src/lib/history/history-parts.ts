@@ -1,4 +1,5 @@
 import type {IEntry} from '$lib/dotnet-types';
+import {senseNumbers} from '$lib/entry-editor/sense-numbers';
 import type {View} from '$lib/views/view-data';
 import {pt} from '$lib/views/view-text';
 import type {WritingSystemService} from '$project/data';
@@ -13,8 +14,9 @@ export interface HistoryPart {
 
 /** What belongs to a word but has a history of its own */
 export function historyParts(entry: IEntry, writingSystems: WritingSystemService, view: View): HistoryPart[] {
+  const numbers = senseNumbers(entry.senses);
   return entry.senses.flatMap((sense, i) => {
-    const number = i + 1;
+    const number = numbers[i];
     return [
       {id: sense.id, label: pt(gt`Sense ${number}`, gt`Meaning ${number}`, view), text: writingSystems.firstDefOrGlossVal(sense)},
       ...sense.exampleSentences.map((example, j) => {

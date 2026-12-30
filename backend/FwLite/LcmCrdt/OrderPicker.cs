@@ -28,16 +28,33 @@ public static class OrderPicker
         }
 
         var items = await siblings.ToListAsync();
-        var previousId = between?.Previous;
-        var nextId = between?.Next;
         if (getDeleted is not null)
         {
-            foreach (var id in new[] { previousId, nextId })
+            foreach (var id in new[] { between.Previous, between.Next })
             {
                 if (id is null || items.Exists(i => i.Id == id)) continue;
                 if (await getDeleted(id.Value) is { } deleted) items.Add(deleted);
             }
         }
+        return PickOrder([.. items.Select(item => new Place(item.Id, item.Order))], between, movedId);
+    }
+
+    /// <summary>
+    /// For who moves or adds a picture, and stores the order: the same rules as for everything else.
+    /// While changes are replayed, <see cref="PickOrder{T}(List{T}, BetweenPosition?)"/> has to be used.
+    /// </summary>
+    public static double PickPictureOrder(List<Picture> pictures, BetweenPosition? between, Guid? movedId = null)
+    {
+        if (between is null or { Previous: null, Next: null }) return PickOrder(pictures);
+        return PickOrder([.. pictures.Select(picture => new Place(picture.Id, picture.Order))], between, movedId);
+    }
+
+    private record Place(Guid Id, double Order);
+
+    private static double PickOrder(List<Place> items, BetweenPosition between, Guid? movedId)
+    {
+        var previousId = between.Previous;
+        var nextId = between.Next;
         var previous = previousId is not null ? items.Find(item => item.Id == previousId) : null;
         var next = nextId is not null ? items.Find(item => item.Id == nextId) : null;
 
@@ -55,7 +72,7 @@ public static class OrderPicker
             (null, _) => next.Order - 1,
             // If the next item has been shifted previous the previous item, then between is likely not the actual intent,
             // so we revert to only using previous
-            _ => previous.Order < next.Order ? ((previous.Order * (between!.MoreToCome + 1)) + next.Order) / (between.MoreToCome + 2) : previous.Order + 1,
+            _ => previous.Order < next.Order ? ((previous.Order * (between.MoreToCome + 1)) + next.Order) / (between.MoreToCome + 2) : previous.Order + 1,
         };
         var taken = items.Where(item => item.Id != movedId).Select(item => item.Order).ToList();
         // What was put before something that is gone still goes directly behind its previous sibling, not past others that are nearer than 1
@@ -78,7 +95,7 @@ public static class OrderPicker
 
     // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
     // CreateSensePictureChange uses it while changes are replayed, so every version has to pick the same order here, even one that is taken.
-    // Only the author of an order has a MoreToCome: it isn't stored, and that change takes it out.
+    // It never has a MoreToCome: that isn't stored, and that change takes it out. See PickPictureOrder for who picks an order to store.
     public static double PickOrder<T>(List<T> items, BetweenPosition? between = null)
         where T : class, IOrderable
     {

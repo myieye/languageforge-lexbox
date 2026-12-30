@@ -30,15 +30,16 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
     }
 
     /// <summary>
-    /// Every app works out the position of a new picture again when it replays the change, and always halfway between the neighbours.
-    /// So a position that leaves room for more pictures is written after it, which older apps understand too.
+    /// Every app works out the position of a new picture again when it replays the change: always halfway between the neighbours,
+    /// and at the end when they are gone. So a better position is written after it, which older apps understand too.
     /// </summary>
     private static IEnumerable<IChange> CreateChanges(Picture picture, Sense? sense, Guid senseId, BetweenPosition? between)
     {
         var create = new CreateSensePictureChange(picture, senseId, between);
         yield return create;
-        if (sense is null || between is null or { MoreToCome: 0 }) yield break;
-        var order = OrderPicker.PickOrder(sense.Pictures, between);
+        // One that is there already isn't created again, so it stays where it is
+        if (sense is null || sense.Pictures.Exists(p => p.Id == create.PictureId)) yield break;
+        var order = OrderPicker.PickPictureOrder(sense.Pictures, between);
         if (order != OrderPicker.PickOrder(sense.Pictures, create.Between)) yield return new ReorderSensePictureChange(create.PictureId, senseId, order);
     }
 
@@ -131,7 +132,7 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
 
     private async Task Reorder(Sense sense, Guid pictureId, BetweenPosition between)
     {
-        await harmonyChangeWriter.AddChange(new ReorderSensePictureChange(pictureId, sense.Id, OrderPicker.PickOrder(sense.Pictures, between)));
+        await harmonyChangeWriter.AddChange(new ReorderSensePictureChange(pictureId, sense.Id, OrderPicker.PickPictureOrder(sense.Pictures, between, pictureId)));
     }
 
     /// <summary>
