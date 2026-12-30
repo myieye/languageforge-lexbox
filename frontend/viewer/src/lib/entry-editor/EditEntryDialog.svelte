@@ -1,7 +1,7 @@
 <script lang="ts">
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {resource, watch} from 'runed';
-  import type {IEntry} from '$lib/dotnet-types';
+  import type {IEntry, IPicture} from '$lib/dotnet-types';
   import * as Alert from '$lib/components/ui/alert';
   import {Icon} from '$lib/components/ui/icon';
   import MergedEntryAlert from '$lib/merge/MergedEntryAlert.svelte';
@@ -49,9 +49,12 @@
   let loaded: ReadonlyDeep<IEntry> | undefined;
   /** The entry with what was saved here */
   let saved: ReadonlyDeep<IEntry> | undefined;
+  /** The pictures of the meanings that are deleted here. Pictures are saved at once, so `saved` doesn't have them all. */
+  let deletedPictures: Record<string, IPicture[]> = {};
   // Again for each opening, as it may have changed since
   let entryResource = resource([() => entryId, () => open], async ([entryId, open], _previous, {signal}) => {
     loaded = saved = undefined;
+    deletedPictures = {};
     if (!entryId || !open) return undefined;
     const current = await api.getEntry(entryId);
     signal.throwIfAborted();
@@ -99,7 +102,8 @@
     if (!open || currentMode !== 'edit' || !entry || !saved || mergedInto) return;
     editor?.commitFields();
     const edited = $state.snapshot(entry);
-    if (!same(saved, edited)) autosave.save(saved, edited, {onlyIfUnchanged: true}); // it doesn't show what changed elsewhere
+    const before = {...saved, senses: saved.senses.map(s => deletedPictures[s.id] ? {...s, pictures: deletedPictures[s.id]} : s)};
+    if (!same(saved, edited)) autosave.save(before, edited, {onlyIfUnchanged: true}); // it doesn't show what changed elsewhere
     saved = edited;
   }
   useIdleService().onLeaving(save);
@@ -117,10 +121,10 @@
   }
 
   async function undo({before, after}: Edit<ReadonlyDeep<IEntry>>) {
-    if (autosave.hasUnsaved(after.id)) return autosave.save(before, after);
+    if (autosave.hasUnsaved(after.id)) return autosave.save(before, after, {onlyIfUnchanged: true});
     // only where nobody changed it since
     const current: ReadonlyDeep<IEntry> | undefined = await api.getEntry(after.id);
-    if (current) autosave.save(current, mergeEdit(before, after, current).merged);
+    if (current) autosave.save(current, mergeEdit(before, after, current).merged, {onlyIfUnchanged: true});
   }
 
   useBackHandler({addToStack: () => open, onBack: close, key: 'edit-entry-dialog'});
@@ -150,7 +154,10 @@
       -->
       <div class="min-w-0">
         <RootFields>
-          <EntryEditor bind:this={editor} autofocus={currentMode === 'edit'} modalMode readonly={currentMode === 'view' || gone} bind:entry canAddSense={false} canAddExample={false}/>
+          <EntryEditor bind:this={editor} autofocus={currentMode === 'edit'} modalMode readonly={currentMode === 'view' || gone} bind:entry canAddSense={false} canAddExample={false}
+            ondelete={({sense, example}) => {
+              if (sense && !example) deletedPictures[sense.id] = $state.snapshot(sense.pictures);
+            }}/>
         </RootFields>
         <SpecialLetterRow class="sticky -bottom-6" />
       </div>
