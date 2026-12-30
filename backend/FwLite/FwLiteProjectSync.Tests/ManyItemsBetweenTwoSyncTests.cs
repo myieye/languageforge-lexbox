@@ -1,6 +1,7 @@
 using FwDataMiniLcmBridge.Api;
 using FwLiteProjectSync.Tests.Fixtures;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 
@@ -29,6 +30,8 @@ public class ManyItemsBetweenTwoSyncTests : IAsyncLifetime
     [InlineData("examples", true)]
     [InlineData("components", false)]
     [InlineData("components", true)]
+    [InlineData("pictures", false)]
+    [InlineData("pictures", true)]
     public async Task ItemsAddedInFieldWorks_KeepTheirOrder(string kind, bool atTheStart)
     {
         await FwData.CreateEntry(new Entry { Id = _entryId, LexemeForm = { ["en"] = "word" }, Senses = [new() { Id = _senseId, Gloss = { ["en"] = "sense" } }] });
@@ -73,6 +76,39 @@ public class ManyItemsBetweenTwoSyncTests : IAsyncLifetime
         (await Order(Crdt, "senses")).Should().Equal(order);
     }
 
+    /// <summary>Those that move to another sense are created there, those in the same sense are only reordered</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PicturesMovedInFieldWorks_KeepTheirOrder(bool fromAnotherSense)
+    {
+        var otherId = Guid.NewGuid();
+        await FwData.CreateEntry(new Entry { Id = _entryId, LexemeForm = { ["en"] = "word" }, Senses = [new() { Id = _senseId, Gloss = { ["en"] = "sense" } }, new() { Id = otherId, Gloss = { ["en"] = "other" } }] });
+        var first = await Add("pictures", new BetweenPosition(null, null));
+        var last = await Add("pictures", new BetweenPosition(first, null));
+        // more of them stay than move, or the diff moves the others instead
+        var end = last;
+        for (var i = 0; i < 80; i++) end = await AddPicture(_senseId, new BetweenPosition(end, null));
+        List<Guid> moved = [];
+        for (var i = 0; i < 60; i++) moved.Add(await AddPicture(fromAnotherSense ? otherId : _senseId, new BetweenPosition(moved.LastOrDefault(end), null)));
+        await _fixture.SyncService.Import(Crdt, FwData);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var previous = first;
+        foreach (var id in moved)
+        {
+            await FwData.MovePicture(_entryId, _senseId, id, new BetweenPosition(previous, last), fromAnotherSense ? MoveKind.Reparent : MoveKind.Reorder);
+            previous = id;
+        }
+        var order = await Order(FwData, "pictures");
+        order[..62].Should().Equal([first, .. moved, last]);
+
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        (await Order(FwData, "pictures")).Should().Equal(order, "a sync doesn't change the order in FieldWorks");
+        (await Order(Crdt, "pictures")).Should().Equal(order);
+    }
+
     [Fact]
     public async Task WritingSystemsAdded_KeepTheirOrder()
     {
@@ -102,6 +138,8 @@ public class ManyItemsBetweenTwoSyncTests : IAsyncLifetime
             case "examples":
                 await FwData.CreateExampleSentence(_entryId, _senseId, new ExampleSentence { Id = id }, between);
                 break;
+            case "pictures":
+                return await AddPicture(_senseId, between);
             case "components":
                 await FwData.CreateEntry(new Entry { Id = id, LexemeForm = { ["en"] = $"component {id}" } });
                 await FwData.CreateComplexFormComponent(Component(id), new(Neighbour(between.Previous), Neighbour(between.Next)));
@@ -113,6 +151,9 @@ public class ManyItemsBetweenTwoSyncTests : IAsyncLifetime
         ComplexFormComponent Component(Guid component) => new() { ComplexFormEntryId = _entryId, ComponentEntryId = component };
     }
 
+    private async Task<Guid> AddPicture(Guid senseId, BetweenPosition between) =>
+        (await FwData.CreatePicture(_entryId, senseId, new Picture { Id = Guid.NewGuid(), MediaUri = MediaUri.NotFound }, between)).Id;
+
     private async Task<Guid[]> Order(IMiniLcmApi api, string kind)
     {
         var entry = (await api.GetEntry(_entryId))!;
@@ -120,6 +161,7 @@ public class ManyItemsBetweenTwoSyncTests : IAsyncLifetime
         {
             "senses" => [.. entry.Senses.Select(s => s.Id)],
             "examples" => [.. entry.Senses.Single(s => s.Id == _senseId).ExampleSentences.Select(e => e.Id)],
+            "pictures" => [.. entry.Senses.Single(s => s.Id == _senseId).Pictures.Select(p => p.Id)],
             _ => [.. entry.Components.Select(c => c.ComponentEntryId)],
         };
     }

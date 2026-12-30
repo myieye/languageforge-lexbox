@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LcmCrdt.Changes;
 using MiniLcm.SyncHelpers;
 
 namespace LcmCrdt.Tests;
@@ -160,8 +161,15 @@ public class OrderPickerTests : IAsyncLifetime
     public void MoreToCome_IsNotStored()
     {
         JsonSerializer.Serialize(new BetweenPosition(ItemId(0), ItemId(1)) { MoreToCome = 5 }).Should().NotContain("MoreToCome");
-        var items = BuildList([10, 20]);
-        OrderPicker.PickOrder(items, Between(previous: 0, next: 1) with { MoreToCome = 5 }).Should().Be(15);
+    }
+
+    /// <summary>The author has the change with what it was made from, everybody else only what is stored</summary>
+    [Fact]
+    public void ANewPicture_IsPlacedByTheAuthorAsByEverybodyElse()
+    {
+        var change = new CreateSensePictureChange(new Picture { Id = Guid.NewGuid() }, Guid.NewGuid(), Between(previous: 0, next: 1) with { MoreToCome = 5 });
+        change.Between!.MoreToCome.Should().Be(0);
+        OrderPicker.PickOrder(BuildList([10, 20]), change.Between).Should().Be(15);
     }
 
     [Theory]
