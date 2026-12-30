@@ -55,6 +55,9 @@ describe('planMerge', () => {
     expect(keysOf('seh', both)).toEqual([['lexemeForm|seh', 'lexemeForm|ny'], ['citationForm|seh']]);
     // What is chosen from the other form is written over a text of the headword
     expect(keysOf('seh', {'entry|lexemeForm|ny': 'source'})).toEqual([['lexemeForm|seh'], ['lexemeForm|ny', 'citationForm|seh']]);
+    const recorded = (id: string, form: string) => entry(id, {lexemeForm: {'seh': form, 'seh-Zxxx-x-audio': `sil-media://${form}`}});
+    const {keptAsAllomorph, dropped} = planMerge(recorded('a', 'nyumba'), recorded('b', 'khumbi'), {headwordWsId: 'seh'});
+    expect([keptAsAllomorph, dropped].map(conflicts => conflicts.map(({wsId}) => wsId))).toEqual([['seh'], ['seh-Zxxx-x-audio']]);
     // The same headword, so there is only one form afterwards
     const same = planMerge(target, entry('b', {lexemeForm: {seh: 'nyumba', ny: 'khumbi'}}), {headwordWsId: 'seh'});
     expect([same.keptAsAllomorph.length, same.dropped.length]).toEqual([0, 1]);
