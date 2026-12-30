@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Tests;
 
@@ -50,11 +52,13 @@ public class UnreadableObjectTests : IAsyncLifetime
     }
 
     /// <summary>As if somebody deleted the field while another person wrote in it, and nothing repaired the merged file</summary>
-    private void AddTextOfUndefinedField(Guid id)
+    private void AddTextOfUndefinedField(Guid id) =>
+        ChangeRecord(id, record => record.AddFirst(XElement.Parse("""<Custom name="Deleted field"><AUni ws="en">text</AUni></Custom>""")));
+
+    private void ChangeRecord(Guid id, Action<XElement> change)
     {
         var file = XDocument.Load(_project.FilePath);
-        file.Descendants("rt").Single(e => e.Attribute("guid")!.Value == id.ToString()).AddFirst(XElement.Parse(
-            """<Custom name="Deleted field"><AUni ws="en">text</AUni></Custom>"""));
+        change(file.Descendants("rt").Single(e => e.Attribute("guid")!.Value == id.ToString()));
         file.Save(_project.FilePath);
     }
 
@@ -91,5 +95,83 @@ public class UnreadableObjectTests : IAsyncLifetime
         var read = () => Api.ReadWholeLexicon();
 
         read.Should().Throw<UnreadableFwDataException>();
+    }
+
+    [Theory]
+    [InlineData("""<Comment><AStr ws="en"><Run ws="not a tag">text</Run></AStr></Comment>""")]
+    [InlineData("""<Comment><AStr ws="en"><Run ws="en" newProperty="1">text</Run></AStr></Comment>""")]
+    [InlineData("""<Comment><AStr ws="en"><Run ws="en" bold="yes">text</Run></AStr></Comment>""")]
+    [InlineData("""<DoNotPublishIn><objsur guid="no guid" t="r" /></DoNotPublishIn>""")]
+    [InlineData("""<HomographNumber val="first" />""")]
+    public async Task ReadWholeLexicon_FindsWhatLiblcmCannotRead(string property)
+    {
+        ChangeRecord(_entry.Id, record =>
+        {
+            var element = XElement.Parse(property);
+            record.Element(element.Name)?.Remove();
+            record.Add(element);
+        });
+
+        var read = () => Api.ReadWholeLexicon();
+
+        read.Should().Throw<UnreadableFwDataException>().WithMessage($"*LexEntry {_entry.Id}*has to be repaired*");
+        await Factory.CloseProjectAsync(_project);
+    }
+
+    /// <summary>FieldWorks allows custom fields in the notebook too, and FW Lite reads none of it</summary>
+    [Fact]
+    public async Task UnreadableRecordsOutsideTheLexicon_StopNothingAndStayAsTheyAre()
+    {
+        Guid[] records = [];
+        var services = Api.Cache.ServiceLocator;
+        NonUndoableUnitOfWorkHelper.Do(Api.Cache.ActionHandlerAccessor, () =>
+        {
+            var record = services.GetInstance<IRnGenericRecFactory>().Create();
+            Api.Cache.LangProject.ResearchNotebookOA.RecordsOC.Add(record);
+            var person = services.GetInstance<ICmPersonFactory>().Create();
+            Api.Cache.LangProject.PeopleOA.PossibilitiesOS.Add(person);
+            var text = services.GetInstance<ITextFactory>().Create();
+            text.ContentsOA = services.GetInstance<IStTextFactory>().Create();
+            var paragraph = services.GetInstance<IStTxtParaFactory>().Create();
+            text.ContentsOA.ParagraphsOS.Add(paragraph);
+            records = [record.Guid, person.Guid, paragraph.Guid];
+        });
+        await SaveAndClose();
+        foreach (var id in records) AddTextOfUndefinedField(id);
+
+        Api.ReadWholeLexicon();
+        // loads them all, even when asked for again
+        for (var i = 0; i < 2; i++) _ = Api.Cache.ServiceLocator.GetInstance<ICmObjectRepository>().AllInstances().Count();
+        await Api.DeleteEntry(_entry.Id);
+        await SaveAndClose();
+
+        var file = XDocument.Load(_project.FilePath);
+        file.Descendants("rt").Should().NotContain(e => e.Attribute("guid")!.Value == _entry.Id.ToString());
+        file.Descendants("Custom").Select(e => (Guid)e.Parent!.Attribute("guid")!).Should().BeEquivalentTo(records);
+    }
+
+    [Fact]
+    public async Task AProjectThatWasRepaired_CanBeReadAgain()
+    {
+        AddTextOfUndefinedField(_entry.Id);
+        var api = Factory.GetFwDataMiniLcmApi(_project, true);
+        var read = () => api.ReadWholeLexicon();
+        read.Should().Throw<UnreadableFwDataException>().WithMessage("*create the field again*");
+        // Closing a project saves it, and that must not hide the first error
+        var close = () => api.Dispose();
+        close.Should().NotThrow();
+        await Factory.CloseProjectAsync(_project);
+
+        // What FieldWorks writes when the field is created again
+        var file = XDocument.Load(_project.FilePath);
+        file.Root!.Element("AdditionalFields")?.Remove();
+        file.Root.AddFirst(XElement.Parse("""<AdditionalFields><CustomField name="Deleted field" class="LexEntry" type="MultiUnicode" wsSelector="-3" /></AdditionalFields>"""));
+        file.Save(_project.FilePath);
+
+        Api.ReadWholeLexicon();
+        await Api.UpdateEntry(_entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LiteralMeaning["en"], new RichString("new", "en")));
+        await SaveAndClose();
+
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain("Deleted field").And.Contain(">text</AUni>");
     }
 }

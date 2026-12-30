@@ -63,6 +63,7 @@ public class FwDataMiniLcmApi(
                 $"FwData project '{Project.FileName}' was closed during this request (likely opened in FieldWorks or evicted from cache).");
         }
     }
+    private bool HasLoadError => !cacheLazy.Value.IsDisposed && _lcmUi.Value?.LoadError is not null;
     public FwDataProject Project { get; } = project;
     public Guid ProjectId => Cache.LangProject.Guid;
 
@@ -91,7 +92,8 @@ public class FwDataMiniLcmApi(
     {
         try
         {
-            if (onCloseSave && cacheLazy.IsValueCreated)
+            // Save would only repeat the load error
+            if (onCloseSave && cacheLazy.IsValueCreated && !HasLoadError)
             {
                 Save();
             }
@@ -114,22 +116,29 @@ public class FwDataMiniLcmApi(
     /// </summary>
     public void ReadWholeLexicon()
     {
-        var services = Cache.ServiceLocator;
-        IEnumerable<ICmObject>[] lexicon =
+        int[] classes =
         [
-            services.GetInstance<ILexEntryRepository>().AllInstances(),
-            services.GetInstance<ILexSenseRepository>().AllInstances(),
-            services.GetInstance<ILexExampleSentenceRepository>().AllInstances(),
-            services.GetInstance<ILexEntryRefRepository>().AllInstances(),
-            services.GetInstance<IMoFormRepository>().AllInstances(),
-            services.GetInstance<IMoMorphSynAnalysisRepository>().AllInstances(),
-            services.GetInstance<ICmPossibilityRepository>().AllInstances(),
-            services.GetInstance<ICmTranslationRepository>().AllInstances(),
-            services.GetInstance<ICmPictureRepository>().AllInstances(),
-            services.GetInstance<IReversalIndexEntryRepository>().AllInstances(),
+            LangProjectTags.kClassId,
+            LexDbTags.kClassId,
+            LexEntryTags.kClassId,
+            LexEntryRefTags.kClassId,
+            LexEtymologyTags.kClassId,
+            LexPronunciationTags.kClassId,
+            LexSenseTags.kClassId,
+            LexExampleSentenceTags.kClassId,
+            LexReferenceTags.kClassId,
+            MoFormTags.kClassId,
+            MoMorphSynAnalysisTags.kClassId,
+            CmTranslationTags.kClassId,
+            CmPictureTags.kClassId,
+            CmFileTags.kClassId,
+            CmPossibilityListTags.kClassId,
+            CmPossibilityTags.kClassId,
+            ReversalIndexEntryTags.kClassId,
         ];
-        foreach (var objects in lexicon)
-        foreach (var _ in objects) { }
+        var objects = Cache.ServiceLocator.GetInstance<ICmObjectRepository>();
+        foreach (var classId in classes)
+        foreach (var _ in objects.AllInstances(classId)) { }
     }
 
     public int EntryCount => EntriesRepository.Count;

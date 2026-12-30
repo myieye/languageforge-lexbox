@@ -232,6 +232,19 @@ public class SyncWorker(
 {
     public async Task<SyncJobResult> ExecuteSync(CancellationToken stoppingToken, bool onlyHarmony = false)
     {
+        try
+        {
+            return await ExecuteSyncInternal(stoppingToken, onlyHarmony);
+        }
+        catch (UnreadableFwDataException e)
+        {
+            logger.LogError(e, "The sync stopped because the FieldWorks project can't be read completely");
+            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
+        }
+    }
+
+    private async Task<SyncJobResult> ExecuteSyncInternal(CancellationToken stoppingToken, bool onlyHarmony)
+    {
         using var activity = FwHeadlessActivitySource.Value.StartActivity();
         activity?.SetTag("app.project_id", projectId);
         logger.LogInformation("About to execute sync request for {projectId}", projectId);
@@ -299,19 +312,6 @@ public class SyncWorker(
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
         }
         await using var deferCloseFwData = fwDataFactory.DeferCloseAsync(fwDataProject);
-        if (!onlyHarmony)
-        {
-            try
-            {
-                fwdataApi.ReadWholeLexicon();
-            }
-            catch (UnreadableFwDataException e)
-            {
-                logger.LogError(e, "Refusing to merge: the FieldWorks project can't be read completely");
-                activity?.SetStatus(ActivityStatusCode.Error, e.Message);
-                return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
-            }
-        }
         //always do this as existing projects need to run this even if they didn't S&R due to no pending changes
         await mediaFileService.SyncMediaFiles(fwdataApi.Cache);
 
