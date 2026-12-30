@@ -12,7 +12,7 @@ Commenters don't have the **Tasks** page.
 
 ## Do a task
 
-1. Open **Tasks** in the menu on the left. On a phone, tap **☰** first.
+1. Open **Tasks** in the menu on the left. On a phone, tap the menu button (☰) first.
 2. Choose what you want to fill in, for example **Gloss**.
 3. If your project has more than one language for it, choose the language. Beside each one you see
    how much is left, for example **214 words to go**.
