@@ -81,10 +81,9 @@ public static class ReplayKnownFailures
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a subsense, or moved a sense between being a subsense and a sense of the entry. FwLite edits only one level, so the sense keeps its old owner or gets the wrong one. On the way back sync then gives FwLite's copy of the tree the owner that the sense has in that FLEx project.",
-            (Echo, "Backward, SetParentChange:Sense", [("46de7b5cf060", 10), ("594857a4001e", 3)]),
-            (Damaged, "LexEntry.Senses", [("46de7b5cf060", 1), ("594857a4001e", 1)]),
-            (WrongValue, "LexEntry.Senses", [("46de7b5cf060", 9), ("594857a4001e", 2)]),
-            (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 10), ("594857a4001e", 3)])),
+            (Echo, "Backward, SetParentChange:Sense", [("46de7b5cf060", 1)]),
+            (WrongValue, "LexEntry.Senses", [("46de7b5cf060", 1)]),
+            (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx moved a sense that is used in texts to another entry. When sync moves such a sense, liblcm points the word analysis at an allomorph of the new entry and copies its text. It adds the old form as one if none is exactly equal, where the FLEx user had the new entry's own form, which differs only in its recordings.",

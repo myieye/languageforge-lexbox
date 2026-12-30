@@ -350,6 +350,12 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
             await Api.MoveSense(target, senseId, position, MoveKind.Reparent);
 
             hasInfoElsewhere.Remove(Senses.GetObject(senseId));
+            // The place among a list without a tree only orders siblings (#308): the moved one goes past the subsenses of the one it is put behind
+            var placed = entries.Single(e => e.Guid == target).AllSenses.Select(s => s.Guid).ToList();
+            placed.Should().Contain(senseId).And.HaveCount(to.Count);
+            placed.Where(id => id != senseId).Should().Equal(to.Where(id => id != senseId), "the others stay where they are");
+            if (position.Previous is { } previous && Senses.GetObject(senseId).Owner is ILexEntry) placed.IndexOf(previous).Should().BeLessThan(placed.IndexOf(senseId));
+            order[target] = placed;
             foreach (var entry in entries) entry.AllSenses.Select(s => s.Guid).Should().Equal(order[entry.Guid]);
             foreach (var (word, sense, form) in words)
             {

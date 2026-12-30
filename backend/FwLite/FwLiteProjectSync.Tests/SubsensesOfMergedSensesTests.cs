@@ -16,7 +16,7 @@ namespace FwLiteProjectSync.Tests;
 /// so the sync took them out to the top level, or put another meaning that stood in between below the merged one.
 /// The words are A(a(b(c) d) e) and B(p(q) r), with brackets for subsenses.
 /// #288 alone places them with MergeSync.PlaceSubsensesOfMerged. Together with #308 its sense tree does that, and a move in Lite never changes the tree.
-/// Only that newer rule makes four expectations differ from #288, each with a comment.
+/// Only that newer rule makes twelve expectations differ from #288, each with a comment.
 /// </summary>
 [Trait("Category", "Integration")]
 public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
@@ -176,11 +176,13 @@ public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsB
 
     /// <summary>The second diff only sees two lists: it took the smaller part of them for what was moved, and so put what nobody had touched below another meaning</summary>
     [Theory]
-    [InlineData("a>r", "b", "e", "p(q) r(d) e b(c)")]
-    [InlineData("a>q", "q", "d", "p r q(b(c) d) e")]
-    [InlineData("a>r", "b", "p", "p(b(c) q) r(d) e")]
-    [InlineData("a>p", "b", null, "b(c) p(q d) r e")]
-    [InlineData("a>e", "e", "p", "p(e(b(c) d) q) r")]
+    // In #288 the moved one left its parent, or went below another: p(q) r(d) e b(c), p r q(b(c) d) e, p(b(c) q) r(d) e, b(c) p(q d) r e
+    // and p(e(b(c) d) q) r. With #308 it only gets another place beside its siblings
+    [InlineData("a>r", "b", "e", "p(q) r(d b(c)) e")]
+    [InlineData("a>q", "q", "d", "p(q(b(c) d)) r e")]
+    [InlineData("a>r", "b", "p", "p(q) r(b(c) d) e")]
+    [InlineData("a>p", "b", null, "p(b(c) q d) r e")]
+    [InlineData("a>e", "e", "p", "p(q) e(b(c) d) r")]
     public async Task MovedInLiteToo_MovesNothingElse(string combined, string moved, string? behind, string expected)
     {
         await MergeInLite("A", "B", Combined(combined));
@@ -211,9 +213,10 @@ public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsB
     /// </summary>
     [Theory]
     [InlineData("d", "e", true, "p(q b(c) d) r e")]
-    [InlineData("d", "e", false, "p(q b(c)) r d e")]
+    // The two after the merge, in #288: p(q b(c)) r d e and p(q d) r b(c) e. With #308 a subsense that is behind all its siblings already stays
+    [InlineData("d", "e", false, "p(q b(c) d) r e")]
     [InlineData("b", "e", true, "p(q b(c) d) r e")]
-    [InlineData("b", "e", false, "p(q d) r b(c) e")]
+    [InlineData("b", "e", false, "p(q d b(c)) r e")]
     [InlineData("e", null, true, "p(q b(c) d) r e")]
     [InlineData("e", null, false, "e p(q b(c) d) r")]
     public async Task MovedOffline_ArrivesAfterTheMergeWasSynced(string moved, string? behind, bool beforeTheMerge, string expected)
@@ -245,7 +248,8 @@ public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsB
 
         await SyncTwice();
 
-        Tree("B").Should().Be("p(n b(c) d) r q e");
+        // #288: p(n b(c) d) r q e. With #308 the moved q goes behind its siblings
+        Tree("B").Should().Be("p(n b(c) d q) r e");
     }
 
     [Fact]

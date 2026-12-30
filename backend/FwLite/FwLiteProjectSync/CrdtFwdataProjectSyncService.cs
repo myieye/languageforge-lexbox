@@ -277,6 +277,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         // While FwData still has the links of what it deletes or merges next
         var reversalLinks = new ReversalLinks(crdt, fwdata, currentFwDataEntries, crdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
+        fwdataChanges += merged.Changes;
         UnresolvedMedia.UseFwDataValues(merged.Crdt, merged.FwData, fwdata);
         fwdataChanges += merged.Changes;
         // Both sides get the order that fits FieldWorks' tree, so that moving senses in FW Lite never changes the tree
@@ -287,7 +288,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         {
             var arranged = senseTree.Arrange(entry);
             // a merge that FieldWorks refused leaves senses that only FieldWorks has
-            crdtChanges += await EntrySync.ReorderSenses(entry with { Senses = [.. entry.Senses.Where(IsInCrdt)] }, [.. arranged.Where(IsInCrdt)], crdtApi);
+            crdtChanges += await EntrySync.ReorderSenses(entry with { Senses = [.. entry.Senses.Where(IsInCrdt)] }, [.. arranged.Where(IsInCrdt)], senseTree.Subsenses(entry), crdtApi);
             entry.Senses = arranged;
         }
         if (!dryRun) fwdata.PrepareSenseTree(senseTree.LeavingSenses(merged.Crdt), senseTree.RestoredSubsenses(merged.Crdt));
