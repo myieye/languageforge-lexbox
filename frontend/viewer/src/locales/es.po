@@ -41,6 +41,10 @@ msgstr ""
 msgid "“{0}” changed an entry"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "“{0}” is in the list now, and “{1}” was not added."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr ""
@@ -145,6 +149,10 @@ msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} is already on this device, so it was opened without syncing."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "{0} is required"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -290,6 +298,10 @@ msgstr ""
 msgid "A circumfix is two parts with their markers and a space between them, like \"a- -b\"."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "A form with [ ] needs an environment. Add it in FieldWorks Classic."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "A full explanation of the sense"
 #. Short description under the field name in the Tasks list.
@@ -418,6 +430,11 @@ msgstr "Actividad"
 #. Error boundary title shown if the whole Activity view crashes while rendering.
 #: src/lib/activity/ActivityView.svelte
 msgid "Activity view failed"
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Add Allomorph"
 msgstr ""
 
 #. List item under the heading "A plugin can"; it completes that sentence.
@@ -639,8 +656,22 @@ msgstr ""
 msgid "All tasks"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Allomorph"
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Allomorph added"
+msgstr ""
+
 #: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
 msgid "Allomorphs"
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Allomorphs of this morph type have to be added in FieldWorks Classic."
 msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
@@ -999,6 +1030,10 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
 msgstr "Cambiar el mismo campo dos veces, por ejemplo, puede resultar en dos commits pero sólo un cambio que necesita ser aplicado a FieldWorks Classic. Los commits también pueden consistir en varios cambios."
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Check the form."
+msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
@@ -2178,6 +2213,14 @@ msgstr ""
 msgid "Fill in Display as"
 msgstr "Rellenar Mostrar como"
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Fill in the lexeme form in this writing system first."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "Fill in the lexeme form to add allomorphs."
+msgstr ""
+
 #. Intro line of the help card at the top of the Tasks list.
 #: src/project/tasks/TaskList.svelte
 msgid "Fill in what's missing, a few at a time."
@@ -2299,6 +2342,7 @@ msgid "For any other inquiries, feel free to send us an email."
 msgstr "Para cualquier otra consulta, no dude en enviarnos un correo electrónico."
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 msgid "For morph type {0}, type \"{1}\"."
 msgstr ""
 
@@ -3385,6 +3429,11 @@ msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "On large projects this may take a while. Do not close the app until it finishes."
+msgstr ""
+
+#. Dialog for adding an allomorph, in a FieldWorks project. "It" is the allomorph. The parser is the part of FieldWorks Classic that splits the words of texts into morphemes. "Where it is used": between which sounds
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set where it is used. Until then, the FieldWorks parser may use it anywhere in a word."
 msgstr ""
 
 #. Explanation of sync behavior
@@ -4791,6 +4840,10 @@ msgstr ""
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "The entry already has this form."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "The word's main form, for words that have none yet"
 #. Short description under the field name in the Tasks list.
@@ -4798,11 +4851,16 @@ msgstr ""
 msgid "The entry's main form, for entries that have none yet"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
+msgid "The lexeme form is only used in certain environments, so allomorphs have to be added in FieldWorks Classic."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 msgid "The markers in \"{0}\" can't be used this way."
 msgstr ""
 
@@ -5727,6 +5785,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Tu diccionario comienza aquí"
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Your first try was added after all"
+msgstr ""
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte

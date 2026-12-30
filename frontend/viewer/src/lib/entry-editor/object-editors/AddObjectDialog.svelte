@@ -15,7 +15,8 @@
     submitLabel: string;
     /** Messages for what is missing; the draft is only added when there are none */
     validate: () => string[];
-    onsubmit: () => void;
+    /** The dialog stays open until it is done, and when it throws */
+    onsubmit: () => void | Promise<void>;
     children: Snippet;
   };
 
@@ -28,7 +29,7 @@
   watch(() => open, () => { if (open) errors = []; });
 
   // guards against a second Enter/click while the commit below is awaited, which would add the draft twice
-  let submitting = false;
+  let submitting = $state(false);
 
   async function submit(e: Event) {
     e.preventDefault();
@@ -40,7 +41,7 @@
       await editor?.commit();
       errors = validate();
       if (errors.length) return;
-      onsubmit();
+      await onsubmit();
       open = false;
     } finally {
       submitting = false;
@@ -66,7 +67,7 @@
       </Editor.Grid>
     </Editor.Root>
     {#if errors.length}
-      <div class="text-end space-y-2">
+      <div class="text-end space-y-2" role="alert">
         {#each errors as error (error)}
           <p class="text-destructive">{error}</p>
         {/each}
@@ -74,7 +75,7 @@
     {/if}
     <Dialog.DialogFooter>
       <Button onclick={() => open = false} variant="secondary">{$t`Cancel`}</Button>
-      <Button onclick={(e) => submit(e)}>{submitLabel}</Button>
+      <Button onclick={(e) => submit(e)} loading={submitting}>{submitLabel}</Button>
     </Dialog.DialogFooter>
   </Dialog.DialogContent>
 </Dialog.Root>

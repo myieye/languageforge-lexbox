@@ -59,7 +59,7 @@
   const fields = $derived(fieldRecord(entryFields));
   // Not one of the view's fields: those come from Entry, and custom views would offer it where it can't show
   const alternateForms = useAlternateForms(() => !modalMode && viewService.currentView.base === ViewBase.FieldWorks ? entry : undefined);
-  const showAllomorphs = $derived(!!alternateForms.current.length || alternateForms.failed);
+  const showAllomorphs = $derived(!!alternateForms.current.length || alternateForms.failed || (!readonly && !!alternateForms.newType));
   const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
     field.fieldId === 'components' ? [field, {fieldId: 'allomorphs', show: showAllomorphs}] : field));
   const morphTypeOptions = $derived(morphTypes.current
@@ -152,7 +152,7 @@
       <Editor.Field.Root style="grid-area: allomorphs" data-field-id="allomorphs">
         <Editor.Field.Title name={$t`Allomorphs`} />
         <Editor.Field.Body>
-          <AlternateForms {alternateForms} {entry} />
+          <AlternateForms {alternateForms} {entry} {readonly} />
         </Editor.Field.Body>
       </Editor.Field.Root>
     {/if}

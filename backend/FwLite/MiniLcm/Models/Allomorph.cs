@@ -50,3 +50,20 @@ public record AllomorphEnvironment
     /// <summary>The same in words, if someone gave it a name in FieldWorks.</summary>
     public MultiString Name { get; set; } = [];
 }
+
+/// <summary>The only morph type an allomorph can be added with to an entry, or why none can be added.</summary>
+public record NewAllomorphType(MorphTypeKind? MorphType, NewAllomorphProblem? Problem);
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum NewAllomorphProblem
+{
+    NoLexemeForm,
+    /// <summary>
+    /// A form of the lexeme form's type needs more than a text, or the type isn't known.
+    /// </summary>
+    MorphType,
+    /// <summary>
+    /// The lexeme form is only used in certain places, and FieldWorks' parser would prefer the new form there.
+    /// </summary>
+    LexemeFormHasConditions,
+}

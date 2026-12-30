@@ -1,4 +1,4 @@
-import type {IAllomorph, IEntry} from '$lib/dotnet-types';
+import type {IAllomorph, IEntry, INewAllomorphType} from '$lib/dotnet-types';
 import {useFeatures} from '$lib/services/feature-service';
 import {useProjectEventBus} from '$lib/services/event-bus';
 import {useMiniLcmApi} from '$lib/services/service-provider';
@@ -7,10 +7,14 @@ import type {ReadonlyDeep} from 'type-fest';
 
 export type AlternateForms = {
   readonly current: IAllomorph[];
+  /** Undefined until it is loaded */
+  readonly newType: INewAllomorphType | undefined;
   /** The last try to load them failed, so {@link current} can be empty or outdated */
   readonly failed: boolean;
   refresh(): Promise<void>;
 };
+
+type Loaded = {id: string, allomorphs: IAllomorph[], newType?: INewAllomorphType, failed: boolean};
 
 /**
  * The entry's forms apart from its lexeme form. Loaded beside the entry, so they can't enter its update diff.
@@ -23,16 +27,16 @@ export function useAlternateForms(getEntry: () => ReadonlyDeep<IEntry> | undefin
 
   const loaded = resource(
     () => entryId,
-    async (id, _previousId, {signal, data}: {signal: AbortSignal, data?: {id: string, allomorphs: IAllomorph[], failed: boolean}}) => {
+    async (id, _previousId, {signal, data}: {signal: AbortSignal, data?: Loaded}): Promise<Loaded | undefined> => {
       if (!id) return undefined;
       try {
-        const allomorphs = await api.getAllomorphs(id);
+        const [allomorphs, newType] = await Promise.all([api.getAllomorphs(id), api.getNewAllomorphType(id)]);
         signal.throwIfAborted();
-        return {id, allomorphs, failed: false};
+        return {id, allomorphs, newType, failed: false};
       } catch (error) {
         signal.throwIfAborted();
         console.error('Failed to load allomorphs', error);
-        return {id, allomorphs: data?.id === id ? data.allomorphs : [], failed: true};
+        return data?.id === id ? {...data, failed: true} : {id, allomorphs: [], failed: true};
       }
     },
   );
@@ -49,6 +53,9 @@ export function useAlternateForms(getEntry: () => ReadonlyDeep<IEntry> | undefin
   return {
     get current() {
       return alternateForms;
+    },
+    get newType() {
+      return current?.newType;
     },
     get failed() {
       return !!current?.failed;
