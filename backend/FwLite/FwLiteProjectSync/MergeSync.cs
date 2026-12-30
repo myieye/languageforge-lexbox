@@ -230,15 +230,17 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             }
         }
 
-        // Parts that are somewhere else in FieldWorks, so nobody there wanted to delete them
-        bool HasMovedIn(IEnumerable<Guid> now, IEnumerable<Guid> before) => now.Except(before).Any(id => fwDataSenses.Contains(id) || fwDataParts.Contains(id));
+        // Nobody wanted to delete a sense or part that Lite moved here and that is still at its old place in FieldWorks. When FieldWorks moved it too, it goes there
+        var (parentsBefore, parentsInFwData) = (Parents(snapshot), Parents(fwData));
+        bool HasMovedIn(IEnumerable<(Guid Id, Guid ParentId)> now) => now.Any(part => parentsInFwData.TryGetValue(part.Id, out var inFwData)
+            && (!parentsBefore.TryGetValue(part.Id, out var before) || (before == inFwData && before != part.ParentId)));
 
         List<Entry> keptEntries = [];
         foreach (var entry in goneEntries)
         {
             if (!goneInFwDataOnly.TryGetValue(entry.Id, out var current)) continue;
             var isKept = entriesMergedInto.Contains(entry.Id)
-                || HasMovedIn(Contents(current), Contents(entry))
+                || HasMovedIn(ParentsIn(current))
                 // Something that was new in the CRDT isn't in the snapshot
                 || (Contents(current).Except(Contents(entry)).Any() && await crdt.Merges.HasMerged(entry.Id));
             if (isKept) keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !fwDataSenses.Contains(s.Id)).Select(WithoutMovedParts)] });
@@ -248,7 +250,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         {
             if (await crdt.GetSense(sense.Id) is not { } current) continue;
             var isKept = mergedNow.ContainsValue(sense.Id)
-                || HasMovedIn(Parts(current), Parts(sense))
+                || HasMovedIn(Parts(current).Select(id => (id, current.Id)))
                 || (Parts(current).Except(Parts(sense)).Any() && await crdt.Merges.HasMerged(sense.Id));
             if (isKept) keptSenses.Add((entry.Id, WithoutMovedParts(sense)));
         }
@@ -260,6 +262,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             .Select(e => keptSenses.Any(s => s.EntryId == e.Id) ? WithKeptSenses(e) : e), .. keptEntries];
 
         static IEnumerable<Guid> Contents(Entry entry) => entry.Senses.SelectMany(s => Parts(s).Prepend(s.Id));
+        static IEnumerable<(Guid Id, Guid ParentId)> ParentsIn(Entry entry) => entry.Senses.SelectMany(s => Parts(s).Select(id => (id, s.Id)).Prepend((s.Id, entry.Id)));
+        static Dictionary<Guid, Guid> Parents(Entry[] entries) => entries.SelectMany(ParentsIn).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => p.ParentId);
         static IEnumerable<Guid> Parts(Sense sense) => sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));
 
         Sense WithoutMovedParts(Sense sense)
