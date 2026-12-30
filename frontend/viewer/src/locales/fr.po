@@ -6662,6 +6662,7 @@ msgid "Show {0} types"
 msgstr ""
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
+#: src/lib/components/limited-height.svelte
 #: src/project/browse/HiddenByFilter.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Show all"
@@ -6679,6 +6680,11 @@ msgstr ""
 #. Screen reader name of the arrow button beside an item that contains others, in a list shown as a tree. Shows what is under it. {0} = the item, e.g. "4.2 Social activity"
 #: src/lib/components/ui/select/tree-expander.svelte
 msgid "Show items below {0}"
+msgstr ""
+
+#. Button that closes a long preview again, see "Show all"
+#: src/lib/components/limited-height.svelte
+msgid "Show less"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
