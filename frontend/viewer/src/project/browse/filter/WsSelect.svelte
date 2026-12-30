@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as Select from '$lib/components/ui/select';
   import {useWritingSystemService, type WritingSystemSelection} from '$project/data';
+  import {shortLabel} from '$lib/writing-system/short-label';
   import {t} from 'svelte-i18n-lingui';
   import {watch} from 'runed';
 
@@ -21,7 +22,7 @@
         {$t`Any writing system`}
       </span>
     {:else}
-      {writingSystems.filter(w => value.includes(w.wsId)).map(w => w.abbreviation).join(', ')}
+      {writingSystems.filter(w => value.includes(w.wsId)).map(w => shortLabel(w, writingSystems)).join(', ')}
     {/if}
   </Select.Trigger>
   <Select.Content>
