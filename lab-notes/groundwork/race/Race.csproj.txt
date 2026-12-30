@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>Testing</AssemblyName><RootNamespace>Race</RootNamespace><IsPackable>false</IsPackable><TreatWarningsAsErrors>false</TreatWarningsAsErrors></PropertyGroup>
+  <ItemGroup><PackageReference Include="Moq" /><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../FwHeadless/FwHeadless.csproj" /></ItemGroup>
+</Project>

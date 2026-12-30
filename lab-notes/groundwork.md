@@ -19,8 +19,9 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 | 8 | #119 5f29ba847 | A publication or complex form type that was added and deleted between two syncs no longer blocks them | `SyncTests.cs` |
 | 9 | #282 263023afc | Faster imports, large saves and deletions | |
 | 10 | #324 0894786f8 | A sync stops and names the record when FieldWorks' library could read a dictionary record only in part. Before, the rest looked deleted and was deleted on both sides | 4 files, keep both |
+| 11 | #164 149e53139 | Projects that load or close at the same moment no longer break each other | none |
 
-**Release all of it at once.** #267 needs #123 and #180, and #269 and #275 need #267.
+**Release all of it at once.** #267 needs #123 and #180, and #269 and #275 need #267. #324 and #164 don't need each other to be safe, and their order doesn't matter, but both belong in this release: with #324 alone, projects that load at once still fail as today.
 
 ## What to deploy first
 1. **Lexbox with FwHeadless.** 2. **The apps,** a few days later if nothing is wrong. For this release the other order works too, tested both ways. From the next release on, the server must always come first.
@@ -30,12 +31,15 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 - During that time a second window can't open the project. After 30 seconds it shows an error, and trying again works.
 - The first sync with FieldWorks takes longer too: 57 instead of 37 seconds at that size.
 - Projects that were stuck because of #119 sync again by themselves. Some words that the search had missed are found again.
+- Creating a project, or repairing one through `sync-harmony`, while another one syncs no longer fails at random with "Unable to set writing system".
 - **A project with a dictionary record that can't be read completely stops syncing,** with a message that names the record and says how to repair it. Edits in FW Lite stay on Lexbox until then, and the first sync after the repair brings them over. Such a project synced before, and lost data without a word. Damaged people, texts, notebook records and styles stop nothing.
 - FieldWorks users see `FieldWorks Lite sync` with a short code in the project's history.
 
 ## What to watch in the first days
 - **App errors in analytics:** "Failed to reconcile model versions" means that a rebuild failed. The project still opens with its old data, and the next start tries again. It should hardly ever happen. If one version piles up, stop the rollout.
 - **FwHeadless's log:** "wasn't merged … which this server can't read" means that somebody uses a newer app than the server. "Failed to migrate database" means that a project can't be opened there.
+- **A project that stopped needs no restart.** The next sync after the repair works. An error that passes, such as too little memory, can also give the message about an unreadable record. So sync once more before anybody repairs a file.
+- **A full disk:** syncs fail with "disk I/O error", "database or disk is full" or "No space left on device", also in the middle of the first sync. Make room and sync again; nothing has to be repaired. Tested with 12 first syncs.
 - **FwHeadless's memory and disk:** at most 1.6 of its 2.4 GB in the test. The first sync briefly needs about 450 MB of disk at that size.
 - **Failed syncs per day,** compared with the week before.
 - **Before the rollout:** search FwHeadless's log for "Project contains a corrupted record". Today's version already prints it, with the record. Each hit whose class belongs to the dictionary (`LexEntry`, `LexSense`, `MoStemAllomorph` and so on) is a project that will stop until somebody repairs it in FieldWorks. Projects that haven't synced lately don't show up. Afterwards, look for "can't be read completely" in the log.

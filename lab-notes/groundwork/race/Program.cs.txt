@@ -1,0 +1,308 @@
+#pragma warning disable
+// The real FwHeadless services with several projects at once in one new process. Send/Receive, Lexbox's HTTP and media are fakes.
+// prep DIR PROJECTS WORDS | run DIR MODE: queue, routes, workers, create, repair
+using System.Collections.Concurrent;
+using System.Net;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.LcmUtils;
+using FwHeadless;
+using FwHeadless.Media;
+using FwHeadless.Services;
+using LcmCrdt;
+using LcmCrdt.MediaServer;
+using LexCore.Sync;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using MiniLcm;
+using MiniLcm.Models;
+using Moq;
+using SIL.Harmony.Core;
+using SIL.LCModel;
+
+var dir = args[1];
+var folder = Path.Join(dir, "projects");
+Directory.CreateDirectory(folder);
+var idsFile = Path.Join(dir, "ids.json");
+var ids = File.Exists(idsFile) ? JsonSerializer.Deserialize<List<Guid>>(File.ReadAllText(idsFile))! : [];
+var mode = args[0] == "prep" ? "prep" : args[2];
+var quiet = Console.Out;
+var lcmOut = new StringWriter();
+Console.SetOut(TextWriter.Synchronized(lcmOut)); // liblcm's reports of bad records
+void Say(string s) => quiet.WriteLine(s);
+string Code(Guid id) => "p" + id.ToString("N")[..6];
+
+ServiceProvider Server()
+{
+    var services = new ServiceCollection();
+    services.AddSingleton<IConfiguration>(new ConfigurationManager());
+    services.AddFwHeadless();
+    services.AddLogging(b => b.ClearProviders());
+    services.Configure<FwHeadlessConfig>(c => { c.LexboxUrl = "http://localhost/"; c.LexboxUsername = "admin"; c.LexboxPassword = "pass"; c.ProjectStorageRoot = folder; c.MediaFileAuthority = "localhost"; });
+    services.Configure<LcmCrdtConfig>(c => { c.ProjectPath = folder; c.EnableProjectDataFileCache = false; });
+    services.AddSingleton<IHttpClientFactory>(new Lexbox(dir));
+    var sr = DispatchProxy.Create<ISendReceiveService, SendReceiveFake>();
+    services.AddSingleton(sr);
+    var lookup = new Mock<IProjectLookupService>();
+    lookup.Setup(l => l.GetProjectCode(It.IsAny<Guid>())).Returns((Guid id) => new ValueTask<string?>(Code(id)));
+    lookup.Setup(l => l.IsCrdtProject(It.IsAny<Guid>())).ReturnsAsync(false);
+    lookup.Setup(l => l.ProjectExists(It.IsAny<Guid>())).ReturnsAsync(true);
+    services.AddSingleton(lookup.Object);
+    var media = new Mock<MediaFileService>(null!, Options.Create(new FwHeadlessConfig { LexboxUrl = "", LexboxUsername = "", LexboxPassword = "", ProjectStorageRoot = "", MediaFileAuthority = "" }), sr);
+    media.Setup(m => m.SyncMediaFiles(It.IsAny<SIL.LCModel.LcmCache>())).ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
+    media.Setup(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>())).Returns(Task.CompletedTask);
+    services.AddSingleton(media.Object);
+    if (mode == "repair") services.AddScoped<IProjectLoader>(sp => new FailingLoader(sp.GetRequiredService<IOptions<FwDataBridgeConfig>>()));
+    return services.BuildServiceProvider();
+}
+
+await using var server = Server();
+var config = server.GetRequiredService<IOptions<FwHeadlessConfig>>().Value;
+async Task<SyncJobResult> Sync(Guid id, bool onlyHarmony = false)
+{
+    await using var scope = server.CreateAsyncScope();
+    try { return await ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, id).ExecuteSync(CancellationToken.None, onlyHarmony); }
+    catch (Exception e) { return new SyncJobResult(SyncJobStatusEnum.UnknownError, e.ToString()); }
+}
+
+if (mode == "prep")
+{
+    int n = int.Parse(args[2]), words = int.Parse(args[3]);
+    for (var i = 0; i < n; i++)
+    {
+        var id = Guid.NewGuid(); ids.Add(id);
+        var project = config.GetFwDataProject(Code(id), id);
+        Directory.CreateDirectory(project.ProjectFolder);
+        // en and fr in all, two that some share, two of its own
+        string[] vern = ["fr", $"qaa-x-own{i}", i % 2 == 0 ? "seh" : "tpi"], anal = ["en", $"qaa-x-ana{i}", i % 3 == 0 ? "pt" : "es"];
+        server.GetRequiredService<IProjectLoader>().NewProject(project, anal, vern).Dispose();
+        await using (var scope = server.CreateAsyncScope())
+        {
+            var factory = scope.ServiceProvider.GetRequiredService<FwDataFactory>();
+            await using var close = factory.DeferCloseAsync(project);
+            var api = factory.GetFwDataMiniLcmApi(project, true);
+            for (var w = 0; w < words; w++)
+                await api.CreateEntry(new Entry { LexemeForm = vern.ToDictionaryMs(v => $"w{w}"), Senses = [new Sense { Gloss = anal.ToDictionaryMs(v => $"g{w}"), Definition = { [anal[0]] = new RichString("d", anal[0]) }, ExampleSentences = [new ExampleSentence { Sentence = { [vern[0]] = new RichString("x", vern[0]) } }] }] });
+            api.Save();
+        }
+        File.WriteAllText(idsFile, JsonSerializer.Serialize(ids));
+        var first = await Sync(id); var again = await Sync(id);
+        Say($"{Code(id)} {first.Status} {first.SyncResult} {first.Error?.Split('\n')[0]} / {again.Status} {again.SyncResult}");
+        // One word waits on the server, so that the measured sync also saves the FieldWorks file and the writing systems
+        await using var s2 = server.CreateAsyncScope();
+        var crdt = await s2.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", config.GetCrdtFile(Code(id), id)));
+        await crdt.CreateEntry(new Entry { LexemeForm = { ["fr"] = "waiting" } });
+    }
+    return;
+}
+
+if (mode == "repair")
+{
+    void Is(string what, bool ok) => Say($"T {(ok ? "ok  " : "FAIL")} {what}");
+    string? before = null;
+    const string badText = "<Custom name=\"Deleted field\"><AUni ws=\"en\">text</AUni></Custom>";
+    await queue0().StartAsync(default);
+    SyncHostedService queue0() => server.GetRequiredService<SyncHostedService>();
+    async Task<SyncJobResult> ByQueue(Guid id) { queue0().QueueJob(id); return (await queue0().AwaitSyncFinished(id, default))!; }
+    // 1. a record that is really broken, then repaired, all in one process
+    var one = ids[0]; var file = config.GetFwDataProject(Code(one), one).FilePath;
+    before = File.ReadAllText(file);
+    var at = before.IndexOf('>', before.IndexOf("<rt class=\"LexSense\"")) + 1;
+    File.WriteAllText(file, before.Insert(at, badText));
+    for (var i = 0; i < 3; i++) { var r = await ByQueue(one); Is($"broken, sync {i + 1}: {r.Status}", r.Status == SyncJobStatusEnum.ProjectIncompatible); }
+    var h = await Sync(one, true); Is($"broken, only Harmony: {h.Status}", h.Status == SyncJobStatusEnum.SuccessHarmonyOnly);
+    var other = await ByQueue(ids[1]); Is($"another project meanwhile: {Kind(other)}", Kind(other) == "ok");
+    File.WriteAllText(file, before);
+    var fixedNow = await ByQueue(one); Is($"repaired, next sync: {Kind(fixedNow)}", Kind(fixedNow) == "ok");
+    // 2. a failure that has nothing to do with the file: while reading, and while loading
+    FailingLoader.Next = "read"; var t1 = await ByQueue(ids[2]); Is($"out of memory while reading: {t1.Status}", t1.Status == SyncJobStatusEnum.ProjectIncompatible);
+    var t2 = await ByQueue(ids[2]); Is($"  next sync: {Kind(t2)}", Kind(t2) == "ok");
+    FailingLoader.Next = "load"; var t3 = await ByQueue(ids[3]); Is($"error while loading: {t3.Status}", t3.Status == SyncJobStatusEnum.UnknownError);
+    var t4 = await ByQueue(ids[3]); Is($"  next sync: {Kind(t4)}", Kind(t4) == "ok");
+    // 3. liblcm itself fails halfway through a load, as with a broken list of class names
+    FailingLoader.Next = "liblcm"; var t5 = await ByQueue(ids[4]); Is($"liblcm fails halfway: {t5.Status} {t5.Error?.Split('\n')[0][..Math.Min(90, t5.Error.Split('\n')[0].Length)]}", t5.Status != SyncJobStatusEnum.Success);
+    var t6 = await ByQueue(ids[4]); Is($"  next sync: {Kind(t6)}", Kind(t6) == "ok");
+    quiet.Flush(); Environment.Exit(0);
+}
+if (mode == "loads")
+{
+    // Only loading and reading everything, many times. Clearing liblcm's list of class names is what a restart does.
+    var rounds = int.Parse(args[3]);
+    var names = (Dictionary<string, string>)typeof(SIL.LCModel.LcmCache).Assembly.GetType("SIL.LCModel.Infrastructure.Impl.CmObjectSurrogate")!.GetField("s_canonicalClassNames", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+    var isSafe = typeof(FwDataFactory).Assembly.GetType("FwDataMiniLcmBridge.LcmUtils.LcmStaticCaches") is not null;
+    var kinds = new ConcurrentDictionary<string, int>();
+    void Load(string when, Guid id)
+    {
+        using var scope = server.CreateScope();
+        string kind;
+        try
+        {
+            using var cache = scope.ServiceProvider.GetRequiredService<IProjectLoader>().LoadCache(config.GetFwDataProject(Code(id), id));
+            kind = cache.ServiceLocator.GetInstance<SIL.LCModel.ICmObjectRepository>().AllInstances().Count() is > 500 ? "ok" : "too few";
+        }
+        catch (Exception e) { kind = First(e.ToString()); }
+        kinds.AddOrUpdate(when + " " + kind, 1, (_, n) => n + 1);
+    }
+    var broken = 0;
+    for (var i = 0; i < rounds; i++)
+    {
+        if (!isSafe) { typeof(Dictionary<string, string>).GetMethod("Clear")!.Invoke(names, null); names.TrimExcess(); }
+        using var start = new Barrier(ids.Count);
+        var threads = ids.Select(id => new Thread(() => { start.SignalAndWait(); Load("at once:", id); })).ToList();
+        threads.ForEach(t => t.Start()); threads.ForEach(t => t.Join());
+        Load("then alone:", ids[0]);
+    }
+    foreach (var (k, n) in kinds) Say($"L {n} {k}");
+    Say($"REPORTS {lcmOut.ToString().Split('\n').Count(l => l.StartsWith("Got exception"))}");
+    if (lcmOut.ToString().Contains("Got exception")) File.AppendAllText(Path.Join(Path.GetDirectoryName(dir)!, "reports.txt"), lcmOut.ToString());
+    quiet.Flush();
+    Environment.Exit(0);
+}
+
+string Kind(SyncJobResult r) => r.Status is SyncJobStatusEnum.Success
+    ? r.SyncResult is { CrdtChanges: 0, FwdataChanges: 1 } ? "ok" : $"WRONG {r.SyncResult}"
+    : r.Status is SyncJobStatusEnum.SuccessHarmonyOnly ? "ok" : $"{r.Status}: {First(r.Error)}";
+string First(string? e) => e is null ? "" : string.Join(" | ", e.Split('\n').Where(l => l.Contains("Exception") || !l.StartsWith("   at")).Take(2).Append(e.Split('\n').FirstOrDefault(l => l.Contains("SIL."))?.Trim())) is var s && s.Length > 420 ? s[..420] : string.Join(" | ", e.Split('\n').Take(1));
+var results = new ConcurrentBag<(string What, Guid Id, string Kind)>();
+var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var tasks = new List<Task>();
+void AtOnce(string what, Guid id, Func<Task<string>> run) => tasks.Add(Task.Run(async () => { await gate.Task; results.Add((what, id, await run())); }));
+Task<string> Create() => Task.Run(async () =>
+{
+    var id = Guid.NewGuid();
+    await using var scope = server.CreateAsyncScope();
+    var method = typeof(ProjectCreationService).GetMethod("InitFwDataProject")!;
+    string[] vern = ["fr", "seh", $"qaa-x-{Code(id)}"], anal = ["en", "es"];
+    // The whole route, but Send/Receive is fake
+    try { await scope.ServiceProvider.GetRequiredService<ProjectCreationService>().InitFwDataProject(id, Code(id), vern, anal, "en"); return "ok"; }
+    catch (Exception e) { return "creation failed: " + First(e.ToString()); }
+});
+var queue = server.GetRequiredService<SyncHostedService>();
+Task<string> Queue(Guid id) => Task.Run(async () => { var q = queue.QueueJob(id); return q == QueueJobResult.Queued ? Kind((await queue.AwaitSyncFinished(id, default))!) : q.ToString(); });
+switch (mode)
+{
+    case "queue":
+        await queue.StartAsync(default);
+        foreach (var id in ids) AtOnce("sync", id, () => Queue(id));
+        break;
+    case "routes": // what the real server can do at once: one queue, the sync-harmony route, new projects
+        await queue.StartAsync(default);
+        foreach (var id in ids.Take(3)) AtOnce("sync", id, () => Queue(id));
+        foreach (var id in ids.Skip(3)) AtOnce("harmony", id, async () => Kind(await Sync(id, true)));
+        for (var i = 0; i < 3; i++) AtOnce("create", default, Create);
+        break;
+    case "workers":
+        foreach (var id in ids) AtOnce("sync", id, async () => Kind(await Sync(id)));
+        break;
+    case "create":
+        for (var i = 0; i < 6; i++) AtOnce("create", default, Create);
+        break;
+}
+gate.SetResult();
+await Task.WhenAll(tasks);
+foreach (var r in results) Say($"R1 {r.What} {r.Kind}");
+// The cause is gone: one after another, in the same process
+foreach (var r in results.Where(r => r.Kind != "ok"))
+    Say($"R2 {r.What} {(r.What == "create" ? await Create() : r.What == "harmony" ? Kind(await Sync(r.Id, true)) : Kind(await Sync(r.Id)).Replace("WRONG SyncResult { CrdtChanges = 0, FwdataChanges = 0 }", "ok, was already saved"))}");
+var bad = lcmOut.ToString().Split('\n').Count(l => l.StartsWith("Got exception"));
+Say($"REPORTS {bad}");
+if (bad > 0) File.AppendAllText(Path.Join(Path.GetDirectoryName(dir)!, "reports.txt"), lcmOut.ToString());
+// The words themselves, on both sides
+foreach (var id in ids)
+{
+    try
+    {
+        await using var scope = server.CreateAsyncScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FwDataFactory>();
+        var project = config.GetFwDataProject(Code(id), id);
+        await using var close = factory.DeferCloseAsync(project);
+        var fw = await factory.GetFwDataMiniLcmApi(project, false).GetAllEntries().ToArrayAsync();
+        var crdt = await (await scope.ServiceProvider.OpenCrdtProject(new CrdtProject("crdt", config.GetCrdtFile(Code(id), id)))).GetAllEntries().ToArrayAsync();
+        string Count(Entry[] e) => $"{e.Length} {e.Sum(x => x.Senses.Count)} {e.Sum(x => x.Senses.Sum(s => s.ExampleSentences.Count + s.Gloss.Values.Count))}";
+        Say(Count(fw) == Count(crdt) ? $"C {Count(fw)}" : $"C DIFFERENT {Count(fw)} / {Count(crdt)}");
+    }
+    catch (Exception e) { Say($"C fails {First(e.ToString())}"); }
+}
+
+// liblcm leaves threads behind when closing a project fails
+quiet.Flush();
+Environment.Exit(0);
+
+static class Ms { public static MultiString ToDictionaryMs(this string[] ws, Func<string, string> f) { var m = new MultiString(); foreach (var w in ws) m[w] = f(w); return m; } }
+
+public class SendReceiveFake : DispatchProxy
+{
+    protected override object? Invoke(MethodInfo? m, object?[]? args)
+    {
+        if (m!.Name is "InitRepo") Directory.CreateDirectory((string)args![0]!);
+        if (m!.Name is "SendReceive" or "Clone") return Task.FromResult(new SendReceiveHelpers.LfMergeBridgeResult("success"));
+        if (m.ReturnType == typeof(Task<bool>)) return Task.FromResult(true);
+        if (m.ReturnType == typeof(Task<int>)) return Task.FromResult(0);
+        return Task.CompletedTask;
+    }
+}
+
+sealed class Lexbox(string dir) : HttpMessageHandler, IHttpClientFactory
+{
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    private readonly ConcurrentDictionary<string, Dictionary<Guid, ServerCommit>> _projects = new();
+    public HttpClient CreateClient(string name) => new(this, false) { BaseAddress = new Uri("http://localhost/") };
+    private static SyncState State(IEnumerable<ServerCommit> commits) => new(commits.GroupBy(c => c.ClientId).ToDictionary(g => g.Key, g => g.Max(c => c.HybridDateTime.DateTime).ToUnixTimeMilliseconds()));
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        var parts = request.RequestUri!.AbsolutePath.Split('/');
+        object body = "";
+        if (parts.Length > 4)
+        {
+            var file = Path.Join(dir, $"lexbox-{parts[3]}.json");
+            var commits = _projects.GetOrAdd(parts[3], _ => File.Exists(file) ? JsonSerializer.Deserialize<ServerCommit[]>(File.ReadAllText(file), Web)!.ToDictionary(c => c.Id) : []);
+            var json = request.Content is null ? "" : await request.Content.ReadAsStringAsync(token);
+            lock (commits)
+            {
+                body = State(commits.Values);
+                if (parts[4] == "add")
+                {
+                    foreach (var commit in JsonSerializer.Deserialize<ServerCommit[]>(json, Web)!) commits.TryAdd(commit.Id, commit);
+                    File.WriteAllText(file, JsonSerializer.Serialize(commits.Values, Web));
+                }
+                else if (parts[4] == "changes")
+                {
+                    var remote = JsonSerializer.Deserialize<SyncState>(json, Web)!;
+                    body = new
+                    {
+                        missingFromClient = commits.Values.Where(c => !remote.ClientHeads.TryGetValue(c.ClientId, out var head) || c.HybridDateTime.DateTime.ToUnixTimeMilliseconds() > head)
+                            .OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter).ThenBy(c => c.Id).ToArray(),
+                        serverSyncState = State(commits.Values)
+                    };
+                }
+            }
+        }
+        return new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent(JsonSerializer.Serialize(body, Web), Encoding.UTF8, "application/json") };
+    }
+}
+
+class FailingLoader(IOptions<FwDataBridgeConfig> config) : ProjectLoader(config)
+{
+    public static string? Next;
+    public override LcmCache LoadCache(FwDataProject project)
+    {
+        var fail = Next; Next = null;
+        if (fail == "load") throw new InvalidOperationException("not this time");
+        if (fail == "liblcm")
+        {
+            var text = File.ReadAllText(project.FilePath);
+            var at = text.LastIndexOf("<rt class=", StringComparison.Ordinal);
+            File.WriteAllText(project.FilePath, text.Insert(at, "<rt class=\"NoSuchClass\" guid=\"" + Guid.NewGuid() + "\">\n</rt>\n"));
+            try { return base.LoadCache(project); } finally { File.WriteAllText(project.FilePath, text); }
+        }
+        var cache = base.LoadCache(project);
+        if (fail == "read")
+            try { cache.ServiceLocator.GetInstance<ILcmUI>().ReportException(new Exception("Project contains a corrupted record: <rt class=\"LexEntry\" guid=\"1\">", new OutOfMemoryException()), true); } catch (Exception) { }
+        return cache;
+    }
+}

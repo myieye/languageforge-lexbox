@@ -7,6 +7,32 @@ Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb
 
 **Result: the set works as one piece. No fault was found that comes from the combination, and no product code had to change.**
 
+## December 30, later: does #324 stop healthy projects when several load at once? With #164 at 149e53139
+**No.** FieldWorks' library fails in two places when projects load at once, and #324 looks at neither: it fails a whole load (its list of class names breaks, `SetClassName`), or closing a project (the shared writing systems, "Unable to set writing system"). #324 only acts on a single record that can't be read. **#164 is needed for its own reason:** those failures already happen on develop.
+
+**What can run at once on FwHeadless:** syncs with FieldWorks wait in one queue. Beside it run Lexbox's `sync-harmony` route (one per project, for repairs) and the creation of projects. The daily Harmony sync doesn't load FieldWorks projects.
+
+`race/` has the program: the real FwHeadless services in one new process, six projects with shared and own writing systems, an empty shared folder as after a restart. Send/Receive, media and Lexbox are fakes. 41 words each. Failed of all:
+
+| | develop | develop + #324 | the set without #164 | the set with #164 |
+| --- | --- | --- | --- | --- |
+| Six syncs with FieldWorks at once (`workers`, 5 processes; worse than the real server) | 16 of 30 | 14 of 30 | 16 of 30 | **0 of 30** |
+| As on the server: 3 queued syncs, 3 `sync-harmony`, 3 new projects (`routes`, 3 processes) | 6 of 27 | 6 of 27 | 6 of 27 | **0 of 27** |
+| Six new projects at once (`create`, 1 process) | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
+| Only loading and reading every record, six at once (`loads`) | 7 of 210 | 0 of 180 | 2 of 180 | **0 of 180** |
+| Records that the library reported as unreadable, in all of these | 0 | 0 | 0 | 0 |
+
+The differences between the first three columns are chance: the code that fails is the same. In `routes` only the `sync-harmony` calls failed. In `loads`, 6 of develop's 7 were one round in which the class names broke; the others are the writing systems.
+
+- **Nobody lost a word:** after every failure the same process synced the project at the next attempt. Closing fails only after the file was written.
+- **The conflict-free merge** of #164 changes `ProjectLoader.cs` only; #324 changes other files. The two can be merged in any order.
+- **#324 blocks nothing for good** (`repair`, one process, no restart): refused three times, `sync-harmony` still works, another project syncs in between, and the next sync after the repair works. The same after a made-up lack of memory while reading, an error while loading, and a file that the library gives up on halfway. The 61 bridge tests that load projects now pass in one run; without #164 30 of 43 failed. The error belongs to the loaded project, and FwHeadless closes that after every sync. In the app it goes when the last window with the project closes.
+- **A passing error gets the wrong advice:** lack of memory while reading a record is also reported as "has to be repaired in the project file".
+- **Full disk** (`disk.sh`, develop's six projects, first sync here with 1 and 6 MB free): all 12 fail with SQLite's or the system's message, and all 12 sync completely once there is room, nothing lost.
+- **Develop's six projects opened by this build at once,** each needing migration and rebuild: 4 processes, 24 syncs and 6 new projects, none failed, every word there on both sides.
+- **By reading:** the deployment replaces FwHeadless instead of running two side by side, so two versions never share a project folder.
+- **Three planted mistakes** (the error kept for the whole process, #164's two calls in `ProjectLoader` left out): built, tests not run yet.
+
 ## December 30: with #324 at 0894786f8
 A sync now stops and names the record when liblcm could read a dictionary record only in part.
 
@@ -120,6 +146,7 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 - Disk: the first sync needs about twice the database's size for a moment. Production's volume has 50 GB.
 
 ## Not tested
+- A real lack of memory (only made up), and a disk that fills up during a Send/Receive
 - The deployed service in Kubernetes with the real Lexbox and Postgres; real apps on phones, Mac or Windows
 - A large project on a phone, on a slow server, or with the real Send/Receive
 - #258 is only in the simulator branch, not in this set. A kill in the middle of a Send/Receive without it can undo what FieldWorks users sent, as on develop
@@ -130,5 +157,6 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 - `*.cs.txt`: copy `ThrowawayRandomTests` and `OtherBuildTests` to `LcmCrdt.Tests`, the other two to `Testing/FwHeadless/Services`, in both worktrees where two builds take part. The variables are described at the top of each.
 - `LargeProjectTests.cs.txt` (copy to `Testing/FwHeadless/Services` in both worktrees), `large.sh`, `large-measure.sh`, `lexbox.py`: the large project
 - `multi.sh`: several large projects at once, each needing a rebuild
+- `race/`: several projects at once in the real FwHeadless. Copy the two `.txt` files as `backend/Race/Race.csproj` and `Program.cs` into each worktree, build, then `prep.sh` and `run.sh`
 - `random-ci.yaml.txt`: how branch `claude/lab-groundwork-random` ran them (`-180` against #180 alone); replaces `fork-api.yaml` there
 - `second-reader/`: the notes and throwaway tests of #267's second reader, unchanged. Their random test is the origin of the one here.
