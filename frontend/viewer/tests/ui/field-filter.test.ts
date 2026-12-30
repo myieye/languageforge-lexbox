@@ -136,5 +136,15 @@ test.describe('Filter by one field with the largest text of a phone', () => {
       expect(await label.evaluate(element => element.scrollWidth - element.clientWidth), name).toBeLessThanOrEqual(0);
       for (const select of [field, page.getByRole('button', {name: /^Any w/i})]) await expect(select).toBeInViewport({ratio: 1});
     }
+
+    await page.getByLabel('Contains', {exact: true}).tap();
+    const empty = page.getByRole('option', {name: 'Is not empty in an example'});
+    await empty.scrollIntoViewIfNeeded();
+    await expect(empty).toBeInViewport({ratio: 1});
+    expect(await empty.evaluate(option => option.closest('[data-slot="select-content"]')!.getBoundingClientRect().right)).toBeLessThanOrEqual(360);
+    await empty.tap();
+    const op = page.getByLabel('Is not empty in an example', {exact: true});
+    const [button, label] = await Promise.all([op, op.getByText('Is not empty')].map(async element => (await element.boundingBox())!));
+    expect(label.x + label.width).toBeLessThanOrEqual(button.x + button.width);
   });
 });
