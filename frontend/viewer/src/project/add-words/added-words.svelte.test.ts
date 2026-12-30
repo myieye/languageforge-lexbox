@@ -764,7 +764,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
 
   it('a word fails when it is refused, though nobody changed it', async () => {
     const words = open();
-    const word = words.addText('nyumb');
+    const word = words.addText(undefined, 'nyumb');
     await settled(words);
     const update = vi.spyOn(api, 'updateEntryIfUnchanged').mockImplementation(() =>
       update.mock.calls.length < 50 ? Promise.resolve(undefined as never) : Promise.reject(new Error('endless')));
