@@ -1,0 +1,30 @@
+refused edits [
+ "new1 component w1 w13 g13a: FluentValidation.ValidationException: This link would create a loop: an entry can't be a component or a variant of itself, also not through other entries.",
+ "old reply new1 Entry w1: MiniLcm.Exceptions.NotFoundException: Not found: 82144af6-424b-c47b-1ca4-dc137d2bc7d7 (CommentThread)",
+ "new2 definition g8a: System.Exception: g8a is gone"
+]
+29 changes sent by new1, 29 of them received by new2; same bytes 2 , same content 29
+  other order, e.g. {"index": 0, "commitId": "dbd5f733-5d63-4631-8f8a-178f60683c5b", "entityId": "ed0a0894-b7d7-4148-ad86-fcd88b5e7027", "change": {"$type": "jsonPatch:ExampleSentence", "patchDocument": [{"op": "replace", "path": "/Sentence/seh", "value": {"Spans": [{"Text": "new1 whole example", "Ws": "seh"}]}}], "ent 
+   {"index": 0, "commitId": "dbd5f733-5d63-4631-8f8a-178f60683c5b", "entityId": "ed0a0894-b7d7-4148-ad86-fcd88b5e7027", "change": {"$type": "jsonPatch:ExampleSentence", "entityId": "ed0a0894-b7d7-4148-ad86-fcd88b5e7027", "patchDocument": [{"op": "replace", "path": "/Sentence/seh", "value": {"Spans": [{
+new1 <> new2 []
+== FwHeadless the documented order: new
+   new {'crdt': 83, 'fwdata': 41, 'first': {'IsSynced': True, 'down': 67, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 80}}
+   new {'crdt': 0, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 0}}
+   objects {'VariantType': (1, 8), 'ReversalEntry': (0, 3), 'CustomFieldDefinition': (0, 3)} typed texts gone: []
+   device <> FwHeadless []
+   device <> mid updated []
+== FwHeadless mid, then new
+   mid {'refused': 'CreateVariantTypeChange'}
+   new {'crdt': 83, 'fwdata': 41, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 80}}
+   new {'crdt': 0, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 0}}
+   objects {'VariantType': (1, 8), 'ReversalEntry': (0, 3), 'CustomFieldDefinition': (0, 3)} typed texts gone: []
+   device <> FwHeadless []
+   device <> mid updated []
+== FwHeadless released, then new
+   rel {'crdt': 0, 'fwdata': 44, 'first': {'IsSynced': True, 'down': 67, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 0}}
+   rel {'crdt': 2, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 2}}
+   new {'crdt': 64, 'fwdata': 5, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 61}}
+   new {'crdt': 0, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 0}}
+   objects {'VariantType': (1, 8), 'ReversalEntry': (0, 3), 'CustomFieldDefinition': (0, 3)} typed texts gone: []
+   device <> FwHeadless []
+   device <> mid updated []

@@ -45,7 +45,7 @@ SIGKILL one to three times at random moments, then opened again: released to new
 
 ## Random histories (randomly.py)
 
-Two released apps, one mid, two new, and the new FwHeadless with merges, combined meanings, subsenses and notes made in FieldWorks: 60 random steps each, with updates in place in the middle. RANDOM_RESULT
+Two released apps, one mid, two new, and the new FwHeadless with merges, combined meanings, subsenses and notes made in FieldWorks: 60 random steps each, with updates in place in the middle. 46 histories with about 1,660 edits by released, mid and new apps, 95 in FieldWorks and 60 updates in place (348 edits were refused, such as one of a word that is gone). **All 46 ended equal** on every device, with FwHeadless, after the updates and after a full replay. In 4 of them the second sync still deleted a link and the third was quiet: each of those links closed a loop, which FieldWorks refuses (`loops.py` shows it).
 
 ## Fault: a merge made in FieldWorks no longer reaches older apps
 
@@ -71,3 +71,5 @@ The screens themselves (what a user sees was read through the API that they use)
 ## Run it
 
 `builds`: worktrees `/home/user/wt/obn-{rel,old,mid,new}` at the commits above; `allbuild.sh` copies the three `.txt` sources into each and builds. `pg.sh`, `servers.sh`, `base.py`, then `matrix.py --devices`, `matrix.py all`, `matrix.py --quick --groups`, `late.py`, `fwmerge.py`, `kill.py work/all rel new new1 24`, `randomly.py 1 46`. `typed.py` lists texts that ended on something deleted. All paths are absolute under /tmp/run/obn.
+
+`results/` has the output of the runs. The one-line change that tried the way out: in `RepeatInCrdt`, return early if the environment variable `OBN_NOREPEAT` is set.

@@ -1,0 +1,27 @@
+an undisturbed update takes 8.93 s None []
+before (28,) (1991,)
+0 kills 2 was finished [True, False] migrations/snapshots left [42, 2088, 'ok'] then 4.21 s equal
+1 kills 1 was finished [False] migrations/snapshots left [28, 1991, 'ok'] then 8.3 s equal
+2 kills 1 was finished [False] migrations/snapshots left [42, 1991, 'ok'] then 6.37 s equal
+3 kills 1 was finished [True] migrations/snapshots left [42, 2088, 'ok'] then 3.18 s equal
+4 kills 1 was finished [False] migrations/snapshots left [28, 1991, 'ok'] then 8.05 s equal
+5 kills 3 was finished [False, False, False] migrations/snapshots left [42, 1991, 'ok'] then 6.21 s equal
+6 kills 1 was finished [True] migrations/snapshots left [42, 2088, 'ok'] then 3.66 s equal
+7 kills 1 was finished [True] migrations/snapshots left [42, 2088, 'ok'] then 3.48 s equal
+8 kills 1 was finished [False] migrations/snapshots left [42, 1991, 'ok'] then 6.65 s equal
+9 kills 3 was finished [False, False, False] migrations/snapshots left [28, 1991, 'ok'] then 6.82 s equal
+10 kills 1 was finished [False] migrations/snapshots left [42, 1991, 'ok'] then 6.43 s equal
+11 kills 1 was finished [False] migrations/snapshots left [42, 2088, 'ok'] then 3.42 s equal
+12 kills 2 was finished [False, False] migrations/snapshots left [42, 1991, 'ok'] then 6.65 s equal
+13 kills 1 was finished [False] migrations/snapshots left [42, 1991, 'ok'] then 6.36 s equal
+14 kills 1 was finished [False] migrations/snapshots left [42, 1991, 'ok'] then 5.46 s equal
+15 kills 1 was finished [False] migrations/snapshots left [42, 1991, 'ok'] then 5.78 s equal
+16 kills 1 was finished [False] migrations/snapshots left [42, 2088, 'ok'] then 3.08 s equal
+17 kills 3 was finished [True, False, False] migrations/snapshots left [42, 2088, 'ok'] then 3.24 s equal
+18 kills 2 was finished [False, False] migrations/snapshots left [42, 1991, 'ok'] then 5.34 s equal
+19 kills 1 was finished [False] migrations/snapshots left [28, 1991, 'ok'] then 6.18 s equal
+20 kills 2 was finished [False, True] migrations/snapshots left [42, 2088, 'ok'] then 2.93 s equal
+21 kills 3 was finished [False, False, False] migrations/snapshots left [42, 1991, 'ok'] then 5.93 s equal
+22 kills 3 was finished [False, False, False] migrations/snapshots left [41, 1991, 'ok'] then 13.62 s equal
+23 kills 3 was finished [False, False, False] migrations/snapshots left [28, 1991, 'ok'] then 7.05 s equal
+24 runs, 20 stopped before the end, 0 wrong

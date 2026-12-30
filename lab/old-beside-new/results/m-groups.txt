@@ -1,0 +1,297 @@
+== merge OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [
+   "word only here: {\"seh\": \"w2\"}",
+   "w4.Components[0].ComponentHeadword: \"w1\" <> \"new1 merged citation\"",
+   "w4.Components[1].ComponentHeadword: \"w2\" <> \"new1 merged citation\"",
+   "w4.Components[1].ComponentEntryId: \"644b4561-7770-4afd-bdb0-3a080c129bbc\" <> \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\"",
+   "w4.Components[1].ComponentSenseId: \"701af64e-251c-4bd3-8e64-c363812ee224\" <> \"03383af5-badb-4525-8b04-8b5ba3c320ac\"",
+   "w1.ComplexForms: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.Senses: [{\"Id\": \"03383af5-badb-4525-8b04-8b5ba3c320ac\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\": <> [{\"Id\": \"03383af5-badb-4525-8b04-8b5ba3c320ac\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\":"
+  ],
+  "mid": [
+   "word only here: {\"seh\": \"w2\"}",
+   "w4.Components[0].ComponentHeadword: \"w1\" <> \"new1 merged citation\"",
+   "w4.Components[1].ComponentHeadword: \"w2\" <> \"new1 merged citation\"",
+   "w4.Components[1].ComponentEntryId: \"644b4561-7770-4afd-bdb0-3a080c129bbc\" <> \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\"",
+   "w4.Components[1].ComponentSenseId: \"701af64e-251c-4bd3-8e64-c363812ee224\" <> \"03383af5-badb-4525-8b04-8b5ba3c320ac\"",
+   "w1.ComplexForms: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.Senses: [{\"Id\": \"03383af5-badb-4525-8b04-8b5ba3c320ac\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\": <> [{\"Id\": \"03383af5-badb-4525-8b04-8b5ba3c320ac\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\":"
+  ]
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/25",
+   "new: 0/0"
+  ]
+ }
+}
+   95s {'new download': (1, 12), 'new headless': (2, 12), 'new open': (3, 11), 'new edit': (8, 8), 'rel edit': (17, 7), 'mid edit': (15, 7), 'new sync': (12, 5), 'rel history': (1, 5), 'mid history': (1, 5), 'rel sync': (6, 3), 'mid sync': (6, 3), 'mid open': (1, 3), 'rel read': (1, 2), 'new regen': (1, 2), 'new read': (1, 2), 'mid read': (1, 1), 'mid skipped': (1, 1), 'new close': (9, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== merge + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [
+   "w4.Components: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.ComplexForms: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.Senses: [{\"Id\": \"5cb4f9c1-009d-3abd-2daa-311655b1607f\", \"Order\": 3, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {}, \"G <> [{\"Id\": \"701af64e-251c-4bd3-8e64-c363812ee224\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\":"
+  ],
+  "mid": [
+   "w4.Components: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.ComplexForms: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.Senses: [{\"Id\": \"5cb4f9c1-009d-3abd-2daa-311655b1607f\", \"Order\": 3, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {}, \"G <> [{\"Id\": \"701af64e-251c-4bd3-8e64-c363812ee224\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\":"
+  ]
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/12",
+   "new: 0/0"
+  ]
+ }
+}
+   68s {'new headless': (2, 18), 'new open': (3, 13), 'new download': (1, 5), 'mid open': (1, 4), 'new edit': (7, 3), 'new regen': (1, 3), 'new sync': (12, 2), 'rel edit': (12, 2), 'rel sync': (6, 2), 'mid history': (1, 1), 'mid edit': (9, 1), 'rel history': (1, 1), 'mid sync': (6, 1), 'new read': (1, 1), 'mid read': (1, 0), 'rel read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== merge, undone OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/29",
+   "new: 0/0"
+  ]
+ }
+}
+   112s {'new edit': (9, 20), 'new sync': (12, 15), 'mid edit': (15, 12), 'mid sync': (6, 9), 'new headless': (2, 9), 'rel edit': (17, 9), 'new open': (3, 6), 'mid history': (1, 6), 'rel sync': (6, 5), 'new download': (1, 3), 'new regen': (1, 3), 'mid open': (1, 3), 'rel history': (1, 2), 'new read': (1, 1), 'mid read': (1, 1), 'mid skipped': (1, 1), 'rel read': (1, 0), 'new close': (9, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== merge, undone + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/14",
+   "new: 0/0"
+  ]
+ }
+}
+   147s {'new download': (1, 54), 'new sync': (12, 40), 'new headless': (2, 8), 'new open': (3, 6), 'mid sync': (6, 6), 'rel sync': (6, 5), 'mid history': (1, 4), 'new edit': (8, 3), 'rel history': (1, 2), 'rel edit': (12, 2), 'mid open': (1, 2), 'new regen': (1, 2), 'mid edit': (9, 1), 'mid read': (1, 1), 'rel read': (1, 1), 'new read': (1, 1), 'mid skipped': (1, 1), 'new close': (9, 0), 'rel skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0)}
+== merge, deleted OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [
+   "word only here: {\"seh\": \"w2\"}",
+   "word only here: {\"seh\": \"w1\"}",
+   "w4.Components: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"dddea106-b8e2-4518-93dc-e1873f61c592\", \"MaybeId\": \"dddea106-b8e2-4518-93dc-e1873f61c592\", \"Order\": 3, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w3.Senses: [{\"Id\": \"bafae6ff-4210-4c46-bfd1-451f31fddc4c\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"fbefc155-19d0-4ad9-8425-fa43440a85b5\", \"Definition\": {\"en\": <> [{\"Id\": \"bafae6ff-4210-4c46-bfd1-451f31fddc4c\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"fbefc155-19d0-4ad9-8425-fa43440a85b5\", \"Definition\": {\"en\":",
+   "comment threads 1 <> 0"
+  ],
+  "mid": [
+   "word only here: {\"seh\": \"w2\"}",
+   "word only here: {\"seh\": \"w1\"}",
+   "w4.Components: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"dddea106-b8e2-4518-93dc-e1873f61c592\", \"MaybeId\": \"dddea106-b8e2-4518-93dc-e1873f61c592\", \"Order\": 3, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w3.Senses: [{\"Id\": \"bafae6ff-4210-4c46-bfd1-451f31fddc4c\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"fbefc155-19d0-4ad9-8425-fa43440a85b5\", \"Definition\": {\"en\": <> [{\"Id\": \"bafae6ff-4210-4c46-bfd1-451f31fddc4c\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"fbefc155-19d0-4ad9-8425-fa43440a85b5\", \"Definition\": {\"en\":",
+   "comment threads 1 <> 0"
+  ]
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/19",
+   "new: 0/0"
+  ]
+ }
+}
+   49s {'new open': (3, 6), 'new download': (1, 6), 'new headless': (2, 5), 'new sync': (12, 5), 'new edit': (9, 4), 'rel edit': (17, 3), 'mid edit': (15, 3), 'mid history': (1, 2), 'rel sync': (6, 2), 'rel history': (1, 2), 'mid sync': (6, 2), 'new regen': (1, 1), 'mid open': (1, 1), 'mid read': (1, 1), 'new read': (1, 1), 'rel read': (1, 0), 'rel skipped': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0)}
+== merge, deleted + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [
+   "word only here: {\"seh\": \"w1\"}",
+   "w4.Components: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> []"
+  ],
+  "mid": [
+   "word only here: {\"seh\": \"w1\"}",
+   "w4.Components: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> []"
+  ]
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/11",
+   "new: 0/0"
+  ]
+ }
+}
+   24s {'new headless': (2, 5), 'new open': (3, 3), 'new download': (1, 2), 'new sync': (12, 2), 'new edit': (8, 1), 'rel edit': (12, 1), 'mid open': (1, 1), 'rel sync': (6, 1), 'mid history': (1, 1), 'new regen': (1, 1), 'mid sync': (6, 1), 'mid edit': (9, 1), 'rel history': (1, 1), 'mid read': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'mid skipped': (1, 0), 'new close': (9, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== links to meanings OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [
+   "w8.Components[0].ComponentHeadword: \"w1\" <> \"w2\"",
+   "w8.Components[0].ComponentEntryId: \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\" <> \"644b4561-7770-4afd-bdb0-3a080c129bbc\"",
+   "w2.ComplexForms: [{\"Id\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"MaybeId\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"MaybeId\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.ComplexForms: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\""
+  ],
+  "mid": [
+   "w8.Components[0].ComponentHeadword: \"w1\" <> \"w2\"",
+   "w8.Components[0].ComponentEntryId: \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\" <> \"644b4561-7770-4afd-bdb0-3a080c129bbc\"",
+   "w2.ComplexForms: [{\"Id\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"MaybeId\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"MaybeId\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.ComplexForms: [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"MaybeId\": \"4bfff7f4-de0f-4c3b-a5f7-421e5dd11a61\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\""
+  ]
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/34",
+   "new: 0/0"
+  ]
+ }
+}
+   26s {'new headless': (2, 5), 'new open': (3, 4), 'new edit': (10, 2), 'new download': (1, 2), 'rel edit': (17, 2), 'mid edit': (15, 1), 'mid history': (1, 1), 'rel history': (1, 1), 'new regen': (1, 1), 'rel sync': (6, 1), 'new sync': (12, 1), 'mid sync': (6, 1), 'mid open': (1, 1), 'new read': (1, 0), 'rel read': (1, 0), 'mid read': (1, 0), 'mid skipped': (1, 0), 'new close': (9, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== links to meanings + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/16",
+   "new: 0/0"
+  ]
+ }
+}
+   22s {'new headless': (2, 4), 'new open': (3, 3), 'new edit': (9, 2), 'new download': (1, 2), 'rel history': (1, 1), 'rel edit': (12, 1), 'rel sync': (6, 1), 'mid history': (1, 1), 'mid open': (1, 1), 'new regen': (1, 1), 'new sync': (12, 1), 'mid sync': (6, 1), 'mid read': (1, 0), 'mid edit': (9, 0), 'new read': (1, 0), 'rel read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== subsenses OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 2/29",
+   "new: 0/0"
+  ]
+ }
+}
+   17s {'new headless': (2, 3), 'new open': (3, 3), 'new download': (1, 1), 'rel edit': (17, 1), 'mid edit': (15, 1), 'new regen': (1, 1), 'new edit': (10, 1), 'new sync': (12, 1), 'mid history': (1, 1), 'mid open': (1, 1), 'rel sync': (6, 0), 'rel history': (1, 0), 'new read': (1, 0), 'mid sync': (6, 0), 'new close': (9, 0), 'rel read': (1, 0), 'mid read': (1, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== subsenses + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/14",
+   "new: 0/0"
+  ]
+ }
+}
+   17s {'new headless': (2, 4), 'new open': (3, 2), 'new download': (1, 2), 'new edit': (9, 1), 'new sync': (12, 1), 'new regen': (1, 1), 'mid open': (1, 1), 'rel edit': (12, 1), 'rel sync': (6, 1), 'mid edit': (9, 0), 'mid history': (1, 0), 'mid sync': (6, 0), 'rel history': (1, 0), 'mid read': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}

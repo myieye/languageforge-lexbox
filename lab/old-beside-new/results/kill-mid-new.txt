@@ -1,0 +1,17 @@
+an undisturbed update takes 6.14 s None []
+before (32,) (1984,)
+0 kills 2 was finished [False, False] migrations/snapshots left [42, 2088, 'ok'] then 2.99 s equal
+1 kills 1 was finished [False] migrations/snapshots left [32, 1984, 'ok'] then 5.62 s equal
+2 kills 1 was finished [False] migrations/snapshots left [42, 1984, 'ok'] then 5.7 s equal
+3 kills 1 was finished [False] migrations/snapshots left [42, 2088, 'ok'] then 2.8 s equal
+4 kills 1 was finished [False] migrations/snapshots left [32, 1984, 'ok'] then 5.62 s equal
+5 kills 3 was finished [False, False, False] migrations/snapshots left [42, 1984, 'ok'] then 5.2 s equal
+6 kills 1 was finished [False] migrations/snapshots left [42, 1984, 'ok'] then 5.28 s equal
+7 kills 1 was finished [False] migrations/snapshots left [42, 1984, 'ok'] then 7.11 s equal
+8 kills 1 was finished [False] migrations/snapshots left [42, 1984, 'ok'] then 5.28 s equal
+9 kills 3 was finished [False, False, False] migrations/snapshots left [32, 1984, 'ok'] then 6.39 s equal
+10 kills 1 was finished [False] migrations/snapshots left [40, 1984, 'ok'] then 11.82 s equal
+11 kills 1 was finished [False] migrations/snapshots left [42, 1984, 'ok'] then 6.91 s equal
+12 kills 2 was finished [False, False] migrations/snapshots left [42, 1984, 'ok'] then 6.54 s equal
+13 kills 1 was finished [False] migrations/snapshots left [42, 1984, 'ok'] then 5.46 s equal
+14 runs, 14 stopped before the end, 0 wrong

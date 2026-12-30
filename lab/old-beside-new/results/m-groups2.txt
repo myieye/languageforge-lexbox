@@ -1,0 +1,268 @@
+== variants and their types OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/35",
+   "new: 0/0"
+  ]
+ }
+}
+   218s {'new open': (3, 30), 'new download': (1, 28), 'new headless': (2, 26), 'new edit': (15, 21), 'mid edit': (15, 21), 'rel edit': (17, 18), 'mid history': (1, 13), 'mid open': (1, 10), 'new sync': (12, 7), 'rel sync': (6, 6), 'rel history': (1, 6), 'mid sync': (6, 5), 'new regen': (1, 4), 'mid read': (1, 3), 'new read': (1, 2), 'rel read': (1, 1), 'mid skipped': (1, 1), 'new close': (9, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== variants and their types + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/15",
+   "new: 0/0"
+  ]
+ }
+}
+   51s {'new download': (1, 8), 'new open': (3, 7), 'new headless': (2, 7), 'new edit': (14, 4), 'rel edit': (12, 3), 'mid history': (1, 3), 'rel sync': (6, 2), 'new sync': (12, 2), 'mid edit': (9, 2), 'mid open': (1, 1), 'mid sync': (6, 1), 'rel history': (1, 1), 'new regen': (1, 1), 'mid read': (1, 1), 'rel read': (1, 0), 'new read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== custom fields and texts OK {
+ "problems": [],
+ "failedEdits": [
+  "new1 delfield cf:Usage tips: System.Exception: no id for cf:Usage"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 2/33",
+   "new: 0/0"
+  ]
+ }
+}
+   40s {'new headless': (2, 7), 'new open': (3, 5), 'mid history': (1, 4), 'new sync': (12, 3), 'new edit': (13, 3), 'rel edit': (17, 2), 'new download': (1, 2), 'mid edit': (15, 2), 'rel history': (1, 2), 'rel sync': (6, 2), 'mid sync': (6, 1), 'mid open': (1, 1), 'new regen': (1, 1), 'new read': (1, 1), 'mid read': (1, 0), 'rel read': (1, 0), 'mid skipped': (1, 0), 'new close': (9, 0), 'mid close': (2, 0), 'rel skipped': (1, 0), 'rel close': (1, 0)}
+== custom fields and texts + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "new1 delfield cf:Usage tips: System.Exception: no id for cf:Usage",
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 2/15",
+   "new: 0/0"
+  ]
+ }
+}
+   27s {'new headless': (2, 5), 'new open': (3, 3), 'new edit': (12, 2), 'new sync': (12, 2), 'new download': (1, 2), 'rel edit': (12, 2), 'rel sync': (6, 1), 'mid history': (1, 1), 'new regen': (1, 1), 'mid open': (1, 1), 'mid edit': (9, 1), 'rel history': (1, 1), 'mid sync': (6, 1), 'mid read': (1, 1), 'new read': (1, 0), 'rel read': (1, 0), 'mid skipped': (1, 0), 'new close': (9, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== views and comments OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/29",
+   "new: 0/0"
+  ]
+ }
+}
+   27s {'new headless': (2, 5), 'new open': (3, 3), 'rel edit': (17, 2), 'new download': (1, 2), 'new edit': (14, 2), 'new sync': (12, 2), 'mid edit': (15, 1), 'mid history': (1, 1), 'new regen': (1, 1), 'rel sync': (6, 1), 'mid open': (1, 1), 'mid sync': (6, 1), 'rel history': (1, 1), 'new read': (1, 1), 'mid read': (1, 0), 'rel read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== views and comments + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/14",
+   "new: 0/0"
+  ]
+ }
+}
+   27s {'new headless': (2, 6), 'new open': (3, 3), 'new download': (1, 2), 'rel sync': (6, 2), 'new sync': (12, 1), 'rel edit': (12, 1), 'new edit': (13, 1), 'mid history': (1, 1), 'mid open': (1, 1), 'mid sync': (6, 1), 'new regen': (1, 1), 'rel history': (1, 1), 'mid edit': (9, 1), 'rel read': (1, 0), 'mid read': (1, 0), 'new read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== reversal and reviewed OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 2/29",
+   "new: 0/0"
+  ]
+ }
+}
+   25s {'new open': (3, 5), 'new headless': (2, 3), 'new download': (1, 2), 'new edit': (13, 2), 'new regen': (1, 1), 'rel sync': (6, 1), 'new sync': (12, 1), 'mid history': (1, 1), 'rel edit': (17, 1), 'mid open': (1, 1), 'mid edit': (15, 1), 'rel history': (1, 1), 'mid sync': (6, 1), 'new read': (1, 0), 'new close': (9, 0), 'rel read': (1, 0), 'mid read': (1, 0), 'mid close': (2, 0), 'mid skipped': (1, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== reversal and reviewed + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 2/14",
+   "new: 0/0"
+  ]
+ }
+}
+   21s {'new headless': (2, 4), 'new open': (3, 4), 'new download': (1, 2), 'mid open': (1, 2), 'new edit': (12, 1), 'new sync': (12, 1), 'rel edit': (12, 1), 'rel history': (1, 1), 'new regen': (1, 1), 'rel sync': (6, 1), 'mid edit': (9, 0), 'mid history': (1, 0), 'mid sync': (6, 0), 'mid read': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}
+== words at once OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/37",
+   "new: 0/0"
+  ]
+ }
+}
+   20s {'new headless': (2, 3), 'new open': (3, 2), 'new edit': (10, 2), 'rel history': (1, 1), 'rel edit': (17, 1), 'mid history': (1, 1), 'new download': (1, 1), 'rel sync': (6, 1), 'new sync': (12, 1), 'mid edit': (15, 1), 'mid open': (1, 1), 'new regen': (1, 1), 'mid sync': (6, 1), 'new read': (1, 0), 'rel read': (1, 0), 'mid read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel skipped': (1, 0), 'rel close': (1, 0)}
+== words at once + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: b9dcac75-466e-4639-9616-121a8f03749e (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/20",
+   "new: 0/0"
+  ]
+ }
+}
+   13s {'new headless': (2, 3), 'new open': (3, 2), 'new download': (1, 1), 'new edit': (9, 1), 'mid history': (1, 1), 'new regen': (1, 1), 'mid open': (1, 1), 'rel edit': (12, 0), 'new sync': (12, 0), 'rel history': (1, 0), 'rel sync': (6, 0), 'mid edit': (9, 0), 'mid sync': (6, 0), 'mid read': (1, 0), 'rel read': (1, 0), 'new read': (1, 0), 'new close': (9, 0), 'mid skipped': (1, 0), 'mid close': (2, 0), 'rel close': (1, 0), 'rel skipped': (1, 0)}

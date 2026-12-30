@@ -1,0 +1,65 @@
+== all PROBLEMS {
+ "problems": [
+  "fwh-new: the second sync still changes something: {'crdt': 1, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 1}}"
+ ],
+ "failedEdits": [
+  "new1 component w1 w13 g13a: FluentValidation.ValidationException: This link would create a loop: an entry can't be a component or a variant of itself, also not through other entries.",
+  "old reply new1 Entry w1: MiniLcm.Exceptions.NotFoundException: Not found: 82144af6-424b-c47b-1ca4-dc137d2bc7d7 (CommentThread)"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "old": "this version can't say",
+  "mid": "CreateCustomFieldDefinitionChange"
+ },
+ "older app shows": {
+  "rel": [
+   "word only here: {\"seh\": \"w2\"}",
+   "w8.Components[0].ComponentHeadword: \"w1\" <> \"new1 merged citation\"",
+   "w1.Senses: [{\"Id\": \"b9dcac75-466e-4639-9616-121a8f03749e\", \"Order\": 2, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\": <> [{\"Id\": \"b9dcac75-466e-4639-9616-121a8f03749e\", \"Order\": 2, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"ParentSenseId\": \"03",
+   "w1.ComplexForms: [{\"Id\": \"c03067d3-7ad0-4d2f-a849-74f8b379a7fa\", \"MaybeId\": \"c03067d3-7ad0-4d2f-a849-74f8b379a7fa\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"MaybeId\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w4.Components[0].ComponentEntryId: \"644b4561-7770-4afd-bdb0-3a080c129bbc\" <> \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\"",
+   "w4.Components[0].ComponentHeadword: \"old-1-0 citation\" <> \"new1 merged citation\"",
+   "w4.Components[0].ComponentSenseId: \"701af64e-251c-4bd3-8e64-c363812ee224\" <> \"03383af5-badb-4525-8b04-8b5ba3c320ac\"",
+   "views[0].EntryFields: [{\"FieldId\": \"lexemeForm\"}, {\"FieldId\": \"note\"}, {\"FieldId\": \"custom-8926d530-d036-5988-895c-1783a5881019\"}] <> [{\"FieldId\": \"lexemeForm\"}, {\"FieldId\": \"note\"}]",
+   "views[0].Name: \"new1 view renamed\" <> \"new1 view\"",
+   "views[0].Id: \"e07ad483-f721-d305-93d1-21456a2e249f\" <> \"ced1bbaa-0d84-23f3-6414-65b63741a3f6\"",
+   "views[1].EntryFields: [{\"FieldId\": \"lexemeForm\"}, {\"FieldId\": \"note\"}] <> [{\"FieldId\": \"lexemeForm\", \"IsReadOnly\": true}, {\"FieldId\": \"note\"}, {\"FieldId\": \"custom-8926d530-d036-5988-895c-1783a5881019\"}]",
+   "views[1].Name: \"new1 view\" <> \"new1 view renamed\""
+  ],
+  "old": [
+   "word only here: {\"seh\": \"w2\"}",
+   "w8.Components[0].ComponentHeadword: \"w1\" <> \"new1 merged citation\"",
+   "w1.Senses: [{\"Id\": \"b9dcac75-466e-4639-9616-121a8f03749e\", \"Order\": 2, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\": <> [{\"Id\": \"b9dcac75-466e-4639-9616-121a8f03749e\", \"Order\": 2, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"ParentSenseId\": \"03",
+   "w1.ComplexForms: [{\"Id\": \"c03067d3-7ad0-4d2f-a849-74f8b379a7fa\", \"MaybeId\": \"c03067d3-7ad0-4d2f-a849-74f8b379a7fa\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"MaybeId\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w4.Components[0].ComponentEntryId: \"644b4561-7770-4afd-bdb0-3a080c129bbc\" <> \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\"",
+   "w4.Components[0].ComponentHeadword: \"old-1-0 citation\" <> \"new1 merged citation\"",
+   "w4.Components[0].ComponentSenseId: \"701af64e-251c-4bd3-8e64-c363812ee224\" <> \"03383af5-badb-4525-8b04-8b5ba3c320ac\"",
+   "views[0].EntryFields: [{\"FieldId\": \"lexemeForm\"}, {\"FieldId\": \"note\"}, {\"FieldId\": \"custom-8926d530-d036-5988-895c-1783a5881019\"}] <> [{\"FieldId\": \"lexemeForm\"}, {\"FieldId\": \"note\"}]",
+   "views[0].Name: \"new1 view renamed\" <> \"new1 view\"",
+   "views[0].Id: \"e07ad483-f721-d305-93d1-21456a2e249f\" <> \"ced1bbaa-0d84-23f3-6414-65b63741a3f6\"",
+   "views[1].EntryFields: [{\"FieldId\": \"lexemeForm\"}, {\"FieldId\": \"note\"}] <> [{\"FieldId\": \"lexemeForm\", \"IsReadOnly\": true}, {\"FieldId\": \"note\"}, {\"FieldId\": \"custom-8926d530-d036-5988-895c-1783a5881019\"}]",
+   "views[1].Name: \"new1 view\" <> \"new1 view renamed\""
+  ],
+  "mid": [
+   "word only here: {\"seh\": \"w2\"}",
+   "w8.Components[0].ComponentHeadword: \"w1\" <> \"new1 merged citation\"",
+   "w1.Senses: [{\"Id\": \"b9dcac75-466e-4639-9616-121a8f03749e\", \"Order\": 2, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"Definition\": {\"en\": <> [{\"Id\": \"b9dcac75-466e-4639-9616-121a8f03749e\", \"Order\": 2, \"DeletedAt\": null, \"EntryId\": \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\", \"ParentSenseId\": \"03",
+   "w1.ComplexForms: [{\"Id\": \"c03067d3-7ad0-4d2f-a849-74f8b379a7fa\", \"MaybeId\": \"c03067d3-7ad0-4d2f-a849-74f8b379a7fa\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"MaybeId\": \"f6a83c49-78b2-4e54-9879-276fe856efe9\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w4.Components[0].ComponentEntryId: \"644b4561-7770-4afd-bdb0-3a080c129bbc\" <> \"a7db3c20-5c7d-4de4-b55a-614989ad2fce\"",
+   "w4.Components[0].ComponentHeadword: \"old-1-0 citation\" <> \"new1 merged citation\"",
+   "w4.Components[0].ComponentSenseId: \"701af64e-251c-4bd3-8e64-c363812ee224\" <> \"03383af5-badb-4525-8b04-8b5ba3c320ac\"",
+   "views[0].Name: \"mid-1-9 view\" <> \"new1 view\"",
+   "views[0].Id: \"12210032-aaa4-8ae9-e2d9-4b039bfb9768\" <> \"ced1bbaa-0d84-23f3-6414-65b63741a3f6\"",
+   "views[2].Name: \"new1 view\" <> \"mid-1-9 view\"",
+   "views[2].Id: \"ced1bbaa-0d84-23f3-6414-65b63741a3f6\" <> \"12210032-aaa4-8ae9-e2d9-4b039bfb9768\""
+  ]
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 6/50",
+   "new: 1/0"
+  ]
+ }
+}
+   258s

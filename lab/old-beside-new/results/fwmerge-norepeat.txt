@@ -1,0 +1,58 @@
+== newserver: the server is new
+  sync after the merge in FieldWorks {'crdt': 6, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 6}}
+   rel shows [('w1', ['g1a', 'g1b', 'g2a', 'g2b'])]
+      rel refuses note w2 - MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c129bbc (Entry)
+      rel refuses newsense w2 - MiniLcm.Exceptions.NotFoundException: Not found: c3e4e8b3-e49a-cc2b-7ca3-7d23e7e706c2 (Sense)
+   mid shows [('w1', ['g1a', 'g1b', 'g2a', 'g2b'])]
+      mid refuses note w2 - MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c129bbc (Entry)
+      mid refuses newsense w2 - MiniLcm.Exceptions.NotFoundException: Not found: 223b7d7a-59bb-b8e6-7b99-bea73064057f (Sense)
+   new2 shows [('w1', ['g1a', 'g1b', 'g2a', 'g2b'])]
+      new2 refuses note w2 - MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c129bbc (Entry)
+      new2 refuses newsense w2 - MiniLcm.Exceptions.NotFoundException: Not found: 3105a7bf-cec3-9fc3-310d-38f98d54c638 (Sense)
+   new1 shows [('w1', ['g1a', 'g1b', 'g2a', 'g2b'])]
+      new1 refuses note w2 - MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c129bbc (Entry)
+      new1 refuses newsense w2 - MiniLcm.Exceptions.NotFoundException: Not found: 369bfde7-b455-bf44-79d1-8e0fa8e9793b (Sense)
+  sync {'crdt': 0, 'fwdata': 5, 'first': {'IsSynced': True, 'down': 20, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 0}}
+  sync {'crdt': 0, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 0}}
+     rel-note  [] not in FieldWorks
+     rel-gloss  [] not in FieldWorks
+     rel-newsense  ['Sense deleted'] not in FieldWorks
+     rel-newexample  ['ExampleSentence alive'] in FieldWorks
+     rel-comment  ['UserComment alive'] not in FieldWorks
+     mid-note  [] not in FieldWorks
+     mid-gloss  [] not in FieldWorks
+     mid-newsense  ['Sense deleted'] not in FieldWorks
+     mid-newexample  ['ExampleSentence alive'] in FieldWorks
+     mid-comment  ['UserComment alive'] not in FieldWorks
+     new2-note  [] not in FieldWorks
+     new2-gloss  [] not in FieldWorks
+     new2-newsense  ['Sense deleted'] not in FieldWorks
+     new2-newexample  ['ExampleSentence alive'] in FieldWorks
+     new2-comment  ['UserComment alive'] not in FieldWorks
+     new1-note  ['Entry deleted'] not in FieldWorks
+     new1-gloss  ['Sense alive'] in FieldWorks
+     new1-newsense  ['Sense deleted'] not in FieldWorks
+     new1-newexample  ['ExampleSentence alive'] in FieldWorks
+     new1-comment  ['UserComment alive'] not in FieldWorks
+   rel updated <> new []
+   mid updated <> new []
+== oldserver: today
+  sync after the merge in FieldWorks {'crdt': 8, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 7}}
+   rel shows [('w1', ['g1a', 'g1b', 'g2a', 'g2b'])]
+      rel refuses note w2 - MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c129bbc (Entry)
+      rel refuses newsense w2 - MiniLcm.Exceptions.NotFoundException: Not found: c3e4e8b3-e49a-cc2b-7ca3-7d23e7e706c2 (Sense)
+   mid shows [('w1', ['g1a', 'g1b', 'g2a', 'g2b'])]
+      mid refuses note w2 - MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c129bbc (Entry)
+      mid refuses newsense w2 - MiniLcm.Exceptions.NotFoundException: Not found: 223b7d7a-59bb-b8e6-7b99-bea73064057f (Sense)
+  sync {'crdt': 0, 'fwdata': 3, 'first': {'IsSynced': True, 'down': 10, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 0}}
+  sync {'crdt': 0, 'fwdata': 0, 'first': {'IsSynced': True, 'down': 0, 'up': 0}, 'second': {'IsSynced': True, 'down': 0, 'up': 0}}
+     rel-note  [] not in FieldWorks
+     rel-gloss  [] not in FieldWorks
+     rel-newsense  ['Sense deleted'] not in FieldWorks
+     rel-newexample  ['ExampleSentence alive'] in FieldWorks
+     rel-comment  ['UserComment alive'] not in FieldWorks
+     mid-note  ['Entry deleted'] not in FieldWorks
+     mid-gloss  ['Sense alive'] in FieldWorks
+     mid-newsense  ['Sense deleted'] not in FieldWorks
+     mid-newexample  ['ExampleSentence alive'] in FieldWorks
+     mid-comment  ['UserComment alive'] not in FieldWorks
