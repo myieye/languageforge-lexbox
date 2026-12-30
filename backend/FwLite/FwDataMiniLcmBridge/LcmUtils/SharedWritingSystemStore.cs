@@ -17,7 +17,7 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
 {
     // Held for one call only, never while a project loads. Always taken before libpalaso's own lock between apps.
     private readonly Lock _lock = new();
-    private readonly HashSet<string> _addedWithoutFile = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _onlyAdded = new(StringComparer.OrdinalIgnoreCase);
     private bool _saving;
 
     /// <summary>Must run before the first project is loaded or created, because liblcm, like this, keeps the first instance</summary>
@@ -50,7 +50,8 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
         try
         {
             base.Set(ws);
-            if (!File.Exists(GetFilePathFromLanguageTag(ws.Id))) _addedWithoutFile.Add(ws.Id);
+            // Don't look whether the file exists: another app may have saved it a moment ago
+            _onlyAdded.Add(ws.Id);
         }
         catch (ArgumentException) when (base.TryGet(ws.Id, out _))
         {
@@ -58,19 +59,21 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
         }
     });
 
-    public override void Save() => Use(() =>
+    public override void Save() => Use(SaveOnce);
+
+    private void SaveOnce()
     {
         _saving = true;
         try
         {
             base.Save();
-            _addedWithoutFile.Clear();
+            _onlyAdded.Clear();
         }
         finally
         {
             _saving = false;
         }
-    });
+    }
 
     // Saving needs the objects themselves, everybody else gets copies, because we may read a new version into ours at any time.
     // To change one, use Replace: Set ignores a changed copy, because it can't tell it from another project's.
@@ -93,10 +96,12 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
     public override void Remove(string id) => Use(() => base.Remove(id));
     public override void Replace(string languageTag, CoreWritingSystemDefinition newWs) => Use(() =>
     {
+        var hadFile = File.Exists(GetFilePathFromLanguageTag(languageTag));
         base.Replace(languageTag, newWs);
-        // The old file was only away while replacing
-        if (File.Exists(GetFilePathFromLanguageTag(newWs.Id))) _addedWithoutFile.Remove(newWs.Id);
+        // libpalaso knows that file, which was only away while replacing
+        if (hadFile && string.Equals(languageTag, newWs.Id, StringComparison.OrdinalIgnoreCase)) _onlyAdded.Remove(newWs.Id);
     });
+
     public override void Conflate(string wsToConflate, string wsToConflateWith) => Use(() => base.Conflate(wsToConflate, wsToConflateWith));
 
     private static CoreWritingSystemDefinition Copy(CoreWritingSystemDefinition ws) => new(ws, cloneId: true);
@@ -120,7 +125,7 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
                 }
                 catch (KeyNotFoundException) when (attempt < 5)
                 {
-                    ReadAgainFromDisk();
+                    ReadAgainFromDisk(all: attempt > 1);
                 }
             }
         }
@@ -130,15 +135,16 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
     /// libpalaso starts every call by reading what other apps changed. When one of them saved a writing system that we had only
     /// added, libpalaso can't tell whether the file changed and throws, on every call from then on. Without ours it just reads the file.
     /// </summary>
-    private void ReadAgainFromDisk()
+    /// <param name="all">Also drop those we didn't expect to be the cause. That can lose an unsaved replacement, but not the whole store</param>
+    private void ReadAgainFromDisk(bool all)
     {
         var files = Directory.GetFiles(PathToWritingSystems, "*.ldml")
             .Select(Path.GetFileNameWithoutExtension)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var savedByOthers = _addedWithoutFile.Where(files.Contains).ToArray();
+        var savedByOthers = (all ? WritingSystems.Keys : _onlyAdded).Where(files.Contains).ToArray();
         foreach (var id in savedByOthers)
         {
-            _addedWithoutFile.Remove(id);
+            _onlyAdded.Remove(id);
             if (WritingSystems.TryGetValue(id, out var ws) && !ws.IsChanged) WritingSystems.Remove(id);
         }
 
@@ -146,9 +152,9 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
         if (savedByOthers.Length == 0) return;
         try
         {
-            Save();
+            SaveOnce();
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or KeyNotFoundException)
         {
             // This call may only have wanted to read. The project saves again later, and hears about it then.
         }
