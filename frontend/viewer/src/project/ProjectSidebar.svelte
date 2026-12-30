@@ -217,8 +217,7 @@
           <Sidebar.MenuItem>
             <Sidebar.MenuButton onclick={() => whatsNewOpen = true}>
               <Icon icon="i-mdi-gift-outline" />
-              <span>{$t`What's new`}</span>
-              <WhatsNewBadge />
+              <span class="flex grow items-center gap-2">{$t`What's new`} <WhatsNewBadge /></span>
             </Sidebar.MenuButton>
           </Sidebar.MenuItem>
         </Sidebar.Menu>
