@@ -6,29 +6,32 @@
   import {classifyDuplicateCheckResults, getDuplicateCheckQueries, normalizeForExactCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
   import {logError} from '$lib/errors/global-errors';
   import {useMiniLcmApi} from '$lib/services/service-provider';
-  import {useProjectContext} from '$project/project-context.svelte';
   import {useWritingSystemService} from '$project/data';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
-  import {PersistedState} from 'runed';
-  import {onMount} from 'svelte';
+  import {onDestroy, onMount} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {unlessConnectionLost} from '$lib/services/backend-connection';
   import type {AddedWord, AddedWords} from './added-words.svelte';
+  import {EMPTY_DRAFT, readDraft, storeDraft, takeOverDraft, type Draft} from './word-draft';
   import type {StoredWord} from './word-store';
 
   /** Word, Enter, meaning, Enter. */
   const {words, focusAtOnce}: {words: AddedWords; focusAtOnce: boolean} = $props();
   const api = useMiniLcmApi();
-  const project = useProjectContext();
   const writingSystems = useWritingSystemService();
   const morphTypes = useMorphTypesService();
   const wordWs = $derived(writingSystems.vernacularNoAudio[0]);
   const glossWs = $derived(writingSystems.analysisNoAudio[0]);
 
-  // Not a session draft: half-typed text also survives closing the app
-  const draft = new PersistedState<{word: string; gloss: string; added?: StoredWord}>(
-    `add-words-draft:${project.projectType}:${project.projectCode}`, {word: '', gloss: ''}, {syncTabs: false});
+  const place = words.project;
+  let draft = $state.raw(readDraft(words, place));
+
+  function setDraft(changes: Partial<Draft>) {
+    draft = {...draft, ...changes};
+    storeDraft(words, place, draft);
+  }
+
   let wordInput = $state<HTMLElement | null>(null);
   let glossInput = $state<HTMLElement | null>(null);
   let known = $state.raw<{word: string; gloss: string; meanings: string}>();
@@ -49,12 +52,20 @@
   let lookedFor = '';
   let answered = false;
   let finishing: Promise<void> | undefined;
-  resumeDraft();
+  let gone = false;
+  onDestroy(() => (gone = true));
+  if (draft.word || draft.gloss) resumeDraft();
+  else {
+    void takeOverDraft(words, place, () => !gone && !draft.word && !draft.gloss, (left) => {
+      setDraft(left);
+      resumeDraft();
+    }).catch(logError);
+  }
 
   function resumeDraft() {
-    if (!draft.current.added) return;
-    const typed = lookedFor = draft.current.added.marked ?? draft.current.added.word ?? '';
-    looked = words.resume($state.snapshot(draft.current.added)).catch(logError)
+    if (!draft.added) return;
+    const typed = lookedFor = draft.added.marked ?? draft.added.word ?? '';
+    looked = words.resume(draft.added).catch(logError)
       .then(added => ({typed, existing: [], added: added ?? undefined}));
     const mine = looked;
     void mine.then(({added}) => {
@@ -91,7 +102,7 @@
   }
 
   function enterWord() {
-    const typed = draft.current.word.trim();
+    const typed = draft.word.trim();
     if (!typed) return;
     if (lookedFor !== typed) {
       known = undefined;
@@ -103,7 +114,7 @@
       void mine.then(({added}) => {
         if (looked !== mine) return;
         answered = true;
-        draft.current.added = added && textsOf(added);
+        setDraft({added: added && textsOf(added)});
       });
     }
     glossInput?.focus();
@@ -114,14 +125,15 @@
   }
 
   /** An emptied field starts another word. Otherwise the next text would replace the one that is saved already. */
-  function forgetWhenEmptied() {
-    if (!draft.current.word) forgetAdded();
+  function setWord(word: string) {
+    setDraft({word});
+    if (!word) forgetAdded();
   }
 
   function forgetAdded() {
     looked = undefined;
     lookedFor = '';
-    draft.current.added = undefined;
+    setDraft({added: undefined});
   }
 
   /** The word was changed before its meaning was entered */
@@ -138,16 +150,18 @@
   }
 
   function enterGloss() {
-    const gloss = draft.current.gloss.trim();
-    if (!draft.current.word.trim()) return wordInput?.focus();
+    const gloss = draft.gloss.trim();
+    if (!draft.word.trim()) return wordInput?.focus();
     enterWord();
     const result = looked!;
     const letGo = answered ? undefined : words.hold(gloss, ...parts(lookedFor));
     looked = undefined;
     lookedFor = '';
-    draft.current = {word: '', gloss: ''};
+    draft = EMPTY_DRAFT;
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
     finishing = result.then((answer) => finish(answer, gloss)).catch(logError).finally(letGo);
+    // The app can be closed right now, so the text stays stored until the word is
+    void (letGo ? Promise.resolve() : finishing).then(() => words.stored).then(() => storeDraft(words, place, draft));
   }
 
   function finish({typed, existing, added}: Looked, gloss: string): void {
@@ -188,12 +202,12 @@
   <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
     <div class="flex flex-col gap-1">
       <Label for="add-word">{$t`Word`} <span class="text-muted-foreground font-normal">{wordWs.name}</span></Label>
-      <Input id="add-word" bind:ref={wordInput} bind:value={draft.current.word} {onkeydown} oninput={forgetWhenEmptied} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
+      <Input id="add-word" bind:ref={wordInput} bind:value={() => draft.word, setWord} {onkeydown} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck={false} class="h-12 text-lg md:text-lg" />
     </div>
     <div class="flex flex-col gap-1">
       <Label for="add-gloss">{$t`Meaning`} <span class="text-muted-foreground font-normal">{glossWs.name}</span></Label>
-      <Input id="add-gloss" bind:ref={glossInput} bind:value={draft.current.gloss} {onkeydown} enterkeyhint="done" dir="auto" lang={glossWs.wsId}
+      <Input id="add-gloss" bind:ref={glossInput} bind:value={() => draft.gloss, gloss => setDraft({gloss})} {onkeydown} enterkeyhint="done" dir="auto" lang={glossWs.wsId}
         autocapitalize="off" autocomplete="off" class="h-12 text-lg md:text-lg" />
     </div>
     <Button class="h-12" icon="i-mdi-plus" title={$t`Add this word`} size="icon" onclick={enterGloss} />
