@@ -320,14 +320,14 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     }
 
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false)
     {
-        return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api);
+        return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api, onlyIfUnchanged);
     }
 
-    public Task DeleteEntry(Guid id)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
     {
-        return _api.DeleteEntry(id);
+        return _api.DeleteEntry(id, onlyIfStill is null ? null : NormalizeEntry(onlyIfStill));
     }
 
     public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)

@@ -80,8 +80,16 @@ class Dictionary {
         this.entries.set(entry.id, entry);
         return entry;
       }
-      case 'updateEntry': this.entries.set((args[1] as IEntry).id, args[1] as IEntry); return args[1];
-      case 'deleteEntry': this.entries.delete(args[0] as string); return;
+      case 'updateEntryIfUnchanged': {
+        const [before, after] = args as IEntry[];
+        if (JSON.stringify(before) !== JSON.stringify(this.entries.get(after.id))) return null;
+        this.entries.set(after.id, after);
+        return after;
+      }
+      case 'deleteEntryIfUnchanged': {
+        const [seen] = args as IEntry[];
+        return JSON.stringify(seen) === JSON.stringify(this.entries.get(seen.id)) && this.entries.delete(seen.id);
+      }
       case 'addSemanticDomainToSense': {
         const sense = all.flatMap(({senses}) => senses).find(({id}) => id === args[0])!;
         const topic = args[1] as ISemanticDomain;
@@ -99,7 +107,7 @@ class Dictionary {
 function connect() {
   const {backend} = window as unknown as {backend: Backend['call']};
   const changes = new BroadcastChannel('test-dictionary');
-  const names = ['countEntries', 'getEntryOutlines', 'getEntriesByIds', 'getEntry', 'searchEntries', 'createEntry', 'updateEntry', 'createPicture', 'addSemanticDomainToSense', 'deleteEntry'];
+  const names = ['countEntries', 'getEntryOutlines', 'getEntriesByIds', 'getEntry', 'searchEntries', 'createEntry', 'updateEntryIfUnchanged', 'createPicture', 'addSemanticDomainToSense', 'deleteEntryIfUnchanged'];
   let utils: typeof window.__PLAYWRIGHT_UTILS__;
   Object.defineProperty(window, '__PLAYWRIGHT_UTILS__', {
     get: () => utils,
@@ -111,7 +119,7 @@ function connect() {
       for (const name of names) {
         api[name] = async (...args) => {
           const result = (await backend(name, JSON.stringify(args)) ?? undefined) as string;
-          if (/^(create|update)Entry$/.test(name)) {
+          if (result && /^(create|update)Entry/.test(name)) {
             changes.postMessage(result);
             void tellThisWindow(result, {});
           }

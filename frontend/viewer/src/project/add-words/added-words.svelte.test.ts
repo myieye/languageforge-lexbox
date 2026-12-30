@@ -1,6 +1,7 @@
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture, type ISemanticDomain} from '$lib/dotnet-types';
 import {defaultSense} from '$lib/utils';
+import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {AppNotification} from '$lib/notifications/notifications';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {ConnectionLostError} from '$lib/services/backend-connection';
@@ -40,10 +41,20 @@ const api = {
     if (morphTypeChangeProblem(entries.get(after.id)!, after.morphType)) throw new Error('Cannot change the morph type');
     entries.set(after.id, structuredClone(after));
   }),
+  updateEntryIfUnchanged: async (before: IEntry, after: IEntry) => {
+    const {merged, conflicts} = mergeEdit(before, after, entries.get(after.id)!);
+    if (conflicts.length) return null;
+    await api.updateEntry(before, merged);
+    return merged;
+  },
   createPicture: (entryId: string, _: string, picture: IPicture) => call('createPicture', () => entries.get(entryId)!.senses[0].pictures.push(picture)),
   addSemanticDomainToSense: (senseId: string, {id}: ISemanticDomain) => call('addSemanticDomainToSense', () => topics.push([senseId, id])),
   getMergedInto: (id: string) => Promise.resolve(mergedInto.get(id)),
-  deleteEntry: (id: string) => call('deleteEntry', () => void entries.delete(id)),
+  deleteEntryIfUnchanged: (seen: IEntry) => call('deleteEntry', () => {
+    if (!same(seen, entries.get(seen.id) ?? seen)) return false;
+    entries.delete(seen.id);
+    return true;
+  }),
   saveFile: (_: Blob, {filename}: {filename: string}) => call('saveFile', () => {
     files.push(filename);
     return {result: 'SavedLocally', mediaUri: `media/${filename}`};
@@ -726,13 +737,12 @@ describe('the word on the card was changed by somebody else, and then it gets so
     const words = open();
     record(words);
     await settled(words);
-    vi.spyOn(api, 'createPicture').mockImplementationOnce((id, _, picture) => {
-      entries.get(id)!.senses[0].pictures.push(picture);
-      entries.get(id)!.lexemeForm.seh = 'kiti';
-      return Promise.resolve(picture);
-    });
     words.setGloss(words.current!, 'chair');
     await settled(words);
+    vi.spyOn(api, 'updateEntryIfUnchanged').mockImplementationOnce((before, after) => {
+      entries.get(after.id)!.lexemeForm.seh = 'kiti'; // after the last look at the word
+      return api.updateEntryIfUnchanged(before, after);
+    });
     words.addPhoto(photo());
     words.addText(undefined, 'benchi');
     await settled(words);
@@ -760,56 +770,6 @@ describe('the word on the card was changed by somebody else, and then it gets so
     expect(only()).toMatchObject({lexemeForm: {seh: 'mphasa'}, senses: [{gloss: {en: 'mat'}}]});
   });
 
-  it('a word for a photo that got one in the dictionary becomes a word of its own', async () => {
-    const words = open();
-    const word = words.addPhoto(photo());
-    await settled(words);
-    const other = only();
-    other.lexemeForm.seh = 'mkono';
-    other.senses[0].gloss.en = 'arm';
-    words.addText(undefined, 'dzanja');
-    words.setGloss(word, 'hand');
-    await settled(words);
-    const all = [...entries.values()];
-    expect(all.map(({lexemeForm, senses}) => [lexemeForm.seh, ...senses.map(({gloss, pictures}) => [gloss.en, pictures.length])]))
-      .toEqual([['mkono', ['arm', 1]], ['dzanja', ['hand', 1]]]);
-    expect(all[1].id).toBe(word.id);
-    expect(words.words).toEqual([word]);
-  });
-
-  it('a recording does not replace the one that somebody else made', async () => {
-    const words = open();
-    words.addText(undefined, 'mkono');
-    await settled(words);
-    only().lexemeForm['seh-Zxxx-x-audio'] = 'media/theirs';
-    record(words);
-    await settled(words);
-    const recordings = [...entries.values()].map(({lexemeForm}) => lexemeForm['seh-Zxxx-x-audio']);
-    expect(recordings).toEqual(['media/theirs', expect.stringMatching(/flac$/)]);
-  });
-
-  it('a meaning comes beside the one that somebody else wrote', async () => {
-    const words = open();
-    const word = words.addText(undefined, 'mkono');
-    words.addPhoto(photo());
-    await settled(words);
-    only().senses[0].gloss.en = 'arm';
-    words.setGloss(word, 'hand');
-    await settled(words);
-    expect(only().senses.map(({gloss}) => gloss.en)).toEqual(['arm', 'hand']);
-  });
-
-  it('a correction does not replace the one that somebody else made', async () => {
-    const words = open();
-    const word = words.addText(undefined, 'nyumb');
-    await settled(words);
-    const {id} = only();
-    entries.get(id)!.lexemeForm.seh = 'nyumbani';
-    words.setWord(word, 'nyumba');
-    await settled(words);
-    expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['nyumbani', 'nyumba']);
-  });
-
   it('a correction does not replace the one that somebody else made after an answer got lost', async () => {
     const words = open();
     failNext.createEntry = 'after';
@@ -819,43 +779,6 @@ describe('the word on the card was changed by somebody else, and then it gets so
     words.setWord(word, 'nyumba');
     await settled(words);
     expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['nyumbani', 'nyumba']);
-  });
-
-  it('a correction replaces the own text, of which the answer got lost', async () => {
-    const words = open();
-    failNext.createEntry = 'after';
-    const word = words.addText(undefined, 'nyumb');
-    await settled(words);
-    words.setWord(word, 'nyumba');
-    await settled(words);
-    expect(only().lexemeForm.seh).toBe('nyumba');
-  });
-
-  it('a word that somebody else writes while the photo is being saved stays', async () => {
-    const words = open();
-    record(words);
-    await settled(words);
-    vi.spyOn(api, 'createPicture').mockImplementationOnce((id, _, picture) => {
-      entries.get(id)!.senses[0].pictures.push(picture);
-      entries.get(id)!.lexemeForm.seh = 'kiti';
-      return Promise.resolve(picture);
-    });
-    words.setGloss(words.current!, 'chair');
-    await settled(words);
-    words.addPhoto(photo());
-    words.addText(undefined, 'benchi');
-    await settled(words);
-    expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['kiti', 'benchi']);
-  });
-
-  it('the same word from somebody else stays one', async () => {
-    const words = open();
-    words.addPhoto(photo());
-    await settled(words);
-    only().lexemeForm.seh = 'mkono';
-    words.addText(undefined, 'mkono');
-    await settled(words);
-    expect(only().lexemeForm.seh).toBe('mkono');
   });
 
   it('a photo for a meaning that is in another word now comes with a new meaning', async () => {

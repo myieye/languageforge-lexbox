@@ -1,3 +1,4 @@
+using MiniLcm.Exceptions;
 using System.Globalization;
 using FluentValidation;
 
@@ -567,5 +568,60 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         (await Api.GetEntry(complexForm.Id))!.Components.Single().ComponentHeadword.Should().Be("ing-");
         (await Api.SearchEntries("ing-").ToArrayAsync()).Select(e => e.Id).Should().Contain(suffix.Id);
         (await Api.SearchEntries("-ing").ToArrayAsync()).Select(e => e.Id).Should().NotContain(suffix.Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingOverANewerText(bool wasCleared)
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var elsewhere = before.Copy();
+        if (wasCleared) elsewhere.Senses[0].Gloss.Values.Remove("en");
+        else elsewhere.Senses[0].Gloss["en"] = "theirs";
+        await Api.UpdateEntry(before, elsewhere);
+
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        own.CitationForm["en"] = "mine";
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+
+        var stored = (await Api.GetEntry(Entry1Id))!;
+        stored.Senses[0].Gloss["en"].Should().Be(wasCleared ? "" : "theirs");
+        stored.CitationForm["en"].Should().Be("Kevin");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesBesideOtherChanges()
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var elsewhere = before.Copy();
+        elsewhere.CitationForm["en"] = "theirs";
+        elsewhere.Senses[0].Definition["en"] = new RichString("the same");
+        await Api.UpdateEntry(before, elsewhere);
+
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        own.Senses[0].Definition["en"] = new RichString("the same");
+        var saved = await Api.UpdateEntry(before, own, onlyIfUnchanged: true);
+
+        saved.Senses[0].Gloss["en"].Should().Be("mine");
+        saved.CitationForm["en"].Should().Be("theirs");
+    }
+
+    [Fact]
+    public async Task DeleteEntry_OnlyIfStill_KeepsAnEntryThatGotMore()
+    {
+        var seen = (await Api.GetEntry(Entry1Id))!;
+        var more = seen.Copy();
+        more.Senses[0].Gloss["en"] = "theirs";
+        await Api.UpdateEntry(seen, more);
+
+        await FluentActions.Awaiting(() => Api.DeleteEntry(Entry1Id, seen)).Should().ThrowAsync<ChangedMeanwhileException>();
+        var current = await Api.GetEntry(Entry1Id);
+        current!.Senses[0].Gloss["en"].Should().Be("theirs");
+
+        await Api.DeleteEntry(Entry1Id, current);
+        (await Api.GetEntry(Entry1Id)).Should().BeNull();
     }
 }

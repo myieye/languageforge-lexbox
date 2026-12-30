@@ -229,14 +229,14 @@
       const {lexemeForm, citationForm, morphType} = added;
       Object.assign(typed, {lexemeForm, citationForm, morphType});
     }
-    autosave.save(added, typed);
+    autosave.save(added, typed, {onlyIfUnchanged: true});
     return typed;
   }
 
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
     const sent = drafts.get(newEntry.id)?.sent;
     if (sent && (await api.getEntriesByIds([newEntry.id])).length) {
-      if (!same(sent, newEntry)) autosave.save(sent, newEntry);
+      if (!same(sent, newEntry)) autosave.save(sent, newEntry, {onlyIfUnchanged: true});
       return;
     }
     const draft = drafts.get(newEntry.id);
@@ -342,7 +342,7 @@
     const [before, after] = [sent, typed].map(meaning => ({...meaning, id, entryId, exampleSentences}));
     const withMeaning = (meaning: ISense) => ({...target, senses: target.senses.map(other => other.id === id ? meaning : other)});
     // Compared with what was sent, not with what is stored: somebody else may have changed that since
-    autosave.save(withMeaning(before), withMeaning(after));
+    autosave.save(withMeaning(before), withMeaning(after), {onlyIfUnchanged: true});
     return mergeEdit<ISense>(before, after, added).merged;
   }
 

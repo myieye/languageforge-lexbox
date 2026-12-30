@@ -61,6 +61,7 @@ import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery
 import {copy} from '$lib/entry-editor/copy';
 import {mergeDemoEntries, type DemoMerge} from './demo-merge';
 import {countLetters} from './count-letters';
+import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -1131,6 +1132,13 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(after);
   }
 
+  updateEntryIfUnchanged(before: IEntry, after: IEntry): Promise<IEntry | undefined> {
+    const current = this._entries.find(e => e.id === after.id);
+    if (!current) return this.updateEntry(before, after);
+    const {merged, conflicts} = mergeEdit(before, after, current);
+    return conflicts.some(({deleted}) => !deleted) ? Promise.resolve(undefined) : this.updateEntry(current, merged);
+  }
+
   /** A variant link is on both entries */
   #updateVariantsOfOtherEntries(entry: IEntry) {
     for (const other of this._entries) {
@@ -1160,6 +1168,13 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     sense.exampleSentences.push(exampleSentence);
     this.#changed(entry);
     return Promise.resolve(exampleSentence);
+  }
+
+  async deleteEntryIfUnchanged(seen: IEntry): Promise<boolean> {
+    const current = this._entries.find(e => e.id === seen.id);
+    if (current && !same(seen, current)) return false;
+    await this.deleteEntry(seen.id);
+    return true;
   }
 
   deleteEntry(guid: string): Promise<void> {
