@@ -36,7 +36,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.' }
+          - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.&FullyQualifiedName!~FwLiteProjectSync.' }
+          - { name: FwLiteProjectSync tests, tests: 'FullyQualifiedName!~SyncChecks.&FullyQualifiedName~FwLiteProjectSync.' }
           - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.' }
           - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios' }
           - { name: Sync simulator (faults), tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~FaultScenarios' }
@@ -106,7 +107,6 @@ jobs:
         run: |
           pnpm install
       - name: Ensure all i18n strings have been extracted
-        if: matrix.shard == 1
         working-directory: frontend/viewer
         shell: bash
         run: |
