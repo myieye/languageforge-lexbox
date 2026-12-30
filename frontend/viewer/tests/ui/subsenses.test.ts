@@ -79,4 +79,18 @@ test.describe('Subsenses', () => {
 
     await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 1.1', 'Meaning 2', 'Meaning 3'], {useInnerText: true});
   });
+
+  test('open at their place from the list by gloss and from the preview', async ({page}) => {
+    await open(page);
+    await expect(page.locator('a[href*="#sense"]')).toHaveText(['1', '1.1', '1.1.1', '1.2', '2'], {useInnerText: true});
+    expect(await page.locator('a[href*="#sense"]').evaluateAll(links => links.map(link => (link as HTMLAnchorElement).hash))).toEqual(['#sense1', '#sense2', '#sense3', '#sense4', '#sense5']);
+
+    await page.getByTestId('sort-menu-trigger').click();
+    await page.getByRole('menuitem', {name: 'Gloss A-Z'}).click();
+    const rows = new DemoProjectPage(page).entriesList.entryRows;
+    await expect(rows).toHaveCount(5);
+    await rows.filter({hasText: 'walk'}).click();
+
+    await expect(headings(page).filter({hasText: '1.2'})).toBeInViewport();
+  });
 });
