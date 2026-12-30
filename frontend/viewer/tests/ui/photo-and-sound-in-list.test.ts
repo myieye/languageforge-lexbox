@@ -117,16 +117,24 @@ test('only the photos of rows that stay on screen are read', async ({page}) => {
   await expect(rows.getByTestId('row-photo').first()).toBeVisible();
   const atFirst = (await reads()).length;
   expect(atFirst).toBeLessThan(40);
-  // Flinging: rows come and go within a moment
+  // Flinging: rows come and go within a moment. On the app's clock, because WebKit on CI can need half a second to draw
+  // each step, and then every row does stay.
   await rows.first().hover();
-  for (let i = 0; i < 30; i++) {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  const {vlist} = new DemoProjectPage(page).entriesList;
+  const beforeFling = (await reads()).length;
+  for (let i = 1; i <= 15; i++) {
     await page.mouse.wheel(0, 600);
-    await page.waitForTimeout(16);
+    await expect.poll(() => vlist.evaluate(list => list.scrollTop)).toBeGreaterThan(i * 600 - 100);
+    await page.clock.runFor(16);
   }
+  expect((await reads()).length).toBe(beforeFling);
+  await page.clock.resume();
   await expect(rows.getByTestId('row-photo').first()).toBeVisible();
   await page.waitForTimeout(500);
   const read = (await reads()).length;
-  expect(read).toBeGreaterThan(atFirst);
+  expect(read).toBeGreaterThan(beforeFling);
   expect(read).toBeLessThan(120);
   await expect(page.getByTestId('no-row-photo')).toHaveCount(0);
 });
