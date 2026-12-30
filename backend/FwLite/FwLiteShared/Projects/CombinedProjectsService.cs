@@ -59,6 +59,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     ProjectSaveQueue saveQueue,
     BackgroundSyncService backgroundSyncService,
     LanguageCatalog languageCatalog,
+    ProjectDownloads projectDownloads,
     IServiceProvider serviceProvider)
 {
     private readonly SemaphoreSlim _createProjectLock = new(1, 1);
@@ -204,7 +205,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         var currentUser = await oAuthClientFactory.GetClient(server).GetCurrentUser();
         // a failed health check is cached for half an hour, which would make every retry fail too
         CrdtHttpSyncService.InvalidateServerHealth(cache, server.Authority.Authority);
-        await keepAwake.RunAsync(
+        await projectDownloads.Run(project, projectId, () => keepAwake.RunAsync(
             new($"Downloading project {project.Name}"),
             async () => await Task.Run(async () => await crdtProjectsService.CreateProject(new(project.Name,
                 project.Code,
@@ -219,7 +220,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 },
                 AuthenticatedUser: currentUser?.Name,
                 AuthenticatedUserId: currentUser?.Id,
-                Role: project.Role.ToUserProjectRole()))));
+                Role: project.Role.ToUserProjectRole())))));
     }
 
     /// <summary>Downloads the project in a sync folder, unless this device already has it.</summary>

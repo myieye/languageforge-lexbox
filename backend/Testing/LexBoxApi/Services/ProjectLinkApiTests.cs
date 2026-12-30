@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
+using LexBoxApi;
 using LexBoxApi.Auth;
 using LexBoxApi.Config;
 using LexBoxApi.Controllers;
@@ -18,7 +19,7 @@ namespace Testing.LexBoxApi.Services;
 /// </summary>
 public class ProjectLinkApiTests
 {
-    private static async Task<WebApplication> StartServer(bool enabled)
+    private static async Task<WebApplication> StartServer(bool enabled, params string[] fingerprints)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
@@ -28,15 +29,16 @@ public class ProjectLinkApiTests
                 m.FeatureProviders.Clear();
                 m.FeatureProviders.Add(new OnlyProjectLinks());
             });
-        var options = Options.Create(new ProjectLinksConfig { Enabled = enabled });
+        var options = Options.Create(new ProjectLinksConfig { Enabled = enabled, AndroidCertFingerprints = fingerprints });
         builder.Services.AddSingleton(options);
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<LoggedInContext>();
         // no database: nothing here may get that far
-        builder.Services.AddScoped(_ => new ProjectLinkService(null!, new ProjectLinkKeys(Options.Create(JwtOptions.TestingOptions)), options));
+        builder.Services.AddScoped(_ => new ProjectLinkService(null!, new ProjectLinkKeys(Options.Create(JwtOptions.TestingOptions)), new ProjectLinkLimits(), options));
         builder.Services.AddScoped(_ => (LexAuthService)RuntimeHelpers.GetUninitializedObject(typeof(LexAuthService)));
         var app = builder.Build();
         app.MapControllers();
+        app.MapAndroidAppLinks();
         await app.StartAsync();
         return app;
     }
@@ -53,6 +55,7 @@ public class ProjectLinkApiTests
     [InlineData("POST", "open", "{}")]
     [InlineData("POST", "open", "not json")]
     [InlineData("GET", "opened", null)]
+    [InlineData("GET", "enabled", null)]
     [InlineData("POST", "join", """{"key":"x"}""")]
     [InlineData("POST", "opened/0ebc5976-058d-4447-aaa7-297f8569f968/join", null)]
     [InlineData("GET", "project/0ebc5976-058d-4447-aaa7-297f8569f968", null)]
@@ -83,5 +86,36 @@ public class ProjectLinkApiTests
         response.Headers.CacheControl!.NoStore.Should().BeTrue();
         (await http.PostAsJsonAsync($"{server.Urls.Single()}/api/project-link/open", new { }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ThePagesCanTellThatLinksAreSwitchedOn()
+    {
+        await using var server = await StartServer(enabled: true);
+        using var http = new HttpClient();
+        (await http.GetAsync($"{server.Urls.Single()}/api/project-link/enabled")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Theory]
+    [InlineData(false, "AB:CD")]
+    [InlineData(true)]
+    public async Task AndroidFindsNoAppWhenLinksOrFingerprintsAreMissing(bool enabled, params string[] fingerprints)
+    {
+        await using var server = await StartServer(enabled, fingerprints);
+        using var http = new HttpClient();
+        (await http.GetAsync($"{server.Urls.Single()}/.well-known/assetlinks.json")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task AndroidFindsTheApp()
+    {
+        await using var server = await StartServer(enabled: true, "AB:CD", "12:34");
+        using var http = new HttpClient();
+
+        var response = await http.GetAsync($"{server.Urls.Single()}/.well-known/assetlinks.json");
+
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        (await response.Content.ReadAsStringAsync()).Should().Be(
+            """[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"org.sil.FwLiteMaui","sha256_cert_fingerprints":["AB:CD","12:34"]}}]""");
     }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {reportUnsavedText} from '$lib/open-project/unsaved-text';
   import {Button, XButton} from '$lib/components/ui/button';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import {Icon} from '$lib/components/ui/icon';
@@ -85,6 +86,8 @@
 
   const commentAuthor = useCommentAuthor();
   const drafts = useCommentDrafts();
+
+  reportUnsavedText(() => !!newThreadText.trim());
 
   const openThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Open));
   const resolvedThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Closed));

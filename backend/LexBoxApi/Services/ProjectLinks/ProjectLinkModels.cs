@@ -23,6 +23,8 @@ public enum ProjectLinkAnswer
     /// <summary>A manager removed this person, so only a manager can add them again.</summary>
     RemovedByManager,
     Full,
+    /// <summary>Has to wait a minute. Says nothing about the link.</summary>
+    TooManyTries,
 }
 
 public record CreateProjectLinkInput
@@ -38,6 +40,8 @@ public record CreateProjectLinkInput
     /// </summary>
     public bool? RequiresApproval { get; init; }
 }
+
+public class TooManyProjectLinksException() : Exception("Too many project links were made in the last 24 hours");
 
 /// <summary>What a manager sees.</summary>
 public record ManagedProjectLink(

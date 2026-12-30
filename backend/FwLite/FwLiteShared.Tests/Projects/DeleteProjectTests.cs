@@ -32,7 +32,7 @@ public class DeleteProjectTests : IDisposable
             new ProjectEventBus(_globalBus, NullLogger<ProjectEventBus>.Instance),
             new StartupProjectWarmup(_services, _crdtProjects, NullLogger<StartupProjectWarmup>.Instance),
             cache: null!, new ProjectSaveQueue(NullLogger<ProjectSaveQueue>.Instance),
-            new BackgroundSyncService(_crdtProjects, NullLogger<BackgroundSyncService>.Instance, _services), languageCatalog: null!, _services);
+            new BackgroundSyncService(_crdtProjects, NullLogger<BackgroundSyncService>.Instance, _services), languageCatalog: null!, projectDownloads: null!, _services);
     }
 
     public void Dispose()
