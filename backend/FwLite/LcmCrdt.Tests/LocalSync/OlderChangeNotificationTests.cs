@@ -1,9 +1,12 @@
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
+using LcmCrdt.Changes;
 using LcmCrdt.LocalSync;
 using MiniLcm.Media;
 using LcmCrdt.Tests.Reviews;
+using SIL.Harmony.Changes;
 using SIL.Harmony.Resource;
+using SystemTextJsonPatch;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
 namespace LcmCrdt.Tests.LocalSync;
@@ -129,6 +132,18 @@ public class OlderChangeNotificationTests : IAsyncLifetime
         await _local.DataModel.AddChange(Guid.NewGuid(), new DeleteRemoteResourceChange<LcmFileMetadata>(fileId));
 
         (await EventsOfASync()).Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
+
+    [Fact]
+    public async Task AReversalEntryFromBeforeALocalChangeOfIt_IsAnnounced()
+    {
+        var id = Guid.NewGuid();
+        await _other.Add(new CreateReversalEntryChange(id, "en", new() { ["en"] = "house" }, null, 1, null, null));
+        await _local.DataModel.SyncWith(OverOther());
+        await _other.Add(new JsonPatchChange<ReversalEntry>(id, new JsonPatchDocument<ReversalEntry>().Replace(r => r.Form["en"], "home")));
+        await _local.Add(new DeleteChange<ReversalEntry>(id));
+
+        (await EventsOfASync()).Should().ContainSingle().Which.ChangedEntryIds.Should().BeEmpty();
     }
 
     private async Task<List<EntriesChangedEvent>> EventsOfASync()
