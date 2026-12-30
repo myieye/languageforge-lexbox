@@ -306,14 +306,15 @@
           description: [typedForm, writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed)].filter(Boolean).join(': ')});
         return;
       }
-      offerToUndoMeaning(result.entry, result.sense);
       if ('elsewhere' in result) {
+        offerToUndoMeaning(result.entry, result.sense);
         if (requester !== request) return;
         errors = [pt(
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the sense to ${labels.word(result.entry)}.`,
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the meaning to ${labels.word(result.entry)}.`, viewService.currentView)];
         return;
       }
+      offerToUndoMeaning(result.entry, saveMeaningTypedSince(id, typed, result));
       drafts.delete(id);
       if (requester !== request) return; // closed meanwhile
       addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
@@ -327,6 +328,22 @@
       creating.delete(id);
       loading = false;
     }
+  }
+
+  /** What was typed while the meaning was being added, also if the dialog was closed after that */
+  function saveMeaningTypedSince(draftId: string, sent: ISense, {entry: target, sense: added}: {entry: IEntry, sense: ISense}): ISense {
+    if (entry.id === draftId) {
+      editor?.commitFields();
+      storeDraft(drafts.get(draftId)?.sent);
+    }
+    const typed = drafts.get(draftId)?.sense;
+    if (!typed || same(sent, typed) || !writingSystemService.hasGlossOrDef(typed)) return added; // discarded, unchanged or emptied
+    const {id, entryId, exampleSentences} = added;
+    const [before, after] = [sent, typed].map(meaning => ({...meaning, id, entryId, exampleSentences}));
+    const withMeaning = (meaning: ISense) => ({...target, senses: target.senses.map(other => other.id === id ? meaning : other)});
+    // Compared with what was sent, so that only what was typed since is written
+    autosave.save(withMeaning(before), withMeaning(after));
+    return after;
   }
 
   function headwordOf(newEntry: IEntry): string {
