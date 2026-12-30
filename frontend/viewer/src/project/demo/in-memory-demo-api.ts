@@ -2,6 +2,10 @@
 
 import {
   DotnetService,
+  AllomorphKind,
+  type IAllomorph,
+  type IMultiString,
+  type INewAllomorphType,
   type IComplexFormComponent,
   type IComplexFormType,
   type ICreateEntryOptions,
@@ -197,6 +201,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       demoApi: inMemoryLexboxApi,
       async setWrite(write: boolean) {
         inMemoryLexboxApi.setWrite(write);
+        await projectContext.refetchFeatures();
+      },
+      async setAllomorphs(allomorphs: IAllomorph[], newType?: INewAllomorphType) {
+        inMemoryLexboxApi.setAllomorphs(allomorphs, newType);
         await projectContext.refetchFeatures();
       },
       async setOpenWithFlex(openWithFlex: boolean) {
@@ -415,6 +423,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     this.#offerMerging = offer;
     this.#undoMerge = undo;
   }
+  #allomorphs?: IAllomorph[];
+  #newAllomorphType?: INewAllomorphType;
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
@@ -424,6 +434,31 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   /** Test-only: toggle the "Open in FieldWorks" feature exposed by {@link supportedFeatures}. */
   setOpenWithFlex(openWithFlex: boolean) {
     this.#openWithFlex = openWithFlex;
+  }
+
+  /** Test-only: act like a FieldWorks project, where entries can have allomorphs. Set it before opening an entry. */
+  setAllomorphs(allomorphs: IAllomorph[], newType?: INewAllomorphType) {
+    this.#allomorphs = allomorphs;
+    this.#newAllomorphType = newType;
+  }
+
+  getAllomorphs(entryId: string): Promise<IAllomorph[]> {
+    if (!this.#allomorphs) return Promise.reject(new Error('Allomorphs are only supported by FieldWorks projects'));
+    return Promise.resolve(this.#allomorphs.filter(a => a.entryId === entryId));
+  }
+
+  getNewAllomorphType(entryId: string): Promise<INewAllomorphType> {
+    return Promise.resolve(this.#newAllomorphType ?? {morphType: this._entries.find(e => e.id === entryId)?.morphType});
+  }
+
+  addAllomorph(entryId: string, id: string, form: IMultiString, morphType: MorphTypeKind): Promise<IAllomorph> {
+    const entry = this._entries.find(e => e.id === entryId);
+    if (!this.#allomorphs || !entry) return Promise.reject(new Error('Can\'t add an allomorph'));
+    const kind = [MorphTypeKind.Prefix, MorphTypeKind.Suffix].includes(morphType) ? AllomorphKind.Affix : AllomorphKind.Stem;
+    const allomorph: IAllomorph = {id, entryId, isLexemeForm: false, form, morphType, kind, isAbstract: false, environments: []};
+    this.#allomorphs = [...this.#allomorphs, allomorph];
+    this.#projectEventBus.notifyEntryUpdated(entry);
+    return Promise.resolve(allomorph);
   }
 
   supportedFeatures() {
@@ -439,6 +474,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       commentWrite: this.#comments,
       mergeEntries: this.#write && this.#offerMerging,
       undoMergeEntries: this.#write && this.#offerMerging && this.#undoMerge,
+      allomorphs: this.#allomorphs !== undefined,
     } satisfies IMiniLcmFeatures);
   }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {MorphTypeKind, type IEntry, type IWritingSystem} from '$lib/dotnet-types';
+  import {MorphTypeKind, ViewBase, type IEntry, type IWritingSystem} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
   import {entityConfig, type EntryFieldId} from '../../views/entity-config';
@@ -10,6 +10,8 @@
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
   import VariantLinks from '../field-editors/VariantLinks.svelte';
+  import AlternateForms from '../field-editors/AlternateForms.svelte';
+  import {useAlternateForms} from '../allomorphs.svelte';
   import type {EditorSubGridProps} from '$lib/components/editor/editor-sub-grid.svelte';
   import {mergeProps} from 'bits-ui';
   import {initSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
@@ -68,6 +70,11 @@
   const entryFields = $derived(shownFields.current);
   const fields = $derived(fieldRecord(entryFields));
   const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
+  // Not one of the view's fields: those come from Entry, and custom views would offer it where it can't show
+  const alternateForms = useAlternateForms(() => !modalMode && viewService.currentView.base === ViewBase.FieldWorks ? entry : undefined);
+  const showAllomorphs = $derived(!!alternateForms.current.length || (!readonly && !!alternateForms.newType));
+  const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
+    field.fieldId === 'variants' ? [field, {fieldId: 'allomorphs', show: showAllomorphs}] : field));
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
@@ -76,16 +83,17 @@
 
   function morphTypeDisabledReason(kind: MorphTypeKind): string | undefined {
     if (newEntry) return undefined;
-    switch (morphTypeChangeProblem(entry, kind)) {
+    switch (morphTypeChangeProblem(entry, kind, !!alternateForms.current.length)) {
       case 'unsupported': return $t`Only possible in FieldWorks Classic`;
       case 'hasComponents': return $t`Remove the components first`;
+      case 'hasAllomorphs': return $t`Change the allomorphs too, in FieldWorks Classic`;
     }
   }
   const canChangeMorphType = $derived(morphTypeOptions
     .some(mt => mt.kind !== entry.morphType && !morphTypeDisabledReason(mt.kind)));
 </script>
 
-<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(entryFields) } })}>
+<Editor.SubGrid {...mergeProps(rest, { class: 'gap-2', style: { gridTemplateAreas: objectTemplateAreas(gridFields) } })}>
   <Editor.Field.Root fieldId="lexemeForm" class={cn(fields.lexemeForm?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.entry.lexemeForm.label)} helpId={entityConfig.entry.lexemeForm.helpId} />
     <Editor.Field.Body subGrid>
@@ -190,6 +198,15 @@
           {entry} />
       </Editor.Field.Body>
     </Editor.Field.Root>
+
+    {#if showAllomorphs}
+      <Editor.Field.Root style="grid-area: allomorphs" data-field-id="allomorphs">
+        <Editor.Field.Title name={$t`Allomorphs`} />
+        <Editor.Field.Body>
+          <AlternateForms {alternateForms} {entry} {readonly} />
+        </Editor.Field.Body>
+      </Editor.Field.Root>
+    {/if}
   {/if}
 
   <Editor.Field.Root fieldId="literalMeaning" class={cn(fields.literalMeaning?.show || 'hidden')}>
