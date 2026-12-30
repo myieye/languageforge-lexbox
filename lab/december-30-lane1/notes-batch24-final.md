@@ -1,0 +1,1 @@
+Final ed81b7891. Results in /tmp/run/b24f/. #344 ac38a09de has the same database fix as here. Whole-project check: 33 of 37, four expectations about reversal links are out of date since #233. Groundwork 942f49f14; its bridge tests clash when classes load projects at once, because #164 is not in it.

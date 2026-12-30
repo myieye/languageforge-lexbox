@@ -1,0 +1,20 @@
+# notes: old rewrites
+- worktrees: or-dev (develop), or-nov (develop before Harmony rc.498, Nov 30), or-293 (homograph-dynamic, local branch or-293), or-top (claude/lab-old-rewrites from tryout-25)
+- Finding 1: Harmony keeps unknown members only since #178 (Nov 27; in develop since Dec 1, 1c2066769). Model versions in develop since Oct 23. So builds Oct 23 to Nov 30 drop IsNumberedInReplay.
+- Decision: no new member. 0 means "number it in replay" when authored at version >= 4 (int, JSON same as develop's). Import: patches wrong FieldWorks numbers after creating.
+- Guard: LcmCrdt.Tests/OldBuild (Written.verified.json, StoredByDevelop.json, OldBuild.cs, README)
+- 293: local commit eab0e034b on or-293 (504 LcmCrdt tests green), merged locally into or-base, or-298, or-362; not pushed until the sync tests are done.
+- First idea for import (patch after the import) was replaced: it renumbered big groups again and again. Now a wrong 0 is written as create with 1 + patch 0.
+- Real builds: tools in /tmp/run/or-old (dev, nov = OldBuild.cs; hdev, hnov, h293, htop = harness with author/receive/import).
+- develop build received 62 commits, was updated: same numbers as the author.
+- #293: 99 changes of all types develop knows: develop and the November build store them without any difference.
+- Builds before Oct 23 (no model versions) drop AuthoredModelVersion: can't be cured by any format.
+- Pushed: #293 fb931bea9, merge-dynamic-screens-base, #298, #362, claude/lab-old-rewrites. Local: 293 111+504+41 sync, 362 193, top 261 green. CI started by hand on 293, 298, lab-old-rewrites.
+- Class result: 57 types, 99 changes. develop: none differs. November build: only CreateCustomViewChange and EditCustomViewChange (read-only lists dropped, #340).
+- Open: import time before/after (/tmp/run/or-imp.txt), options table.
+- Final heads: #293 796c8ec53 (fb931bea9 fix, b493d7a6a verified files, 796c8ec53 batch size), base 6c5945e6e, #298 f398253a4, #362 3b6719117, lab-old-rewrites 58d406f79. CI started by hand on all four.
+- Import of 20,000 words, cpu: 30.8 s without lookups, 44.8 s with batches of 1000, 34.3 s with 10000 (now).
+- Rich history (all kinds of edits) through develop and November builds: /tmp/run/or-old/r
+- Final local tests: top 293 green, #293 184 green. Rich history of 82 commits (31 types): develop sends on all unchanged and is identical after its update; the November build loses 3 of 3 read-only marks and nothing else.
+- #21/#31 (CreateSensePictureChange.PickedOrder, old PRs, not in try-out 25) have the same weakness for builds before December. Not run against a build, only read.
+- Open: CI runs, nobody else has read the fix. Worktrees removed; tools in /tmp/run/or-old.
