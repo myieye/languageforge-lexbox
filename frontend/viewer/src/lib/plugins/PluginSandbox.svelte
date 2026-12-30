@@ -217,10 +217,11 @@
   {/key}
 {/if}
 
+<!-- An open entry would cover the request, so the request waits until the entry is closed. -->
 <PluginWriteConfirmDialog
   {pluginName}
   {writeMode}
-  operation={pendingWrite?.operation}
+  operation={entryDialogOpen ? undefined : pendingWrite?.operation}
   onResult={resolvePendingWrite}
 />
 
