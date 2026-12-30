@@ -349,6 +349,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
                 Analysis = null
             });
         yield return new ChangeWithDependencies(editCustomViewChange, [createCustomViewChange]);
+        yield return new ChangeWithDependencies(new SetViewAssignmentChange(ViewAssignment.EveryoneId, customView.Id.ToString()), [createCustomViewChange]);
 
         var plugin = new Plugin
         {

@@ -91,6 +91,10 @@ msgstr ""
 msgid "(no headword)"
 msgstr ""
 
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "(unavailable view)"
+msgstr ""
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(unknown)"
 msgstr "(inconnu)"
@@ -1418,6 +1422,10 @@ msgstr "Le tableau de bord n'a pas pu être chargé"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Decline"
+msgstr ""
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+msgid "Default view"
 msgstr ""
 
 #. Field label
@@ -4011,6 +4019,10 @@ msgstr ""
 msgid "Removed picture"
 msgstr ""
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Removed the default view"
+msgstr ""
+
 #. Button to reopen in FieldWorks
 #: src/lib/components/OpenInFieldWorksButton.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
@@ -4380,6 +4392,10 @@ msgstr ""
 #. Activity-log line. The FieldWorks homograph number (disambiguates entries with the same headword) was set; a chip with the number follows.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set homograph number to"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Set the default view"
 msgstr ""
 
 #. Sidebar menu item
@@ -5414,12 +5430,17 @@ msgid "Version"
 msgstr ""
 
 #. Button label
+#: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
 msgstr "Voir"
 
 #: src/lib/entry-editor/EditEntryDialog.svelte
 msgid "View {0}"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "view assignment"
 msgstr ""
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).

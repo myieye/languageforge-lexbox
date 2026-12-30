@@ -59,6 +59,9 @@
         return value === WritingSystemType.Analysis || value === 'Analysis' ? $t`Analysis` : $t`Vernacular`;
       case 'viewBase':
         return value === FW_CLASSIC_VIEW.base ? FW_CLASSIC_VIEW.name : value === FW_LITE_VIEW.base ? FW_LITE_VIEW.name : String(value);
+      case 'view':
+        // Deleted, or only a later version has it
+        return viewService.views.find((view) => view.id === value)?.name ?? $t`(unavailable view)`;
       default:
         return String(value);
     }

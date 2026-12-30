@@ -79,6 +79,7 @@ internal static class ActivityChangeInfoResolver
                 case RemovePublicationChange r: publicationIds.Add(r.PublicationId); break;
                 case AddComplexFormTypeChange a: complexFormTypeIds.Add(a.ComplexFormType.Id); break;
                 case RemoveComplexFormTypeChange r: complexFormTypeIds.Add(r.ComplexFormTypeId); break;
+                case SetViewAssignmentChange { ViewId: { } viewId } when Guid.TryParse(viewId, out var id): customViewIds.Add(id); break;
                 case AddEntryComponentChange a:
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
@@ -251,6 +252,8 @@ internal static class ActivityChangeInfoResolver
             RemovePublicationChange r when publications.TryGetValue(r.PublicationId, out var publication) => Label(publication.Name),
             AddComplexFormTypeChange a when complexFormTypes.TryGetValue(a.ComplexFormType.Id, out var cft) => Label(cft.Name),
             RemoveComplexFormTypeChange r when complexFormTypes.TryGetValue(r.ComplexFormTypeId, out var cft) => Label(cft.Name),
+            // A view that comes with the app is named by the viewer, which translates it.
+            SetViewAssignmentChange { ViewId: { } viewId } when Guid.TryParse(viewId, out var id) && customViews.TryGetValue(id, out var view) => NullIfEmpty(view.Name),
             // Sense create/delete pair with the ResolveSubject override above: subject is the parent entry
             // headword, target names the sense ("gwa₁ · Added sense senseN").
             CreateSenseChange or DeleteChange<Sense> when senses.TryGetValue(change.EntityId, out var sense) => SenseLabel(sense),

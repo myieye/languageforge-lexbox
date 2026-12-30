@@ -52,6 +52,10 @@
     TypeDiscriminator: UserComment
   },
   {
+    DerivedType: ViewAssignment,
+    TypeDiscriminator: ViewAssignment
+  },
+  {
     DerivedType: WritingSystem,
     TypeDiscriminator: WritingSystem
   }

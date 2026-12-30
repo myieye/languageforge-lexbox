@@ -10,6 +10,7 @@ public class ActivityChangeInfoResolverCoverageTests : HistoryServiceActivityTes
     {
         ["RemoteResource"] = "Media upload plumbing (Harmony type, not IObjectWithId); the filename lives on " +
             "the resource service, not a projected table, and only one of its change types carries it inline.",
+        ["ViewAssignment"] = "There is one for the whole project. The summary says that the default view was set, and Target names the view.",
     };
 
     [Fact]

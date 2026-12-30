@@ -459,6 +459,12 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(found ? (JSON.parse(JSON.stringify(found)) as ICustomView) : undefined);
   }
 
+  private _defaultView: string | undefined;
+
+  getDefaultView(): Promise<string | undefined> {
+    return Promise.resolve(this._defaultView);
+  }
+
   private _entries = entries;
 
   private _Entries(): IEntry[] {
@@ -771,6 +777,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   deleteCustomView(_id: string): Promise<void> {
     this._customViews = this._customViews.filter(v => v.id !== _id);
+    return Promise.resolve();
+  }
+
+  setDefaultView(viewId: string | undefined): Promise<void> {
+    this._defaultView = viewId;
     return Promise.resolve();
   }
 

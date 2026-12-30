@@ -93,6 +93,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<string?> GetDefaultView()
+    {
+        return _wrappedApi.GetDefaultView();
+    }
+
+    [JSInvokable]
     public Task<ComplexFormType?> GetComplexFormType(Guid id)
     {
         return _wrappedApi.GetComplexFormType(id);
@@ -279,6 +285,13 @@ public class MiniLcmJsInvokable(
     public async Task DeleteCustomView(Guid id)
     {
         await _wrappedApi.DeleteCustomView(id);
+        OnDataChanged();
+    }
+
+    [JSInvokable]
+    public async Task SetDefaultView(string? viewId)
+    {
+        await _wrappedApi.SetDefaultView(viewId);
         OnDataChanged();
     }
 

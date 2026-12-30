@@ -2,6 +2,7 @@
   import {T, t} from 'svelte-i18n-lingui';
   import {Icon} from '$lib/components/ui/icon';
   import {getEntityConfig} from '$lib/views/entity-config';
+  import {BUILT_IN_VIEWS} from '$lib/views/view-data';
   import {pt, tvt, type ViewText} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
@@ -109,6 +110,7 @@
       plugin: $t`plugin`,
       morphType: $t`morph type`,
       customView: $t`custom view`,
+      viewAssignment: $t`view assignment`,
     };
     return nouns[object];
   }
@@ -234,6 +236,9 @@
   {#if fact.action === 'add'}{$t`Added picture`}{:else if fact.action === 'remove'}{$t`Removed picture`}{:else if fact.action === 'update'}{$t`Updated picture`}{:else}{$t`Reordered pictures`}{/if}
 {:else if fact.kind === 'setMainPublication'}
   {$t`Set as the main publication`}
+{:else if fact.kind === 'setDefaultView'}
+  {@const name = target?.text ?? BUILT_IN_VIEWS.find((view) => view.id === fact.viewId)?.name}
+  {#if !fact.viewId}{$t`Removed the default view`}{:else}{$t`Set the default view`}{#if name}:{@render chip(name)}{/if}{/if}
 {:else if fact.kind === 'bulkCreate'}
   {$t`Created ${fact.count} ${bulkNoun(fact.noun)}`}
 {:else if fact.kind === 'mediaResource'}
