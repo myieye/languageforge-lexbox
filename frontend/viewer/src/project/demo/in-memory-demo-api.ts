@@ -644,8 +644,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     if (!entry) throw new Error(`Entry ${entryGuid} not found`);
     const sense = entry.senses.find(s => s.id === senseGuid);
     if (!sense) throw new Error(`Sense ${senseGuid} not found`);
-    // Generated demo senses may omit `pictures` entirely, so default it rather than spread undefined.
-    sense.pictures = [...(sense.pictures ?? []), picture];
+    sense.pictures = [...sense.pictures, picture];
     this.#projectEventBus.notifyEntryUpdated(entry);
     return Promise.resolve(picture);
   }
