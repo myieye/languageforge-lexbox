@@ -275,6 +275,29 @@ describe('nothing is lost', () => {
     expect(stored.size).toBe(1);
   });
 
+  it('a word of a window that opened later is taken over too', async () => {
+    vi.stubGlobal('navigator', {locks: fakeLocks()});
+    const first = openAndClose('crdt:two windows');
+    await first.words.start();
+    const later = openAndClose('crdt:two windows');
+    await later.words.start();
+    failNext.saveFile = 'before';
+    record(later.words);
+    await settled(later.words);
+    window.dispatchEvent(new Event('focus'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(first.words.words).toEqual([]);
+
+    later.close();
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy());
+    await settled(first.words);
+    expect(first.words.words).toHaveLength(1);
+    first.close();
+    vi.unstubAllGlobals();
+  });
+
   it('a word that another window works on is taken over when that window closes', async () => {
     vi.stubGlobal('navigator', {locks: fakeLocks()});
     const {words, close} = openAndClose();

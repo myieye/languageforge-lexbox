@@ -9,6 +9,7 @@ import {defaultEntry, defaultSense, randomId} from '$lib/utils';
 import {delay} from '$lib/utils/time';
 import {generatedMediaFilename} from '$lib/utils/media-filename';
 import {useWritingSystemService} from '$project/data';
+import {useEventListener} from 'runed';
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {useProjectContext} from '$project/project-context.svelte';
 import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
@@ -130,6 +131,9 @@ export class AddedWords {
   readonly #options: Options;
   /** Names the lock that this window holds as long as it works on its words and drafts */
   readonly session = randomId();
+  /** Their words are here, or come when they end */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never shown
+  readonly #knownSessions = new Set([this.session]);
   words = $state.raw<AddedWord[]>([]);
   current = $state.raw<AddedWord>();
   /** Taken off the list, but still in the project until something else is done */
@@ -148,6 +152,8 @@ export class AddedWords {
     this.#options = options;
     this.project = options.project;
     onConnectionRestored(() => this.retryAll());
+    // A window that was opened later may be closed now
+    useEventListener(() => window, 'focus', () => this.#started && void this.#takeOverAll());
     $effect(() => () => void this.#close());
   }
 
@@ -158,10 +164,15 @@ export class AddedWords {
 
   async #start(): Promise<void> {
     if (navigator.locks) void navigator.locks.request(lockName(this.session), () => this.#closed);
+    await this.#takeOverAll();
+  }
+
+  async #takeOverAll(): Promise<void> {
     try {
-      const sessions = (await this.#stored()).map(({session}) => session).filter(session => session !== this.session);
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only to have each once
-      await Promise.all([...new Set(sessions)].map(session => this.#takeOver(session)));
+      const sessions = new Set((await this.#stored()).map(({session}) => session).filter(session => !this.#knownSessions.has(session)));
+      sessions.forEach(session => this.#knownSessions.add(session));
+      await Promise.all([...sessions].map(session => this.#takeOver(session)));
     } catch (error) {
       logError(error);
     }
