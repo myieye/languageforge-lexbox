@@ -35,9 +35,9 @@ Then choose **Create dictionary**. It opens straight away, and you can add your 
 ### If your language isn't in the list
 
 Try another spelling, or another name that people use for it. If it really isn't there, choose
-**My language isn't listed** and type its name. The language then gets a temporary code that
-starts with `qaa`. If you plan to work with others, first ask them which code they use, because
-you can't change it later.
+**My language isn't listed** and type its name. The language then gets a code that
+starts with `qaa`, and you can't change it later. If others work on this language too, first ask
+them if it already has a code, and search for that.
 
 ## What works and what doesn't
 

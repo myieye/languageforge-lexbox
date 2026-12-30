@@ -1604,6 +1604,10 @@ msgstr "Discard"
 msgid "Display as"
 msgstr "Display as"
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Does your team already have a dictionary on Lexbox, the website for sharing dictionaries? Then log in and download that one. The two can't be combined later."
+msgstr "Does your team already have a dictionary on Lexbox, the website for sharing dictionaries? Then log in and download that one. The two can't be combined later."
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Don't allow"
 msgstr "Don't allow"
@@ -1938,6 +1942,10 @@ msgstr "Error getting sync status."
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
 msgstr "Every entry already has this field filled in."
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Every language has a short code. Yours will be {0}, and you can't change it later. If others work on this language too, first ask them if it already has a code, and search for that."
+msgstr "Every language has a short code. Yours will be {0}, and you can't change it later. If others work on this language too, first ask them if it already has a code, and search for that."
 
 #: src/project/tasks/TaskView.svelte
 msgid "Every word already has this field filled in."
@@ -2565,16 +2573,8 @@ msgid "Internet"
 msgstr "Internet"
 
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
-msgid "Is your team's dictionary already on Lexbox? Then log in and download it instead. A new dictionary can't be combined with it later."
-msgstr "Is your team's dictionary already on Lexbox? Then log in and download it instead. A new dictionary can't be combined with it later."
-
-#: src/home/new-dictionary/LanguagePicker.svelte
-msgid "It gets a temporary code: {0}. The code can't be changed later. If you plan to work with others, first ask them which code they use."
-msgstr "It gets a temporary code: {0}. The code can't be changed later. If you plan to work with others, first ask them which code they use."
-
-#: src/home/new-dictionary/NewDictionaryDialog.svelte
-msgid "It isn't backed up, and you can't share it through Lexbox or open it in FieldWorks Classic yet. If this device is lost or broken, the dictionary is lost too."
-msgstr "It isn't backed up, and you can't share it through Lexbox or open it in FieldWorks Classic yet. If this device is lost or broken, the dictionary is lost too."
+msgid "It isn't backed up: if this device is lost or broken, the dictionary is lost too. You can't share it through Lexbox or open it in FieldWorks Classic yet."
+msgstr "It isn't backed up: if this device is lost or broken, the dictionary is lost too. You can't share it through Lexbox or open it in FieldWorks Classic yet."
 
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
 #: src/DotnetProjectView.svelte

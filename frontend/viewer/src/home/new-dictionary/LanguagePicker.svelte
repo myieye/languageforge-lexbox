@@ -148,7 +148,7 @@
         <Input id="{uid}-name" bind:ref={nameInput} bind:value={unlistedName} maxlength={100} autocapitalize="words" autocomplete="off" aria-describedby="{uid}-code" />
       </div>
       <p id="{uid}-code" class="text-sm text-muted-foreground">
-        {$t`It gets a temporary code: ${unlistedLanguageCode(unlistedName)}. The code can't be changed later. If you plan to work with others, first ask them which code they use.`}
+        {$t`Every language has a short code. Yours will be ${unlistedLanguageCode(unlistedName)}, and you can't change it later. If others work on this language too, first ask them if it already has a code, and search for that.`}
       </p>
       <Button type="submit" class="w-full" disabled={!unlistedName.trim()}>{$t`Use this language`}</Button>
     </form>

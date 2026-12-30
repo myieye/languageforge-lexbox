@@ -1609,6 +1609,10 @@ msgstr "Kataa mabadiliko"
 msgid "Display as"
 msgstr "Onyesha kama"
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Does your team already have a dictionary on Lexbox, the website for sharing dictionaries? Then log in and download that one. The two can't be combined later."
+msgstr ""
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Don't allow"
 msgstr ""
@@ -1943,6 +1947,10 @@ msgstr "Hitilafu katika kupata hali ya kuoanisha."
 #: src/project/tasks/TaskView.svelte
 msgid "Every entry already has this field filled in."
 msgstr "Kila ingizo tayari lina sehemu hii imejazwa."
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Every language has a short code. Yours will be {0}, and you can't change it later. If others work on this language too, first ask them if it already has a code, and search for that."
+msgstr ""
 
 #: src/project/tasks/TaskView.svelte
 msgid "Every word already has this field filled in."
@@ -2570,15 +2578,7 @@ msgid "Internet"
 msgstr ""
 
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
-msgid "Is your team's dictionary already on Lexbox? Then log in and download it instead. A new dictionary can't be combined with it later."
-msgstr ""
-
-#: src/home/new-dictionary/LanguagePicker.svelte
-msgid "It gets a temporary code: {0}. The code can't be changed later. If you plan to work with others, first ask them which code they use."
-msgstr ""
-
-#: src/home/new-dictionary/NewDictionaryDialog.svelte
-msgid "It isn't backed up, and you can't share it through Lexbox or open it in FieldWorks Classic yet. If this device is lost or broken, the dictionary is lost too."
+msgid "It isn't backed up: if this device is lost or broken, the dictionary is lost too. You can't share it through Lexbox or open it in FieldWorks Classic yet."
 msgstr ""
 
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.

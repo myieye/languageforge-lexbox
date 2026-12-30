@@ -234,7 +234,7 @@
               </Anchor>
             </DevContent>
             <FlagContent flag="new-dictionary">
-              <ListItem icon="i-mdi-book-plus-outline" class="mb-2" onclick={() => newDictionaryDialog?.openDialog()}>
+              <ListItem role="button" icon="i-mdi-book-plus-outline" class="mb-2" onclick={() => newDictionaryDialog?.openDialog()}>
                 <span>{$t`New dictionary`}</span>
                 <span class="text-sm text-muted-foreground">{$t`Start an empty dictionary on this device`}</span>
               </ListItem>

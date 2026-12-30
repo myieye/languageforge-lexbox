@@ -40,6 +40,7 @@
   let accounts = $state<IServerStatus[]>([]);
   // undefined while loading; null when we don't know their Lexbox account, so they're credited by a local name
   let account = $state<IServerStatus | null>();
+  let accountsLoaded: Promise<void> | undefined;
 
   const wordsError = $derived(submitted && !words ? $t`Choose the language of the words` : undefined);
   const meaningsError = $derived(submitted && !meanings ? $t`Choose the language of the meanings` : undefined);
@@ -58,7 +59,7 @@
     authorName = '';
     accounts = [];
     account = undefined;
-    void loadLexboxAccounts();
+    accountsLoaded = loadLexboxAccounts();
     void projectsService.searchLanguages(''); // loads the languages, so that the first search is fast
     if (askForAuthorName) void platformFeatures.service.suggestedAuthorName().then(suggested => { if (!authorName && suggested) authorName = suggested; });
     open = true;
@@ -67,15 +68,22 @@
   async function loadLexboxAccounts() {
     // Hosts without Lexbox login (e.g. Storybook) have no auth service
     const authService = window.lexbox.ServiceProvider.tryGetService(DotnetService.AuthService);
-    const servers = await authService?.servers() ?? [];
-    accounts = servers.filter(s => s.loggedIn);
-    account = accounts[0] ?? await projectsService.knownLexboxAccount() ?? null;
+    try {
+      const servers = await authService?.servers() ?? [];
+      accounts = servers.filter(s => s.loggedIn);
+      account = accounts[0] ?? await projectsService.knownLexboxAccount() ?? null;
+    } catch (e) {
+      account = null;
+      throw e;
+    }
   }
 
   async function create(e: Event) {
     e.preventDefault();
     if (loading) return;
     submitted = true;
+    await accountsLoaded?.catch(() => {}); // or nobody would be asked for their name
+    if (loading) return;
     if (!words || !meanings || !name.trim() || authorNameMissing) {
       await tick();
       form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -121,7 +129,7 @@
       <Dialog.DialogHeader>
         <Dialog.DialogTitle>{$t`New dictionary`}</Dialog.DialogTitle>
         <Dialog.DialogDescription>
-          {$t`Is your team's dictionary already on Lexbox? Then log in and download it instead. A new dictionary can't be combined with it later.`}
+          {$t`Does your team already have a dictionary on Lexbox, the website for sharing dictionaries? Then log in and download that one. The two can't be combined later.`}
         </Dialog.DialogDescription>
       </Dialog.DialogHeader>
       <div class="flex flex-col gap-1.5">
@@ -181,7 +189,7 @@
         <Icon icon="i-mdi-information-outline" class="size-5 shrink-0" />
         <div class="space-y-1">
           <p class="font-medium">{$t`This dictionary is only on this device`}</p>
-          <p>{$t`It isn't backed up, and you can't share it through Lexbox or open it in FieldWorks Classic yet. If this device is lost or broken, the dictionary is lost too.`}</p>
+          <p>{$t`It isn't backed up: if this device is lost or broken, the dictionary is lost too. You can't share it through Lexbox or open it in FieldWorks Classic yet.`}</p>
           {#if showFolderHint}
             <p>{$t`You can keep a copy on a USB drive: open Sync Changes in the dictionary and choose USB Drive / Folder.`}</p>
           {/if}

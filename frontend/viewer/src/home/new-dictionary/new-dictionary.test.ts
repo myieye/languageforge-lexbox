@@ -8,6 +8,10 @@ describe('unlistedLanguageCode', () => {
     ['Kofán é', 'qaa-x-kofane'],
     ['ภาษา', 'qaa'],
     ['', 'qaa'],
+    ['X', 'qaa'],
+    ['Audio', 'qaa'],
+    ['Emic', 'qaa'],
+    ['Étic', 'qaa'],
   ])('%s gives %s', (name, code) => {
     expect(unlistedLanguageCode(name)).toBe(code);
   });
