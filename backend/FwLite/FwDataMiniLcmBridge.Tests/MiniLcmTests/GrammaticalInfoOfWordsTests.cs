@@ -79,7 +79,7 @@ public class GrammaticalInfoOfWordsTests(ProjectLoaderFixture fixture) : IAsyncL
     private sealed class Data
     {
         public required ILexSense Changed;
-        private readonly List<(IWfiMorphBundle Word, string Info, string Name)> _words = [];
+        private readonly List<(IWfiMorphBundle Word, ILexSense? Sense, string Info, string Name)> _words = [];
         private readonly List<(ILexSense Sense, string Info, string Name)> _others = [];
 
         public static async Task<Data> Create(GrammaticalInfoOfWordsTests test, SharedWith sharedWith, Words words)
@@ -136,7 +136,7 @@ public class GrammaticalInfoOfWordsTests(ProjectLoaderFixture fixture) : IAsyncL
             var bundle = test.Get<IWfiMorphBundleFactory>().Create();
             analysis.MorphBundlesOS.Add(bundle);
             (bundle.MsaRA, bundle.SenseRA) = (info, sense);
-            _words.Add((bundle, Describe(info), name));
+            _words.Add((bundle, sense, Describe(info), name));
         }
 
         private static string Describe(IMoMorphSynAnalysis? info) =>
@@ -146,8 +146,9 @@ public class GrammaticalInfoOfWordsTests(ProjectLoaderFixture fixture) : IAsyncL
         {
             foreach (var (sense, info, name) in _others)
                 if (Describe(sense.MorphoSyntaxAnalysisRA) != info) yield return (name, "has another part of speech");
-            foreach (var (word, info, name) in _words)
+            foreach (var (word, sense, info, name) in _words)
             {
+                if (word.SenseRA != sense) yield return ($"the meaning of {name}", "changed");
                 if (word.MsaRA is null) yield return (name, "lost it");
                 // LibLCM gives all words with a meaning the info that the meaning gets
                 else if (Describe(word.MsaRA) != info && !(word.SenseRA == Changed && word.MsaRA == Changed.MorphoSyntaxAnalysisRA)) yield return (name, $"has {Describe(word.MsaRA)}");
