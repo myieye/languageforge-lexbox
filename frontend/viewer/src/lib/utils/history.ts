@@ -47,11 +47,11 @@ async function doHistoryChange(change: HistoryChange): Promise<void> {
   }
 }
 
-// iOS WKWebView can take well over 100ms to deliver popstate after history.back(). Timing out
+// iOS WKWebView can take well over 100ms to deliver popstate after history.back(), and a busy WebKit seconds. Timing out
 // early lets the next queued change (e.g. a dialog's pushState) run first, and the late popstate
 // is then taken as a real back press, closing that dialog. Callers only wait after a change that
 // does trigger popstate, so a generous timeout costs nothing in the normal case.
-export async function awaitPopstate(timeout = 1000): Promise<boolean> {
+export async function awaitPopstate(timeout = 10_000): Promise<boolean> {
   const controller = new AbortController();
   const result = await Promise.any([
     new Promise<'popstate'>(resolve => {
