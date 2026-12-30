@@ -127,9 +127,10 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
 
         (await Rewrites(new SetPartOfSpeechChange(sense.Id, null))).Should().BeFalse();
         (await Rewrites(new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 5))).Should().BeFalse();
-        (await Rewrites(Patch<Entry>(entry.Id, p => p.Replace(e => e.Note, Rich("en", "note"))))).Should().BeFalse();
+        (await Rewrites(Patch<Entry>(entry.Id, p => p.Replace(e => e.LiteralMeaning, Rich("en", "meaning"))))).Should().BeFalse();
         (await Rewrites(new LcmCrdt.Changes.SetOrderChange<ExampleSentence>(example.Id, 5))).Should().BeFalse();
         (await Rewrites(Patch<Sense>(sense.Id, p => p.Replace(s => s.Gloss, new MultiString { ["en"] = "other" })))).Should().BeTrue();
+        (await Rewrites(Patch<Entry>(entry.Id, p => p.Replace(e => e.Note, Rich("en", "note"))))).Should().BeTrue();
 
         async Task<bool> Rewrites(IChange change)
         {
