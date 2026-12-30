@@ -10,7 +10,7 @@ import StartViewCard from './StartViewCard.svelte';
 const {context} = vi.hoisted(() => ({context: {} as {project: unknown, storage: unknown}}));
 vi.mock('$project/project-context.svelte', async (original) => ({...await original<object>(), useProjectContext: () => context.project}));
 vi.mock('$lib/storage/project-storage.svelte', async (original) => ({...await original<object>(), useProjectStorage: () => context.storage}));
-vi.mock('$lib/views/view-service.svelte', () => ({useViewService: () => ({currentView: FW_LITE_VIEW})}));
+vi.mock('$lib/views/view-service.svelte', () => ({useViewService: () => ({ready: true, currentView: FW_LITE_VIEW})}));
 
 describe('the card that asks for a view', () => {
   let card: ReturnType<typeof mount> | undefined;
