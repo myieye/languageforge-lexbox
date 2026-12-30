@@ -166,7 +166,8 @@ test.describe('Adding one word after another', () => {
     await page.getByRole('dialog').getByRole('button', {name: /Add new word|Add to dictionary|zzcomponent/}).first().click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole('button', {name: 'Add and start another'})).toHaveCount(0);
-    await page.keyboard.press('ControlOrMeta+Enter');
+    // in the field: WebKit focuses it late
+    await word(page).press('ControlOrMeta+Enter');
     await expect(dialog(page)).toBeHidden();
     expect(await stored(page, 'zz')).toHaveLength(1);
   });
