@@ -13,6 +13,13 @@ test('writing systems with the same abbreviation can be told apart', async ({pag
   const labels = page.locator('[data-field-id="lexemeForm"] label');
   await expect(labels.filter({hasText: /^Sen/})).toHaveText(['Sen (seh)', 'Sen (ny)']);
 
+  await page.getByRole('button', {name: 'Toggle filters'}).click();
+  await page.getByRole('button', {name: 'Any writing system'}).click();
+  await page.getByRole('option').filter({hasNotText: 'Sen'}).first().click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', {name: 'Sen (seh), Sen (ny)'})).toBeVisible();
+  await page.getByRole('button', {name: 'Toggle filters'}).click();
+
   await page.getByRole('button', {name: 'Dashboard'}).click();
   const titles = page.locator('section').filter({hasText: 'Vernacular writing systems'}).locator('[data-slot="card-title"]');
   await expect(titles).toHaveCount(4);
