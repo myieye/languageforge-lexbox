@@ -1,6 +1,7 @@
 <script lang="ts">
   import {untrack, type ComponentProps} from 'svelte';
   import {Input} from '../ui/input';
+  import {onFieldClosedByView} from '../editor/field/field-root.svelte';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import {useIdleService} from '$lib/services/idle-service';
@@ -16,7 +17,7 @@
     (newValue) => (value = newValue),
   );
 
-  function onIdle() {
+  function commitAnyChanges() {
     if (guard.isDirty) {
       guard.commitAndUnlock();
       onchange();
@@ -24,8 +25,9 @@
   }
 
   $effect(() => {
-    if (idleService.isIdle) untrack(onIdle);
+    if (idleService.isIdle) untrack(commitAnyChanges);
   });
+  onFieldClosedByView(commitAnyChanges);
 </script>
 
 <Input
