@@ -21,7 +21,8 @@ public class CrdtEntryApi(
     ILogger<CrdtEntryApi> logger)
 {
     // Flush threshold (in accumulated IChange records) for BulkCreateEntries; internal so tests can force multi-batch behavior.
-    internal int BulkCreateBatchSize { get; set; } = 1000;
+    // Each batch goes through all snapshots once to look for homographs, so small ones make a large import slow.
+    internal int BulkCreateBatchSize { get; set; } = 10_000;
 
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
     {
