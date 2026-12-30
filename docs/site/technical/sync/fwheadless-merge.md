@@ -314,6 +314,16 @@ ends with `UnableToSync` and says that Lexbox needs an update. FieldWorks' side 
 update brings everything over. Only an update that knows the change ends this; an admin can't unblock it. FwHeadless's log
 names the change, its commit and its model version.
 
+**A project that can't be read completely.** liblcm keeps a record half empty when it can't load all of it, for
+example because of text in a custom field that isn't defined. The rest would look deleted in FieldWorks, and would
+be gone from the file once that record changes. So the merge reads the whole lexicon before it changes anything, and
+the job ends as `ProjectIncompatible` with the name of the record and how to repair it. A project that is opened
+directly stops when it gets to that record. Records that FW Lite never changes, such as the notebook and texts, don't
+stop anything: liblcm copies them to the new file as they are.
+
+Two cases go unnoticed, in FieldWorks too: elements that liblcm doesn't know, and `AUni` texts in a writing system
+that the project doesn't have.
+
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded
 the project to a newer data model than FwHeadless has, every Send/Receive fails until FwHeadless is updated too, or

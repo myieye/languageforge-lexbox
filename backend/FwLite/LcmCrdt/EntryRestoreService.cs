@@ -31,6 +31,7 @@ public enum LeftOutPartKind
     ComplexForm,
     VariantOf,
     Variant,
+    CustomField,
 }
 
 /// <param name="Entry">its own fields only, without senses and links</param>

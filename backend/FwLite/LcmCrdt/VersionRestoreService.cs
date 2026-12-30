@@ -30,7 +30,7 @@ public record VersionRestores(VersionRestore? Undo, VersionRestore? Restore);
 
 /// <summary>
 /// Goes back in the history of an entry, a sense or an example sentence, by writing the old values of its own fields as an
-/// ordinary edit. Its place, its homograph number and other objects (senses, examples, links, comments) stay as they are.
+/// ordinary edit, custom fields included. Its place, its homograph number and other objects (senses, examples, links, comments) stay as they are.
 /// Either everything goes back to the version after a change, or only what the change did is taken back and the rest stays.
 /// Pictures and translations that were removed come back, but none is ever deleted: a picture may come from another sense.
 /// Only uses existing change types, so older app versions understand it.
@@ -69,7 +69,7 @@ public class VersionRestoreService(
         return true;
     }
 
-    private record Versions(Guid SnapshotId, IObjectWithId Current, IObjectWithId? Before, IObjectWithId After);
+    private record Versions(Guid CommitId, Guid SnapshotId, IObjectWithId Current, IObjectWithId? Before, IObjectWithId After, Dictionary<Guid, CustomFieldDefinition> CustomFields);
 
     private async Task<Versions?> Load(Guid commitId, Guid objectId)
     {
@@ -80,8 +80,21 @@ public class VersionRestoreService(
         if (after.DeletedAt is not null) return null;
         // null when the change created the object
         var before = await dataModel.GetBeforeCommit<IObjectWithId>(commitId, objectId);
-        var versions = new Versions(snapshot.Id, (IObjectWithId)snapshot.Entity.DbObject, before is { DeletedAt: null } ? before : null, after);
+        if (before?.DeletedAt is not null) before = null;
+        var current = (IObjectWithId)snapshot.Entity.DbObject;
+        var versions = new Versions(commitId, snapshot.Id, current, before, after, await FindCustomFields(current, before, after));
         return versions is { Current: ExampleSentence c, After: ExampleSentence a } ? await WithTranslationIds(versions, c, versions.Before as ExampleSentence, a) : versions;
+    }
+
+    /// <summary>The definitions of all custom fields that one of the versions has a text in, also those that were deleted since.</summary>
+    private async Task<Dictionary<Guid, CustomFieldDefinition>> FindCustomFields(params IObjectWithId?[] versions)
+    {
+        var fields = new Dictionary<Guid, CustomFieldDefinition>();
+        foreach (var id in versions.SelectMany(v => CustomTexts(v).Keys).Distinct())
+        {
+            if (await dataModel.GetLatest<CustomFieldDefinition>(id) is { } field) fields[id] = field;
+        }
+        return fields;
     }
 
     /// <summary>An example had one translation without an id of its own. The sync has given it one since. Here it has that one in all versions.</summary>
@@ -112,7 +125,11 @@ public class VersionRestoreService(
             (ExampleSentence c, ExampleSentence b, ExampleSentence a) => WithoutChange(c, b, a),
             _ => throw new NotSupportedException(current.GetType().Name),
         };
-        if (undo) await KeepTextsOfMerged(current as IMergeable, versions.After, version);
+        if (undo)
+        {
+            ((IHasCustomFields)version).CustomFields = WithoutChange(versions);
+            await KeepTextsOfMerged(current as IMergeable, versions.After, version, versions.CustomFields);
+        }
 
         await using var repo = await repoFactory.CreateRepoAsync();
         var missing = new List<(LeftOutPartKind, IObjectWithId)>();
@@ -123,6 +140,7 @@ public class VersionRestoreService(
             (ExampleSentence c, ExampleSentence v) => RestoreExample(c, v),
             _ => throw new NotSupportedException(version.GetType().Name),
         };
+        changes.AddRange(await RestoreCustomFields(versions, version, restored, undo, missing));
         if (changes.Count == 0) return null;
         var writingSystems = await api.GetWritingSystems();
         LeftOutPart[] leftOut = [.. missing.Select(m => new LeftOutPart(m.Item1, ActivityChangeInfoResolver.PlainName(m.Item2, writingSystems)))];
@@ -175,7 +193,7 @@ public class VersionRestoreService(
     /// What was merged into it since brought its texts along, often beside the one that the change wrote. The change didn't do that, and the merged one is gone.
     /// Not headwords: they are chosen, not joined
     /// </summary>
-    private async Task KeepTextsOfMerged(IMergeable? into, IObjectWithId after, IObjectWithId version)
+    private async Task KeepTextsOfMerged(IMergeable? into, IObjectWithId after, IObjectWithId version, Dictionary<Guid, CustomFieldDefinition> customFields)
     {
         foreach (var id in into?.MergedHere ?? [])
         {
@@ -194,7 +212,11 @@ public class VersionRestoreService(
                     }
                     break;
             }
-            await KeepTextsOfMerged(merged, after, version);
+            foreach (var (fieldId, texts) in CustomTexts(merged as IObjectWithId))
+            {
+                if (customFields.TryGetValue(fieldId, out var field)) KeepCustom(field, texts, into as IObjectWithId, after, version);
+            }
+            await KeepTextsOfMerged(merged, after, version, customFields);
         }
 
         static void Keep(RichMultiString now, RichMultiString merged, RichMultiString then, RichMultiString version)
@@ -208,9 +230,41 @@ public class VersionRestoreService(
             }
         }
 
+        static void KeepCustom(CustomFieldDefinition field, RichMultiString merged, IObjectWithId? now, IObjectWithId then, IObjectWithId version)
+        {
+            foreach (var (ws, text) in merged)
+            {
+                if (IsFromMerged(Plain(now), text.GetPlainText(), Plain(then), Plain(version)))
+                    CustomTextMerge.Join(((IHasCustomFields)version).CustomFields!, field, new() { [ws] = text });
+
+                // A single text can have moved to another language with the merge
+                string Plain(IObjectWithId? obj) => CustomTexts(obj).GetValueOrDefault(field.Id, [])
+                    .FirstOrDefault(t => t.Key == ws || field.Type == CustomFieldType.SingleText).Value?.GetPlainText() ?? "";
+            }
+        }
+
         static bool IsFromMerged(string now, string merged, string then, string version) =>
             merged != "" && JoinedTexts.HasWords(now, merged) && !JoinedTexts.HasWords(then, merged) && !JoinedTexts.HasWords(version, merged);
     }
+
+    private static CustomFieldValues WithoutChange(Versions versions)
+    {
+        var (current, before, after) = (CustomTexts(versions.Current), CustomTexts(versions.Before), CustomTexts(versions.After));
+        var texts = current.ToDictionary();
+        foreach (var fieldId in before.Keys.Union(after.Keys))
+        {
+            var (now, old, then) = (current.GetValueOrDefault(fieldId, []), before.GetValueOrDefault(fieldId, []), after.GetValueOrDefault(fieldId, []));
+            // It has one text, in whatever language
+            var isSingle = versions.CustomFields.GetValueOrDefault(fieldId)?.Type == CustomFieldType.SingleText;
+            if (!isSingle) texts[fieldId] = TakeBack(now, old, then);
+            else if (!old.Keys.Union(then.Keys).All(ws => IsSame(Get(old, ws), Get(then, ws)))) texts[fieldId] = old;
+        }
+        return new CustomFieldValues { Texts = texts }.Copy();
+
+        static RichString? Get(RichMultiString texts, WritingSystemId ws) => texts.TryGetValue(ws, out var text) ? text : null;
+    }
+
+    private static Dictionary<Guid, RichMultiString> CustomTexts(IObjectWithId? obj) => (obj as IHasCustomFields)?.CustomFields?.Texts ?? [];
 
     /// <summary>The current texts, but the old ones where the change wrote or emptied one.</summary>
     private static MultiString TakeBack(MultiString current, MultiString before, MultiString after)
@@ -252,6 +306,42 @@ public class VersionRestoreService(
             else if (now is not null) yield return takeBack(now, old, then);
         }
     }
+
+    private async Task<IChange[]> RestoreCustomFields(Versions versions, IObjectWithId version, IObjectWithId restored, bool undo, List<(LeftOutPartKind, IObjectWithId)> missing)
+    {
+        if (versions.CustomFields.Count == 0) return [];
+        ((IHasCustomFields)versions.Current).CustomFields ??= new();
+        var (current, old) = (CustomTexts(versions.Current), CustomTexts(version));
+        var texts = new CustomFieldValues { Texts = current }.Copy();
+        foreach (var (fieldId, field) in versions.CustomFields)
+        {
+            var oldTexts = OldTexts(current.GetValueOrDefault(fieldId, []), old.GetValueOrDefault(fieldId, []));
+            if (field.DeletedAt is not null)
+            {
+                if (oldTexts.Count > 0) missing.Add((LeftOutPartKind.CustomField, field));
+            }
+            // FieldWorks can have had a text that FW Lite didn't know yet
+            else if (undo || old.ContainsKey(fieldId) || await KnewCustomField(versions.CommitId, fieldId))
+            {
+                if (oldTexts.Count > 0) texts.Texts[fieldId] = oldTexts;
+                else texts.RemoveReference(fieldId);
+            }
+        }
+        ((IHasCustomFields)restored).CustomFields = texts;
+        return
+        [
+            ..CustomFieldValues.Diff(new() { Texts = current }, texts).Select(t => (IChange)(restored switch
+            {
+                Entry => new SetCustomFieldTextChange<Entry>(restored.Id, t.FieldId, t.Ws, t.Text),
+                Sense => new SetCustomFieldTextChange<Sense>(restored.Id, t.FieldId, t.Ws, t.Text),
+                ExampleSentence => new SetCustomFieldTextChange<ExampleSentence>(restored.Id, t.FieldId, t.Ws, t.Text),
+                _ => throw new NotSupportedException(restored.GetType().Name),
+            }))
+        ];
+    }
+
+    private async Task<bool> KnewCustomField(Guid commitId, Guid fieldId) =>
+        await dataModel.GetBeforeCommit<CustomFieldDefinition>(commitId, fieldId) is { DeletedAt: null, ValuesAreSynced: true };
 
     private static async Task<(IObjectWithId, List<IChange>)> RestoreEntry(Entry current, Entry version, MiniLcmRepository repo, List<(LeftOutPartKind, IObjectWithId)> missing)
     {

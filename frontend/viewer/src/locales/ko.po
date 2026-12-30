@@ -1575,7 +1575,7 @@ msgid "Change semantic domain"
 msgstr ""
 
 #: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
-msgid "Change the allomorphs too, in FieldWorks Classic"
+msgid "Change the allomorphs too, in FieldWorks"
 msgstr ""
 
 #: src/project/add-words/TopicBar.svelte
@@ -2168,6 +2168,7 @@ msgstr ""
 
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/merge/merge-labels.ts
+#: src/lib/restore/left-out.ts
 msgid "Custom field"
 msgstr ""
 
@@ -2203,10 +2204,6 @@ msgstr ""
 #. Heading in the list of fields to filter by: fields that the team added to words in FieldWorks. In the Classic view: "Custom fields of entries"
 #: src/project/browse/filter/FieldSelect.svelte
 msgid "Custom fields of words"
-msgstr ""
-
-#: src/lib/restore/RestoreVersion.svelte
-msgid "Custom fields stay as they are."
 msgstr ""
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
@@ -5422,6 +5419,10 @@ msgstr ""
 msgid "Only if editing was turned on for it, and only with your approval"
 msgstr ""
 
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Only in FieldWorks"
+msgstr ""
+
 #. {0} is a list of fields, such as dates and lists, whose content FieldWorks Lite doesn't show
 #: src/lib/views/custom/CustomViewCustomFields.svelte
 msgid "Only in FieldWorks: {0}"
@@ -5430,10 +5431,6 @@ msgstr ""
 #: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Only on this device"
-msgstr ""
-
-#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
-msgid "Only possible in FieldWorks Classic"
 msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
@@ -7117,6 +7114,7 @@ msgid "Show {0} types"
 msgstr ""
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
+#: src/lib/components/limited-height.svelte
 #: src/project/browse/HiddenByFilter.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Show all"
@@ -7134,6 +7132,11 @@ msgstr ""
 #. Screen reader name of the arrow button beside an item that contains others, in a list shown as a tree. Shows what is under it. {0} = the item, e.g. "4.2 Social activity"
 #: src/lib/components/ui/select/tree-expander.svelte
 msgid "Show items below {0}"
+msgstr ""
+
+#. Button that closes a long preview again, see "Show all"
+#: src/lib/components/limited-height.svelte
+msgid "Show less"
 msgstr ""
 
 #. Link under a headline. It opens the part of the app that the headline is about.
