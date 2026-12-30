@@ -4,6 +4,7 @@ using MiniLcm.Exceptions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm.Project;
+using MiniLcm.SyncHelpers;
 using SIL.Harmony.Core;
 
 namespace LcmCrdt.Tests.SaveAtOnce;
@@ -126,6 +127,26 @@ public class SaveAtOnceTests : IAsyncLifetime
         var sense = _entry.Senses[0];
         var example = sense.ExampleSentences[0];
         await ShouldSaveNothing(() => Api.UpdateExampleSentence(_entry.Id, sense.Id, example, Edited(example), FailingAt(nameof(IMiniLcmApi.AddTranslation))));
+    }
+
+    [Fact]
+    public async Task UpdateSense_ThatIsInAnotherEntryByNow_SavesNothing()
+    {
+        var other = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "other" } });
+        var sense = _entry.Senses[0];
+        await Api.MoveSense(other.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await ShouldSaveNothing(() => Api.UpdateSense(_entry.Id, sense, Edited(sense)));
+    }
+
+    [Fact]
+    public async Task UpdateExampleSentence_ThatIsInAnotherSenseByNow_SavesNothing()
+    {
+        var sense = _entry.Senses[0];
+        var example = sense.ExampleSentences[0];
+        await Api.MoveExampleSentence(_entry.Id, _entry.Senses[1].Id, example.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await ShouldSaveNothing(() => Api.UpdateExampleSentence(_entry.Id, sense.Id, example, Edited(example)));
     }
 
     [Fact]
