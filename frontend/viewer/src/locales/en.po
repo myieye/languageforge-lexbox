@@ -9388,10 +9388,6 @@ msgid "Works on phones"
 msgstr "Works on phones"
 
 #: src/lib/whats-new/entries.ts
-msgid "Write a comment about one meaning or example of a word"
-msgstr "Write a comment about one meaning or example of a word"
-
-#: src/lib/whats-new/entries.ts
 msgid "Write comments and questions about a word for your team"
 msgstr "Write comments and questions about a word for your team"
 
