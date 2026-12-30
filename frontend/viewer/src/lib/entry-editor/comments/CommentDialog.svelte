@@ -8,9 +8,11 @@
   import {cn} from '$lib/utils';
   import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
   import NameDialog from '$lib/author/NameDialog.svelte';
-  import {useCommentAuthor} from '$project/data';
+  import {useCommentAuthor, useWritingSystemService} from '$project/data';
+  import {useViewService} from '$lib/views/view-service.svelte';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
-  import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
+  import type {IEntryComments} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IEntryComments';
+  import type {IEntry} from '$lib/dotnet-types';
   import {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
   import type {ClassValue} from 'clsx';
   import {resource, watch} from 'runed';
@@ -18,25 +20,37 @@
   import {same} from '../merge-edit';
   import {useCommentDrafts} from './comment-drafts.svelte';
   import CommentPanel from './CommentPanel.svelte';
+  import {commentSubjects, deletedSubject, type CommentSubject} from './comment-subjects';
   import type {ThreadView} from './types';
+  import {tick} from 'svelte';
   import {SvelteSet} from 'svelte/reactivity';
 
   let {
     open = $bindable(false),
-    subjectType,
-    subjectId,
+    entry,
+    requestedSubjectId = $bindable(),
     unreadComments = null,
     class: className,
+    onThreadsChange,
     onUnreadCommentsChange,
+    canShowSubject,
+    onShowSubject,
   }: {
     open: boolean;
-    subjectType: SubjectType;
-    subjectId: string;
-    /** When null, unread comments are fetched for the subject. When set, used as-is (no fetch). */
+    entry: IEntry;
+    /** A meaning or example whose conversations to show, or start if there are none. Handled once. */
+    requestedSubjectId?: string;
+    /** When null, unread comments are fetched for the entry. When set, used as-is (no fetch). */
     unreadComments?: IUserComment[] | null;
     class?: ClassValue;
+    /** After a change made here. */
+    onThreadsChange?: () => void;
     onUnreadCommentsChange?: (comments: IUserComment[]) => void;
+    canShowSubject?: (subjectId: string) => boolean;
+    onShowSubject?: (subjectId: string) => void;
   } = $props();
+
+  const entryId = $derived(entry.id);
 
   const api = useMiniLcmApi();
   const projectEventBus = useProjectEventBus();
@@ -55,8 +69,8 @@
   let saving = $state(false);
   const drafts = useCommentDrafts();
   let editingCommentId = $state<string>();
-  /** The word for which the user opened the box for a new conversation. One with a draft shows it anyway. */
-  let addingFor = $state<string>();
+  /** What the box for a new conversation is about. Until the user opens or closes one, the latest draft shows it anyway. */
+  let addingFor = $state<string | null>();
   const expandedThreadIds = new SvelteSet<string>();
   let mobileThreadId = $state<string | null>(null);
 
@@ -65,11 +79,14 @@
   let shownIds = new SvelteSet<string>();
   let arrivals = $state(new Set<string>());
 
+  type LoadedComments = IEntryComments & {entryId?: string};
+  const nothingLoaded: LoadedComments = {threads: [], deletedSenses: [], deletedExamples: []};
   const threadsResource = resource(
-    [() => open, () => subjectType, () => subjectId],
-    async ([isOpen, targetSubjectType, targetSubjectId], _prev, {refetching}): Promise<ThreadView[]> => {
-      if (!isOpen) return [];
-      const threads = await api.getCommentThreads(targetSubjectType, targetSubjectId, true);
+    [() => open, () => entryId],
+    async ([isOpen, targetEntryId], _prev, {refetching}): Promise<LoadedComments> => {
+      if (!isOpen) return nothingLoaded;
+      const comments = await api.getEntryComments(targetEntryId);
+      const {threads} = comments;
       const ids = threads.flatMap((t) => [`${t.id}:${t.status}`, ...(t.comments ?? []).map((c) => c.id)]);
       if (refetching) {
         arrivals = new Set([...arrivals, ...ids.filter((id) => !shownIds.has(id))]);
@@ -77,20 +94,20 @@
         setTimeout(() => (arrivals = new Set()), 1300);
       }
       shownIds = new SvelteSet(ids);
-      removeArrivedDrafts(targetSubjectId, threads);
-      return threads.map((thread) => ({thread, comments: thread.comments ?? []}));
+      removeArrivedDrafts(threads);
+      return {...comments, entryId: targetEntryId};
     },
-    {initialValue: [] satisfies ThreadView[]},
+    {initialValue: nothingLoaded},
   );
   /** What was sent may have arrived although the connection was lost before the answer. */
-  function removeArrivedDrafts(subject: string, threads: ICommentThread[]): void {
+  function removeArrivedDrafts(threads: ICommentThread[]): void {
     for (const thread of threads) {
       for (const {id, text} of thread.comments ?? []) {
-        for (const key of [subject, thread.id]) {
+        for (const key of [thread.subjectId, thread.id]) {
           const draft = drafts.get(key);
           if (draft?.id !== id) continue;
           drafts.delete(key);
-          if (addingFor === key) addingFor = undefined;
+          if (addingFor === key) addingFor = null;
           if (draft.text === draft.sentText || same(draft.text.trim(), text)) continue;
           // typed on after sending it, so that is a change to the comment now
           drafts.writeEdit(id, draft.text);
@@ -106,14 +123,53 @@
     if (open) void threadsResource.refetch();
   });
 
-  const threadViews = $derived(threadsResource.current);
+  // Not those of the word before, whose meanings would look deleted here
+  const loaded = $derived(threadsResource.current.entryId === entryId ? threadsResource.current : nothingLoaded);
+  const threadViews = $derived(loaded.threads.map((thread): ThreadView => ({thread, comments: thread.comments ?? []})));
+
+  const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
+  const subjects = $derived(commentSubjects(writingSystemService, viewService.currentView, entry, loaded));
+  /** Also what was deleted while someone wrote about it: they can still send that. */
+  const draftSubjects = $derived.by((): CommentSubject[] => {
+    const abouts = drafts.newIn(entryId);
+    const writtenAbout = subjects.filter(({id}) => drafts.get(id));
+    const gone = abouts.filter(({id}) => !subjects.some(subject => subject.id === id));
+    return [...writtenAbout, ...gone.map(({type, id}) => deletedSubject(viewService.currentView, type, id))]
+      .sort((a, b) => abouts.findIndex(({id}) => id === a.id) - abouts.findIndex(({id}) => id === b.id));
+  });
+  const newSubject = $derived(addingFor === undefined
+    ? draftSubjects[0]
+    : [...subjects, ...draftSubjects].find(({id}) => id === addingFor));
+  watch(() => entryId, () => { addingFor = undefined; });
+
+  // A meaning or example that was deleted, came back, or moved here. Not when the entry changes on screen: it isn't saved yet then
+  projectEventBus.onEntryUpdated((id) => {
+    if (open && id === entryId) void threadsResource.refetch();
+  });
+
+  let panel = $state<CommentPanel>();
+  watch(() => [requestedSubjectId, loaded] as const, ([requested, {entryId: loadedId, threads}]) => {
+    if (!requested || !loadedId) return;
+    requestedSubjectId = undefined;
+    mobileThreadId = null;
+    const isAboutIt = ({subjectId, status}: ICommentThread) => subjectId === requested && status === ThreadStatus.Open;
+    if (canComment && !threads.some(isAboutIt)) void startAdding(requested);
+    else void tick().then(() => panel?.showSubject(requested));
+  });
+
+  async function startAdding(subjectId: string): Promise<void> {
+    addingFor = subjectId;
+    await tick();
+    panel?.focusNewThread();
+  }
   const loading = $derived(threadsResource.loading);
 
   const unreadResource = resource(
-    [() => open, () => subjectType, () => subjectId, () => unreadComments],
-    async ([isOpen, targetSubjectType, targetSubjectId, externalUnread]): Promise<IUserComment[]> => {
+    [() => open, () => entryId, () => unreadComments],
+    async ([isOpen, targetEntryId, externalUnread]): Promise<IUserComment[]> => {
       if (!isOpen || externalUnread !== null) return [];
-      return api.getUnreadCommentsForSubject(targetSubjectType, targetSubjectId);
+      return api.getUnreadCommentsForEntry(targetEntryId);
     },
     {initialValue: [] satisfies IUserComment[]},
   );
@@ -133,7 +189,7 @@
   }
 
   watch(
-    () => [open, subjectType, subjectId, unreadComments, unreadResource.current] as const,
+    () => [open, entryId, unreadComments, unreadResource.current] as const,
     () => {
       syncLocalUnreadFromSource();
     },
@@ -166,7 +222,7 @@
   /** Debug only: puts a thread back in the unread state so unread handling can be re-tested. */
   async function markThreadUnread(threadId: string): Promise<void> {
     await api.markCommentThreadUnread(threadId);
-    localUnreadComments = await api.getUnreadCommentsForSubject(subjectType, subjectId);
+    localUnreadComments = await api.getUnreadCommentsForEntry(entryId);
     onUnreadCommentsChange?.(localUnreadComments);
   }
 
@@ -201,8 +257,15 @@
   }
 
   function setNewThreadText(text: string): void {
-    addingFor = subjectId; // or emptying a draft would close the box
-    drafts.write(subjectId, text);
+    if (!newSubject) return;
+    const {type, id} = newSubject;
+    addingFor = id; // or emptying a draft would close the box
+    drafts.writeNew({type, id, entryId}, text);
+  }
+
+  function cancelAdding(): void {
+    if (newSubject) drafts.delete(newSubject.id);
+    addingFor = null;
   }
 
   /** Sends a draft, and deletes it once it has arrived. */
@@ -220,6 +283,7 @@
     drafts.delete(id);
     await threadsResource.refetch();
     await refetchUnreadIfNeeded();
+    onThreadsChange?.();
   }
 
   async function sendNew(key: string, create: (comment: IUserComment, threadId: string) => Promise<unknown>): Promise<void> {
@@ -240,11 +304,12 @@
   }
 
   async function startThread(): Promise<void> {
-    const subject = {subjectId, subjectType};
-    await sendNew(subjectId, async (comment, threadId) => {
+    if (!newSubject) return;
+    const subject = {subjectId: newSubject.id, subjectType: newSubject.type};
+    await sendNew(subject.subjectId, async (comment, threadId) => {
       const {createdAt, updatedAt} = comment;
       await api.createCommentThread({id: threadId, ...subject, status: ThreadStatus.Open, createdAt, updatedAt}, comment);
-      addingFor = undefined;
+      addingFor = null;
       expandedThreadIds.add(threadId);
     });
   }
@@ -263,6 +328,7 @@
       await api.setCommentThreadStatus(threadView.thread.id, nextStatus);
       await threadsResource.refetch();
       await refetchUnreadIfNeeded();
+      onThreadsChange?.();
     } finally {
       saving = false;
     }
@@ -296,8 +362,15 @@
     )}
   >
   <CommentPanel
-    bind:newThreadText={() => drafts.text(subjectId), setNewThreadText}
-    bind:addingComment={() => addingFor === subjectId || !!drafts.get(subjectId), (adding) => (addingFor = adding ? subjectId : undefined)}
+    bind:this={panel}
+    bind:newThreadText={() => newSubject ? drafts.text(newSubject.id) : '', setNewThreadText}
+    {newSubject}
+    {subjects}
+    otherDrafts={draftSubjects.filter(({id}) => id !== newSubject?.id)}
+    onStartAdding={(id) => void startAdding(id)}
+    onCancelAdding={cancelAdding}
+    {canShowSubject}
+    {onShowSubject}
     {expandedThreadIds}
     bind:mobileThreadId
     {canComment}

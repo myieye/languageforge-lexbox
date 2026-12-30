@@ -1,0 +1,247 @@
+using LcmCrdt.Data;
+using MiniLcm.SyncHelpers;
+
+namespace LcmCrdt.Tests.MiniLcmTests;
+
+/// <summary>Comments on an entry's senses and examples belong to the entry, whatever happens to what they are about.</summary>
+public class EntryCommentTests : IAsyncLifetime
+{
+    private readonly MiniLcmApiFixture _fixture = new();
+    private CrdtMiniLcmApi Api => _fixture.Api;
+    private Entry _entry = null!;
+    private Entry _other = null!;
+    private Guid SenseId => _entry.Senses[0].Id;
+    private Guid ExampleId => _entry.Senses[0].ExampleSentences[0].Id;
+
+    public async Task InitializeAsync()
+    {
+        await _fixture.InitializeAsync();
+        await _fixture.GetService<CurrentProjectService>().UpdateLastUser("author", "author");
+        _entry = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "commented" } },
+            Senses =
+            [
+                new Sense
+                {
+                    Gloss = { { "en", "first" } },
+                    ExampleSentences = [new ExampleSentence { Sentence = { { "en", new RichString("sentence", "en") } } }]
+                },
+                new Sense { Gloss = { { "en", "second" } } }
+            ]
+        });
+        _other = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "other" } }, Senses = [new Sense { Gloss = { { "en", "elsewhere" } } }] });
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _fixture.DisposeAsync();
+    }
+
+    private async Task<CommentThread> Comment(SubjectType type, Guid subjectId, bool unread = true)
+    {
+        var comment = CommentTests.NewComment();
+        var thread = await Api.CreateCommentThread(CommentTests.NewThread(type, subjectId), comment);
+        if (unread) await Api.MarkCommentsUnread([comment.Id]);
+        return thread;
+    }
+
+    private async Task<Guid[]> Filter(string field)
+    {
+        var entries = await Api.GetEntries(new(Filter: new() { GridifyFilter = $"{field}!=null" })).ToArrayAsync();
+        var others = await Api.GetEntries(new(Filter: new() { GridifyFilter = $"{field}=null" })).ToArrayAsync();
+        others.Should().NotContain(e => entries.Any(found => found.Id == e.Id));
+        (entries.Length + others.Length).Should().Be(await Api.CountEntries());
+        return [.. entries.Select(e => e.Id)];
+    }
+
+    /// <summary>What the word, its unread mark, the filters and the number above the list say must agree</summary>
+    private async Task ShouldBeOn(Entry entry, params CommentThread[] threads)
+    {
+        var comments = await Api.GetEntryComments(entry.Id);
+        comments.Threads.Select(t => t.Id).Should().BeEquivalentTo(threads.Select(t => t.Id));
+        comments.Threads.Should().AllSatisfy(t => t.Comments.Should().ContainSingle());
+        (await Api.GetUnreadCommentsForEntry(entry.Id).ToArrayAsync()).Select(c => c.CommentThreadId)
+            .Should().BeEquivalentTo(threads.Select(t => t.Id));
+        foreach (var field in new[] { "CommentThreads", "OpenCommentThreads", "UnreadComments" })
+        {
+            (await Filter(field)).Should().Equal([entry.Id], field);
+        }
+        (await Api.CountUnreadComments()).Should().Be(threads.Length);
+    }
+
+    private async Task ShouldBeNowhere()
+    {
+        foreach (var field in new[] { "CommentThreads", "OpenCommentThreads", "UnreadComments" })
+        {
+            (await Filter(field)).Should().BeEmpty(field);
+        }
+        (await Api.CountUnreadComments()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CommentsOnAllPartsOfAnEntryBelongToIt()
+    {
+        await ShouldBeOn(_entry,
+            await Comment(SubjectType.Entry, _entry.Id),
+            await Comment(SubjectType.Sense, SenseId),
+            await Comment(SubjectType.ExampleSentence, ExampleId));
+        var comments = await Api.GetEntryComments(_entry.Id);
+        comments.DeletedSenses.Should().BeEmpty();
+        comments.DeletedExamples.Should().BeEmpty();
+        (await Api.GetEntryComments(_other.Id)).Threads.Should().BeEmpty();
+        (await Api.GetUnreadCommentsForEntry(_other.Id).ToArrayAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ThreadsAreNewestFirst_AndTheirCommentsOldestFirst()
+    {
+        var older = await Comment(SubjectType.Sense, SenseId);
+        var newer = await Comment(SubjectType.Entry, _entry.Id);
+        var now = DateTimeOffset.UtcNow;
+        await Api.AddUserComment(older.Id, CommentTests.NewComment("third") with { CreatedAt = now.AddHours(2) });
+        await Api.AddUserComment(older.Id, CommentTests.NewComment("second") with { CreatedAt = now.AddHours(1) });
+
+        var threads = (await Api.GetEntryComments(_entry.Id)).Threads;
+
+        threads.Select(t => t.Id).Should().Equal(newer.Id, older.Id);
+        threads[1].Comments!.Select(c => c.Text).Should().Equal("Comment", "second", "third");
+    }
+
+    [Fact]
+    public async Task AResolvedOrReadThreadOnASenseIsNotFoundAsUnresolvedOrUnread()
+    {
+        var thread = await Comment(SubjectType.Sense, SenseId);
+        await Api.SetCommentThreadStatus(thread.Id, ThreadStatus.Closed);
+        await Api.MarkCommentThreadRead(thread.Id);
+
+        (await Filter("CommentThreads")).Should().Equal(_entry.Id);
+        (await Filter("OpenCommentThreads")).Should().BeEmpty();
+        (await Filter("UnreadComments")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CommentsOnADeletedSenseAndItsExampleStayOnTheEntry()
+    {
+        var onSense = await Comment(SubjectType.Sense, SenseId);
+        var onExample = await Comment(SubjectType.ExampleSentence, ExampleId);
+        var before = await Api.GetEntry(_entry.Id);
+        await Api.UpdateSense(_entry.Id, before!.Senses[0], WithGloss(before.Senses[0], "changed"));
+
+        await Api.DeleteSense(_entry.Id, SenseId);
+
+        await ShouldBeOn(_entry, onSense, onExample);
+        var comments = await Api.GetEntryComments(_entry.Id);
+        comments.DeletedSenses.Should().ContainSingle().Which.Gloss["en"].Should().Be("changed");
+        comments.DeletedExamples.Should().ContainSingle().Which.Sentence["en"].GetPlainText().Should().Be("sentence");
+    }
+
+    private static Sense WithGloss(Sense sense, string gloss)
+    {
+        var copy = sense.Copy();
+        copy.Gloss["en"] = gloss;
+        return copy;
+    }
+
+    [Fact]
+    public async Task CommentsOnADeletedExampleStayOnTheEntry()
+    {
+        var thread = await Comment(SubjectType.ExampleSentence, ExampleId);
+        await Api.DeleteExampleSentence(_entry.Id, SenseId, ExampleId);
+        await ShouldBeOn(_entry, thread);
+        (await Api.GetEntryComments(_entry.Id)).DeletedExamples.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ACommentWrittenAfterItsSenseWasDeletedIsFoundToo()
+    {
+        await Api.DeleteSense(_entry.Id, SenseId);
+        await ShouldBeOn(_entry, await Comment(SubjectType.Sense, SenseId));
+    }
+
+    [Fact]
+    public async Task CommentsGoWithASenseToAnotherEntry_AlsoWhenItIsDeletedThere()
+    {
+        var onSense = await Comment(SubjectType.Sense, SenseId);
+        var onExample = await Comment(SubjectType.ExampleSentence, ExampleId);
+
+        await Api.MoveSense(_other.Id, SenseId, new BetweenPosition(_other.Senses[0].Id, null), MoveKind.Reparent);
+        await ShouldBeOn(_other, onSense, onExample);
+        (await Api.GetEntryComments(_entry.Id)).Threads.Should().BeEmpty();
+
+        await Api.DeleteSense(_other.Id, SenseId);
+        await ShouldBeOn(_other, onSense, onExample);
+        (await Api.GetEntryComments(_entry.Id)).Threads.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CommentsFollowAMergedSense()
+    {
+        var onSense = await Comment(SubjectType.Sense, SenseId);
+        var onExample = await Comment(SubjectType.ExampleSentence, ExampleId);
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new LcmCrdt.Changes.Merging.MergeChange<Sense>(SenseId, _other.Senses[0].Id));
+        await ShouldBeOn(_other, onSense, onExample);
+        var comments = await Api.GetEntryComments(_other.Id);
+        comments.Threads.Should().ContainSingle(t => t.SubjectId == _other.Senses[0].Id);
+        comments.DeletedSenses.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CommentsFollowAMergedEntry()
+    {
+        var onEntry = await Comment(SubjectType.Entry, _entry.Id);
+        var onSense = await Comment(SubjectType.Sense, SenseId);
+        var onExample = await Comment(SubjectType.ExampleSentence, ExampleId);
+        await Api.MergeEntries(_entry, _other, _other, new Dictionary<Guid, Guid>());
+        await ShouldBeOn(_other, onEntry, onSense, onExample);
+        await Api.UndoMergeEntries(_entry.Id);
+        await ShouldBeOn(_entry, onEntry, onSense, onExample);
+    }
+
+    [Fact]
+    public async Task CommentsOfADeletedEntryAreNotCounted_AndNotMarkedAsReadWithAll()
+    {
+        var onEntry = await Comment(SubjectType.Entry, _entry.Id);
+        var onSense = await Comment(SubjectType.Sense, SenseId);
+        var elsewhere = await Comment(SubjectType.Entry, _other.Id);
+
+        await Api.DeleteEntry(_entry.Id);
+
+        await ShouldBeOn(_other, elsewhere);
+        (await Api.MarkAllCommentsRead()).Should().ContainSingle();
+        await ShouldBeNowhereUnread();
+        // still there for the page of a deleted word
+        (await Api.GetUnreadCommentsForEntry(_entry.Id).ToArrayAsync()).Select(c => c.CommentThreadId).Should().BeEquivalentTo([onEntry.Id, onSense.Id]);
+        (await Api.GetEntryComments(_entry.Id)).DeletedSenses.Should().ContainSingle();
+
+        async Task ShouldBeNowhereUnread()
+        {
+            (await Filter("UnreadComments")).Should().BeEmpty();
+            (await Api.CountUnreadComments()).Should().Be(0);
+        }
+    }
+
+    [Fact]
+    public async Task CommentsOfARestoredEntryComeBackAsUnread()
+    {
+        var onEntry = await Comment(SubjectType.Entry, _entry.Id);
+        var onSense = await Comment(SubjectType.Sense, SenseId);
+        await Api.DeleteEntry(_entry.Id);
+        await ShouldBeNowhere();
+
+        // like the button Restore
+        await _fixture.GetService<EntryRestoreService>().RestoreEntry(_entry.Id);
+
+        await ShouldBeOn(_entry, onEntry, onSense);
+        (await Api.GetEntryComments(_entry.Id)).DeletedSenses.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AThreadWithoutAKnownSubjectIsCountedNowhere()
+    {
+        await Comment(SubjectType.Sense, Guid.NewGuid());
+        await Comment(SubjectType.ExampleSentence, Guid.NewGuid());
+        await Comment(SubjectType.Unknown, SenseId);
+        await ShouldBeNowhere();
+    }
+}

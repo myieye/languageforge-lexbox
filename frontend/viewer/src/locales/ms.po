@@ -366,6 +366,11 @@ msgstr "{num, plural, other {# komit FieldWorks Classic baharu}}"
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, other {# komit FieldWorks Lite baharu}}"
 
+#. Read aloud by screen readers after "Comments on meaning 2, ". Open means not resolved yet
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "{num, plural, one {# open conversation} other {# open conversations}}"
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "{num, plural, one {# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.} other {# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.}}"
 msgstr ""
@@ -401,6 +406,7 @@ msgstr ""
 msgid "{num, plural, one {# to review} other {# to review}}"
 msgstr ""
 
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
@@ -612,6 +618,12 @@ msgstr ""
 
 #: src/lib/plugins/studio/StudioSidePanel.svelte
 msgid "About"
+msgstr ""
+
+#. Above the box for a new comment. {0} is what it is about, e.g. "Whole word" or "Meaning 2: house"
+#: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
+msgid "About: {0}"
 msgstr ""
 
 #. List of possible duplicates (words that look alike): what differs between the words of a set
@@ -1743,6 +1755,21 @@ msgctxt "noun"
 msgid "Comment"
 msgstr ""
 
+#. Tooltip of a button that starts a comment on one example. {0} is its number
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comment on example {0}"
+msgstr ""
+
+#. Tooltip of a button that starts a comment on one meaning. {0} is its number. Lite view
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comment on meaning {0}"
+msgstr ""
+
+#. Tooltip of a button that starts a comment on one sense. {0} is its number. Classic view
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comment on sense {0}"
+msgstr ""
+
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Commenter"
 msgstr "Pengulas"
@@ -1757,6 +1784,21 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Comments"
 msgstr "Komen"
+
+#. Tooltip of a button that shows the comments on one example. {0} is its number
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comments on example {0}"
+msgstr ""
+
+#. Tooltip of a button that shows the comments on one meaning. {0} is its number. Lite view
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comments on meaning {0}"
+msgstr ""
+
+#. Tooltip of a button that shows the comments on one sense. {0} is its number. Classic view
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comments on sense {0}"
+msgstr ""
 
 #: src/project/browse/EntryView.svelte
 msgid "Comments, {0} unread"
@@ -2389,9 +2431,39 @@ msgstr ""
 msgid "Deleted custom field"
 msgstr ""
 
+#. Heading above comments on an example sentence that was deleted and had no text
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted example"
+msgstr ""
+
+#. Heading above comments on an example sentence that was deleted. {0} is the sentence
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted example: {0}"
+msgstr ""
+
 #. Status on a tab: the item was deleted after this change. Not an instruction to delete it later.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Deleted later"
+msgstr ""
+
+#. Heading above comments on a meaning that was deleted and had no text. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted meaning"
+msgstr ""
+
+#. Heading above comments on a meaning that was deleted. {0} is its gloss or definition. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted meaning: {0}"
+msgstr ""
+
+#. Heading above comments on a sense that was deleted and had no text. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted sense"
+msgstr ""
+
+#. Heading above comments on a sense that was deleted. {0} is its gloss or definition. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted sense: {0}"
 msgstr ""
 
 #: src/home/HomeView.svelte
@@ -2600,6 +2672,7 @@ msgstr "Muat turun kemas kini..."
 msgid "Downloading..."
 msgstr "Memuat turun..."
 
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "Draft"
 msgstr ""
@@ -4281,6 +4354,16 @@ msgstr "Makna"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}"
+msgstr ""
+
+#. Heading above comments on an example without text. {0} is the number of the meaning, {1} of the example in it. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Meaning {0}, example {1}"
+msgstr ""
+
+#. Heading above comments on an example. {0} is the number of the meaning, {1} of the example in it, {2} the sentence. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Meaning {0}, example {1}: {2}"
 msgstr ""
 
 #. Subtitle of the Add Example and Add complex form dialogs naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
@@ -6714,6 +6797,16 @@ msgstr "Makna"
 msgid "Sense {0}"
 msgstr ""
 
+#. Heading above comments on an example without text. {0} is the number of the sense, {1} of the example in it. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Sense {0}, example {1}"
+msgstr ""
+
+#. Heading above comments on an example. {0} is the number of the sense, {1} of the example in it, {2} the sentence. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Sense {0}, example {1}: {2}"
+msgstr ""
+
 #. Subtitle of the Add Example and Add complex form dialogs naming the sense the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}: {1}"
@@ -7045,6 +7138,8 @@ msgstr ""
 msgid "Standard list"
 msgstr ""
 
+#: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "Mulakan perbualan"
@@ -8451,6 +8546,16 @@ msgstr ""
 #: src/home/Server.svelte
 msgid "Where are my projects?"
 msgstr "Di manakah projek saya?"
+
+#. Heading above comments that are about the entry and not about one of its senses. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Whole entry"
+msgstr ""
+
+#. Heading above comments that are about the word and not about one of its meanings. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Whole word"
+msgstr ""
 
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte

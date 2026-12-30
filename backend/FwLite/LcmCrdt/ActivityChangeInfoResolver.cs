@@ -386,7 +386,7 @@ internal static class ActivityChangeInfoResolver
 
     // Bulk loads snapshots for things not available in the projected tables (because they're deleted),
     // but that we still want to give a name to.
-    private static async Task RecoverDeleted<T>(ICrdtDbContext db, HashSet<Guid> ids, Dictionary<Guid, T> loaded)
+    internal static async Task RecoverDeleted<T>(ICrdtDbContext db, HashSet<Guid> ids, Dictionary<Guid, T> loaded)
         where T : class, IObjectWithId
     {
         var missingIds = ids.Where(id => !loaded.ContainsKey(id)).ToHashSet();

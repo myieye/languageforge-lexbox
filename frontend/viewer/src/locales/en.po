@@ -361,6 +361,11 @@ msgstr "{num, plural, one {# new FieldWorks Classic commit} other {# new FieldWo
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 
+#. Read aloud by screen readers after "Comments on meaning 2, ". Open means not resolved yet
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "{num, plural, one {# open conversation} other {# open conversations}}"
+msgstr "{num, plural, one {# open conversation} other {# open conversations}}"
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "{num, plural, one {# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.} other {# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.}}"
 msgstr "{num, plural, one {# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.} other {# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.}}"
@@ -396,6 +401,7 @@ msgstr "{num, plural, one {# thing will be lost} other {# things will be lost}}"
 msgid "{num, plural, one {# to review} other {# to review}}"
 msgstr "{num, plural, one {# to review} other {# to review}}"
 
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 #: src/project/browse/filter/UnreadCommentBar.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
@@ -608,6 +614,12 @@ msgstr "Abbreviation"
 #: src/lib/plugins/studio/StudioSidePanel.svelte
 msgid "About"
 msgstr "About"
+
+#. Above the box for a new comment. {0} is what it is about, e.g. "Whole word" or "Meaning 2: house"
+#: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
+msgid "About: {0}"
+msgstr "About: {0}"
 
 #. List of possible duplicates (words that look alike): what differs between the words of a set
 #: src/lib/merge/DuplicateSetCard.svelte
@@ -1738,6 +1750,21 @@ msgctxt "noun"
 msgid "Comment"
 msgstr "Comment"
 
+#. Tooltip of a button that starts a comment on one example. {0} is its number
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comment on example {0}"
+msgstr "Comment on example {0}"
+
+#. Tooltip of a button that starts a comment on one meaning. {0} is its number. Lite view
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comment on meaning {0}"
+msgstr "Comment on meaning {0}"
+
+#. Tooltip of a button that starts a comment on one sense. {0} is its number. Classic view
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comment on sense {0}"
+msgstr "Comment on sense {0}"
+
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Commenter"
 msgstr "Commenter"
@@ -1752,6 +1779,21 @@ msgstr "comments"
 #: src/project/browse/SearchFilter.svelte
 msgid "Comments"
 msgstr "Comments"
+
+#. Tooltip of a button that shows the comments on one example. {0} is its number
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comments on example {0}"
+msgstr "Comments on example {0}"
+
+#. Tooltip of a button that shows the comments on one meaning. {0} is its number. Lite view
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comments on meaning {0}"
+msgstr "Comments on meaning {0}"
+
+#. Tooltip of a button that shows the comments on one sense. {0} is its number. Classic view
+#: src/lib/entry-editor/comments/SubjectCommentsButton.svelte
+msgid "Comments on sense {0}"
+msgstr "Comments on sense {0}"
 
 #: src/project/browse/EntryView.svelte
 msgid "Comments, {0} unread"
@@ -2384,10 +2426,40 @@ msgstr "Deleted conversation"
 msgid "Deleted custom field"
 msgstr "Deleted custom field"
 
+#. Heading above comments on an example sentence that was deleted and had no text
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted example"
+msgstr "Deleted example"
+
+#. Heading above comments on an example sentence that was deleted. {0} is the sentence
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted example: {0}"
+msgstr "Deleted example: {0}"
+
 #. Status on a tab: the item was deleted after this change. Not an instruction to delete it later.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Deleted later"
 msgstr "Deleted later"
+
+#. Heading above comments on a meaning that was deleted and had no text. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted meaning"
+msgstr "Deleted meaning"
+
+#. Heading above comments on a meaning that was deleted. {0} is its gloss or definition. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted meaning: {0}"
+msgstr "Deleted meaning: {0}"
+
+#. Heading above comments on a sense that was deleted and had no text. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted sense"
+msgstr "Deleted sense"
+
+#. Heading above comments on a sense that was deleted. {0} is its gloss or definition. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Deleted sense: {0}"
+msgstr "Deleted sense: {0}"
 
 #: src/home/HomeView.svelte
 #: src/home/HomeView.svelte
@@ -2595,6 +2667,7 @@ msgstr "Downloading update..."
 msgid "Downloading..."
 msgstr "Downloading..."
 
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "Draft"
 msgstr "Draft"
@@ -4277,6 +4350,16 @@ msgstr "Meaning"
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}"
 msgstr "Meaning {0}"
+
+#. Heading above comments on an example without text. {0} is the number of the meaning, {1} of the example in it. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Meaning {0}, example {1}"
+msgstr "Meaning {0}, example {1}"
+
+#. Heading above comments on an example. {0} is the number of the meaning, {1} of the example in it, {2} the sentence. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Meaning {0}, example {1}: {2}"
+msgstr "Meaning {0}, example {1}: {2}"
 
 #. Subtitle of the Add Example and Add complex form dialogs naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
@@ -6709,6 +6792,16 @@ msgstr "Sense"
 msgid "Sense {0}"
 msgstr "Sense {0}"
 
+#. Heading above comments on an example without text. {0} is the number of the sense, {1} of the example in it. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Sense {0}, example {1}"
+msgstr "Sense {0}, example {1}"
+
+#. Heading above comments on an example. {0} is the number of the sense, {1} of the example in it, {2} the sentence. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Sense {0}, example {1}: {2}"
+msgstr "Sense {0}, example {1}: {2}"
+
 #. Subtitle of the Add Example and Add complex form dialogs naming the sense the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}: {1}"
@@ -7040,6 +7133,8 @@ msgstr "Spelled the same, with the same meaning"
 msgid "Standard list"
 msgstr "Standard list"
 
+#: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "Start a conversation"
@@ -8446,6 +8541,16 @@ msgstr "When off, a, á, à and ã count as the same letter."
 #: src/home/Server.svelte
 msgid "Where are my projects?"
 msgstr "Where are my projects?"
+
+#. Heading above comments that are about the entry and not about one of its senses. Classic view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Whole entry"
+msgstr "Whole entry"
+
+#. Heading above comments that are about the word and not about one of its meanings. Lite view
+#: src/lib/entry-editor/comments/comment-subjects.ts
+msgid "Whole word"
+msgstr "Whole word"
 
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte

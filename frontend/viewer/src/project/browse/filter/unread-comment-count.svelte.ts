@@ -12,6 +12,8 @@ export function useUnreadCommentCount(): {readonly current: number} {
     {initialValue: 0, debounce: 500},
   );
   useProjectEventBus().onCommentsChanged(() => void count.refetch());
+  // The comments of a deleted word don't count, until it is restored
+  useProjectEventBus().onEntriesChanged(() => void count.refetch());
   onConnectionRestored(() => void count.refetch());
   return count;
 }

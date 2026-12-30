@@ -45,10 +45,6 @@ public static class EntryQueryHelpers
     public static Entry? QueryVariantEntry(Variant v) => throw new NotSupportedException();
     public static Entry? QueryMainEntry(Variant v) => throw new NotSupportedException();
     public static List<Sense> QueryOnlyThisSense(Sense? s) => throw new NotSupportedException();
-    public static List<CommentThread> QueryCommentThreads(Entry e) => throw new NotSupportedException();
-    public static List<CommentThread> QueryOpenCommentThreads(Entry e) => throw new NotSupportedException();
-    public static List<UnreadComment> QueryThreadsUnreadComments(CommentThread ct) => throw new NotSupportedException();
-    public static List<UnreadComment> QueryEntryUnreadComments(Entry e) => throw new NotSupportedException();
 
     [Sql.Expression("""
                     (select WsId
