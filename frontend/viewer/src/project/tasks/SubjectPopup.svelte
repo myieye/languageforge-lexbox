@@ -21,6 +21,7 @@
   import type {Overrides} from '$lib/views/view-data';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {watch} from 'runed';
   import {pt} from '$lib/views/view-text';
@@ -59,6 +60,8 @@
   const untouched = new WeakMap<TaskSubject, SubjectObject>();
   // a snapshot, otherwise changes to the subjects will trigger this derived and it will skip to the next subject
   const openedEntry = $derived(entry && (autosave.withUnsaved(entry.id, $state.snapshot(entry)) as IEntry));
+  /** The entry that each subject was taken from. The next subject of a word is older than what was saved with this one. */
+  const taken = new WeakMap<TaskSubject, ReadonlyDeep<IEntry>>();
   /** The entry with what was saved here. */
   let savedEntry = $derived<ReadonlyDeep<IEntry> | undefined>(openedEntry);
   let subjects = $derived(TasksService.subjects(task, openedEntry).map((subject) => untrack(() => prepare(subject))));
@@ -82,8 +85,17 @@
   /** The entry with what somebody else changed while something was being typed */
   let newer: ReadonlyDeep<IEntry> | undefined;
   let typing = false;
+  watch(() => openedEntry, () => {
+    newer = undefined;
+    // The list can be older, e.g. when it didn't hear of a change because the connection was lost
+    if (entry) void refresh(entry.id);
+  });
   watch(() => subject, () => {
     typing = false;
+    showNewest();
+  });
+  onConnectionRestored(() => {
+    if (entry) void refresh(entry.id);
   });
   useProjectEventBus().onEntriesChanged(({changedEntryIds}) => {
     if (entry && changedEntryIds.includes(entry.id)) void refresh(entry.id);
@@ -91,18 +103,25 @@
 
   async function refresh(id: string) {
     const loaded = await projectContext.api.getEntry(id);
-    if (!loaded || entry?.id !== id || !savedEntry || !subject) return;
+    if (!loaded || entry?.id !== id || !savedEntry) return;
     const current = autosave.withUnsaved(id, loaded) ?? loaded;
-    if (same(current, savedEntry)) return; // what was saved here
-    const saved = savedObject();
-    // or what was typed before Skip is in it
-    if (typing || isTouched() || (saved && !same(saved, $state.snapshot(objectOf(subject))))) {
-      newer = current;
-      return;
-    }
-    const object = structuredClone(findObject(current, subject)) as SubjectObject | undefined;
-    if (object) setObject(subject, object);
-    savedEntry = current;
+    if (same(current, newer ?? savedEntry)) return; // what was saved here
+    newer = current;
+    showNewest();
+  }
+
+  /** Not over something that was typed, now or before Skip. That is compared with it when it is saved. */
+  function showNewest() {
+    const from = subject && taken.get(subject);
+    if (!subject || !from || !savedEntry) return;
+    const shown = $state.snapshot(objectOf(subject));
+    const old = findObject(from, subject);
+    if (typing || isTouched() || (old && !same(old, shown))) return;
+    savedEntry = newer ?? savedEntry;
+    newer = undefined;
+    const object = findObject(savedEntry, subject);
+    if (object && !same(object, shown)) setObject(subject, structuredClone(object) as SubjectObject);
+    taken.set(subject, savedEntry);
     untouched.set(subject, $state.snapshot(objectOf(subject)));
   }
 
@@ -121,6 +140,7 @@
   }
 
   function prepare(subject: TaskSubject): TaskSubject {
+    taken.set(subject, openedEntry!);
     restoreSkipped(subject);
     untouched.set(subject, $state.snapshot(objectOf(subject)));
     return subject;
@@ -163,17 +183,20 @@
 
   function save() {
     if (!subject || !savedEntry) return;
-    let before = savedEntry;
-    let after = withSubject(before, subject);
+    const from = taken.get(subject)!;
+    const current = newer ?? savedEntry;
     skipped.delete(skippedKey(subject));
-    if (newer?.id === before.id) {
-      const {merged, conflicts} = mergeEdit(before, after, newer);
-      if (conflicts.length) notifyNotSaved(before, conflicts.flatMap(c => c.texts));
-      [before, after] = [newer, merged];
-    }
+    const {merged, conflicts} = mergeEdit(from, withSubject(from, subject), current);
+    if (conflicts.length) notifyNotSaved(current, conflicts.flatMap(c => c.texts));
     newer = undefined;
-    if (!same(before, after)) autosave.save(before, after);
-    savedEntry = after;
+    if (!same(current, merged)) autosave.save(current, merged);
+    savedEntry = merged;
+    const object = findObject(merged, subject);
+    if (object) {
+      // Otherwise the next save would take the own text, which is still shown, for a new one
+      if (conflicts.length) setObject(subject, structuredClone(object) as SubjectObject);
+      taken.set(subject, merged);
+    }
     untouched.set(subject, $state.snapshot(objectOf(subject)));
   }
 
@@ -198,7 +221,7 @@
     // saved when the page was hidden, so the word doesn't come up again
     if (isCompleteAsSaved()) return save();
     const key = skippedKey(subject);
-    const before = savedObject() ?? skipped.get(key)?.before ?? untouched.get(subject)!;
+    const before = findObject(taken.get(subject)!, subject) ?? skipped.get(key)?.before ?? untouched.get(subject)!;
     const after = $state.snapshot(objectOf(subject));
     skipped.set(key, {before, after});
     untouched.set(subject, after); // or closing before the next subject shows would save it
@@ -284,6 +307,8 @@
         </p>
         <!-- Not #if and #key: a removed field still reads its subject, which is gone from `subject` by then -->
         {#each subject ? [subject] : [] as shown (shown)}
+          <!-- Only listens for typing -->
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <form bind:this={form} oninput={() => (typing = true)} onkeydown={() => (typing = true)} onsubmit={(e) => {e.preventDefault(); void onNext()}}>
             <!--        lets us submit by pressing enter on any field-->
             <input type="submit" style="display: none;"/>
