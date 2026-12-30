@@ -52,7 +52,7 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
 
 let notSaved: {id: string, texts: string[], dismiss: () => void}[] = [];
 
-export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[], removed?: Removed) => void {
+export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[], removed?: Removed) => () => void {
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   return (edited, typedTexts, removed) => {
@@ -64,7 +64,12 @@ export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: 
       : gt`Some of your last changes to "${headword}" were not saved`;
     // A field that is removed is reported at once, and again when its text is saved.
     const dismiss = AppNotification.error(title, text, text, `not-saved-${edited.id}-${text}`);
-    notSaved.push({id: edited.id, texts: typedTexts, dismiss});
+    const message = {id: edited.id, texts: typedTexts, dismiss};
+    notSaved.push(message);
+    return () => {
+      notSaved = notSaved.filter(other => other !== message);
+      dismiss();
+    };
   };
 }
 

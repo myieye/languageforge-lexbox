@@ -55,7 +55,7 @@
     <!-- Current names, muted: the parent's context, not what changed. A block on narrow cards, so it truncates beside the actions instead of dropping below them. -->
     <span class="block @md:inline-block max-w-full align-bottom text-sm text-muted-foreground truncate" data-testid="change-crumb">
       {#each crumbs as crumb, i (i)}
-        <span class="leading-6">{crumb.text}<HomographNumber homographNumber={crumb.homographNumber ?? 0} /></span>
+        <span class="leading-6" dir="auto">{crumb.text}<HomographNumber homographNumber={crumb.homographNumber ?? 0} /></span>
         {@render separator()}
       {/each}
     </span>

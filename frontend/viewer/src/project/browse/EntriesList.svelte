@@ -761,14 +761,24 @@
   // The list hides new rows until it has measured them, and a hidden row can't take the focus.
   function enterFirstRow(from: Element, framesLeft = 30) {
     if (enterFrom !== from) return;
-    if (document.activeElement !== from || focusRow()) enterFrom = undefined;
-    else if (framesLeft) requestAnimationFrame(() => enterFirstRow(from, framesLeft - 1));
+    if (document.activeElement !== from) enterFrom = undefined;
+    else if (focusRow()) {
+      enterFrom = undefined;
+      if (openEntered) (document.activeElement as HTMLElement).click();
+    } else if (framesLeft) requestAnimationFrame(() => enterFirstRow(from, framesLeft - 1));
   }
 
   // Down in the search box, perhaps before the results are in
   let enterFrom = $state.raw<Element>();
+  let openEntered = false;
   export function enter(from: Element): void {
     enterFrom = from;
+    openEntered = false;
+  }
+  /** Enter that comes before the row has the focus opens it all the same. Returns whether a row is awaited. */
+  export function openOnceEntered(): boolean {
+    openEntered = !!enterFrom;
+    return openEntered;
   }
   watch(() => search, () => { enterFrom = undefined; });
   const upToDate = $derived(!!entryLoader && !entryLoader.querying && results?.query.search === (search ?? ''));

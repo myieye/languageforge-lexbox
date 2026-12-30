@@ -264,7 +264,7 @@
             {summaryMessage}
             <!-- If expanded, then the preview headwords are just noise -->
             {#if !expanded && previewHeadwords}
-              <span class="text-muted-foreground font-normal">— {previewHeadwords}</span>
+              <span class="text-muted-foreground font-normal">— <bdi>{previewHeadwords}</bdi></span>
             {/if}
           </span>
           {#if duplicatesResource.loading}

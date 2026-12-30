@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {IsShort} from '$lib/hooks/is-short.svelte';
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {type IEntry, type IExampleSentence, type ISense, WritingSystemType} from '$lib/dotnet-types';
   import * as Drawer from '$lib/components/ui/drawer';
@@ -256,9 +257,9 @@
 </script>
 
 <Drawer.Root bind:open={() => !!entry, open => {if (!open) close();}}>
-  <Drawer.Content class="mx-auto max-w-4xl">
+  <Drawer.Content class="mx-auto max-w-4xl" data-short={IsShort.value || undefined}>
     <XButton onclick={close} class="absolute right-2 top-2 z-10" />
-    <Drawer.Header class="flex-row flex-nowrap items-center gap-3 pe-10">
+    <Drawer.Header class="flex-row flex-nowrap items-center gap-3 pe-10 short:py-1">
       <Progress value={completed} max={shownTotal ?? total} class="h-3 flex-1" aria-label={$t`Progress`} aria-valuetext={progressText} />
       <!-- As high as its text from the start, or the field below moves when the total arrives -->
       <span class="min-h-5 text-sm text-muted-foreground tabular-nums whitespace-nowrap" aria-hidden="true">{progressText}</span>
@@ -267,7 +268,8 @@
     <UnsavedAlert />
     <!-- Without this a tall entry on a short screen pushes the field and buttons off the bottom. -->
     <div class="min-h-0 overflow-y-auto">
-      <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4">
+      <!-- On a short screen, i.e. above the keyboard of a phone, the word stays while the rest scrolls -->
+      <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4 short:sticky short:top-0 short:z-10 {entry && unwrittenKind(entry, writingSystemService.vernacular) ? 'short:max-h-32' : 'short:max-h-20'} short:overflow-y-auto short:bg-background short:py-1">
         {#if entry}
           <!-- A task can need a field the view hides, e.g. the sentence to translate -->
           <RootFields>
@@ -286,9 +288,9 @@
           {/if}
         {/if}
       </div>
-      <div class="flex flex-col gap-4 p-4 pb-0">
+      <div class="flex flex-col gap-4 p-4 pb-0 short:gap-1 short:pt-1">
         <Separator/>
-        {#if taskWs}<p class="-mb-3"><WritingSystemName ws={taskWs} /></p>{/if}
+        {#if taskWs}<p class="-mb-3 short:mb-0"><WritingSystemName ws={taskWs} /></p>{/if}
         <p class="text-lg">
           {pt(currentTask.prompt, viewService.currentView)}
         </p>
@@ -315,7 +317,7 @@
       </div>
     </div>
     <SpecialLetterRow class="mx-4" />
-    <Drawer.Footer>
+    <Drawer.Footer class="short:py-2">
       <div class="flex flex-row gap-2 justify-end">
         <Drawer.Close>
           {#snippet child({props})}

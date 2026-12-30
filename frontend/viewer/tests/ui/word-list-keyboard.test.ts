@@ -86,6 +86,30 @@ test.describe('The word list by keyboard', () => {
     await expect(word(page, 'nyumba')).toBeVisible();
   });
 
+  test('Enter right after Down opens the result, once it has come', async ({page}) => {
+    await slowSearch(page);
+    await page.keyboard.press('ControlOrMeta+f');
+    await page.keyboard.type('nyumba');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(word(page, 'nyumba')).toBeVisible({timeout: 10_000});
+    await expect(page.locator('[data-field-id="lexemeForm"]').getByRole('textbox').first()).toBeFocused();
+  });
+
+  test('typing on after Down and Enter opens nothing', async ({page}) => {
+    const {searchInput, entryRows: rows} = projectPage.entriesList;
+    await slowSearch(page);
+    await page.keyboard.press('ControlOrMeta+f');
+    await page.keyboard.type('nyum');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('ba');
+    await expect(rows.first()).toContainText('nyumba');
+    await page.waitForTimeout(1500);
+    await expect(searchInput).toBeFocused();
+    await expect(projectPage.entriesList.selectedEntry).toHaveCount(0);
+  });
+
   test('Down goes to the open word when it is among the results', async ({page}) => {
     await page.keyboard.press('ControlOrMeta+e');
     await expect(page.getByRole('dialog').locator('[data-field-id="lexemeForm"] input').first()).toBeFocused();

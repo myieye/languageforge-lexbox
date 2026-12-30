@@ -50,7 +50,7 @@
           <label class="flex min-h-11 cursor-pointer items-start gap-3 px-3 py-2.5">
             <RadioGroup.Item value={keep} class="mt-0.5" />
             <span class="min-w-0 grow">
-              <span class={cn('block wrap-anywhere', isLost(keep) && 'line-through decoration-destructive')} lang={wsIdOf(conflict, keep)} data-ws={wsIdOf(conflict, keep)}>{text}</span>
+              <span class={cn('block wrap-anywhere', isLost(keep) && 'line-through decoration-destructive')} lang={wsIdOf(conflict, keep)} dir="auto" data-ws={wsIdOf(conflict, keep)}>{text}</span>
               <span class="block text-xs text-muted-foreground wrap-anywhere">
                 {from}{#if isLost(keep)}&nbsp;· <span class="font-medium text-foreground">{$t`Will be lost`}</span>{/if}
               </span>
