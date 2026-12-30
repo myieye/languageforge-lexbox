@@ -1,5 +1,5 @@
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
-import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture} from '$lib/dotnet-types';
+import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture, type ISemanticDomain} from '$lib/dotnet-types';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {flushSync} from 'svelte';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
@@ -421,4 +421,52 @@ describe('the word on the card was changed by somebody else, and then it gets so
     expect(sense).toMatchObject({gloss: {en: 'knife'}});
     expect(sense.pictures).toHaveLength(1);
   });
+
+  it('the new word shares no id with the old one, whose parts are in another word now', async () => {
+    const words = open();
+    words.addPhoto(photo());
+    await settled(words);
+    const before = only();
+    mergedInto.set(before.id, 'another');
+    entries.clear();
+    record(words);
+    await settled(words);
+    const [sense] = only().senses;
+    expect(sense.id).not.toBe(before.senses[0].id);
+    expect(sense.pictures).toMatchObject([{mediaUri: before.senses[0].pictures[0].mediaUri}]);
+    expect(sense.pictures[0].id).not.toBe(before.senses[0].pictures[0].id);
+  });
+
+  it('is on the device under its new id before the old one is forgotten', async () => {
+    const words = open();
+    const word = words.addText('mphasa');
+    await settled(words);
+    const goneId = word.id;
+    entries.clear();
+    let storedThen: string[] = [];
+    const deleting = vi.spyOn(store, 'delete').mockImplementation((id) => {
+      if (id === goneId) storedThen = [...stored.keys()];
+      return Promise.resolve(void stored.delete(id));
+    });
+    words.addPhoto(photo());
+    await settled(words);
+    expect(storedThen).toContain(word.id);
+    deleting.mockRestore();
+  });
+
+  it('a meaning typed after the topic was moved to another word with its meaning is not lost', async () => {
+    const words = open();
+    words.topic = {id: 'topic'} as ISemanticDomain;
+    const word = words.addText('mpeni');
+    await settled(words);
+    const [moved] = only().senses.splice(0);
+    words.setGloss(word, 'knife');
+    await settled(words);
+    expect(only().senses).toMatchObject([{gloss: {en: 'knife'}, semanticDomains: [{id: 'topic'}]}]);
+    expect(only().senses[0].id).not.toBe(moved.id);
+  });
+});
+
+it('the card shows an affix with its hyphen', () => {
+  expect(open().addText('ku', MorphTypeKind.Suffix, '-ku').word).toBe('-ku');
 });
