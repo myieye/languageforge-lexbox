@@ -108,6 +108,8 @@ public static class ReinforcedFwLiteTypingConfig
             {
                 exportBuilder.Ignore();
             }
+            //left out when false
+            if (exportBuilder.Member.Name == nameof(ViewField.IsReadOnly)) exportBuilder.ForceNullable();
         }));
         builder.ExportAsInterface<RichSpan>().WithPublicNonStaticProperties().WithPublicFields(exportBuilder => exportBuilder.CamelCase());
         builder.ExportAsEnums([

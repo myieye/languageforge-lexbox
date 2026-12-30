@@ -274,9 +274,9 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before)
     {
-        var updatedCustomView = await _wrappedApi.UpdateCustomView(customView);
+        var updatedCustomView = await _wrappedApi.UpdateCustomView(customView, before);
         OnDataChanged();
         return updatedCustomView;
     }
