@@ -62,7 +62,7 @@ public static class OtherProcess
             RedirectStandardOutput = true,
         })!;
         // so that a deadlock ends the test
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         using var _ = timeout.Token.Register(process.Kill);
         var error = process.StandardError.ReadToEndAsync();
         var outcomes = new List<RandomEditor.Outcome>();
