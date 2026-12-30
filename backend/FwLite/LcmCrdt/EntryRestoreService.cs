@@ -307,7 +307,9 @@ public class EntryRestoreService(
         foreach (var link in await history.GetDeleted<ComplexFormComponent>())
         {
             var isOwner = link.ComplexFormEntryId == entryId;
-            if (!isOwner && link.ComponentEntryId != entryId) continue;
+            // A sense that was moved in while the entry was deleted took no link along: its links still name the entry that it came from
+            var isToRestoredSense = link.ComponentSenseId is { } senseId && restoredSenseEntryIds.ContainsKey(senseId);
+            if (!isOwner && !isToRestoredSense && link.ComponentEntryId != entryId) continue;
             if (await FindTarget(link, link.ComplexFormEntryId, link.ComponentEntryId, link.ComponentSenseId, isOwner ? LeftOutPartKind.Component : LeftOutPartKind.ComplexForm)
                 is not { } found) continue;
             link.ComponentEntryId = found.TargetEntryId;

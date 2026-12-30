@@ -872,6 +872,34 @@ public class EntryRestoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task LinkToASenseThatWasMovedInMeanwhile_ComesBackWithTheSense(bool isVariant)
+    {
+        var origin = await CreateEntry("origin", NewSense("moves"));
+        var word = await CreateEntry("word");
+        var linked = await CreateEntry("linked");
+        var senseId = origin.Senses[0].Id;
+        if (isVariant) await Api.CreateVariant(Variant.FromEntries(linked, origin, senseId));
+        else await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(linked, origin, senseId));
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(word.Id);
+        await offline.Api.MoveSense(word.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await SyncWith(offline);
+
+        (await Service.RestoreEntry(word.Id)).LeftOut.Should().BeEmpty();
+        await SyncWith(offline);
+
+        foreach (var api in new[] { Api, offline.Api })
+        {
+            (await api.GetEntry(word.Id))!.Senses.Should().ContainSingle(s => s.Id == senseId);
+            var entry = (await api.GetEntry(linked.Id))!;
+            (Guid, Guid?)[] links = isVariant ? [.. entry.VariantOf.Select(v => (v.MainEntryId, v.MainSenseId))] : [.. entry.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId))];
+            links.Should().Equal((word.Id, senseId));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task VariantOfASenseThatWasMovedMeanwhile_FollowsTheSense(bool restoreVariant)
     {
         var target = await CreateEntry("target");

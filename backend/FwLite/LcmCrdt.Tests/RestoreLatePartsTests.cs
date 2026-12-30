@@ -92,6 +92,18 @@ public class RestoreLatePartsTests : IAsyncLifetime
         ["adds a variant of its meaning"] = (api, w) => api.CreateVariant(new() { VariantEntryId = w.Other, MainEntryId = w.Word, MainSenseId = w.Sense }),
         ["moves a meaning in"] = (api, w) => api.MoveSense(w.Word, w.OtherSense, new(w.Sense, w.SecondSense), MoveKind.Reparent),
         ["moves an example in"] = (api, w) => api.MoveExampleSentence(w.Word, w.Sense, w.OtherExample, new(w.Example, null), MoveKind.Reparent),
+        ["moves a meaning in that is a component of another word"] = async (api, w) =>
+        {
+            var complexForm = await api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+            await api.CreateComplexFormComponent(new() { ComplexFormEntryId = complexForm.Id, ComponentEntryId = w.Other, ComponentSenseId = w.OtherSense });
+            await api.MoveSense(w.Word, w.OtherSense, new(w.Sense, w.SecondSense), MoveKind.Reparent);
+        },
+        ["moves a meaning in that has a variant"] = async (api, w) =>
+        {
+            var variant = await api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+            await api.CreateVariant(new() { VariantEntryId = variant.Id, MainEntryId = w.Other, MainSenseId = w.OtherSense });
+            await api.MoveSense(w.Word, w.OtherSense, new(w.Sense, w.SecondSense), MoveKind.Reparent);
+        },
         ["adds a meaning, then moves it out"] = async (api, w) =>
         {
             var sense = await api.CreateSense(w.Word, NewSense("new", "new example"));
@@ -413,7 +425,9 @@ public class RestoreLatePartsTests : IAsyncLifetime
                 foreach (var sense in entry?.Senses ?? [])
                     text.Append(sense.Gloss["en"]).Append('[').AppendJoin(',', sense.ExampleSentences.Select(e => e.Sentence["en"].GetPlainText())).Append("] ");
                 text.AppendJoin(' ', entry?.Components.Select(c => $"has {c.ComponentHeadword}{(c.ComponentSenseId is null ? "" : " (a meaning)")}") ?? [])
-                    .AppendJoin(' ', entry?.VariantOf.Select(v => $"variant of {v.MainHeadword}{(v.MainSenseId is null ? "" : " (a meaning)")}") ?? []).Append(". ");
+                    .AppendJoin(' ', entry?.VariantOf.Select(v => $"variant of {v.MainHeadword}{(v.MainSenseId is null ? "" : " (a meaning)")}") ?? [])
+                    .AppendJoin(' ', entry?.ComplexForms.Select(c => $"part of {c.ComplexFormHeadword}{(c.ComponentSenseId is null ? "" : " (a meaning)")}") ?? [])
+                    .AppendJoin(' ', entry?.Variants.Select(v => $"has the variant {v.VariantHeadword}{(v.MainSenseId is null ? "" : " (a meaning)")}") ?? []).Append(". ");
             }
             result[name] = text.ToString();
         }
