@@ -417,7 +417,7 @@ describe('taking a word off', () => {
     expect(word.status).toBe('saved');
   });
 
-  it('what could not be saved is kept when the word stays', async () => {
+  it('what could not be saved is saved after all when the word stays', async () => {
     const words = open();
     const word = words.addText(undefined, 'nyumba');
     await settled(words);
@@ -427,10 +427,7 @@ describe('taking a word off', () => {
     only().note.en = {spans: [{text: 'a note', ws: 'en'}]};
     words.remove(word);
     words.commitRemoval();
-    await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed', gloss: 'house'}]));
-    expect(stored.get(word.id)).toMatchObject({gloss: 'house', removed: undefined});
-    words.retryAll();
-    await settled(words);
+    await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'saved', gloss: 'house'}]));
     expect(only()).toMatchObject({senses: [{gloss: {en: 'house'}}]});
     expect(stored.size).toBe(0);
   });

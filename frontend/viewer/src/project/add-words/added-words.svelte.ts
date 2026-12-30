@@ -592,14 +592,12 @@ export class AddedWords {
       if (entry && hasMoreThanAdded(word.data, entry)) {
         word.data.removed = undefined;
         word.removalFailed = false;
-        if (this.#isUnsaved(word.data)) {
-          void this.#store({...word.data});
-          word.status = 'failed';
-        } else {
+        this.words = [word, ...this.words];
+        if (this.#isUnsaved(word.data)) this.retry(word);
+        else {
           await this.#forget(word);
           word.status = 'saved';
         }
-        this.words = [word, ...this.words];
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
       }
