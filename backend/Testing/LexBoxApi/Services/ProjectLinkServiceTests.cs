@@ -840,6 +840,57 @@ public class ProjectLinkServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TwoManagersCanRemoveSomeoneWhoJoinsAtTheSameMoment()
+    {
+        await CreateLink();
+        var user = await AddUser();
+        await using var other = NewDbContext();
+        await using var transaction = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Projects" WHERE "Id" = {_projectId} FOR NO KEY UPDATE""");
+        // the first one doesn't find a member yet, the second one does
+        var first = Task.Run(() => Remove(user));
+        await WaitForPeopleWhoWaitForTheProject(1);
+        _db.Add(new ProjectUsers { ProjectId = _projectId, UserId = user, Role = ProjectRole.EditorLite });
+        await _db.SaveChangesAsync();
+        var second = Task.Run(() => Remove(user));
+        await WaitForPeopleWhoWaitForTheProject(2);
+
+        await transaction.CommitAsync();
+
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(20));
+        (await _db.ProjectUsers.CountAsync(pu => pu.ProjectId == _projectId && pu.UserId == user)).Should().Be(0);
+        (await _db.RemovedProjectMembers.CountAsync(r => r.ProjectId == _projectId && r.UserId == user)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AServerThatFreezesWhileItHoldsTheProjectOnlyHoldsUpOthersForAWhile()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        await using var frozen = NewDbContext();
+        await ServiceWith(frozen).BeginAddingMembers(frozen, _projectId);
+
+        // a request gives up after 30 seconds
+        (await Join(link, user).WaitAsync(TimeSpan.FromSeconds(20))).Should().Be(Joined);
+
+        await FluentActions.Awaiting(() => frozen.Projects.CountAsync()).Should().ThrowAsync<Exception>("it must not go on without the lock");
+    }
+
+    private async Task WaitForPeopleWhoWaitForTheProject(int count)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var waiting = await _db.Database.SqlQuery<int>($"""
+                SELECT count(*)::int AS "Value" FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"Projects"%FOR NO KEY UPDATE%'
+                """).SingleAsync();
+            if (waiting == count) return;
+            await Task.Delay(50);
+        }
+        throw new TimeoutException($"There are never {count} waiting for the project");
+    }
+
+    [Fact]
     public async Task NobodyJoinsAfterALinkWasTurnedOff()
     {
         var link = await CreateLink(new() { MaxPeople = 100 });
