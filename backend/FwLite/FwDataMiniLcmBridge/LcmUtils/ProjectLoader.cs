@@ -55,9 +55,10 @@ public class ProjectLoader(IOptions<FwDataBridgeConfig> config) : IProjectLoader
                 Debug.Assert(Icu.Wrapper.IcuVersion == "72.1.0.3");
             }
 
+            // Can fail, for example without access to the shared folder, and Sldr can't be initialized again on the next try
+            SharedWritingSystemStore.Register();
             Sldr.Initialize();
             LcmStaticCaches.Fill();
-            SharedWritingSystemStore.Register();
             _init = true;
         }
     }

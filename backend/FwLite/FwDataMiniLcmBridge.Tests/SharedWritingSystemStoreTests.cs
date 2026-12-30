@@ -1,8 +1,10 @@
+using System.Reflection;
 using FwDataMiniLcmBridge.LcmUtils;
 using SIL.LCModel.Core.WritingSystems;
 using SIL.LCModel.Utils;
 using SIL.Lexicon;
 using SIL.WritingSystems;
+using SIL.WritingSystems.Migration;
 
 namespace FwDataMiniLcmBridge.Tests;
 
@@ -10,20 +12,40 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
 {
     private readonly string _tag = $"qaa-x-{Guid.NewGuid().ToString("N")[..8]}";
     private readonly string _folder = Directory.CreateTempSubdirectory("shared-ws-").FullName;
-    private readonly CoreGlobalWritingSystemRepository _shared;
+    private readonly string _sharedFolder;
+    // Not the real one: tests that run at the same time save that, together with what we only added
+    private readonly SharedWritingSystemStore _shared;
 
     public SharedWritingSystemStoreTests()
     {
         ProjectLoader.Init();
-        // the way liblcm gets it for each project
-        _shared = SingletonsContainer.Get<CoreGlobalWritingSystemRepository>();
+        _sharedFolder = Path.Combine(_folder, "shared");
+        _shared = InSharedFolder(SharedWritingSystemStore.Create);
     }
 
     public void Dispose()
     {
-        foreach (var id in _shared.AllWritingSystems.Select(ws => ws.Id).Where(id => id.StartsWith(_tag)).ToArray())
-            _shared.Remove(id);
+        _shared.Dispose();
         Directory.Delete(_folder, true);
+    }
+
+    private CoreGlobalWritingSystemRepository OtherApp() => InSharedFolder(() => new CoreGlobalWritingSystemRepository());
+
+    private T InSharedFolder<T>(Func<T> create)
+    {
+        // the way libpalaso's own tests change the folder
+        var field = typeof(GlobalWritingSystemRepository<WritingSystemDefinition>)
+            .GetField("_defaultBasePath", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var before = GlobalWritingSystemRepository.DefaultBasePath;
+        field.SetValue(null, _sharedFolder);
+        try
+        {
+            return create();
+        }
+        finally
+        {
+            field.SetValue(null, before);
+        }
     }
 
     private ProjectWritingSystems NewProject(string name, params string[] tags)
@@ -80,7 +102,7 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
     public void ProjectsKeepSavingWhenAnotherAppSavesAWritingSystemThatWeOnlyAdded()
     {
         // each app has its own store on the same folder
-        using var otherApp = new CoreGlobalWritingSystemRepository();
+        using var otherApp = OtherApp();
         var project = NewProject("project", _tag, $"{_tag}-ours", $"{_tag}-next");
         var raced = false;
         project.BeforeAddingToShared = ws =>
@@ -105,7 +127,7 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
     {
         NewProject("project", _tag).Save();
 
-        using var otherApp = new CoreGlobalWritingSystemRepository();
+        using var otherApp = OtherApp();
         otherApp.Contains(_tag).Should().BeTrue();
     }
 
@@ -176,11 +198,112 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
     }
 
     [Fact]
+    public void AnotherAppsLaterChangeIsReadAndSurvivesOurSave()
+    {
+        using var otherApp = OtherApp();
+        _shared.Set(new CoreWritingSystemDefinition(_tag) { Id = _tag });
+        SaveFont(otherApp, "First Font");
+        _shared.Get(_tag).DefaultFont.Name.Should().Be("First Font");
+
+        SaveFont(otherApp, "A Later Font");
+
+        _shared.Get(_tag).DefaultFont.Name.Should().Be("A Later Font");
+        _shared.Save();
+        otherApp.Get(_tag).DefaultFont.Name.Should().Be("A Later Font");
+    }
+
+    [Fact]
+    public void AnUnsavedReplacementSurvivesWhenAnotherAppSavesAWritingSystemThatWeOnlyAdded()
+    {
+        using var otherApp = OtherApp();
+        SaveFont(otherApp, "Old Font");
+        _shared.Replace(_tag, WithFont(_tag, "New Font"));
+        var added = $"{_tag}-added";
+        _shared.Set(new CoreWritingSystemDefinition(added) { Id = added });
+        otherApp.Set(new CoreWritingSystemDefinition(added) { Id = added });
+        otherApp.Save();
+
+        _shared.Contains(added).Should().BeTrue();
+        _shared.Save();
+
+        otherApp.Get(_tag).DefaultFont.Name.Should().Be("New Font");
+    }
+
+    [Fact]
+    public void OurChangedWritingSystemIsKeptWhenAnotherAppSavesTheSameOnes()
+    {
+        using var otherApp = OtherApp();
+        var added = $"{_tag}-added";
+        var changed = WithFont(_tag, "Our Font");
+        changed.ForceChanged();
+        _shared.Set(changed);
+        _shared.Set(new CoreWritingSystemDefinition(added) { Id = added });
+        otherApp.Set(new CoreWritingSystemDefinition(added) { Id = added });
+        SaveFont(otherApp, "Their Font");
+
+        _shared.Get(_tag).DefaultFont.Name.Should().Be("Our Font");
+        _shared.Save();
+
+        otherApp.Get(_tag).DefaultFont.Name.Should().Be("Our Font");
+    }
+
+    [Fact]
+    public void AnotherAppCanWriteTheTagInAnotherCase()
+    {
+        _shared.Set(new CoreWritingSystemDefinition(_tag) { Id = _tag });
+        var file = _shared.GetFilePathFromLanguageTag(_tag.ToUpperInvariant());
+        using (var otherApp = OtherApp())
+        {
+            SaveFont(otherApp, "Font");
+            File.Move(_shared.GetFilePathFromLanguageTag(_tag), file);
+        }
+
+        try
+        {
+            _shared.Contains(_tag).Should().BeTrue();
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void AStoreInANewFolderLeavesTheFolderToTheMigration()
+    {
+        _shared.PathToWritingSystems.Should().StartWith(_sharedFolder);
+        new GlobalWritingSystemRepositoryMigrator(_sharedFolder).NeedsMigration().Should().BeTrue();
+
+        _shared.Count.Should().Be(0);
+        using var later = InSharedFolder(SharedWritingSystemStore.Create);
+        Directory.Exists(later.PathToWritingSystems).Should().BeTrue("a folder that was already there stays, also when it is empty");
+    }
+
+    private void SaveFont(CoreGlobalWritingSystemRepository app, string font)
+    {
+        if (app.Contains(_tag)) app.Replace(_tag, WithFont(_tag, font));
+        else app.Set(WithFont(_tag, font));
+        app.Save();
+    }
+
+    private static CoreWritingSystemDefinition WithFont(string tag, string font)
+    {
+        var ws = new CoreWritingSystemDefinition(tag) { Id = tag, DefaultFont = new FontDefinition(font) };
+        ws.DateModified = DateTime.UtcNow;
+        ws.AcceptChanges();
+        return ws;
+    }
+
+    [Fact]
     public void RegisteringKeepsAStoreThatIsAlreadyInUse()
     {
+        // the way liblcm gets it for each project
+        var used = SingletonsContainer.Get<CoreGlobalWritingSystemRepository>();
+        used.Should().BeOfType<SharedWritingSystemStore>();
+
         SharedWritingSystemStore.Register();
 
-        SingletonsContainer.Get<CoreGlobalWritingSystemRepository>().Should().BeSameAs(_shared);
+        SingletonsContainer.Get<CoreGlobalWritingSystemRepository>().Should().BeSameAs(used);
     }
 
     /// <summary>

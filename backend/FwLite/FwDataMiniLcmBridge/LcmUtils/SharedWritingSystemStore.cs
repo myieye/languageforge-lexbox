@@ -17,17 +17,40 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
 {
     // Held for one call only, never while a project loads. Always taken before libpalaso's own lock between apps.
     private readonly Lock _lock = new();
+    private readonly HashSet<string> _addedWithoutFile = new(StringComparer.OrdinalIgnoreCase);
     private bool _saving;
 
     /// <summary>Must run before the first project is loaded or created, because liblcm, like this, keeps the first instance</summary>
-    internal static void Register() =>
-        SingletonsContainer.Get<CoreGlobalWritingSystemRepository>(() => new SharedWritingSystemStore());
+    internal static void Register() => SingletonsContainer.Get<CoreGlobalWritingSystemRepository>(Create);
+
+    /// <summary>
+    /// libpalaso's constructor creates the folder, but as long as there is none, liblcm and FieldWorks fill it from the
+    /// folders of older versions when they migrate a project. So don't leave a new folder behind before a project loads.
+    /// </summary>
+    internal static SharedWritingSystemStore Create()
+    {
+        var isNew = !Directory.Exists(CurrentVersionPath(GlobalWritingSystemRepository.DefaultBasePath));
+        var store = new SharedWritingSystemStore();
+        if (isNew)
+        {
+            try
+            {
+                Directory.Delete(store.PathToWritingSystems);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Another app already uses it, or we may not delete it
+            }
+        }
+        return store;
+    }
 
     public override void Set(CoreWritingSystemDefinition ws) => Use(() =>
     {
         try
         {
             base.Set(ws);
+            if (!File.Exists(GetFilePathFromLanguageTag(ws.Id))) _addedWithoutFile.Add(ws.Id);
         }
         catch (ArgumentException) when (base.TryGet(ws.Id, out _))
         {
@@ -41,6 +64,7 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
         try
         {
             base.Save();
+            _addedWithoutFile.Clear();
         }
         finally
         {
@@ -48,7 +72,8 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
         }
     });
 
-    // Saving needs the objects themselves, everybody else gets copies, because we may read a new version into ours at any time
+    // Saving needs the objects themselves, everybody else gets copies, because we may read a new version into ours at any time.
+    // To change one, use Replace: Set ignores a changed copy, because it can't tell it from another project's.
     public override IEnumerable<CoreWritingSystemDefinition> AllWritingSystems =>
         Use(() => _saving ? base.AllWritingSystems : base.AllWritingSystems.Select(Copy).ToArray());
 
@@ -66,7 +91,12 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
     public override bool Contains(string id) => Use(() => base.Contains(id));
     public override int Count => Use(() => base.Count);
     public override void Remove(string id) => Use(() => base.Remove(id));
-    public override void Replace(string languageTag, CoreWritingSystemDefinition newWs) => Use(() => base.Replace(languageTag, newWs));
+    public override void Replace(string languageTag, CoreWritingSystemDefinition newWs) => Use(() =>
+    {
+        base.Replace(languageTag, newWs);
+        // The old file was only away while replacing
+        if (File.Exists(GetFilePathFromLanguageTag(newWs.Id))) _addedWithoutFile.Remove(newWs.Id);
+    });
     public override void Conflate(string wsToConflate, string wsToConflateWith) => Use(() => base.Conflate(wsToConflate, wsToConflateWith));
 
     private static CoreWritingSystemDefinition Copy(CoreWritingSystemDefinition ws) => new(ws, cloneId: true);
@@ -81,6 +111,7 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
     {
         lock (_lock)
         {
+            if (!Directory.Exists(PathToWritingSystems)) CreateGlobalWritingSystemRepositoryDirectory(PathToWritingSystems);
             for (var attempt = 1; ; attempt++)
             {
                 try
@@ -101,9 +132,25 @@ internal sealed class SharedWritingSystemStore : CoreGlobalWritingSystemReposito
     /// </summary>
     private void ReadAgainFromDisk()
     {
-        foreach (var (id, ws) in WritingSystems.ToArray())
+        var files = Directory.GetFiles(PathToWritingSystems, "*.ldml")
+            .Select(Path.GetFileNameWithoutExtension)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var savedByOthers = _addedWithoutFile.Where(files.Contains).ToArray();
+        foreach (var id in savedByOthers)
         {
-            if (!ws.IsChanged && File.Exists(GetFilePathFromLanguageTag(id))) WritingSystems.Remove(id);
+            _addedWithoutFile.Remove(id);
+            if (WritingSystems.TryGetValue(id, out var ws) && !ws.IsChanged) WritingSystems.Remove(id);
+        }
+
+        // Until it saves, libpalaso takes these for our own additions: it ignores later changes to their files and overwrites them
+        if (savedByOthers.Length == 0) return;
+        try
+        {
+            Save();
+        }
+        catch (IOException)
+        {
+            // This call may only have wanted to read. The project saves again later, and hears about it then.
         }
     }
 }
