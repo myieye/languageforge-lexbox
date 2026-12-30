@@ -16,7 +16,7 @@
   import {AllSelection, EditorState, Selection, TextSelection, type Transaction} from 'prosemirror-state';
   import {keymap} from 'prosemirror-keymap';
   import {baseKeymap} from 'prosemirror-commands';
-  import {closeHistory, undo, redo, history} from 'prosemirror-history';
+  import {closeHistory, undo, redo, history, isHistoryTransaction} from 'prosemirror-history';
   import {onDestroy, onMount, untrack} from 'svelte';
   import {watch} from 'runed';
   import type {HTMLAttributes} from 'svelte/elements';
@@ -68,7 +68,8 @@
       state: newState(),
       dispatchTransaction: (transaction) => {
         if (!editor) return;
-        if (transaction.docChanged && !editor.composing) {
+        // the next undo or redo only fits the exact doc that this one leads to
+        if (transaction.docChanged && !editor.composing && !isHistoryTransaction(transaction)) {
           removeEmptiedSpans(transaction);
           addMissingBr(transaction);
         }
@@ -98,6 +99,13 @@
       },
       editable() {
         return !readonly;
+      },
+      handleTextInput(view, _from, _to, text) {
+        const {doc, tr} = view.state;
+        if (view.composing || !isEmptied(doc)) return false;
+        tr.replaceWith(0, doc.content.size, textSchema.node('span', {}, textSchema.text(text)));
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1 + text.length)));
+        return true;
       },
       handlePaste(view, _event, slice) {
         if (view.state.doc.content.size === 0) {
@@ -262,8 +270,13 @@
 
   /** Otherwise the next text typed would take over the writing system and style of the deleted one. */
   function removeEmptiedSpans(tr: Transaction): void {
-    const hasProps = tr.doc.children.some((span) => Object.keys(span.attrs.richSpan as IRichSpan).length > 0);
-    if (hasProps && !tr.doc.textContent) tr.delete(0, tr.doc.content.size);
+    if (isEmptied(tr.doc)) tr.delete(0, tr.doc.content.size);
+  }
+
+  /** Without text, but with the writing system or style of a deleted one. A composition leaves it like that. */
+  function isEmptied(doc: Node): boolean {
+    const hasProps = doc.children.some((span) => Object.keys(span.attrs.richSpan as IRichSpan).length > 0);
+    return hasProps && !doc.textContent;
   }
 
   function asSaved(doc: Node): Node {
@@ -300,7 +313,7 @@
       tr.setSelection(TextSelection.create(tr.doc, tr.selection.from - 1));
     }
 
-    if (selection.empty) {
+    if (selection.empty && !isEmptied(doc)) {
       view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
       return;
     }
