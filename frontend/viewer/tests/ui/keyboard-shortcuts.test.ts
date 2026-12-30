@@ -41,7 +41,7 @@ test.describe('List of keyboard shortcuts', () => {
     await page.getByRole('button', {name: 'Help & More'}).click();
     await page.getByRole('button', {name: 'Keyboard shortcuts'}).click();
     const dialog = page.getByRole('dialog', {name: 'Keyboard shortcuts'});
-    await expect(dialog.getByText('Search')).toBeVisible();
+    await expect(dialog.getByText('Search', {exact: true})).toBeVisible();
     await expect(dialog.getByText('New Word')).toHaveCount(0);
   });
 });
