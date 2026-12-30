@@ -166,6 +166,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<SyncStatus>().UseString();
         builder.ExportAsEnum<LoginResult>().UseString();
         builder.ExportAsEnum<DownloadProjectByCodeResult>().UseString();
+        builder.ExportAsEnum<FindProjectState>().UseString();
         builder.ExportAsEnum<SyncJobStatusEnum>().UseString();
         builder.ExportAsEnum<FolderSyncStatus>().UseString();
         builder.ExportAsEnum<OpenFromFolderOutcome>().UseString();
@@ -187,6 +188,8 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ServerStatus),
             typeof(ProjectModel),
             typeof(ServerProjects),
+            typeof(OpenProjectRequest),
+            typeof(FindProjectResult),
             typeof(SyncJobResult),
             typeof(SyncResult),
             typeof(SyncResults),
