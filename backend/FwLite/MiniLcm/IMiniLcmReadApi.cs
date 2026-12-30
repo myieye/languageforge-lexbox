@@ -105,6 +105,18 @@ public partial interface IMiniLcmReadApi
     /// What to show for these entries of an index, with their subentries and words, in the order of the ids. Unknown ids are skipped.
     /// </summary>
     Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids);
+    /// <summary>
+    /// The lexeme form first, then the alternate forms in their FieldWorks order, which has meaning.
+    /// Empty if there is no such entry.
+    /// </summary>
+    IAsyncEnumerable<Allomorph> GetAllomorphs(Guid entryId)
+    {
+        throw new NotSupportedException("Allomorphs are only supported by FieldWorks projects");
+    }
+    Task<NewAllomorphType> GetNewAllomorphType(Guid entryId)
+    {
+        throw new NotSupportedException("Allomorphs are only supported by FieldWorks projects");
+    }
     IAsyncEnumerable<CustomView> GetCustomViews()
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");

@@ -50,5 +50,8 @@ export function useFeatures(): LexboxFeatures {
     get reviews() {
       return !!context.features.reviews;
     },
+    get allomorphs() {
+      return !!context.features.allomorphs;
+    },
   } satisfies Required<IMiniLcmFeatures>;
 }

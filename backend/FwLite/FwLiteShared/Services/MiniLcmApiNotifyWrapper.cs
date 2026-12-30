@@ -109,6 +109,13 @@ public partial class MiniLcmApiNotifyWrapper(
         NotifyEntryChanged(entryId);
     }
 
+    async Task<Allomorph> IMiniLcmWriteApi.AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        var result = await _api.AddAllomorph(entryId, id, form, morphType);
+        NotifyEntryChanged(entryId);
+        return result;
+    }
+
     async Task<Sense> IMiniLcmWriteApi.CreateSense(Guid entryId, Sense sense, BetweenPosition? position)
     {
         await using var _ = BeginTrackingChanges();
