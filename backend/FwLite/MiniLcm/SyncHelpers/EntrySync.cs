@@ -137,7 +137,25 @@ public static class EntrySync
     /// <summary>Changes nothing but the order of the entry's senses.</summary>
     public static async Task<int> ReorderSenses(Entry entry, IList<Sense> ordered, IMiniLcmApi api)
     {
-        return await DiffCollection.DiffOrderable(entry.Senses, ordered, new SensesDiffApi(api, entry.Id, SyncContext.For(entry, entry)));
+        if (entry.Senses.Select(s => s.Id).SequenceEqual(ordered.Select(s => s.Id))) return 0;
+        return await SeparateSharedPositions(entry, api)
+            + await DiffCollection.DiffOrderable(entry.Senses, ordered, new SensesDiffApi(api, entry.Id, SyncContext.For(entry, entry)));
+    }
+
+    /// <summary>
+    /// Two devices can give their senses the same position, and nothing can be put between those. The order would never fit, and every sync would try again.
+    /// </summary>
+    private static async Task<int> SeparateSharedPositions(Entry entry, IMiniLcmApi api)
+    {
+        var changes = 0;
+        for (var i = 1; i < entry.Senses.Count; i++)
+        {
+            if (entry.Senses[i].Order > entry.Senses[i - 1].Order) continue;
+            var next = entry.Senses.FirstOrDefault(s => s.Order > entry.Senses[i].Order);
+            await api.SubmitMoveSense(entry.Id, entry.Senses[i].Id, new BetweenPosition(entry.Senses[i - 1].Id, next?.Id));
+            changes++;
+        }
+        return changes;
     }
 
     public static UpdateObjectInput<Entry>? EntryDiffToUpdate(Entry beforeEntry, Entry afterEntry)
