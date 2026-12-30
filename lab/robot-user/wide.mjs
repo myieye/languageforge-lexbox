@@ -120,7 +120,9 @@ export const wide = {
   // ---- another person
   async someEntry(r, open) {
     await this.recover();
-    const entries = (await this.app.api(this.code, 'GET', 'entries?count=100000'));
+    // without what was just deleted here, which may still be on its way
+    const gone = (o) => this.model.places.has(o.id + '/@in') && this.model.allowed(o.id + '/@in').has('');
+    const entries = (await this.app.api(this.code, 'GET', 'entries?count=100000')).filter((e) => !gone(e) && !e.senses.some(gone));
     return (r < 0.6 && entries.find((e) => e.id === open)) || pick(entries, r);
   },
   async otherText([which, field, how]) {

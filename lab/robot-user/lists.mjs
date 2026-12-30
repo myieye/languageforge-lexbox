@@ -250,20 +250,22 @@ export const lists = {
     if (!(await this.dialogTitle())) { await this.click(this.p.getByRole('button', {name: /^New word$/})); await wait(700); }
     const gloss = (await this.fields()).find((f) => f.dialog && f.field === 'gloss' && f.ws === 'en');
     if (!gloss || tidy(gloss.text) !== typed) return `${sense.id}, not offered again: ${gloss?.text}`;
-    let own = typed;
+    let own = typed, written;
     if (more < 0.7) { // typed on, or in another field, before the second try
       const other = field === 'gloss' ? (await this.fields()).find((f) => f.dialog && f.field === 'gloss' && f.ws === 'fr') : gloss, t = this.token();
       if (other && await this.click(this.p.locator(`[data-robot="${other.i}"]`))) {
         await this.p.keyboard.press('End');
         await this.p.keyboard.type((other === gloss ? ' ' : '') + t);
         own = other === gloss ? typed + ' ' + t : t;
-        this.model.expect(`${sense.id}/gloss/${other.ws}`, own);
+        this.model.allow(`${sense.id}/gloss/${other.ws}`, own); // sent only with the second try
+        written = [`${sense.id}/gloss/${other.ws}`, own];
       }
     }
     if (!(await press())) return `${sense.id}, no second try`;
     for (let i = 0; i < 60 && await this.dialogTitle(); i++) await wait(100);
     if (await this.dialogTitle()) return `${sense.id}, the second try did not end`;
     this.p.robot.item = undefined;
+    if (written) this.model.expect(...written);
     return `${sense.id} in ${text}: they wrote ${field} "${theirs}", the second try had "${own}"`;
   },
   async escapeAll() {

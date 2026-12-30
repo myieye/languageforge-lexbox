@@ -224,6 +224,12 @@ export class Robot {
     const kept = tokens(this.keptAtEnd); // its save hasn't been answered
     for (const item of this.model.items) if (item.page === p && item.status !== 'dropped' && (item.status !== 'submitted' || all || tokens([...item.values.values()].join(' ')).some((t) => kept.includes(t)))) item.status = 'maybe';
   }
+  /** The new word became a meaning of a word that exists. The dialog says that texts of the word itself are left out. */
+  become(item) {
+    if (!item.becomes || !['submitted', 'cancelled'].includes(item.status)) return;
+    Object.assign(item, item.becomes, {becomes: undefined});
+    for (const k of [...item.values.keys()]) if (/^(lexemeForm|citationForm|literalMeaning|note)\//.test(k)) item.values.delete(k);
+  }
   /** Finds out what became of the dialog, without assuming that a click did what it should. */
   async sync() {
     const {robot} = this.p;
@@ -232,8 +238,8 @@ export class Robot {
     if (robot.task && !(title === undefined ? await this.dialog().count() : true)) this.taskLeft('submitted');
     if (robot.item && kind !== robot.item.kind) {
       const {item} = robot;
-      item.status = item.dropping ? (item.unanswered ? 'maybe' : 'dropped') : item.trying ? 'submitted' : 'kept';
-      if (item.becomes && item.status === 'submitted') { Object.assign(item, item.becomes); item.values.delete('lexemeForm/seh'); }
+      item.status = item.dropping ? (item.unanswered || item.trying ? 'cancelled' : 'dropped') : item.trying ? 'submitted' : 'kept';
+      this.become(item);
       if (item.kind === 'caption' && item.status === 'submitted') this.captionSaved(item);
       this.note('  dialog closed:', robot.item.kind, robot.item.status, Object.fromEntries(robot.item.values));
       robot.item = undefined;
@@ -243,7 +249,7 @@ export class Robot {
       const values = new Map((await this.fields()).filter((f) => f.dialog).map((f) => [`${f.field}/${f.ws}`, tidy(f.text)]));
       const shown = tokens([...values.values()].join(' '));
       if (robot.item?.trying && ![...robot.item.values.values()].some((v) => tokens(v).some((t) => shown.includes(t))) && tokens([...robot.item.values.values()].join(' ')).length) {
-        robot.item.status = 'submitted'; // "Add another word" empties the form
+        this.become(Object.assign(robot.item, {status: 'submitted'})); // "Add another word" empties the form
         robot.item = undefined;
       }
       if (!robot.item) {
@@ -494,6 +500,8 @@ export async function history(app, template, actions, options = {}) {
     robot.left();
     await robot.sync().catch(() => {});
     for (const p of robot.pages) { robot.p = p; await robot.leave([0.9]); robot.left(p); }
+    // an edit that was under way when the project was left is finished when it opens again
+    for (const p of robot.pages) if (!p.url().includes(robot.code)) { robot.p = p; robot.note('  not in the project:', p.url()); await robot.goto(`/project/${robot.code}/browse`); }
     ({findings, notes} = await settle(robot, 'at the end'));
     if (!findings.length) {
       for (const p of robot.pages) { robot.p = p; await robot.reload(); await robot.sync(); }
@@ -517,11 +525,12 @@ export async function history(app, template, actions, options = {}) {
 async function settle(robot, when) {
   let result;
   for (let i = 0; i < 24; i++) {
+    for (const p of robot.pages) { robot.p = p; await robot.sync().catch(() => {}); } // a dialog can close late
     const drafts = (await Promise.all(robot.pages.map((p) => robot.drafts(p)))).join('');
     result = robot.model.judge(await robot.stored(), robot.comments(), robot.said, drafts, when === 'at the end' ? (await Promise.all(robot.pages.map((p) => p.evaluate(() => [...document.querySelectorAll('[role=dialog] input,[role=dialog] textarea,[role=dialog] [contenteditable=true]')].map((e) => e.value ?? e.innerText).join(' ')).catch(() => '')))).join(' ') : '');
     const unsaved = (await Promise.all(robot.pages.map((p) => robot.unsaved(p)))).some(Boolean);
     if (!result.findings.length && !unsaved && !result.notes.some((n) => n.why === 'draft' && /^(text of )?new /.test(n.kind))) break; // a save may still be on its way
-    if (i === 23 && unsaved) result.findings.push({kind: 'still unsaved', expected: '', found: drafts.slice(0, 600)});
+    if (i === 23 && unsaved) result.findings.push({kind: 'still unsaved', expected: '', found: `${drafts.match(/\\"status\\":\\"\w+/g)} ` + drafts.slice(0, 2000)});
     await wait(300);
   }
   result.findings.forEach((f) => (f.when = when));

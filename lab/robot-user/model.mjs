@@ -100,6 +100,7 @@ export class Model {
   /** @param object as JSON, to know which of the new objects are in it */
   remove(id, object, {sure = true} = {}) {
     const inIt = tokens(JSON.stringify(object ?? ''));
+    inIt.forEach((t) => this.somewhere.delete(t));
     for (const item of this.items) if (['submitted', 'open'].includes(item.status) && !/message|comment/.test(item.kind)
       && (item.parent === id || object && JSON.stringify(object).includes(item.parent ?? '-') || inIt.some((t) => [...item.values.values()].join().includes(t)))) item.status = 'maybe';
     const kept = [];
@@ -204,6 +205,7 @@ export class Model {
       for (const m of mine) for (const a of added) if (a[1].get('@in') === m[0] && !mine.includes(a)) mine.push(a); // its empty first meaning
       mine.forEach(([id]) => seen.add(id));
       const own = mine.filter(([, places]) => (item.kind === 'word') === (places.get('@in') === 'word') && (item.kind === 'picture') === places.has('file') && (item.kind === 'word' || !mine.some(([id]) => id === places.get('@in'))));
+      if (item.status === 'cancelled') continue; // too late to stop what was sent, or not
       if (own.length > 1) findings.push({kind: 'doubled ' + item.kind, expected: Object.fromEntries(values), found: own.map(([id, v]) => [id, Object.fromEntries(v)])});
       if (['dropped', 'kept', 'open'].includes(item.status)) {
         if (mine.length) findings.push({kind: `${item.status} ${item.kind} is there`, expected: Object.fromEntries(values), found: mine.map(([, v]) => Object.fromEntries(v))});

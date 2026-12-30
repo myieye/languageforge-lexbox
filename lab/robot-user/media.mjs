@@ -116,7 +116,7 @@ export const media = {
       await this.p.getByText('Discard this audio?').waitFor({timeout: 2500}).catch(() => {});
       await wait(200);
       const stay = out < 0.1;
-      if (!(await this.click(this.p.getByRole('button', {name: stay ? "Don't discard" : 'Discard', exact: true}))) && await save.count()) this.problems.push({kind: 'no question before a recording is thrown away', place: key, expected: '', found: ''});
+      if (!(await this.click(this.p.getByRole('button', {name: stay ? "Don't discard" : 'Discard', exact: true}))) && !(await save.count())) this.problems.push({kind: 'no question before a recording is thrown away', place: key, expected: '', found: ''});
       await wait(300);
       if (!stay) return `${key} discarded`;
       if (!(await save.count())) { this.problems.push({kind: 'a recording is gone', place: key, expected: '', found: ''}); return 'gone'; }
