@@ -154,6 +154,41 @@ public class SenseParentSyncTests : IAsyncLifetime
         senses.Should().HaveCount(edit.StartsWith("delete", StringComparison.Ordinal) ? 5 : 6);
     }
 
+    /// <summary>
+    /// A meaning takes its subsenses along in FieldWorks, but not in FW Lite, whose user doesn't know yet that there are any. So the order of the two
+    /// differs after the first sync, and the second one brings that of FieldWorks. A meaning that FW Lite put right behind its new subsense
+    /// goes back to where it was: it can't be there without leaving FieldWorks' tree.
+    /// </summary>
+    [Theory]
+    [InlineData("a,b", "a", null, "b,a", "a(b)")]
+    [InlineData("a,b", "b", "a", "b,a", "a(b)")]
+    [InlineData("a,b,c", "a", null, "b,c,a", "c,a(b)")]
+    [InlineData("a,b,c", "c", "a", "c,a,b", "c,a(b)")]
+    // The same result as if b was moved, so FieldWorks can't tell and b leaves its parent
+    [InlineData("a,b,c", "c", "b", "a,c,b", "a,c,b")]
+    public async Task SubsenseMadeInFieldWorks_WhileFwLiteReorders(string senses, string moved, string? before, string orderInFwLite, string expected)
+    {
+        var entryId = await CreateEntry(senses);
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        EditInFieldWorks(() => FwSense("a").SensesOS.Insert(0, FwSense("b")));
+        var others = senses.Split(',').Where(s => s != moved).ToList();
+        var index = before is null ? others.Count : others.IndexOf(before);
+        await CrdtApi.MoveSense(entryId, _ids[moved], new BetweenPosition(index == 0 ? null : _ids[others[index - 1]], before is null ? null : _ids[before]));
+        await Sync(snapshot);
+
+        (await FwTree(entryId)).Should().Be(expected);
+        (await CrdtApi.GetEntry(entryId))!.Senses.Select(s => s.Gloss["en"]).Should().Equal(orderInFwLite.Split(','));
+
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).FwdataChanges.Should().Be(0);
+
+        (await FwTree(entryId)).Should().Be(expected);
+        (await CrdtTree(entryId)).Should().Be(expected);
+        (await CrdtApi.GetEntry(entryId))!.Senses.Select(s => s.Id).Should().Equal((await FwDataApi.GetEntry(entryId))!.Senses.Select(s => s.Id));
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
     [Fact]
     public async Task ParentAndSubsenseSwappedInFieldWorks_AreSwappedInTheCopy()
     {
