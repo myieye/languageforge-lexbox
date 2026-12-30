@@ -17,13 +17,12 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
     /// <summary>LibLCM takes two that differ only in their stratum for the same</summary>
     public enum Infos { Equal, OtherStratum, Different, OnlyOfSource, OnlyOfTarget, None }
     /// <summary>Without a meaning, only words in texts name the info</summary>
-    public enum UsedBy { BothMeanings, OnlyTheSource, OnlyTheTarget, NoMeaning }
+    public enum UsedBy { BothMeanings, OnlyTheSource, OnlyTheTarget, NoMeaning, AThirdMeaningToo }
     public enum Words { None, WithoutAMeaning, WithTheMeaning, WithTheOtherMeaning, WithAThirdMeaning, All }
 
     private FwDataMiniLcmApi _api = null!;
     private PartOfSpeech[] _partsOfSpeech = null!;
     private IMoStratum _stratum = null!;
-    private ICmPossibility _exception = null!;
     private T Create<T>() where T : class => _api.Cache.ServiceLocator.GetInstance<T>();
 
     public async Task InitializeAsync()
@@ -34,8 +33,6 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         {
             var morphology = _api.Cache.LangProject.MorphologicalDataOA;
             morphology.StrataOS.Add(_stratum = Create<IMoStratumFactory>().Create());
-            morphology.ProdRestrictOA ??= Create<ICmPossibilityListFactory>().Create();
-            morphology.ProdRestrictOA.PossibilitiesOS.Add(_exception = Create<ICmPossibilityFactory>().Create());
         });
 
         Task<PartOfSpeech> PartOfSpeech(string name) => _api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", name } } });
@@ -118,7 +115,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
     {
         public required ILexEntry SourceWord, TargetWord;
         public required ILexSense Source, Target, SourceThird, TargetThird;
-        private readonly List<(IWfiMorphBundle Word, ILexSense? Sense, string Info, bool OfSource)> _words = [];
+        private readonly List<(IWfiMorphBundle Word, ILexSense? Sense, string Info, bool OfSource, bool IsThatOfItsSense)> _words = [];
         private IMoMorphSynAnalysis[] _unused = [];
 
         public static async Task<Data> Create(GrammaticalInfoInMergesTests test, Infos infos, UsedBy usedBy, Words words)
@@ -133,12 +130,14 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
                     Source = Lex(source).SensesOS[0], SourceThird = Lex(source).SensesOS[1],
                     Target = Lex(target).SensesOS[0], TargetThird = Lex(target).SensesOS[1],
                 };
-                data.SourceThird.MorphoSyntaxAnalysisRA = Info(data.SourceWord, 2, false, true);
-                data.TargetThird.MorphoSyntaxAnalysisRA = Info(data.TargetWord, 2, false, false);
-                var ofSource = infos is Infos.OnlyOfTarget or Infos.None ? null : Info(data.SourceWord, infos is Infos.Different ? 1 : 0, infos is Infos.OtherStratum, false);
-                var ofTarget = infos is Infos.OnlyOfSource or Infos.None ? null : Info(data.TargetWord, 0, false, false);
-                if (usedBy is UsedBy.BothMeanings or UsedBy.OnlyTheSource) data.Source.MorphoSyntaxAnalysisRA = ofSource;
-                if (usedBy is UsedBy.BothMeanings or UsedBy.OnlyTheTarget) data.Target.MorphoSyntaxAnalysisRA = ofTarget;
+                data.SourceThird.MorphoSyntaxAnalysisRA = Info(data.SourceWord, 2, false);
+                data.TargetThird.MorphoSyntaxAnalysisRA = Info(data.TargetWord, 2, false);
+                var ofSource = infos is Infos.OnlyOfTarget or Infos.None ? null : Info(data.SourceWord, infos is Infos.Different ? 1 : 0, infos is Infos.OtherStratum);
+                var ofTarget = infos is Infos.OnlyOfSource or Infos.None ? null : Info(data.TargetWord, 0, false);
+                if (usedBy is UsedBy.BothMeanings or UsedBy.OnlyTheSource or UsedBy.AThirdMeaningToo) data.Source.MorphoSyntaxAnalysisRA = ofSource;
+                if (usedBy is UsedBy.BothMeanings or UsedBy.OnlyTheTarget or UsedBy.AThirdMeaningToo) data.Target.MorphoSyntaxAnalysisRA = ofTarget;
+                if (usedBy is UsedBy.AThirdMeaningToo && ofSource is not null) data.SourceThird.MorphoSyntaxAnalysisRA = ofSource;
+                if (usedBy is UsedBy.AThirdMeaningToo && ofTarget is not null) data.TargetThird.MorphoSyntaxAnalysisRA = ofTarget;
                 foreach (var info in new[] { ofSource, ofTarget }.OfType<IMoStemMsa>())
                 {
                     var isSource = info == ofSource;
@@ -159,13 +158,12 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
             Sense Sense() => new() { Id = Guid.NewGuid(), Gloss = { { "en", "gloss" } } };
             ILexEntry Lex(Entry entry) => test._api.EntriesRepository.GetObject(entry.Id);
 
-            IMoStemMsa Info(ILexEntry entry, int partOfSpeech, bool hasStratum, bool hasException)
+            IMoStemMsa Info(ILexEntry entry, int partOfSpeech, bool hasStratum)
             {
                 var info = test.Create<IMoStemMsaFactory>().Create();
                 entry.MorphoSyntaxAnalysesOC.Add(info);
                 info.PartOfSpeechRA = test.Create<IPartOfSpeechRepository>().GetObject(test._partsOfSpeech[partOfSpeech].Id);
                 if (hasStratum) info.StratumRA = test._stratum;
-                if (hasException) info.ProdRestrictRC.Add(test._exception);
                 return info;
             }
         }
@@ -179,7 +177,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
             analysis.MorphBundlesOS.Add(bundle);
             bundle.MsaRA = info;
             bundle.SenseRA = sense;
-            _words.Add((bundle, sense, Describe(info), isSource));
+            _words.Add((bundle, sense, Describe(info), isSource, sense?.MorphoSyntaxAnalysisRA == info));
         }
 
         /// <summary>As if the two meanings had always been in one word</summary>
@@ -194,11 +192,14 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         }
 
         /// <summary>Without the stratum, which LibLCM doesn't compare</summary>
-        private static string Describe(IMoMorphSynAnalysis? info) => info is not IMoStemMsa stem ? "none"
-            : $"{stem.PartOfSpeechRA?.Name.get_String(stem.Cache.DefaultAnalWs).Text}{(stem.ProdRestrictRC.Count > 0 ? "+exception" : "")}";
+        private static string Describe(IMoMorphSynAnalysis? info) =>
+            info?.GetPartOfSpeech()?.Name.get_String(info.Cache.DefaultAnalWs).Text ?? "none";
 
-        /// <summary>All info of the word that stays, with how many meanings have it</summary>
-        public string State() => string.Join(", ", TargetWord.MorphoSyntaxAnalysesOC
+        /// <summary>
+        /// All info of the word that stays, with how many meanings have it. Not what only words name: LibLCM gives some of them that of their
+        /// meaning, depending on which of two equal ones it deletes, and then deletes theirs. We keep it.
+        /// </summary>
+        public string State() => string.Join(", ", TargetWord.MorphoSyntaxAnalysesOC.Where(info => _unused.Contains(info) || info.ReferringObjects.OfType<ILexSense>().Any())
             .Select(info => $"{Describe(info)} x{TargetWord.AllSenses.Count(s => s.MorphoSyntaxAnalysisRA == info)}").Order());
 
         public void Check(string name, Merge merge, Guid? chosen, AssertionScope scope)
@@ -206,11 +207,12 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
             var isCombined = merge is not Merge.Words;
             var ofMeaning = Target.MorphoSyntaxAnalysisRA;
             if (isCombined && ofMeaning?.GetPartOfSpeechId() != (chosen ?? ofMeaning?.GetPartOfSpeechId())) Fail("the meaning has another part of speech");
-            foreach (var (word, sense, info, ofSource) in _words)
+            foreach (var (word, sense, info, ofSource, isThatOfItsSense) in _words)
             {
                 var now = word.MsaRA;
                 var kind = $"a word with info of the {(ofSource ? "source" : "target")} and {(sense is null ? "no meaning" : sense == Source ? "the source" : sense == Target ? "the target" : "a third meaning")}";
                 if (now is null) Fail($"{kind} lost it");
+                else if (isThatOfItsSense && now != word.SenseRA?.MorphoSyntaxAnalysisRA) Fail($"{kind} doesn't follow its meaning");
                 else if (Describe(now) != info && !(isCombined && (now == ofMeaning || now == word.SenseRA?.MorphoSyntaxAnalysisRA))) Fail($"{kind} has {Describe(now)} instead of {info}");
                 if (word.SenseRA != (isCombined && sense == Source ? Target : sense)) Fail($"{kind} has another meaning");
             }
