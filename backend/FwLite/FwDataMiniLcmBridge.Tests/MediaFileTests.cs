@@ -175,6 +175,56 @@ public class MediaFileTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALinkToAWordWithOnlyARecordedLexemeForm_DoesntShowItsFile()
+    {
+        var fileId = await StoreFileContentsAsync("link-lexeme-form.txt", "test");
+        var component = await _api.CreateEntry(new Entry { LexemeForm = { [_audioWs] = new MediaUri(fileId, "localhost").ToString() } });
+        var complexForm = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+
+        var link = await _api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, component));
+
+        link.ComponentHeadword.Should().Be(Entry.UnknownHeadword);
+    }
+
+    /// <summary>LibLCM takes the first language that has something, and that can be the one of the recordings</summary>
+    [Fact]
+    public async Task ALinkShowsTheTypedForm_WhenRecordingsComeFirst()
+    {
+        await _api.MoveWritingSystem(_audioWs, WritingSystemType.Vernacular, new(null, "en"));
+        var fileId = await StoreFileContentsAsync("link-first.txt", "test");
+        var component = await _api.CreateEntry(new Entry
+        {
+            CitationForm = { ["en"] = "typed", [_audioWs] = new MediaUri(fileId, "localhost").ToString() },
+            LexemeForm = { ["en"] = "lexeme form" },
+        });
+        var complexForm = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+
+        var link = await _api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, component));
+
+        link.ComponentHeadword.Should().Be("typed");
+    }
+
+    [Theory]
+    [InlineData("test", "test")]
+    [InlineData(null, Entry.UnknownHeadword)]
+    public async Task ALinkNeverShowsTheFileOfARecording(string? typedLexemeForm, string expectedHeadword)
+    {
+        var fileId = await StoreFileContentsAsync($"link-{typedLexemeForm}.txt", "test");
+        var recorded = await _api.CreateEntry(new Entry { CitationForm = { [_audioWs] = new MediaUri(fileId, "localhost").ToString() } });
+        if (typedLexemeForm is not null)
+        {
+            var typed = recorded.Copy();
+            typed.LexemeForm["en"] = typedLexemeForm;
+            recorded = await _api.UpdateEntry(recorded, typed);
+        }
+        var complexForm = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+
+        var link = await _api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, recorded));
+
+        link.ComponentHeadword.Should().Be(expectedHeadword);
+    }
+
+    [Fact]
     public async Task UpdateEntry_MapsMediaUrisForAudioWs()
     {
         var fileName = "UpdateEntry_MapsMediaUrisForAudioWs.txt";
