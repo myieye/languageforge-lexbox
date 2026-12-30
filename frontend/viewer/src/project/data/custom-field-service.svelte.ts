@@ -29,6 +29,12 @@ export class CustomFieldService {
   /** The text fields, by label */
   current: CustomField[] = $derived.by(() => toCustomFields(this.definitions.current));
 
+  /** Whether they have arrived, or loading them failed */
+  settled: boolean = $derived.by(() => {
+    void this.definitions.current; // starts loading them
+    return this.definitions.loaded || !!this.definitions.error;
+  });
+
   find(fieldId: string): CustomField | undefined {
     return this.current.find((field) => field.fieldId === fieldId);
   }

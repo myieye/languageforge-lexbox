@@ -1,7 +1,8 @@
-import {ViewBase, type ICustomView, type IMiniLcmJsInvokable} from '$lib/dotnet-types';
+import {ViewBase, type ICustomFieldDefinition, type ICustomView, type IMiniLcmJsInvokable} from '$lib/dotnet-types';
 import type {IPreferencesService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
 import {ProjectStorage} from '$lib/storage/project-storage.svelte';
-import type {CustomFieldService} from '$project/data/custom-field-service.svelte';
+import {CustomFieldService} from '$project/data/custom-field-service.svelte';
+import type {EventBus} from '$lib/services/event-bus';
 import {CustomViewService} from '$project/data/custom-view-service.svelte';
 import {ProjectContext} from '$project/project-context.svelte';
 import {flushSync} from 'svelte';
@@ -30,6 +31,7 @@ class TestProject {
     await this.wait('default');
     return this.defaultView ?? undefined;
   });
+  getCustomFieldDefinitions = vi.fn(() => Promise.resolve<ICustomFieldDefinition[]>([]));
   #close?: () => void;
 
   api = {
@@ -42,6 +44,7 @@ class TestProject {
       return this.customViews;
     },
     getDefaultView: () => this.getDefaultView(),
+    getCustomFieldDefinitions: () => this.getCustomFieldDefinitions(),
     setDefaultView: (id: string) => {
       this.defaultView = id;
       return Promise.resolve();
@@ -68,7 +71,8 @@ class TestProject {
     this.#close = $effect.root(() => {
       const context = new ProjectContext({api: this.api, projectName: 'test', projectCode: 'test'});
       customViews = new CustomViewService(context);
-      views = new ViewService(customViews, {current: []} as unknown as CustomFieldService, new ProjectStorage('test', this.preferences));
+      const customFields = new CustomFieldService(context, {onCustomFieldsChanged: () => () => {}} as unknown as EventBus);
+      views = new ViewService(customViews, customFields, new ProjectStorage('test', this.preferences));
       $effect.pre(() => views.openWhenLoaded());
     });
     return {views, customViews};
@@ -139,6 +143,23 @@ describe('opening a project', () => {
       if (i === order.length - 1) expect(views.ready).toBe(true);
     }
     expect(views.currentView.id).toBe('custom');
+  });
+
+  it('waits for the custom fields, so that they don\'t push others away in an open word', async () => {
+    setup();
+    let arrive!: () => void;
+    project.getCustomFieldDefinitions.mockReturnValue(new Promise((resolve) => (arrive = () => resolve([]))));
+    const {views} = project.start();
+    await settle();
+    expect(views.ready).toBe(false);
+    arrive();
+    await vi.waitFor(() => expect(views.ready).toBe(true));
+  });
+
+  it('opens without the custom fields when they can\'t be loaded', async () => {
+    setup({defaultView: CLASSIC});
+    project.getCustomFieldDefinitions.mockRejectedValue(new Error('offline'));
+    expect((await project.open()).currentView.id).toBe(CLASSIC);
   });
 
   it.each(loads)('opens with Lite when loading the %s fails, and keeps the choice', async (failing) => {
