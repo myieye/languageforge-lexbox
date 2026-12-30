@@ -8,7 +8,6 @@
     ref = $bindable(null),
     viewportRef = $bindable(null),
     class: className,
-    viewportClass,
     type: explicitType,
     orientation = 'vertical',
     scrollbarXClasses = '',
@@ -20,7 +19,6 @@
     scrollbarXClasses?: string | undefined;
     scrollbarYClasses?: string | undefined;
     viewportRef?: HTMLElement | null;
-    viewportClass?: string;
   } = $props();
 
   const type = $derived(explicitType ?? (IsMobile.value ? 'scroll' : 'auto'));
@@ -36,10 +34,7 @@
   <ScrollAreaPrimitive.Viewport
     bind:ref={viewportRef}
     data-slot="scroll-area-viewport"
-    class={cn(
-      'ring-ring/10 dark:ring-ring/20 dark:outline-ring/40 outline-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-1',
-      viewportClass,
-    )}
+    class="ring-ring/10 dark:ring-ring/20 dark:outline-ring/40 outline-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-1"
   >
     {@render children?.()}
   </ScrollAreaPrimitive.Viewport>
