@@ -80,6 +80,11 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
+A delete wins over an edit on the other side, with one exception: when FieldWorks deleted an entry or sense that something was moved into
+in FieldWorks Lite, nobody wanted to delete what was moved, so the entry or sense is kept, and
+[the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/KeptForMoves.cs) creates it again in
+FwData with all that Harmony knows of it. What only FieldWorks has, for example its allomorphs, is lost.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types and
 morph types are synced before entries, because entries reference them. Complex forms are two-phase for the same
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
