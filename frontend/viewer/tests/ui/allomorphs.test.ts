@@ -121,7 +121,7 @@ test.describe('Allomorphs', () => {
 
   test('a right-to-left form keeps its marker and its place', async ({page}) => {
     await open(page, [allomorph('\u05d0\u05d1', {form: {seh: '\u05d0\u05d1', ny: '\u05d2\u05d3'}})]);
-    const [first, second] = await Promise.all(['seh', 'ny'].map(ws => field(page).locator(`[data-ws="${ws}"]`)));
+    const [first, second] = ['seh', 'ny'].map(ws => field(page).locator(`[data-ws="${ws}"]`));
     await expect(first).toHaveText('\u05d0\u05d1-');
     const [firstBox, secondBox] = await Promise.all([first.boundingBox(), second.boundingBox()]);
     expect(firstBox!.x).toBeLessThan(secondBox!.x);
