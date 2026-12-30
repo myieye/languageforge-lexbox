@@ -85,7 +85,14 @@ public static class MorphoSyntaxExtensions
             if (isNeededByItsEntry)
             {
                 var copy = CopyMsa(msa, users.Key);
-                foreach (var user in users) user.MorphoSyntaxAnalysisRA = copy;
+                foreach (var user in users)
+                {
+                    // The setter gives all text analyses of the sense the copy, and deletes other MSAs of theirs that no sense uses
+                    var otherAnalyses = user.ReferringObjects.OfType<IWfiMorphBundle>().Where(bundle => bundle.MsaRA != msa).ToArray();
+                    foreach (var bundle in otherAnalyses) bundle.SenseRA = null;
+                    user.MorphoSyntaxAnalysisRA = copy;
+                    foreach (var bundle in otherAnalyses) bundle.SenseRA = user;
+                }
             }
             else
             {
