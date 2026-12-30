@@ -87,9 +87,10 @@ public class ManyItemsBetweenTwoSyncTests : IAsyncLifetime
         var first = await Add("pictures", new BetweenPosition(null, null));
         var last = await Add("pictures", new BetweenPosition(first, null));
         // more of them stay than move, or the diff moves the others instead
-        for (var i = 0; i < 80; i++) await AddPicture(_senseId, new BetweenPosition(last, null));
+        var end = last;
+        for (var i = 0; i < 80; i++) end = await AddPicture(_senseId, new BetweenPosition(end, null));
         List<Guid> moved = [];
-        for (var i = 0; i < 60; i++) moved.Add(await AddPicture(fromAnotherSense ? otherId : _senseId, new BetweenPosition(moved.LastOrDefault(last), null)));
+        for (var i = 0; i < 60; i++) moved.Add(await AddPicture(fromAnotherSense ? otherId : _senseId, new BetweenPosition(moved.LastOrDefault(end), null)));
         await _fixture.SyncService.Import(Crdt, FwData);
         var snapshot = await _fixture.RegenerateAndGetSnapshot();
 
