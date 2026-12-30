@@ -7259,6 +7259,10 @@ msgstr "La vista {0} no lo muestra. Cambie de vista para verlo."
 msgid "The word may not have been added. Try again when the connection is back."
 msgstr ""
 
+#: src/project/add-words/added-words.svelte.ts
+msgid "The word stays in the dictionary, because something was added to it there."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry you select becomes a variant of {0}."
 #. Under the title "Add variant". {0} = headword of the current word
