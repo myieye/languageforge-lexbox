@@ -272,6 +272,9 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
         var act = () => _shared.Save();
 
         act.Should().Throw<KeyNotFoundException>();
+        using var otherApp = OtherApp();
+        otherApp.Set(new CoreWritingSystemDefinition(added) { Id = added });
+        otherApp.Save();
         _shared.Contains(added).Should().BeTrue();
     }
 
