@@ -1558,7 +1558,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         string[] comeFromFieldWorks =
         [
             "CreateReversalEntryChange.SenseIds", "AddReversalSenseChange.SenseId", "AddReversalSenseChange.AfterSenseId", "RemoveReversalSenseChange.SenseId",
-            "SetSenseParentChange.ParentSenseId",
+            "SetParentChange:Sense.ParentId",
         ];
 
         string[] stayWithTheirWord = ["SetReviewMarkChange.EntryId", "SetReviewMarkChange.Seen"];
@@ -1566,7 +1566,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         LcmCrdtKernel.AllRegisteredChanges()
             .SelectMany(change => change.Type.GetProperties()
                 .Where(p => p.Name != nameof(IChange.EntityId))
-                .Where(p => p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
+                .Where(p => p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType == typeof(Optional<Guid?>) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
                 .Select(p => $"{change.Discriminator}.{p.Name}"))
             .Should().BeEquivalentTo([.. followsMerges, .. partOfAMerge, .. namesSomethingElse, .. comeFromFieldWorks, .. stayWithTheirWord]);
     }
