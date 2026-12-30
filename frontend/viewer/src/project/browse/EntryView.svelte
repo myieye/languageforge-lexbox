@@ -494,7 +494,7 @@
     <div class="rounded bg-muted/80 dark:bg-muted/50">
       {#key entry.id}
         <LimitedHeight limitClass="max-h-[30dvh] md:max-h-[50dvh]" expandedClass={cn(sticky && 'max-h-[60dvh] overflow-y-auto')}>
-          <DictionaryEntry {entry} showLinks class="p-4">
+          <DictionaryEntry {entry} showLinks showSemanticDomains class="p-4">
             {#snippet actions()}
               <Toggle bind:pressed={() => sticky, (value) => void dictionaryPreviewStorage.set(value ? 'sticky' : 'show')}
                 aria-label={$t`Toggle pinned`} class="aspect-square" size="sm">

@@ -33,6 +33,9 @@
   import DevToolsDialog from '$lib/layout/DevToolsDialog.svelte';
   import KeyboardShortcutsDialog from '$lib/shortcuts/KeyboardShortcutsDialog.svelte';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
+  import Anchor from '$lib/components/ui/anchor/anchor.svelte';
+  import {docsUrl} from '$lib/updates/utils';
+  import {guidePageFor} from './guide-pages';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import WhatsNewDialog from '$lib/whats-new/WhatsNewDialog.svelte';
   import WhatsNewBadge from '$lib/whats-new/WhatsNewBadge.svelte';
@@ -277,6 +280,17 @@
         <Collapsible.Content class="overflow-hidden">
           <Sidebar.GroupContent>
             <Sidebar.Menu>
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton>
+                  {#snippet child({props})}
+                    <Anchor {...props} href={docsUrl(guidePageFor($activeRoute?.uri))} target="_blank" rel="noopener noreferrer">
+                      <Icon icon="i-mdi-book-open-page-variant" />
+                      <span class="grow">{$t`User guide`}</span>
+                      <Icon icon="i-mdi-open-in-new" />
+                    </Anchor>
+                  {/snippet}
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
               {#if !whatsNew.announce && !projectContext.inParatext}
                 <Sidebar.MenuItem>
                   <Sidebar.MenuButton onclick={() => whatsNewOpen = true}>

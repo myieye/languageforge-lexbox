@@ -34,7 +34,7 @@ export const whatsNewEntries: readonly WhatsNewEntry[] = [
   {id: 'comments', headline: msg`Write comments and questions about a word for your team`},
   {id: 'pictures', headline: msg`Add pictures to a meaning`},
   {id: 'dashboard', headline: msg`See how complete your dictionary is, and what is still missing`, showMe: 'dashboard'},
-  {id: 'tasks', headline: msg`Fill in what is missing, one word after another`, showMe: 'tasks'},
+  {id: 'tasks', headline: msg`Fill in what is missing, one word after another`, showMe: 'tasks', docs: 'fw-lite/tasks'},
 ];
 
 /** Released before the app had this list, so they are never announced as new. Don't add to it. */

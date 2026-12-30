@@ -80,7 +80,7 @@ circumfix, use FieldWorks Classic.
 
 If you are a **Viewer** or **Commenter** on the project, it opens read-only: there is a lock
 next to its name and a **Read-only** label above each word, and you can't add or change
-words (so there is no **Tasks** page). A Commenter can still add comments. Ask your project
+words (so there is no [**Tasks**](/fw-lite/tasks) page). A Commenter can still add comments. Ask your project
 manager to make you an Editor.
 
 To record how a word or a sentence sounds, or to add a sound file, choose the microphone at the
@@ -159,6 +159,7 @@ The line above the word list says how many words it shows. When a filter leaves 
 says so too, for example **12 words · 34 hidden by filters.** Select **Clear filters** to bring
 them back. Above that line, each filter that is on has a button with its name, for example
 **Missing: Pictures**. Select it to remove only that filter.
+[Filter your words](/fw-lite/filter-words) shows how to use filters, with an example.
 
 The FieldWorks Lite view shows only whole words and phrases, so a suffix you just added isn't in
 its list. The line then says for example **1 hidden by this view.** Select **Show all** to see

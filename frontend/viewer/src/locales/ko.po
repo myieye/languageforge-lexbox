@@ -7471,6 +7471,11 @@ msgstr ""
 msgid "Selected"
 msgstr "선택됨"
 
+#. Short for "semantic domains", as in FieldWorks' dictionary view: (sem. domains: 1.6.1.2 - Bird, 5.2 - Food.)
+#: src/lib/components/dictionary/DictionaryEntry.svelte
+msgid "sem. domains:"
+msgstr ""
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added semantic domain"). A semantic domain is a meaning category assigned to a sense (e.g. "plants", "emotions", "body parts").
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -9306,6 +9311,12 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/PasteBox.svelte
 msgid "Use this version"
+msgstr ""
+
+#. Menu item: opens the online help for the app
+#: src/home/HomeView.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "User guide"
 msgstr ""
 
 #. Field label

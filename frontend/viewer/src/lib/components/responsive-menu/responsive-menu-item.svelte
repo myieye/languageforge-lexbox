@@ -62,7 +62,13 @@
   </DropdownMenu.Item>
 {:else}
   <DrawerClose
-    class={cn(buttonVariants({variant: 'ghost', class: 'w-full justify-start gap-2'}), className)}
+    class={cn(
+      buttonVariants({
+        variant: 'ghost',
+        class: 'w-full h-auto min-h-10 justify-start gap-2 whitespace-normal text-start',
+      }),
+      className,
+    )}
     onclick={() => /* wait for drawer to close/start closing */ setTimeout(() => onSelect?.())}
     child={rest.href ? anchorChild : undefined}
     {...rest}

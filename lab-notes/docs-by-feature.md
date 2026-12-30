@@ -57,7 +57,10 @@ The removed texts are in git: `git show b61387e11:docs/site/fw-lite/<page>`.
 | Merging, possible duplicates, allomorphs (FieldWorks projects on the computer) | merge-words.md, allomorphs.md |
 | Shortcuts, fonts, right-to-left, app language, What's new | keyboard.md, faq.md |
 
-Without a page, as on develop: Tasks, Dashboard, Media manager and pictures. The app explains the first itself.
+Without a page, as on develop: Dashboard, Media manager and pictures.
+
+tasks.md and filter-words.mdx are in #394 as they fit `develop`. The rest came with: #167 (closing a task saves, skipped text is kept),
+#334 (read-only fields have no task), #162 (**Clear filters**, a button for each filter, **Show all**), #309 (**To review**), #376 (**Incomplete words**).
 
 ## Seen in the app, not fixed
 
@@ -75,3 +78,10 @@ Without a page, as on develop: Tasks, Dashboard, Media manager and pictures. The
 10. **Phone, open word:** **Add meaning** covers fields, and with the special letters there is little room left.
 11. **A pasted list with semicolons** isn't split into columns, only a CSV file is. The whole line ("water;1") becomes the meaning, and nothing says so.
 12. **Only in the demo project:** the FieldWorks Lite view lists prefixes and suffixes although its filter says "Words and phrases", so `project-word-open` shows them too; and Best match puts an exact match last. With sena-3 the exact match is first.
+
+## User guide link, topics in the preview, larger text
+
+- #394 (User guide link, Tasks and Filter pages): with #310, #316, #298 and the activity page, add their views to `guide-pages.ts`, as here. What's new gets the Tasks page.
+- #395 (semantic domains in the preview, on #135): the preview of a merge (#298) shows them too.
+- #396 (larger text): `HomeSectionHeading` wraps here instead of the heading in `Server.svelte`. The test has three more screens.
+- Not solved: under "Specific field" in the filters, the field select gets very narrow at 200%, 360 pixels wide (`SearchFilter.svelte`, changed by claude/lab-field-filter).
