@@ -34,9 +34,14 @@ public class MigrationLockTests : IAsyncLifetime
     [Fact]
     public async Task PodsCanStartTogetherWithoutADatabase()
     {
-        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => DbStartupService.Migrate(CreatePod()))).WaitAsync(Timeout);
-
-        await AssertMigrated();
+        //which of them are too late varies
+        for (var i = 0; i < 5; i++)
+        {
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => DbStartupService.Migrate(CreatePod()))).WaitAsync(Timeout);
+            await AssertMigrated();
+            NpgsqlConnection.ClearAllPools();
+            await CreatePod().Database.EnsureDeletedAsync();
+        }
     }
 
     [Fact]
