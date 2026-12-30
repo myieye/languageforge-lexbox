@@ -315,7 +315,7 @@ export class AddedWords {
     await this.#options.languagesReady();
     await this.#started;
     // The same word may just have been removed, or is about to be
-    if (this.removed?.text === text) this.commitRemoval();
+    if (this.removed !== target && this.removed?.text === text) this.commitRemoval();
     await this.#deleting;
     let existing: IEntry[] = [];
     try {
