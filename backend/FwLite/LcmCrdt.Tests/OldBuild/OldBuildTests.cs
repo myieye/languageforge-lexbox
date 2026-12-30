@@ -141,6 +141,8 @@ public class OldBuildTests
         if (type.IsAssignableTo(typeof(IDictionary)) || type == typeof(JsonElement)) return null;
         if (type != typeof(string) && type.IsAssignableTo(typeof(IEnumerable)))
             return new JsonArray(Value(type.GetElementType() ?? type.GetGenericArguments()[0], name));
+        // The changes write the marks in members of their own, because an old app drops what it doesn't know in here
+        if (type == typeof(ViewField)) return new JsonObject { [nameof(ViewField.FieldId)] = "text" };
         return Harmony.GetTypeInfo(type).Kind == JsonTypeInfoKind.Object ? Fill(type) : throw new NotSupportedException($"{type} of {name}");
     }
 
