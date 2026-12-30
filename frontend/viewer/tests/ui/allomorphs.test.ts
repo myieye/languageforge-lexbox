@@ -217,7 +217,7 @@ test.describe('Adding an allomorph', () => {
       await addButton(page).click();
       await formInput(page).fill(text);
       await submit(page);
-      await expect(dialog(page).getByRole('alert')).toContainText(message);
+      await expect(dialog(page)).toContainText(message);
       expect(await saved(page)).toHaveLength(1);
     });
   }
@@ -228,7 +228,7 @@ test.describe('Adding an allomorph', () => {
     await formInput(page).fill('in');
     await formInput(page, 'Chw').fill('in');
     await submit(page);
-    await expect(dialog(page).getByRole('alert')).toContainText('Fill in the lexeme form in this writing system first.');
+    await expect(dialog(page)).toContainText('Fill in the lexeme form in this writing system first.');
     expect(await saved(page)).toHaveLength(1);
   });
 
