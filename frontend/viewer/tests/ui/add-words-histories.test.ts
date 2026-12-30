@@ -299,6 +299,7 @@ class History {
   /** Everything that can be saved is, once the backend answers again */
   async check() {
     this.dictionary.fault = 'none';
+    await this.#isKept(this.windows[0]); // or an empty store could mean that the last answer isn't there yet
     await expect.poll(async () => {
       for (const page of this.windows) await this.#comeBack(page);
       return this.#unsaved(this.windows[0]);
