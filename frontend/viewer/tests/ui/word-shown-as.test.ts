@@ -15,7 +15,10 @@ async function openWord(page: Page, options: {fields: string[], word: string, ci
   await page.getByRole('radio', {name: 'Few fields'}).click();
   await page.keyboard.press('Escape');
 
+  // Opened before it changes: this view doesn't list affixes
   const id = await projectPage.api.getEntryIdAtIndex(1);
+  await projectPage.entriesList.selectEntryByIndex(1);
+  await projectPage.entryView.waitForEntryLoaded();
   await page.evaluate(async ({id, word, citationForm, morphType, chewa}) => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const before = (await api.getEntry(id))!;
@@ -26,8 +29,6 @@ async function openWord(page: Page, options: {fields: string[], word: string, ci
       morphType: morphType ?? before.morphType,
     });
   }, {id, ...options});
-  await projectPage.entriesList.selectEntryByIndex(1);
-  await projectPage.entryView.waitForEntryLoaded();
   const input = page.locator('[data-field-id="lexemeForm"]').getByRole('textbox').first();
   await expect(input).toHaveValue(options.word);
   return input;
