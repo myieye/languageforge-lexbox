@@ -14,6 +14,11 @@ describe('directionFor', () => {
     },
   );
 
+  it('knows ancient scripts, which are the default of e.g. Aramaic', () => {
+    expect(analysis('arc')).toBe('rtl');
+    expect(vernacular('phn')).toBe('rtl');
+  });
+
   it.each(['ar-Latn', 'ar-fonipa', 'ar-fonipa-x-etic', 'seh-Latn', 'am-Ethi'])('is left-to-right for %s', (wsId) => {
     expect(vernacular(wsId)).toBe('ltr');
     expect(analysis(wsId)).toBe('ltr');
