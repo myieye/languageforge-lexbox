@@ -537,6 +537,11 @@ test.describe('A half-filled new word', () => {
     await gloss.click();
     await typeOverTheClosing(page);
     await expect(page.getByRole('group', {name: 'zzslow'})).toBeFocused();
+    // the spaces didn't scroll the new word away
+    expect(await page.locator('[data-slot="scroll-area-viewport"]', {has: page.locator('[data-field-id="lexemeForm"]')}).evaluate((e) => [e.scrollTop, e.scrollHeight > e.clientHeight])).toEqual([0, true]);
+    // another window has the focus for a while
+    await page.evaluate(() => document.activeElement!.dispatchEvent(new FocusEvent('blur')));
+    await expect(page.getByRole('group', {name: 'zzslow'})).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toBeFocused();
     expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzslow').then((words) => words.map((w) => w.lexemeForm.seh)))).toEqual(['zzslow']);
