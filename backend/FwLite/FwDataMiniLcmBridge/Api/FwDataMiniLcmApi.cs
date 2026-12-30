@@ -2209,19 +2209,8 @@ public class FwDataMiniLcmApi(
         IPartOfSpeech? partOfSpeech = null;
         if (partOfSpeechId.HasValue && !PartOfSpeechRepository.TryGetObject(partOfSpeechId.Value, out partOfSpeech))
             throw new InvalidOperationException($"Part of speech not found ({partOfSpeechId.Value})");
-        if (lexSense.MorphoSyntaxAnalysisRA is not { } grammaticalInfo)
-        {
-            if (partOfSpeech is not null) lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
-        }
-        // Senses can share it, and do when their entries were merged. The others must not change
-        else if (lexSense.Entry.AllSenses.Any(s => s != lexSense && s.MorphoSyntaxAnalysisRA == grammaticalInfo))
-        {
-            lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
-        }
-        else
-        {
-            grammaticalInfo.SetMsaPartOfSpeech(partOfSpeech);
-        }
+
+        lexSense.SetPartOfSpeech(partOfSpeech);
     }
 
     public Task DeleteSense(Guid entryId, Guid senseId)
