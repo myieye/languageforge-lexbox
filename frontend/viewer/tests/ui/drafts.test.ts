@@ -1109,14 +1109,14 @@ test.describe('An entry edited in a dialog', () => {
     const {id, dialog} = await openDialog(page);
     await dialog.locator('[data-field-id="pictures"] input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')});
-    const addPicture = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'Add picture'})});
-    await addPicture.getByRole('button', {name: 'Add picture'}).click();
+    const addPicture = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: /^(Add|Replace) picture$/i})});
+    await addPicture.getByRole('button', {name: /^(Add picture|Submit)$/}).click();
     const senses = () => page.evaluate(async (id) => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses.map(s => s.pictures.length), id);
     await expect.poll(senses).toEqual([1]);
-    await dialog.getByRole('button', {name: 'Delete'}).first().click();
+    await dialog.locator('button:has(.i-mdi-trash-can)').first().click();
     await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
     await expect(dialog.locator('[data-field-id="pictures"]')).toHaveCount(0);
-    await dialog.getByRole('button', {name: 'Save'}).click();
+    await dialog.getByRole('button', {name: /^(Save|Update Word)$/}).click();
     await expect(dialog).toBeHidden();
     await expect.poll(senses).toEqual([]);
   });
