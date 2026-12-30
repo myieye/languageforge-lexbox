@@ -25,8 +25,8 @@ They see the button on every meaning and example. Everyone else can start one ab
 :::
 
 **Comments** above the word shows everything together: what is about the whole word, then
-what is about each meaning and example. Select a heading to jump to that meaning. **Conversation**
-always starts one about the whole word.
+what is about each meaning and example. Select a heading to jump to that meaning. **Start
+a conversation** at the top is always about the whole word.
 
 - **If the meaning is deleted,** its comments stay with the word, under **Deleted meaning**. You
   can still answer and resolve them.

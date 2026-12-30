@@ -148,7 +148,7 @@ describe('whatsNewEntries', () => {
       expect(file, docs).toBeDefined();
       if (!heading) continue;
       const anchors = [...readFileSync(file!, 'utf8').matchAll(/^#+ (.+)$/gm)]
-        .map(([, text]) => text.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s/g, '-'));
+        .map(([, text]) => /\{\/\* #(\S+) \*\/\}$/.exec(text)?.[1] ?? text.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s/g, '-'));
       expect(anchors, docs).toContain(heading);
     }
   });

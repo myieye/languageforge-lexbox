@@ -1811,6 +1811,10 @@ msgstr "Code"
 msgid "Collect words"
 msgstr "Collect words"
 
+#: src/lib/whats-new/entries.ts
+msgid "Collect words from your own list of meanings, one after another"
+msgstr "Collect words from your own list of meanings, one after another"
+
 #. Tab or section
 #: src/lib/components/ThemePicker.svelte
 msgid "Color"
@@ -6954,6 +6958,10 @@ msgstr "See the text you searched for highlighted in the word list"
 #: src/lib/plugins/PluginsView.svelte
 msgid "See your account, other projects or the rest of the app"
 msgstr "See your account, other projects or the rest of the app"
+
+#: src/lib/whats-new/entries.ts
+msgid "See your dictionary with simple names, or like in FieldWorks Classic"
+msgstr "See your dictionary with simple names, or like in FieldWorks Classic"
 
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte

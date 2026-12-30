@@ -1816,6 +1816,10 @@ msgstr "Código"
 msgid "Collect words"
 msgstr ""
 
+#: src/lib/whats-new/entries.ts
+msgid "Collect words from your own list of meanings, one after another"
+msgstr ""
+
 #. Tab or section
 #: src/lib/components/ThemePicker.svelte
 msgid "Color"
@@ -6958,6 +6962,10 @@ msgstr ""
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "See your account, other projects or the rest of the app"
+msgstr ""
+
+#: src/lib/whats-new/entries.ts
+msgid "See your dictionary with simple names, or like in FieldWorks Classic"
 msgstr ""
 
 #. Empty state instruction text

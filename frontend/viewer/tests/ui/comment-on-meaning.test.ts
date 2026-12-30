@@ -39,8 +39,8 @@ test.describe('Comments on a meaning or example', () => {
   });
 
   const open = () => projectPage.selectEntryByFilter('aaacomments');
-  const box = (page: Page) => page.getByPlaceholder('Start a conversation…');
-  const reply = (page: Page) => page.getByPlaceholder('Reply…').filter({visible: true});
+  const box = (page: Page) => page.getByPlaceholder('Start a conversation...');
+  const reply = (page: Page) => page.getByPlaceholder('Reply...').filter({visible: true});
   const send = (page: Page) => page.getByRole('button', {name: 'Comment', exact: true});
   const heading = (page: Page, name: string) => page.getByRole('heading', {name, level: 3, exact: true});
   const row = (page: Page, text: string) => page.getByRole('button', {name: new RegExp(text)});
@@ -83,7 +83,7 @@ test.describe('Comments on a meaning or example', () => {
       await send(page).click();
       await expect(heading(page, 'Meaning 1, example 1: I built it')).toBeVisible();
 
-      await page.getByRole('button', {name: 'Conversation', exact: true}).click();
+      await page.getByRole('button', {name: 'Start a conversation', exact: true}).click();
       await expect(page.getByText('About: Whole word')).toBeVisible();
       await box(page).fill('on the word');
       await send(page).click();
@@ -133,7 +133,7 @@ test.describe('Comments on a meaning or example', () => {
 
     await onMeaning.click();
     await expect(heading(page, 'Meaning 2: roof')).toBeFocused();
-    await expect(page.getByRole('button', {name: /^Start a conversation/})).toBeHidden();
+    await expect(page.getByRole('button', {name: /^Start a conversation: /})).toBeHidden();
     await row(page, 'about the roof').click();
     await reply(page).fill('fixed it');
     await page.getByRole('button', {name: 'Reply', exact: true}).click();
@@ -146,7 +146,7 @@ test.describe('Comments on a meaning or example', () => {
     await expect(page.getByText('fixed it')).toBeVisible();
     await expect(box(page)).toBeHidden();
 
-    await page.getByRole('button', {name: 'Conversation', exact: true}).click();
+    await page.getByRole('button', {name: 'Start a conversation', exact: true}).first().click();
     await expect(page.getByText('About: Whole word')).toBeVisible();
     await box(page).fill('on the word');
     await send(page).click();
@@ -248,7 +248,7 @@ test.describe('Comments on a meaning or example', () => {
       await page.getByRole('button', {name}).click();
       await box(page).fill(name);
     }
-    await page.getByRole('button', {name: 'Conversation', exact: true}).click();
+    await page.getByRole('button', {name: 'Start a conversation', exact: true}).click();
     await box(page).fill('about the word');
     await expect(page.getByRole('button', {name: /^Draft /})).toHaveCount(2);
 

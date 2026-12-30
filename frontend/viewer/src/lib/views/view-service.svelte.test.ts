@@ -205,7 +205,7 @@ describe('ViewService', () => {
     function openWith(ownChoice: string): ViewService {
       vi.spyOn(startView, 'view', 'get').mockReturnValue(ViewBase.FieldWorks);
       const storage = {currentView: {current: ownChoice, set: vi.fn()}} as unknown as ProjectStorage;
-      return new ViewService(new MockCustomViewService() as unknown as CustomViewService, storage);
+      return new ViewService(new MockCustomViewService() as unknown as CustomViewService, {current: [] as CustomField[]} as CustomFieldService, storage);
     }
     afterEach(() => void vi.restoreAllMocks());
 
