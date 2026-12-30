@@ -3426,9 +3426,10 @@ msgstr "On large projects this may take a long time. Do not close the app until 
 msgid "On large projects this may take a while. Do not close the app until it finishes."
 msgstr "On large projects this may take a while. Do not close the app until it finishes."
 
+#. Dialog for adding an allomorph, in a FieldWorks project. "It" is the allomorph. The parser is the part of FieldWorks Classic that splits the words of texts into morphemes. "Where it is used": between which sounds
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
-msgid "Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set where it is used. Until then, the parser may use it anywhere."
-msgstr "Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set where it is used. Until then, the parser may use it anywhere."
+msgid "Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set where it is used. Until then, the FieldWorks parser may use it anywhere in a word."
+msgstr "Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set where it is used. Until then, the FieldWorks parser may use it anywhere in a word."
 
 #. Explanation of sync behavior
 #: src/project/sync/FwClassicSyncView.svelte
