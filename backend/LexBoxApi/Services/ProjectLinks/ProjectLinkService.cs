@@ -120,7 +120,8 @@ public class ProjectLinkService(
 
     /// <summary>
     /// The links this person opened, except those that don't work any more. The answer says whether they can still join,
-    /// or what became of it when they asked. The one where something happened last comes first.
+    /// or what became of it when they asked. Those they can still join with come first, then the one where something
+    /// happened last.
     /// </summary>
     public async Task<List<ProjectLinkView>> GetOpenedLinks(Guid userId)
     {
@@ -141,7 +142,7 @@ public class ProjectLinkService(
                 or ProjectLinkAnswer.Declined or ProjectLinkAnswer.AlreadyMember) views.Add(view);
         }
 
-        return views;
+        return [..views.OrderByDescending(v => v.Answer is ProjectLinkAnswer.CanJoin or ProjectLinkAnswer.EmailNotVerified)];
     }
 
     public async Task<ProjectLinkAnswer> Join(string? key, Guid userId)

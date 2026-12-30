@@ -753,6 +753,25 @@ public class ProjectLinkServiceTests : IAsyncLifetime
 
         (await Request(s => s.GetOpenedLinks(users[0]))).Should().ContainSingle().Which.Answer.Should().Be(AlreadyMember);
         (await Request(s => s.GetOpenedLinks(users[1]))).Should().Equal(new ProjectLinkView(Declined));
+
+        // they opened the link of another project before they were declined, and can still join there
+        var (otherProject, otherLink) = (Guid.NewGuid(), Guid.NewGuid());
+        _db.Add(new Project
+        {
+            Id = otherProject, Code = $"links-{otherProject:N}", Name = "Other", IsConfidential = false, LastCommit = null,
+            RetentionPolicy = RetentionPolicy.Dev, Type = ProjectType.FLEx, Organizations = [], Users = [new() { UserId = _manager, Role = ProjectRole.Manager }]
+        });
+        _db.Add(new ProjectLink
+        {
+            Id = otherLink, ProjectId = otherProject, CreatedById = _manager, Role = ProjectRole.Observer, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
+            MaxPeople = 1, RequiresApproval = false
+        });
+        _db.Add(new ProjectLinkUse { LinkId = otherLink, UserId = users[1], Status = ProjectLinkUseStatus.Opened, UpdatedDate = DateTimeOffset.UtcNow.AddHours(-1) });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        (await Request(s => s.GetOpenedLinks(users[1]))).Select(v => v.Answer).Should().Equal(CanJoin, Declined);
+        await _db.Projects.Where(p => p.Id == otherProject).ExecuteDeleteAsync();
+
         await Request(s => Turn(s, false));
         (await Request(s => s.GetOpenedLinks(users[0]))).Should().BeEmpty();
     }
