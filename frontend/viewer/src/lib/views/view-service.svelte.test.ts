@@ -1,9 +1,10 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {hasVisibleFields, objectTemplateAreas} from './view-service.svelte';
 import {isCustomView, BUILT_IN_VIEWS, FW_LITE_VIEW, FW_CLASSIC_VIEW, type View, type TypedViewField} from './view-data';
 import {ViewService} from './view-service.svelte';
 import {ViewBase, type ICustomView} from '$lib/dotnet-types';
 import type {CustomViewService} from '$project/data/custom-view-service.svelte';
+import {startView} from '$lib/first-start/start-view.svelte';
 import type {CustomFieldService} from '$project/data/custom-field-service.svelte';
 import {isCustomFieldId, toCustomFields, type CustomField} from './custom-fields';
 import type {FieldId} from './entity-config';
@@ -198,5 +199,30 @@ describe('ViewService', () => {
     // Simulate deletion by clearing reactive custom views; currentView falls back to views[0]
     mockCustomViewService.current = [];
     expect(service.currentView.id).toBe(BUILT_IN_VIEWS[0].id);
+  });
+
+  describe('with the view that somebody chose to start with', () => {
+    function openWith(ownChoice: string): ViewService {
+      vi.spyOn(startView, 'view', 'get').mockReturnValue(ViewBase.FieldWorks);
+      const storage = {currentView: {current: ownChoice, set: vi.fn()}} as unknown as ProjectStorage;
+      return new ViewService(new MockCustomViewService() as unknown as CustomViewService, storage);
+    }
+    afterEach(() => void vi.restoreAllMocks());
+
+    it('opens a project where nothing was chosen in it', () => {
+      expect(openWith('').currentView.id).toBe(ViewBase.FieldWorks);
+    });
+
+    it('opens a project in the view that was chosen there', () => {
+      expect(openWith(ViewBase.FwLite).currentView.id).toBe(ViewBase.FwLite);
+    });
+
+    it('takes a view that is picked anywhere as the answer, but not one that isn\'t kept', () => {
+      const answer = vi.spyOn(startView, 'answer').mockResolvedValue();
+      createViewService().service.selectView(ViewBase.FieldWorks);
+      expect(answer).not.toHaveBeenCalled();
+      openWith('').selectView(ViewBase.FieldWorks);
+      expect(answer).toHaveBeenCalledWith(FW_CLASSIC_VIEW);
+    });
   });
 });

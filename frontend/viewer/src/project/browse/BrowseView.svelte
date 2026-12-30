@@ -7,6 +7,7 @@
   import SearchFilter, {type SearchMoreFieldsMode} from './SearchFilter.svelte';
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import EntriesList from './EntriesList.svelte';
+  import StartViewCard from './StartViewCard.svelte';
   import {t} from 'svelte-i18n-lingui';
   import SidebarPrimaryAction from '../SidebarPrimaryAction.svelte';
   import {useDialogsService} from '$lib/services/dialogs-service';
@@ -149,6 +150,7 @@
   let masterDetailView: MasterDetailView | undefined = $state();
   let entriesList: EntriesList | undefined = $state();
   let searchFilter = $state<SearchFilter>();
+  let viewOptions = $state<HTMLElement>();
 
   // The word may have been deleted while another page was open. Read before MasterDetailView changes it.
   // One that the URL asks for stays selected: EntryView offers to restore it.
@@ -234,7 +236,7 @@
                 <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
                   search={query.search} {gridifyFilter} {matchDiacritics} />
               {/if}
-              <div class="ms-auto">
+              <div class="ms-auto" bind:this={viewOptions}>
                 <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
               </div>
             </div>
@@ -245,6 +247,9 @@
               <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
             {/if}
           </div>
+          {#if !query.search}
+            <StartViewCard class="mb-3 md:mr-3" returnFocus={() => viewOptions?.querySelector('button')?.focus()} />
+          {/if}
           {#if filtersReady}
             <EntriesList bind:this={entriesList}
                          search={query.search}

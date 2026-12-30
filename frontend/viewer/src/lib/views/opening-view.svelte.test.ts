@@ -1,5 +1,6 @@
 import {ViewBase, type ICustomFieldDefinition, type ICustomView, type IMiniLcmJsInvokable} from '$lib/dotnet-types';
 import type {IPreferencesService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
+import {startView} from '$lib/first-start/start-view.svelte';
 import {ProjectStorage} from '$lib/storage/project-storage.svelte';
 import {CustomFieldService} from '$project/data/custom-field-service.svelte';
 import type {EventBus} from '$lib/services/event-bus';
@@ -286,5 +287,50 @@ describe('picking a view', () => {
     await settle();
     expect(project.choice).toBe(LITE);
     warn.mockRestore();
+  });
+});
+
+describe('together with the view that somebody chose for the device', () => {
+  afterEach(() => void vi.restoreAllMocks());
+  function startWith(view: ViewBase) {
+    vi.spyOn(startView, 'view', 'get').mockReturnValue(view);
+    setup();
+  }
+
+  it('gets that view where neither they nor a manager chose', async () => {
+    startWith(ViewBase.FieldWorks);
+    expect((await project.open()).currentView.id).toBe(CLASSIC);
+    expect(project.choice).toBeUndefined();
+  });
+
+  it('gets the view of the manager', async () => {
+    startWith(ViewBase.FieldWorks);
+    project.defaultView = LITE;
+    expect((await project.open()).currentView.id).toBe(LITE);
+  });
+
+  it('keeps Lite in one project, although the device says Classic', async () => {
+    startWith(ViewBase.FieldWorks);
+    (await project.open()).selectView(LITE);
+    await settle();
+    expect((await project.open()).currentView.id).toBe(LITE);
+    expect((await project.open()).currentView.id).toBe(LITE);
+  });
+
+  it('gets that view where the manager\'s default was deleted, or only a later version has it', async () => {
+    startWith(ViewBase.FieldWorks);
+    project.defaultView = 'gone';
+    expect((await project.open()).currentView.id).toBe(CLASSIC);
+    (await project.open()).selectView(LITE);
+    await settle();
+    expect((await project.open()).currentView.id).toBe(LITE);
+  });
+
+  it('gets the first default of a manager after saying Lite', async () => {
+    startWith(ViewBase.FwLite);
+    (await project.open()).selectView(LITE);
+    await settle();
+    project.defaultView = CLASSIC;
+    expect((await project.open()).currentView.id).toBe(CLASSIC);
   });
 });

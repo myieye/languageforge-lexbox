@@ -13,4 +13,5 @@ public enum PreferenceKey
     LocalAuthorId,
     LocalAuthorName,
     SidebarOpen,
+    StartView,
 }
