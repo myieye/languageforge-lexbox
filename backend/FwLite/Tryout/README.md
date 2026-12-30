@@ -15,3 +15,9 @@ Only generated projects and sena-3. Switch analytics off before starting the app
 - `frontend/viewer/tryout/t1.mjs` to `t9.mjs`, with `lib3.mjs`. `TRYOUT_ROOT` needs `media/` (photo.png, photo2.png, tone.wav) and `templates/` (liblcm's NewLangProj.fwdata and lists).
 - `lab chosen`: every choice of custom texts, with a sync after each merge. `lab random <seed> <count>`.
 - **One process for each folder.** Stopping a loop script leaves its last .NET run going. In the same folder, it writes its snapshot into the next run's world, and that sync then deletes what its CRDT never had: `DeleteChange<ExampleSentence> does not support NewEntity`. `World.Create` now locks the folder.
+
+## A team with an old and a new build
+
+`scripts/t25`: `new.sh up` makes a project with develop's build (a second worktree with `old-build.patch`), `app.sh A old|new up` starts a device, `Tryout.dll serve` stands in for Lexbox's commits (a jsonb column in Postgres). `u0.mjs` to `u5.mjs` are the scenes; `soak.mjs <seed> <rounds>` edits at random on both and in FieldWorks, and updates the old one on the way. `jdiff.py` compares what the two stored.
+
+`Tryout.dll linguist keep|all <seed> <count>` (`LinguistLab.cs`): variants, components, merges, undo, older versions and restores, with FieldWorks beside them.
