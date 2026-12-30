@@ -81,8 +81,12 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         ExampleSentence after,
         IMiniLcmApi api)
     {
-        await ExampleSentenceSync.Sync(entryId, senseId, before, after, api);
-        return await GetExampleSentence(entryId, senseId, after.Id) ?? throw NotFoundException.ForType<ExampleSentence>(after.Id);
+        return await harmonyChangeWriter.SaveTogether(async () =>
+        {
+            await ExampleSentenceSync.Sync(entryId, senseId, before, after, api);
+            // throws when the example is deleted or in another sense by now, and then nothing may be saved
+            return await GetExampleSentence(entryId, senseId, after.Id) ?? throw NotFoundException.ForType<ExampleSentence>(after.Id);
+        });
     }
 
     public async Task MoveExampleSentence(Guid entryId, Guid senseId, Guid exampleId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
