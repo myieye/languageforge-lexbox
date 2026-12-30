@@ -25,6 +25,8 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
     ];
 
     private readonly Entry _entry = new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "entry" } };
+    private readonly Entry _otherEntry = new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "other" } };
+    private readonly Guid _variantId = Guid.NewGuid();
     private readonly Sense _sense = new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "sense" } };
 
     private static readonly Type[] ListItems =
@@ -32,7 +34,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
 
     public static IEnumerable<object[]> ListItemTypes() => ListItems.Select(type => new object[] { type });
 
-    /// <summary>Everything a user or a sync can do that makes an entry or a sense refer to the item</summary>
+    /// <summary>Everything a user or a sync can do that makes an entry, a sense or a link refer to the item</summary>
     private IChange[] ChangesThatRefer(IPossibility item)
     {
         return item switch
@@ -54,6 +56,11 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
                 new ReplacePublicationChange(_entry.Id, publication, publication.Id),
             ],
             ComplexFormType complexFormType => [new AddComplexFormTypeChange(_entry.Id, complexFormType)],
+            VariantType variantType =>
+            [
+                new AddVariantChange(_variantId, _entry.Id, _otherEntry.Id, types: [variantType.ToRef()]),
+                new AddVariantTypeChange(_variantId, variantType.Id),
+            ],
             // an entry holds only the kind, which is an enum
             MorphType morphType => [new CreateEntryChange(new Entry { Id = Guid.NewGuid(), MorphType = morphType.Kind })],
             _ => throw new NotImplementedException($"List here how entries and senses refer to a {item.GetType().Name}"),
@@ -68,6 +75,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
             PartOfSpeech partOfSpeech => new CreatePartOfSpeechChange(partOfSpeech.Id, partOfSpeech.Name),
             Publication publication => new CreatePublicationChange(publication.Id, publication.Name),
             ComplexFormType complexFormType => new CreateComplexFormType(complexFormType.Id, complexFormType.Name),
+            VariantType variantType => new CreateVariantTypeChange(variantType.Id, variantType.Name),
             MorphType morphType => new CreateMorphTypeChange(morphType),
             _ => throw new NotImplementedException($"List here how a {item.GetType().Name} is created"),
         };
@@ -78,7 +86,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
     public async Task LongTextsStayOffReferrers(Type type)
     {
         var item = CreateItemWithTexts(type);
-        await AddChanges([new CreateEntryChange(_entry), new CreateSenseChange(_sense, _entry.Id)]);
+        await AddChanges([new CreateEntryChange(_entry), new CreateEntryChange(_otherEntry), new CreateSenseChange(_sense, _entry.Id)]);
         // the project already has every morph type
         if (item is not MorphType)
         {
@@ -94,7 +102,7 @@ public class ListItemCopiesTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
         var referrers = changes.Select(c => c.EntityId).ToHashSet();
         await using var dbContext = await fixture.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         var snapshots = await ((ICrdtDbContext)dbContext).Snapshots.Where(s => referrers.Contains(s.EntityId)).ToArrayAsync();
-        snapshots.Should().HaveCountGreaterThanOrEqualTo(changes.Length);
+        snapshots.Should().HaveCountGreaterThanOrEqualTo(referrers.Count);
         written.AddRange(snapshots.Select(s => JsonSerializer.Serialize(s.Entity.DbObject, s.Entity.DbObject.GetType(), fixture.HarmonyConfig.JsonSerializerOptions)));
         written.AddRange(await dbContext.Senses.Where(s => referrers.Contains(s.Id)).Select(s => JsonSerializer.Serialize(s, (JsonSerializerOptions?)null)).ToArrayAsync());
 

@@ -17,6 +17,7 @@
   ChangeTypes: {
     AddSemanticDomainChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     AddTranslationChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    AddVariantChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     CreateCommentThreadChange: SubjectType, ThreadStatus,
     CreateCustomViewChange: ViewBase,
     CreateEntryChange: MorphTypeKind, RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
@@ -32,6 +33,7 @@
     jsonPatch:MorphType: MorphTypeKind, RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     jsonPatch:SemanticDomain: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     jsonPatch:Sense: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    jsonPatch:Variant: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     jsonPatch:WritingSystem: WritingSystemType,
     ReplaceSemanticDomainChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     SetCommentThreadStatusChange: ThreadStatus,

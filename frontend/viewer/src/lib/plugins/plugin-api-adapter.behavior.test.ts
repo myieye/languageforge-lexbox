@@ -20,6 +20,8 @@ function makeEntry(overrides: Partial<IEntry> = {}): IEntry {
     components: [],
     complexForms: [],
     complexFormTypes: [],
+    variantOf: [],
+    variants: [],
     publishIn: [],
     morphType: 'Stem',
     homographNumber: 0,
@@ -138,6 +140,23 @@ describe('updateEntry compare-and-swap', () => {
 
     expect(api.updateEntry).toHaveBeenCalled();
     expect(confirmed?.summary.join('\n')).toContain('Word (seh): "nyumba" → "yumba"');
+  });
+
+  it('keeps variants a plugin leaves out, but lets it change them', async () => {
+    const link = {variantEntryId: ENTRY_ID, mainEntryId: NOUN_ID, types: [], hideMinorEntry: false, comment: {}};
+    const current = makeEntry({variantOf: [link]} as unknown as Partial<IEntry>);
+    const api = makeApi({getEntry: vi.fn(() => Promise.resolve(current))});
+    const adapter = makeAdapter({api, confirmWrite: () => Promise.resolve(true)});
+
+    const old = makeEntry({variantOf: undefined, variants: undefined});
+    await adapter.handle('updateEntry', [old, {...old, lexemeForm: {seh: 'yumba'}}]);
+    expect(api.updateEntry).toHaveBeenLastCalledWith(
+      expect.objectContaining({variantOf: [link], variants: []}),
+      expect.objectContaining({variantOf: [link], variants: [], lexemeForm: {seh: 'yumba'}}));
+
+    await adapter.handle('updateEntry', [current, {...current, variantOf: []}]);
+    expect(api.updateEntry).toHaveBeenLastCalledWith(
+      expect.objectContaining({variantOf: [link]}), expect.objectContaining({variantOf: []}));
   });
 
   it('rejects with conflict when before does not match the current entry (fabricated or stale)', async () => {

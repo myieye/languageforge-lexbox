@@ -52,6 +52,14 @@
     TypeDiscriminator: UserComment
   },
   {
+    DerivedType: Variant,
+    TypeDiscriminator: Variant
+  },
+  {
+    DerivedType: VariantType,
+    TypeDiscriminator: VariantType
+  },
+  {
     DerivedType: WritingSystem,
     TypeDiscriminator: WritingSystem
   }

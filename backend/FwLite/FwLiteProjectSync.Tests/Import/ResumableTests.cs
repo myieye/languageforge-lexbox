@@ -1,4 +1,6 @@
+using LcmCrdt;
 using LcmCrdt.Tests;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm;
 using MiniLcm.Import;
@@ -82,6 +84,17 @@ public class ResumableTests : IAsyncLifetime
                 Id = Guid.NewGuid(),
                 Name = new(){ ["en"] = "Test Complex Form Type" }
             }]));
+        var expectedVariantTypes = Enumerable.Range(1, 5)
+            .Select(i => new VariantType { Id = Guid.NewGuid(), Name = new() { ["en"] = $"variant type{i}" } }).ToList();
+        mockFrom.Setup(f => f.GetVariantTypes())
+            .Returns(MockAsyncEnumerable(expectedVariantTypes));
+        // entries that come first link to one that comes last, and the other way round
+        foreach (var (variant, main) in new[] { (expectedEntries[0], expectedEntries[99]), (expectedEntries[98], expectedEntries[1]) })
+        {
+            var link = new Variant { VariantEntryId = variant.Id, MainEntryId = main.Id, MainSenseId = main.Senses[0].Id, Types = [expectedVariantTypes[0].ToRef()] };
+            variant.VariantOf.Add(link);
+            main.Variants.Add(link.Copy());
+        }
         mockFrom.Setup(f => f.GetMorphTypes())
             .Returns(MockAsyncEnumerable(expectedMorphTypes));
         var expectedSemanticDomain = new SemanticDomain()
@@ -101,6 +114,10 @@ public class ResumableTests : IAsyncLifetime
             projectImporter: new ProjectImporter(NullLogger<ProjectImporter>.Instance),
             validationWrapperFactory: null!
         );
+
+        // As MiniLcmImport creates it. Otherwise it shows the standard variant types of a project without FieldWorks
+        await _fixture.DbContext.ProjectData.ExecuteUpdateAsync(p => p.SetProperty(d => d.FwProjectId, Guid.NewGuid()));
+        await _fixture.GetService<CurrentProjectService>().RefreshProjectData();
 
         // Act: retry until all are imported
         var maxTries = 30;
@@ -127,6 +144,10 @@ public class ResumableTests : IAsyncLifetime
         createdEntries.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(expectedEntries.Select(e => e.LexemeForm["en"]));
         createdMorphTypes.Select(e => e.Name["en"]).Should().BeEquivalentTo(expectedMorphTypes.Select(e => e.Name["en"]));
         createdMorphTypes.Select(e => e.Kind).Should().BeEquivalentTo(expectedMorphTypes.Select(e => e.Kind));
+
+        (await mockTo.GetVariantTypes().ToArrayAsync()).Should().BeEquivalentTo(expectedVariantTypes);
+        createdEntries.SelectMany(e => e.VariantOf).Select(v => v.Key())
+            .Should().BeEquivalentTo(expectedEntries.SelectMany(e => e.VariantOf).Select(v => v.Key()));
 
         // The semantic domain (with its Abbreviation) must survive the resumable import across retries.
         var createdSemanticDomain = createdSemanticDomains.Should().ContainSingle(sd => sd.Id == expectedSemanticDomain.Id).Subject;
@@ -199,6 +220,11 @@ internal partial class UnreliableApi(IMiniLcmApi api, Random random) : IMiniLcmA
     {
         ResumableTests.MaybeThrowRandom(random, 0.2);
         return _api.CreateComplexFormType(complexFormType);
+    }
+    Task<VariantType> IMiniLcmWriteApi.CreateVariantType(VariantType variantType)
+    {
+        ResumableTests.MaybeThrowRandom(random, 0.2);
+        return _api.CreateVariantType(variantType);
     }
     Task<SemanticDomain> IMiniLcmWriteApi.CreateSemanticDomain(SemanticDomain semanticDomain)
     {

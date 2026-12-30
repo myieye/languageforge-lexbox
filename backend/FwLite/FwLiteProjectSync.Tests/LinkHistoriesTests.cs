@@ -11,12 +11,12 @@ using MiniLcm.SyncHelpers;
 using SIL.Harmony;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
-using LexiconLink = (System.Guid From, System.Guid To);
+using LexiconLink = (string Kind, System.Guid From, System.Guid To);
 
 namespace FwLiteProjectSync.Tests;
 
 /// <summary>
-/// Components, while FieldWorks, this copy and another device add, delete and edit them at random, and move, merge and delete
+/// Components and variants, while FieldWorks, this copy and another device add, delete and edit them at random, and move, merge and delete
 /// what they link. After every sync the links must be exactly a three-way merge of both sides.
 /// </summary>
 [Trait("Category", "Integration")]
@@ -50,14 +50,21 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
     private void InFwData(Action action) =>
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Do", "Undo", FwData.Cache.ActionHandlerAccessor, action);
 
-    /// <summary>Also those that neither api shows: a component that is a sense of the complex form itself</summary>
+    /// <summary>Also those that neither api shows: a variant of a sense that is in the variant itself</summary>
     private HashSet<LexiconLink> FwDataLinks() =>
-        [.. FwData.EntriesRepository.AllInstances().SelectMany(e => e.ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS.Select(t => (e.Guid, t.Guid))))];
+    [
+        .. FwData.EntriesRepository.AllInstances().SelectMany(e =>
+            e.EntryRefsOS.SelectMany(r => r.ComponentLexemesRS.Select(t => (r.RefType == LexEntryRefTags.krtVariant ? "variant" : "component", e.Guid, t.Guid))))
+    ];
 
     private static async Task<HashSet<LexiconLink>> CrdtLinks(IServiceProvider services)
     {
         await using var db = await services.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-        return [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(db.ComplexFormComponents)).Select(c => (c.ComplexFormEntryId, c.ComponentSenseId ?? c.ComponentEntryId))];
+        return
+        [
+            .. (await EntityFrameworkQueryableExtensions.ToArrayAsync(db.ComplexFormComponents)).Select(c => ("component", c.ComplexFormEntryId, c.ComponentSenseId ?? c.ComponentEntryId)),
+            .. (await EntityFrameworkQueryableExtensions.ToArrayAsync(db.Variants)).Select(v => ("variant", v.VariantEntryId, v.MainSenseId ?? v.MainEntryId)),
+        ];
     }
 
     private Task<Entry> CreateEntry(string headword, int senses) => FwData.CreateEntry(new()
@@ -81,6 +88,7 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
         List<Guid> linking = [];
         for (var i = 0; i < 3; i++) linking.Add((await CreateEntry("linking" + i, 0)).Id);
         for (var i = 0; i < 4; i++) await CreateEntry("linked" + i, 2);
+        Guid[] types = [LexEntryTypeTags.kguidLexTypFreeVar, LexEntryTypeTags.kguidLexTypDialectalVar, LexEntryTypeTags.kguidLexTypSpellingVar];
         await fixture.SyncService.Import(Crdt, FwData);
         await fixture.RegenerateAndGetSnapshot();
         var dataModel = fixture.Services.GetRequiredService<DataModel>();
@@ -194,26 +202,41 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
             var from = entries.Single(e => e.Id == fromId);
             var main = Pick(linked);
             var senses = linked.SelectMany(e => e.Senses).ToArray();
-            switch (random.Next(10))
+            switch (random.Next(14))
             {
-                case 0 or 1 or 2 or 3:
+                case 0 or 1 or 2:
+                    var senseId = random.Next(3) == 0 || main.Senses.Count == 0 ? null : (Guid?)Pick(main.Senses).Id;
+                    await api.SubmitCreateVariant(Variant.FromEntries(from, main, senseId) with { Types = [new() { Id = Pick(types) }] });
+                    log.Add($"{side} variant {Name(from.Id)}>{Name(senseId ?? main.Id)}");
+                    break;
+                case 3 or 4 or 5:
                     var component = random.Next(3) == 0 || main.Senses.Count == 0 ? null : (Guid?)Pick(main.Senses).Id;
                     await api.SubmitCreateComplexFormComponent(ComplexFormComponent.FromEntries(from, main, component));
                     log.Add($"{side} component {Name(from.Id)}>{Name(component ?? main.Id)}");
                     break;
-                case 4 when from.Components.Count > 0:
+                case 6 when from.VariantOf.Count > 0:
+                    var variant = Pick(from.VariantOf);
+                    await api.DeleteVariant(variant);
+                    log.Add($"{side} delete variant {Name(from.Id)}>{Name(variant.MainSenseId ?? variant.MainEntryId)}");
+                    break;
+                case 7 when from.Components.Count > 0:
                     var link = Pick(from.Components);
                     await api.DeleteComplexFormComponent(link);
                     log.Add($"{side} delete component {Name(from.Id)}>{Name(link.ComponentSenseId ?? link.ComponentEntryId)}");
                     break;
-                case 5 or 6 when senses.Length > 0:
+                case 8 or 9 when senses.Length > 0:
                     var moved = Pick(entries.SelectMany(e => e.Senses).ToArray());
                     var to = random.Next(5) == 0 ? linking[0] : main.Id;
                     if (moved.EntryId == to) break;
                     await api.MoveSense(to, moved.Id, new BetweenPosition(null, null), MoveKind.Reparent);
                     log.Add($"{side} move {Name(moved.Id)}>{Name(to)}");
                     break;
-                case 7 when linked.Length > 2:
+                case 10 when from.VariantOf.Count > 0:
+                    var edited = Pick(from.VariantOf);
+                    await api.UpdateVariant(edited, edited with { HideMinorEntry = !edited.HideMinorEntry, Types = [new() { Id = Pick(types) }] });
+                    log.Add($"{side} edit variant {Name(from.Id)}>{Name(edited.MainSenseId ?? edited.MainEntryId)}");
+                    break;
+                case 11 when linked.Length > 2:
                     var other = Pick(linked);
                     if (other.Id == main.Id) break;
                     if (api == FwData)
@@ -227,16 +250,29 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
                     }
                     log.Add($"{side} merge {Name(other.Id)} into {Name(main.Id)}");
                     break;
-                case 8 when senses.Length > 3:
+                case 12 when senses.Length > 3:
                     var gone = Pick(senses);
                     await api.DeleteSense(gone.EntryId, gone.Id);
                     log.Add($"{side} delete sense {Name(gone.Id)}");
                     break;
-                case 9 when api == FwData && senses.Length > 3:
+                case 13 when api == FwData && senses.Length > 3:
                     var (first, second) = (Pick(senses), Pick(senses));
                     if (first.Id == second.Id) break;
-                    InFwData(() => FwData.SenseRepository.GetObject(first.Id).MergeObject(FwData.SenseRepository.GetObject(second.Id), true));
-                    log.Add($"{side} merge sense {Name(second.Id)} into {Name(first.Id)}");
+                    if (random.Next(2) == 0)
+                    {
+                        InFwData(() => FwData.SenseRepository.GetObject(first.Id).MergeObject(FwData.SenseRepository.GetObject(second.Id), true));
+                        log.Add($"{side} merge sense {Name(second.Id)} into {Name(first.Id)}");
+                        break;
+                    }
+                    InFwData(() =>
+                    {
+                        var entryRef = FwData.Cache.ServiceLocator.GetInstance<ILexEntryRefFactory>().Create();
+                        FwData.EntriesRepository.GetObject(from.Id).EntryRefsOS.Add(entryRef);
+                        entryRef.RefType = LexEntryRefTags.krtVariant;
+                        entryRef.ComponentLexemesRS.Add(FwData.SenseRepository.GetObject(first.Id));
+                        entryRef.ComponentLexemesRS.Add(FwData.SenseRepository.GetObject(second.Id));
+                    });
+                    log.Add($"{side} variant {Name(from.Id)}>{Name(first.Id)}+{Name(second.Id)}");
                     break;
             }
         }
@@ -281,15 +317,17 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
     }
 
     [Fact]
-    public async Task ALinkDeletedInFieldWorksWhileLiteHidesIt_StaysDeleted()
+    public async Task LinksDeletedInFieldWorksWhileLiteHidesThem_StayDeleted()
     {
         var linking = await CreateEntry("linking", 0);
         var linked = await CreateEntry("linked", 2);
         await FwData.CreateComplexFormComponent(ComplexFormComponent.FromEntries(linking, linked, linked.Senses[0].Id));
+        await FwData.CreateVariant(Variant.FromEntries(linking, linked, linked.Senses[0].Id));
         await fixture.SyncService.Import(Crdt, FwData);
         await fixture.RegenerateAndGetSnapshot();
         await Crdt.MoveSense(linking.Id, linked.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
         await FwData.DeleteComplexFormComponent(ComplexFormComponent.FromEntries(linking, linked, linked.Senses[0].Id));
+        await FwData.DeleteVariant(Variant.FromEntries(linking, linked, linked.Senses[0].Id));
 
         await Sync();
         await Crdt.MoveSense(linked.Id, linked.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
@@ -315,6 +353,45 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
 
         FwDataLinks().Should().BeEquivalentTo(links);
         (await Sync()).Should().Be(new SyncResult(0, 0));
+    }
+
+    /// <summary>FieldWorks can say "a variant of A and B" in one ref. Lite has two links, and a sync leaves the ref as it is until one of them is edited</summary>
+    [Fact]
+    public async Task AVariantRefWithTwoComponents_IsTwoLinksAndStaysAsItIs()
+    {
+        var variant = await CreateEntry("variant", 0);
+        var main = await CreateEntry("main", 1);
+        var other = await CreateEntry("other", 1);
+        InFwData(() =>
+        {
+            var entryRef = FwData.Cache.ServiceLocator.GetInstance<ILexEntryRefFactory>().Create();
+            FwData.EntriesRepository.GetObject(variant.Id).EntryRefsOS.Add(entryRef);
+            entryRef.RefType = LexEntryRefTags.krtVariant;
+            entryRef.HideMinorEntry = 2;
+            entryRef.LiftResidue = "<residue/>";
+            entryRef.ComponentLexemesRS.Add(FwData.EntriesRepository.GetObject(other.Id));
+            entryRef.ComponentLexemesRS.Add(FwData.SenseRepository.GetObject(main.Senses[0].Id));
+        });
+        var before = Ref();
+        await fixture.SyncService.Import(Crdt, FwData);
+        await fixture.RegenerateAndGetSnapshot();
+
+        (await Crdt.GetEntry(variant.Id))!.VariantOf.Select(v => v.MainSenseId ?? v.MainEntryId).Should().BeEquivalentTo([other.Id, main.Senses[0].Id]);
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+        Ref().Should().Be(before);
+
+        // a move and an edit of the entry itself don't touch it either
+        await Crdt.MoveSense(other.Id, main.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Crdt.UpdateEntry(variant.Id, new UpdateObjectInput<Entry>().Set(e => e.CitationForm["en"], "edited"));
+        await Sync();
+        Ref().Should().Be(before);
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+
+        string Ref()
+        {
+            var r = FwData.EntriesRepository.GetObject(variant.Id).EntryRefsOS.Single();
+            return $"{r.Guid} {r.RefType} {r.HideMinorEntry} {r.LiftResidue} {string.Join(',', r.ComponentLexemesRS.Select(t => t.Guid))}";
+        }
     }
 
     /// <summary>Lets so many writes through, and then fails, like a server that is stopped</summary>

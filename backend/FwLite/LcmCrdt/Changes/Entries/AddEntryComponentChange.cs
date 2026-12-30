@@ -86,11 +86,12 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
     private async ValueTask<bool> WouldCreateLoop(ComplexFormComponent component, bool useOldRules, IChangeContext context)
     {
         if (!useOldRules) return await context.WouldCreateLoop(component.ToLink());
-        // Old apps also refused loops through a sense, and saw every link under the entry it was added with.
-        // They could add a link to a sense that had moved into the complex form itself, and it may have left again
-        return await LinkGraph.WouldCreateLoop(new(ComplexFormEntryId, ComponentEntryId, ComponentSenseId is not null),
-            entryId => ComponentsOf(entryId, context).Select(c => c.ToLink() with { ToEntryId = c.FollowedSenseFrom ?? c.ComponentEntryId }),
-            throughSenses: true);
+        // Old apps also refused loops through a sense, and saw every link under the entry it was added with
+        if (await LinkGraph.WouldCreateLoop(new(ComplexFormEntryId, ComponentEntryId, ComponentSenseId is not null),
+                entryId => ComponentsOf(entryId, context).Select(c => c.ToLink() with { ToEntryId = c.FollowedSenseFrom ?? c.ComponentEntryId }),
+                throughSenses: true)) return true;
+        // They didn't know variants. They could add a link to a sense that had moved into the complex form itself, and it may have left again
+        return ComponentSenseId is null && await context.WouldCreateLoop(component.ToLink());
     }
 
     private IAsyncEnumerable<ComplexFormComponent> ComponentsOf(Guid entryId, IChangeContext context) =>
