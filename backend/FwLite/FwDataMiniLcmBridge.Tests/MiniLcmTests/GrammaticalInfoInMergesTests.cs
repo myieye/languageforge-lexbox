@@ -195,8 +195,11 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         private static string Describe(IMoMorphSynAnalysis? info) =>
             info?.GetPartOfSpeech()?.Name.get_String(info.Cache.DefaultAnalWs).Text ?? "none";
 
-        /// <summary>All info of the word that stays, with how many meanings have it</summary>
-        public string State() => string.Join(", ", TargetWord.MorphoSyntaxAnalysesOC
+        /// <summary>
+        /// All info of the word that stays, with how many meanings have it. Not what only words name: LibLCM gives some of them that of their
+        /// meaning, depending on which of two equal ones it deletes, and then deletes theirs. We keep it.
+        /// </summary>
+        public string State() => string.Join(", ", TargetWord.MorphoSyntaxAnalysesOC.Where(info => _unused.Contains(info) || info.ReferringObjects.OfType<ILexSense>().Any())
             .Select(info => $"{Describe(info)} x{TargetWord.AllSenses.Count(s => s.MorphoSyntaxAnalysisRA == info)}").Order());
 
         public void Check(string name, Merge merge, Guid? chosen, AssertionScope scope)
