@@ -322,4 +322,46 @@ public class RestoreEntrySyncTests : IAsyncLifetime
         await AssertBothHave(complexFormId, expected);
         (await Sync()).Should().Be((0, 0));
     }
+
+    [Fact]
+    public async Task RestoredWithoutTheSyncsResult_WhatFieldWorksAddedAndMovedInComesBack()
+    {
+        var id = await CreateSyncedEntry();
+        var other = await FwData.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "other" },
+            Senses = [new Sense { Gloss = { ["en"] = "moved in" } }, new Sense { Gloss = { ["en"] = "stays" } }],
+        });
+        await Sync();
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var server = _fixture.Services.GetRequiredService<DataModel>();
+        await using var device = MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        await device.DataModel.SyncWith(server);
+
+        await device.Api.DeleteEntry(id);
+        await device.DataModel.SyncWith(server);
+        await FwData.CreateSense(id, new Sense
+        {
+            Gloss = { ["en"] = "added" },
+            ExampleSentences = [new ExampleSentence { Sentence = { ["en"] = new RichString("added too", "en") } }],
+        });
+        await FwData.MoveSense(id, other.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        var expected = (await FwData.GetEntry(id))!;
+        expected.Senses.Should().HaveCount(3);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        (await FwData.GetEntry(id)).Should().BeNull();
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var restore = device.GetService<EntryRestoreService>();
+        await restore.RestoreEntry(id);
+        await device.DataModel.SyncWith(server);
+        (await restore.RestoreLateParts()).Should().Equal(id);
+        await device.DataModel.SyncWith(server);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        await AssertBothHave(id, expected);
+        (await FwData.GetEntry(other.Id))!.Senses.Should().ContainSingle();
+        (await Sync()).Should().Be((0, 0));
+    }
 }
