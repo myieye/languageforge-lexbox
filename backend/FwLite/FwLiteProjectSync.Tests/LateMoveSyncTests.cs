@@ -7,6 +7,7 @@ using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -99,6 +100,41 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
             (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id(movedOnTo), 1.5)));
 
         await SyncShouldGive(expected);
+    }
+
+    [Fact]
+    public async Task NeighboursKeepTheirOrder()
+    {
+        await Import("From(one two sense:first:second:third)", "Into(own)");
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+
+        await Receive(time,
+            (Id("one"), new MoveSenseToEntryChange(Id("one"), Id("Into"), 2)),
+            (Id("two"), new MoveSenseToEntryChange(Id("two"), Id("Into"), 3)),
+            (Id("first"), new MoveExampleSentenceToSenseChange(Id("first"), Id("own"), 1)),
+            (Id("second"), new MoveExampleSentenceToSenseChange(Id("second"), Id("own"), 2)));
+
+        await SyncShouldGive("From(one two sense:first:second:third)");
+    }
+
+    /// <summary>FW Lite deleted the old place</summary>
+    [Theory]
+    [InlineData("Existing")]
+    [InlineData("New")]
+    public async Task WhatFieldWorksMovedElsewhereMeanwhile_StaysThere(string elsewhere)
+    {
+        await Import("From(moved:example sense:moved-example)", "Into(own)", "Existing(other)");
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+        if (elsewhere == "New") await FwData.CreateEntry(new Entry { Id = Id("New"), LexemeForm = { ["en"] = "New" } });
+        await FwData.MoveSense(Id(elsewhere), Id("moved"), new(null, null), MoveKind.Reparent);
+        await FwData.MoveExampleSentence(Id("Existing"), Id("other"), Id("moved-example"), new(null, null), MoveKind.Reparent);
+
+        await Receive(time,
+            (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)),
+            (Id("moved-example"), new MoveExampleSentenceToSenseChange(Id("moved-example"), Id("own"), 2)),
+            (Id("From"), new DeleteChange<Entry>(Id("From"))));
+
+        await SyncShouldGive(elsewhere == "New" ? "Existing(other:moved-example) New(moved:example)" : "Existing(other:moved-example moved:example)");
     }
 
     [Fact]
