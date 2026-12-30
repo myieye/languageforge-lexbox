@@ -28,7 +28,6 @@
   import {asString, useWritingSystemService} from '$project/data';
   import EntityListItemActions from '../EntityListItemActions.svelte';
   import SubjectCommentsButton from '../comments/SubjectCommentsButton.svelte';
-  import AddSenseFab from './AddSenseFab.svelte';
   import ExampleEditorPrimitive from './ExampleEditorPrimitive.svelte';
   import SenseEditorPrimitive from './SenseEditorPrimitive.svelte';
   import * as Editor from '$lib/components/editor';
@@ -39,7 +38,6 @@
   import {watch} from 'runed';
   import {tick} from 'svelte';
   import {prefersReducedMotion} from 'svelte/motion';
-  import FabContainer from '$lib/components/fab/fab-container.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import DevContent from '$lib/layout/DevContent.svelte';
   import ObjectHeader from './ObjectHeader.svelte';
@@ -424,16 +422,10 @@
     {/if}
     {#if showSenses && !sensesReadonly && canAddSense}
       <hr class="col-span-full grow border-t-4">
-      {#if IsMobile.value && !modalMode}
-        <FabContainer class="sticky col-span-full mt-2">
-          <!-- sticky isn't working in the new entry dialog. I think that's fine/good. -->
-          <AddSenseFab onclick={addSense} />
-        </FabContainer>
-      {:else}
-        <div class="col-span-full flex justify-end">
-          <AddSenseButton onclick={addSense} />
-        </div>
-      {/if}
+      <!-- In the page and not floating over it: there it covered the buttons of the fields on a phone -->
+      <div class="col-span-full flex justify-end">
+        <AddSenseButton onclick={addSense} large={IsMobile.value && !modalMode} />
+      </div>
     {/if}
     <DevContent>
       <details>
