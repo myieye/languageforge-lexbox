@@ -27,7 +27,7 @@ feature goes into; the "Version" column gives the model version instead.
 
 | `$type` | Example | Written by | Older app | Replay after merge, delete, undo, move | Version |
 |---|---|---|---|---|---|
-| `CreateEntryChange` (changed) | `{"$type":"CreateEntryChange","LexemeForm":{"en":"a"},"EntityId":"…"}`; `HomographNumber` now left out unless an import gives FieldWorks' number | app, import | reads a missing number as 0, as before | number worked out in the replay (`NumberHomographChange`, emitted) for changes authored at version 4 or later | 4 |
+| `CreateEntryChange` (changed) | `{"$type":"CreateEntryChange","LexemeForm":{"en":"a"},"EntityId":"…"}`; `"HomographNumber":0` as before, other numbers only from an import | app, import | reads and stores it exactly as before | number worked out in the replay (`NumberHomographChange`, emitted) for changes authored at version 4 or later | 4 |
 | `CreateSenseChange`, `AddSemanticDomainChange`, `ReplaceSemanticDomainChange` (changed) | payload unchanged, but new ones carry a domain without `Description` | app, sync | reads it; its copy on the sense has no description | copies the domain as it is now, not the payload; entry id follows merges | 4 |
 | `CreateVariantTypeChange` | `{"$type":"CreateVariantTypeChange","Name":{"en":"Dialectal"},"EntityId":"…"}` | sync, import, project template | opaque | plain create | 4 |
 | `jsonPatch:VariantType`, `delete:VariantType` | `{"$type":"delete:VariantType","EntityId":"…"}` | sync | opaque | delete removes the type from every link (`RemoveReference`) | 4 |
@@ -53,6 +53,21 @@ feature goes into; the "Version" column gives the model version instead.
 
 Not stored, so not formats: everything in `LcmCrdt/Changes/Dynamic` and Harmony's `RemoveReferenceChange`.
 They have no `$type`. Changing what they do is a major model version.
+
+### What an older app stores for a change that it knows
+
+It reads the change, and stores what it read. Real builds, as separate processes, December 30, with one change that has every member and one with as few
+as possible for each of the 69 types that `develop` knows (99 changes; also enums, dates with ticks and an offset, and every property of a rich text). No fixed list has a new value:
+
+| Build | Same | Different |
+|---|---|---|
+| `develop`, December 23 | all | |
+| `develop`, November 30, before it kept members it doesn't know (Harmony #178) | 67 types | `CreateCustomViewChange`, `EditCustomViewChange`: the three `ReadOnly…` lists are lost for good |
+
+- A member that a build doesn't know is kept since December 1, on the change itself only. So don't leave out a member that `develop` needs, and don't give a missing one a new meaning.
+- `null` for a number that it knows, or a new enum value, stops the sync of a `develop` build.
+- Changes emitted by reactions aren't stored, so no app can rewrite them.
+- `LcmCrdt.Tests/OldBuild` guards this, and says how to renew the stored set.
 
 ## 2. Objects in snapshots and tables
 
