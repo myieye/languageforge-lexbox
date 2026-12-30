@@ -127,16 +127,18 @@ public class EntryRestoreService(
         var additions = syncedCommits.SelectMany(c => c.ChangeEntities, (_, c) => c.Change)
             .Where(c => c is CreateSenseChange or MoveSenseToEntryChange or CreateExampleSentenceChange or MoveExampleSentenceToSenseChange or AddEntryComponentChange)
             .ToArray();
-        var addedIds = additions.Select(c => c.EntityId).ToHashSet();
-        var existingIds = await db.Senses.Where(s => addedIds.Contains(s.Id)).Select(s => s.Id)
-            .Concat(db.ExampleSentences.Where(e => addedIds.Contains(e.Id)).Select(e => e.Id))
-            .Concat(db.ComplexFormComponents.Where(c => addedIds.Contains(c.Id)).Select(c => c.Id))
+        var addedIds = additions.Select(c => c.EntityId).Distinct().ToArray();
+        // As one parameter: SQLite allows no more than 32,766, and a sync can bring a whole dictionary
+        var existingIds = await db.Senses.Where(s => EF.Parameter(addedIds).Contains(s.Id)).Select(s => s.Id)
+            .Concat(db.ExampleSentences.Where(e => EF.Parameter(addedIds).Contains(e.Id)).Select(e => e.Id))
+            .Concat(db.ComplexFormComponents.Where(c => EF.Parameter(addedIds).Contains(c.Id)).Select(c => c.Id))
             .ToHashSetAsync();
         foreach (var change in additions.Where(c => !existingIds.Contains(c.EntityId)))
         {
             entryIds.UnionWith(await GetNewParentEntryIds(change).Where(restoredIds.Contains).ToArrayAsync());
         }
 
+        if (entryIds.Count > 0) entryIds.IntersectWith(await GetEntryIdsWithLostParts(db));
         var changed = new List<Guid>();
         foreach (var entryId in entryIds.Order())
         {
@@ -181,6 +183,36 @@ public class EntryRestoreService(
             ..links.Select(l => new AddEntryComponentChange(l)),
         ], metadata => metadata[CommitHelpers.RestoredEntryProp] = entryId.ToString());
         return true;
+    }
+
+    /// <summary>
+    /// The entries that ever had one of the parts that are deleted now although nobody deleted the part itself. Usually none of them was restored,
+    /// and it takes a second to look into a single entry of a large project.
+    /// </summary>
+    private static async Task<HashSet<Guid>> GetEntryIdsWithLostParts(LcmCrdtDbContext db)
+    {
+        // The latest state of every object is stored, and only those that exist have a row in the other tables
+        var deletedIds = await db.Set<ObjectSnapshot>()
+            .Where(s => s.EntityIsDeleted && (s.TypeName == nameof(Sense) || s.TypeName == nameof(ExampleSentence) || s.TypeName == nameof(ComplexFormComponent)))
+            .Select(s => s.EntityId)
+            .Except(db.Senses.Select(s => s.Id)).Except(db.ExampleSentences.Select(e => e.Id)).Except(db.ComplexFormComponents.Select(c => c.Id))
+            .ToHashSetAsync();
+        var lost = (await PartsHistory.GetChanges(db, deletedIds)).Where(part => PartsHistory.DeletedBy(part) is null).SelectMany(part => part).Select(c => c.Change).ToArray();
+        var senseIds = lost.Select(change => change switch
+        {
+            CreateExampleSentenceChange create => create.SenseId,
+            MoveExampleSentenceToSenseChange move => move.SenseId,
+            AddEntryComponentChange add => add.ComponentSenseId,
+            _ => null,
+        }).OfType<Guid>().ToHashSet();
+        var ofSenses = (await PartsHistory.GetChanges(db, senseIds)).SelectMany(sense => sense).Select(c => c.Change);
+        return lost.Concat(ofSenses).SelectMany(change => change switch
+        {
+            CreateSenseChange create => [create.EntryId],
+            MoveSenseToEntryChange move => [move.EntryId],
+            AddEntryComponentChange add => [add.ComplexFormEntryId, add.ComponentEntryId],
+            _ => Array.Empty<Guid>(),
+        }).ToHashSet();
     }
 
     private static async Task<HashSet<Guid>> GetRestoredEntryIds(LcmCrdtDbContext db)
@@ -231,6 +263,7 @@ public class EntryRestoreService(
             var hadLink = await history.GetBefore<ComplexFormComponent>(link.Id) is { DeletedAt: null };
             // If the other entry was deleted first, it took the link along; nobody removed the link itself.
             if (!hadLink && !history.IsAfterDelete(link) && !otherEntryIds.Any(history.WasEverDeleted)) continue;
+            if (await history.WasSameLinkRemovedSince(link)) continue;
 
             // The linked sense may have been moved meanwhile. FieldWorks can't store a link to a sense under another entry than its own.
             if (link.ComponentSenseId is { } senseId)
@@ -332,11 +365,12 @@ public class EntryRestoreService(
             return all;
         }
 
-        private static async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetChanges(ICrdtDbContext db, HashSet<Guid> ids)
+        public static async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetChanges(ICrdtDbContext db, HashSet<Guid> ids)
         {
-            var changes = await db.Set<ChangeEntity<IChange>>().AsNoTracking().Where(c => ids.Contains(c.EntityId)).ToArrayAsync();
-            var commitIds = changes.Select(c => c.CommitId).ToHashSet();
-            var commits = await db.Commits.AsNoTracking().Where(c => commitIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id);
+            var entityIds = ids.ToArray();
+            var changes = await db.Set<ChangeEntity<IChange>>().AsNoTracking().Where(c => EF.Parameter(entityIds).Contains(c.EntityId)).ToArrayAsync();
+            var commitIds = changes.Select(c => c.CommitId).Distinct().ToArray();
+            var commits = await db.Commits.AsNoTracking().Where(c => EF.Parameter(commitIds).Contains(c.Id)).ToDictionaryAsync(c => c.Id);
             return changes.OrderBy(c => commits[c.CommitId].CompareKey).ThenBy(c => c.Index)
                 .ToLookup(c => c.EntityId, c => (commits[c.CommitId], c.Change));
         }
@@ -345,7 +379,7 @@ public class EntryRestoreService(
             change.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(DeleteChange<>);
 
         /// <returns>the first delete since the object was last created; null when nobody deleted the object itself</returns>
-        private static Commit? DeletedBy(IEnumerable<(Commit Commit, IChange Change)> changes) =>
+        public static Commit? DeletedBy(IEnumerable<(Commit Commit, IChange Change)> changes) =>
             LastDelete(changes) is (var deletion, null) ? deletion : null;
 
         /// <returns>the first delete since the object last existed, and the change that brought it back since</returns>
@@ -370,6 +404,20 @@ public class EntryRestoreService(
         public bool WasRestored(Guid id) => changes[id].Any(c => c.Commit.IsRestore() && c.Change.Undeletes());
 
         public bool WasEverDeleted(Guid id) => changes[id].Any(c => IsDelete(c.Change));
+
+        /// <summary>Two people may have added the same link. Only one of them is shown, so whoever removes that one means both.</summary>
+        public async Task<bool> WasSameLinkRemovedSince(ComplexFormComponent link)
+        {
+            var added = changes[link.Id].Last(c => c.Change is AddEntryComponentChange).Commit;
+            foreach (var id in partIds[typeof(ComplexFormComponent)])
+            {
+                var removal = changes[id].LastOrDefault(c => IsDelete(c.Change)).Commit;
+                if (removal is not null && removal.CompareKey.CompareTo(added.CompareKey) > 0
+                    && await dataModel.GetLatest<ComplexFormComponent>(id) is { } removed
+                    && (removed.ComplexFormEntryId, removed.ComponentEntryId, removed.ComponentSenseId) == (link.ComplexFormEntryId, link.ComponentEntryId, link.ComponentSenseId)) return true;
+            }
+            return false;
+        }
 
         public bool IsAfterDelete(IObjectWithId obj) => obj.DeletedAt > deletion.DateTime;
 

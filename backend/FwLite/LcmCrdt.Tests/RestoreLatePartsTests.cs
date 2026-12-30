@@ -1,5 +1,7 @@
 using System.Text;
+using LcmCrdt.Changes;
 using LcmCrdt.Data;
+using LcmCrdt.Tests.Utils;
 using LcmCrdt.Utils;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
@@ -232,6 +234,23 @@ public class RestoreLatePartsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeletedAgainHere_NothingIsWritten()
+    {
+        var (server, restorer, other, words) = await Setup();
+        await restorer.Api.DeleteEntry(words.Word);
+        await other.Api.CreateSense(words.Word, NewSense("new"));
+        await other.Api.CreateComplexFormComponent(new() { ComplexFormEntryId = words.Word, ComponentEntryId = words.Other });
+        await Sync(other, server);
+        await Restore(restorer, words.Word);
+        await restorer.Api.DeleteEntry(words.Word);
+        await restorer.DataModel.SyncWith(server.DataModel);
+
+        (await restorer.GetService<EntryRestoreService>().RestoreLateParts()).Should().BeEmpty();
+        await Sync(other, server);
+        (await other.GetService<EntryRestoreService>().RestoreLateParts()).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task OnlyAnAuthorOfTheRestoreOrThePartWrites()
     {
         var (server, restorer, other, words) = await Setup();
@@ -250,6 +269,22 @@ public class RestoreLatePartsTests : IAsyncLifetime
         await Sync(restorer, server);
         CommitCount(server).Should().Be(commits + 1);
         (await restorer.Api.GetEntry(words.Word))!.Senses.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task ArrivesWithAWholeDictionary()
+    {
+        var (server, restorer, other, words) = await Setup();
+        await restorer.Api.DeleteEntry(words.Word);
+        await other.Api.CreateSense(words.Word, NewSense("new"));
+        await Sync(other, server);
+        await Restore(restorer, words.Word);
+        var result = await restorer.DataModel.SyncWith(server.DataModel);
+        // more than SQLite takes as parameters
+        var many = Enumerable.Range(0, 33_000).Select(_ => new CreateSenseChange(NewSense("sense"), words.Other));
+        var commit = SyncedCommit.Create(DateTimeOffset.UtcNow, [.. many]);
+
+        (await restorer.GetService<EntryRestoreService>().RestoreLateParts([.. result.MissingFromLocal, .. result.MissingFromRemote, commit])).Should().Equal(words.Word);
     }
 
     [Fact]
@@ -284,6 +319,24 @@ public class RestoreLatePartsTests : IAsyncLifetime
         await Sync(restorer, server);
         CommitCount(server).Should().Be(commits);
         (await restorer.Api.GetEntry(words.Word))!.Components.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ALinkThatExistedTwice_StaysAwayWhenItWasRemoved()
+    {
+        var (server, restorer, other, words) = await Setup();
+        await restorer.Api.DeleteEntry(words.Word);
+        await other.Api.CreateComplexFormComponent(new() { ComplexFormEntryId = words.Word, ComponentEntryId = words.Other });
+        await Sync(other, server);
+        await Restore(restorer, words.Word);
+        var link = await restorer.Api.CreateComplexFormComponent(new() { ComplexFormEntryId = words.Word, ComponentEntryId = words.Other });
+        await Sync(restorer, server);
+        await restorer.Api.DeleteComplexFormComponent(link);
+        await Sync(restorer, server);
+
+        await Sync(other, server);
+
+        (await other.Api.GetEntry(words.Word))!.Components.Should().BeEmpty();
     }
 
     [Fact]
