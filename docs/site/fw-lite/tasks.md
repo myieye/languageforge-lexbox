@@ -15,7 +15,8 @@ Commenters don't have the **Tasks** page.
 1. Open **Tasks** in the menu on the left. On a phone, tap the menu button (☰) first.
 2. Choose what you want to fill in, for example **Gloss**.
 3. If your project has more than one language for it, choose the language. Beside each one you see
-   how much is left, for example **214 words to go**.
+   how much is left, for example **214 words to go** (**entries** in the FieldWorks
+   Classic view).
 4. You see the words that lack it. Open the first one. Read what is already known about it, fill in
    the field and press **Next**. That saves it and opens the next word.
 5. Don't know the answer? Press **Skip**. Nothing changes, and the word stays in the task for
