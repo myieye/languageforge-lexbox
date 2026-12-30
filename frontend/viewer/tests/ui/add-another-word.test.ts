@@ -125,6 +125,120 @@ test.describe('Adding one word after another', () => {
     expect(await stored(page, 'zz')).toHaveLength(1);
   });
 
+  /** Each save takes a while, the first one longest; the words in `failing` fail the first time. */
+  async function slowSaves(page: Page, failing: string[] = []) {
+    await page.evaluate(failing => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const create = api.createEntry.bind(api);
+      let delay = 1500;
+      api.createEntry = async (entry, options) => {
+        const wait = delay;
+        delay = 500;
+        await new Promise(resolve => setTimeout(resolve, wait));
+        const index = failing.indexOf(Object.values(entry.lexemeForm)[0]);
+        if (index < 0) return create(entry, options);
+        failing.splice(index, 1);
+        throw new Error('disk full');
+      };
+    }, failing);
+  }
+
+  test('words typed faster than they are saved are all added, in order', async ({page}) => {
+    await slowSaves(page);
+    const saved: string[] = [];
+    await page.exposeFunction('onSaved', (word: string) => saved.push(word));
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const create = api.createEntry.bind(api);
+      api.createEntry = async (entry, options) => {
+        const created = await create(entry, options);
+        (window as unknown as {onSaved: (word: string) => void}).onSaved(Object.values(entry.lexemeForm)[0]);
+        return created;
+      };
+    });
+    await page.keyboard.press('ControlOrMeta+e');
+    await expect(word(page)).toBeFocused();
+    for (const name of ['zzone', 'zztwo']) {
+      await page.keyboard.type(name);
+      await page.keyboard.press('ControlOrMeta+Enter');
+      await expect(word(page)).toHaveValue('', {timeout: 1000});
+    }
+    await page.keyboard.type('zzthree');
+    await page.keyboard.press('Enter');
+    await expect(dialog(page)).toBeHidden({timeout: 10_000});
+    expect(saved).toEqual(['zzone', 'zztwo', 'zzthree']);
+    expect(await stored(page, 'zz')).toHaveLength(3);
+    await expect(page.locator('header').getByRole('heading', {name: 'zzthree'})).toBeVisible();
+  });
+
+  test('a word that could not be saved comes back when the dialog was closed meanwhile', async ({page}) => {
+    await slowSaves(page, ['zzlost']);
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzlost');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(word(page)).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    const alert = dialog(page).getByRole('alert').filter({hasText: '"zzlost" could not be added.'});
+    await expect(alert).toBeVisible();
+    await alert.getByRole('button', {name: 'Try again'}).click();
+    await expect(alert).toHaveCount(0);
+    expect(await stored(page, 'zz')).toHaveLength(1);
+  });
+
+  test('Enter does not close on a word that could not be saved', async ({page}) => {
+    await slowSaves(page, ['zzlost']);
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzlost');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(word(page)).toHaveValue('');
+    await page.keyboard.type('zzlast');
+    await page.keyboard.press('Enter');
+    await expect(dialog(page).getByText('Added "')).toHaveText('Added "zzlast"');
+    await expect(word(page)).toHaveValue('');
+    const alert = dialog(page).getByRole('alert').filter({hasText: '"zzlost" could not be added.'});
+    await alert.getByRole('button', {name: 'Try again'}).click();
+    await expect(alert).toHaveCount(0);
+    expect((await stored(page, 'zz')).map(e => e.word)).toEqual(['zzlast', 'zzlost']);
+  });
+
+  test('a save that ends after the dialog was closed leaves the next dialog alone', async ({page}) => {
+    await slowSaves(page);
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzfirst');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzsecond');
+    await expect.poll(() => stored(page, 'zz')).toHaveLength(1);
+    await page.waitForTimeout(500);
+    await expect(word(page)).toHaveValue('zzsecond');
+  });
+
+  test('a word taken from the search does not come back in the next one', async ({page}) => {
+    await page.getByRole('textbox', {name: 'Filter'}).fill('zzsearched');
+    await page.getByRole('row').filter({hasText: 'Add to dictionary'}).click();
+    await expect(word(page)).toHaveValue('zzsearched');
+    await word(page).press('ControlOrMeta+Enter');
+    await expect(dialog(page).getByText('Added "zzsearched"')).toBeVisible();
+    await expect(word(page)).toHaveValue('');
+  });
+
+  test('Ctrl/Cmd+Enter while an input method is composing adds nothing', async ({page}) => {
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzhalf');
+    await word(page).evaluate(input => {
+      const isApple = /Mac/.test(navigator.platform);
+      const init = {key: 'Enter', ctrlKey: !isApple, metaKey: isApple, bubbles: true, cancelable: true};
+      input.dispatchEvent(new KeyboardEvent('keydown', {...init, isComposing: true}));
+      input.dispatchEvent(new KeyboardEvent('keydown', {...init, keyCode: 229}));
+    });
+    await page.waitForTimeout(500);
+    await expect(word(page)).toHaveValue('zzhalf');
+    expect(await stored(page, 'zz')).toHaveLength(0);
+  });
+
   test('a morph type that was picked comes back with the word', async ({page}) => {
     await page.locator('button:has(.i-mdi-layers)').first().click();
     await page.getByRole('radio', {name: /FieldWorks Classic/}).click();

@@ -23,7 +23,7 @@
   import {useWritingSystemService, usePublications} from '$project/data';
   import {useDialogsService} from '$lib/services/dialogs-service.js';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
-  import {isSubmitEnter} from '$lib/utils/submit-on-enter';
+  import {isComposing, isSubmitEnter} from '$lib/utils/submit-on-enter';
   import {hasPrimaryModifier, primaryShortcut} from '$lib/utils/platform';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {pt} from '$lib/views/view-text';
@@ -65,7 +65,9 @@
   let lastAdded = $state.raw<IEntry>();
   /** Words that could not be saved after the next one was started */
   let failed = $state.raw<IEntry[]>([]);
-  let typedInNext = false;
+  let nextIsBegun = false;
+  /** One save after the other, so that the words keep their order */
+  let saves: Promise<unknown> = Promise.resolve();
 
   // Watch for changes in the open state to detect when the dialog is closed
   $effect(() => {
@@ -91,6 +93,7 @@
   const morphTypeAnnouncement = $derived(morphType.announced ? $t`Morph type: ${morphTypeName(morphType.announced)}` : '');
 
   function onEntryFieldChanged(_entry: IEntry, field: EntryFieldId) {
+    nextIsBegun = true;
     if (field === 'morphType') morphType.onPicked();
   }
 
@@ -129,6 +132,7 @@
     // we might already be creating something
     if (loading) return;
     if (!requester) throw new Error('No requester');
+    const requesterNow = requester;
 
     loading = true;
     try {
@@ -143,46 +147,76 @@
         dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
         return;
       }
+      if (requester !== requesterNow) return; // closed meanwhile
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
       if (startAnother) {
-        await saveAndStartAnother(entrySnapshot);
+        void saveAndStartAnother(entrySnapshot);
         return;
       }
-      await saveHandler.handleSave(() => api.createEntry(entrySnapshot, createEntryOptions.asIs));
+      try {
+        await save(entrySnapshot);
+      } catch (error) {
+        if (requester !== requesterNow) keepFailed(entrySnapshot);
+        throw error;
+      }
+      if (requester !== requesterNow) return; // closed meanwhile, perhaps opened again
+      if (failed.length) {
+        lastAdded = entrySnapshot;
+        await startNext();
+        return;
+      }
       requester.resolve(entrySnapshot);
       requester = undefined;
       open = false;
     } finally {
-      loading = false;
+      if (!requester || requester === requesterNow) loading = false;
     }
+  }
+
+  function save(newEntry: IEntry): Promise<unknown> {
+    const saved = saves.then(() => saveHandler.handleSave(() => api.createEntry(newEntry, createEntryOptions.asIs)));
+    saves = saved.catch(() => undefined);
+    return saved;
+  }
+
+  async function startNext() {
+    const {lexemeForm: _, ...template} = entryTemplate ?? {};
+    startNew(template, senseTemplate);
+    await tick();
+    focusFirstField();
   }
 
   /** Clears the form first, so that nothing typed while the word is being saved is lost. */
   async function saveAndStartAnother(newEntry: IEntry) {
     const unsaved = {entry, sense, picked: morphType.picked};
-    const {lexemeForm: _, ...template} = entryTemplate ?? {};
-    startNew(template, senseTemplate);
-    await tick();
-    focusFirstField();
-    typedInNext = false;
+    const added = add(newEntry);
+    void startNext();
+    const nextId = entry.id;
     try {
-      await add(newEntry);
+      await added;
     } catch (error) {
-      if (typedInNext) {
-        failed = [...failed, newEntry];
-      } else {
+      if (entry.id === nextId && !nextIsBegun) {
         ({entry, sense} = unsaved);
         morphType.reset(unsaved.picked);
+      } else {
+        keepFailed(newEntry);
       }
       throw error;
     }
   }
 
   async function add(newEntry: IEntry) {
-    await saveHandler.handleSave(() => api.createEntry(newEntry, createEntryOptions.asIs));
-    lastAdded = newEntry;
+    const requesterNow = requester;
+    await save(newEntry);
+    if (allowAnother && requester === requesterNow) lastAdded = newEntry;
+  }
+
+  /** Shows the word above the form, in a new dialog if this one was closed. */
+  function keepFailed(newEntry: IEntry) {
+    if (!open) void openWithValue({}, undefined, {allowAnother: true});
+    failed = [...failed, newEntry];
   }
 
   async function retry(newEntry: IEntry) {
@@ -262,6 +296,7 @@
   function startNew(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>) {
     entryTemplate = newEntry;
     senseTemplate = newSense;
+    nextIsBegun = false;
 
     const tmpEntry = defaultEntry();
     publishInIsFromTemplate = undefined;
@@ -299,13 +334,14 @@
       requester.resolve(lastAdded);
       requester = undefined;
     }
+    loading = false;
     entry = defaultEntry();
     addMainPublicationPromise = undefined;
   }
 
   // Everywhere in the dialog: after picking a part of speech, the focus is on its picker. Hence also before the picker sees it.
   function handleKeydownCapture(event: KeyboardEvent) {
-    if (!allowAnother || event.key !== 'Enter' || !hasPrimaryModifier(event) || event.isComposing) return;
+    if (!allowAnother || event.key !== 'Enter' || !hasPrimaryModifier(event) || isComposing(event)) return;
     if (event.repeat) event.preventDefault();
     else void createEntry(event, true);
   }
@@ -330,7 +366,7 @@
 <Dialog.Root bind:open={open}>
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
-  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onkeydowncapture={handleKeydownCapture} oninput={() => typedInNext = true}
+  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onkeydowncapture={handleKeydownCapture} oninput={() => nextIsBegun = true}
     class="sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
@@ -343,13 +379,13 @@
         <p aria-live="polite" class="text-sm text-muted-foreground">
           {#if lastAdded}{$t`Added "${headwordOf(lastAdded)}"`}{/if}
         </p>
-        {#each failed as newEntry (newEntry.id)}
-          <div class="mb-2 flex items-center justify-between gap-2 text-sm" role="alert">
-            <p class="text-destructive">{$t`"${headwordOf(newEntry)}" could not be added.`}</p>
-            <Button variant="outline" size="xs" disabled={loading} onclick={() => retry(newEntry)}>{$t`Try again`}</Button>
-          </div>
-        {/each}
       {/if}
+      {#each failed as newEntry (newEntry.id)}
+        <div class="mb-2 flex items-center justify-between gap-2 text-sm" role="alert">
+          <p class="text-destructive">{$t`"${headwordOf(newEntry)}" could not be added.`}</p>
+          <Button variant="outline" size="xs" disabled={loading} onclick={() => retry(newEntry)}>{$t`Try again`}</Button>
+        </div>
+      {/each}
       <OverrideFields shownFields={[
         'lexemeForm', 'citationForm',
         ...(morphType.showPicker ? ['morphType'] as const : []),
@@ -368,7 +404,7 @@
                 <ObjectHeader type="sense">
                   <Button onclick={() => sense = undefined} size="icon" variant="secondary" icon="i-mdi-trash-can" />
                 </ObjectHeader>
-                <SenseEditorPrimitive bind:sense
+                <SenseEditorPrimitive bind:sense onchange={() => nextIsBegun = true}
                   partOfSpeechDescription={partOfSpeechIsFromTemplate ? fromActiveFilter : undefined}
                   semanticDomainsDescription={semanticDomainIsFromTemplate ? fromActiveFilter : undefined} />
               </Editor.SubGrid>
