@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MiniLcm.SyncHelpers;
 
 namespace LcmCrdt.Tests;
@@ -123,6 +124,25 @@ public class OrderPickerTests : IAsyncLifetime
 
         orders.Should().NotContain(result, name);
         result.Should().Be(expected, name);
+    }
+
+    [Theory]
+    [InlineData(0, 15)]
+    [InlineData(1, 40 / 3d)]
+    [InlineData(4, 70 / 6d)]
+    public async Task PickOrder_LeavesRoomForThoseThatCome(int more, double expected)
+    {
+        var order = await OrderPicker.PickOrder(await SeedAndQuery([10, 20]), Between(previous: 0, next: 1) with { MoreToCome = more });
+        order.Should().Be(expected);
+    }
+
+    /// <summary>A change with one is applied by every version, so it must not hold what others don't know</summary>
+    [Fact]
+    public void MoreToCome_IsNotStored()
+    {
+        JsonSerializer.Serialize(new BetweenPosition(ItemId(0), ItemId(1)) { MoreToCome = 5 }).Should().NotContain("MoreToCome");
+        var items = BuildList([10, 20]);
+        OrderPicker.PickOrder(items, Between(previous: 0, next: 1) with { MoreToCome = 5 }).Should().Be(15);
     }
 
     [Theory]
