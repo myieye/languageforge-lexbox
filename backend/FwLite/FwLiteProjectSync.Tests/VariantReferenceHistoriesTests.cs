@@ -209,7 +209,7 @@ public class VariantReferenceHistoriesTests(SyncFixture fixture, ITestOutputHelp
             case 8 when link is null && isInLite:
                 await Crdt.CreateVariant(Link(main, random.Next(2) == 0 ? null : "comment", type));
                 return $"Lite links {main.Headword()}";
-            case 9 when empty is not null && isInFieldWorks && linked is null:
+            case 9 when empty is not null && isInFieldWorks:
                 InFwData(() => empty.ComponentLexemesRS.Add(lexMain!));
                 return $"FieldWorks fills a reference with {main.Headword()}";
             default: return null;
