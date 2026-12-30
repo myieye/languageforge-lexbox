@@ -43,6 +43,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
     private const int MaxRounds = 5;
     private readonly Stopwatch _time = Stopwatch.StartNew();
     private readonly Dictionary<Guid, string> _reversalNames = [];
+    private Dictionary<string, string> _filesInFwLite = [];
 
     private bool OnlyFlex => timing is Timing.OnlyFlexXFirst or Timing.OnlyFlexXSecond;
 
@@ -230,7 +231,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 try { await edit.InFwLite!(l.Api, word.Word, context); }
                 catch (Exception e) { throw new InvalidOperationException($"{word}: {edit.Name} in FwLite", e); }
             }
-            afterL = await ReadFwLite(l);
+            afterL = await ReadFwLiteOffline(l);
         }
 
         async Task Merge()
@@ -277,7 +278,16 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
     private async Task<Dictionary<int, WordState>> ReadFwLite(FwLiteUser user)
     {
         var project = await user.ReadAll();
-        return WordState.ReadAll(project, await ReadFiles(project, user.OpenFile), _reversalNames);
+        return WordState.ReadAll(project, _filesInFwLite = await ReadFiles(project, user.OpenFile), _reversalNames);
+    }
+
+    // The server can already lack what a FieldWorks user deleted, but this device still has what it showed before
+    private async Task<Dictionary<int, WordState>> ReadFwLiteOffline(FwLiteUser user)
+    {
+        var project = await user.ReadAll();
+        var files = await ReadFiles(project, user.OpenFile);
+        foreach (var (uri, content) in _filesInFwLite) files[uri] = content;
+        return WordState.ReadAll(project, files, _reversalNames);
     }
 
     /// <returns>What is in the pictures and recordings of the words, by their uri</returns>
