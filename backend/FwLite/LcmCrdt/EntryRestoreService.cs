@@ -307,10 +307,12 @@ public class EntryRestoreService(
         foreach (var link in await history.GetDeleted<ComplexFormComponent>())
         {
             var isOwner = link.ComplexFormEntryId == entryId;
-            // A sense that was moved in while the entry was deleted took no link along: its links still name the entry that it came from
             var isToRestoredSense = link.ComponentSenseId is { } senseId && restoredSenseEntryIds.ContainsKey(senseId);
-            if (!isOwner && !isToRestoredSense && link.ComponentEntryId != entryId) continue;
-            if (await FindTarget(link, link.ComplexFormEntryId, link.ComponentEntryId, link.ComponentSenseId, isOwner ? LeftOutPartKind.Component : LeftOutPartKind.ComplexForm)
+            // A link that is deleted doesn't follow its sense, so it can still name the entry that the sense was in before
+            var formerEntryId = link.ComponentEntryId;
+            link.ComponentEntryId = await EntryOf(link.ComponentSenseId) ?? formerEntryId;
+            if (!isOwner && !isToRestoredSense && link.ComponentEntryId != entryId && formerEntryId != entryId) continue;
+            if (await FindTarget(link, link.ComplexFormEntryId, link.ComponentEntryId, formerEntryId, link.ComponentSenseId, isOwner ? LeftOutPartKind.Component : LeftOutPartKind.ComplexForm)
                 is not { } found) continue;
             link.ComponentEntryId = found.TargetEntryId;
             found.List.Add(new AddEntryComponentChange(link));
@@ -318,15 +320,12 @@ public class EntryRestoreService(
         foreach (var link in await history.GetDeleted<Variant>())
         {
             var isOwner = link.VariantEntryId == entryId;
-            var isToRestoredSense = false;
-            if (link.MainSenseId is { } senseId)
-            {
-                link.MainEntryId = (await dataModel.GetLatest<Sense>(senseId))?.EntryId ?? default;
-                // also when the sense was moved to another entry meanwhile
-                isToRestoredSense = restoredSenseEntryIds.ContainsKey(senseId);
-            }
-            if (!isOwner && !isToRestoredSense && link.MainEntryId != entryId) continue;
-            if (await FindTarget(link, link.VariantEntryId, link.MainEntryId, link.MainSenseId, isOwner ? LeftOutPartKind.VariantOf : LeftOutPartKind.Variant)
+            // also when the sense was moved to another entry meanwhile
+            var isToRestoredSense = link.MainSenseId is { } senseId && restoredSenseEntryIds.ContainsKey(senseId);
+            var formerEntryId = link.MainEntryId;
+            link.MainEntryId = await EntryOf(link.MainSenseId) ?? formerEntryId;
+            if (!isOwner && !isToRestoredSense && link.MainEntryId != entryId && formerEntryId != entryId) continue;
+            if (await FindTarget(link, link.VariantEntryId, link.MainEntryId, formerEntryId, link.MainSenseId, isOwner ? LeftOutPartKind.VariantOf : LeftOutPartKind.Variant)
                 is not { } found) continue;
             link.MainEntryId = found.TargetEntryId;
             found.List.Add(new AddVariantChange(link));
@@ -334,13 +333,15 @@ public class EntryRestoreService(
         // The changes drop the second of two equal links and the one that closes a loop, so the old ones go first
         return [.. links, .. addedLater];
 
-        async Task<(Guid TargetEntryId, List<IChange> List)?> FindTarget<T>(T link, Guid ownerId, Guid targetId, Guid? targetSenseId, LeftOutPartKind kind)
+        async Task<Guid?> EntryOf(Guid? senseId) => senseId is null ? null : (await dataModel.GetLatest<Sense>(senseId.Value))?.EntryId;
+
+        async Task<(Guid TargetEntryId, List<IChange> List)?> FindTarget<T>(T link, Guid ownerId, Guid targetId, Guid formerTargetId, Guid? targetSenseId, LeftOutPartKind kind)
             where T : class, IObjectWithId
         {
-            var otherEntryId = ownerId == entryId ? targetId : ownerId;
+            Guid[] otherEntryIds = ownerId == entryId ? [targetId, formerTargetId] : [ownerId];
             var hadLink = await history.GetBefore<T>(link.Id) is { DeletedAt: null };
             // If the other entry was deleted first, it took the link along; nobody removed the link itself.
-            if (!hadLink && !history.IsAfterDelete(link) && !history.WasEverDeleted(otherEntryId)) return null;
+            if (!hadLink && !history.IsAfterDelete(link) && !otherEntryIds.Any(history.WasEverDeleted)) return null;
             if (await history.WasSameLinkRemovedSince(link)) return null;
 
             // The other end may have been merged meanwhile. The change follows that too, but it has to be known here whether the link has both ends
@@ -356,7 +357,7 @@ public class EntryRestoreService(
             var linkedEntryIds = new[] { ownerId, targetId }.Where(id => id != entryId).ToHashSet();
             var bothEndsExist = await db.Entries.CountAsync(e => linkedEntryIds.Contains(e.Id)) == linkedEntryIds.Count;
             if (bothEndsExist) return (targetId, hadLink ? links : addedLater);
-            if (hadLink) await references.LeaveOut<Entry>(kind, otherEntryId);
+            if (hadLink) await references.LeaveOut<Entry>(kind, otherEntryIds[0]);
             return null;
         }
 
@@ -406,8 +407,11 @@ public class EntryRestoreService(
             var linkEnds = new List<Guid>();
             foreach (var part in parts.Where(p => p.TypeName is nameof(ComplexFormComponent) or nameof(Variant)))
             {
-                if (await dataModel.GetLatest<IObjectWithId>(part.EntityId) is { } link)
-                    linkEnds.AddRange(await dataModel.GetEntryIds(link).ToArrayAsync());
+                if (await dataModel.GetLatest<IObjectWithId>(part.EntityId) is not { } link) continue;
+                linkEnds.AddRange(await dataModel.GetEntryIds(link).ToArrayAsync());
+                // A deleted link still names the entry that its sense was in before a move
+                var linkedSenseId = link is ComplexFormComponent component ? component.ComponentSenseId : (link as Variant)?.MainSenseId;
+                if (linkedSenseId is not null && await dataModel.GetLatest<Sense>(linkedSenseId.Value) is { } linkedSense) linkEnds.Add(linkedSense.EntryId);
             }
 
             var changes = await GetChanges(db, [entryId, .. parts.Select(p => p.EntityId), .. linkEnds]);
@@ -503,10 +507,10 @@ public class EntryRestoreService(
             }
             return false;
 
-            static (Guid, Guid, Guid?) Ends(T link) => link switch
+            static (Guid, Guid) Ends(T link) => link switch
             {
-                ComplexFormComponent c => (c.ComplexFormEntryId, c.ComponentEntryId, c.ComponentSenseId),
-                Variant v => (v.VariantEntryId, v.MainEntryId, v.MainSenseId),
+                ComplexFormComponent c => (c.ComplexFormEntryId, c.ComponentSenseId ?? c.ComponentEntryId),
+                Variant v => (v.VariantEntryId, v.MainSenseId ?? v.MainEntryId),
                 _ => throw new ArgumentException($"{typeof(T).Name} isn't a link"),
             };
         }

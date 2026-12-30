@@ -897,6 +897,36 @@ public class EntryRestoreTests : IAsyncLifetime
         }
     }
 
+    /// <summary>The sense moves while one of its two entries is deleted, and the entry with the link is deleted too</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task LinkToASenseThatWasMovedMeanwhile_ComesBackWithItsSecondEntry(bool isVariant, bool movedIntoTheDeleted)
+    {
+        var origin = await CreateEntry("origin", NewSense("moves"));
+        var target = await CreateEntry("target");
+        var linked = await CreateEntry("linked");
+        var senseId = origin.Senses[0].Id;
+        if (isVariant) await Api.CreateVariant(Variant.FromEntries(linked, origin, senseId));
+        else await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(linked, origin, senseId));
+        var offline = await AddSyncedDevice();
+        var deletedId = movedIntoTheDeleted ? target.Id : origin.Id;
+        await Api.DeleteEntry(deletedId);
+        await offline.Api.MoveSense(target.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await SyncWith(offline);
+        await Api.DeleteEntry(linked.Id);
+
+        await Service.RestoreEntry(deletedId);
+        (await Service.RestoreEntry(linked.Id)).LeftOut.Should().BeEmpty();
+
+        (await Api.GetEntry(target.Id))!.Senses.Should().ContainSingle(s => s.Id == senseId);
+        var entry = (await Api.GetEntry(linked.Id))!;
+        (Guid, Guid?)[] links = isVariant ? [.. entry.VariantOf.Select(v => (v.MainEntryId, v.MainSenseId))] : [.. entry.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId))];
+        links.Should().Equal((target.Id, senseId));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
