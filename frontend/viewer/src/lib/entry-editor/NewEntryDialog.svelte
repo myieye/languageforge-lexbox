@@ -230,6 +230,19 @@
     return merged;
   }
 
+  /** The same for a meaning that was added to an existing word */
+  function saveMeaningTypedSince(draftId: string, before: ISense, {entry: target, sense: added}: {entry: IEntry, sense: ISense}): ISense {
+    if (entry.id === draftId) {
+      editor?.commitFields();
+      storeDraft(drafts.get(draftId)?.sent);
+    }
+    const draft = drafts.get(draftId);
+    if (!draft?.sense) return added; // discarded
+    const {merged} = mergeEdit<ISense>(before, draft.sense, added);
+    if (!same(added, merged)) autosave.save(target, {...target, senses: target.senses.map(s => s.id === added.id ? merged : s)});
+    return merged;
+  }
+
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
     const sent = drafts.get(newEntry.id)?.sent;
     if (sent && (await api.getEntriesByIds([newEntry.id])).length) {
@@ -303,14 +316,15 @@
           description: [typedForm, writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed)].filter(Boolean).join(': ')});
         return;
       }
-      offerToUndoMeaning(result.entry, result.sense);
       if ('elsewhere' in result) {
+        offerToUndoMeaning(result.entry, result.sense);
         if (requester !== request) return;
         errors = [pt(
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the sense to ${labels.word(result.entry)}.`,
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the meaning to ${labels.word(result.entry)}.`, viewService.currentView)];
         return;
       }
+      offerToUndoMeaning(result.entry, saveMeaningTypedSince(id, typed, result));
       drafts.delete(id);
       if (requester !== request) return; // closed meanwhile
       addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
