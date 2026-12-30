@@ -135,9 +135,18 @@
     return [];
   }
 
+  // Called when the object is gone already, so the next one has its number
+  function focusTarget(headingId: string, addButton: string): HTMLElement | null | undefined {
+    return editorElem?.querySelector(`#${headingId}`)?.parentElement?.querySelector<HTMLElement>('h2, h3')
+      ?? editorElem?.querySelector<HTMLElement>(addButton);
+  }
+
   async function deleteSense(sense: ISense) {
+    const number = entry.senses.indexOf(sense) + 1;
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label)) return;
+    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label, {
+      focusAfterDelete: () => focusTarget(`sense${number}`, '[data-add-sense]'),
+    })) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -149,7 +158,11 @@
   }
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
-    if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
+    const senseNumber = entry.senses.indexOf(sense) + 1;
+    const number = sense.exampleSentences.indexOf(example) + 1;
+    if (!await dialogService.promptDelete($t`Example sentence`, `#${number}`, {
+      focusAfterDelete: () => focusTarget(`example${senseNumber}-${number}`, `[data-add-example="${senseNumber}"]`),
+    })) return;
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
     entry = entry; // examples are not updated without this
@@ -268,7 +281,7 @@
           {/if}
           {#if showExamples && !readonly && canAddExample}
             <div class="col-span-full flex justify-end mt-4">
-              <Button onclick={() => addExample(sense)} icon="i-mdi-plus" size="xs">
+              <Button onclick={() => addExample(sense)} data-add-example={i + 1} icon="i-mdi-plus" size="xs">
                 {$t`Add Example`}
               </Button>
             </div>
