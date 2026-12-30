@@ -103,11 +103,6 @@ public static class ReplayKnownFailures
             (Damaged, "LexEntry.(custom field) (EmptyVsMissing)", [("f84968209677", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx deleted the main entry of a variant, and keeps the reference without a target. Sync deletes the reference with its last target.",
-            (Damaged, "LexEntryRef(variant).(deleted)", [("2612c66affb0", 4), ("b6e15dc63109", 1), ("a57a55e0f7d1", 2), ("4cebe65071e9", 1)]),
-            (Damaged, "LexEntry.EntryRefs", [("2612c66affb0", 4), ("b6e15dc63109", 1), ("a57a55e0f7d1", 2), ("4cebe65071e9", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a second reference from a variant to a main entry it already had one to. FwLite shows both as one link.",
             (NotApplied, "LexEntryRef(variant).(created)", [("fad224e434ea", 1), ("9fa123437514", 1)])),
 
@@ -131,11 +126,6 @@ public static class ReplayKnownFailures
             (NotApplied, "LexEntryRef.(deleted)", [("f531bb5eea10", 2), ("1ec435292622", 1), ("668a62ae7fb9", 1), ("0ff2edb440a1", 2), ("dbd16b871c84", 1), ("36055aa26e9b", 1), ("6af6529cdd15", 4)]),
             (NotApplied, "LexEntryRef.(created)", [("69a24b0d7cf6", 1), ("d20ade48fba3", 1)]),
             (NotApplied, "LexEntryRef(variant).(deleted)", [("416f0dcfee43", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx deleted the main entry of a variant, and keeps the reference without a target. Sync deletes the reference with its last target, which #168 chose on purpose. The variant type is then gone in FLEx, and so would a comment be. None of these had one.",
-            (Damaged, "LexEntry.EntryRefs", [("2e25a7bdc648", 1), ("3a915dd34cbc", 1), ("31c55fa6f091", 1), ("f531bb5eea10", 3), ("b86fb585b2f9", 1), ("dbd16b871c84", 1), ("7fb4f4fb1be3", 1), ("416f0dcfee43", 2), ("1dfdb749997e", 1), ("b7dc3f74e90d", 1)]),
-            (Damaged, "LexEntryRef(variant).(deleted)", [("2e25a7bdc648", 1), ("3a915dd34cbc", 1), ("31c55fa6f091", 1), ("f531bb5eea10", 3), ("b86fb585b2f9", 1), ("dbd16b871c84", 1), ("7fb4f4fb1be3", 1), ("416f0dcfee43", 2), ("1dfdb749997e", 1), ("b7dc3f74e90d", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a part of speech. FwLite doesn't sync its abbreviation, and sync fills it in from the name.",

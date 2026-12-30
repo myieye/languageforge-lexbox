@@ -36,7 +36,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.' }
+          - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.&FullyQualifiedName!~FwLiteProjectSync.' }
+          - { name: FwLiteProjectSync tests, tests: 'FullyQualifiedName!~SyncChecks.&FullyQualifiedName~FwLiteProjectSync.' }
           - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.' }
           - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios' }
           - { name: Sync simulator (faults), tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~FaultScenarios' }
@@ -106,7 +107,6 @@ jobs:
         run: |
           pnpm install
       - name: Ensure all i18n strings have been extracted
-        if: matrix.shard == 1
         working-directory: frontend/viewer
         shell: bash
         run: |
@@ -135,13 +135,14 @@ jobs:
   viewer-ui-tests:
     name: Viewer UI tests (${{ matrix.browser }} ${{ matrix.shard }})
     # One job for all took over 50 minutes. WebKit needs about three times as long as Chromium.
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, shard: 1/2 }
-          - { browser: chromium, shard: 2/2 }
+          - { browser: chromium, shard: 1/3 }
+          - { browser: chromium, shard: 2/3 }
+          - { browser: chromium, shard: 3/3 }
           - { browser: webkit, shard: 1/6 }
           - { browser: webkit, shard: 2/6 }
           - { browser: webkit, shard: 3/6 }

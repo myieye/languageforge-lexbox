@@ -7,6 +7,8 @@ using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -106,6 +108,46 @@ public class RestoreEntrySyncTests : IAsyncLifetime
         await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
 
         await AssertBothHave(id, before);
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    /// <summary>FieldWorks keeps the reference of a variant whose main entry is deleted. The restored link must fill it, not stand beside it</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AMainEntryOfAVariant_ComesBackInTheSameReference(bool deletedInFieldWorks, bool ofSense)
+    {
+        await CreateSyncedEntry();
+        var main = await FwData.CreateEntry(new() { LexemeForm = { { "en", "main" } }, Senses = [new Sense { Gloss = { { "en", "main" } } }] });
+        var variant = await FwData.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
+        await FwData.CreateVariant(Variant.FromEntries(variant, main, ofSense ? main.Senses[0].Id : null) with
+        {
+            Types = [new() { Id = LexEntryTypeTags.kguidLexTypFreeVar }],
+            HideMinorEntry = true,
+            Comment = new() { { "en", new RichString("a comment", "en") } }
+        });
+        await _fixture.SyncService.Sync(Crdt, FwData, await _fixture.RegenerateAndGetSnapshot());
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var lexVariant = FwData.EntriesRepository.GetObject(variant.Id);
+        var reference = lexVariant.EntryRefsOS.Single();
+
+        if (deletedInFieldWorks)
+            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Do", "Undo", FwData.Cache.ActionHandlerAccessor, () => FwData.EntriesRepository.GetObject(main.Id).Delete());
+        else await Crdt.DeleteEntry(main.Id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        lexVariant.EntryRefsOS.Should().Equal(reference);
+        reference.ComponentLexemesRS.Should().BeEmpty();
+        await Restore(main.Id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        lexVariant.EntryRefsOS.Should().Equal(reference);
+        reference.ComponentLexemesRS.Should().ContainSingle(c => c.Guid == (ofSense ? main.Senses[0].Id : main.Id));
+        reference.VariantEntryTypesRS.Should().ContainSingle();
+        reference.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("a comment");
+        reference.HideMinorEntry.Should().Be(1);
         (await Sync()).Should().Be((0, 0));
     }
 

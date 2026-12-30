@@ -52,7 +52,7 @@
           <label class="flex min-h-11 cursor-pointer items-start gap-3 px-3 py-2.5">
             <RadioGroup.Item value={keep} class="mt-0.5" />
             <span class="min-w-0 grow">
-              <span class={cn('block wrap-anywhere', isNotChosen(keep) && !keptAsAllomorph && 'line-through decoration-destructive')} lang={wsIdOf(conflict, keep)} dir="auto" data-ws={wsIdOf(conflict, keep)}>{text}</span>
+              <span class={cn('block wrap-anywhere', isNotChosen(keep) && !keptAsAllomorph && 'line-through decoration-destructive')} lang={wsIdOf(conflict, keep)} dir={conflict[keep] ? labels.direction(wsIdOf(conflict, keep)) : 'auto'} data-ws={wsIdOf(conflict, keep)}>{text}</span>
               <span class="block text-xs text-muted-foreground wrap-anywhere">
                 {from}{#if isNotChosen(keep)}&nbsp;· <span class="font-medium text-foreground">{keptAsAllomorph ? $t`Kept as an allomorph` : $t`Will be lost`}</span>{/if}
               </span>

@@ -20,6 +20,8 @@ export interface StoredWord {
   addedAt: number;
   /** Nobody knows yet whether the dictionary has this text already. It is only saved once that is known, or when it gets a sound or photo. */
   unchecked?: boolean;
+  /** With the bin. The project may have it still, and the next start finishes that. */
+  removed?: boolean;
   word?: string;
   morphType?: MorphTypeKind;
   /** The word with the markers of its morph type, for when the entry can't get that type any more */
@@ -30,6 +32,8 @@ export interface StoredWord {
   topic?: ISemanticDomain;
   recording?: StoredFile;
   photo?: StoredFile;
+  /** The texts and recording that may be in the project from here, also when no answer came */
+  sent?: string[];
   /** What the project has got. If the word is gone later, somebody deleted it. */
   saved?: SavedParts;
 }

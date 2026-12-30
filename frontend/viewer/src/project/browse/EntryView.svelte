@@ -45,6 +45,7 @@
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import VariantOfLine from '$lib/entry-editor/VariantOfLine.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
   import MergedEntryAlert from '$lib/merge/MergedEntryAlert.svelte';
   import {useMergedInto, useMergeUndo} from '$lib/merge/merge-undo.svelte';
@@ -518,7 +519,7 @@
         <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen. -->
         <h2
           class="ml-4 text-2xl font-semibold mb-2 min-w-0 flex-1 truncate text-left max-md:text-center"
-          dir="auto" data-ws={bestHeadword?.ws.wsId}
+          dir={directionFor(bestHeadword?.ws)} data-ws={bestHeadword?.ws.wsId}
           title={headwordTitle}>
           {#if bestHeadword}{bestHeadword.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>

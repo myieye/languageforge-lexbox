@@ -19,15 +19,15 @@ async function openProject(page: Page, codes: Record<string, string> = {ny: 'ar'
   return projectPage;
 }
 
-async function addEntry(page: Page, texts: {form?: string; gloss?: string; definition?: string}): Promise<string> {
-  return page.evaluate(async ({form, gloss, definition}) => {
+async function addEntry(page: Page, texts: {form?: string; formWs?: string; gloss?: string; definition?: string}): Promise<string> {
+  return page.evaluate(async ({form, formWs = 'seh', gloss, definition}) => {
     const {demoApi} = window.__PLAYWRIGHT_UTILS__;
     const [first] = await demoApi.getEntries({offset: 0, count: 1} as never);
     const id = crypto.randomUUID();
     await demoApi.createEntry({
       ...first,
       id,
-      lexemeForm: form ? {seh: form} : {},
+      lexemeForm: form ? {[formWs]: form} : {},
       citationForm: {},
       components: [],
       complexForms: [],
@@ -171,6 +171,19 @@ test.describe('Right-to-left text', () => {
     await projectPage.entryView.waitForEntryLoaded();
     await expect(definition).not.toHaveCount(1); // the preview, too
     for (const text of await definition.all()) expect(await direction(text)).toBe('ltr');
+  });
+
+  test('an Arabic word that starts with Latin letters stays right-to-left in the word list and the heading', async ({page}) => {
+    const projectPage = await openProject(page);
+    await addEntry(page, {form: `qmixed ${word}`, formWs: 'ar'});
+    await projectPage.entriesList.filterByText('qmixed');
+    const row = projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'}).first();
+    expect(await charLeft(row, 'q')).toBeGreaterThan(await charLeft(row, 'ك'));
+
+    await row.click();
+    await projectPage.entryView.waitForEntryLoaded();
+    const heading = page.locator('h2[title]').first();
+    expect(await charLeft(heading, 'q')).toBeGreaterThan(await charLeft(heading, 'ك'));
   });
 
   test('the word list, the heading and the preview put the full stop at the end', async ({page}) => {

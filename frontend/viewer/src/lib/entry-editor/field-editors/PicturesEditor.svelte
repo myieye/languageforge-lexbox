@@ -49,7 +49,7 @@
   const editingPicture = $derived(editingPictureId ? pictures.find((p) => p.id === editingPictureId) : undefined);
   // A not-yet-uploaded draft picture (in-memory preview) shown in the dialog in "add" mode.
   let draftPicture = $state<IPicture>();
-  let draftFile = $state<File>();
+  let draftFile = $state<File>(); // or the replacement for the picture that is being edited
   let editDialogOpen = $state(false);
   const dialogPicture = $derived(draftPicture ?? editingPicture);
   // A new picture isn't kept itself, so its caption comes back only with the same file
@@ -197,7 +197,9 @@
   async function uploadReplacement(file: File): Promise<string | null> {
     busyAction = 'edit';
     try {
-      return await uploadFile(file);
+      const mediaUri = await uploadFile(file);
+      if (mediaUri) draftFile = file;
+      return mediaUri;
     } finally {
       busyAction = null;
     }
@@ -240,7 +242,7 @@
   async function onDialogRemoved(texts: string[]): Promise<void> {
     const entry = await api.getEntry(entryId);
     if (entry?.senses.some((s) => s.id === senseId)) return;
-    notifyMeaningDeleted(texts);
+    notifyMeaningDeleted(texts, draftFile);
   }
 
   function deleteEditingPicture(): Promise<void> {

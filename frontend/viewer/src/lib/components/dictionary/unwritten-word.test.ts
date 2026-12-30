@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {recordingsOf, unwrittenKind} from './unwritten-word';
+import {recordingsOf, unwrittenKind, unwrittenName} from './unwritten-word';
 
 const vernacular = [
   {wsId: 'seh', isAudio: false},
@@ -16,6 +16,9 @@ it.each([
   [undefined, {lexemeForm: {'seh-Zxxx-x-audio': ''}, citationForm: {}, senses: []}],
 ])('a word without text has: %s', (kind, entry) => {
   expect(unwrittenKind(entry as never, vernacular)).toBe(kind);
+  expect(unwrittenName(entry as never, vernacular)).toBe(
+    {recording: 'Recorded word', photo: 'Photo without a word'}[kind!] ?? 'Untitled',
+  );
 });
 
 it('lists each recording once, and no text', () => {
