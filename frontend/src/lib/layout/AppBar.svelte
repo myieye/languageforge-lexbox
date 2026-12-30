@@ -22,6 +22,7 @@
 
   const { user }: Props = $props();
   let loggedIn = $derived(!!user);
+  let returnUrl = $derived(returnUrlQuery(page.url.pathname === '/join' ? '/join' : getReturnUrl(page.url)));
 </script>
 
 <!-- https://daisyui.com/components/navbar -->
@@ -62,14 +63,14 @@
         </label>
       {:else}
         {#if page.url.pathname !== '/login'}
-          <a href={resolve(`/login${returnUrlQuery(getReturnUrl(page.url))}`)} class="btn btn-primary">
+          <a href={resolve(`/login${returnUrl}`)} class="btn btn-primary">
             {$t('login.button_login')}
           <span class="i-mdi-logout text-3xl"></span>
           </a>
         {/if}
 
         {#if page.url.pathname !== '/register'}
-          <a href={resolve(`/register${returnUrlQuery(getReturnUrl(page.url))}`)} class="btn btn-primary">
+          <a href={resolve(`/register${returnUrl}`)} class="btn btn-primary">
             {$t('register.button_register')}
             <UserAddOutline/>
           </a>
