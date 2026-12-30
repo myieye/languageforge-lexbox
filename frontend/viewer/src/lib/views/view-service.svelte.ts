@@ -42,7 +42,7 @@ export class ViewService {
   currentView: View = $derived.by(() => {
     if (this.#override) return this.#override;
     const found = this.views.find(v => v.id === this.#selectedId);
-    return found ?? projectDefaultView(this.views, this.#defaultAtOpening ?? startView.view);
+    return found ?? projectDefaultView(this.views, defaultOrAnswer(this.views, this.#defaultAtOpening));
   });
 
   rootView: RootView = $derived(
@@ -77,9 +77,9 @@ export class ViewService {
     untrack(() => {
       const ownChoice = this.#projectStorage.currentView.current;
       this.#defaultAtOpening = this.#customViewService.defaultViewId;
-      const choice = choiceToKeepAtOpening(ownChoice, comparableDefault(this.#defaultAtOpening));
+      const choice = choiceToKeepAtOpening(ownChoice, comparableDefault(this.views, this.#defaultAtOpening));
       if (choice !== ownChoice) void this.#projectStorage.currentView.set(choice);
-      this.#selectedId = viewAtOpening(this.views, choice, this.#defaultAtOpening ?? startView.view).id;
+      this.#selectedId = viewAtOpening(this.views, choice, defaultOrAnswer(this.views, this.#defaultAtOpening)).id;
       this.#ready = true;
     });
   }
@@ -106,7 +106,8 @@ export class ViewService {
     await currentView.set(viewId);
     const {customViews, defaultViewId} = await this.#customViewService.newest();
     if (pick !== this.#picks) return;
-    const choice = choiceToStore([...BUILT_IN_VIEWS, ...customViews.map(fromApiCustomView)], viewId, comparableDefault(defaultViewId));
+    const views = [...BUILT_IN_VIEWS, ...customViews.map(fromApiCustomView)];
+    const choice = choiceToStore(views, viewId, comparableDefault(views, defaultViewId));
     if (choice !== viewId) await currentView.set(choice);
   }
 
@@ -116,9 +117,14 @@ export class ViewService {
   }
 }
 
-/** Somebody who starts in Classic has to be able to keep Lite in one project, so there no default isn't the same as Lite */
-function comparableDefault(defaultViewId: DefaultViewId): DefaultViewId {
-  return defaultViewId === null && startView.view === ViewBase.FieldWorks ? undefined : defaultViewId;
+/** The manager's default comes first, but only if this version has that view: it may have been deleted */
+function defaultOrAnswer(views: View[], defaultViewId: DefaultViewId): DefaultViewId {
+  return views.some(v => v.id === defaultViewId) ? defaultViewId : startView.view ?? defaultViewId;
+}
+
+/** Somebody who starts in Classic has to be able to keep Lite in one project, so there no usable default isn't the same as Lite */
+function comparableDefault(views: View[], defaultViewId: DefaultViewId): DefaultViewId {
+  return defaultOrAnswer(views, defaultViewId) === ViewBase.FieldWorks && defaultViewId !== ViewBase.FieldWorks ? undefined : defaultViewId;
 }
 
 /** A sense's complex forms aren't a view field: they show with the entry's */

@@ -287,6 +287,15 @@ describe('together with the view that somebody chose for the device', () => {
     expect((await project.open()).currentView.id).toBe(LITE);
   });
 
+  it('gets that view where the manager\'s default was deleted, or only a later version has it', async () => {
+    startWith(ViewBase.FieldWorks);
+    project.defaultView = 'gone';
+    expect((await project.open()).currentView.id).toBe(CLASSIC);
+    (await project.open()).selectView(LITE);
+    await settle();
+    expect((await project.open()).currentView.id).toBe(LITE);
+  });
+
   it('gets the first default of a manager after saying Lite', async () => {
     startWith(ViewBase.FwLite);
     (await project.open()).selectView(LITE);
