@@ -258,16 +258,17 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
-        crdtChanges += await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
+        var lateMoves = await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
+        crdtChanges += lateMoves.Changes;
         var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger, customFields.SingleTextFields);
         crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);
         Entry[] syncedEntries, editedFwDataEntries;
         if (config.Value.RepeatFieldWorksMergesInCrdt)
         {
-            (syncedEntries, editedFwDataEntries, var repeatedMerges) = await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries);
+            (syncedEntries, editedFwDataEntries, var repeatedMerges) = await mergeSync.RepeatInCrdt(projectSnapshot.Entries, lateMoves.FwData);
             crdtChanges += repeatedMerges;
         }
-        else (syncedEntries, editedFwDataEntries) = await mergeSync.WithWhatLiteChangedInMerged(projectSnapshot.Entries, currentFwDataEntries);
+        else (syncedEntries, editedFwDataEntries) = await mergeSync.WithWhatLiteChangedInMerged(projectSnapshot.Entries, lateMoves.FwData);
         var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);
         var (mergedSyncedEntries, mergedFwDataEntries) = await mergeSync.WithMergesOfLite(
             await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
