@@ -207,11 +207,15 @@
   }
 
   /** What was typed while the meaning was being added */
-  function saveMeaningTypedSince(before: ISense, {entry: target, sense: added}: {entry: IEntry, sense: ISense}): ISense {
-    if (!sense) return added; // removed
-    const {merged} = mergeEdit<ISense>(before, $state.snapshot(sense), added);
-    if (!same(added, merged)) autosave.save(target, {...target, senses: target.senses.map(s => s.id === added.id ? merged : s)});
-    return merged;
+  function saveMeaningTypedSince(sent: ISense, {entry: target, sense: added}: {entry: IEntry, sense: ISense}): ISense {
+    const typed = $state.snapshot(sense);
+    if (!typed || same(sent, typed) || !(writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed))) return added; // removed, unchanged or emptied
+    const {id, entryId, exampleSentences} = added;
+    const [before, after] = [sent, typed].map(meaning => ({...meaning, id, entryId, exampleSentences}));
+    const withMeaning = (meaning: ISense) => ({...target, senses: target.senses.map(other => other.id === id ? meaning : other)});
+    // Compared with what was sent, not with what is stored: somebody else may have changed that since
+    autosave.save(withMeaning(before), withMeaning(after));
+    return mergeEdit<ISense>(before, after, added).merged;
   }
 
   function goneMessage(mergedInto?: IEntry): string {
