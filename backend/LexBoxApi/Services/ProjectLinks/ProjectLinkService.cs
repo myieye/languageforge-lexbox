@@ -119,15 +119,16 @@ public class ProjectLinkService(
     }
 
     /// <summary>
-    /// The links this person opened and can still join with.
+    /// The links this person opened, except those that don't work any more. The answer says whether they can still join,
+    /// or what became of it when they asked. The one where something happened last comes first.
     /// </summary>
     public async Task<List<ProjectLinkView>> GetOpenedLinks(Guid userId)
     {
         if (!Enabled) return [];
         if (!limits.AllowsPerson(userId)) return [new(ProjectLinkAnswer.TooManyTries)];
         var linkIds = await dbContext.ProjectLinkUses.AsNoTracking()
-            .Where(u => u.UserId == userId && u.Status == ProjectLinkUseStatus.Opened)
-            .OrderByDescending(u => u.CreatedDate)
+            .Where(u => u.UserId == userId)
+            .OrderByDescending(u => u.UpdatedDate)
             .Join(dbContext.ProjectLinks.Where(l => l.ReplacedAt == null && l.TurnedOffAt == null && l.ExpiresAt > DateTimeOffset.UtcNow),
                 u => u.LinkId, l => l.Id, (u, l) => l.Id)
             .Take(10)
@@ -136,7 +137,8 @@ public class ProjectLinkService(
         foreach (var linkId in linkIds)
         {
             var view = await View(linkId, userId);
-            if (view.Answer is ProjectLinkAnswer.CanJoin or ProjectLinkAnswer.EmailNotVerified) views.Add(view);
+            if (view.Answer is ProjectLinkAnswer.CanJoin or ProjectLinkAnswer.EmailNotVerified or ProjectLinkAnswer.Waiting
+                or ProjectLinkAnswer.Declined or ProjectLinkAnswer.AlreadyMember) views.Add(view);
         }
 
         return views;

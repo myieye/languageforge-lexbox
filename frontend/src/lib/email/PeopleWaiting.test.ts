@@ -23,5 +23,7 @@ test('says how many people wait and leads to the project', () => {
 });
 
 test('a project name is only text', () => {
+  expect(renderMail(1, 'Dictionary {draft').subject).toBe('1 person wants to join Dictionary {draft');
+  expect(renderMail(1, 'A {draft} & <more>').subject).toBe('1 person wants to join A {draft} & <more>');
   expect(renderMail(1, '<a href="https://other.example">x</a>').html).not.toContain('<a href="https://other.example"');
 });

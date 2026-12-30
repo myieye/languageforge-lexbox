@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace LexBoxApi.Services.ProjectLinks;
 
 /// <summary>
-/// Tells managers that people wait for their approval: at most one mail a day about each project, and only when someone
-/// new waits. The mail only says how many wait, because people choose their own names.
+/// Tells managers that people wait for their approval: at most one mail a day about each project, a few on the last day of
+/// its link, and only when someone new waits. The mail only says how many wait, because people choose their own names.
 /// </summary>
 public class ProjectLinkMailer(
     LexBoxDbContext dbContext,
@@ -24,6 +24,10 @@ public class ProjectLinkMailer(
     /// </summary>
     public static readonly TimeSpan TimeToAnswer = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan TimeBetweenMails = TimeSpan.FromDays(1);
+    /// <summary>
+    /// When the link would end before the next mail. After that nobody can be approved.
+    /// </summary>
+    public static readonly TimeSpan TimeBetweenLastMails = TimeSpan.FromHours(6);
 
     // any number that no other lock of this database uses
     private const long LockId = 0x50726F6A4C696E6B;
@@ -78,11 +82,14 @@ public class ProjectLinkMailer(
     private IQueryable<ProjectLink> LinksToMailAbout(DateTimeOffset now)
     {
         var askedBefore = now - TimeToAnswer;
-        var mailedBefore = now - TimeBetweenMails;
+        var aDayAgo = now - TimeBetweenMails;
+        var someHoursAgo = now - TimeBetweenLastMails;
         return dbContext.ProjectLinks.AsNoTracking()
             .Where(l => l.ReplacedAt == null && l.TurnedOffAt == null && l.ExpiresAt > now)
+            .Where(l => dbContext.ProjectLinkUses.Count(u => u.LinkId == l.Id && u.Status == ProjectLinkUseStatus.Joined) < l.MaxPeople)
             // earlier links count too, or every new link would bring another mail
-            .Where(l => !dbContext.ProjectLinks.Any(other => other.ProjectId == l.ProjectId && other.ManagersMailedAt > mailedBefore))
+            .Where(l => !dbContext.ProjectLinks.Any(other => other.ProjectId == l.ProjectId && other.ManagersMailedAt > aDayAgo
+                && (other.ManagersMailedAt > someHoursAgo || l.ExpiresAt >= other.ManagersMailedAt.Value + TimeBetweenMails)))
             .Where(l => dbContext.ProjectLinkUses.Any(u => u.LinkId == l.Id && u.Status == ProjectLinkUseStatus.Waiting
                 && u.UpdatedDate <= askedBefore
                 && (l.ManagersMailedAt == null || u.UpdatedDate > l.ManagersMailedAt.Value - TimeToAnswer)

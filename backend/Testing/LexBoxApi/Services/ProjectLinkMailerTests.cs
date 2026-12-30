@@ -303,6 +303,26 @@ public class ProjectLinkMailerTests(TestingServicesFixture testing) : IAsyncLife
     }
 
     [Fact]
+    public async Task ALinkThatEndsBeforeTheNextMailBringsOneSooner()
+    {
+        var link = await Request(s => s.CreateLink(_projectId, _manager, new() { RequiresApproval = true, Days = 1 }));
+        await Ask(link);
+        (await MailsOfOneRun()).Should().ContainSingle();
+        await Ask(link);
+        (await MailsOfOneRun()).Should().BeEmpty();
+
+        await SetMailed(ProjectLinkMailer.TimeBetweenLastMails);
+
+        (await MailsOfOneRun()).Should().BeEmpty("the link still works when a day has passed");
+        await _db.ProjectLinks.Where(l => l.Id == link.Id).ExecuteUpdateAsync(l => l.SetProperty(x => x.ExpiresAt, DateTimeOffset.UtcNow.AddHours(17)));
+        (await MailsOfOneRun()).Should().ContainSingle().Which.Count.Should().Be(2);
+        (await MailsOfOneRun()).Should().BeEmpty();
+    }
+
+    private async Task SetMailed(TimeSpan ago) => await _db.ProjectLinks.Where(l => l.ProjectId == _projectId)
+        .ExecuteUpdateAsync(l => l.SetProperty(x => x.ManagersMailedAt, DateTimeOffset.UtcNow - ago));
+
+    [Fact]
     public async Task ANewLinkDoesNotBringAnotherMailTheSameDay()
     {
         await Ask(await CreateLink());
@@ -358,11 +378,13 @@ public class ProjectLinkMailerTests(TestingServicesFixture testing) : IAsyncLife
     [InlineData("replaced")]
     [InlineData("maker")]
     [InlineData("deleted")]
+    [InlineData("full")]
     public async Task NoMailWhenTheLinkStoppedWorkingMeanwhile(string how)
     {
         var maker = await AddUser();
         await AddMember(maker, ProjectRole.Manager);
-        var link = await CreateLink(by: maker);
+        var link = await Request(s => s.CreateLink(_projectId, maker, new() { RequiresApproval = true, MaxPeople = 1 }));
+        var first = await Ask(link);
         await Ask(link);
         var links = _db.ProjectLinks.Where(l => l.Id == link.Id);
         switch (how)
@@ -370,6 +392,7 @@ public class ProjectLinkMailerTests(TestingServicesFixture testing) : IAsyncLife
             case "off": await Request(s => s.TurnLink(_projectId, _manager, link.Id, false)); break;
             case "expired": await links.ExecuteUpdateAsync(l => l.SetProperty(x => x.ExpiresAt, DateTimeOffset.UtcNow)); break;
             case "replaced": await CreateLink(); break;
+            case "full": await Request(s => s.Approve(_projectId, _manager, link.Id, first)); break;
             case "maker":
                 await _db.ProjectUsers.Where(pu => pu.UserId == maker).ExecuteUpdateAsync(pu => pu.SetProperty(x => x.Role, ProjectRole.Editor));
                 break;

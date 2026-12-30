@@ -727,7 +727,34 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         opened.Should().Match<ProjectLinkView>(v => v.Answer == CanJoin && v.LinkId == link.Id && v.ProjectId == _projectId);
         (await Request(s => s.JoinOpenedLink(link.Id, stranger))).Should().Be(LinkNotFound);
         (await Request(s => s.JoinOpenedLink(link.Id, user))).Should().Be(Joined);
-        (await Request(s => s.GetOpenedLinks(user))).Should().BeEmpty();
+        (await Request(s => s.GetOpenedLinks(user))).Should().ContainSingle().Which.Answer.Should().Be(AlreadyMember);
+        (await Request(s => s.GetOpenedLinks(stranger))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SomeoneWhoAskedWithoutTheKeySeesTheAnswerWhenTheyComeBack()
+    {
+        var link = await CreateLink(new() { RequiresApproval = true });
+        var users = await AddUsers(2);
+        foreach (var user in users)
+        {
+            await Open(link, user);
+            (await Request(s => s.JoinOpenedLink(link.Id, user))).Should().Be(Waiting);
+            (await Request(s => s.GetOpenedLinks(user))).Should().ContainSingle().Which.Should()
+                .Match<ProjectLinkView>(v => v.Answer == Waiting && v.LinkId == link.Id);
+        }
+
+        await Request(s => s.Approve(_projectId, _manager, link.Id, users[0]));
+        await Request(async s =>
+        {
+            await s.Decline(_projectId, _manager, link.Id, users[1]);
+            return true;
+        });
+
+        (await Request(s => s.GetOpenedLinks(users[0]))).Should().ContainSingle().Which.Answer.Should().Be(AlreadyMember);
+        (await Request(s => s.GetOpenedLinks(users[1]))).Should().Equal(new ProjectLinkView(Declined));
+        await Request(s => Turn(s, false));
+        (await Request(s => s.GetOpenedLinks(users[0]))).Should().BeEmpty();
     }
 
     [Theory]
