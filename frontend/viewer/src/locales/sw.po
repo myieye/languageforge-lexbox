@@ -147,6 +147,10 @@ msgstr ""
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr ""
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "{0} is required"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "{0} KB"
@@ -1248,6 +1252,10 @@ msgstr "Haikuweza kupata hadhi ya FieldWorks Classic kutoka Lexbox."
 msgid "Couldn't load results for this search. Showing the previous results."
 msgstr ""
 
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Couldn't load the default view."
+msgstr ""
+
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Couldn't load the plugin file."
 msgstr ""
@@ -1402,7 +1410,11 @@ msgid "custom views"
 msgstr ""
 
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Custom views are shared with everyone in this project. Each person chooses which view they use."
+msgid "Custom views"
+msgstr ""
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Custom views are shared with everyone in this project. Everyone can choose another view."
 msgstr ""
 
 #. Theme option
@@ -1424,8 +1436,17 @@ msgstr "Dashibodi ilishindwa kupakia"
 msgid "Decline"
 msgstr ""
 
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Default"
+msgstr ""
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
 msgid "Default view"
+msgstr ""
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Default view changed. Others get it when they next open the project."
 msgstr ""
 
 #. Field label
@@ -2709,6 +2730,7 @@ msgid "loading..."
 msgstr "inashughulikia..."
 
 #: src/lib/media-manager/MediaManagerView.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Loading..."
 msgstr "Inapakia..."
@@ -2786,16 +2808,13 @@ msgstr "Hakikisha mabadiliko yako [yameoanishwa]({0}) kwa Lexbox."
 msgid "Making sure the project is up to date can take a few minutes. Please keep the app open."
 msgstr ""
 
-#. Button label in view picker; opens the manage custom views dialog.
-#. Only visible to project managers.
 #: src/lib/views/custom/ManageCustomViewsButton.svelte
-msgid "Manage custom views"
-msgstr "Dhibiti mitazamo maalum"
+msgid "Manage views"
+msgstr ""
 
-#. Dialog title for managing all custom views (create, edit, delete).
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Manage Custom Views"
-msgstr "Dhibiti Mitazamo Maalum"
+msgid "Manage Views"
+msgstr ""
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Manager"
@@ -3282,6 +3301,10 @@ msgstr ""
 msgid "Not logged in, unable to open file"
 msgstr ""
 
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Not set"
+msgstr ""
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
@@ -3545,6 +3568,10 @@ msgstr ""
 msgid "Pending"
 msgstr "Inasubiri"
 
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "People see {0} until they choose another view on their device."
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Permissions"
 msgstr ""
@@ -3750,6 +3777,10 @@ msgstr "Mradi {0} haipatikani kwenye {1}"
 #: src/home/Server.svelte
 msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
 msgstr "Mradi {0} kwenye {1} haujajajengwa kwa FieldWorks Lite"
+
+#: src/project/browse/ViewPicker.svelte
+msgid "Project default"
+msgstr ""
 
 #: src/DotnetProjectView.svelte
 msgid "Project not found"
@@ -4957,6 +4988,10 @@ msgstr ""
 msgid "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to make this change to your dictionary:"
 msgstr ""
 
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "This is the default view. People who haven't chosen a view will see {0}."
+msgstr ""
+
 #. Explains why the app asks for the user's name: it is shown on their edits and comments.
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
@@ -5114,6 +5149,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5441,6 +5477,10 @@ msgstr ""
 
 #: src/lib/activity/ChangeSummary.svelte
 msgid "view assignment"
+msgstr ""
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "View not available"
 msgstr ""
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).

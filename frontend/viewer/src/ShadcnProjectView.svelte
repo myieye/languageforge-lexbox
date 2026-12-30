@@ -27,7 +27,7 @@
     onloaded: (loaded: boolean) => void;
   } & HTMLAttributes<HTMLDivElement> = $props();
 
-  initViewService();
+  const viewService = initViewService();
   const features = useFeatures();
   const projectContext = useProjectContext();
 
@@ -67,16 +67,16 @@
       </Route>
       <Route path="/tasks">
         {#if features.write}
-          <TasksView/>
+          {#if viewService.ready}<TasksView/>{/if}
         {:else if projectContext.featuresLoaded}
           {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
         {/if}
       </Route>
       <Route path="/dashboard">
-        <DashboardView/>
+        {#if viewService.ready}<DashboardView/>{/if}
       </Route>
       <Route path="/activity">
-        <ActivityView />
+        {#if viewService.ready}<ActivityView />{/if}
       </Route>
       {#if features.plugins}
         <Route path="/plugins">

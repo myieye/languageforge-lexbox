@@ -6,18 +6,24 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import ManageCustomViewsButton from '$lib/views/custom/ManageCustomViewsButton.svelte';
   import Markdown from 'svelte-exmarkdown';
+  import {onMount} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {isCustomView} from '$lib/views/view-data';
   import {ViewBase} from '$lib/dotnet-types';
 
   let {onClose}: {onClose?: () => void} = $props();
   const viewService = useViewService();
+  onMount(() => void viewService.refreshDefaultView());
 
   function getCurrentView() {
-    return viewService.currentView.id;
+    return viewService.ready ? viewService.currentView.id : '';
   }
   function setCurrentView(id: string) {
     viewService.selectView(id);
+  }
+  // The group doesn't report a click on the checked view, but it decides too whether that one is their own choice
+  function chooseAgain(id: string) {
+    if (id === getCurrentView()) viewService.selectView(id);
   }
 
   let popoverContent = $state<HTMLElement | null>(null);
@@ -49,11 +55,14 @@
 
 <RadioGroup.Root bind:value={getCurrentView, setCurrentView}>
   {#each viewService.views as view (view.id)}
-    <RadioGroup.Option value={view.id}>
+    <RadioGroup.Option value={view.id} onclick={() => chooseAgain(view.id)}>
       <span>
         {view.name}
         {#if isCustomView(view)}
           <span class="text-muted-foreground">({view.base === ViewBase.FieldWorks ? 'Classic' : 'Lite'})</span>
+        {/if}
+        {#if view.id === viewService.defaultView?.id}
+          <span class="text-muted-foreground">· {$t`Project default`}</span>
         {/if}
       </span>
     </RadioGroup.Option>

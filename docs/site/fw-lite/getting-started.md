@@ -69,9 +69,10 @@ manager to make you an Editor.
 
 :::tip[Used FieldWorks Classic before?]
 FieldWorks Lite says *word* and *meaning* where FieldWorks Classic says *entry* and
-*sense*, and its default view hides some fields. To see more fields, with their FieldWorks
+*sense*, and its **FieldWorks Lite** view hides some fields. To see more fields, with their FieldWorks
 Classic names, select <AppIcon name="layers" label="view options" /> above the word
-list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic fields, such as custom fields, aren't in FieldWorks Lite yet.
+list, then under **View** choose **FieldWorks Classic**. See
+[Choose which fields you see](/fw-lite/views). Some FieldWorks Classic fields, such as custom fields, aren't in FieldWorks Lite yet.
 
 <Screenshot name="view-options" width={271} alt="The view options, with FieldWorks Lite and FieldWorks Classic under View" />
 :::
