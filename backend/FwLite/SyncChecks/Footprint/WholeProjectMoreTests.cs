@@ -35,7 +35,7 @@ public class WholeProjectUndoTests(ITestOutputHelper output) : WholeProjectTests
             InFwLiteProject = fwLite => fwLite.RestoreEntry(word.Guid),
             Edited = null,
             Expected = null,
-            Differences = _ => files.Senses(word).SelectMany(s => ReversalsOf(files, s)).Select(r => InFwLite(r.Id, "ReversalEntry.SenseIds", "", LostReversal)),
+            Differences = _ => files.Senses(word).SelectMany(s => ReversalsOf(files, s)).Select(r => InSync(r, "Senses", "new LexSense", RestoredReversal)),
         };
     }, $"{nameof(Word_RestoredAfterItsDeletionWasSynced)}({kind})");
 
@@ -60,13 +60,13 @@ public class WholeProjectUndoTests(ITestOutputHelper output) : WholeProjectTests
             Differences = merged =>
             [
                 .. WholeProjectWordTests.TakenApart(files, merged, words[0], words[1], files.Senses(words[0])[1..]),
-                .. ReversalsOf(files, files.Senses(words[0])[0]).Select(r => InFwLite(r.Id, "ReversalEntry.SenseIds", JsonList(files.Senses(words[1])[0].Id), LostReversal)),
+                .. ReversalsOf(files, files.Senses(words[0])[0]).Select(r => InSync(r, "Senses", $"new LexSense {files.Senses(words[1])[0].Id}", RestoredReversal)),
             ],
         };
     });
 
     /// <summary>
-    /// A limit, not a wish: FLEx joined the two meanings, and only it knows which words in texts and reversal entries belonged to which of them.
+    /// A limit, not a wish: FLEx joined the two meanings, and only it knows which words in texts belonged to which of them.
     /// So those of the meaning that comes back stay with the other one.
     /// </summary>
     [Fact]
@@ -92,7 +92,7 @@ public class WholeProjectUndoTests(ITestOutputHelper output) : WholeProjectTests
         before.Select(id => after.Objects[id].References("Msa").Single()).Should().AllBe(after.Objects[other.Id].References("MorphoSyntaxAnalysis").Single());
     }
 
-    private const string LostReversal = "FwLite only reads reversal entries, and in FLEx they lost the meaning before it came back";
+    private const string RestoredReversal = "FLEx unlinked the meaning, and the sync links it again to the reversal entries that FwLite kept for it";
 
     private static async Task Combine(IMiniLcmApi api, RawObject[] words)
     {
