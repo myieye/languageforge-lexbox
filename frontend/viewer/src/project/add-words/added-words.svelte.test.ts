@@ -523,6 +523,16 @@ describe('taking a word off', () => {
       expect(only().lexemeForm.seh).toBe('nyumba yanga');
     });
 
+    it('it comes back as failed when that is refused, though nobody changed it', async () => {
+      await removed();
+      const deleteEntry = vi.spyOn(api, 'deleteEntryIfUnchanged').mockImplementation(() =>
+        deleteEntry.mock.calls.length < 50 ? Promise.resolve(false) : Promise.reject(new Error('endless')));
+      const words = await restart();
+      await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed', word: 'nyumba'}]));
+      expect(deleteEntry.mock.calls.length).toBeLessThan(10);
+      deleteEntry.mockRestore();
+    });
+
     it('it stays when somebody else wrote more in it', async () => {
       await removed();
       only().lexemeForm.seh = 'nyumba yanga';
@@ -758,6 +768,21 @@ describe('the word on the card was changed by somebody else, and then it gets so
     words.addText(undefined, 'benchi');
     await settled(words);
     expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['kiti', 'benchi']);
+  });
+
+  it('a word fails when it is refused, though nobody changed it', async () => {
+    const words = open();
+    const word = words.addText(undefined, 'nyumb');
+    await settled(words);
+    const update = vi.spyOn(api, 'updateEntryIfUnchanged').mockImplementation(() =>
+      update.mock.calls.length < 50 ? Promise.resolve(undefined as never) : Promise.reject(new Error('endless')));
+    words.setWord(word, 'nyumba');
+    await vi.waitFor(() => expect(word.status).toBe('failed'));
+    expect(update.mock.calls.length).toBeLessThan(10);
+    update.mockRestore();
+    words.retry(word);
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('nyumba');
   });
 
   it('the same word from somebody else stays one', async () => {
