@@ -1,6 +1,7 @@
 import {useProjectContext} from '$project/project-context.svelte';
 import type {IEntry} from '$lib/dotnet-types';
 import {useWritingSystemService, type WritingSystemService} from '$project/data';
+import type {FieldAudioRequest} from '$lib/components/audio/field-audio.svelte';
 import type {DeleteDialogOptions} from '$lib/entry-editor/DeleteDialog.svelte';
 import type {EntryTemplate, SenseTemplate} from '$lib/entry-editor/NewEntryDialog.svelte';
 
@@ -23,6 +24,11 @@ export class DialogsService {
   #invokeNewEntryDialog: undefined | ((newEntry: Partial<IEntry>, newSense?: SenseTemplate) => Promise<IEntry | undefined>);
   set invokeNewEntryDialog(dialog: ((newEntry: Partial<IEntry>, newSense?: SenseTemplate) => Promise<IEntry | undefined>)) {
     this.#invokeNewEntryDialog = dialog;
+  }
+
+  #invokeFieldAudioDialog: undefined | ((request: FieldAudioRequest) => void);
+  set invokeFieldAudioDialog(dialog: ((request: FieldAudioRequest) => void) | undefined) {
+    this.#invokeFieldAudioDialog = dialog;
   }
 
   #invokeManageCustomViews: undefined | (() => void);
@@ -57,6 +63,11 @@ export class DialogsService {
   async turnOnAudio(): Promise<boolean> {
     if (!this.#invokeTurnOnAudio) throw new Error('No turn on audio dialog');
     return this.#invokeTurnOnAudio();
+  }
+
+  addFieldAudio(request: FieldAudioRequest): void {
+    if (!this.#invokeFieldAudioDialog) throw new Error('No audio dialog');
+    this.#invokeFieldAudioDialog(request);
   }
 
   openManageCustomViews(): void {
