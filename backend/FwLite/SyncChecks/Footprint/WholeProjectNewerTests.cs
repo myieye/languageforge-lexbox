@@ -28,7 +28,7 @@ public class WholeProjectReversalLinkTests(ITestOutputHelper output)
         },
         files => HiddenData.Stems(files)[1],
         (fwLite, word, _) => fwLite.UserApi.DeleteEntry(word.Guid),
-        (links, gone, _) => [.. links.Where(id => !gone.Contains(id))]);
+        (flex, word, _, _) => flex.Get<ILexEntry>(word.Id).Delete());
 
     [Fact]
     public Task CombinedMeanings_UndoneAfterTheSync() => ComesBack(
@@ -39,10 +39,13 @@ public class WholeProjectReversalLinkTests(ITestOutputHelper output)
             var (source, target) = ((await fwLite.UserApi.GetEntry(word.Guid))!, (await fwLite.UserApi.GetEntry(other.Guid))!);
             await fwLite.UserApi.MergeEntries(source, target, target.Copy(), new Dictionary<Guid, Guid> { [source.Senses[0].Id] = target.Senses[0].Id });
         },
-        // Only the first meaning becomes part of another one. Where both were, liblcm lists that one twice
-        (links, gone, into) => [.. links.Select(id => id == gone[0] ? into : id)]);
+        (flex, word, other, files) =>
+        {
+            flex.Get<ILexEntry>(other.Id).MergeObject(flex.Get<ILexEntry>(word.Id), true);
+            flex.Get<ILexSense>(files.Senses(other)[0].Id).MergeObject(flex.Get<ILexSense>(files.Senses(word)[0].Id), true);
+        });
 
-    private async Task ComesBack(Func<RawProject, RawObject> chooseWord, Func<RawProject, RawObject> chooseOther, Func<FwLiteProject, RawObject, RawObject, Task> takeAway, Func<string[], string[], string, IEnumerable<string>> linksMeanwhile)
+    private async Task ComesBack(Func<RawProject, RawObject> chooseWord, Func<RawProject, RawObject> chooseOther, Func<FwLiteProject, RawObject, RawObject, Task> takeAway, Action<ProjectEditor, RawObject, RawObject, RawProject> takeAwayInFlex)
     {
         await using var workspace = new Workspace();
         var (fwLite, flex) = await SyncedProject.Sena3WithHiddenData.CopyTo(workspace);
@@ -50,7 +53,7 @@ public class WholeProjectReversalLinkTests(ITestOutputHelper output)
         var (word, other) = (chooseWord(original), chooseOther(original));
         var (meanings, others) = (original.Senses(word).Select(s => s.Id).ToArray(), HiddenData.Stems(original).Where(w => w.Id != word.Id && w.Id != other.Id).Take(2).Select(w => original.Senses(w)[0].Id).ToArray());
         var into = original.Senses(other)[0].Id;
-        await flex.Edit(editor =>
+        void AddReversals(ProjectEditor editor)
         {
             var index = editor.Cache.LangProject.LexDbOA.ReversalIndexesOC.First();
             var shared = Add(editor.Create<IReversalIndexEntry>(index, "Entries"), "shared", [others[0], .. meanings, others[1]]);
@@ -63,15 +66,19 @@ public class WholeProjectReversalLinkTests(ITestOutputHelper output)
                 foreach (var sense in senses) entry.SensesRS.Add(editor.Get<ILexSense>(sense));
                 return entry;
             }
-        });
+        }
+        await flex.Edit(AddReversals);
         (await SyncStep.Run(fwLite, flex)).Findings.Should().BeEmpty();
         var before = Links(flex.ReadFiles());
         before.Values.Count(l => l.Contains(meanings[0])).Should().BeGreaterThan(3, "it is in the three new ones and in its own");
 
         await takeAway(fwLite, word, other);
         (await SyncStep.Run(fwLite, flex)).Findings.Should().BeEmpty();
-        output.WriteLine($"meanwhile {string.Join("; ", Links(flex.ReadFiles()).Where(l => before[l.Key].Intersect(meanings).Any()).Select(l => $"{l.Key}: {string.Join(' ', l.Value)}"))}");
-        Same(Links(flex.ReadFiles()), before.ToDictionary(l => l.Key, l => linksMeanwhile(l.Value, meanings, into).ToArray()));
+        await using var otherWorkspace = new Workspace();
+        var (_, control) = await SyncedProject.Sena3WithHiddenData.CopyTo(otherWorkspace);
+        await control.Edit(AddReversals);
+        await control.Edit(editor => takeAwayInFlex(editor, word, other, original));
+        ByForm(flex.ReadFiles()).Should().Equal(ByForm(control.ReadFiles()), "liblcm alone does the same");
 
         await fwLite.RestoreEntry(word.Guid);
         (await SyncStep.Run(fwLite, flex)).Findings.Should().BeEmpty();
@@ -88,6 +95,9 @@ public class WholeProjectReversalLinkTests(ITestOutputHelper output)
     }
 
     private static Dictionary<string, string[]> Links(RawProject files) => files.All("ReversalIndexEntry").ToDictionary(r => r.Id, r => r.References("Senses"));
+
+    private static string[] ByForm(RawProject files) =>
+        [.. files.All("ReversalIndexEntry").Select(r => $"{string.Join('/', r.Parts.Where(p => p.Key.Property == "ReversalForm").Select(p => p.Value.Value))}: {string.Join(' ', r.References("Senses"))}").Order(StringComparer.Ordinal)];
 
     /// <summary>Compares the order too, and a link that is there twice</summary>
     private static void Same(Dictionary<string, string[]> actual, Dictionary<string, string[]> expected)

@@ -56,6 +56,8 @@ An edit in FLEx uses liblcm, never our own code. FW Lite edits go through the sa
 
 `WholeProject…Tests` edit words of Sena 3 that have everything FwLite doesn't show, such as word analyses, relations and grammatical info (`HiddenData`). `About` names the objects that the edit is about. The sync may change nothing outside them, and in them only what FwLite supports. The same edit is made with liblcm alone (`ControlInFlex`), and whatever the sync does otherwise has to be in `Differences`, with its exact value and the reason. One that isn't there fails the test too. Work it out from the project's files, not from the result.
 
+`WholeProjectReversalLinkTests` compare every link of every reversal entry before a meaning goes and after it is back. A scenario only sees that there is a new meaning.
+
 `RandomEditTests` make several edits before each sync, on both sides, and look for anything that is gone afterwards. `SYNC_CHECKS_SEEDS=5,6` and `SYNC_CHECKS_ROUNDS=4` run others.
 
 ### Add a scenario

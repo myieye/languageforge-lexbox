@@ -60,7 +60,7 @@ public class WholeProjectUndoTests(ITestOutputHelper output) : WholeProjectTests
             Differences = merged =>
             [
                 .. WholeProjectWordTests.TakenApart(files, merged, words[0], words[1], files.Senses(words[0])[1..]),
-                .. ReversalsOf(files, files.Senses(words[0])[0]).Select(r => InSync(r, "Senses", $"new LexSense {files.Senses(words[1])[0].Id}", RestoredReversal)),
+                .. ReversalsOf(files, files.Senses(words[0])[0]).Select(r => InSync(r, "Senses", "new LexSense", RestoredReversal)),
             ],
         };
     });
