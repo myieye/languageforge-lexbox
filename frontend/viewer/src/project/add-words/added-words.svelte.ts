@@ -647,10 +647,10 @@ export class AddedWords {
     }
     if (existing) this.#replaceMovedSense(data, existing);
     const saving = {...data, recording: data.recording?.mediaUri ? data.recording : undefined, photo: data.photo?.mediaUri ? data.photo : undefined};
-    // Before it is sent: the answer can get lost, and then this tells what is the own text
+    // Stored before it is sent: the answer can get lost, and then this tells what is the own text
     const {word, marked, gloss, recording} = saving;
     data.sent = [...data.sent ?? [], ...[word, marked, gloss, recording?.mediaUri].filter(text => text !== undefined && !data.sent?.includes(text)) as string[]];
-    await this.#store({...data});
+    void this.#store({...data});
     if (existing) {
       const sense = existing.senses.find(({id}) => id === data.senseId);
       if (sense && this.#isNew(saving, 'photo') && !sense.pictures.some(({id}) => id === data.pictureId)) {

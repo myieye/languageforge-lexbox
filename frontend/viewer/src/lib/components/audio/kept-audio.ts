@@ -1,4 +1,3 @@
-import {logError} from '$lib/errors/global-errors';
 import {randomId} from '$lib/utils';
 
 /**
@@ -25,6 +24,10 @@ const TABLE = 'audio';
 const MAX_SIZE = 20 * 1024 * 1024;
 /** Its field may be gone, and each start tells about it until then */
 const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+
+function warn(error: unknown): void {
+  console.warn('Unsaved audio cannot be kept on this device', error);
+}
 
 function asPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -67,7 +70,7 @@ export function keepAudio(audio: Omit<KeptAudio, 'id' | 'keptAt'>): {
               table.put({...rest, id, keptAt: Date.now(), name: file.name, type: file.type, content} satisfies Stored),
             ),
           )
-          .catch(logError);
+          .catch(warn);
   return {
     stored,
     forget: () => void stored.then(() => forgetAudio(id)).then(release),
@@ -76,7 +79,7 @@ export function keepAudio(audio: Omit<KeptAudio, 'id' | 'keptAt'>): {
 }
 
 export async function forgetAudio(id: string): Promise<void> {
-  await run('readwrite', (table) => table.delete(id)).catch(logError);
+  await run('readwrite', (table) => table.delete(id)).catch(warn);
 }
 
 /** What was left when a window closed or stopped, and not what another one works on. */
@@ -93,7 +96,7 @@ export async function leftAudio(project: string): Promise<KeptAudio[]> {
       .sort((a, b) => a.keptAt - b.keptAt)
       .map(({name, type, content, ...rest}) => ({...rest, file: new File([content], name, {type})}));
   } catch (error) {
-    logError(error);
+    warn(error);
     return [];
   }
 }

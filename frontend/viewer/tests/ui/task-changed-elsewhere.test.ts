@@ -84,7 +84,7 @@ test('a text that was not saved because of somebody else is not saved the next t
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await expect(page.getByText('were not saved')).toBeVisible();
   await expect(field).toHaveText(theirs);
-  await dialog.getByRole('button', {name: 'Next'}).click();
+  await dialog.getByRole('button', {name: 'Next'}).press('Enter'); // the message can cover it
   await expect(dialog.getByText('!!elsewhere')).toBeHidden();
   expect(await current()).toEqual({gloss: 'house', definition: theirs});
 });

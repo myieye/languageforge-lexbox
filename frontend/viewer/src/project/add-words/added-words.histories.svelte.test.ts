@@ -362,7 +362,7 @@ function textsOf({lexemeForm, senses}: IEntry): string[] {
 }
 
 beforeEach(() => {
-  vi.spyOn(AppNotification, 'error').mockReturnValue(() => {});
+  vi.spyOn(AppNotification, 'error');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   URL.createObjectURL = () => 'blob:test';
   URL.revokeObjectURL = () => {};

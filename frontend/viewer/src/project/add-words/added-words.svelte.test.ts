@@ -437,7 +437,7 @@ describe('taking a word off', () => {
     const word = words.addText(undefined, 'nyumba');
     await settled(words);
     entries.clear();
-    const told = vi.spyOn(AppNotification, 'error').mockReturnValue(() => {});
+    const told = vi.spyOn(AppNotification, 'error');
     words.setGloss(word, 'house');
     await settled(words);
     expect(entries.size).toBe(0);
@@ -528,6 +528,23 @@ describe('the word on the card was changed by somebody else, and then it gets so
     words.setWord(word, 'nyumba');
     await settled(words);
     expect(only().lexemeForm.seh).toBe('nyumba');
+  });
+
+  it('a word that somebody else writes while the photo is being saved stays', async () => {
+    const words = open();
+    record(words);
+    await settled(words);
+    vi.spyOn(api, 'createPicture').mockImplementationOnce((id, _, picture) => {
+      entries.get(id)!.senses[0].pictures.push(picture);
+      entries.get(id)!.lexemeForm.seh = 'kiti';
+      return Promise.resolve(picture);
+    });
+    words.setGloss(words.current!, 'chair');
+    await settled(words);
+    words.addPhoto(photo());
+    words.addText(undefined, 'benchi');
+    await settled(words);
+    expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['kiti', 'benchi']);
   });
 
   it('the same word from somebody else stays one', async () => {
