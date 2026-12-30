@@ -103,6 +103,10 @@ Theming is `mode-watcher`. Don't click the `ThemePicker` popover — set it dire
 | `.storybook/` | Component storybook |
 | `tests/` | Playwright (UI + e2e) and Vitest (launcher) tests |
 
+## User guide links
+
+`src/project/guide-pages.ts` says which page of `docs/site` **User guide** (Help & more) opens for a view; a view without one opens the start of the guide. Add a line when you write a page about a view.
+
 ## i18n (Lingui)
 
 ```svelte

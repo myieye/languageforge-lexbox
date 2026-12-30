@@ -116,7 +116,7 @@
   <section aria-labelledby="merge-result">
     <h2 id="merge-result" class="mb-2 text-sm font-medium text-muted-foreground">{$t`After the merge`}</h2>
     <div class="space-y-2 rounded bg-muted/80 p-4 wrap-anywhere dark:bg-muted/50" data-testid="merge-preview">
-      <DictionaryEntry entry={plan.result} respectView={false} />
+      <DictionaryEntry entry={plan.result} respectView={false} showSemanticDomains />
       {#each otherTexts as {field, customFieldId, wsId, text} (`${field}|${customFieldId}|${wsId}`)}
         <p class="text-sm"><span class="text-muted-foreground">{labels.field({field, customFieldId})}</span> <span lang={wsId} dir={labels.direction(wsId)} data-ws={wsId}>{text}</span></p>
       {/each}
@@ -187,7 +187,7 @@
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
                 {#snippet child({props})}
-                  <Button variant="ghost" size="sm" class="mt-2 -ms-2 max-md:min-h-11 text-muted-foreground" icon="i-mdi-link-plus" {...props}>{pt($t`Join with another sense`, $t`Join with another meaning`, view)}</Button>
+                  <Button variant="ghost" size="sm" class="mt-2 -ms-2 h-auto min-h-9 max-md:min-h-11 whitespace-normal text-start text-muted-foreground" icon="i-mdi-link-plus" {...props}>{pt($t`Join with another sense`, $t`Join with another meaning`, view)}</Button>
                 {/snippet}
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="start" class="max-w-[min(24rem,90vw)]">

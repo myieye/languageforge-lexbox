@@ -202,7 +202,7 @@
     </div>
 
     {#if newSubject}
-      <div bind:this={newThreadBox} class="flex shrink-0 flex-col gap-2 border-b border-border px-3.5 py-3" transition:slide>
+      <div bind:this={newThreadBox} class="min-h-0 overflow-y-auto border-b border-border px-3.5 py-3" transition:slide>
         {#if canComment}
           <div class="flex items-start gap-2">
             <CommentAuthorAvatar authorName={commentAuthor.current?.name} authorId={commentAuthor.current?.id} size="md" class="mt-1 shrink-0" />
@@ -250,7 +250,7 @@
         <Button
           variant="ghost"
           size="xs"
-          class="h-7 px-2 text-[13px]"
+          class="h-7 px-2 text-[0.8125rem]"
           icon="i-mdi-arrow-left"
           onclick={backFromMobileDetail}
         >
@@ -261,7 +261,7 @@
           variant="outline"
           size="xs"
           class={cn(
-            'ms-auto h-7 shrink-0 px-2.5 text-[11px]',
+            'ms-auto h-7 shrink-0 px-2.5 text-[0.6875rem]',
             !mobileResolved && 'border-primary text-primary hover:bg-primary/10 hover:text-primary',
           )}
           icon={mobileResolved ? 'i-mdi-restore' : 'i-mdi-check-bold'}
@@ -274,7 +274,7 @@
       </div>
 
       {#if showSubjects}
-        <p dir="auto" class="shrink-0 truncate border-b border-border px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground">
+        <p dir="auto" class="shrink-0 truncate border-b border-border px-3.5 py-1.5 text-[0.8125rem] font-medium text-muted-foreground">
           {subjectOf(mobileThreadView)?.label}
         </p>
       {/if}
@@ -320,15 +320,15 @@
       {/if}
       <div class="flex flex-col gap-2.5 p-3">
         {#if loading && !threadViews.length}
-          <p class="pt-8 text-center text-[13px] text-muted-foreground">{$t`Loading comments...`}</p>
+          <p class="pt-8 text-center text-[0.8125rem] text-muted-foreground">{$t`Loading comments...`}</p>
         {:else}
           {#if openThreads.length === 0}
-            <p class="pt-8 text-center text-[13px] text-muted-foreground">{$t`No open conversations`}</p>
+            <p class="pt-8 text-center text-[0.8125rem] text-muted-foreground">{$t`No open conversations`}</p>
           {:else}
             {#each groups as {subject, threads} (subject.id)}
               {#if showSubjects}
                 <div class="flex items-center gap-1 not-first:mt-1.5" data-subject-id={subject.id}>
-                  <h3 dir="auto" tabindex="-1" class="min-w-0 flex-1 text-[13px] font-medium text-muted-foreground outline-none">
+                  <h3 dir="auto" tabindex="-1" class="min-w-0 flex-1 text-[0.8125rem] font-medium text-muted-foreground outline-none">
                     {#if onShowSubject && canShowSubject?.(subject.id)}
                       <button type="button" title={subject.label} onclick={() => onShowSubject(subject.id)}
                         class="block max-w-full cursor-pointer truncate py-1 text-start underline-offset-2 hover:underline">
@@ -354,7 +354,7 @@
           {#if resolvedThreads.length > 0}
             <Collapsible.Root bind:open={resolvedOpen} class={cn(openThreads.length > 0 && 'mt-1')}>
               <Collapsible.Trigger
-                class="flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
+                class="flex cursor-pointer items-center gap-1 text-[0.6875rem] text-muted-foreground [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
               >
                 <Icon
                   icon="i-mdi-chevron-down"
