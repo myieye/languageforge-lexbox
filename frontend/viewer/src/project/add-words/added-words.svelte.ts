@@ -11,8 +11,11 @@ import {delay} from '$lib/utils/time';
 import {generatedMediaFilename} from '$lib/utils/media-filename';
 import {useWritingSystemService} from '$project/data';
 import {useEventListener} from 'runed';
+import {gt} from 'svelte-i18n-lingui';
+import {AppNotification} from '$lib/notifications/notifications';
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {useProjectContext} from '$project/project-context.svelte';
+import {hasMoreThanAdded} from './more-than-added';
 import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
 
 export interface WordLanguages {
@@ -77,6 +80,8 @@ export class AddedWord {
   /** The same words, but this one was added all the same: it had a sound or photo already, or was saved under another text */
   twins: IEntry[] = [];
   running: Promise<void> | undefined;
+  /** It was removed and is only here because that failed */
+  removalFailed = false;
 
   constructor(data: StoredWord) {
     this.data = data;
@@ -190,6 +195,7 @@ export class AddedWords {
   #converting: Promise<unknown> = Promise.resolve();
   #asking: Promise<void> = Promise.resolve();
   #capturing: Promise<unknown> = Promise.resolve();
+  #deleting: Promise<unknown> = Promise.resolve();
 
   constructor(options: Options) {
     this.#options = options;
@@ -244,6 +250,11 @@ export class AddedWords {
   #adopt(data: StoredWord): AddedWord {
     const word = new AddedWord({...data, session: this.session});
     word.complete = true;
+    if (data.removed) {
+      void this.#store({...word.data});
+      this.#delete(word);
+      return word;
+    }
     this.words = [word, ...this.words];
     // It may have got a sound or photo in the moment before the app closed
     if (data.recording || data.photo) this.#save(word);
@@ -352,6 +363,8 @@ export class AddedWords {
   async #ask(target: AddedWord, text: string): Promise<void> {
     for (const word of this.words) if (word !== target && word.text === text) await word.running;
     await this.#options.languagesReady();
+    await this.#started;
+    await this.#deleting; // the same word may just have been removed
     let existing: IEntry[] = [];
     try {
       existing = (await this.#options.find(text)).filter(({id}) => id !== target.id);
@@ -359,6 +372,8 @@ export class AddedWords {
       if (error instanceof ConnectionLostError) throw error;
       logError(error); // better a word twice than not at all
     }
+    // Its removal failed, and now somebody wants it after all
+    for (const word of this.words) if (word.removalFailed && existing.some(({id}) => id === word.id)) this.retry(word);
     if (existing.length) await this.#allCaptured();
     if (target.text !== text || !this.words.includes(target)) return;
     const {gloss, glossLanguage, topic} = target.data;
@@ -434,6 +449,7 @@ export class AddedWords {
 
   #changed(word: AddedWord): void {
     if (!word.data.unchecked) return this.#save(word);
+    word.removalFailed = false;
     word.show();
     if (word.complete) void this.#store({...word.data});
   }
@@ -479,7 +495,12 @@ export class AddedWords {
   async resume(data: StoredWord): Promise<AddedWord> {
     await this.#started;
     // Its photo or recording can still be on the device only
-    const stored = (await this.#stored().catch(() => [])).find(({id, session}) => id === data.id && session === data.session);
+    const stored = (await this.#stored().catch(() => [])).find(({id, session, removed}) => id === data.id && (removed || session === data.session));
+    if (stored?.removed) {
+      const gone = new AddedWord(stored);
+      gone.existing = [];
+      return gone;
+    }
     const word = this.words.find(({id}) => id === data.id)
       ?? (stored && this.#adopt(stored))
       // It may have a photo already, which isn't known here and has the old id
@@ -518,43 +539,73 @@ export class AddedWords {
   }
 
   retryAll(): void {
-    for (const word of this.words) if (word.status === 'failed') this.retry(word);
+    for (const word of this.words) {
+      if (word.status !== 'failed') continue;
+      if (word.removalFailed && word !== this.current) {
+        this.#dropDeleted(word);
+        this.#delete(word);
+      } else this.retry(word);
+    }
   }
 
-  /** Only hides it: the word is deleted once the way back is gone, so a closed app keeps it. */
+  /**
+   * Only hides it: the word is deleted once the way back is gone, or at the next start if the app is closed before that.
+   * It comes back if the dictionary has more in it by then, because this page doesn't show that.
+   */
   remove(word: AddedWord): void {
     this.commitRemoval();
     this.removed = word;
+    word.data.removed = true;
+    void this.#store({...word.data});
     this.words = this.words.filter(other => other !== word);
     if (this.current === word) this.current = undefined;
   }
 
   putBack(): void {
-    if (!this.removed) return;
-    this.current = this.removed;
-    this.words = [this.removed, ...this.words];
-    if (this.removed.data.unchecked) this.retry(this.removed);
+    const word = this.removed;
+    if (!word) return;
     this.removed = undefined;
+    this.current = word;
+    this.words = [word, ...this.words];
+    word.data.removed = undefined;
+    if (word.status === 'saved' || word.data.unchecked && !word.complete) void this.#forget(word);
+    else this.#changed(word);
+    if (word.data.unchecked) this.retry(word);
   }
 
   commitRemoval(): void {
     const word = this.removed;
     if (!word) return;
     this.removed = undefined;
-    void this.#delete(word);
+    this.#delete(word);
   }
 
-  async #delete(word: AddedWord): Promise<void> {
+  #delete(word: AddedWord): void {
+    this.#deleting = Promise.all([this.#deleting, this.#deleteUnlessChanged(word)]);
+  }
+
+  async #deleteUnlessChanged(word: AddedWord): Promise<void> {
     await word.running;
     try {
       // Also when saving failed: the answer may have been lost, not the word
-      if (await this.#options.api().getEntry(word.id)) {
-        await this.#options.saveHandler.handleSave(() => this.#options.api().deleteEntry(word.id));
+      const entry = await unlessConnectionLost(() => this.#options.api().getEntry(word.id));
+      if (entry && hasMoreThanAdded(word.data, entry)) {
+        await this.#forget(word);
+        word.data.removed = undefined;
+        word.status = 'saved';
+        this.words = [word, ...this.words];
+        AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
+        return;
+      }
+      if (entry) {
+        await this.#options.saveHandler.handleSave(() => unlessConnectionLost(() => this.#options.api().deleteEntry(word.id)));
       }
       await this.#forget(word);
       word.release();
     } catch (error) {
       logError(error);
+      word.data.removed = undefined; // the store still says it, so the next start tries again
+      word.removalFailed = true;
       word.status = 'failed';
       this.words = [word, ...this.words];
     }
@@ -574,7 +625,7 @@ export class AddedWords {
   }
 
   #save(word: AddedWord): void {
-    word.data.unchecked = false;
+    word.data.unchecked = word.removalFailed = false;
     word.show();
     void this.#store({...word.data}); // now, as an earlier part of it can take seconds
     word.dirty = true;
@@ -591,7 +642,7 @@ export class AddedWords {
       try {
         const exists = await this.#options.saveHandler.handleSave(() => this.#saveWhatIsMissing(word.data));
         if (!word.dirty) {
-          await this.#forget(word);
+          await (word.data.removed ? this.#store({...word.data}) : this.#forget(word));
           word.status = 'saved';
           if (!exists) this.#dropDeleted(word);
         }
@@ -616,8 +667,12 @@ export class AddedWords {
 
     // More can arrive while this is saved
     await this.#options.languagesReady();
-    const existing = await unlessConnectionLost(() => api.getEntry(data.id));
+    let existing: IEntry | undefined = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? undefined;
     if (!existing && data.saved && !(await this.#startOver(data))) return false;
+    if (existing && this.#wasFilledIn(data, existing)) {
+      await this.#becomeNew(data);
+      existing = undefined;
+    }
     if (existing) this.#replaceMovedSense(data, existing);
     const saving = {...data, recording: data.recording?.mediaUri ? data.recording : undefined, photo: data.photo?.mediaUri ? data.photo : undefined};
     if (existing) {
@@ -647,7 +702,20 @@ export class AddedWords {
     return true;
   }
 
-  /** The id of a deleted word can't be used again */
+  /** Somebody else wrote or recorded the word that was still missing here. Both stay, so this one gets a word of its own. */
+  #wasFilledIn(data: StoredWord, {lexemeForm}: IEntry): boolean {
+    const {word, recording} = this.#options.languages();
+    return this.#gotAnother(data, 'word', lexemeForm[word!]) || this.#gotAnother(data, 'recording', lexemeForm[recording!]);
+  }
+
+  /** Not when this page saved something there before, or when an answer was lost and nobody knows. Then a new text corrects the own one. */
+  #gotAnother(data: StoredWord, part: 'word' | 'gloss' | 'recording', current: string | undefined): boolean {
+    if (!data.saved || data.saved[part] || !current?.trim() || !this.#isNew(data, part)) return false;
+    const own = part === 'word' ? [data.word, data.marked] : [part === 'gloss' ? data.gloss : data.recording?.mediaUri];
+    return !own.some(text => normalizeForExactCompare(text) === normalizeForExactCompare(current));
+  }
+
+  /** The old id can't be used again: that word is deleted, or somebody else's now */
   async #becomeNew(data: StoredWord): Promise<void> {
     const goneId = data.id;
     Object.assign(data, {id: randomId(), senseId: randomId(), pictureId: randomId(), saved: undefined});
@@ -657,8 +725,14 @@ export class AddedWords {
 
   /** Its meaning is in another word now, or gone. Nothing can be added to it from here, and its id can't be used again. */
   #replaceMovedSense(data: StoredWord, entry: IEntry): void {
+    const own = entry.senses.find(({id}) => id === data.senseId);
+    // Somebody else wrote another meaning there, so this one comes beside it
+    if (own && this.#gotAnother(data, 'gloss', own.gloss[this.#options.languages().gloss!])) {
+      data.senseId = randomId();
+      return;
+    }
     const wasSaved = data.saved && (data.topic || data.saved.gloss || data.saved.photo);
-    if (!wasSaved || entry.senses.some(({id}) => id === data.senseId)) return;
+    if (!wasSaved || own) return;
     if (!this.#isNew(data, 'gloss') && !this.#isNew(data, 'photo')) return;
     data.senseId = randomId();
     data.saved = {...data.saved, gloss: undefined};

@@ -5246,6 +5246,10 @@ msgstr ""
 msgid "The view {0} doesn't show it. Change the view to see it."
 msgstr "Mwonekano {0} hauionyeshi. Badilisha mwonekano ili kuiona."
 
+#: src/project/add-words/added-words.svelte.ts
+msgid "The word stays in the dictionary, because something was added to it there."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry's main form, for entries that have none yet"
 #. Short description under the field name in the Tasks list.
