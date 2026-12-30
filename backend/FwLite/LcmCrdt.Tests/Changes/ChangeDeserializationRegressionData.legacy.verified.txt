@@ -1824,8 +1824,6 @@
       "Label": "Usability",
       "Help": "3rd generation",
       "WsSelector": 1801105310,
-      "DestinationClass": null,
-      "ListId": null,
       "ValuesAreSynced": true,
       "EntityId": "94f89d60-d81f-7de0-79c2-614d35133349"
     }
