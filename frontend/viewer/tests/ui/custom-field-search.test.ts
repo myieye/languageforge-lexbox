@@ -30,7 +30,7 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     }
 
     const FIELD = /^Field: /;
-    const ANY_OP = /^(Contains|Is empty|Is not empty)$/;
+    const ANY_OP = /^(Contains|Is (not )?empty( in an? (meaning|example))?)$/;
 
     /** As a sync would bring it */
     async function changeRegion(page: Page, change: 'delete' | 'not synced') {
@@ -80,14 +80,24 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
       await expect(page.getByTestId('results-line')).toContainText(`${(all - 1).toLocaleString('en')} words`);
     });
 
-    test('another custom field keeps “Is empty”, an ordinary field does not', async ({page}) => {
+    test('another field keeps “Is empty”, and the label says what one is enough of', async ({page}) => {
       await openFilters(page);
       await pick(page, FIELD, 'Region');
       await pick(page, ANY_OP, 'Is empty');
       await pick(page, FIELD, 'Speaker');
-      await expect(page.getByLabel(ANY_OP)).toContainText('Is empty');
+      await expect(page.getByLabel(ANY_OP)).toHaveText('Is empty in an example');
+      await pick(page, FIELD, 'Plural');
+      await expect(page.getByLabel(ANY_OP)).toHaveText('Is empty in a meaning');
       await pick(page, FIELD, 'Gloss');
-      await expect(page.getByPlaceholder('Filter for...')).toBeVisible();
+      await expect(page.getByLabel(ANY_OP)).toHaveText('Is empty in a meaning');
+    });
+
+    test('a custom field drops a comparison it does not have', async ({page}) => {
+      await openFilters(page);
+      await page.getByLabel('Contains', {exact: true}).click();
+      await page.getByRole('option', {name: 'Starts with'}).click();
+      await pick(page, FIELD, 'Region');
+      await expect(page.getByLabel('Contains', {exact: true})).toBeVisible();
     });
 
     test('removing an emptiness filter does not bring back the text typed before', async ({page}) => {
@@ -139,7 +149,7 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
       await openFilters(page);
       await expect(page.getByRole('checkbox', {name: 'Also search definitions and examples'})).toBeVisible();
       await page.getByLabel(FIELD).click();
-      await expect(page.getByRole('option')).toHaveCount(3);
+      await expect(page.getByRole('option')).toHaveText(['Word', 'Display as', 'Gloss', 'Definition', 'Example sentence', 'Example translation', 'Note']);
     });
   });
 }
