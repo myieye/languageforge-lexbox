@@ -1,10 +1,12 @@
 {
   "compilerOptions": {
     "composite": true,
+    "emitDeclarationOnly": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
   },
-  "include": ["vite.config.ts"]
+  "include": ["vite.config.ts", "vite-plugin-translated-locales.ts", "vite-plugin-translated-locales.test.ts", "src/lib/i18n/locales.ts"]
 }

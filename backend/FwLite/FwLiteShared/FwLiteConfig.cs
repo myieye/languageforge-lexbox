@@ -15,6 +15,11 @@ public class FwLiteConfig
         PlatformID.MacOSX => FwLitePlatform.Mac,
         _ => FwLitePlatform.Other
     };
+    /// <summary>
+    /// The display language of the operating system. Only set where the web view doesn't tell the viewer itself, and
+    /// never in FwLiteWeb, whose browser can be on another computer.
+    /// </summary>
+    public string? UiLanguage { get; set; }
     public string FeedbackUrl => $"https://docs.google.com/forms/d/e/1FAIpQLSetM5LIjrwZ8ibmxz9gHwYDqTqpEzsr3ILzrf_dW1rOoRf9rw/viewform?usp=pp_url&entry.1159558932={AppVersion}&entry.866582270={Os}";
 
     /// <summary>
