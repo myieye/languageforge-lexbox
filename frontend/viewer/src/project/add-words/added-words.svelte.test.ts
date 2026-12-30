@@ -695,7 +695,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
   it('the own text is not taken for that of somebody else when its answer was lost and the correction failed', async () => {
     const words = open();
     failNext.createEntry = 'after';
-    const word = words.addText('nyumb');
+    const word = words.addText(undefined, 'nyumb');
     await settled(words);
     failNext.updateEntry = 'before';
     words.setWord(word, 'nyumba');
