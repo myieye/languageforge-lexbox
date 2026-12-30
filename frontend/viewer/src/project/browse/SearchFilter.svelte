@@ -76,7 +76,8 @@
   }
 
   function onSearchKeydown(event: KeyboardEvent) {
-    if (event.key !== 'ArrowDown' || event.isComposing) return;
+    // Older Safari reports a composition only as keyCode 229
+    if (event.key !== 'ArrowDown' || event.isComposing || event.keyCode === 229) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !inputRef) return;
     event.preventDefault();
     onArrowDown?.(inputRef);

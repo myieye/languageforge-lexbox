@@ -18,6 +18,17 @@ test.describe('The word list by keyboard', () => {
     return page.locator('[data-field-id="gloss"]').first().getByRole('textbox').nth(index);
   }
 
+  function slowSearch(page: Page) {
+    return page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const search = api.searchEntries.bind(api);
+      api.searchEntries = async (...args) => {
+        await new Promise(resolve => setTimeout(resolve, 800));
+        return search(...args);
+      };
+    });
+  }
+
   test('the list is one Tab stop, both ways', async ({page}) => {
     const {entryRows: rows, searchInput} = projectPage.entriesList;
     await searchInput.focus();
@@ -64,14 +75,7 @@ test.describe('The word list by keyboard', () => {
 
   test('Down goes from the search box to the results, also when they come later', async ({page}) => {
     const {entryRows: rows, searchInput} = projectPage.entriesList;
-    await page.evaluate(() => {
-      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      const search = api.searchEntries.bind(api);
-      api.searchEntries = async (...args) => {
-        await new Promise(resolve => setTimeout(resolve, 800));
-        return search(...args);
-      };
-    });
+    await slowSearch(page);
     await page.keyboard.press('ControlOrMeta+f');
     await page.keyboard.type('nyumba');
     await page.keyboard.press('ArrowDown');
@@ -105,6 +109,52 @@ test.describe('The word list by keyboard', () => {
     await expect(rows.first()).toContainText('nyumba');
     await page.waitForTimeout(500);
     await expect(searchInput).toBeFocused();
+  });
+
+  test('typing on after Down stays in the search box also when the results are slow', async ({page}) => {
+    const {searchInput, entryRows: rows} = projectPage.entriesList;
+    await slowSearch(page);
+    await page.keyboard.press('ControlOrMeta+f');
+    await page.keyboard.type('nyum');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(400);
+    await page.keyboard.type('ba');
+    await expect(rows.first()).toContainText('nyumba');
+    await page.waitForTimeout(1500);
+    await expect(searchInput).toBeFocused();
+    await expect(searchInput).toHaveValue('nyumba');
+  });
+
+  test('Down belongs to an input method while it is composing', async ({page}) => {
+    const {searchInput} = projectPage.entriesList;
+    await searchInput.focus();
+    const taken = await searchInput.evaluate(input => [{isComposing: true}, {keyCode: 229}].map(composing =>
+      !input.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true, ...composing}))));
+    expect(taken).toEqual([false, false]);
+    await page.waitForTimeout(300);
+    await expect(searchInput).toBeFocused();
+  });
+
+  test('Tab into a list that is still loading: the arrow keys work once it has', async ({page}) => {
+    const {entryRows: rows, table} = projectPage.entriesList;
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      for (const name of ['getEntries', 'searchEntries'] as const) {
+        const load = api[name].bind(api) as (...args: unknown[]) => Promise<never>;
+        api[name] = async (...args: unknown[]) => {
+          await new Promise(resolve => setTimeout(resolve, 2500));
+          return load(...args);
+        };
+      }
+    });
+    await projectPage.entriesList.scrollToPixels(20_000);
+    await expect(projectPage.entriesList.skeletons.first()).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+f');
+    for (let i = 0; i < 12 && !await table.evaluate(table => table === document.activeElement); i++) await page.keyboard.press('Tab');
+    await expect(table).toBeFocused();
+    await expect(projectPage.entriesList.skeletons).toHaveCount(0, {timeout: 10_000});
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.and(page.locator(':focus'))).toHaveCount(1);
   });
 
   test('the next word opens at the same field, a word picked in the list at the first', async ({page}) => {

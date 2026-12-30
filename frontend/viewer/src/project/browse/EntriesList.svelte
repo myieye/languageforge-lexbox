@@ -568,6 +568,11 @@
       if (focusMoreRow()) event.preventDefault();
       return;
     }
+    // The list itself has the focus when no row could take it, because they were still loading
+    if (event.target === tableElem) {
+      if (focusRow()) event.preventDefault();
+      return;
+    }
     const rows = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton]), [data-more-label] button') ?? []];
     const current = rows.findIndex(row => row === event.target);
     if (current < 0) return;
