@@ -26,7 +26,7 @@ public record Allomorph
     public bool IsAbstract { get; set; }
 
     /// <summary>
-    /// In no particular order. An affix process never has any.
+    /// In no particular order, with the positions of an infix. An affix process never has any.
     /// </summary>
     public List<AllomorphEnvironment> Environments { get; set; } = [];
 }
