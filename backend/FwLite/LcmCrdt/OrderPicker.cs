@@ -77,7 +77,6 @@ public static class OrderPicker
     }
 
     // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
-    // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
     // CreateSensePictureChange uses it while changes are replayed, so every version has to pick the same order here, even one that is taken.
     // MoreToCome isn't stored in the change, so it doesn't count here.
     public static double PickOrder<T>(List<T> items, BetweenPosition? between = null)
