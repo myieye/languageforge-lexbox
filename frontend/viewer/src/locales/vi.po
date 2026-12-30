@@ -809,13 +809,13 @@ msgstr "Âm thanh"
 msgid "Audio file not included in Send & Receive"
 msgstr "Tệp âm thanh không được bao gồm trong Gửi & Nhận"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Audio is on for {0}"
-msgstr ""
+msgstr "Đã bật âm thanh cho {0}"
 
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Audio isn't turned on for this project. Ask a project manager to turn it on."
-msgstr ""
+msgstr "Dự án này chưa bật âm thanh. Hãy nhờ quản lý dự án bật."
 
 #. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
 #: src/lib/components/field-editors/audio-input.svelte
@@ -2684,9 +2684,9 @@ msgstr ""
 msgid "Keep previewing"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Language: {0}"
-msgstr ""
+msgstr "Ngôn ngữ: {0}"
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3432,9 +3432,9 @@ msgstr ""
 msgid "Not logged in, unable to open file"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Not now"
-msgstr ""
+msgstr "Để sau"
 
 #: src/project/add-words/WordCard.svelte
 msgid "Not saved"
@@ -5142,9 +5142,9 @@ msgstr ""
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "The view {0} doesn't show it. Change the view to see it."
-msgstr ""
+msgstr "Chế độ xem {0} không hiển thị. Hãy đổi chế độ xem để thấy."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry's main form, for entries that have none yet"
@@ -5177,9 +5177,9 @@ msgstr ""
 msgid "This change"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This changes the project for everyone."
-msgstr ""
+msgstr "Việc này thay đổi dự án cho mọi người."
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "This computer couldn't create a Wi-Fi network. Share on a network it's already on instead."
@@ -5190,9 +5190,9 @@ msgstr ""
 msgid "This date # and this emoji # are snippets"
 msgstr "Ngày này # và biểu tượng cảm xúc này # là đoạn trích"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This device can't record, but you can choose sound files."
-msgstr ""
+msgstr "Thiết bị này không thể ghi âm, nhưng bạn có thể chọn tệp âm thanh."
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "This device is sharing {0}. Stop sharing it to share this project."
@@ -5424,14 +5424,15 @@ msgstr ""
 msgid "Turn analytics back on"
 msgstr "Bật lại tính năng phân tích"
 
+#: src/lib/components/audio/OfferAudioButton.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/audio/TurnOnAudioButton.svelte
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
 msgid "Turn on audio"
-msgstr ""
+msgstr "Bật âm thanh"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Turn on audio for this project?"
-msgstr ""
+msgstr "Bật âm thanh cho dự án này?"
 
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -5989,9 +5990,9 @@ msgstr "Bạn đã tải xuống dự án {0}"
 msgid "You view or edit the entry in FieldWorks Lite as usual"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "You'll be able to record words and example sentences, or choose sound files."
-msgstr ""
+msgstr "Bạn sẽ có thể ghi âm từ và câu ví dụ, hoặc chọn tệp âm thanh."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You'll see the words that need it, a few at a time. Fill them in or skip them."
@@ -6063,3 +6064,66 @@ msgstr ""
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Your version, not added yet"
 msgstr ""
+
+#. "Text" is a way in which the word is written, e.g. another language, dialect or region of the project
+#: src/lib/components/audio/TurnOnAudioButton.svelte
+msgid "Add audio for another text"
+msgstr "Thêm âm thanh cho văn bản khác"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Add audio for another text?"
+msgstr "Thêm âm thanh cho văn bản khác?"
+
+#. Tooltip and screen-reader name of a small microphone in the word's text field, in a project without audio.
+#. Seen by people who can't turn on audio themselves. Opens a dialog with a message for the project manager
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Ask for audio"
+msgstr "Yêu cầu âm thanh"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Audio isn't on for this project"
+msgstr "Dự án này chưa bật âm thanh"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Copy message"
+msgstr "Sao chép tin nhắn"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Don't show this again"
+msgstr "Không hiện lại"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Everyone who works on it can then record, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
+msgstr "Mọi người làm việc trong dự án đều có thể ghi âm, kể cả trong FieldWorks Classic sau khi đồng bộ. Không thể gỡ bỏ trong FieldWorks Lite."
+
+#. A message that a team member can copy and send to the project manager. {0} is the project name
+#. “Turn on audio” must be the same as the translation of that button
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Hello! Please turn on audio for the project {0}, so that we can record how words sound. In FieldWorks Lite, choose “Turn on audio” in the view options above the word list."
+msgstr "Xin chào! Vui lòng bật âm thanh cho dự án {0} để chúng ta có thể ghi âm cách phát âm các từ. Trong FieldWorks Lite, hãy chọn “Bật âm thanh” trong tùy chọn xem phía trên danh sách từ."
+
+#. Toast after choosing "Don't show this again". The microphone is a button in the word's text field
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Microphone hidden on this device"
+msgstr "Đã ẩn micrô trên thiết bị này"
+
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Undo"
+msgstr "Hoàn tác"
+
+#. Heading above a choice of languages or dialects
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "What will you record?"
+msgstr "Bạn sẽ ghi âm gì?"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "With audio, your team can record how words and example sentences sound. A project manager can turn it on for everyone."
+msgstr "Với âm thanh, nhóm của bạn có thể ghi âm cách phát âm từ và câu ví dụ. Quản lý dự án có thể bật cho mọi người."
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "You can send your manager this message:"
+msgstr "Bạn có thể gửi tin nhắn này cho người quản lý:"
+
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "You'll still find audio in the view options."
+msgstr "Bạn vẫn có thể tìm thấy âm thanh trong tùy chọn xem."

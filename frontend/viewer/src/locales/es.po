@@ -809,13 +809,13 @@ msgstr "Audio"
 msgid "Audio file not included in Send & Receive"
 msgstr "Archivo de audio no incluido en Enviar y Recibir"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Audio is on for {0}"
-msgstr ""
+msgstr "El audio está activado para {0}"
 
 #: src/lib/components/audio/TurnOnAudioButton.svelte
 msgid "Audio isn't turned on for this project. Ask a project manager to turn it on."
-msgstr ""
+msgstr "El audio no está activado en este proyecto. Pida a un gerente del proyecto que lo active."
 
 #. Tooltip and screen-reader name for the menu button next to a field's audio player (replace, remove or save the audio).
 #: src/lib/components/field-editors/audio-input.svelte
@@ -2684,9 +2684,9 @@ msgstr ""
 msgid "Keep previewing"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Language: {0}"
-msgstr ""
+msgstr "Idioma: {0}"
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3432,9 +3432,9 @@ msgstr ""
 msgid "Not logged in, unable to open file"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Not now"
-msgstr ""
+msgstr "Ahora no"
 
 #: src/project/add-words/WordCard.svelte
 msgid "Not saved"
@@ -5142,9 +5142,9 @@ msgstr ""
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "The view {0} doesn't show it. Change the view to see it."
-msgstr ""
+msgstr "La vista {0} no lo muestra. Cambie de vista para verlo."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry's main form, for entries that have none yet"
@@ -5177,9 +5177,9 @@ msgstr ""
 msgid "This change"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This changes the project for everyone."
-msgstr ""
+msgstr "Esto cambia el proyecto para todos."
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "This computer couldn't create a Wi-Fi network. Share on a network it's already on instead."
@@ -5190,9 +5190,9 @@ msgstr ""
 msgid "This date # and this emoji # are snippets"
 msgstr "Esta fecha # y este emoji # son fragmentos"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "This device can't record, but you can choose sound files."
-msgstr ""
+msgstr "Este dispositivo no puede grabar, pero puede elegir archivos de sonido."
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "This device is sharing {0}. Stop sharing it to share this project."
@@ -5424,14 +5424,15 @@ msgstr ""
 msgid "Turn analytics back on"
 msgstr "Volver a encender análisis"
 
+#: src/lib/components/audio/OfferAudioButton.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/lib/components/audio/TurnOnAudioButton.svelte
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
 msgid "Turn on audio"
-msgstr ""
+msgstr "Activar audio"
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Turn on audio for this project?"
-msgstr ""
+msgstr "¿Activar el audio en este proyecto?"
 
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -5989,9 +5990,9 @@ msgstr "Ya has descargado el proyecto {0}"
 msgid "You view or edit the entry in FieldWorks Lite as usual"
 msgstr ""
 
-#: src/lib/components/audio/TurnOnAudioDialog.svelte
+#: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "You'll be able to record words and example sentences, or choose sound files."
-msgstr ""
+msgstr "Podrá grabar palabras y oraciones de ejemplo, o elegir archivos de sonido."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You'll see the words that need it, a few at a time. Fill them in or skip them."
@@ -6063,3 +6064,66 @@ msgstr ""
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Your version, not added yet"
 msgstr ""
+
+#. "Text" is a way in which the word is written, e.g. another language, dialect or region of the project
+#: src/lib/components/audio/TurnOnAudioButton.svelte
+msgid "Add audio for another text"
+msgstr "Añadir audio para otro texto"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Add audio for another text?"
+msgstr "¿Añadir audio para otro texto?"
+
+#. Tooltip and screen-reader name of a small microphone in the word's text field, in a project without audio.
+#. Seen by people who can't turn on audio themselves. Opens a dialog with a message for the project manager
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Ask for audio"
+msgstr "Pedir el audio"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Audio isn't on for this project"
+msgstr "El audio no está activado en este proyecto"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Copy message"
+msgstr "Copiar mensaje"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Don't show this again"
+msgstr "No volver a mostrar"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Everyone who works on it can then record, also in FieldWorks Classic after a sync. It can't be removed in FieldWorks Lite."
+msgstr "Todas las personas que trabajan en él podrán grabar, también en FieldWorks Classic después de una sincronización. No se puede quitar en FieldWorks Lite."
+
+#. A message that a team member can copy and send to the project manager. {0} is the project name
+#. “Turn on audio” must be the same as the translation of that button
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "Hello! Please turn on audio for the project {0}, so that we can record how words sound. In FieldWorks Lite, choose “Turn on audio” in the view options above the word list."
+msgstr "¡Hola! Por favor, activa el audio del proyecto {0} para que podamos grabar cómo suenan las palabras. En FieldWorks Lite, elige «Activar audio» en las opciones de vista, encima de la lista de palabras."
+
+#. Toast after choosing "Don't show this again". The microphone is a button in the word's text field
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Microphone hidden on this device"
+msgstr "Micrófono oculto en este dispositivo"
+
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "Undo"
+msgstr "Deshacer"
+
+#. Heading above a choice of languages or dialects
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "What will you record?"
+msgstr "¿Qué va a grabar?"
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "With audio, your team can record how words and example sentences sound. A project manager can turn it on for everyone."
+msgstr "Con el audio, su equipo puede grabar cómo suenan las palabras y las oraciones de ejemplo. Un gerente del proyecto puede activarlo para todos."
+
+#: src/lib/components/audio/OfferAudioDialog.svelte
+msgid "You can send your manager this message:"
+msgstr "Puede enviar este mensaje a su gerente:"
+
+#: src/lib/components/audio/OfferAudioButton.svelte
+msgid "You'll still find audio in the view options."
+msgstr "El audio sigue estando en las opciones de vista."

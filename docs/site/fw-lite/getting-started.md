@@ -78,8 +78,8 @@ end of its text field. Afterwards the field has a play button, and a menu to rep
 save the recording. If you write the word in several scripts, they share one recording: its button
 is in the first of them, and its menu says which ones it is for. A recording has its own row
 instead when your view hides the text it belongs to, or when it isn't clear which text that is. If
-there is no microphone, your project has no language for audio yet. You can add one in FieldWorks
-Classic.
+only the word itself has a microphone, or there is none, audio isn't on yet: see
+[Record audio](/fw-lite/record-audio).
 
 If someone else deletes the word or meaning while you record, you can still download the recording.
 

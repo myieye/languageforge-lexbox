@@ -48,12 +48,16 @@ public static class WritingSystemSync
         patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Font),
             beforeWritingSystem.Font,
             afterWritingSystem.Font));
-        patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.IcuCollationRules),
-            beforeWritingSystem.IcuCollationRules,
-            afterWritingSystem.IcuCollationRules));
-        patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.SystemCollationLocale),
-            beforeWritingSystem.SystemCollationLocale,
-            afterWritingSystem.SystemCollationLocale));
+        // FieldWorks copies the sorting of a text to its audio. Nothing uses it, so it isn't worth a change
+        if (!afterWritingSystem.IsAudio)
+        {
+            patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.IcuCollationRules),
+                beforeWritingSystem.IcuCollationRules,
+                afterWritingSystem.IcuCollationRules));
+            patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.SystemCollationLocale),
+                beforeWritingSystem.SystemCollationLocale,
+                afterWritingSystem.SystemCollationLocale));
+        }
         // TODO: Exemplars, Order, and do we need DeletedAt?
         if (patchDocument.Operations.Count == 0) return null;
         return new UpdateObjectInput<WritingSystem>(patchDocument);
