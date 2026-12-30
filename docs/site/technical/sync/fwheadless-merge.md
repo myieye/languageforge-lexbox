@@ -115,6 +115,9 @@ each subsense's parent, to number them 1, 1.1, 1.2. The parent is left out of bo
 reads the tree from FwData, compares it with the parents stored in Harmony, not with the snapshot, and stores what
 is different. So a project from before this existed gets its parents at its next merge, and FwData never changes because of them.
 
+Moving senses in FieldWorks Lite only changes the order of senses with the same parent. Between the two steps, the merge
+puts each entry's senses in the nearest order that fits FwData's tree, and writes that order to Harmony too. A new sense is at the top level.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. A link to a sense follows the sense to another entry by itself, in FieldWorks and in FieldWorks Lite, so a moved sense needs no change to its links. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless

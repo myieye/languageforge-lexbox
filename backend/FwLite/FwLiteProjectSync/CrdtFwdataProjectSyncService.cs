@@ -277,6 +277,18 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
         fwdataChanges += merged.Changes;
         UnresolvedMedia.UseFwDataValues(merged.Crdt, merged.FwData, fwdata);
+        // Both sides get the order that fits FieldWorks' tree, so that moving senses in FW Lite never changes the tree
+        var senseTree = new SenseTree(merged.FwData);
+        var senseIdsInCrdt = crdtEntries.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
+        bool IsInCrdt(Sense sense) => senseIdsInCrdt.Contains(sense.Id);
+        foreach (var entry in merged.Crdt)
+        {
+            var arranged = senseTree.Arrange(entry);
+            // a merge that FieldWorks refused leaves senses that only FieldWorks has
+            crdtChanges += await EntrySync.ReorderSenses(entry with { Senses = [.. entry.Senses.Where(IsInCrdt)] }, [.. arranged.Where(IsInCrdt)], crdtApi);
+            entry.Senses = arranged;
+        }
+        if (!dryRun) fwdata.PrepareSenseTree(senseTree.LeavingSenses(merged.Crdt), senseTree.RestoredSubsenses(merged.Crdt));
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
         fwdataChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes)),

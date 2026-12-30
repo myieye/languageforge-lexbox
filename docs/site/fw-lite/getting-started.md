@@ -176,11 +176,10 @@ FieldWorks Classic.
 
 - The numbers come from the last [Sync](/fw-lite/how-sync-works) with FieldWorks Classic. If
   nobody has pressed **Sync** since your team got this version, you see 1, 2, 3 instead.
-- If you move or delete a meaning that has others under it, those can show as separate meanings
-  at first. After the next Sync, the numbers match FieldWorks Classic again.
-- If you move a meaning to a place between another meaning and the ones under it, the next Sync puts it
-  under that meaning too, also in FieldWorks Classic. To keep it separate, move it below the last one.
-- Deleting a meaning keeps the ones under it.
+- Moving a meaning takes the ones under it along. **Meaning 1.1** can only change places with the others
+  under **Meaning 1**.
+- Deleting a meaning keeps the ones under it. They show as separate meanings at first. After the next
+  Sync, the numbers match FieldWorks Classic again.
 
 ## Comment on a word
 

@@ -245,6 +245,12 @@ public static class EntrySync
         return await DiffCollection.DiffOrderable(beforeSenses, afterSenses, new SensesDiffApi(api, entryId, context));
     }
 
+    /// <summary>Changes nothing but the order of the entry's senses.</summary>
+    public static async Task<int> ReorderSenses(Entry entry, IList<Sense> ordered, IMiniLcmApi api)
+    {
+        return await DiffCollection.DiffOrderable(entry.Senses, ordered, new SensesDiffApi(api, entry.Id, SyncContext.For(entry, entry)));
+    }
+
     public static UpdateObjectInput<Entry>? EntryDiffToUpdate(Entry beforeEntry, Entry afterEntry)
     {
         JsonPatchDocument<Entry> patchDocument = new();
