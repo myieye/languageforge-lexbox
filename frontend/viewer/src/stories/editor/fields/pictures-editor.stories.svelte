@@ -125,7 +125,7 @@
     await expect(canvas.queryAllByRole('img')).toHaveLength(0);
 
     // Nothing is uploaded/created until it is added.
-    await userEvent.click(await doc.findByRole('button', {name: 'Add picture'}));
+    await userEvent.click(await within(await doc.findByRole('dialog')).findByRole('button', {name: 'Add picture'}));
     const img = await canvas.findByRole('img');
     await expect(img).toHaveAttribute('src', expect.stringMatching(/^blob:/));
   }}
