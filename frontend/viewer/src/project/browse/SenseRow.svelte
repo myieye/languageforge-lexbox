@@ -29,7 +29,7 @@
     {@render badge?.()}
   </div>
   <div class="flex justify-between items-baseline">
-    <p class="text-muted-foreground">{writingSystemService.firstDef(sense).padStart(1, '–')}</p>
+    <p class="min-w-0 text-muted-foreground line-clamp-3 wrap-break-word">{writingSystemService.firstDef(sense).padStart(1, '–')}</p>
     {#if sense.partOfSpeech}
       <Badge>
         {writingSystemService.pickBestAlternative(sense.partOfSpeech.name, 'analysis')}

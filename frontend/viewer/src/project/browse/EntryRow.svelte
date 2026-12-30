@@ -61,7 +61,8 @@
       <div class="h-5.5 w-12 shrink-0 motion-safe:animate-pulse bg-muted-foreground/20 rounded-full" style="animation-delay: {animationDelay}"></div>
     </div>
   {:else if previewDictionary}
-    <DictionaryEntry {entry}/>
+    <!-- Clamped here and below: one word with a long text would fill the whole list -->
+    <div class="line-clamp-6"><DictionaryEntry {entry}/></div>
   {:else}
     <!-- Show the WS abbreviation if the headword we display does not match what the user is expecting -->
     {@const best = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, defaultWs)}
@@ -77,7 +78,7 @@
     </h2>
     {#if entry.senses.length}
       <div class="flex justify-between items-end">
-        <div class="text-sm text-muted-foreground">
+        <div class="min-w-0 text-sm text-muted-foreground line-clamp-3 wrap-break-word">
           {sensePreview}
         </div>
         {#if partOfSpeech}
