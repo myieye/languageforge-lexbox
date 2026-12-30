@@ -47,6 +47,8 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    public const int ViewAssignmentsModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -343,6 +345,7 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(writingSystemArrayConverter);
             })
+            .Add<ViewAssignment>()
             .Add<Plugin>(builder =>
             {
                 builder.Property(p => p.MediaUri)
@@ -468,7 +471,10 @@ public static class LcmCrdtKernel
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
             // no new changes: repairs projects that lost edits an older app stored without being able to read them
-            .AddMajor(3, "Rebuild");
+            .AddMajor(3, "Rebuild")
+            // the number is provisional: whichever branch is released first takes 4
+            .Add(ViewAssignmentsModelVersion, "View assignments", v => v
+                .Change<SetViewAssignmentChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

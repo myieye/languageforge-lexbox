@@ -2442,5 +2442,10 @@
   {
     "$type": "delete:Plugin",
     "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
+  },
+  {
+    "$type": "SetViewAssignmentChange",
+    "ViewId": "invoice",
+    "EntityId": "4d4bda28-bdfd-9cad-5e80-de4ae858280d"
   }
 ]

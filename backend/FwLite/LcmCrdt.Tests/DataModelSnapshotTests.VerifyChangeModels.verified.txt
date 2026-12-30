@@ -200,6 +200,10 @@
     TypeDiscriminator: SetPartOfSpeechChange
   },
   {
+    DerivedType: SetViewAssignmentChange,
+    TypeDiscriminator: SetViewAssignmentChange
+  },
+  {
     DerivedType: UpdateSensePictureChange,
     TypeDiscriminator: UpdateSensePictureChange
   },

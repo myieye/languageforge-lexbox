@@ -18,6 +18,8 @@ public class ConfigRegistrationTests
         typeof(JsonPatchChange<RemoteResource<LcmFileMetadata>>), //not supported
         typeof(JsonPatchChange<ExampleSentence>), //replaced by JsonPatchExampleSentenceChange
         typeof(JsonPatchChange<CustomView>), //not supported. Use EditCustomViewChange
+        typeof(JsonPatchChange<ViewAssignment>), //not supported. Use SetViewAssignmentChange
+        typeof(DeleteChange<ViewAssignment>), //not supported, SetViewAssignmentChange takes a view away
         typeof(JsonPatchChange<Plugin>), //not supported. Use EditPluginChange
         typeof(JsonPatchChange<CommentThread>), //not supported. Use SetCommentThreadStatusChange
         typeof(JsonPatchChange<UserComment>), //not supported. Use EditUserCommentChange

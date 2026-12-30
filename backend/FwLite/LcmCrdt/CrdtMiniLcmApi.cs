@@ -625,6 +625,16 @@ public class CrdtMiniLcmApi(
     {
         await customViewApi.DeleteCustomView(id);
     }
+
+    public Task<string?> GetDefaultView()
+    {
+        return customViewApi.GetDefaultView();
+    }
+
+    public async Task SetDefaultView(string? viewId)
+    {
+        await customViewApi.SetDefaultView(viewId);
+    }
     #endregion
 
     #region PluginApi
