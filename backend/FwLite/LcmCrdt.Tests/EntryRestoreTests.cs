@@ -70,6 +70,7 @@ public class EntryRestoreTests : IAsyncLifetime
         [typeof(Publication)] = "belongs to the project",
         [typeof(SemanticDomain)] = "belongs to the project",
         [typeof(ComplexFormType)] = "belongs to the project",
+        [typeof(CustomFieldDefinition)] = "belongs to the project",
         [typeof(MorphType)] = "belongs to the project",
         [typeof(WritingSystem)] = "belongs to the project",
         [typeof(CustomView)] = "belongs to the project",
@@ -100,6 +101,21 @@ public class EntryRestoreTests : IAsyncLifetime
         AssertSame(await Api.GetEntry(before.Id), before);
     }
 
+    [Fact]
+    public async Task ACustomFieldDeletedInTheMeantime_DoesNotStopTheRestore()
+    {
+        var before = await CreateFullEntry();
+        await Api.DeleteEntry(before.Id);
+        await Api.DeleteCustomFieldDefinition(before.CustomFields!.Texts.Keys.Single());
+
+        await Service.RestoreEntry(before.Id);
+
+        before.CustomFields = new();
+        AssertSame(await Api.GetEntry(before.Id), before);
+        await _fixture.DataModel.RegenerateSnapshots();
+        AssertSame(await Api.GetEntry(before.Id), before);
+    }
+
     private async Task<Entry> CreateFullEntry()
     {
         var complexForm = await CreateEntry("complex form");
@@ -109,6 +125,10 @@ public class EntryRestoreTests : IAsyncLifetime
         var publication = await Api.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "Main" } });
         var type = await Api.CreateComplexFormType(new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = "Compound" } });
         RichMultiString Rich(string text) => new() { ["en"] = new RichString(text, "en") };
+        var entryField = await CreateCustomField(CustomFieldClass.Entry);
+        var senseField = await CreateCustomField(CustomFieldClass.Sense);
+        var exampleField = await CreateCustomField(CustomFieldClass.ExampleSentence);
+        CustomFieldValues CustomText(Guid fieldId, string text) => new() { Texts = { [fieldId] = Rich(text) } };
         var id = Guid.NewGuid();
         var sense = new Sense
         {
@@ -119,6 +139,7 @@ public class EntryRestoreTests : IAsyncLifetime
             PartOfSpeechId = partOfSpeech.Id,
             SemanticDomains = [domain],
             Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "test"), Caption = Rich("caption") }],
+            CustomFields = CustomText(senseField, "custom sense text"),
             ExampleSentences =
             [
                 new ExampleSentence
@@ -127,6 +148,7 @@ public class EntryRestoreTests : IAsyncLifetime
                     Sentence = Rich("sentence"),
                     Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich("translation") }],
                     Reference = new RichString("reference", "en"),
+                    CustomFields = CustomText(exampleField, "custom example text"),
                 }
             ],
         };
@@ -139,6 +161,7 @@ public class EntryRestoreTests : IAsyncLifetime
             Note = Rich("note"),
             MorphType = MorphTypeKind.Root,
             HomographNumber = 3,
+            CustomFields = CustomText(entryField, "custom entry text"),
             Senses = [sense, NewSense("second", "one", "two")],
             PublishIn = [publication],
             ComplexFormTypes = [type],
@@ -154,6 +177,20 @@ public class EntryRestoreTests : IAsyncLifetime
             ],
         }, CreateEntryOptions.AsIs);
         return (await Api.GetEntry(id))!;
+    }
+
+    private async Task<Guid> CreateCustomField(string @class)
+    {
+        var id = CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, "Test");
+        await Api.CreateCustomFieldDefinition(new CustomFieldDefinition
+        {
+            Id = id,
+            Class = @class,
+            Type = CustomFieldType.PlainMultiText,
+            Name = "Test",
+            Label = "Test",
+        });
+        return id;
     }
 
     // Fails for a new property until CreateFullEntry sets it, which makes RestoresEverything compare it.
