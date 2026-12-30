@@ -148,7 +148,7 @@ public class RestoreEntrySyncTests : IAsyncLifetime
         reference.VariantEntryTypesRS.Should().ContainSingle();
         reference.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("a comment");
         reference.HideMinorEntry.Should().Be(1);
-            (await Sync()).Should().Be((0, 0));
+        (await Sync()).Should().Be((0, 0));
     }
 
     [Fact]
