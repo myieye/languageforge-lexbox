@@ -277,6 +277,35 @@ internal static class MergedTexts
 
     private static IEnumerable<string> Parts(string text) => text.Split(Separator).Select(part => part.Trim()).Where(part => part.Length > 0);
 
+    /// <summary>Whether one of these texts is exactly what FieldWorks makes when it merges the sense with <paramref name="added"/> into the one with <paramref name="before"/></summary>
+    /// <param name="gone">of all that can have been merged into the same one, also the added</param>
+    public static bool IsAnyJoined(MultiString now, MultiString before, MultiString added, MultiString[] gone) =>
+        added.Values.Any(t => IsJoinOf(Text(now, t.Key), Text(before, t.Key), t.Value, [.. gone.Select(o => Text(o, t.Key))]));
+
+    /// <inheritdoc cref="IsAnyJoined(MultiString, MultiString, MultiString, MultiString[])"/>
+    public static bool IsAnyJoined(RichMultiString now, RichMultiString before, RichMultiString added, RichMultiString[] gone) =>
+        added.Any(t => IsJoinOf(Text(now, t.Key), Text(before, t.Key), t.Value.GetPlainText(), [.. gone.Select(o => Text(o, t.Key))]));
+
+    private static bool IsJoinOf(string now, string before, string added, string[] gone)
+    {
+        // FieldWorks leaves a text that is the same in both. And one that had none can have got its first text from anybody
+        return added != "" && added != before
+            && now.StartsWith(before + Separator, StringComparison.Ordinal) && IsMadeOf(now[(before + Separator).Length..], gone, isAddedIn: false);
+
+        // In any order: one can have been merged into another one first. If the same text is left over, nothing tells which of the two was merged
+        bool IsMadeOf(string text, string[] parts, bool isAddedIn) => parts.Index().Any(part =>
+        {
+            string[] others = [.. parts.Where((_, i) => i != part.Index)];
+            var isIn = isAddedIn || part.Item == added;
+            return part.Item != "" && (text == part.Item
+                ? isIn && !others.Contains(added)
+                : text.StartsWith(part.Item + Separator, StringComparison.Ordinal) && IsMadeOf(text[(part.Item + Separator).Length..], others, isIn));
+        });
+    }
+
+    private static string Text(MultiString texts, WritingSystemId ws) => texts.Values.TryGetValue(ws, out var text) ? text ?? "" : "";
+    private static string Text(RichMultiString texts, WritingSystemId ws) => texts.TryGetValue(ws, out var text) ? text.GetPlainText() : "";
+
     /// <summary>Whether each text is in the other ones, as after a merge</summary>
     public static bool HasAll(MultiString texts, MultiString others) =>
         others.Values.All(o => string.IsNullOrEmpty(o.Value) || (texts.Values.TryGetValue(o.Key, out var text) && Has(text, o.Value)));

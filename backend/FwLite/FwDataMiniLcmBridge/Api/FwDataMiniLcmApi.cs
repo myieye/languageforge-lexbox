@@ -1318,7 +1318,7 @@ public partial class FwDataMiniLcmApi(
         return richString;
     }
 
-    private string ToMediaUri(string tsString)
+    internal string ToMediaUri(string tsString)
     {
         var audioVisualRoot = Path.Join(Cache.LangProject.LinkedFilesRootDir, AudioVisualFolder);
         string fullFilePath;
@@ -2498,7 +2498,7 @@ public partial class FwDataMiniLcmApi(
                     if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
                     // liblcm only takes it along when neither is a subsense
                     into.Entry.KeepMsasWithinTheirEntries();
-                    new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
+                    new LexEntryMerge(this).CombineSenses(sense, into, result);
                     WriteTexts(into, result);
                 });
         }
