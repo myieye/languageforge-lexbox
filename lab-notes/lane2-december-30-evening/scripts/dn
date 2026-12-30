@@ -1,0 +1,5 @@
+#!/bin/bash
+# runs dotnet in one of two machine-wide slots. usage: dn <timeout> <args>
+export PATH=/root/.dotnet:$PATH DOTNET_ROOT=/root/.dotnet TZ=Europe/Vienna
+t=$1; shift
+while :; do for s in 1 2; do flock -o -n -E 200 /tmp/run/slot$s timeout "$t" dotnet "$@"; r=$?; [ $r -ne 200 ] && exit $r; done; sleep 5; done
