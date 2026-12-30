@@ -30,7 +30,7 @@
     `add-words-draft:${project.projectType}:${project.projectCode}`, {word: '', gloss: ''}, {syncTabs: false});
   let wordInput = $state<HTMLElement | null>(null);
   let glossInput = $state<HTMLElement | null>(null);
-  let known = $state.raw<{word: string; gloss: string; meanings: string}>();
+  let known = $state.raw<{word: string; gloss: string; meanings: string; added: boolean}>();
   onMount(() => {
     if (!wordInput || !(focusAtOnce || matchMedia('(pointer: fine)').matches)) return;
     // Hidden while the project loads, and then it can't take the focus
@@ -104,6 +104,7 @@
   /** An emptied field starts another word. Otherwise the next text would replace the one that is saved already. */
   function forgetWhenEmptied() {
     if (draft.current.word) return;
+    if (entered?.unconfirmed && !entered.data.saved && words.words.includes(entered)) words.setGloss(entered, ''); // the field doesn't keep it any more
     entered = resuming = undefined;
     draft.current.added = undefined;
   }
@@ -113,11 +114,12 @@
     const changed = parts(typed);
     const {data} = word;
     if (words.words.includes(word)) {
-      if (word.unconfirmed && !data.saved) {
+      const canChange = changed[1] === data.morphType || !!data.recording || !!data.photo;
+      if (word.unconfirmed ? !data.saved : canChange) {
         words.change(word, () => findSame(typed), ...changed);
         return word;
       }
-      if (changed[1] === data.morphType || data.recording || data.photo) {
+      if (canChange) {
         words.setWord(word, ...changed);
         return word;
       }
@@ -146,12 +148,13 @@
   }
 
   /** False if the dictionary doesn't have it with this meaning */
-  function tellKnown({existing, data: {topic}}: AddedWord, typed: string, gloss: string): boolean {
-    if (!existing?.length) return false;
-    const [same] = gloss ? words.sensesWith(existing, gloss) : [];
+  function tellKnown({existing, twins, data: {topic}}: AddedWord, typed: string, gloss: string): boolean {
+    const found = existing ?? twins;
+    if (!found.length) return false;
+    const [same] = gloss ? words.sensesWith(found, gloss) : [];
     if (gloss && !same) return false;
-    known = {word: typed, gloss, meanings: existing.map(entry => writingSystems.glosses(entry)).filter(Boolean).join('; ')};
-    if (same && topic && !same.semanticDomains.some(({id}) => id === topic.id)) void api.addSemanticDomainToSense(same.id, topic);
+    known = {word: typed, gloss, meanings: found.map(entry => writingSystems.glosses(entry)).filter(Boolean).join('; '), added: !existing};
+    if (existing && same && topic && !same.semanticDomains.some(({id}) => id === topic.id)) void api.addSemanticDomainToSense(same.id, topic);
     return true;
   }
 
@@ -186,8 +189,12 @@
   </div>
   {#if known}
     <div class="flex flex-wrap items-center gap-2" role="status">
-      <span>{known.meanings ? $t`"${known.word}" (${known.meanings}) is already in the dictionary.` : $t`"${known.word}" is already in the dictionary.`}</span>
-      <Button variant="outline" size="sm" onclick={addAnyway}>{$t`Add anyway`}</Button>
+      {#if known.added}
+        <span>{known.meanings ? $t`"${known.word}" (${known.meanings}) is already in the dictionary. This one was added too.` : $t`"${known.word}" is already in the dictionary. This one was added too.`}</span>
+      {:else}
+        <span>{known.meanings ? $t`"${known.word}" (${known.meanings}) is already in the dictionary.` : $t`"${known.word}" is already in the dictionary.`}</span>
+        <Button variant="outline" size="sm" onclick={addAnyway}>{$t`Add anyway`}</Button>
+      {/if}
     </div>
   {/if}
 {/if}

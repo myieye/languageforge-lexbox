@@ -33,6 +33,9 @@ press the keyboard button first.
 If the word is already in the dictionary with the same meaning, it isn't added again. A word with
 another meaning is added as a word of its own.
 
+A word that has its own photo or recording is always added, so that you don't lose them. FieldWorks
+Lite tells you when the dictionary had that word already.
+
 ## Choose a topic
 
 You don't have to. Press the pictures at the top to choose a topic, like animals or food. The words you
