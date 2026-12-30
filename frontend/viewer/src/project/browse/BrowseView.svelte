@@ -182,7 +182,7 @@
     await entriesList?.showSelected();
   }
 </script>
-<Hotkey key="e" disabled={!features.write} onHotkey={() => void newEntry()} />
+<Hotkey key="e" disabled={!features.write || !viewService.ready} onHotkey={() => void newEntry()} />
 <Hotkey key="PageUp" modifier="alt" onHotkey={() => step.to(-1)} />
 <Hotkey key="PageDown" modifier="alt" onHotkey={() => step.to(1)} />
 <SidebarPrimaryAction>
@@ -253,7 +253,7 @@
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}
       {@const selected = parseRowId(detailSelectedId)}
-      {#if projectContext.maybeApi}
+      {#if projectContext.maybeApi && viewService.ready}
         <div class="md:p-4 md:pl-4 h-full">
           <EntryView
             entryId={selected.entryId}
@@ -269,7 +269,7 @@
     {/snippet}
     {#snippet empty()}
       <div class="flex items-center justify-center h-full text-muted-foreground text-center m-2">
-        <p>{$t`Select ${pt($t`an entry`, $t`a word`, viewService.currentView)} to view details`}</p>
+        {#if viewService.ready}<p>{$t`Select ${pt($t`an entry`, $t`a word`, viewService.currentView)} to view details`}</p>{/if}
       </div>
     {/snippet}
   </MasterDetailView>

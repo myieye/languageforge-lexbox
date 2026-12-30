@@ -78,6 +78,7 @@ public class EntryRestoreTests : IAsyncLifetime
         [typeof(MorphType)] = "belongs to the project",
         [typeof(WritingSystem)] = "belongs to the project",
         [typeof(CustomView)] = "belongs to the project",
+        [typeof(ViewAssignment)] = "belongs to the project",
         [typeof(Plugin)] = "belongs to the project",
         [typeof(RemoteResource<LcmFileMetadata>)] = "belongs to the project",
     };

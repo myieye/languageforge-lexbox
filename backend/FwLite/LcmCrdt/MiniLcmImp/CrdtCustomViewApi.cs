@@ -53,6 +53,28 @@ public class CrdtCustomViewApi(
         await harmonyChangeWriter.AddChange(new DeleteChange<CustomView>(id));
     }
 
+    public async Task<string?> GetDefaultView()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return (await AsyncExtensions.SingleOrDefaultAsync(repo.ViewAssignments, a => a.Id == ViewAssignment.EveryoneId))?.ViewId;
+    }
+
+    public async Task SetDefaultView(string? viewId)
+    {
+        AssertManagerRoleForCustomViewWrite();
+        if (viewId is not null) viewId = await KnownViewId(viewId);
+        if (viewId == await GetDefaultView()) return;
+        await harmonyChangeWriter.AddChange(new SetViewAssignmentChange(ViewAssignment.EveryoneId, viewId));
+    }
+
+    /// <returns>the id spelled as it is stored</returns>
+    private async Task<string> KnownViewId(string viewId)
+    {
+        if (Enum.GetNames<ViewBase>().Contains(viewId)) return viewId;
+        if (Guid.TryParse(viewId, out var id) && await GetCustomView(id) is { } view) return view.Id.ToString();
+        throw NotFoundException.ForType<CustomView>(viewId);
+    }
+
     private void AssertManagerRoleForCustomViewWrite()
     {
         if (projectService.ProjectData.Role == UserProjectRole.Manager) return;

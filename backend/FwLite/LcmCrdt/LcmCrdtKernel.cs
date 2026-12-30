@@ -60,6 +60,7 @@ public static class LcmCrdtKernel
     public const int ReversalEntriesModelVersion = 6;
     public const int ReviewedMarkModelVersion = 7;
     public const int SubsensesModelVersion = 8;
+    public const int ViewAssignmentsModelVersion = 9;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -402,6 +403,7 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(writingSystemArrayConverter);
             })
+            .Add<ViewAssignment>()
             .Add<Plugin>(builder =>
             {
                 builder.Property(p => p.MediaUri)
@@ -609,7 +611,9 @@ public static class LcmCrdtKernel
             .Add(ReviewedMarkModelVersion, "Reviewed mark", v => v
                 .Change<SetReviewMarkChange>())
             .Add(SubsensesModelVersion, "Subsenses", v => v
-                .Change<SetSenseParentChange>());
+                .Change<SetSenseParentChange>())
+            .Add(ViewAssignmentsModelVersion, "View assignments", v => v
+                .Change<SetViewAssignmentChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

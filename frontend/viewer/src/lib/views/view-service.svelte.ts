@@ -1,10 +1,11 @@
-import {createContext} from 'svelte';
+import {createContext, untrack} from 'svelte';
 import {ViewBase, type ICustomView, type IViewField} from '$lib/dotnet-types';
 import {useCustomViewService, type CustomViewService} from '$project/data/custom-view-service.svelte';
 import {useCustomFieldService, type CustomFieldService} from '$project/data/custom-field-service.svelte';
 import {BUILT_IN_VIEWS, FW_CLASSIC_VIEW, FW_LITE_VIEW, type CustomView, type RootView, type TypedViewField, type View} from './view-data';
 import {isCustomFieldId, type CustomField, type CustomFieldId} from './custom-fields';
 import type {EntityType, FieldId} from './entity-config';
+import {choiceToKeepAtOpening, choiceToStore, projectDefaultView, viewAtOpening, type DefaultViewId} from './default-view';
 import {type ProjectStorage, useProjectStorage} from '$lib/storage/project-storage.svelte';
 
 const [getViewService, setViewService] = createContext<ViewService>();
@@ -13,6 +14,8 @@ export function initViewService(options?: {persist?: boolean}): ViewService {
   const projectStorage = useProjectStorage();
   const service = new ViewService(useCustomViewService(), useCustomFieldService(), projectStorage, options);
   setViewService(service);
+  // pre: the view is there before anything that waited for it renders
+  $effect.pre(() => service.openWhenLoaded());
   return service;
 }
 
@@ -24,11 +27,14 @@ export class ViewService {
   #customViewService: CustomViewService;
   #customFieldService: CustomFieldService;
   #projectStorage: ProjectStorage;
-  /** Persisted ID enables correct lazy initialization of async-loaded custom views. */
+  /** Null until the project's views are loaded, or somebody picks one */
   #selectedId = $state<string | null>(null);
   /** Transient override view (e.g. from OverrideFields), not in the views list. */
   #override = $state<View | null>(null);
   #persist: boolean;
+  #ready = $state(false);
+  #defaultAtOpening: DefaultViewId = undefined;
+  #picks = 0;
 
   views: View[] = $derived.by(() => ([
     ...BUILT_IN_VIEWS.map(v => withCustomFields(v, this.#customFieldService.current)),
@@ -37,9 +43,8 @@ export class ViewService {
 
   currentView: View = $derived.by(() => {
     if (this.#override) return this.#override;
-    const id = this.#selectedId || this.#projectStorage.currentView.current;
-    const found = this.views.find(v => v.id === id);
-    return found ?? this.views[0];
+    const found = this.views.find(v => v.id === this.#selectedId);
+    return found ?? projectDefaultView(this.views, this.#defaultAtOpening);
   });
 
   rootView: RootView = $derived.by(() => withCustomFields(
@@ -54,6 +59,37 @@ export class ViewService {
     this.#projectStorage = projectStorage;
   }
 
+  /** False until it's known which view the project opens with. Until then {@link currentView} is only a guess, so show no fields */
+  get ready(): boolean {
+    return this.#ready || !this.#persist;
+  }
+
+  /** The view that people without a choice of their own get. Undefined when no default is set, or this version doesn't have the view */
+  get defaultView(): View | undefined {
+    return this.views.find(v => v.id === this.#customViewService.defaultViewId);
+  }
+
+  /** Another device may have set another default since the project was opened. Doesn't change the current view */
+  async refreshDefaultView(): Promise<void> {
+    await this.#customViewService.newest();
+  }
+
+  /** Chooses the view once. A default that arrives or changes later waits until the project is opened again: no field may disappear while somebody types */
+  openWhenLoaded(): void {
+    if (this.ready) return;
+    // Reading each starts loading it, so read all of them. Custom fields that come later would push others away in an open word.
+    const loading = [!this.#customFieldService.settled, !this.#customViewService.settled, this.#projectStorage.currentView.loading];
+    if (loading.includes(true)) return;
+    untrack(() => {
+      const ownChoice = this.#projectStorage.currentView.current;
+      this.#defaultAtOpening = this.#customViewService.defaultViewId;
+      const choice = choiceToKeepAtOpening(ownChoice, this.#defaultAtOpening);
+      if (choice !== ownChoice) void this.#projectStorage.currentView.set(choice);
+      this.#selectedId = viewAtOpening(this.views, choice, this.#defaultAtOpening).id;
+      this.#ready = true;
+    });
+  }
+
   /** Select a view from the known views list by ID. */
   selectView(viewId: string): void {
     if (!this.views.some(v => v.id === viewId)) {
@@ -63,8 +99,19 @@ export class ViewService {
     this.#override = null;
     this.#selectedId = viewId;
     if (this.#persist) {
-      void this.#projectStorage.currentView.set(viewId);
+      void this.#storeChoice(viewId);
     }
+  }
+
+  async #storeChoice(viewId: string): Promise<void> {
+    const pick = ++this.#picks;
+    const {currentView} = this.#projectStorage;
+    // Kept as it is until the newest default is known, so that closing the project now doesn't lose it
+    await currentView.set(viewId);
+    const {customViews, defaultViewId} = await this.#customViewService.newest();
+    if (pick !== this.#picks) return;
+    const choice = choiceToStore([...BUILT_IN_VIEWS, ...customViews.map(v => fromApiCustomView(v, this.#customFieldService.current))], viewId, defaultViewId);
+    if (choice !== viewId) await currentView.set(choice);
   }
 
   /** Set a transient override view that isn't in the views list. */

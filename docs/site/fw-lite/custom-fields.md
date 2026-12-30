@@ -27,7 +27,7 @@ press **Sync**. [How sync works](/fw-lite/how-sync-works) explains when.
 
 ## Choose and order them in a custom view
 
-Managers can create and change custom views with **Manage custom views** in the view options.
+Managers can create and change custom views with **Manage views** in the view options.
 In the form, the custom fields are under **Custom fields**, below the other fields. Tick the
 ones you want. To change their order, use the arrow button beside a ticked field.
 

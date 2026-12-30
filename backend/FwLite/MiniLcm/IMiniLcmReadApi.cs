@@ -125,6 +125,11 @@ public partial interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
     }
+    /// <summary>The view for people who haven't chosen one, see <see cref="ViewAssignment.ViewId"/>: it may not exist any more</summary>
+    Task<string?> GetDefaultView()
+    {
+        throw new NotSupportedException("Custom views are only supported by CRDT projects");
+    }
     IAsyncEnumerable<Plugin> GetPlugins()
     {
         throw new NotSupportedException("Plugins are only supported by CRDT projects");

@@ -43,6 +43,7 @@ export * from './generated-types/MiniLcm/Models/MorphTypeKind';
 export * from './generated-types/MiniLcm/Models/ICustomView';
 export * from './generated-types/MiniLcm/Models/ICustomFieldDefinition';
 export * from './generated-types/MiniLcm/Models/ICustomFieldValues';
+export * from './generated-types/MiniLcm/Models/IViewAssignment';
 export * from './generated-types/MiniLcm/Models/IPlugin';
 export * from './generated-types/MiniLcm/Models/IReversalEntry';
 export * from './generated-types/MiniLcm/Models/IViewField';

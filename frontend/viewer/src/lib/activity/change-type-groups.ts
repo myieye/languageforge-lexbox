@@ -38,6 +38,7 @@ const SUFFIX_SECTIONS: Record<string, ChangeTypeSection> = {
   MorphType: 'vocabulary',
   WritingSystem: 'vocabulary',
   CustomView: 'vocabulary',
+  ViewAssignment: 'vocabulary',
   Plugin: 'vocabulary',
 };
 
@@ -94,6 +95,7 @@ const TYPED_SECTIONS: Record<string, ChangeTypeSection> = {
   CreateWritingSystemChange: 'vocabulary',
   CreateCustomViewChange: 'vocabulary',
   EditCustomViewChange: 'vocabulary',
+  SetViewAssignmentChange: 'vocabulary',
   CreatePluginChange: 'vocabulary',
   EditPluginChange: 'vocabulary',
 

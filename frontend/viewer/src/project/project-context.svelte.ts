@@ -114,6 +114,11 @@ export class ProjectContext {
     return !!this.#features.current;
   }
 
+  /** Like {@link featuresLoaded}, but also true when loading them failed. */
+  public get featuresSettled(): boolean {
+    return this.featuresLoaded || !!this.#features.error;
+  }
+
   /** Re-fetch {@link features} from the API (e.g. after a test toggles demo write). */
   public refetchFeatures(): Promise<IMiniLcmFeatures | undefined> {
     return this.#features.refetch();

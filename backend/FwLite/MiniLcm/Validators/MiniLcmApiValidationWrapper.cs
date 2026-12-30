@@ -811,6 +811,11 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.DeleteCustomView(id);
     }
 
+    public Task SetDefaultView(string? viewId)
+    {
+        return _api.SetDefaultView(viewId);
+    }
+
     #endregion
 
     #region ReversalEntry
