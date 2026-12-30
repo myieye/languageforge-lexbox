@@ -1,0 +1,16 @@
+# Whole-project check notes
+Branch claude/lab-whole-project-check. Started Tue Dec 29 21:21:29 UTC 2026
+- Built: GeneratedProjects/HiddenData.cs (28 Sena 3 words with everything FwLite doesn't show), SyncedProject.Sena3WithHiddenData, Scenario.About (nothing outside these objects may change), Footprint/WholeProjectTests.cs. ~30 s per test. Runner /tmp/run/wp-run.sh, logs /tmp/run/wp-*.log (quote project text, never commit)
+- Lead 1: creating a publication rewrites all entries; 506 single-text custom fields go from <Str> to <AStr ws> in the file. liblcm or us? checking with a control
+- Clean so far: no edit, texts, word merge, delete, meaning create/move/reorder/delete, examples, pictures, components, variants
+- 35 single-edit scenarios on Sena 3: no loss found. All differences explained (FLEx does the same per liblcm control, or known choices)
+- Footprint/RandomEditTests.cs: random edits + FLEx edits, conservation of hidden data. Lead 2 (seed 2, round 3): a word analysis loses its grammatical info (WfiMorphBundle.Msa) after merge+undo+merge with combined meanings in one sync. Lead 3 (seed 3 round 0): order of meanings settles only in 2nd sync when FLEx makes a subsense while Lite reorders - known in T.md
+- Lead 2 REPRODUCED (Footprint/Throwaway.cs loop): word has two infos that differ only in stratum (or are equal); merging any word into it: liblcm MergeObject joins them, and word analyses that name only the info (no sense) lose it. Which one stays depends on guid order. Fix in LexEntryMerge.Merge; belongs on the branch of #255
+- FIXED lead 2: draft PR #318 (claude/merge-keeps-text-analyses 74db1f014, on #255). Merging it into lab branch; conflicts are two additions side by side
+- #318 closed, replaced by #319 (claude/merge-dynamic-keeps-text-analyses 0eb1cf650, on #288). PR 430 not testable here
+- Planted bugs, both caught, reverted: stratum not copied when a sense moves (Meaning_MovedToAnotherWord); deleting a sense empties a pronunciation (Meaning_Deleted)
+- Random run (3 seeds x 4 rounds) with the fix: only texts "lost" were those a Lite merge replaced by choice; rule corrected after that run, not run again
+- Seed 3 round 0: order of senses differs until the next sync (FLEx makes a subsense while Lite reorders). No data lost, not traced; T.md suspects #189
+- Tests still red on the lab branch BY EXPECTATION, not listed as known failures: scenario needs a control or UnseenIn. Explanations: merges = Lite writes the chosen texts where FLEx joins them, and keeps Msa of analyses where FLEx clears it; moving/deleting a parent sense promotes subsenses (#189/#118); deleting a semantic domain keeps its children (#118); renames set IsProtected (cause not checked); new writing system's font replaced by Charis SIL (maybe env); undo of merge / move back / PoS change = grammatical info re-created or shared; retry of these not all re-run
+- creating a publication rewrites all entries; liblcm then writes 506 single custom texts as AStr instead of Str (liblcm alone does it too; texts read back equal)
+- NOT done: recordings, writing system edits beyond create+move, restore after the sync, variant types, deleting pubs/types, undo of combined meanings, picture file changes, PR 430, scripture/notebook links to entries (project has none)

@@ -1,0 +1,18 @@
+# Second read of #319 + seed 3 trace (started 00:33 UTC Dec 30)
+- Plan P1: table test GrammaticalInfoInMergesTests (bridge) ; suspected gap: CombineSenses, word whose sense is 'into' or a third sense but names from's info -> cleared
+- 00:55 new table test FwDataMiniLcmBridge.Tests/MiniLcmTests/GrammaticalInfoInMergesTests.cs (~3000 merges, 14 s, FLEx's own MergeObject as control). REAL gap: combining meanings, a word whose meaning is the other one or a third loses its info. Fix: one method around both MergeObject calls instead of two separate rules
+- 00:46 fix = KeepInfoOfWords in LexEntryMerge.cs, table + MergeEntriesTests 141 green. New sync test MergeSyncGrammaticalInfoTests (chain, undo, FLEx edits)
+- PART 2 traced (/tmp/run/319b-trace.log; worktree /home/user/wt/subsenses = #308, temp TraceTable test): 50 cases of FLEx nesting + one Lite move. InsertSense moves a parent with its subsenses -> FLEx order differs from Lite after sync 1, sync 2 copies FLEx's order. 17 of 50 need sync 2, 12 of these undo Lite's move (parent and new subsense swapped). Not #189. Extra: 'a(b),c', Lite moves c above b -> diff says b moved -> b leaves a (nesting lost)
+- PART 2 done: test in #308 at 0e0dc02d7 (5 cases). Seed 3 = word with 2 meanings: FLEx nests b under a, Lite moves a below b -> Lite's reorder is undone at sync 2 (contradiction), nothing else lost. #138's rule (before it: endless loop), not #189
+- 00:49 sync test reds: (a) DerivationStep: merge rolled back, then the WHOLE sync crashes (investigate) (b) undo loses part of speech when infos were joined: maybe only because #111/#243 isn't in #288 -> try on the lab branch
+- 00:53 fix pushed on #319. Same sync test now on wholeproject worktree (merged, uncommitted test file) because #111/#243/#292 are there; log /tmp/run/319b-w1.log. Decision: leave the derivation-step throw (LIFT only, #292 needed, merge then not made in FLEx but contents move: rare + visible)
+- 00:55 on the lab branch (with #111/#243/#292) the sync test passes: chain, undo, FLEx edits, second sync empty. On #288/#319 alone, undoing a merge of words loses the part of speech in FLEx when infos were joined -> #288 must not ship without #243
+- Derivation step on lab: merge not made in FLEx, word comes back, no crash
+- NEXT: commit sync test (chain on #319, undo on lab), 3 planted bugs, Devin, PR body
+- 01:00 merged base aeeb0bb37 into #319 (local commit). Table got 'a third meaning has it too' because planted bug 3 went unnoticed; re-running + plants (/tmp/run/319b-plant.sh)
+- 01:03 #319 at 1398feb4e pushed, CI dispatched, Devin started; plants in /tmp/run/319b-plant.out
+- 01:10 #319 = 1398feb4e, body + record updated. Devin: 2 findings, both checked, no change (one meant so, one rare limit in the body)
+- CI at c1cb9e549 (run 52644300828): all .NET green; 2 WebKit scroll tests failed (entries-list:441, long-select:30), no frontend change in the PR
+- lab 9aa94414a holds #319 + undo test; whole-project merge scenarios + seeds 5,14 running: wp2-319b.sum
+- Table lesson: two planted bugs went unnoticed at first (third meaning had no equal/shared info)
+- Seed 3 stays red on the lab branch, on purpose
