@@ -19,6 +19,7 @@ svelte.run('label-style in components', rule, {
     '<Button>{busy ? $t`Syncing...` : $t`Sync now`}</Button>',
     '<Button>{$t`Open in ${plugin.name}`}</Button>',
     '<Button title={$t`This plugin can make changes. Click to make it ask.`} />',
+    "<Button>{$t`What I'm doing in Lexbox's help`}</Button>",
     // Not labels
     '<p>{$t`Loading Dictionaries...`}</p>',
     '<Input placeholder={$t`Find word...`} />',
@@ -32,6 +33,7 @@ svelte.run('label-style in components', rule, {
     {code: '<Dialog.Title>{$t`New Custom view`}</Dialog.Title>', errors: [{messageId: 'capital'}]},
     {code: '<XButton aria-label={$t`Clear Filter`} />', errors: [{messageId: 'capital'}]},
     {code: '<script>const title = $derived($t`Add Picture`);</script>', errors: [{messageId: 'capital'}]},
+    {code: "<Button>{$t`See the Word's history`}</Button>", errors: [{messageId: 'capital', data: {word: "Word's"}}]},
     {code: '<Button>{$t`Merge with...`}</Button>', errors: [{messageId: 'dots'}]},
     {code: '<AddDialog title={$t`Add ${name}...`} />', errors: [{messageId: 'dots'}]},
     {code: '<Button>{$t`Sync With...`}</Button>', errors: [{messageId: 'dots'}, {messageId: 'capital'}]},

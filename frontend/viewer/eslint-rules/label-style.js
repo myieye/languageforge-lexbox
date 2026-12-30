@@ -40,7 +40,8 @@ function wrongCapital(text) {
   const words = text.replace(/["“][^"“”]*["”]/g, ' x ').split(/\s+/).filter(Boolean);
   return words.find((word, i) => {
     if (i === 0 || /[.!?:]$/.test(words[i - 1])) return false;
-    const letters = word.replace(/^[^\p{L}{]+|[^\p{L}\d}]+$/gu, '');
+    // Without what is around it and without 's, 'm, 've...
+    const letters = word.replace(/^[^\p{L}{]+|[^\p{L}\d}]+$/gu, '').replace(/['’]\p{Ll}+$/u, '');
     return /^\p{Lu}/u.test(letters) && !NAMES.includes(letters) && !/\p{Lu}.*[\p{Lu}\d]/u.test(letters) && letters !== 'I';
   });
 }
@@ -53,7 +54,7 @@ export default {
     messages: {
       ellipsisCharacter: 'Write "..." as three dots.',
       dots: 'No "..." on a label, except while something runs ("Syncing..."). See "Labels" in AGENTS.md.',
-      capital: 'Only the first word and names have a capital in a label: "{{word}}". See "Labels" in AGENTS.md.',
+      capital: 'Only the first word and names have a capital in a label: "{{word}}". See "Labels" in AGENTS.md. A name goes into NAMES in label-style.js.',
     },
   },
   create(context) {
