@@ -364,6 +364,33 @@ public class ReviewMarkTests
         queries.Select(q => q.Normalized(NormalizationForm.FormD)).Should().OnlyContain(q => q.NeedsReview).And.OnlyContain(q => q.HasFilter);
     }
 
+    /// <summary>With every word of a large project marked, reading it all took seconds after each edit, because the screen shows how many are left</summary>
+    [Fact]
+    public async Task AnEditOrMarkOfOneWord_DoesNotLookAtTheWholeProjectAgain()
+    {
+        await using var device = MiniLcmApiFixture.Create();
+        await device.InitializeAsync();
+        await device.GetService<CurrentProjectService>().UpdateLastUser("somebody", "somebody");
+        var (first, second) = (await device.SeedEntry("first"), await device.SeedEntry("second"));
+        await device.Mark(first.Id, second.Id);
+        (await device.ToReview()).Should().BeEmpty();
+        var queries = device.GetService<ReviewQueries>();
+        var reads = queries.WholeProjectReads;
+        reads.Should().BePositive();
+
+        await device.Add(first.Gloss("later"));
+        (await device.ToReview()).Should().Equal(first.Id);
+        await device.Api.UpdateEntry(second.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "renamed"));
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+        await device.Mark(first.Id);
+        (await device.ToReview()).Should().Equal(second.Id);
+        queries.WholeProjectReads.Should().Be(reads);
+
+        await device.Api.DeleteSense(first.Id, first.Senses[0].Id);
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+        queries.WholeProjectReads.Should().Be(reads + 1, "the sense is gone, so nothing says which word it was in");
+    }
+
     /// <summary>The list scrolls to the selected word with this</summary>
     [Fact]
     public async Task ThePlaceInTheListOfWordsToReview()

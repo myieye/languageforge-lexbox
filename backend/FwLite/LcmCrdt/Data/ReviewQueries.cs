@@ -155,21 +155,64 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
         return rows.ToLookup(r => r.CommitId, r => r.Index);
     }
 
-    /// <summary>The words that need no check, as a JSON list of upper case ids. Kept until there is another commit, because it reads the whole project</summary>
+    internal int WholeProjectReads { get; private set; }
+
+    private record ReviewedWords(long LastCommit, Guid LastCommitId, string Ids);
+
+    /// <summary>
+    /// The words that need no check, as a JSON list of upper case ids. Kept until there is another commit, because it reads the whole project.
+    /// After edits of single words only those are looked at again
+    /// </summary>
     public async Task<string> GetReviewedEntryIds(LcmCrdtDbContext dbContext)
     {
         //only ever grows, and is read first, so a commit that comes meanwhile makes it stale
-        var lastCommit = await dbContext.Database.SqlQueryRaw<long>("SELECT coalesce(max(rowid), 0) AS Value FROM Commits").SingleAsync();
+        var last = (await Query(dbContext, "SELECT rowid, Id FROM Commits ORDER BY rowid DESC LIMIT 1", [], row => (RowId: row.GetInt64(0), Id: row.GetGuid(1)))).SingleOrDefault();
         var key = (nameof(GetReviewedEntryIds), projectService.ProjectData.ClientId, projectService.Project.DbPath);
-        if (cache.TryGetValue(key, out (long LastCommit, string Ids) kept) && kept.LastCommit == lastCommit) return kept.Ids;
-        var ids = await dbContext.Database.SqlQueryRaw<string>(
-            $"""
-            {Rule(MarkedWords)}
-            SELECT json_group_array(DISTINCT r.EntryId) AS Value FROM ReviewMark r
-            WHERE r.Seen IS NOT NULL AND r.Id NOT IN (SELECT MarkId FROM Unseen)
-            """).SingleAsync();
-        cache.Set(key, (lastCommit, ids), TimeSpan.FromMinutes(30));
+        var kept = cache.Get<ReviewedWords>(key);
+        if (kept is not null && (kept.LastCommit, kept.LastCommitId) == last) return kept.Ids;
+        var edited = kept is null ? null : await GetWordsEditedSince(dbContext, kept);
+        if (edited is null) WholeProjectReads++;
+        var ids = edited is null
+            ? (await Query(dbContext, ReviewedOf(MarkedWords), [], row => row.GetString(0))).Single()
+            : JsonSerializer.Serialize(JsonSerializer.Deserialize<string[]>(kept!.Ids)!
+                .Except(edited.Select(id => id.ToString().ToUpperInvariant()))
+                .Concat(JsonSerializer.Deserialize<string[]>((await Query(dbContext, ReviewedOf(AskedWords), edited, row => row.GetString(0))).Single())!));
+        cache.Set(key, new ReviewedWords(last.RowId, last.Id, ids), TimeSpan.FromMinutes(30));
         return ids;
+    }
+
+    private string ReviewedOf(string words) =>
+        $"""
+        {Rule(words)}
+        SELECT json_group_array(DISTINCT r.EntryId) FROM ReviewMark r
+        WHERE r.EntryId IN (SELECT Id FROM Word) AND r.Seen IS NOT NULL AND r.Id NOT IN (SELECT MarkId FROM Unseen)
+        """;
+
+    /// <summary>These can only touch the word that what they change is in, and change nothing about what is in which word</summary>
+    private static readonly string[] EditsOfOneWord =
+    [
+        JsonPatchChange<Entry>.TypeName, JsonPatchChange<Sense>.TypeName, JsonPatchChange<ExampleSentence>.TypeName,
+        nameof(SetPartOfSpeechChange), nameof(AddSemanticDomainChange), nameof(RemoveSemanticDomainChange), nameof(SetReviewMarkChange)
+    ];
+    private const int MaxEdits = 500;
+
+    /// <returns>Null when the commits since have more than edits of single words, or edit something that isn't there any more</returns>
+    private static async Task<Guid[]?> GetWordsEditedSince(LcmCrdtDbContext dbContext, ReviewedWords kept)
+    {
+        //SQLite may number the rows anew, or use a number again after a commit was removed. Then the kept one isn't in its place
+        var edits = await Query(dbContext,
+            $"""
+            SELECT coalesce(e.Id, s.EntryId, xs.EntryId, r.EntryId), {ChangeType} IN ({SqlList(EditsOfOneWord)})
+            FROM Commits k CROSS JOIN ChangeEntities c ON c.CommitId = k.Id
+                LEFT JOIN Entry e ON e.Id = c.EntityId
+                LEFT JOIN Sense s ON s.Id = c.EntityId
+                LEFT JOIN ExampleSentence x ON x.Id = c.EntityId LEFT JOIN Sense xs ON xs.Id = x.SenseId
+                LEFT JOIN ReviewMark r ON r.Id = c.EntityId
+            WHERE k.rowid > {kept.LastCommit} AND EXISTS (SELECT 1 FROM Commits WHERE rowid = {kept.LastCommit} AND Id = '{kept.LastCommitId.ToString().ToUpperInvariant()}')
+            LIMIT {MaxEdits + 1}
+            """, [], row => (EntryId: row.IsDBNull(0) ? (Guid?)null : row.GetGuid(0), IsEdit: row.GetBoolean(1)));
+        if (edits.Count is 0 or > MaxEdits || edits.Any(e => !e.IsEdit || e.EntryId is null)) return null;
+        return [.. edits.Select(e => e.EntryId!.Value).Distinct()];
     }
 
     //not EF's SqlQuery, which adds the type of the rows to the model that the whole process shares
