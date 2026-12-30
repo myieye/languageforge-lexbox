@@ -30,6 +30,8 @@ export interface StoredWord {
   topic?: ISemanticDomain;
   recording?: StoredFile;
   photo?: StoredFile;
+  /** The texts and recording that may be in the project from here, also when no answer came */
+  sent?: string[];
   /** What the project has got. If the word is gone later, somebody deleted it. */
   saved?: SavedParts;
 }
