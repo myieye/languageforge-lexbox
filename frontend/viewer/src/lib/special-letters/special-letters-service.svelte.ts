@@ -13,8 +13,9 @@ export function lettersAttribute(ws: ReadonlyDeep<IWritingSystem>, readonly: boo
   return ws.type === WritingSystemType.Vernacular && !ws.isAudio && !readonly ? {[LETTERS_ATTRIBUTE]: ws.wsId} : {};
 }
 
-const PAGE_SIZE = 100;
-const MAX_PAGES = 20;
+const READ_WHOLE_BELOW = 2000;
+const SAMPLE_PAGES = 5;
+const SAMPLE_PAGE_SIZE = 200;
 const SMALL_PROJECT = 500;
 const REFRESH_AFTER_MS = 60_000;
 
@@ -30,7 +31,7 @@ export class SpecialLettersService {
   #loadedAt?: number;
   #loading?: Promise<void>;
   #isSmall = false;
-  #typedOnKeyboard: Record<string, Set<string>> = {};
+  #typedOnKeyboard: Record<string, string[]> = {};
 
   constructor(
     private projectContext: ProjectContext,
@@ -45,8 +46,9 @@ export class SpecialLettersService {
     void this.storage.specialLetters.set(shown ? 'show' : 'hide');
   }
 
+  /** A writing system without any words yet gets the letters of the others. */
   lettersFor(wsId: string): string[] {
-    return this.#letters[wsId] ?? [];
+    return this.#letters[wsId] ?? this.#letters[ALL_VERNACULAR] ?? [];
   }
 
   /** Call when a field gets focus. Never throws: typing must not depend on this. */
@@ -74,22 +76,27 @@ export class SpecialLettersService {
   /** Someone who types these letters without the buttons has a keyboard for them, so the row goes away by itself. */
   onTyped(wsId: string, text: string): void {
     const letters = this.lettersFor(wsId);
-    const typed = (this.#typedOnKeyboard[wsId] ??= new Set());
-    lettersIn(text, letters).forEach((letter) => typed.add(letter));
-    const hasKeyboard = letters.length > 0 && typed.size >= letters.length / 2;
+    const typed = (this.#typedOnKeyboard[wsId] ??= []);
+    typed.push(...lettersIn(text, letters).filter((letter) => !typed.includes(letter)));
+    const hasKeyboard = letters.length > 0 && typed.length >= letters.length / 2;
     if (hasKeyboard && !this.storage.specialLetters.current) this.setShown(false);
   }
 }
 
-/** Reads evenly spaced pages, so a large project takes no longer than a middling one. */
+/**
+ * Every page costs a sort of the whole project, so a large one is only sampled.
+ * TODO before this ships: a backend query for the forms alone reads 50,000 words in about 0.1 s.
+ */
 async function sampleWords(api: IMiniLcmJsInvokable): Promise<{entryCount: number; byWs: Record<string, string[]>}> {
   const entryCount = await api.countEntries(undefined, undefined);
-  const pages = Math.min(MAX_PAGES, Math.ceil(entryCount / PAGE_SIZE));
+  const isLarge = entryCount > READ_WHOLE_BELOW;
+  const pages = isLarge ? SAMPLE_PAGES : 1;
+  const count = isLarge ? SAMPLE_PAGE_SIZE : READ_WHOLE_BELOW;
   const byWs: Record<string, string[]> = {[ALL_VERNACULAR]: []};
   for (let page = 0; page < pages; page++) {
     const offset = Math.floor((page * entryCount) / pages);
     const order = {field: SortField.Headword, writingSystem: 'default', ascending: true};
-    for (const entry of await api.getEntries({offset, count: PAGE_SIZE, order})) addForms(entry, byWs);
+    for (const entry of await api.getEntries({offset, count, order})) addForms(entry, byWs);
   }
   return {entryCount, byWs};
 }

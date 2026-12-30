@@ -8,6 +8,5 @@ export function insertTextAtCursor(text: string): void {
   const event = new CustomEvent<string>(INSERT_TEXT_EVENT, {detail: text, cancelable: true});
   if (!field.dispatchEvent(event)) return;
   // Deprecated, but nothing else keeps the browser's own undo working. Assigning the value clears it.
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
   document.execCommand('insertText', false, text);
 }

@@ -407,6 +407,10 @@ msgstr "Activity"
 msgid "Activity view failed"
 msgstr "Activity view failed"
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Acute accent"
+msgstr "Acute accent"
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
@@ -919,10 +923,22 @@ msgstr "Can't reach the other device. Check that you're on its Wi-Fi network. Re
 msgid "Cancel"
 msgstr "Cancel"
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Capital letter"
+msgstr "Capital letter"
+
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Caption"
 msgstr "Caption"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Caron"
+msgstr "Caron"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Cedilla"
+msgstr "Cedilla"
 
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/AuthorNameLine.svelte
@@ -1005,6 +1021,10 @@ msgstr "Choose a folder"
 #: src/lib/components/ThemePicker.svelte
 msgid "Choose theme"
 msgstr "Choose theme"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Circumflex"
+msgstr "Circumflex"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Display as"
@@ -1589,6 +1609,10 @@ msgstr "Don't run it"
 #: src/project/tasks/TaskView.svelte
 msgid "Done"
 msgstr "Done"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Dot below"
+msgstr "Dot below"
 
 #. Notification action button
 #: src/home/Server.svelte
@@ -2383,6 +2407,10 @@ msgstr "Got it"
 msgid "Grammatical info."
 msgstr "Grammatical info."
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Grave accent"
+msgstr "Grave accent"
+
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
 msgid "green"
@@ -2412,6 +2440,10 @@ msgstr "Help & More"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
 msgstr "Hide"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Hide special letters"
+msgstr "Hide special letters"
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -2630,6 +2662,10 @@ msgstr "Lexeme form or Citation form is required"
 msgid "Light"
 msgstr "Light"
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Line below"
+msgstr "Line below"
+
 #. Section header in the entry list view options popup. Controls whether the entry list shows simple rows or a preview. Options below it: "Simple" and "Preview".
 #: src/project/browse/EntryListViewOptions.svelte
 msgid "List mode"
@@ -2744,6 +2780,10 @@ msgstr "Logs and settings"
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Louw-Nida codes"
 msgstr "Louw-Nida codes"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Macron"
+msgstr "Macron"
 
 #. Footer text in the project sidebar. The emoji flags are the countries of origin of the development team — do not translate.
 #: src/project/ProjectSidebar.svelte
@@ -3343,6 +3383,10 @@ msgstr "Offline, unable to open file"
 #: src/project/sync/SyncMethodList.svelte
 msgid "Offline. Your changes are saved on this device."
 msgstr "Offline. Your changes are saved on this device."
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Ogonek"
+msgstr "Ogonek"
 
 #. Sort option in activity view — earliest commit first.
 #: src/lib/activity/ActivityFilter.svelte
@@ -4552,6 +4596,11 @@ msgstr "Sort writing system"
 msgid "Source"
 msgstr "Source"
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+#: src/project/browse/EditorViewOptions.svelte
+msgid "Special letters"
+msgstr "Special letters"
+
 #. Filter option
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
@@ -5021,6 +5070,10 @@ msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies 
 msgid "This word may already exist"
 msgstr "This word may already exist"
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Tilde"
+msgstr "Tilde"
+
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
 msgid "Toggle filters"
@@ -5109,6 +5162,10 @@ msgstr "Try one of the examples below on your own data, or make a new plugin wit
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Turn analytics back on"
 msgstr "Turn analytics back on"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Two dots above"
+msgstr "Two dots above"
 
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -5419,6 +5476,7 @@ msgstr "View {0}"
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
+#: src/project/browse/EditorViewOptions.svelte
 msgid "View options"
 msgstr "View options"
 

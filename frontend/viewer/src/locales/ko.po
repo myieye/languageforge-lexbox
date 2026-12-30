@@ -412,6 +412,10 @@ msgstr "활동"
 msgid "Activity view failed"
 msgstr ""
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Acute accent"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
@@ -924,10 +928,22 @@ msgstr ""
 msgid "Cancel"
 msgstr "취소"
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Capital letter"
+msgstr ""
+
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Caption"
 msgstr "설명"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Caron"
+msgstr ""
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Cedilla"
+msgstr ""
 
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/AuthorNameLine.svelte
@@ -1010,6 +1026,10 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "Choose theme"
 msgstr "테마 선택"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Circumflex"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Display as"
@@ -1594,6 +1614,10 @@ msgstr ""
 #: src/project/tasks/TaskView.svelte
 msgid "Done"
 msgstr "완료"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Dot below"
+msgstr ""
 
 #. Notification action button
 #: src/home/Server.svelte
@@ -2388,6 +2412,10 @@ msgstr ""
 msgid "Grammatical info."
 msgstr "문법 정보."
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Grave accent"
+msgstr ""
+
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
 msgid "green"
@@ -2417,6 +2445,10 @@ msgstr "도움말 및 기타 정보"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
 msgstr "숨기기"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Hide special letters"
+msgstr ""
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -2635,6 +2667,10 @@ msgstr "Lexeme 양식 또는 인용 양식이 필요합니다."
 msgid "Light"
 msgstr "빛"
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Line below"
+msgstr ""
+
 #. Section header in the entry list view options popup. Controls whether the entry list shows simple rows or a preview. Options below it: "Simple" and "Preview".
 #: src/project/browse/EntryListViewOptions.svelte
 msgid "List mode"
@@ -2748,6 +2784,10 @@ msgstr ""
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Louw-Nida codes"
+msgstr ""
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Macron"
 msgstr ""
 
 #. Footer text in the project sidebar. The emoji flags are the countries of origin of the development team — do not translate.
@@ -3347,6 +3387,10 @@ msgstr "오프라인 상태라 파일을 열 수 없습니다"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Offline. Your changes are saved on this device."
+msgstr ""
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Ogonek"
 msgstr ""
 
 #. Sort option in activity view — earliest commit first.
@@ -4557,6 +4601,11 @@ msgstr "정렬 쓰기 시스템"
 msgid "Source"
 msgstr ""
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+#: src/project/browse/EditorViewOptions.svelte
+msgid "Special letters"
+msgstr ""
+
 #. Filter option
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
@@ -5026,6 +5075,10 @@ msgstr "이렇게 하면 렉스박스에서 프로젝트의 FieldWorks Lite 및 
 msgid "This word may already exist"
 msgstr "이 단어는 이미 존재할 수도 있습니다"
 
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Tilde"
+msgstr ""
+
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
 msgid "Toggle filters"
@@ -5114,6 +5167,10 @@ msgstr ""
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Turn analytics back on"
 msgstr "분석 기능을 다시 켜기"
+
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Two dots above"
+msgstr ""
 
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -5424,6 +5481,7 @@ msgstr ""
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
+#: src/project/browse/EditorViewOptions.svelte
 msgid "View options"
 msgstr ""
 
