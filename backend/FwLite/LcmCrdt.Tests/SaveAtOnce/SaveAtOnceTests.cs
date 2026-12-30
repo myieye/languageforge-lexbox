@@ -276,6 +276,27 @@ public class SaveAtOnceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MarkingACommentAsRead_WaitsForAnUpdateWithoutBlockingTheThread()
+    {
+        using var atLastStep = new SemaphoreSlim(0);
+        using var goOn = new SemaphoreSlim(0);
+        var update = Task.Run(() => Api.UpdateEntry(_entry, Edited(_entry), InterceptedApi.Create(Api, method =>
+        {
+            if (method != LastStep) return;
+            atLastStep.Release();
+            goOn.Wait(TimeSpan.FromSeconds(10));
+        })));
+        (await atLastStep.WaitAsync(TimeSpan.FromSeconds(30))).Should().BeTrue();
+
+        // can be the UI thread, which the viewer needs
+        var mark = Api.MarkAllCommentsRead();
+
+        update.IsCompleted.Should().BeFalse("the call must return before the update is done");
+        goOn.Release();
+        await Task.WhenAll(update, mark).WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
     public async Task WhatWasStartedDuringAnUpdate_CanStillReadAfterIt()
     {
         var updated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
