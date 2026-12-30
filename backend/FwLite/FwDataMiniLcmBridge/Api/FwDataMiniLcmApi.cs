@@ -9,6 +9,7 @@ using Gridify;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
+using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.Media;
@@ -1091,25 +1092,24 @@ public partial class FwDataMiniLcmApi(
     {
         var entries = GetLexEntries(predicate, filterOptions);
         var matchDiacritics = filterOptions?.MatchDiacritics ?? false;
-        // With extra fields searched, entries that only match one of them rank below every core match:
-        // definition-only matches first, then those of examples, translations, notes and custom fields
-        Func<ILexEntry, int>? extraFieldTier = null;
-        if (ExtraFieldsSearchPredicate(query, filterOptions) is not null)
+        Func<ILexEntry, int>? otherMatchRank = null;
+        if (order.Field == SortField.SearchRelevance && !string.IsNullOrEmpty(query))
         {
-            var definitionMatch = ExtraFieldsSearchPredicate(query, filterOptions! with { SearchFields = filterOptions.SearchFields & ExtraSearchFields.Definition });
-            extraFieldTier = entry => CoreSearchMatch(entry, query!, matchDiacritics) ? 0 : definitionMatch?.Invoke(entry) == true ? 1 : 2;
+            var definitionMatch = ExtraFieldsSearchPredicate(query, filterOptions is null ? null : filterOptions with { SearchFields = filterOptions.SearchFields & ExtraSearchFields.Definition });
+            otherMatchRank = entry => FormOrGlossMatchRank(entry, query, matchDiacritics)
+                ?? (definitionMatch?.Invoke(entry) == true ? StringExtensions.DefinitionMatchRank : StringExtensions.OtherFieldMatchRank);
         }
-        return ApplySorting(order, entries, query, matchDiacritics, extraFieldTier);
+        return ApplySorting(order, entries, query, matchDiacritics, otherMatchRank);
     }
 
-    private IEnumerable<ILexEntry> ApplySorting(SortOptions order, IEnumerable<ILexEntry> entries, string? query, bool matchDiacritics, Func<ILexEntry, int>? extraFieldTier = null)
+    private IEnumerable<ILexEntry> ApplySorting(SortOptions order, IEnumerable<ILexEntry> entries, string? query, bool matchDiacritics, Func<ILexEntry, int>? otherMatchRank = null)
     {
         var sortWs = GetWritingSystemHandle(order.WritingSystem, WritingSystemType.Vernacular);
         var headwordComparer = GetHeadwordComparer(sortWs);
         var stemSecondaryOrder = MorphTypeRepository.GetObject(MoMorphTypeTags.kguidMorphStem).SecondaryOrder;
         if (order.Field == SortField.SearchRelevance)
         {
-            return entries.ApplyRoughBestMatchOrder(order, sortWs, headwordComparer, stemSecondaryOrder, query, matchDiacritics, extraFieldTier);
+            return entries.ApplyRoughBestMatchOrder(order, sortWs, headwordComparer, stemSecondaryOrder, query, matchDiacritics, otherMatchRank);
         }
 
         return entries.ApplyHeadwordOrder(order, sortWs, headwordComparer, stemSecondaryOrder);
@@ -1177,6 +1177,13 @@ public partial class FwDataMiniLcmApi(
         return entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
                entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
                entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
+    }
+
+    // null if neither the word nor a gloss matches, see EntryQueryHelpers.FormOrGlossMatchRank in LcmCrdt
+    private static int? FormOrGlossMatchRank(ILexEntry entry, string query, bool matchDiacritics)
+    {
+        if (entry.SearchHeadWord(query, matchDiacritics) || entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true) return 0;
+        return entry.AllSenses.Min(s => s.Gloss.GlossMatchRank(entry.Cache, query, matchDiacritics));
     }
 
     // null unless the options ask for extra fields and the query is long enough for them (same rule as LcmCrdt)
