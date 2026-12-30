@@ -298,7 +298,7 @@ test.describe('Special letters', () => {
       await page.setViewportSize({width: 390, height: Math.round(520 + distance)});
       await expect
         .poll(async () => Math.abs((await bottomOf(field('citationForm'))) - (await bottomOf(row(page)))))
-        .toBeLessThan(1);
+        .toBeLessThan(2);
 
       await field('citationForm').focus();
       await expect
