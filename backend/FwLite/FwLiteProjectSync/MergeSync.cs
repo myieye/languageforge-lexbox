@@ -326,8 +326,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             // Not through the validation: a merge that it would refuse is already made, and refusing it would stop every later sync
             IMiniLcmApi api = _isDryRun ? fwdataApi : fwdata;
             var current = await fwdata.GetEntry(targetId) ?? entries[targetId];
-            changes++;
             if (!await TryMerge(sourceId, targetId, () => api.MergeEntries(entries[sourceId], current, target[targetId], combined))) continue;
+            changes++;
             foreach (var senseId in combined.Keys) left.Remove(senseId);
             foreach (var senseId in entryOf.Where(s => s.Value == sourceId).Select(s => s.Key).ToArray()) entryOf[senseId] = targetId;
 
@@ -340,12 +340,13 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             {
                 await CreateMissingEntry(entry.Id);
                 await fwdataApi.CreateSense(entry.Id, WithoutContents(sense));
+                changes++;
                 entries[entry.Id] = entries[entry.Id] with { Senses = [.. entries[entry.Id].Senses, WithoutContents(sense)] };
                 entryOf[intoId] = entry.Id;
             }
-            changes++;
             if (_isDryRun) Record(fwdataApi, senseId, intoId);
-            else await TryMerge(senseId, intoId, () => fwdata.CombineSenses(senseId, intoId, sense));
+            else if (!await TryMerge(senseId, intoId, () => fwdata.CombineSenses(senseId, intoId, sense))) continue;
+            changes++;
         }
 
         if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes, 0);
