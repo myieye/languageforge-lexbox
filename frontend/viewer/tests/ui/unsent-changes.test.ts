@@ -62,7 +62,7 @@ for (const {name, viewport} of [
 for (const {status, unsent, color, says} of [
   {status: SyncStatus.Success, unsent: 0, color: 'bg-green-500', says: 'Synced'},
   {status: SyncStatus.Success, unsent: 3, color: 'bg-amber-500', says: threeUnsent},
-  {status: SyncStatus.NoServer, unsent: 0, color: 'bg-muted-foreground', says: 'No server configured'},
+  {status: SyncStatus.NoServer, unsent: 0, color: 'bg-muted-foreground', says: 'Only on this device'},
   {status: SyncStatus.Offline, unsent: 3, color: 'bg-red-500', says: 'Offline'},
 ]) {
   test(`the sidebar's dot is ${color} and says "${says}" with status ${status} and ${unsent} unsent`, async ({page}) => {
