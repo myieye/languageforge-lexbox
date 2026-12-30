@@ -236,7 +236,7 @@ public class OAuthClient
     /// or been revoked, so a true result means "was signed in", not "can get a token right now". That gap
     /// only surfaces when a token is actually acquired (<see cref="GetAuth"/>), which removes the dead account.
     /// </summary>
-    public async ValueTask<bool> IsSignedIn()
+    public virtual async ValueTask<bool> IsSignedIn()
     {
         await ConfigureCache();
         var accounts = await _application.GetAccountsAsync();
@@ -366,7 +366,7 @@ public class OAuthClient
         return auth?.Account.Username;
     }
 
-    public async Task<LexboxUser?> GetCurrentUser()
+    public virtual async Task<LexboxUser?> GetCurrentUser()
     {
         var auth = await GetAuth();
         return auth?.Account.Username is null ? null : new LexboxUser(auth.Account.Username, auth.Account.HomeAccountId.ObjectId);
@@ -391,7 +391,7 @@ public class OAuthClient
     /// <summary>
     /// Returns null when no auth token is available; see <see cref="GetAuth"/> for the cases that produce null.
     /// </summary>
-    public async ValueTask<HttpClient?> CreateHttpClient()
+    public virtual async ValueTask<HttpClient?> CreateHttpClient()
     {
         var auth = await GetAuth();
         if (auth is null) return null;
