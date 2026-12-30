@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /**
-   * Whether a search also looks in definitions, examples and custom fields.
+   * Whether a search also looks in definitions, examples, notes and custom fields.
    * 'auto': on for the current search, set by the list's "more results" button, until the search box is emptied.
    * 'on': the user's own choice, for every search.
    */
@@ -21,7 +21,8 @@
   import ViewT from '$lib/views/ViewT.svelte';
   import {Input} from '$lib/components/ui/input';
   import OpFilter from './filter/OpFilter.svelte';
-  import {CUSTOM_FIELD_OPS, isEmptyOp, TEXT_OPS} from './filter/field-filter';
+  import {isEmptyOp} from './filter/field-filter';
+  import {CUSTOM_FIELD_OPS, FILTER_FIELDS, filterFieldConfig, type FilterField} from './filter/filter-fields';
   import WsSelect from './filter/WsSelect.svelte';
   import FieldSelect from './filter/FieldSelect.svelte';
   import MissingSelect from './filter/MissingSelect.svelte';
@@ -31,7 +32,7 @@
   import MorphTypeSelect from './filter/MorphTypeSelect.svelte';
   import CommentSelect from './filter/CommentSelect.svelte';
   import {sameFilter, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
-  import {FILTER_FIELDS, morphTypesOf, noFilters, type FilterField} from './list-query';
+  import {morphTypesOf, noFilters} from './list-query';
   import {useBrowseState} from './browse-state.svelte';
   import {Icon} from '$lib/components/ui/icon';
   import Label from '$lib/components/ui/label/label.svelte';
@@ -105,13 +106,16 @@
 
   const canReset = $derived(filtersActive || !!query.search || filters.fieldText !== '' || !morphTypesAtDefault);
 
-  const isCustomField = $derived(isCustomFieldId(filters.field));
   function wsTypeOf(field: FilterField | CustomFieldId) {
-    return isCustomFieldId(field) ? undefined : FILTER_FIELDS[field];
+    return isCustomFieldId(field) ? undefined : FILTER_FIELDS[field].ws;
   }
+  function opsOf(field: FilterField | CustomFieldId) {
+    return isCustomFieldId(field) ? CUSTOM_FIELD_OPS : filterFieldConfig(field).ops;
+  }
+  const fieldEntity = $derived(isCustomFieldId(filters.field) ? customFieldService.find(filters.field)?.entity ?? 'entry' : filterFieldConfig(filters.field).entity);
   function setField(field: FilterField | CustomFieldId) {
     if (wsTypeOf(field) !== wsTypeOf(filters.field)) filters.fieldWs = undefined;
-    if (!(isCustomFieldId(field) ? CUSTOM_FIELD_OPS : TEXT_OPS).includes(filters.fieldOp)) filters.fieldOp = 'contains';
+    if (!opsOf(field).includes(filters.fieldOp)) filters.fieldOp = 'contains';
     filters.field = field;
   }
 
@@ -177,16 +181,16 @@
               bind:checked={() => moreFieldsMode === 'on', (checked) => moreFieldsMode = checked ? 'on' : 'off'}
               bind:indeterminate={() => moreFieldsMode === 'auto', () => {}}
               wrap
-              label={searchesCustomFields ? $t`Also search definitions, examples and custom fields` : $t`Also search definitions and examples`}
+              label={searchesCustomFields ? $t`Also search definitions, examples, notes and custom fields` : $t`Also search definitions, examples and notes`}
               aria-describedby="{uid}-more-fields-hint" />
             <!-- A visible line, not a tooltip: it has to be readable on a phone. The box's margins and ps-12 line both up with the switch above. -->
             <p id="{uid}-more-fields-hint" class="ps-12 max-md:-mt-2 text-xs text-muted-foreground">
               {#if moreFieldsMode === 'auto'}
                 {$t`On for this search, from "more results". Turns off when you clear the search.`}
               {:else if searchesCustomFields}
-                {$t`Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more.`}
+                {$t`Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more.`}
               {:else}
-                {$t`Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more.`}
+                {$t`Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more.`}
               {/if}
             </p>
           </div>
@@ -248,11 +252,11 @@
                 <FieldSelect bind:value={() => filters.field, setField} />
                 <!-- Writing System Picker -->
                 {#if !isCustomFieldId(filters.field)}
-                  <WsSelect bind:value={filters.fieldWs} wsType={FILTER_FIELDS[filters.field]} />
+                  <WsSelect bind:value={filters.fieldWs} wsType={FILTER_FIELDS[filters.field].ws} />
                 {/if}
               </div>
               <div class="flex flex-row gap-2 flex-1">
-                <OpFilter bind:value={filters.fieldOp} offered={isCustomField ? CUSTOM_FIELD_OPS : TEXT_OPS} />
+                <OpFilter bind:value={filters.fieldOp} offered={opsOf(filters.field)} entity={fieldEntity} />
                 {#if !isEmptyOp(filters.fieldOp)}
                   <Input
                     bind:value={filters.fieldText}

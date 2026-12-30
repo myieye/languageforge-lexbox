@@ -21,7 +21,7 @@ public class EntryFilterMapProvider : EntryFilterMapProvider<Entry>
         EntryFilter.NormalizeEmptyToEmptyList<SemanticDomain>;
     public override Expression<Func<Entry, object?>> EntrySensesExampleSentences => e => e.Senses.Select(s => s.ExampleSentences);
     public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentence =>
-        (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Json.Value(example.Sentence, ms => ms[ws])!.GetPlainText());
+        (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Json.PlainText(example.Sentence, ws));
     //Sql.Property reaches the raw jsonb column (like SemanticDomains) so the empty-list check compares the column (= '[]').
     public override Expression<Func<Entry, object?>> EntrySensesExampleSentencesTranslations =>
         e => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)));
@@ -50,13 +50,13 @@ public class EntryFilterMapProvider : EntryFilterMapProvider<Entry>
     public override Expression<Func<Entry, object?>> EntrySenses => e => e.Senses;
 
     public override Expression<Func<Entry, string, object>> EntrySensesGloss =>
-        (entry, ws) => entry.Senses.Select(s => Json.Value(s.Gloss, ms => ms[ws]));
+        (entry, ws) => entry.Senses.Select(s => Json.PlainText(s.Gloss, ws));
     public override Expression<Func<Entry, string, object>> EntrySensesDefinition =>
-        (entry, ws) => entry.Senses.Select(s => Json.Value(s.Definition, ms => ms[ws])!.GetPlainText());
-    public override Expression<Func<Entry, string, object>> EntryNote => (entry, ws) => Json.Value(entry.Note, ms => ms[ws])!.GetPlainText();
-    public override Expression<Func<Entry, string, object>> EntryLexemeForm => (entry, ws) => Json.Value(entry.LexemeForm, ms => ms[ws])!;
-    public override Expression<Func<Entry, string, object>> EntryCitationForm => (entry, ws) => Json.Value(entry.CitationForm, ms => ms[ws])!;
-    public override Expression<Func<Entry, string, object>> EntryLiteralMeaning => (entry, ws) => Json.Value(entry.LiteralMeaning, ms => ms[ws])!.GetPlainText();
+        (entry, ws) => entry.Senses.Select(s => Json.PlainText(s.Definition, ws));
+    public override Expression<Func<Entry, string, object>> EntryNote => (entry, ws) => Json.PlainText(entry.Note, ws);
+    public override Expression<Func<Entry, string, object>> EntryLexemeForm => (entry, ws) => Json.PlainText(entry.LexemeForm, ws);
+    public override Expression<Func<Entry, string, object>> EntryCitationForm => (entry, ws) => Json.PlainText(entry.CitationForm, ws);
+    public override Expression<Func<Entry, string, object>> EntryLiteralMeaning => (entry, ws) => Json.PlainText(entry.LiteralMeaning, ws);
     public override Expression<Func<Entry, object?>> EntryMorphType => e => e.MorphType;
     public override Expression<Func<Entry, object?>> EntryComplexFormTypes => e => e.ComplexFormTypes;
     public override Func<string, object>? EntryComplexFormTypesConverter => EntryFilter.NormalizeEmptyToEmptyList<ComplexFormType>;

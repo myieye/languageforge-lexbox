@@ -1,7 +1,8 @@
 import type {IPartOfSpeech, IPublication, ISemanticDomain, ViewBase} from '$lib/dotnet-types';
 import type {WritingSystemSelection} from '$project/data';
-import {customFieldClause, fieldFilterClause, isEmptyOp, semanticDomainFilterClause, type Op} from './filter/field-filter';
 import {isCustomFieldId, type CustomField, type CustomFieldId} from '$lib/views/custom-fields';
+import {customFieldClause, emptyFilterClause, fieldFilterClause, isEmptyOp, semanticDomainFilterClause, type Op} from './filter/field-filter';
+import {FILTER_FIELDS, type FilterField} from './filter/filter-fields';
 import {isNoFilter, sameFilter, toGridify, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
 import type {SortChoice} from './sort/options';
 
@@ -22,13 +23,6 @@ const COMMENT_CLAUSES = {
   unresolved: 'OpenCommentThreads!=null',
 } as const;
 export type CommentFilter = keyof typeof COMMENT_CLAUSES;
-
-export const FILTER_FIELDS = {
-  'lexemeForm': 'vernacular-no-audio',
-  'citationForm': 'vernacular-no-audio',
-  'senses.gloss': 'analysis-no-audio',
-} as const satisfies Record<string, WritingSystemSelection>;
-export type FilterField = keyof typeof FILTER_FIELDS;
 
 /** What the user narrowed the word list to. */
 export interface ListFilters {
@@ -52,7 +46,7 @@ export interface ListFilters {
 /** Everything that decides what the word list shows. Plain data, so it can be saved and compared. */
 export interface ListQuery {
   search: string;
-  /** Also search definitions and examples, for this search only. */
+  /** Also search definitions, examples, notes and custom fields, for this search only. */
   moreFields: boolean;
   /** Left out: the best match while searching, else the headword. */
   sort?: SortChoice;
@@ -96,8 +90,10 @@ function fieldClause({field, fieldWs, fieldOp, fieldText}: ListFilters, {matchDi
     const customField = customFields.find(({fieldId}) => fieldId === field);
     return customField && customFieldClause(customField, fieldOp, fieldText, matchDiacritics);
   }
-  const usedWs = fieldWs ?? wsIds(FILTER_FIELDS[field]);
-  if (!fieldText || !usedWs.length || isEmptyOp(fieldOp)) return undefined;
+  const usedWs = fieldWs ?? wsIds(FILTER_FIELDS[field].ws);
+  if (!usedWs.length) return undefined;
+  if (isEmptyOp(fieldOp)) return emptyFilterClause(field, usedWs, fieldOp);
+  if (!fieldText) return undefined;
   return fieldFilterClause(field, usedWs, fieldOp, fieldText, matchDiacritics);
 }
 

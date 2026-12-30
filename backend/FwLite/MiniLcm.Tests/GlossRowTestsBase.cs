@@ -165,6 +165,22 @@ public abstract class GlossRowTestsBase : MiniLcmTestBase
         (await Rows("wa", new GlossRowOptions { SearchFields = ExtraSearchFields.AllOnly })).Should().BeEmpty();
     }
 
+    /// <summary>A note belongs to the word, so it brings all its meanings</summary>
+    [Fact]
+    public async Task ASearchInNotes_ListsEveryMeaningOfTheWord()
+    {
+        var word = await Word("madzi", Meaning("lake"), Meaning("juice"));
+        await Word("nyanja", Meaning("sea"));
+        var after = word.Copy();
+        after.Note = new() { ["en"] = new RichString("ask about water", "en") };
+        await Api.UpdateEntry(word, after);
+
+        (await Rows("water", new GlossRowOptions { SearchFields = ExtraSearchFields.AllOnly })).Should().Equal("juice/madzi", "lake/madzi");
+        (await Rows("water", new GlossRowOptions { SearchFields = ExtraSearchFields.Definition | ExtraSearchFields.Examples })).Should().BeEmpty();
+        (await Rows(null, new GlossRowOptions { Filter = new() { GridifyFilter = "Note[en fr]#di*water" } })).Should().Equal("juice/madzi", "lake/madzi");
+        (await Rows(null, new GlossRowOptions { Filter = new() { GridifyFilter = "Senses.Definition[en fr]=,Senses.Gloss[en fr]#di^la" } })).Should().Equal("lake/madzi");
+    }
+
     [Fact]
     public async Task TheIndex_IsThatOfTheMeaning_OrOfTheFirstRowOfTheWord()
     {

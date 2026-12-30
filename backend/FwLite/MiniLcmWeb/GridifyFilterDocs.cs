@@ -57,6 +57,7 @@ public static class GridifyFilterDocs
             - `CustomFields` hold text in any writing system and take the id of the custom field, e.g. `Senses.CustomFields[<id>]#di*coast`. `=` finds those without text. A field whose texts aren't known, such as a date or a deleted one, matches nothing.
             - Text operators: `#*` contains, `#^` starts with, `#$` ends with, `#=` equals. They match case and diacritics. Put `i` after the `#` to ignore case, `d` to ignore diacritics (accents, tone marks), or `di` for both, e.g. `#i^` or `#di=`. In a URL, write `#` as `%23`.
             - A text field with no value: `LexemeForm[en]=`. With a value: `LexemeForm[en]!=`.
+            - Several writing systems at once, with spaces between: `Senses.Definition[en fr]=` finds entries with a sense whose definition has no text in either, `Senses.Definition[en fr]!=` those with one that has some. Text operators look at each text. Other comparisons take one writing system.
             - Other fields: `=` equals, `!=` not equals, `^` starts with, `!^` does not start with, `<` `>` `<=` `>=`.
             - Combine with `,` (and) and `|` (or), group with `( )`.
             - Escape `( ) , | \` in values with a backslash, `/i` at the end of a value as `\/i`, and `#` in a value as `\#`. A value that starts with `=`, `!`, `^`, `$`, `<`, `>` or `*` needs that character escaped too.

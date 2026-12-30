@@ -127,16 +127,31 @@ Type in the box above the word list. FieldWorks Lite looks in the word itself an
 glosses, and marks what matched. If the list doesn't show the text that matched, the word gets
 an extra line with it.
 
-When your search has 3 letters or more, it can also look in definitions, example sentences
-and their translations. If it finds any there, a button after the words says how many, for
-example **3 more results**, **In definitions and examples**. Select it to list them. On a project you opened from FieldWorks Classic on this
-computer, the button says **Search definitions and examples** and looks only when you select it.
+When your search has 3 letters or more, it can also look in definitions, example sentences,
+their translations and the notes of words. If it finds any there, a button after the words says how many, for
+example **3 more results**, **In definitions, examples and notes**. Select it to list them. On a project you opened from FieldWorks Classic on this
+computer, the button says **Search definitions, examples and notes** and looks only when you select it.
 
 To get these results for every search, select the filter icon in the search box and check
-**Also search definitions and examples**.
+**Also search definitions, examples and notes**.
 
-If your team added its own fields, both name them too, for example **In definitions, examples and
-custom fields**. See [Use custom fields](/fw-lite/custom-fields#find-words-by-their-custom-fields).
+If your team added its own fields, both name them too, for example **In definitions, examples,
+notes and custom fields**. See [Use custom fields](/fw-lite/custom-fields#find-words-by-their-custom-fields).
+
+## List words by one field
+
+To list the words with a certain text in one field, select the filter icon in the search box. Under
+**Specific field**, choose the field: the word, its gloss, definition, example sentence, example
+translation or note, or a field your team added. You see only the fields that your
+[view](/fw-lite/views) shows. Beside it, choose the languages to look in.
+
+Then choose how to compare, for example **Contains**, **Starts with** or **Ends with**, and type the
+text. A word can have several meanings and examples. It is listed as soon as one of them fits.
+
+To find what still has to be filled in, choose **Is empty in a meaning** (**Is empty in a sense** in
+the FieldWorks Classic view), or **Is empty in an example** for an example field. A word with three
+examples is then listed if one of them lacks the text in all the languages you chose. A word without
+any example isn't: for those, choose **Example sentences** under **Incomplete words**.
 
 ## Find words that seem to be missing
 

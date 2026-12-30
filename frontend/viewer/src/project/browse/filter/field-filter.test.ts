@@ -28,9 +28,9 @@ describe('fieldFilterClause', () => {
     expect(fieldFilterClause('LexemeForm', ['en'], op, 'ab', matchDiacritics)).toBe(`(${expected})`);
   });
 
-  it('ors the writing systems', () => {
-    expect(fieldFilterClause('Senses.Gloss', ['en', 'fr'], 'contains', 'ab', false))
-      .toBe('(Senses.Gloss[en]#di*ab|Senses.Gloss[fr]#di*ab)');
+  it('looks in each writing system', () => {
+    expect(fieldFilterClause('Senses.Gloss', ['en', 'fr'], 'contains', 'ab', false)).toBe('(Senses.Gloss[en fr]#di*ab)');
+    expect(fieldFilterClause('Senses.Gloss', ['en', 'fr'], 'equals', 'ab', false)).toBe('(Senses.Gloss[en]=ab|Senses.Gloss[fr]=ab)');
   });
 
   it('escapes the value', () => {

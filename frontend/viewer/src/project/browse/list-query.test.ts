@@ -37,9 +37,16 @@ describe('toGridifyFilter', () => {
     [{semanticDomain: {id: 'no-code', code: ''} as ISemanticDomain, includeSubDomains: true}, 'Senses.SemanticDomains.Id=no-code'],
     [{partOfSpeech: {id: 'noun'} as IPartOfSpeech}, 'Senses.PartOfSpeechId=noun'],
     [{publication: {id: 'main'} as IPublication}, 'PublishIn.Id=main'],
-    [{fieldText: 'ab'}, '(lexemeForm[seh]#di*ab|lexemeForm[pt]#di*ab)'],
+    [{fieldText: 'ab'}, '(lexemeForm[seh pt]#di*ab)'],
     [{fieldText: 'ab', fieldWs: ['pt'], fieldOp: 'equals'}, '(lexemeForm[pt]=ab)'],
     [{fieldText: 'ab', field: 'senses.gloss'}, '(senses.gloss[en]#di*ab)'],
+    [{fieldText: 'ab', field: 'senses.definition', fieldOp: 'starts-with'}, '(senses.definition[en]#di^ab)'],
+    [{fieldText: 'ab', field: 'senses.exampleSentences.sentence', fieldOp: 'ends-with'}, '(senses.exampleSentences.sentence[seh pt]#di$ab)'],
+    [{fieldText: 'ab', field: 'senses.exampleSentences.translations.text', fieldOp: 'equals'}, '(senses.exampleSentences.translations.text[en]=ab)'],
+    [{fieldText: 'ab', field: 'note'}, '(note[en]#di*ab)'],
+    [{fieldOp: 'empty'}, 'lexemeForm[seh pt]='],
+    [{field: 'senses.exampleSentences.sentence', fieldOp: 'empty', fieldText: 'left over'}, 'senses.exampleSentences.sentence[seh pt]='],
+    [{field: 'senses.exampleSentences.sentence', fieldOp: 'not-empty', fieldWs: ['pt']}, 'senses.exampleSentences.sentence[pt]!='],
     [{field: 'custom-a1', fieldText: 'a,b'}, '(CustomFields[a1]#di*a\\,b)'],
     [{field: 'custom-b2', fieldOp: 'empty'}, 'Senses.CustomFields[b2]='],
     [{field: 'custom-c3', fieldOp: 'not-empty', fieldText: 'left over'}, 'Senses.ExampleSentences.CustomFields[c3]!='],
@@ -58,7 +65,7 @@ describe('toGridifyFilter', () => {
 
   it('joins several filters and is the same after a save and a load', () => {
     const filters: ListFilters = {...noFilters(), missing: 'examples', fieldText: 'a,b', publication: {id: 'main'} as IPublication};
-    const expected = 'Senses.ExampleSentences=null, (lexemeForm[seh]#di*a\\,b|lexemeForm[pt]#di*a\\,b), PublishIn.Id=main';
+    const expected = 'Senses.ExampleSentences=null, (lexemeForm[seh pt]#di*a\\,b), PublishIn.Id=main';
     expect(toGridifyFilter(filters, context)).toBe(expected);
     expect(toGridifyFilter(JSON.parse(JSON.stringify(filters)) as ListFilters, context)).toBe(expected);
   });
@@ -67,7 +74,7 @@ describe('toGridifyFilter', () => {
     {field: 'custom-deleted', fieldText: 'ab'},
     {field: 'custom-deleted', fieldOp: 'empty'},
     {field: 'custom-a1'},
-    {fieldOp: 'empty'},
+    {field: 'note', fieldOp: 'empty', fieldWs: []},
   ])('ignores %j', (filters) => {
     expect(toGridifyFilter({...noFilters(), ...filters}, context)).toBeUndefined();
     expect(hasUserFilters({...noFilters(), ...filters}, context)).toBe(false);

@@ -98,6 +98,12 @@ public class EntryFilter
                 if (mapper.HasMap(name) && !IsTextField(mapper, name))
                     throw new ValidationException($"Filter operator '{comparison.OperatorToken.Text}' only works on text fields, not on '{name}'.");
             }
+            else if (node is BinaryExpressionSyntax { Left: FieldExpressionSyntax { Indexer: { } writingSystems } texts, Right: ValueExpressionSyntax { ValueToken.Text.Length: > 0 } }
+                && writingSystems.Trim().Contains(' '))
+            {
+                // these would compare with the joined texts, and so miss an equal one
+                throw new ValidationException($"With several writing systems, filter field '{texts.FieldToken.Text}' only works with '=' or '!=' without a value, and with text operators like '#='.");
+            }
         }
     }
 

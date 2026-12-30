@@ -304,6 +304,7 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
                     .FirstAsync(e => e.Id == entryId);
                 fullEntry.LexemeForm = entry.LexemeForm;
                 fullEntry.CitationForm = entry.CitationForm;
+                fullEntry.Note = entry.Note;
                 fullEntry.CustomFields = entry.CustomFields;
             }
         }

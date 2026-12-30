@@ -356,7 +356,9 @@ public enum ExtraSearchFields
     ExcludeCoreMatches = 4,
     /// <summary>Text custom fields of entries, senses and example sentences</summary>
     CustomFields = 8,
-    All = Definition | Examples | CustomFields,
+    /// <summary>The note of an entry</summary>
+    Notes = 16,
+    All = Definition | Examples | CustomFields | Notes,
     AllOnly = All | ExcludeCoreMatches,
 }
 
