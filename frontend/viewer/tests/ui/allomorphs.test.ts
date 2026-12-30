@@ -207,6 +207,32 @@ test.describe('Adding an allomorph', () => {
     expect(await saved(page)).toHaveLength(1);
   });
 
+  test('one that was added without an answer is not added twice', async ({page}) => {
+    await open(page, []);
+    await page.evaluate(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const [addAllomorph, getAllomorphs] = [demoApi.addAllomorph.bind(demoApi), demoApi.getAllomorphs.bind(demoApi)];
+      demoApi.addAllomorph = async (...args) => {
+        demoApi.addAllomorph = () => Promise.reject(new Error('The id is already in use'));
+        demoApi.getAllomorphs = () => {
+          demoApi.getAllomorphs = getAllomorphs;
+          return Promise.reject(new Error('no answer'));
+        };
+        await addAllomorph(...args);
+        throw new Error('no answer');
+      };
+    });
+    await addButton(page).click();
+    await formInput(page).fill('im');
+    await submit(page);
+    await expect(page.getByText('no answer').first()).toBeVisible();
+    await expect(field(page).getByRole('listitem', {includeHidden: true})).toHaveCount(1);
+
+    await submit(page);
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await saved(page)).toHaveLength(1);
+  });
+
   test('is not offered when read-only', async ({page}) => {
     await open(page, [allomorph('im')]);
     await expect(addButton(page)).toBeVisible();
