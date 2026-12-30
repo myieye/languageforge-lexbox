@@ -1,6 +1,6 @@
-﻿using FwLiteProjectSync.Tests.Fixtures;
-using MiniLcm;
 using MiniLcm.Exceptions;
+using FwLiteProjectSync.Tests.Fixtures;
+using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
@@ -676,33 +676,54 @@ public abstract class EntryMoveSyncTestsBase(ExtraWritingSystemsSyncFixture fixt
 
     #endregion
 
-    #region Unsupported moves
+    #region Moving a translation
 
-    // Sync doesn't support moving a translation to another example yet, so it rejects that before writing anything.
+    // FLEx can't do this by itself. But when Chorus merges a move of a sense with an edit in it, both entries keep it, and FixFwData gives
+    // one of two equal ids a new one. So an example can have another id, and its translation still the old one.
 
-    [Fact]
-    public async Task SyncThrows_TranslationMovedToDifferentExampleSentence()
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public async Task Sync_TranslationMovedToDifferentExampleSentence(int from, int to)
     {
         var translation = NewTranslation("translation");
-        var example1 = NewExample("one", translation);
-        var example2 = NewExample("two");
-        var entry = await CreateEntry("entry", NewSense("gloss", example1, example2));
+        ExampleSentence[] examples = from == 0 ? [NewExample("one", translation), NewExample("two")] : [NewExample("one"), NewExample("two", translation)];
+        var entry = await CreateEntry("entry", NewSense("gloss", examples));
 
         var after = entry.Copy();
-        var afterExample1 = after.Senses[0].ExampleSentences.Single(e => e.Id == example1.Id);
-        var movedTranslation = afterExample1.Translations.Single();
-        afterExample1.Translations.Clear();
-        after.Senses[0].ExampleSentences.Single(e => e.Id == example2.Id).Translations.Add(movedTranslation);
+        var moved = after.Senses[0].ExampleSentences[from].Translations.Single();
+        after.Senses[0].ExampleSentences[from].Translations.Clear();
+        moved.Text["en"] = new RichString("edited", "en");
+        after.Senses[0].ExampleSentences[to].Translations.Add(moved);
 
-        await SyncShouldRejectMove(entry, after, translation.Id);
+        await Sync(entry, after);
+
+        (await GetEntry(entry.Id)).Should().BeEquivalentTo(after);
     }
 
-    private async Task SyncShouldRejectMove(Entry before, Entry after, Guid movedId)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Sync_ExampleHasANewId_AndItsTranslationTheOldOne(bool oldExampleStays)
     {
-        after.LexemeForm["en"] = "edited"; // would land if the sync got past the move check
-        var act = () => Sync(before, after);
-        await act.Should().ThrowAsync<MoveNotSupportedException>().WithMessage($"*{movedId}*");
-        (await GetEntry(before.Id)).Should().BeEquivalentTo(before);
+        var translation = NewTranslation("translation");
+        var entry = await CreateEntry("entry", NewSense("gloss", NewExample("one", translation)));
+
+        var after = entry.Copy();
+        var old = after.Senses[0].ExampleSentences.Single();
+        var copy = old.Copy();
+        copy.Id = Guid.NewGuid();
+        copy.Order = 0;
+        old.Translations.Clear();
+        if (!oldExampleStays) after.Senses[0].ExampleSentences.Clear();
+        after.Senses[0].ExampleSentences.Add(copy);
+
+        await Sync(entry, after);
+
+        var examples = (await GetEntry(entry.Id)).Senses[0].ExampleSentences;
+        examples.Select(example => example.Id).Should().Equal(after.Senses[0].ExampleSentences.Select(example => example.Id));
+        examples[^1].Translations.Should().ContainSingle().Which.Should().BeEquivalentTo(copy.Translations.Single());
+        if (oldExampleStays) examples[0].Translations.Should().BeEmpty();
     }
 
     #endregion

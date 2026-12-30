@@ -2997,6 +2997,14 @@ public partial class FwDataMiniLcmApi(
     internal ICmTranslation CreateExampleSentenceTranslation(ILexExampleSentence parent, Translation translation)
     {
         if (translation.Id == default) translation.Id = Guid.NewGuid();
+        // It was moved here. FLEx itself can't do that, but after Send/Receive merged a moved sense, its examples can have new ids and their translations not
+        if (Cache.ServiceLocator.ObjectRepository.TryGetObject(translation.Id, out var existing) && existing is ICmTranslation moved)
+        {
+            parent.TranslationsOC.Add(moved);
+            foreach (var ws in moved.Translation.AvailableWritingSystemIds) moved.Translation.set_String(ws, (ITsString?)null);
+            UpdateLcmMultiString(moved.Translation, translation.Text);
+            return moved;
+        }
         var freeTranslationType = CmPossibilityRepository.GetObject(CmPossibilityTags.kguidTranFreeTranslation);
         var cmTranslation = CmTranslationFactory.Create(parent, freeTranslationType, translation.Id);
         UpdateLcmMultiString(cmTranslation.Translation, translation.Text);

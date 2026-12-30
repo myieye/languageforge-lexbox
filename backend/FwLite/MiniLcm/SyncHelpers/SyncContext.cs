@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using MiniLcm.Exceptions;
 using MiniLcm.Models;
 
 namespace MiniLcm.SyncHelpers;
@@ -26,7 +25,6 @@ public class SyncContext
     /// <summary>Always defers deletes so descendants can move between entries; the caller must call <see cref="FlushDeletes"/>.</summary>
     public static SyncContext For(Entry[] beforeEntries, Entry[] afterEntries)
     {
-        VerifyNoUnsupportedMoves(beforeEntries, afterEntries);
         return new SyncContext(deferDeletes: true, All(beforeEntries), All(afterEntries));
     }
 
@@ -94,37 +92,6 @@ public class SyncContext
                 pictures[picture.Id] = picture;
         }
         return new Descendants(senses, examples, pictures);
-    }
-
-    private static void VerifyNoUnsupportedMoves(Entry[] beforeEntries, Entry[] afterEntries)
-    {
-        ThrowIfContainsMoves(nameof(Translation), TranslationParents(beforeEntries), TranslationParents(afterEntries));
-    }
-
-    /// <summary>
-    /// An id whose parent differs between the states is a move. The parent is the DIRECT parent, so a
-    /// child riding along inside a moved sense or example is not itself a move.
-    /// </summary>
-    private static void ThrowIfContainsMoves(string typeName, IEnumerable<(Guid ChildId, Guid ParentId)> beforeParents, IEnumerable<(Guid ChildId, Guid ParentId)> afterParents)
-    {
-        var afterParentsLookup = afterParents.ToDictionary(p => p.ChildId, p => p.ParentId);
-        foreach (var (id, beforeParent) in beforeParents)
-        {
-            if (afterParentsLookup.TryGetValue(id, out var afterParent) && afterParent != beforeParent)
-                throw new MoveNotSupportedException(typeName, id, beforeParent, afterParent);
-        }
-    }
-
-    // the parent map tolerates duplicate ids (First wins): a duplicated child is corrupt data the sync
-    // otherwise handles, not something detection should turn into a hard failure
-    private static IEnumerable<(Guid ChildId, Guid ParentId)> TranslationParents(Entry[] entries)
-    {
-        return entries.SelectMany(e => e.Senses)
-            .SelectMany(s => s.ExampleSentences)
-            .SelectMany(x => x.Translations, (x, t) => (ChildId: t.Id, ParentId: x.Id))
-            .Where(t => t.ChildId != Guid.Empty && !Translation.IsMissingTranslationId(t.ChildId))// an empty or legacy placeholder id recurs across examples, so it can never identify a move
-            .GroupBy(t => t.ChildId)
-            .Select(g => (ChildId: g.Key, ParentId: g.First().ParentId));
     }
 }
 

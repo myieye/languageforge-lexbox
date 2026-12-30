@@ -1,4 +1,3 @@
-using MiniLcm.Exceptions;
 using MiniLcm.Media;
 using MiniLcm.SyncHelpers;
 using Moq;
@@ -40,11 +39,6 @@ public class SyncContextTests
     private static Picture NewPicture()
     {
         return new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "test") };
-    }
-
-    private static Translation NewTranslation()
-    {
-        return new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString("translation") } } };
     }
 
     #region Move indexes
@@ -249,71 +243,6 @@ public class SyncContextTests
         deleted.Should().BeTrue("deletes should not be deferred");
 
         (await context.FlushDeletes()).Should().Be(0);
-    }
-
-    #endregion
-
-    #region Unsupported moves are refused before anything is written
-
-    [Fact]
-    public void TranslationMovedToDifferentExampleSentence_Throws()
-    {
-        var translation = NewTranslation();
-        var sourceExample = NewExample(translation);
-        var targetExample = NewExample();
-        var sense = NewSense(sourceExample, targetExample);
-        var before = NewEntry(sense);
-
-        var after = before.Copy();
-        after.Senses.Single().ExampleSentences[0].Translations.Clear();
-        after.Senses.Single().ExampleSentences[1].Translations.Add(translation.Copy());
-
-        var act = () => SyncContext.For(before, after);
-        act.Should().Throw<MoveNotSupportedException>()
-            .WithMessage($"*{translation.Id}*{sourceExample.Id}*{targetExample.Id}*");
-        act = () => SyncContext.For([before], [after]);
-        act.Should().Throw<MoveNotSupportedException>();
-    }
-
-    [Fact]
-    public void SenseMovedToAnotherEntryCarryingItsChildren_DoesNotThrow()
-    {
-        // the translation travels with its moved parents; its direct parent doesn't change
-        var movingSense = NewSense();
-        movingSense.ExampleSentences = [NewExample(NewTranslation())];
-        var sourceEntry = NewEntry(movingSense);
-
-        var sourceEntryAfter = sourceEntry.Copy();
-        var movedSense = sourceEntryAfter.Senses[0];
-        sourceEntryAfter.Senses.Clear();
-        var createdEntry = NewEntry(movedSense);
-
-        var act = () => SyncContext.For([sourceEntry], [sourceEntryAfter, createdEntry]);
-        act.Should().NotThrow();
-    }
-
-#pragma warning disable CS0618
-    public static TheoryData<Guid> MissingTranslationIds => [Translation.MissingTranslationId, Guid.Empty];
-#pragma warning restore CS0618
-
-    [Theory]
-    [MemberData(nameof(MissingTranslationIds))]
-    public void LegacyMissingTranslationIdsAcrossExamples_DoNotThrow(Guid legacyId)
-    {
-        // a missing id recurs on many examples and moves around as examples change; never a move
-        var sense = NewSense();
-        sense.ExampleSentences =
-        [
-            new ExampleSentence { Id = Guid.NewGuid(), Translations = [new Translation { Id = legacyId }] },
-            new ExampleSentence { Id = Guid.NewGuid(), Translations = [new Translation { Id = legacyId }] }
-        ];
-        var before = NewEntry(sense);
-
-        var after = before.Copy();
-        after.Senses[0].ExampleSentences[0].Translations.Clear();
-
-        var act = () => SyncContext.For(before, after);
-        act.Should().NotThrow();
     }
 
     #endregion
