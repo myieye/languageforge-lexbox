@@ -98,6 +98,20 @@ public abstract class VariantTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task VariantHeadwords_AreInTheFirstLanguageThatHasOne()
+    {
+        await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "es", Name = "es", Abbreviation = "es", Font = "Arial" });
+        var main = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { ["es"] = "only es" } });
+        await Api.CreateVariant(Variant.FromEntries(_variantEntry, main));
+        await Api.CreateVariant(Variant.FromEntries(main, _mainEntry));
+
+        var links = (await Api.GetEntry(main.Id))!;
+
+        links.Variants.Should().ContainSingle().Which.MainHeadword.Should().Be("only es");
+        links.VariantOf.Should().ContainSingle().Which.VariantHeadword.Should().Be("only es");
+    }
+
+    [Fact]
     public async Task VariantHeadwords_UpdateWhenReferencedEntriesChange()
     {
         await Api.CreateVariant(Variant.FromEntries(_variantEntry, _mainEntry));

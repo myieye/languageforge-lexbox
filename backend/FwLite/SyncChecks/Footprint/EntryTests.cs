@@ -136,7 +136,6 @@ public class EntryTests(ITestOutputHelper output) : FootprintTests(output)
     [Theory]
     [InlineData(MorphTypeKind.Stem, "new stem")]
     [InlineData(MorphTypeKind.Prefix, "newprefix")]
-    // FLEx also stores the parts of a circumfix as allomorphs
     [InlineData(MorphTypeKind.Circumfix, "left- -right")]
     public Task Entry_CreatedInFwLite(MorphTypeKind morphType, string form) => Check(SyncedProject.Untidy, files =>
     {
@@ -181,13 +180,14 @@ public class EntryTests(ITestOutputHelper output) : FootprintTests(output)
 
     private static ObjectChange[] CircumfixParts(Guid entry) =>
     [
-        new($"{entry}", "LexEntry.AlternateForms", "new MoAffixAllomorph new MoAffixAllomorph"),
-        new("new MoAffixAllomorph", "MoAffixAllomorph.(created)", $"{entry}"),
-        new("new MoAffixAllomorph", $"MoAffixAllomorph.Form[{Vernacular}]", "left"),
-        new("new MoAffixAllomorph", "MoAffixAllomorph.MorphType", $"{MoMorphTypeTags.kguidMorphPrefix}"),
-        new("new MoAffixAllomorph", "MoAffixAllomorph.(created)", $"{entry}"),
-        new("new MoAffixAllomorph", $"MoAffixAllomorph.Form[{Vernacular}]", "right"),
-        new("new MoAffixAllomorph", "MoAffixAllomorph.MorphType", $"{MoMorphTypeTags.kguidMorphSuffix}"),
+        new("new MoAffixAllomorph", "MoAffixAllomorph.IsAbstract", "True"),
+        new($"{entry}", "LexEntry.AlternateForms", "new MoForm(not the lexeme form) new MoForm(not the lexeme form)"),
+        new("new MoForm(not the lexeme form)", "MoForm(not the lexeme form).(created)", $"{entry}"),
+        new("new MoForm(not the lexeme form)", $"MoForm(not the lexeme form).Form[{Vernacular}]", "left"),
+        new("new MoForm(not the lexeme form)", "MoForm(not the lexeme form).MorphType", $"{MoMorphTypeTags.kguidMorphPrefix}"),
+        new("new MoForm(not the lexeme form)", "MoForm(not the lexeme form).(created)", $"{entry}"),
+        new("new MoForm(not the lexeme form)", $"MoForm(not the lexeme form).Form[{Vernacular}]", "right"),
+        new("new MoForm(not the lexeme form)", "MoForm(not the lexeme form).MorphType", $"{MoMorphTypeTags.kguidMorphSuffix}"),
     ];
 
     [Fact]
