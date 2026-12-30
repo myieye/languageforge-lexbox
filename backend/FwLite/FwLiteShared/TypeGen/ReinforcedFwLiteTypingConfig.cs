@@ -9,6 +9,7 @@ using FwLiteShared.LocalSync.Hosting;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using LcmCrdt;
+using LcmCrdt.Project;
 using LexCore.Entities;
 using LexCore.Sync;
 using Microsoft.JSInterop;
@@ -187,6 +188,8 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ServerStatus),
             typeof(ProjectModel),
             typeof(ServerProjects),
+            typeof(LanguageSuggestion),
+            typeof(NewProjectLanguage),
             typeof(SyncJobResult),
             typeof(SyncResult),
             typeof(SyncResults),

@@ -222,14 +222,14 @@ public partial class CrdtProjectsService(
     /// <summary>
     /// Creates a CRDT project pre-populated from the embedded template snapshot (a blank
     /// FieldWorks/liblcm project — system data only, no user entries), plus the requested vernacular WS
-    /// and, if <paramref name="analysisWs"/> is a non-English code, that analysis WS too (the template
-    /// always ships English analysis, like FieldWorks). Runs through the normal <see cref="CreateProject"/>
+    /// and, if <paramref name="analysisWs"/> is a non-English code, that analysis WS too, before English (the
+    /// template always ships English analysis, like FieldWorks). Runs through the normal <see cref="CreateProject"/>
     /// path, so identity (ClientId, per-project commit Ids) is minted by ordinary Harmony writes.
     /// </summary>
     public virtual async Task<CrdtProject> CreateProjectFromTemplate(
         CreateProjectRequest request,
-        WritingSystemId vernacularWs,
-        WritingSystemId? analysisWs = null,
+        NewProjectLanguage vernacularWs,
+        NewProjectLanguage? analysisWs = null,
         Func<WritingSystem, WritingSystem>? configureVernacular = null)
     {
         // Templated projects are created locally; this path has no way to associate one with a server
@@ -466,6 +466,27 @@ public partial class CrdtProjectsService(
     // source of truth — keep these in sync so a code valid here is also valid on the server.
     [GeneratedRegex(@"^[a-z\d][a-z-\d]*$")]
     public static partial Regex ProjectCode();
+
+    private const int MaxCodeLengthFromName = 40;
+
+    /// <summary>A code for a new project that no project on this device has, e.g. "sena-seh". Users don't see it, but it names the file.</summary>
+    public string UnusedProjectCode(string name, WritingSystemId language)
+    {
+        var letters = new StringBuilder(name.Length);
+        foreach (var c in name.Normalize(NormalizationForm.FormD).ToLowerInvariant())
+        {
+            if (char.IsAsciiLetterOrDigit(c)) letters.Append(c);
+            else if (c is not (>= '\u0300' and <= '\u036F') && letters.Length > 0 && letters[^1] != '-') letters.Append('-');
+            if (letters.Length == MaxCodeLengthFromName) break;
+        }
+        var fromName = letters.ToString().TrimEnd('-');
+        // Names in other scripts leave nothing
+        if (fromName.Length == 0) fromName = "dictionary";
+        var code = $"{fromName}-{language.Code.ToLowerInvariant()}";
+        var unused = code;
+        for (var i = 2; ProjectExists(unused); i++) unused = $"{code}-{i}";
+        return unused;
+    }
 
     // Normalises an arbitrary name into a code satisfying ProjectCode(): lowercase, every other character
     // becomes '-', and leading '-' is trimmed so the first character is alphanumeric. FwData project names

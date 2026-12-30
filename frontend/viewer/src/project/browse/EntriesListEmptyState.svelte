@@ -5,10 +5,13 @@
   import {pt} from '$lib/views/view-text';
 
   let {
+    emptyDictionary = false,
     showDiacriticsHint,
     onIgnoreDiacritics,
     children,
   }: {
+    /** There are no entries at all, so nothing was searched for or filtered out */
+    emptyDictionary?: boolean;
     showDiacriticsHint: boolean;
     onIgnoreDiacritics: () => void;
     children?: Snippet;
@@ -19,7 +22,12 @@
 
 <div class="flex flex-col items-center justify-center h-full gap-4 px-4">
   <div class="flex flex-col items-center gap-1 text-center" role="status">
-    <p class="text-muted-foreground">{pt($t`No entries found`, $t`No words found`, viewService.currentView)}</p>
+    {#if emptyDictionary}
+      <p class="font-medium">{$t`Your dictionary starts here`}</p>
+      <p class="text-muted-foreground">{pt($t`Add your first entry.`, $t`Add your first word.`, viewService.currentView)}</p>
+    {:else}
+      <p class="text-muted-foreground">{pt($t`No entries found`, $t`No words found`, viewService.currentView)}</p>
+    {/if}
     {#if showDiacriticsHint}
       <p class="text-sm text-muted-foreground">
         {$t`Diacritics must match exactly.`}

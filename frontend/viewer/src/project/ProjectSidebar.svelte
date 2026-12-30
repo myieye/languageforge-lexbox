@@ -147,7 +147,7 @@
                       {:else if syncStatus === SyncStatus.NotLoggedIn}
                         <span>{$t`Not logged in`}</span>
                       {:else if syncStatus === SyncStatus.NoServer}
-                        <span>{$t`No server configured`}</span>
+                        <span>{projectContext.projectData?.serverId ? $t`No server configured` : $t`Only on this device`}</span>
                       {:else if syncStatus === SyncStatus.UnknownError}
                         <span>{$t`Unknown error`}</span>
                       {:else if syncStatus === SyncStatus.Success}
@@ -162,7 +162,8 @@
                     </div>
                     <div
                       class="size-2 rounded-full"
-                      class:bg-red-500={syncStatus !== SyncStatus.Success}
+                      class:bg-red-500={syncStatus !== SyncStatus.Success && syncStatus !== SyncStatus.NoServer}
+                      class:bg-muted-foreground={syncStatus === SyncStatus.NoServer}
                       class:bg-green-500={syncStatus === SyncStatus.Success}
                     ></div>
                   </Sidebar.MenuButton>

@@ -24,7 +24,8 @@ let collectedErrors: string[] = [];
 
 // Some errors we might want to ignore (add patterns here as needed)
 const ignoredErrorPatterns: (RegExp | string)[] = [
-  // Example: /ResizeObserver loop limit exceeded/,
+  // Harmless, and ignored by the app too (global-errors.ts)
+  'ResizeObserver loop completed with undelivered notifications',
 ];
 
 function matchesIgnoredPattern(message: string): boolean {

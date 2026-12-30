@@ -126,6 +126,11 @@ msgstr "{0} activity types"
 msgid "{0} ago"
 msgstr "{0} ago"
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "{0} and {1} more"
+msgstr "{0} and {1} more"
+
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} authors"
 msgstr "{0} authors"
@@ -150,6 +155,10 @@ msgstr "{0} KB to {1} KB"
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "{0} KB to {1} KB, no new permissions"
 msgstr "{0} KB to {1} KB, no new permissions"
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "{0} languages found"
+msgstr "{0} languages found"
 
 #. File size display with unit
 #: src/lib/components/audio/audio-editor.svelte
@@ -522,6 +531,14 @@ msgstr "Add Word"
 msgid "Add your first entry to start building your dictionary."
 msgstr "Add your first entry to start building your dictionary."
 
+#: src/project/browse/EntriesListEmptyState.svelte
+msgid "Add your first entry."
+msgstr "Add your first entry."
+
+#: src/project/browse/EntriesListEmptyState.svelte
+msgid "Add your first word."
+msgstr "Add your first word."
+
 #. In a plugin's change preview, after a field path like "Sense 2 Example 1": this item is new
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "added"
@@ -629,6 +646,10 @@ msgstr "Allow and run it"
 msgid "Already have a plugin file? It runs in the preview straight away, before anyone else can see it."
 msgstr "Already have a plugin file? It runs in the preview straight away, before anyone else can see it."
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Also called {0}"
+msgstr "Also called {0}"
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Also on this network"
 msgstr "Also on this network"
@@ -650,11 +671,6 @@ msgstr "an entry"
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
 msgid "Analysis"
 msgstr "Analysis"
-
-#. Field label in the create-project dialog. An optional additional analysis writing system to create (English is always included), entered as an IETF language tag.
-#: src/home/CreateProjectDialog.svelte
-msgid "Analysis writing system code"
-msgstr "Analysis writing system code"
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/dashboard/DashboardView.svelte
@@ -774,8 +790,7 @@ msgstr "Audio saved and uploaded to Lexbox"
 msgid "Audio saved locally"
 msgstr "Audio saved locally"
 
-#: src/home/CreateProjectDialog.svelte
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Author"
 msgstr "Author"
@@ -799,6 +814,7 @@ msgstr "Auto syncing"
 msgid "Auto syncing. Last sync: #"
 msgstr "Auto syncing. Last sync: #"
 
+#: src/home/new-dictionary/LanguagePicker.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
 msgid "Back"
@@ -899,7 +915,7 @@ msgstr "Can't reach the other device. Check that you're on its Wi-Fi network. Re
 #. Appears in dialog footer; discards any pending edits
 #. Synonyms across UI: "Don't delete" (Delete dialog), "Close" (About dialog)
 #. Keep translation brief (3-4 chars in some languages) to fit button layout
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 #: src/lib/author/NameDialog.svelte
 #: src/lib/components/SubmitOrCancel.svelte
@@ -924,7 +940,7 @@ msgstr "Cancel"
 msgid "Caption"
 msgstr "Caption"
 
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/AuthorNameLine.svelte
 msgid "Change"
 msgstr "Change"
@@ -974,6 +990,10 @@ msgstr "Changes you already made keep the old name."
 msgid "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
 msgstr "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Check that this is right: you can't change the language later."
+msgstr "Check that this is right: you can't change the language later."
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr "Check the markers in \"{0}\". Did you mean {1}?"
@@ -1001,6 +1021,18 @@ msgstr "Checking for updates..."
 msgid "Choose a folder"
 msgstr "Choose a folder"
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Choose a language"
+msgstr "Choose a language"
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Choose the language of the meanings"
+msgstr "Choose the language of the meanings"
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Choose the language of the words"
+msgstr "Choose the language of the words"
+
 #. Button label
 #: src/lib/components/ThemePicker.svelte
 msgid "Choose theme"
@@ -1024,6 +1056,10 @@ msgstr "Classic FieldWorks Projects"
 #: src/lib/components/field-editors/select.svelte
 msgid "clear"
 msgstr "clear"
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Clear"
+msgstr "Clear"
 
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
@@ -1062,7 +1098,6 @@ msgid "Closed comment thread"
 msgstr "Closed comment thread"
 
 #. Field label in the create-project dialog. The project's short machine-readable identifier (slug), e.g. "my-dictionary".
-#: src/home/CreateProjectDialog.svelte
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Code"
 msgstr "Code"
@@ -1277,6 +1312,10 @@ msgstr "Couldn't refresh the list. Some entries may be missing or out of date."
 msgid "Couldn't refresh the list. Some words may be missing or out of date."
 msgstr "Couldn't refresh the list. Some words may be missing or out of date."
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Couldn't search the languages."
+msgstr "Couldn't search the languages."
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Couldn't share on that network. Try another one."
 msgstr "Couldn't share on that network. Try another one."
@@ -1291,20 +1330,14 @@ msgstr "Couldn't sync right now — your local changes are safe."
 msgid "Couldn't sync with the other device. Your changes are safe."
 msgstr "Couldn't sync with the other device. Your changes are safe."
 
-#. Confirm button in the create-project dialog footer; creates the new dictionary project.
-#: src/home/CreateProjectDialog.svelte
-msgid "Create"
-msgstr "Create"
-
-#. Subtitle on the dev-only New Project button; the new project is a blank, local-only FieldWorks Lite project.
-#: src/home/HomeView.svelte
-msgid "Create a new FieldWorks Lite project"
-msgstr "Create a new FieldWorks Lite project"
-
 #. Dialog title when creating a new custom view.
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
 msgid "Create Custom View"
 msgstr "Create Custom View"
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Create dictionary"
+msgstr "Create dictionary"
 
 #. Button label (view-dependent: "Create entry" in Classic, "Add new word" in Lite)
 #: src/lib/entry-editor/NewEntryButton.svelte
@@ -1537,6 +1570,10 @@ msgstr "Dictionaries"
 msgid "Dictionary"
 msgstr "Dictionary"
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Dictionary name"
+msgstr "Dictionary name"
+
 #. View option
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Dictionary Preview"
@@ -1685,11 +1722,6 @@ msgstr "e.g. Dashboard of dictionary statistics"
 msgid "e.g. Dictionary stats"
 msgstr "e.g. Dictionary stats"
 
-#. Placeholder in the Vernacular writing system input. The example IETF language tags don't need to be translated.
-#: src/home/CreateProjectDialog.svelte
-msgid "e.g. th, sw"
-msgstr "e.g. th, sw"
-
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
@@ -1789,7 +1821,11 @@ msgstr "Ends with"
 msgid "Enrich & clean up"
 msgstr "Enrich & clean up"
 
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Enter a name for the dictionary"
+msgstr "Enter a name for the dictionary"
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Enter your name"
 msgstr "Enter your name"
@@ -2528,6 +2564,18 @@ msgstr "Installing Update..."
 msgid "Internet"
 msgstr "Internet"
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Is your team's dictionary already on Lexbox? Then log in and download it instead. A new dictionary can't be combined with it later."
+msgstr "Is your team's dictionary already on Lexbox? Then log in and download it instead. A new dictionary can't be combined with it later."
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "It gets a temporary code: {0}. The code can't be changed later. If you plan to work with others, first ask them which code they use."
+msgstr "It gets a temporary code: {0}. The code can't be changed later. If you plan to work with others, first ask them which code they use."
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "It isn't backed up, and you can't share it through Lexbox or open it in FieldWorks Classic yet. If this device is lost or broken, the dictionary is lost too."
+msgstr "It isn't backed up, and you can't share it through Lexbox or open it in FieldWorks Classic yet. If this device is lost or broken, the dictionary is lost too."
+
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
 #: src/DotnetProjectView.svelte
 msgid "It may have been deleted from this device."
@@ -2563,6 +2611,20 @@ msgstr "Keep it"
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Keep previewing"
 msgstr "Keep previewing"
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Language name"
+msgstr "Language name"
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Language of the meanings"
+msgstr "Language of the meanings"
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Language of the words"
+msgstr "Language of the words"
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
@@ -2975,8 +3037,12 @@ msgstr "Moved from another sense"
 msgid "My custom view..."
 msgstr "My custom view..."
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "My language isn't listed"
+msgstr "My language isn't listed"
+
 #. Field label for the custom view name input.
-#: src/home/CreateProjectDialog.svelte
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -2987,7 +3053,6 @@ msgid "Name"
 msgstr "Name"
 
 #. Validation error shown when the custom view name is empty.
-#: src/home/CreateProjectDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Name is required"
 msgstr "Name is required"
@@ -3023,12 +3088,18 @@ msgstr "New Custom View"
 msgid "New data"
 msgstr "New data"
 
+#: src/home/HomeView.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "New dictionary"
+msgstr "New dictionary"
+
 #. Relevant view: Classic
 #. Lite view equivalent: "New Word"
 #. Dialog title for creating new entry
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "New Entry"
 msgstr "New Entry"
 
@@ -3036,14 +3107,6 @@ msgstr "New Entry"
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "New plugin"
 msgstr "New plugin"
-
-#: src/home/CreateProjectDialog.svelte
-msgid "New Project"
-msgstr "New Project"
-
-#: src/home/HomeView.svelte
-msgid "New Project (Local only)"
-msgstr "New Project (Local only)"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "New version"
@@ -3055,6 +3118,7 @@ msgstr "New version"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "New Word"
 msgstr "New Word"
 
@@ -3139,6 +3203,10 @@ msgstr "No internet"
 #: src/lib/components/field-editors/select.svelte
 msgid "No items found"
 msgstr "No items found"
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "No languages found. Try another spelling, or another name for the language."
+msgstr "No languages found. Try another spelling, or another name for the language."
 
 #. Status on a tab: nothing was changed in this item after this change.
 #: src/lib/activity/ActivityItem.svelte
@@ -3378,6 +3446,11 @@ msgstr "Only change these when support asks you to."
 #: src/lib/plugins/PluginsView.svelte
 msgid "Only if editing was turned on for it, and only with your approval"
 msgstr "Only if editing was turned on for it, and only with your approval"
+
+#: src/project/ProjectSidebar.svelte
+#: src/project/sync/SyncMethodList.svelte
+msgid "Only on this device"
+msgstr "Only on this device"
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
@@ -3748,7 +3821,6 @@ msgid "Projects"
 msgstr "Projects"
 
 #. Second line under the "Your name" field. "Lexbox" is a product name — do not translate.
-#: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Projects that sync with Lexbox use your Lexbox account name instead."
 msgstr "Projects that sync with Lexbox use your Lexbox account name instead."
@@ -4209,6 +4281,11 @@ msgstr "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-F
 msgid "Search # or #"
 msgstr "Search # or #"
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Search by language name or code"
+msgstr "Search by language name or code"
+
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte
 msgid "Search Dictionaries"
@@ -4217,6 +4294,10 @@ msgstr "Search Dictionaries"
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
 msgstr "Search index rebuilt"
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Searching..."
+msgstr "Searching..."
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "See all {0} examples"
@@ -4565,6 +4646,10 @@ msgstr "Start a conversation"
 msgid "Start a conversation…"
 msgstr "Start a conversation…"
 
+#: src/home/HomeView.svelte
+msgid "Start an empty dictionary on this device"
+msgstr "Start an empty dictionary on this device"
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -4768,6 +4853,14 @@ msgstr "The copy of {0} in this folder didn't come from the same original as the
 msgid "The entry's main form, for entries that have none yet"
 msgstr "The entry's main form, for entries that have none yet"
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "The language you explain the words in."
+msgstr "The language you explain the words in."
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "The language your dictionary is about."
+msgstr "The language your dictionary is about."
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
@@ -4893,6 +4986,10 @@ msgstr "This date # and this emoji # are snippets"
 msgid "This device is sharing {0}. Stop sharing it to share this project."
 msgstr "This device is sharing {0}. Stop sharing it to share this project."
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "This dictionary is only on this device"
+msgstr "This dictionary is only on this device"
+
 #: src/lib/plugins/studio/panels/PasteBox.svelte
 msgid "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
 msgstr "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
@@ -4937,7 +5034,7 @@ msgid "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to 
 msgstr "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to make this change to your dictionary:"
 
 #. Explains why the app asks for the user's name: it is shown on their edits and comments.
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
 msgstr "This lets others see which changes you made."
@@ -4979,6 +5076,10 @@ msgstr "This plugin runs from an entry's menu. Pick an entry to preview it with.
 #: src/lib/components/OpenInFieldWorksButton.svelte
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
+
+#: src/home/HomeView.svelte
+msgid "This project isn't on Lexbox. If this is the only copy, all its words will be lost."
+msgstr "This project isn't on Lexbox. If this is the only copy, all its words will be lost."
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
@@ -5091,6 +5192,7 @@ msgstr "Trusted"
 msgid "Try {0}"
 msgstr "Try {0}"
 
+#: src/home/new-dictionary/LanguagePicker.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
@@ -5146,6 +5248,10 @@ msgstr "Type a Word"
 #: src/project/tasks/tasks-service.ts
 msgid "Type an Example sentence"
 msgstr "Type an Example sentence"
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Type at least 2 letters."
+msgstr "Type at least 2 letters."
 
 #. Label for audio file type
 #: src/lib/components/audio/audio-editor.svelte
@@ -5206,10 +5312,6 @@ msgstr "Unknown error"
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Unknown error {0}"
 msgstr "Unknown error {0}"
-
-#: src/home/CreateProjectDialog.svelte
-msgid "Unknown error creating project"
-msgstr "Unknown error creating project"
 
 #. Error message
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
@@ -5365,6 +5467,10 @@ msgstr "Use the internet"
 msgid "Use this folder"
 msgstr "Use this folder"
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Use this language"
+msgstr "Use this language"
+
 #: src/lib/plugins/studio/panels/PasteBox.svelte
 msgid "Use this version"
 msgstr "Use this version"
@@ -5389,15 +5495,6 @@ msgstr "Uses the internet"
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
 msgid "Vernacular"
 msgstr "Vernacular"
-
-#. Field label in the create-project dialog. The writing system for the language being documented (the vernacular), entered as an IETF language tag.
-#: src/home/CreateProjectDialog.svelte
-msgid "Vernacular writing system code"
-msgstr "Vernacular writing system code"
-
-#: src/home/CreateProjectDialog.svelte
-msgid "Vernacular writing system is required"
-msgstr "Vernacular writing system is required"
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/dashboard/DashboardView.svelte
@@ -5626,6 +5723,10 @@ msgstr "You appear to be offline. Can you connect to {0}?"
 msgid "You are running the latest version."
 msgstr "You are running the latest version."
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "You can keep a copy on a USB drive: open Sync Changes in the dictionary and choose USB Drive / Folder."
+msgstr "You can keep a copy on a USB drive: open Sync Changes in the dictionary and choose USB Drive / Folder."
+
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."
 msgstr "You can read and comment on this project, but not change it."
@@ -5693,13 +5794,14 @@ msgstr "Your changes to this plugin will be lost."
 msgid "Your changes will show the name #."
 msgstr "Your changes will show the name #."
 
+#: src/project/browse/EntriesListEmptyState.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Your dictionary starts here"
 
-#: src/home/CreateProjectDialog.svelte
-#: src/home/CreateProjectDialog.svelte
 #: src/home/HomeView.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/NameDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Your name"

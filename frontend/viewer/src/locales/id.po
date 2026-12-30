@@ -131,6 +131,11 @@ msgstr "{0} jenis kegiatan"
 msgid "{0} ago"
 msgstr "{0} yang lalu"
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "{0} and {1} more"
+msgstr ""
+
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} authors"
 msgstr "{0} penulis"
@@ -154,6 +159,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "{0} KB to {1} KB, no new permissions"
+msgstr ""
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "{0} languages found"
 msgstr ""
 
 #. File size display with unit
@@ -527,6 +536,14 @@ msgstr "Tambahkan Kata"
 msgid "Add your first entry to start building your dictionary."
 msgstr "Tambahkan entri pertama Anda untuk mulai menyusun kamus Anda."
 
+#: src/project/browse/EntriesListEmptyState.svelte
+msgid "Add your first entry."
+msgstr ""
+
+#: src/project/browse/EntriesListEmptyState.svelte
+msgid "Add your first word."
+msgstr ""
+
 #. In a plugin's change preview, after a field path like "Sense 2 Example 1": this item is new
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "added"
@@ -634,6 +651,10 @@ msgstr ""
 msgid "Already have a plugin file? It runs in the preview straight away, before anyone else can see it."
 msgstr ""
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Also called {0}"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Also on this network"
 msgstr ""
@@ -655,11 +676,6 @@ msgstr "sebuah entri"
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
 msgid "Analysis"
 msgstr "Analisis"
-
-#. Field label in the create-project dialog. An optional additional analysis writing system to create (English is always included), entered as an IETF language tag.
-#: src/home/CreateProjectDialog.svelte
-msgid "Analysis writing system code"
-msgstr "Kode sistem penulisan analisis"
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/dashboard/DashboardView.svelte
@@ -779,8 +795,7 @@ msgstr "Audio disimpan dan diunggah ke Lexbox"
 msgid "Audio saved locally"
 msgstr "Audio disimpan secara lokal"
 
-#: src/home/CreateProjectDialog.svelte
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Author"
 msgstr "Penulis"
@@ -804,6 +819,7 @@ msgstr "Sinkronisasi otomatis"
 msgid "Auto syncing. Last sync: #"
 msgstr ""
 
+#: src/home/new-dictionary/LanguagePicker.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
 msgid "Back"
@@ -904,7 +920,7 @@ msgstr ""
 #. Appears in dialog footer; discards any pending edits
 #. Synonyms across UI: "Don't delete" (Delete dialog), "Close" (About dialog)
 #. Keep translation brief (3-4 chars in some languages) to fit button layout
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 #: src/lib/author/NameDialog.svelte
 #: src/lib/components/SubmitOrCancel.svelte
@@ -929,7 +945,7 @@ msgstr "Batal"
 msgid "Caption"
 msgstr "Keterangan"
 
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/AuthorNameLine.svelte
 msgid "Change"
 msgstr ""
@@ -979,6 +995,10 @@ msgstr ""
 msgid "Changing the same field twice, for example, can result in two commits but only one change that needs to be applied to FieldWorks Classic. Commits can also consist of multiple changes."
 msgstr "Mengubah bidang yang sama dua kali, misalnya, dapat menghasilkan dua komit namun hanya satu perubahan yang perlu diterapkan ke FieldWorks Classic. Commit juga dapat terdiri dari beberapa perubahan."
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Check that this is right: you can't change the language later."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr ""
@@ -1006,6 +1026,18 @@ msgstr "Memeriksa pembaruan..."
 msgid "Choose a folder"
 msgstr ""
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Choose a language"
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Choose the language of the meanings"
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Choose the language of the words"
+msgstr ""
+
 #. Button label
 #: src/lib/components/ThemePicker.svelte
 msgid "Choose theme"
@@ -1029,6 +1061,10 @@ msgstr "Proyek FieldWorks Klasik"
 #: src/lib/components/field-editors/select.svelte
 msgid "clear"
 msgstr "jelas"
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Clear"
+msgstr ""
 
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
@@ -1067,7 +1103,6 @@ msgid "Closed comment thread"
 msgstr ""
 
 #. Field label in the create-project dialog. The project's short machine-readable identifier (slug), e.g. "my-dictionary".
-#: src/home/CreateProjectDialog.svelte
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Code"
 msgstr "Kode"
@@ -1282,6 +1317,10 @@ msgstr ""
 msgid "Couldn't refresh the list. Some words may be missing or out of date."
 msgstr ""
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Couldn't search the languages."
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Couldn't share on that network. Try another one."
 msgstr ""
@@ -1296,20 +1335,14 @@ msgstr "Saat ini tidak bisa disinkronkan — perubahan lokal Anda tetap aman."
 msgid "Couldn't sync with the other device. Your changes are safe."
 msgstr ""
 
-#. Confirm button in the create-project dialog footer; creates the new dictionary project.
-#: src/home/CreateProjectDialog.svelte
-msgid "Create"
-msgstr "Buat"
-
-#. Subtitle on the dev-only New Project button; the new project is a blank, local-only FieldWorks Lite project.
-#: src/home/HomeView.svelte
-msgid "Create a new FieldWorks Lite project"
-msgstr "Buat proyek FieldWorks Lite baru"
-
 #. Dialog title when creating a new custom view.
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
 msgid "Create Custom View"
 msgstr "Membuat Tampilan Khusus"
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Create dictionary"
+msgstr ""
 
 #. Button label (view-dependent: "Create entry" in Classic, "Add new word" in Lite)
 #: src/lib/entry-editor/NewEntryButton.svelte
@@ -1542,6 +1575,10 @@ msgstr "Kamus"
 msgid "Dictionary"
 msgstr "Kamus"
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Dictionary name"
+msgstr ""
+
 #. View option
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Dictionary Preview"
@@ -1690,11 +1727,6 @@ msgstr ""
 msgid "e.g. Dictionary stats"
 msgstr ""
 
-#. Placeholder in the Vernacular writing system input. The example IETF language tags don't need to be translated.
-#: src/home/CreateProjectDialog.svelte
-msgid "e.g. th, sw"
-msgstr "misalnya: th, sw"
-
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
@@ -1794,7 +1826,11 @@ msgstr "Diakhiri dengan"
 msgid "Enrich & clean up"
 msgstr ""
 
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Enter a name for the dictionary"
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Enter your name"
 msgstr ""
@@ -2533,6 +2569,18 @@ msgstr "Menginstal Pembaruan..."
 msgid "Internet"
 msgstr ""
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Is your team's dictionary already on Lexbox? Then log in and download it instead. A new dictionary can't be combined with it later."
+msgstr ""
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "It gets a temporary code: {0}. The code can't be changed later. If you plan to work with others, first ask them which code they use."
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "It isn't backed up, and you can't share it through Lexbox or open it in FieldWorks Classic yet. If this device is lost or broken, the dictionary is lost too."
+msgstr ""
+
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
 #: src/DotnetProjectView.svelte
 msgid "It may have been deleted from this device."
@@ -2567,6 +2615,20 @@ msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Keep previewing"
+msgstr ""
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Language name"
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Language of the meanings"
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Language of the words"
 msgstr ""
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
@@ -2980,8 +3042,12 @@ msgstr ""
 msgid "My custom view..."
 msgstr "Tampilan khusus saya..."
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "My language isn't listed"
+msgstr ""
+
 #. Field label for the custom view name input.
-#: src/home/CreateProjectDialog.svelte
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -2992,7 +3058,6 @@ msgid "Name"
 msgstr "Nama"
 
 #. Validation error shown when the custom view name is empty.
-#: src/home/CreateProjectDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Name is required"
 msgstr "Nama harus diisi"
@@ -3028,12 +3093,18 @@ msgstr "Tampilan Khusus Baru"
 msgid "New data"
 msgstr "Data baru"
 
+#: src/home/HomeView.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "New dictionary"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "New Word"
 #. Dialog title for creating new entry
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "New Entry"
 msgstr "Entri Baru"
 
@@ -3041,14 +3112,6 @@ msgstr "Entri Baru"
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "New plugin"
 msgstr ""
-
-#: src/home/CreateProjectDialog.svelte
-msgid "New Project"
-msgstr "Proyek Baru"
-
-#: src/home/HomeView.svelte
-msgid "New Project (Local only)"
-msgstr "Proyek Baru (Hanya lokal)"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "New version"
@@ -3060,6 +3123,7 @@ msgstr ""
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "New Word"
 msgstr "Kata Baru"
 
@@ -3144,6 +3208,10 @@ msgstr ""
 #: src/lib/components/field-editors/select.svelte
 msgid "No items found"
 msgstr "Tidak ada barang yang ditemukan"
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "No languages found. Try another spelling, or another name for the language."
+msgstr ""
 
 #. Status on a tab: nothing was changed in this item after this change.
 #: src/lib/activity/ActivityItem.svelte
@@ -3382,6 +3450,11 @@ msgstr ""
 #. Small note under the list item "Add and change entries" (heading "A plugin can"). "it" is the plugin.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Only if editing was turned on for it, and only with your approval"
+msgstr ""
+
+#: src/project/ProjectSidebar.svelte
+#: src/project/sync/SyncMethodList.svelte
+msgid "Only on this device"
 msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
@@ -3753,7 +3826,6 @@ msgid "Projects"
 msgstr ""
 
 #. Second line under the "Your name" field. "Lexbox" is a product name — do not translate.
-#: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Projects that sync with Lexbox use your Lexbox account name instead."
 msgstr ""
@@ -4214,6 +4286,11 @@ msgstr ""
 msgid "Search # or #"
 msgstr "Cari # atau #"
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Search by language name or code"
+msgstr ""
+
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte
 msgid "Search Dictionaries"
@@ -4221,6 +4298,10 @@ msgstr "Cari Kamus"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
+msgstr ""
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Searching..."
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -4570,6 +4651,10 @@ msgstr "Mulailah percakapan"
 msgid "Start a conversation…"
 msgstr "Mulailah percakapan…"
 
+#: src/home/HomeView.svelte
+msgid "Start an empty dictionary on this device"
+msgstr ""
+
 #. Screen-reader-only hint on Tasks list rows that open a task straight away (instead of showing a language list).
 #: src/project/tasks/TaskList.svelte
 msgid "Starts the task"
@@ -4773,6 +4858,14 @@ msgstr ""
 msgid "The entry's main form, for entries that have none yet"
 msgstr ""
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "The language you explain the words in."
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "The language your dictionary is about."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr ""
@@ -4898,6 +4991,10 @@ msgstr "Tanggal ini # dan emoji ini # adalah cuplikan"
 msgid "This device is sharing {0}. Stop sharing it to share this project."
 msgstr ""
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "This dictionary is only on this device"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/PasteBox.svelte
 msgid "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
 msgstr ""
@@ -4942,7 +5039,7 @@ msgid "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to 
 msgstr ""
 
 #. Explains why the app asks for the user's name: it is shown on their edits and comments.
-#: src/home/CreateProjectDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
 msgstr ""
@@ -4984,6 +5081,10 @@ msgstr ""
 #: src/lib/components/OpenInFieldWorksButton.svelte
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "Proyek ini sekarang terbuka di FieldWorks. Untuk melanjutkan bekerja di FieldWorks Lite, tutup proyek di FieldWorks dan klik Buka Kembali."
+
+#: src/home/HomeView.svelte
+msgid "This project isn't on Lexbox. If this is the only copy, all its words will be lost."
+msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
@@ -5096,6 +5197,7 @@ msgstr ""
 msgid "Try {0}"
 msgstr ""
 
+#: src/home/new-dictionary/LanguagePicker.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
@@ -5150,6 +5252,10 @@ msgstr "Ketik sebuah kata"
 #. Task instruction
 #: src/project/tasks/tasks-service.ts
 msgid "Type an Example sentence"
+msgstr ""
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Type at least 2 letters."
 msgstr ""
 
 #. Label for audio file type
@@ -5211,10 +5317,6 @@ msgstr "Kesalahan yang tidak diketahui"
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Unknown error {0}"
 msgstr "Kesalahan tidak dikenal {0}"
-
-#: src/home/CreateProjectDialog.svelte
-msgid "Unknown error creating project"
-msgstr "Terjadi kesalahan yang tidak diketahui saat membuat proyek"
 
 #. Error message
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
@@ -5370,6 +5472,10 @@ msgstr ""
 msgid "Use this folder"
 msgstr ""
 
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Use this language"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/PasteBox.svelte
 msgid "Use this version"
 msgstr ""
@@ -5394,15 +5500,6 @@ msgstr ""
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
 msgid "Vernacular"
 msgstr "Bahasa Daerah"
-
-#. Field label in the create-project dialog. The writing system for the language being documented (the vernacular), entered as an IETF language tag.
-#: src/home/CreateProjectDialog.svelte
-msgid "Vernacular writing system code"
-msgstr "Kode sistem penulisan bahasa daerah"
-
-#: src/home/CreateProjectDialog.svelte
-msgid "Vernacular writing system is required"
-msgstr "Diperlukan sistem penulisan dalam bahasa daerah"
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/dashboard/DashboardView.svelte
@@ -5631,6 +5728,10 @@ msgstr "Sepertinya Anda sedang offline. Bisakah Anda mengakses {0}?"
 msgid "You are running the latest version."
 msgstr "Anda menjalankan versi terbaru."
 
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "You can keep a copy on a USB drive: open Sync Changes in the dictionary and choose USB Drive / Folder."
+msgstr ""
+
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."
 msgstr ""
@@ -5698,13 +5799,14 @@ msgstr ""
 msgid "Your changes will show the name #."
 msgstr ""
 
+#: src/project/browse/EntriesListEmptyState.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Kamus Anda dimulai di sini"
 
-#: src/home/CreateProjectDialog.svelte
-#: src/home/CreateProjectDialog.svelte
 #: src/home/HomeView.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/NameDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "Your name"
