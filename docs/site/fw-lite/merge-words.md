@@ -6,9 +6,10 @@ sidebar_position: 3
 Sometimes the same word is in the dictionary twice. You can merge the two into one word that
 has everything from both.
 
-:::info[Who can do this]
-You need permission to edit the project. For now, **Merge with another word** and **Possible duplicates** are
-only there in FieldWorks projects that you open directly on your computer, not in projects from Lexbox.
+:::info[Only in FieldWorks projects on your computer]
+**Merge with another word** and **Possible duplicates** are there when you open a project under **Classic FieldWorks
+projects** on the home screen. In a project from Lexbox they aren't there. If your team works with Lexbox, merge the
+words in FieldWorks Classic.
 :::
 
 ## How do I merge two words?
@@ -20,7 +21,7 @@ only there in FieldWorks projects that you open directly on your computer, not i
    what to keep.
 4. Choose **Merge words**.
 
-Nothing changes until you choose **Merge words**.
+Nothing changes until you choose **Merge words**. A merge can't be undone, so check the page first.
 
 ## How do I find words that are in the dictionary twice?
 
@@ -44,14 +45,13 @@ They can still be different words, so nothing is merged for you. For each group:
 Choose a word to see all of it. The tabs **Later** and **Not duplicates** have the groups that you put
 there, and **Check again** brings one back.
 
-**Later** and **Not duplicates** are saved only on your device, so your team still sees these groups in
-their own lists. A group can also come back to your list when one of its words is spelled differently or
-another word joins it.
+**Later** and **Not duplicates** are saved only on your device. Other people don't see them. A group
+can also come back to your list when one of its words is spelled differently or another word joins it.
 
 ## Which of the two words stays?
 
 FieldWorks Lite suggests keeping the word that has more in it. Choose **Keep the other word** if you
-want the other one. The word that stays gets the meanings, examples, pictures, comments and links of the other.
+want the other one. The word that stays gets the meanings, examples, pictures and links of the other.
 
 ## Two of the meanings are the same. Can I join them?
 
@@ -77,38 +77,11 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
 
 ## I merged two words by mistake
 
-Choose **Undo** in the message that appears after the merge. Later, open the word that stayed, choose
-**History** in the ⋮ menu, find the merge in the list and choose **Undo merge**. Both words are then
-back, and what was edited since the merge stays.
-
-If your project syncs with FieldWorks and FieldWorks already got the merge, information that only exists
-there stays with the word that the other one was merged into. For example, these don't go back:
-
-- pronunciations, etymologies, allomorphs and lexical relations of the word
-- links from texts to the form of the word
-- numbers, dates and lists in custom fields of the word. If both words had a number, a date or a single item of a list in the same field, only that of the word that stayed is left
-
-The first word also gets a new creation date, and its old headword stays an allomorph of the other word. Meanings
-take everything back with them, unless you had joined them with another meaning. The app says this beside **Undo merge** when it can happen.
-You can move what is left in FieldWorks.
-
-This isn't possible in a FieldWorks project that you open directly on your computer. The page says
-so before you merge.
+FieldWorks Lite can't undo it. To get both words back, use a FieldWorks backup from before the merge, or
+add the word again and move its meanings to it in FieldWorks Classic.
 
 ## Someone else merged the word I was working on
 
-The page then says which word it was merged into, and has a button that takes you there. If something you had
+This can also happen in a project from Lexbox, after someone merged two words in FieldWorks Classic. The page
+says which word it was merged into, and has a button that takes you there. If something you had
 typed wasn't saved yet, the page says that too, so that you can copy it.
-
-In a FieldWorks project that you open directly on your computer, FieldWorks Lite only remembers this
-until the project is closed.
-
-## I merged two words, and now both are there again
-
-Somebody on your team changed the same words before your merge reached them, and they saw both words. Then
-both stay, so that nothing gets lost:
-
-- **They merged or deleted one of the two words themselves.** Your merge does nothing then. FieldWorks Lite
-  tells you if it is still open, and **Activity** says **Not merged**. Look at the words again and merge them once more if they are still the same word.
-- **They deleted the word that stayed.** The other word comes back, because they never saw it as a part of the
-  deleted one. **Activity** shows it under the deletion.
