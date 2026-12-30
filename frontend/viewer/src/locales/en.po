@@ -2123,8 +2123,8 @@ msgid "Fields"
 msgstr "Fields"
 
 #: src/project/tasks/TaskList.svelte
-msgid "Fields that are read-only in the view \"{0}\" have no tasks here."
-msgstr "Fields that are read-only in the view \"{0}\" have no tasks here."
+msgid "Fields that are read-only in the view \"{0}\" have no tasks here. To see them, choose another view."
+msgstr "Fields that are read-only in the view \"{0}\" have no tasks here. To see them, choose another view."
 
 #: src/project/SyncDialog.svelte
 msgid "FieldWorks Classic (in Lexbox)"

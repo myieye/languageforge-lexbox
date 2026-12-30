@@ -2128,7 +2128,7 @@ msgid "Fields"
 msgstr "Medan"
 
 #: src/project/tasks/TaskList.svelte
-msgid "Fields that are read-only in the view \"{0}\" have no tasks here."
+msgid "Fields that are read-only in the view \"{0}\" have no tasks here. To see them, choose another view."
 msgstr ""
 
 #: src/project/SyncDialog.svelte

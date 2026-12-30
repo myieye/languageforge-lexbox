@@ -297,7 +297,7 @@
       {#if leavesOutTasks && !drilledIn}
         {@const viewName = viewService.currentView.name}
         <p class="text-muted-foreground text-sm">
-          {$t`Fields that are read-only in the view "${viewName}" have no tasks here.`}
+          {$t`Fields that are read-only in the view "${viewName}" have no tasks here. To see them, choose another view.`}
         </p>
       {/if}
       <div class="grid items-start gap-6 md:grid-cols-[repeat(2,minmax(0,28rem))]">
