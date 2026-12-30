@@ -510,7 +510,7 @@
           <TreeExpander {row} {label} onclick={() => toggleExpanded(row)} />
         {/if}
         <span class="min-w-0 flex-1 break-words">
-          {label || $t`Untitled`}
+          <bdi>{label || $t`Untitled`}</bdi>
           <OptionPath {path} />
           <MatchReason {reason} filter={filterValue} />
         </span>

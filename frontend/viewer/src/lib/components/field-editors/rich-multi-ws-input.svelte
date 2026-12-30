@@ -12,6 +12,7 @@
   import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);
@@ -87,6 +88,7 @@
         <StompSafeLcmRichTextEditor
           bind:value={value[ws.wsId]}
           normalWs={ws.wsId}
+          dir={directionFor(ws)}
           id={inputId}
           aria-labelledby="{labelledBy ?? ''} {labelId}"
           {readonly}

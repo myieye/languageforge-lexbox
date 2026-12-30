@@ -60,11 +60,11 @@
     {#if label}
       {@render label(item)}
     {:else}
-      <span class="truncate" title={displayName}>{displayName}</span>
+      <span class="truncate" dir="auto" title={displayName}>{displayName}</span>
     {/if}
     {#if detail}
       <!-- Gives way before the name does -->
-      <span class="min-w-12 shrink-[999] truncate font-normal opacity-80" title={detail}>{detail}</span>
+      <span class="min-w-12 shrink-[999] truncate font-normal opacity-80" dir="auto" title={detail}>{detail}</span>
     {/if}
     <Icon icon="i-mdi-dots-vertical" class="shrink-0" />
   </DropdownMenu.Trigger>

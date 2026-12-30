@@ -6,6 +6,7 @@
   import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   const fieldBodyProps = tryUseFieldBody();
   const labelledBy = fieldBodyProps?.labelId;
@@ -34,6 +35,7 @@
 <StompSafeLcmRichTextEditor
   bind:value
   normalWs={ws.wsId}
+  dir={directionFor(ws)}
   onchange={onRichTextChange}
   {readonly}
   {...lettersAttribute(ws, readonly)}

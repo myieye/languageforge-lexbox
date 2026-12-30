@@ -8,6 +8,7 @@
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {useEventListener} from 'runed';
   import {t} from 'svelte-i18n-lingui';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   type Props = {
     open: boolean;
@@ -150,7 +151,7 @@
                 <span class="text-muted-foreground font-medium leading-none" title={`${ws.name} (${ws.wsId})`}>
                   {ws.abbreviation}
                 </span>
-                <span class="break-words" data-ws={ws.wsId} class:line-clamp-1={captionsCollapsed}>{text}</span>
+                <span class="text-start break-words" dir={directionFor(ws)} data-ws={ws.wsId} class:line-clamp-1={captionsCollapsed}>{text}</span>
               {/each}
             </div>
             <span

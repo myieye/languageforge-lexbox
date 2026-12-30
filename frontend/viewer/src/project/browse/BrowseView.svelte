@@ -221,7 +221,7 @@
         <!-- relative: the button for a new word stays above the row of letters -->
         <div class="relative flex min-h-0 flex-1 flex-col p-2 md:p-4 md:pr-0">
           <div class="md:mr-3" bind:this={listHeader}>
-            <SearchFilter bind:this={searchFilter} onArrowDown={(from) => entriesList?.enter(from)} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
+            <SearchFilter bind:this={searchFilter} onArrowDown={(from) => entriesList?.enter(from)} onEnter={() => !!entriesList?.openOnceEntered()} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
             <div class="my-2 flex flex-wrap items-center gap-2">
               <SortMenu bind:choice={query.sort} autoField={autoSortField} />
               {#if glossOrder}
