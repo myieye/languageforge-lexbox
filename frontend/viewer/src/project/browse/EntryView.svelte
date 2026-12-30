@@ -22,6 +22,7 @@
   import {ConnectionLostError, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
   import {keepFocus} from '$lib/utils/keep-focus';
   import {findFirstTabbable} from '$lib/utils/tabbable';
   import {useDialogsService} from '$lib/services/dialogs-service';
@@ -183,6 +184,17 @@
       keepOpenWordSaving(after);
     });
   }
+  // A closing page can't wait until it is known whether the entry was merged
+  useIdleService().onLeaving(() => sendUnsent());
+  /** The last state that was known: nothing derived can be asked any more when the view closes */
+  let isMerged = false;
+  onDestroy(() => {
+    const isBroughtBack = bringingBack.size > 0; // with what was typed
+    // Later, because the fields save when they are removed
+    void tick().then(() => {
+      if (!isMerged && !isBroughtBack) unsent.forEach(({before, after}) => autosave.save(before, after));
+    });
+  });
 
 
   const entryResource = resource(
@@ -299,6 +311,7 @@
   );
   const merged = useMergedInto(() => deletedId);
   watch(() => merged.state, (state) => {
+    isMerged = state === 'merged';
     if (state === 'deleted') sendUnsent();
     // The page mentions what was typed. In a deleted one, that comes when the user leaves the field.
     else if (state === 'merged') void editor?.commit();

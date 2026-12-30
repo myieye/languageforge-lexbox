@@ -122,8 +122,9 @@ test('what is typed while the dialog closes is not added to anything', async ({p
   await dialog.locator('[data-field-id="definition"] .ProseMirror').first().click();
   await page.keyboard.type('some ');
   await page.evaluate(() => window.dispatchEvent(new Event('test-answer')));
-  const shown = page.locator('.highlight');
-  while (await dialog.isVisible() || !await shown.isVisible()) await page.keyboard.type('letters ');
+  // not .highlight, which is gone after 3 s
+  const isShown = () => page.locator('[data-field-id="gloss"] input').evaluateAll((inputs: HTMLInputElement[]) => inputs.some(({value}) => value === 'student'));
+  while (await dialog.isVisible() || !await isShown()) await page.keyboard.type('letters ');
   await page.keyboard.type('and more of them', {delay: 30});
   await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // saves what was typed
   const all = ['child', 'beginner', 'pupil', 'apprentice', 'student'];

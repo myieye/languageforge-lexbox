@@ -574,6 +574,29 @@ test.describe('A deletion elsewhere', () => {
     await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('typed');
   });
 
+  // Not by a click, which would leave the field first
+  for (const [leaving, isLookupSlow] of [['page', false], ['page', true], ['reload', true]] as const) {
+    test(`names the text that was being typed when the user ${leaving === 'page' ? 'goes back' : 'reloads'} without leaving the field${isLookupSlow ? ', before it is known whether the entry was merged' : ''}`, async ({page}) => {
+      await page.getByRole('button', {name: 'Dashboard'}).click();
+      await page.getByRole('button', {name: 'Browse'}).click();
+      await projectPage.selectEntryByFilter(headword);
+      const lexeme = await projectPage.entryView.getLexemeInput();
+      await lexeme.fill('typed');
+      if (isLookupSlow) await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.getMergedInto = () => new Promise(() => {}); });
+      await projectPage.api.deleteEntry(entryId);
+      await expect(lexeme).toHaveAttribute('readonly');
+      await page.waitForTimeout(500);
+      await expect(lexeme).toBeFocused();
+      // no answer comes any more before a reload
+      if (leaving === 'reload') await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry = () => new Promise(() => {}); });
+      if (leaving === 'page') await page.goBack();
+      else await page.reload(); // the demo has the entry again then, so the text can be saved
+      await expect(lexeme).toBeHidden();
+      if (leaving === 'page') await expect(page.locator('[data-sonner-toast]').filter({hasText: /were not saved|while you were changing it/})).toContainText('typed');
+      else await expect.poll(() => projectPage.api.getEntryLexeme(entryId).catch(() => '')).toBe('typed');
+    });
+  }
+
   /** Restores the entry as the backend does, but its answer waits until the returned function is called. */
   async function restoreWithLateAnswer(page: Page) {
     await projectPage.selectEntryByFilter(headword);
