@@ -4,6 +4,8 @@
     /** Plain text, so it can hold headwords */
     warning?: string;
     isDangerous?: boolean;
+    /** What gets the focus after a delete. Without it, the focus is lost if the button that opened the dialog is deleted too. */
+    focusAfterDelete?: () => HTMLElement | null | undefined;
   }
 </script>
 
@@ -21,6 +23,8 @@
   let warning = $state<string>();
   let dangerous = $state(false);
   let confirmed = $state(false);
+  let focusAfterDelete: DeleteDialogOptions['focusAfterDelete'];
+  let deleting = false;
   const subjectWithDescription = $derived(description ? `${subject}: ${description}` : subject);
 
   let open = $state(false);
@@ -41,9 +45,17 @@
   }
 
   function resolve(shouldDelete: boolean) {
+    deleting = shouldDelete;
     requester?.resolve(shouldDelete);
     requester = undefined;
     open = false;
+  }
+
+  function onCloseAutoFocus(event: Event) {
+    if (!deleting || !focusAfterDelete) return;
+    event.preventDefault();
+    // the dialog closes before whoever opened it deletes the object
+    setTimeout(() => focusAfterDelete?.()?.focus());
   }
 
   export function prompt(promptSubject: string, subjectDescription?: string, options?: DeleteDialogOptions): Promise<boolean> {
@@ -56,13 +68,15 @@
       warning = options?.warning;
       dangerous = !!options?.isDangerous;
       confirmed = false;
+      focusAfterDelete = options?.focusAfterDelete;
+      deleting = false;
       open = true;
     });
   }
 </script>
 
 <AlertDialog.Root bind:open={open}>
-  <AlertDialog.Content>
+  <AlertDialog.Content {onCloseAutoFocus}>
     <AlertDialog.Header>
       <AlertDialog.Title>{$t`Delete ${subject}`}</AlertDialog.Title>
     </AlertDialog.Header>
