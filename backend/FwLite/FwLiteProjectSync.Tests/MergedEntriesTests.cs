@@ -78,6 +78,21 @@ public class MergedEntriesTests
         Find([], [B1, B2, b3], [B1.With(s => s.Gloss["en"] = glossAfter)]).Senses.Keys.Should().BeEquivalentTo(areBothMerged ? [B2.Id, b3.Id] : Array.Empty<Guid>());
     }
 
+    /// <summary>One gloss can be several words, which other deleted meanings had each</summary>
+    [Fact]
+    public void ATextThatSeveralCanHaveMade_TellsNothing()
+    {
+        Sense[] gone = [.. new[] { "x; y", "x", "y" }.Select(gloss => new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = gloss } })];
+        Find([], [B1, .. gone], [B1.With(s => s.Gloss["en"] = "b1; x; y")]).Senses.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ManyMeaningsWithTheSameText_AreQuick()
+    {
+        Sense[] gone = [.. Enumerable.Range(0, 30).Select(_ => new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "x" } })];
+        Find([], [B1, .. gone], [B1.With(s => s.Gloss["en"] = "b1; " + string.Join("; ", Enumerable.Repeat("x", 29)))]).Senses.Should().BeEmpty();
+    }
+
     /// <summary>A merge takes all of them along. When somebody tidied one text up, another one still tells</summary>
     [Theory]
     [InlineData("b1, b2", "one; two", true, true)]
