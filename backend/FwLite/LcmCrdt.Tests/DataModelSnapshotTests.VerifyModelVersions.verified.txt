@@ -3,3 +3,4 @@
 2 Plugins: CreatePluginChange, EditPluginChange, delete:Plugin
 3 major Rebuild: 
 4 View assignments: SetViewAssignmentChange
+5 Read-only fields in views: CreateCustomViewChange, EditCustomViewChange
