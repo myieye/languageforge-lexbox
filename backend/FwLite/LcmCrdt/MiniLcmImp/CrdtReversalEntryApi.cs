@@ -14,13 +14,14 @@ public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
 {
     private const int BatchSize = 1000;
 
-    public async IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
+    public async IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null, IReadOnlySet<Guid>? shownDeletedSenses = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         var stored = await repo.ReversalEntries
             .Where(e => writingSystem == null || e.WritingSystem == writingSystem.Value)
             .ToArrayAsyncLinqToDB();
         var senseIds = await repo.Senses.Select(s => s.Id).ToAsyncEnumerable().ToHashSetAsync();
+        if (shownDeletedSenses is not null) senseIds.UnionWith(shownDeletedSenses);
         var entries = ToVisible(stored, stored.ToDictionary(e => e.Id, e => e.WritingSystem), senseIds);
 
         var subentries = entries.ToLookup(e => e.ParentId);

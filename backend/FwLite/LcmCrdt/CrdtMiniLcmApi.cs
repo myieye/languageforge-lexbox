@@ -630,6 +630,12 @@ public class CrdtMiniLcmApi(
         return reversalEntryApi.GetReversalEntries(writingSystem);
     }
 
+    /// <summary>For the sync: the links to these senses are there too, also when the sense is deleted</summary>
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntries(IReadOnlySet<Guid> shownDeletedSenses)
+    {
+        return reversalEntryApi.GetReversalEntries(shownDeletedSenses: shownDeletedSenses);
+    }
+
     public async Task<ReversalEntry?> GetReversalEntry(Guid id)
     {
         return await reversalEntryApi.GetReversalEntry(id);

@@ -90,6 +90,10 @@ can't edit them yet. After the entries, Harmony's reversal entries are made equa
 says. Reversal indexes with the same writing system count as one, and an index that can't be read, for example because
 its writing system code isn't valid, is logged and left as it is in Harmony.
 
+One thing does go back to FwData: the links of a restored word or meaning. When a deleted meaning is removed from FwData,
+its reversal entries there lose their link to it, but Harmony keeps the link, as it was in FwData just before that. When the meaning is restored in FieldWorks Lite, the
+merge creates it in FwData again and links it to those reversal entries again. A reversal entry that was deleted in FieldWorks meanwhile stays deleted.
+
 ## Failure modes
 
 A job ends in success (with counts of the changes made on each side) or a failure that names the step: the
