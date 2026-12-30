@@ -29,7 +29,8 @@ export async function setLanguage(lang: string): Promise<void> {
   await setPreference(chosenKey, lang);
 }
 
-async function loadLanguage(lang: string): Promise<void> {
+/** Switches to a language without remembering it. */
+export async function loadLanguage(lang: string): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   const {messages} = await import(`../../locales/${lang}.po?lingui`);
   locale.set(lang, messages);
