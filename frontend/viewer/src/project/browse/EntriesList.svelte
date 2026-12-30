@@ -676,8 +676,13 @@
 
   /** Up and down move between the rows, so a long list doesn't take a Tab per row. Enter opens the row, as before. */
   function onListKeydown(event: KeyboardEvent) {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const fromLabel = (event.target as Element).matches('[data-more-label]');
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && !(fromLabel && event.key === 'Tab')) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    if (fromLabel) {
+      if (focusMoreRow()) event.preventDefault();
+      return;
+    }
     const rows = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton]), [data-more-label] button') ?? []];
     const current = rows.findIndex(row => row === event.target);
     if (current < 0) return;
@@ -704,6 +709,13 @@
     if (!destroyed && first && first.id !== doneId && selectedEntryId === doneId) selectRow(first, loader?.results, 0);
   }
 
+  /** The first result from definitions and examples: showing those moves the focus to the label above them. */
+  function focusMoreRow(): boolean {
+    const row = tableElem?.querySelector<HTMLElement>('[data-more-row] [role="row"]:not([data-skeleton])');
+    row?.focus();
+    return !!row && row === document.activeElement;
+  }
+
   // The rows are one Tab stop: a long list would take a Tab per row, and none would ever reach the word beside it.
   // The list is the stop and hands the focus to a row, because which rows exist changes as it scrolls.
   function onListFocus() {
@@ -711,8 +723,10 @@
   }
   function onListTab(event: KeyboardEvent) {
     if (event.key !== 'Tab' || !event.shiftKey || !tableElem || event.target === tableElem) return;
-    tableElem.tabIndex = -1; // or it would hand the focus back
-    setTimeout(() => tableElem && (tableElem.tabIndex = 0));
+    tableElem.tabIndex = -1; // until the focus is gone, or it would hand it back
+  }
+  function onListFocusOut() {
+    if (tableElem) tableElem.tabIndex = 0;
   }
 
   /** The open word, or else the first row in sight */
@@ -858,7 +872,7 @@
 <!-- The keys come from the rows, which are buttons. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 <div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}
-  tabindex="0" onfocus={onListFocus} onkeydown={(event) => { onListKeydown(event); onListTab(event); }}>
+  tabindex="0" onfocus={onListFocus} onfocusout={onListFocusOut} onkeydown={(event) => { onListKeydown(event); onListTab(event); }}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>
       <div class="h-full w-2/5 bg-primary animate-indeterminate-bar motion-reduce:animate-none"></div>
