@@ -264,7 +264,8 @@ public class SaveAtOnceTests : IAsyncLifetime
     public async Task AnUpdate_WaitsForWritesAndSyncs()
     {
         var after = Edited(_entry);
-        var otherWrite = await _fixture.DataModel.LockForTransaction();
+        // a task of its own, or the update would be a nested one, which throws
+        var otherWrite = await Task.Run(() => _fixture.DataModel.LockForTransaction());
 
         var update = Task.Run(() => Api.UpdateEntry(_entry, after.Copy()));
         await Task.Delay(500);
