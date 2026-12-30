@@ -565,6 +565,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     }
     function extra(entry: IEntry): boolean {
       if (supportsExtra && searchFields & ExtraSearchFields.CustomFields && inCustomFields(entry)) return true;
+      if (supportsExtra && searchFields & ExtraSearchFields.Notes && rich(entry.note).some(value => value && matches(value))) return true;
       return supportsExtra && entry.senses.some(sense => [
         ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
         ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),

@@ -11,6 +11,7 @@ definition2
 es_definition2,
   Example: ,
   Translation: ,
+  Note: ,
   CustomFields: ,
   FoldedCore: ,
   FoldedExtra: 

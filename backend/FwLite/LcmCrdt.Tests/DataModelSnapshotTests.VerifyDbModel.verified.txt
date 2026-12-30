@@ -27,6 +27,7 @@
       Gloss (string) Required
       Headword (string) Required
       LexemeForm (string) Required
+      Note (string) Required
       Translation (string) Required
     Keys: 
       Id PK

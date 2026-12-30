@@ -371,6 +371,18 @@ public class EntrySearchServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SearchTableIsUpdatedWhenANoteIsSavedThroughTheDbContext()
+    {
+        var id = (await fixture.Api.CreateEntry(new Entry { LexemeForm = { ["fr"] = "word" } })).Id;
+        var entry = await _context.Set<Entry>().SingleAsync(e => e.Id == id);
+        entry.Note = new() { ["fr"] = new RichString("a wanderer", "fr") };
+        _context.Update(entry);
+        await _context.SaveChangesAsync();
+
+        (await _service.EntrySearchRecords.AsNoTracking().SingleAsync(r => r.Id == id)).Note.Should().Be("a wanderer");
+    }
+
+    [Fact]
     public async Task SearchTableIsUpdatedAutomaticallyWhenSenseMovesToAnotherEntry()
     {
         var (fromId, toId, senseId) = await CreateEntriesWithSenseToMove();
