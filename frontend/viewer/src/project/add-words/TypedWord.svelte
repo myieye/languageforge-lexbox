@@ -108,10 +108,13 @@
   function keepUpWith(word: AddedWord) {
     entered = word;
     setDraft({added: textsOf(word)});
-    void word.answer.then(() => {
+    void word.answer.then(async () => {
       if (entered !== word) return;
       setDraft({added: word.existing ? undefined : textsOf(word)});
       if (word.existing?.length === 0) entered = undefined;
+      // It becomes a word of its own under another id if somebody else filled in the one it was for
+      await word.running;
+      if (entered === word && !word.existing) setDraft({added: textsOf(word)});
     });
   }
 

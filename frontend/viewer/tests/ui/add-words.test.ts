@@ -256,6 +256,30 @@ test.describe('on a computer', () => {
     });
   }
 
+  test('a meaning typed after the page was left goes to the own word, not to the one that somebody else wrote for the photo', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.getByTestId('photo-file').setInputFiles({name: 'goat.png', mimeType: 'image/png', buffer: redDot});
+    await expect(ui.card.getByRole('img', {name: 'Photo of the word'})).toBeVisible();
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    const [entry] = await find(page, ({lexemeForm, senses}) => !lexemeForm.seh && senses.some(({pictures}) => pictures.length));
+    await page.evaluate(async (entry) => {
+      const after = structuredClone(entry);
+      after.lexemeForm.seh = 'zzbuzi';
+      after.senses[0].gloss.en = 'goat';
+      await window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry(entry, after);
+    }, entry);
+    await ui.word.fill('zzmbuzi');
+    await ui.word.press('Enter');
+    await expect.poll(() => withFiles(page)).toHaveLength(2);
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await expect(ui.word).toBeHidden();
+    await page.getByRole('button', {name: 'Add words'}).click();
+    await expect(ui.word).toHaveValue('zzmbuzi');
+    await ui.gloss.fill('billy goat');
+    await ui.gloss.press('Enter');
+    await expect.poll(() => withFiles(page)).toEqual([['zzbuzi', ['goat'], 1, false], ['zzmbuzi', ['billy goat'], 1, false]]);
+  });
+
   test('an emptied field starts another word, and corrected text does not', async ({page}) => {
     const ui = await openPage(page, true);
     for (const word of ['zzkal', 'zzkali', '', 'zzmwezi']) {
