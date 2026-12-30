@@ -73,6 +73,11 @@ public class DefaultViewTests : IAsyncLifetime
             .Should().Be($$"""{"$type":"SetViewAssignmentChange","ViewId":"FieldWorks","EntityId":"{{everyone}}"}""");
         JsonSerializer.Serialize<IChange>(new SetViewAssignmentChange(ViewAssignment.EveryoneId, null), options)
             .Should().Be($$"""{"$type":"SetViewAssignmentChange","ViewId":null,"EntityId":"{{everyone}}"}""");
+        //what the server and the apps that don't know the type keep
+        JsonSerializer.Serialize<IChange>(new SetViewAssignmentChange(ViewAssignment.EveryoneId, Classic), TestJsonOptions.Sync())
+            .Should().Be($$"""{"$type":"SetViewAssignmentChange","viewId":"FieldWorks","entityId":"{{everyone}}"}""");
+        JsonSerializer.Serialize<IChange>(new SetViewAssignmentChange(ViewAssignment.EveryoneId, null), TestJsonOptions.Sync())
+            .Should().Be($$"""{"$type":"SetViewAssignmentChange","viewId":null,"entityId":"{{everyone}}"}""");
     }
 
     [Fact]
@@ -227,6 +232,18 @@ public class DefaultViewTests : IAsyncLifetime
             var stored = (await device.DbContext.Set<ChangeEntity<IChange>>().ToArrayAsync()).Single(c => c.EntityId == change.EntityId);
             JsonSerializer.Serialize(stored.Change, options).Should().Contain("\"Role\":\"Editor\"");
         }
+    }
+
+    /// <summary>A later version may come with another view. This one keeps its name, and a manager can still choose another</summary>
+    [Fact]
+    public async Task AViewThatOnlyALaterVersionHas_IsKept_AndCanBeReplaced()
+    {
+        await _first.DataModel.AddChange(Guid.NewGuid(), new SetViewAssignmentChange(ViewAssignment.EveryoneId, "Later"));
+        await Sync();
+        await BothShouldHave("Later");
+        await _second.Api.SetDefaultView(Lite);
+        await Sync();
+        await BothShouldHave(Lite);
     }
 
     /// <summary>An app without this change type receives it, goes on working and syncing, and passes it on</summary>
