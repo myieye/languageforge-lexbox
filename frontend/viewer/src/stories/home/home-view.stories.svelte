@@ -79,7 +79,7 @@
       await userEvent.pointer({keys: '[MouseRight]', target: await canvas.findByRole('link', {name: /Sena 3/})});
       await userEvent.click(await page.findByRole('menuitem', {name: 'Delete'}));
       await userEvent.click(await page.findByRole('switch'));
-      await userEvent.click(page.getByRole('button', {name: 'Delete Project'}));
+      await userEvent.click(page.getByRole('button', {name: 'Delete project'}));
     },
     () => expect(lexbox(canvasElement).getByText('Sena 3')).toBeInTheDocument());
 }}>

@@ -5510,8 +5510,8 @@ msgstr "Progress"
 
 #. Label in project card
 #: src/home/HomeView.svelte
-msgid "Project"
-msgstr "Project"
+msgid "project"
+msgstr "project"
 
 #. Error when project doesn't exist on server
 #: src/home/Server.svelte

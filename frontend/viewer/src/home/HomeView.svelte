@@ -60,7 +60,7 @@
   async function deleteProject(project: IProjectModel) {
     if (!deleteDialog) throw new Error('Delete dialog not initialized');
     const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
-    if (!await deleteDialog.prompt($t`Project`, $t`${project.name}`, {
+    if (!await deleteDialog.prompt($t`project`, $t`${project.name}`, {
       isDangerous: true,
       details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
     })) return;

@@ -5515,7 +5515,7 @@ msgstr ""
 
 #. Label in project card
 #: src/home/HomeView.svelte
-msgid "Project"
+msgid "project"
 msgstr "Projet"
 
 #. Error when project doesn't exist on server
