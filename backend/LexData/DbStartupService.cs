@@ -1,9 +1,11 @@
+using System.Data;
 using System.Diagnostics;
 using System.Net.Sockets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -36,7 +38,9 @@ public class DbStartupService : IHostedService
         int counter = 1;
         //the 30 seconds are for finding the database, a migration can take longer, e.g. to build an index
         dbContext.Database.SetCommandTimeout(0);
-        while (!await TryMigrate(dbContext, cancellationToken))
+        var environment = serviceScope.ServiceProvider.GetRequiredService<IHostEnvironment>();
+        var seedingData = serviceScope.ServiceProvider.GetRequiredService<SeedingData>();
+        while (!await TryMigrateAndSeed(dbContext, Seed, cancellationToken))
         {
             timeoutToken.ThrowIfCancellationRequested();
             _logger.LogInformation("Waiting for database connection... {Counter}", counter);
@@ -44,29 +48,26 @@ public class DbStartupService : IHostedService
             await Task.Delay(TimeSpan.FromSeconds(counter), cancellationToken);
         }
 
-        var environment = serviceScope.ServiceProvider.GetRequiredService<IHostEnvironment>();
-        var seedingData = serviceScope.ServiceProvider.GetRequiredService<SeedingData>();
-        if (environment.IsDevelopment() || environment.IsStaging())
-        {
-            await seedingData.SeedIfNoUsers(cancellationToken);
-        }
-        else
-        {
-            await seedingData.SeedOAuth(cancellationToken);
-        }
-
         MigrateExecuted = true;
         var elapsedTime = Stopwatch.GetElapsedTime(startTime);
         _logger.LogInformation($"Migrations applied successfully ({elapsedTime:s\\.fff} sec)");
+
+        Task Seed() => environment.IsDevelopment() || environment.IsStaging()
+            ? seedingData.SeedIfNoUsers(cancellationToken)
+            : seedingData.SeedOAuth(cancellationToken);
     }
 
-    private async Task<bool> TryMigrate(DbContext dbContext, CancellationToken cancellationToken)
+    private async Task<bool> TryMigrateAndSeed(DbContext dbContext, Func<Task> seed, CancellationToken cancellationToken)
     {
         try
         {
 
             // there's a method to check if we can connect, but that won't work when the database is not created yet.
-            await dbContext.Database.MigrateAsync(cancellationToken);
+            await OneAtATime(dbContext, async () =>
+            {
+                await dbContext.Database.MigrateAsync(cancellationToken);
+                await seed();
+            }, cancellationToken);
             return true;
         }
         //copied from NpgsqlDatabaseCreator.Exists
@@ -87,6 +88,50 @@ public class DbStartupService : IHostedService
         catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TryAgain)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// EF only locks each migration. After every one, another pod can go on with the next, and the first pod would then run that again and fail.
+    /// The same goes for the seeding: several pods would add the same rows.
+    /// </summary>
+    public static async Task OneAtATime(DbContext dbContext, Func<Task> action, CancellationToken cancellationToken = default)
+    {
+        //any number that nothing else in this database locks
+        const long startupLock = 7201526118;
+        try
+        {
+            //the lock belongs to the connection, so it ends with it, also when the pod is killed
+            await dbContext.Database.OpenConnectionAsync(cancellationToken);
+        }
+        catch (PostgresException e) when (e is { SqlState: PostgresErrorCodes.InvalidCatalogName })
+        {
+            try
+            {
+                await dbContext.GetService<IRelationalDatabaseCreator>().CreateAsync(cancellationToken);
+            }
+            //Postgres reports the second one when both create it at the same moment
+            catch (PostgresException created) when (created.SqlState is PostgresErrorCodes.DuplicateDatabase or PostgresErrorCodes.UniqueViolation)
+            {
+                //another pod was faster
+            }
+            await dbContext.Database.OpenConnectionAsync(cancellationToken);
+        }
+
+        try
+        {
+            //not pg_advisory_lock: CREATE INDEX CONCURRENTLY waits for every query that is running, also for one that waits for this lock
+            while (!(await dbContext.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({startupLock})").ToListAsync(cancellationToken)).Single())
+                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+
+            await action();
+        }
+        finally
+        {
+            //pooled connections keep their locks otherwise
+            if (dbContext.Database.GetDbConnection().State is ConnectionState.Open)
+                await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock_all()", CancellationToken.None);
+            await dbContext.Database.CloseConnectionAsync();
         }
     }
 
