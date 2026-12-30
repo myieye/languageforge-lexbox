@@ -92,6 +92,15 @@ for (const count of [NAMES.length, 100]) {
       else await expect(filter(page)).toHaveValue('');
     });
 
+    test('Space opens a closed picker without a filter', async ({page}) => {
+      const picker = await multiSelect(page);
+      await picker.focus();
+      await page.keyboard.press('Space');
+      await expect(options(page).first()).toBeVisible();
+      if (count < 10) await expect(filter(page)).toHaveCount(0);
+      else await expect(filter(page)).toHaveValue('');
+    });
+
     test('types letters made with AltGr, and leaves shortcuts alone', async ({page}) => {
       const picker = await multiSelect(page);
       await picker.focus();
