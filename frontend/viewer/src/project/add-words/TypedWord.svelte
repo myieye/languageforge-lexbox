@@ -3,15 +3,14 @@
   import {Input} from '$lib/components/ui/input';
   import {Label} from '$lib/components/ui/label';
   import {SortField, type IEntry, type MorphTypeKind} from '$lib/dotnet-types';
-  import {classifyDuplicateCheckResults, getDuplicateCheckQueries, normalizeForExactCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
-  import {logError} from '$lib/errors/global-errors';
+  import {classifyDuplicateCheckResults, getDuplicateCheckQueries} from '$lib/entry-editor/duplicate-check/duplicate-check';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useProjectContext} from '$project/project-context.svelte';
   import {useWritingSystemService} from '$project/data';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
   import {PersistedState} from 'runed';
-  import {onMount} from 'svelte';
+  import {onDestroy, onMount} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {unlessConnectionLost} from '$lib/services/backend-connection';
   import type {AddedWord, AddedWords} from './added-words.svelte';
@@ -44,21 +43,18 @@
     return () => observer.disconnect();
   });
 
-  interface Looked {typed: string; existing: IEntry[]; added?: AddedWord}
-  let looked: Promise<Looked> | undefined;
-  let lookedFor = '';
-  let answered = false;
-  let finishing: Promise<void> | undefined;
+  /** The word that the field is about, once its text was entered */
+  let entered: AddedWord | undefined;
+  let resuming: Promise<unknown> | undefined;
+  onDestroy(() => (entered = resuming = undefined));
   resumeDraft();
 
   function resumeDraft() {
     if (!draft.current.added) return;
-    const typed = lookedFor = draft.current.added.marked ?? draft.current.added.word ?? '';
-    looked = words.resume($state.snapshot(draft.current.added)).catch(logError)
-      .then(added => ({typed, existing: [], added: added ?? undefined}));
-    const mine = looked;
-    void mine.then(({added}) => {
-      if (!added && looked === mine) forgetAdded();
+    const mine = resuming = words.resume($state.snapshot(draft.current.added)).then((word) => {
+      if (resuming !== mine) return;
+      resuming = undefined;
+      keepUpWith(word);
     });
   }
 
@@ -71,42 +67,34 @@
     return match.valid ? [stripMarkers(typed, match), match.kind, typed] : [typed];
   }
 
-  /** A new word is saved before its meaning is typed. One that exists already waits for the meaning. */
-  async function look(typed: string): Promise<Looked> {
-    if (words.current && !words.current.word) return {typed, existing: [], added: save(typed)};
-    // The same word may just have been typed
-    await finishing;
-    for (const {word, running} of words.words) if (word === typed) await running;
-    let existing: IEntry[] = [];
-    try {
-      const queries = getDuplicateCheckQueries({lexemeForm: {[wordWs.wsId]: typed}, citationForm: {}}, undefined, writingSystems);
-      existing = classifyDuplicateCheckResults(await unlessConnectionLost(() => api.searchEntries(typed, {
-        offset: 0, count: 50, order: {field: SortField.SearchRelevance, writingSystem: wordWs.wsId, ascending: true},
-      })), queries, writingSystems)
-        .filter(({kind}) => kind === 'same-word').map(({entry}) => entry);
-    } catch (error) {
-      logError(error); // better a word twice than not at all
-    }
-    return existing.length ? {typed, existing} : {typed, existing, added: save(typed)};
+  async function findSame(typed: string): Promise<IEntry[]> {
+    const queries = getDuplicateCheckQueries({lexemeForm: {[wordWs.wsId]: typed}, citationForm: {}}, undefined, writingSystems);
+    const found = await unlessConnectionLost(() => api.searchEntries(typed, {
+      offset: 0, count: 50, order: {field: SortField.SearchRelevance, writingSystem: wordWs.wsId, ascending: true},
+    }));
+    return classifyDuplicateCheckResults(found, queries, writingSystems).filter(({kind}) => kind === 'same-word').map(({entry}) => entry);
   }
 
+  /** A new word is saved before its meaning is typed. One that exists already waits for the meaning. */
   function enterWord() {
     const typed = draft.current.word.trim();
     if (!typed) return;
-    if (lookedFor !== typed) {
+    if (resuming) return void resuming.then(enterWord);
+    if (entered?.text !== typed) {
       known = undefined;
-      const before = looked;
-      looked = before ? before.then(({added}) => correct(added, typed)) : look(typed);
-      lookedFor = typed;
-      const mine = looked;
-      answered = false;
-      void mine.then(({added}) => {
-        if (looked !== mine) return;
-        answered = true;
-        draft.current.added = added && textsOf(added);
-      });
+      keepUpWith(entered ? correct(entered, typed) : words.begin(() => findSame(typed), ...parts(typed)));
     }
     glossInput?.focus();
+  }
+
+  function keepUpWith(word: AddedWord) {
+    entered = word;
+    draft.current.added = textsOf(word);
+    void word.answer.then(() => {
+      if (entered !== word) return;
+      if (word.existing) draft.current.added = undefined;
+      if (word.existing?.length === 0) entered = undefined;
+    });
   }
 
   function textsOf({data}: AddedWord): StoredWord {
@@ -115,63 +103,61 @@
 
   /** An emptied field starts another word. Otherwise the next text would replace the one that is saved already. */
   function forgetWhenEmptied() {
-    if (!draft.current.word) forgetAdded();
-  }
-
-  function forgetAdded() {
-    looked = undefined;
-    lookedFor = '';
+    if (draft.current.word) return;
+    entered = resuming = undefined;
     draft.current.added = undefined;
   }
 
   /** The word was changed before its meaning was entered */
-  function correct(added: AddedWord | undefined, typed: string): Looked | Promise<Looked> {
-    if (!added || !words.words.includes(added)) return look(typed);
-    const [word, kind, marked] = parts(typed);
-    const {data} = added;
-    if (kind !== data.morphType && !data.recording && !data.photo) {
-      words.remove(added); // a saved stem can't become an affix
-      return look(typed);
+  function correct(word: AddedWord, typed: string): AddedWord {
+    const changed = parts(typed);
+    const {data} = word;
+    if (words.words.includes(word)) {
+      if (word.unconfirmed && !data.saved) {
+        words.change(word, () => findSame(typed), ...changed);
+        return word;
+      }
+      if (changed[1] === data.morphType || data.recording || data.photo) {
+        words.setWord(word, ...changed);
+        return word;
+      }
+      words.remove(word); // a saved stem can't become an affix
     }
-    words.setWord(added, word, kind, marked);
-    return {typed, existing: [], added};
+    return words.begin(() => findSame(typed), ...changed);
   }
 
   function enterGloss() {
-    const gloss = draft.current.gloss.trim();
     if (!draft.current.word.trim()) return wordInput?.focus();
+    if (resuming) return void resuming.then(enterGloss);
     enterWord();
-    const result = looked!;
-    const letGo = answered ? undefined : words.hold(gloss, ...parts(lookedFor));
-    looked = undefined;
-    lookedFor = '';
+    const typed = draft.current.word.trim();
+    const gloss = draft.current.gloss.trim();
+    let word = entered!;
+    if (word.existing && !tellKnown(word, typed, gloss) || !word.existing && !words.words.includes(word)) {
+      word = save(typed); // it has another meaning, or was removed before its meaning was there
+    }
+    if (!word.existing) {
+      words.setGloss(word, gloss);
+      void word.answer.then(() => tellKnown(word, typed, gloss));
+    }
+    entered = undefined;
     draft.current = {word: '', gloss: ''};
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
-    finishing = result.then((answer) => finish(answer, gloss)).catch(logError).finally(letGo);
   }
 
-  function finish({typed, existing, added}: Looked, gloss: string): void {
-    // Removed before its meaning was there
-    if (added ? !words.words.includes(added) : !existing.length) added = save(typed);
-    if (added) {
-      if (gloss) words.setGloss(added, gloss);
-      return;
-    }
-    const same = existing.flatMap(({senses}) => senses)
-      .find(sense => normalizeForExactCompare(sense.gloss[glossWs.wsId]).toLowerCase() === normalizeForExactCompare(gloss).toLowerCase());
-    if (gloss && !same) {
-      words.setGloss(save(typed), gloss);
-      return;
-    }
+  /** False if the dictionary doesn't have it with this meaning */
+  function tellKnown({existing, data: {topic}}: AddedWord, typed: string, gloss: string): boolean {
+    if (!existing?.length) return false;
+    const [same] = gloss ? words.sensesWith(existing, gloss) : [];
+    if (gloss && !same) return false;
     known = {word: typed, gloss, meanings: existing.map(entry => writingSystems.glosses(entry)).filter(Boolean).join('; ')};
-    const topic = words.topic;
-    if (gloss && same && topic && !same.semanticDomains.some(({id}) => id === topic.id)) void api.addSemanticDomainToSense(same.id, topic);
+    if (same && topic && !same.semanticDomains.some(({id}) => id === topic.id)) void api.addSemanticDomainToSense(same.id, topic);
+    return true;
   }
 
   function addAnyway() {
     if (!known) return;
-    const added = save(known.word);
-    if (known.gloss) words.setGloss(added, known.gloss);
+    words.setGloss(save(known.word), known.gloss);
     known = undefined;
     wordInput?.focus();
   }
