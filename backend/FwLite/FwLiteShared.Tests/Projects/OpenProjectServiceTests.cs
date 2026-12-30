@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using FwLiteShared.Auth;
 using FwLiteShared.Events;
+using FwLiteShared.KeepAwake;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using FwLiteShared.Tests.AppUpdate;
@@ -33,6 +34,7 @@ public class OpenProjectServiceTests : IDisposable
     private readonly CrdtProjectsService _localProjects;
     private readonly TestClient _client;
     private readonly ProjectDownloads _downloads = new();
+    private readonly OAuthClientFactory _clientFactory;
     private readonly OpenProjectService _service;
 
     public OpenProjectServiceTests()
@@ -50,6 +52,7 @@ public class OpenProjectServiceTests : IDisposable
         var options = Options.Create(new AuthConfig { LexboxServers = [Server], ClientId = "test" });
         var clientFactory = new Mock<OAuthClientFactory>(_services, options, NullLogger<OAuthClientFactory>.Instance, null!);
         clientFactory.Setup(f => f.GetClient(Server)).Returns(_client);
+        _clientFactory = clientFactory.Object;
         var lexboxProjects = new LexboxProjectService(clientFactory.Object, NullLogger<LexboxProjectService>.Instance, options, _cache, null!, _eventBus);
         _service = new OpenProjectService(_preferences, lexboxProjects, _localProjects, _downloads, clientFactory.Object, _network.Object, _eventBus, NullLogger<OpenProjectService>.Instance);
     }
@@ -158,6 +161,13 @@ public class OpenProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TheServerDoesntAnswer()
+    {
+        _client.Respond = () => throw new TaskCanceledException("timed out");
+        (await _service.FindProject(Request)).State.Should().Be(FindProjectState.Offline);
+    }
+
+    [Fact]
     public async Task TheServerFails()
     {
         _client.Respond = () => new(HttpStatusCode.InternalServerError);
@@ -255,6 +265,35 @@ public class OpenProjectServiceTests : IDisposable
         synced.SetResult();
         await download;
         (await _service.FindProject(Request)).State.Should().Be(FindProjectState.OnThisDevice);
+    }
+
+    [Fact]
+    public async Task AFailedDownloadCanBeTriedAgain()
+    {
+        var model = new ProjectModel("Server name", "server-code", true, false, true, Id: ProjectId);
+        _client.Respond = () => TestClient.List(ServerProject(ProjectId));
+
+        await _downloads.Invoking(d => d.Run(model, ProjectId, () => throw new HttpRequestException("no network"))).Should().ThrowAsync<HttpRequestException>();
+
+        (await _service.FindProject(Request)).State.Should().Be(FindProjectState.CanDownload);
+    }
+
+    [Fact]
+    public async Task DownloadingFromAnywhereInTheAppIsNoticed()
+    {
+        FindProjectResult? whileDownloading = null;
+        var keepAwake = new Mock<IKeepAwake>();
+        keepAwake.Setup(k => k.RunAsync(It.IsAny<KeepAwakeWork>(), It.IsAny<Func<Task<CrdtProject>>>()))
+            .Returns(async () =>
+            {
+                whileDownloading = await _service.FindProject(Request);
+                return null!;
+            });
+        var projects = new CombinedProjectsService(null!, _localProjects, [], _clientFactory, null!, keepAwake.Object, null!, null!, _downloads, _services);
+
+        await projects.DownloadProject(new ProjectModel("Server name", "server-code", true, false, true, Server: Server, Id: ProjectId));
+
+        whileDownloading!.State.Should().Be(FindProjectState.Downloading);
     }
 
     private class TestClient : OAuthClient

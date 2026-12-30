@@ -127,10 +127,13 @@
 
   function close(): void {
     const answered = request;
+    const duringLogin = loggingIn;
     open = false;
     request = undefined;
     loggingIn = false; // the browser may never come back
-    if (answered) void tryUseService(DotnetService.OpenProjectService)?.finishRequest(answered);
+    if (!answered) return;
+    const finished = tryUseService(DotnetService.OpenProjectService)?.finishRequest(answered);
+    if (duringLogin) void finished?.then(() => receive()); // a link that arrived meanwhile hasn't been shown
   }
 
   async function logIn(signIn: (server: ILexboxServer) => Promise<LoginResult>): Promise<void> {

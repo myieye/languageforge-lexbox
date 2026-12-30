@@ -34,7 +34,13 @@ public class ProjectLinkActivity : Activity
             //only the address: any app can start this, with any extras
             if (Intent?.Action == Intent.ActionView) services?.GetRequiredService<OpenProjectService>().Receive(Intent.DataString);
             //brings a running app to the front as it is, e.g. with its login page open
-            if (PackageName is not null && PackageManager?.GetLaunchIntentForPackage(PackageName) is { } launchApp) StartActivity(launchApp);
+            if (PackageName is not null && PackageManager?.GetLaunchIntentForPackage(PackageName) is { } launchApp)
+            {
+                //the app's icon sets no package, and Android 10 and older then see another intent: they would start a
+                //second main activity, with a second web view, on top of the login page
+                launchApp.SetPackage(null);
+                StartActivity(launchApp);
+            }
         }
         catch (Exception e)
         {
