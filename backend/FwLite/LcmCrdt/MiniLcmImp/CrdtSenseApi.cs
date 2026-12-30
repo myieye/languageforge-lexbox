@@ -36,7 +36,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        sense.Order = await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), dataModel.GetLatest<Sense>, between);
+        sense.Order = await PickSenseOrder(repo, entryId, between);
         await harmonyChangeWriter.AddChanges(await CreateSenseChanges(entryId, sense, repo.SemanticDomains, await repo.GetKnownCustomFields([sense, .. sense.ExampleSentences])).ToArrayAsync());
     }
 
@@ -129,7 +129,8 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         if (kind == MoveKind.Reorder)
         {
             // the sense is gone or was reparented on this side: the reorder is moot, skip it
-            var sense = await repo.GetSense(senseId);
+            // (one that is only deleted here still gets it, for when it is restored)
+            var sense = await dataModel.GetLatest<Sense>(senseId);
             if (sense is null || sense.EntryId != entryId) return;
             await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, position)));
             return;
@@ -138,9 +139,12 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, position)));
     }
 
-    private async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
+    private async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition? between)
     {
-        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), dataModel.GetLatest<Sense>, between);
+        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), GetDeletedSibling, between);
+
+        async Task<Sense?> GetDeletedSibling(Guid id) =>
+            await dataModel.GetLatest<Sense>(id) is { } sense && sense.EntryId == entryId ? sense : null;
     }
 
     public async Task DeleteSense(Guid entryId, Guid senseId)
