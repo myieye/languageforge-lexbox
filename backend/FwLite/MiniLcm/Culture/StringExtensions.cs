@@ -58,19 +58,19 @@ public static class StringExtensions
     private const string GlossSeparators = ",;\u060C\u061B\u3001\uFF0C\uFF1B"; // Latin, Arabic and Chinese/Japanese
 
     /// <summary>
-    /// Search relevance of a gloss, lower is better, null without a match. An exact gloss is 1, an exact one in a list ("hut, house") is 2,
-    /// and others follow by how much longer than the search they are.
+    /// Search relevance of a gloss, lower is better, null without a match. An exact gloss is 1, or 2 if its diacritics differ,
+    /// an exact one in a list ("hut, house") is 3, and others follow by how much longer than the search they are.
     /// </summary>
     public static int? GlossMatchRank(ReadOnlySpan<char> gloss, ReadOnlySpan<char> search, bool matchDiacritics)
     {
         var options = DiacriticMatchOptions(matchDiacritics);
         if (LettersBesidesMatch(gloss, search, options) is not { } fewest) return null;
-        if (fewest == 0) return 1;
+        if (fewest == 0) return LettersBesidesMatch(gloss, search, DiacriticMatchOptions(true)) is null ? 2 : 1;
         foreach (var part in gloss.SplitAny(GlossSeparators))
         {
             if (LettersBesidesMatch(gloss[part], search, options) is { } letters && letters < fewest) fewest = letters;
         }
-        return fewest + 2;
+        return fewest + 3;
     }
 
     private static int? LettersBesidesMatch(ReadOnlySpan<char> text, ReadOnlySpan<char> search, CompareOptions options)
