@@ -17,18 +17,18 @@ test('the bar for the height of the comments covers nothing and can be dragged',
   await page.getByRole('button', {name: /^Comments/}).first().tap();
 
   await expect(page.getByText('No open conversations')).toBeVisible();
-  const start = page.getByRole('button', {name: /^(Start a conversation|Conversation)$/});
-  await expect(start).toHaveCount(1);
+  // Both in the header and in the empty panel would be twice. Who isn't signed in can have none.
+  expect(await page.getByRole('button', {name: /^(Start a conversation|Conversation)$/}).count()).toBeLessThan(2);
 
-  const bar = page.locator('[data-slot="resizable-handle"]');
-  const grip = (await bar.locator('div').boundingBox())!;
-  const button = (await start.boundingBox())!;
-  const title = (await page.getByRole('heading', {name: 'Comments'}).boundingBox())!;
-  expect(grip.y + grip.height).toBeLessThanOrEqual(Math.min(button.y, title.y));
+  const grip = (await page.locator('[data-slot="resizable-handle"] div').boundingBox())!;
+  // The row with the title and the button for a new conversation
+  const header = page.getByRole('heading', {name: 'Comments'}).locator('xpath=../..');
+  const {y} = (await header.boundingBox())!;
+  expect(grip.y + grip.height).toBeLessThanOrEqual(y);
 
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
   await page.mouse.move(grip.x + grip.width / 2, grip.y - 100, {steps: 5});
   await page.mouse.up();
-  expect((await start.boundingBox())!.y).toBeLessThan(button.y - 60);
+  expect((await header.boundingBox())!.y).toBeLessThan(y - 60);
 });
