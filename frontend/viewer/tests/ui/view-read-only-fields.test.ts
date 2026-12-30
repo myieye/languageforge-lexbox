@@ -91,6 +91,27 @@ test('another field can still be edited, and a new meaning can have a read-only 
     (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses.length, entryId)).toBe(2);
 });
 
+test('what is being typed is saved when another view makes its field read-only', async ({page}) => {
+  const {entryId} = await openWord(page, id => id === 'lexemeForm' || id === 'note');
+  await selectView(page, 'FieldWorks Classic');
+  const word = page.locator('[data-field-id="lexemeForm"] input').first();
+  const note = page.locator('[data-field-id="note"] [contenteditable]').first();
+  const saved = () => page.evaluate(async id => JSON.stringify(await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id)), entryId);
+
+  for (const [field, text] of [[word, 'typed word'], [note, 'typed note']] as const) {
+    await field.click();
+    await page.keyboard.type(text);
+    // The view changes while the field still has the focus, as when a manager's edit arrives
+    expect(await saved()).not.toContain(text);
+    await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button')].find(b => b.querySelector('.i-mdi-layers'))!.click());
+    await page.getByRole('radio', {name: 'Test view'}).evaluate((radio: HTMLElement) => radio.click());
+    await expect(page.locator('[data-field-id="lexemeForm"] input[readonly]').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(saved).toContain(text);
+    await selectView(page, 'FieldWorks Classic');
+  }
+});
+
 for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
   test(`a manager makes a field read-only (${viewport.width} px)`, async ({page}, testInfo) => {
     await page.setViewportSize(viewport);
