@@ -1624,6 +1624,7 @@ msgid "Download page"
 msgstr "다운로드 페이지"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Download Picture"
 msgstr "사진 다운로드"
 
