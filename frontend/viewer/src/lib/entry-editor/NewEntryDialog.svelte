@@ -45,7 +45,7 @@
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
   import {useDrafts} from './drafts.svelte';
   import {useEntryAutosave} from './entry-autosave.svelte';
-  import {changedTexts, mergeEdit, same} from './merge-edit';
+  import {changedTexts, same} from './merge-edit';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
@@ -180,7 +180,6 @@
         return;
       }
 
-      const typed = $state.snapshot(entry);
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
       creating.add(entrySnapshot.id);
@@ -190,7 +189,7 @@
         return;
       }
       await save(entrySnapshot);
-      const added = saveTypedSince(typed, entrySnapshot);
+      const added = saveTypedSince(entrySnapshot);
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
       resolve(added);
@@ -218,29 +217,20 @@
   }
 
   /** What was typed while the word was being added, also if the dialog was closed after that */
-  function saveTypedSince(before: IEntry, added: IEntry): IEntry {
+  function saveTypedSince(added: IEntry): IEntry {
     if (entry.id === added.id) {
       editor?.commitFields();
       storeDraft(added);
     }
     const draft = drafts.get(added.id);
     if (!draft) return added; // discarded
-    const {merged} = mergeEdit<IEntry>(before, {...draft.entry, senses: draft.sense ? [draft.sense] : []}, added);
-    if (!same(added, merged)) autosave.save(added, merged);
-    return merged;
-  }
-
-  /** The same for a meaning that was added to an existing word */
-  function saveMeaningTypedSince(draftId: string, before: ISense, {entry: target, sense: added}: {entry: IEntry, sense: ISense}): ISense {
-    if (entry.id === draftId) {
-      editor?.commitFields();
-      storeDraft(drafts.get(draftId)?.sent);
+    const typed = {...draft.entry, lexemeForm: morphType.toStored(draft.entry), senses: draft.sense ? [draft.sense] : []};
+    if (!hasHeadword(typed)) { // a word can't do without
+      const {lexemeForm, citationForm, morphType} = added;
+      Object.assign(typed, {lexemeForm, citationForm, morphType});
     }
-    const draft = drafts.get(draftId);
-    if (!draft?.sense) return added; // discarded
-    const {merged} = mergeEdit<ISense>(before, draft.sense, added);
-    if (!same(added, merged)) autosave.save(target, {...target, senses: target.senses.map(s => s.id === added.id ? merged : s)});
-    return merged;
+    autosave.save(added, typed);
+    return typed;
   }
 
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
@@ -340,6 +330,22 @@
     }
   }
 
+  /** What was typed while the meaning was being added, also if the dialog was closed after that */
+  function saveMeaningTypedSince(draftId: string, sent: ISense, {entry: target, sense: added}: {entry: IEntry, sense: ISense}): ISense {
+    if (entry.id === draftId) {
+      editor?.commitFields();
+      storeDraft(drafts.get(draftId)?.sent);
+    }
+    const typed = drafts.get(draftId)?.sense;
+    if (!typed || same(sent, typed) || !writingSystemService.hasGlossOrDef(typed)) return added; // discarded, unchanged or emptied
+    const {id, entryId, exampleSentences} = added;
+    const [before, after] = [sent, typed].map(meaning => ({...meaning, id, entryId, exampleSentences}));
+    const withMeaning = (meaning: ISense) => ({...target, senses: target.senses.map(other => other.id === id ? meaning : other)});
+    // Compared with what was sent, so that only what was typed since is written
+    autosave.save(withMeaning(before), withMeaning(after));
+    return after;
+  }
+
   function headwordOf(newEntry: IEntry): string {
     return writingSystemService.viewBestHeadword(newEntry, viewService.currentView) || $t`Untitled`;
   }
@@ -368,12 +374,16 @@
       pt($t`sense`, $t`meaning`, view), meaning, {details: $t`It was changed or linked to since you added it.`}));
   }
 
+  /** Only an audio lexeme form or citation form is enough */
+  function hasHeadword({lexemeForm, citationForm}: IEntry): boolean {
+    return !!(writingSystemService.first(lexemeForm) ?? writingSystemService.first(citationForm));
+  }
+
   let errors: string[] = $state([]);
   function validateEntry(): boolean {
     errors = [];
     if (morphType.blocked) return false; // shown under the lexeme form
-    // Allow entries with only an audio lexeme-form or citation-form to be created
-    if (!(writingSystemService.first(storedEntry.lexemeForm) ?? writingSystemService.first(entry.citationForm))) {
+    if (!hasHeadword(storedEntry)) {
       const [headwordField, ...others] = (['lexemeForm', 'citationForm'] as const).filter(id => fields.includes(id));
       const label = pt($tvt(entityConfig.entry[headwordField].label), viewService.currentView);
       errors.push(others.length
