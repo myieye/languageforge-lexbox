@@ -512,6 +512,17 @@ describe('taking a word off', () => {
       only();
     });
 
+    it('it stays when somebody else writes in it just before it is deleted', async () => {
+      await removed();
+      vi.spyOn(api, 'deleteEntryIfUnchanged').mockImplementationOnce((seen) => {
+        only().lexemeForm.seh = 'nyumba yanga'; // after the last look at the word
+        return api.deleteEntryIfUnchanged(seen);
+      });
+      const words = await restart();
+      await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'saved', word: 'nyumba'}]));
+      expect(only().lexemeForm.seh).toBe('nyumba yanga');
+    });
+
     it('it stays when somebody else wrote more in it', async () => {
       await removed();
       only().lexemeForm.seh = 'nyumba yanga';
