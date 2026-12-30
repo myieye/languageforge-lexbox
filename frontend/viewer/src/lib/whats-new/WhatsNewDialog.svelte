@@ -54,25 +54,27 @@
       {@const headlineId = `${id}-${entry.id}`}
       <li class="flex flex-col items-start border-l-2 border-primary/40 pl-3">
         <span id={headlineId}>{$t(entry.headline)}</span>
-        {#if entry.showMe && views.includes(entry.showMe)}
-          {@const view = entry.showMe}
-          <Button variant="link" class="px-0 h-11 md:h-8" aria-describedby={headlineId} onclick={() => showMe(view)}>
-            {$t`Show me`}
-          </Button>
-        {/if}
-        {#if entry.docs}
-          <Button
-            variant="link"
-            class="px-0 h-11 md:h-8"
-            aria-describedby={headlineId}
-            href={docsUrl(entry.docs)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {$t`Read more`}
-            <Icon icon="i-mdi-open-in-new" class="size-4" />
-          </Button>
-        {/if}
+        <div class="flex flex-wrap gap-x-6">
+          {#if entry.showMe && views.includes(entry.showMe)}
+            {@const view = entry.showMe}
+            <Button variant="link" class="px-0 h-11 md:h-8" aria-describedby={headlineId} onclick={() => showMe(view)}>
+              {$t`Show me`}
+            </Button>
+          {/if}
+          {#if entry.docs}
+            <Button
+              variant="link"
+              class="px-0 h-11 md:h-8"
+              aria-describedby={headlineId}
+              href={docsUrl(entry.docs)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {$t`Read more`}
+              <Icon icon="i-mdi-open-in-new" class="size-4" />
+            </Button>
+          {/if}
+        </div>
       </li>
     {/each}
   </ul>
