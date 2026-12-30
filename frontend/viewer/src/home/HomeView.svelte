@@ -115,9 +115,9 @@
 
 <AppBar tabTitle={$t`Dictionaries`}>
   {#snippet title()}
-    <div class="text-lg flex gap-2 items-center">
+    <div class="text-lg flex gap-2 items-center min-w-0">
       <FwLiteLogo {@attach devModeToggle} size={32}/>
-      <h3>{$t`Dictionaries`}</h3>
+      <h3 class="truncate">{$t`Dictionaries`}</h3>
     </div>
   {/snippet}
 

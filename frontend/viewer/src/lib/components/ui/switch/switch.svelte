@@ -37,9 +37,9 @@
 {/snippet}
 
 {#if label}
-  <Label class={cn('cursor-pointer flex items-center gap-4 max-md:w-full max-md:h-10', className)}>
+  <Label class={cn('cursor-pointer flex items-center gap-4 max-md:w-full max-md:min-h-10', className)}>
     {@render control()}
-    <span>{label}</span>
+    <span class="leading-tight">{label}</span>
   </Label>
 {:else}
   {@render control()}

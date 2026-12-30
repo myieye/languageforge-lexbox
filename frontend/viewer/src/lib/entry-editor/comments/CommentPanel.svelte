@@ -175,7 +175,7 @@
         <Button
           variant="ghost"
           size="xs"
-          class="h-7 px-2 text-[13px]"
+          class="h-7 px-2 text-[0.8125rem]"
           icon="i-mdi-arrow-left"
           onclick={backFromMobileDetail}
         >
@@ -186,7 +186,7 @@
           variant="outline"
           size="xs"
           class={cn(
-            'ms-auto h-7 shrink-0 px-2.5 text-[11px]',
+            'ms-auto h-7 shrink-0 px-2.5 text-[0.6875rem]',
             !mobileResolved && 'border-primary text-primary hover:bg-primary/10 hover:text-primary',
           )}
           icon={mobileResolved ? 'i-mdi-restore' : 'i-mdi-check-bold'}
@@ -230,18 +230,18 @@
     <div class="min-h-0 flex-1 overflow-y-auto p-3">
       <div class="flex flex-col gap-2.5">
         {#if loading && !threadViews.length}
-          <p class="pt-8 text-center text-[13px] text-muted-foreground">{$t`Loading comments...`}</p>
+          <p class="pt-8 text-center text-[0.8125rem] text-muted-foreground">{$t`Loading comments...`}</p>
         {:else}
           {#if openThreads.length === 0}
             {#if canComment}
-              <div class="pt-8 text-center text-[13px] leading-relaxed text-muted-foreground">
+              <div class="pt-8 text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
                 <p>{$t`No open conversations`}</p>
                 <Button size="xs" icon="i-mdi-plus" class="h-7 px-2.5 text-xs" onclick={startAdding}>
                   {$t`Start a conversation`}
                 </Button>
               </div>
             {:else}
-              <p class="pt-8 text-center text-[13px] text-muted-foreground">
+              <p class="pt-8 text-center text-[0.8125rem] text-muted-foreground">
                 {$t`No open conversations`}
               </p>
             {/if}
@@ -270,7 +270,7 @@
           {#if resolvedThreads.length > 0}
             <Collapsible.Root class={cn(openThreads.length > 0 && 'mt-1')}>
               <Collapsible.Trigger
-                class="flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
+                class="flex cursor-pointer items-center gap-1 text-[0.6875rem] text-muted-foreground [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
               >
                 <Icon
                   icon="i-mdi-chevron-down"

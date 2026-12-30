@@ -54,6 +54,16 @@ in a different place, so **sync your projects before updating**, then log in and
 again afterwards.
 :::
 
+## Can I make the text bigger?
+
+Yes. FieldWorks Lite uses the text size of your device:
+
+- **Android:** open the phone's settings and search for _Font size_.
+- **Windows:** open Settings, then Accessibility, then Text size.
+- **In a browser:** make the page bigger with <kbd>Ctrl</kbd>+<kbd>+</kbd>, or <kbd>⌘</kbd>+<kbd>+</kbd> on a Mac.
+
+On Android and Windows, your other apps get bigger text too.
+
 ## Is my work safe if my phone or computer breaks?
 
 Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,

@@ -114,7 +114,7 @@
   validateCode={validateCodeForDownload}
   />
 <div id={server?.id}>
-  <div class="flex flex-row mb-2 items-end mr-2 md:mr-0">
+  <div class="flex flex-row flex-wrap mb-2 items-end mr-2 md:mr-0">
     <div class="sub-title my-0!">
       {#if server}
         {$t`${server.displayName} Server`}

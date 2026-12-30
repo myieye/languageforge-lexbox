@@ -94,7 +94,7 @@
         {/if}
       </div>
       {#if !expanded && replyCount > 0}
-        <span class="shrink-0 text-[11px] text-muted-foreground">
+        <span class="shrink-0 text-[0.6875rem] text-muted-foreground">
           {replyCount === 1 ? $t`1 reply` : $t`${replyCount} replies`}
         </span>
       {/if}

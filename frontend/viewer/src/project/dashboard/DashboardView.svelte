@@ -148,7 +148,7 @@
       <Card.Root class="border-primary/30 bg-primary/5">
         {#if dashboard.totalEntries === undefined}
           <Card.Header>
-            <div class="flex items-baseline gap-2">
+            <div class="flex flex-wrap items-baseline gap-2">
               <Icon icon="i-mdi-trending-up" class="size-6 self-center text-primary" />
               {#if failed}
                 {@render noValue('text-4xl')}
@@ -176,7 +176,7 @@
           {@const targetFormatted = formatNumber(milestone.target)}
           {@const remainingFormatted = formatNumber(milestone.remaining)}
           <Card.Header>
-            <div class="flex items-baseline gap-2">
+            <div class="flex flex-wrap items-baseline gap-2">
               <Icon icon="i-mdi-trending-up" class="size-6 self-center text-primary" />
               <Card.Title data-testid="total-entries" class="text-4xl font-semibold tabular-nums">{formatNumber(dashboard.totalEntries)}</Card.Title>
               <Card.Description>{$t`Total entries`}</Card.Description>
@@ -190,7 +190,7 @@
           </Card.Content>
         {:else}
           <Card.Header>
-            <div class="flex items-baseline gap-2">
+            <div class="flex flex-wrap items-baseline gap-2">
               <Icon icon="i-mdi-trophy-outline" class="size-6 self-center text-primary" />
               <Card.Title data-testid="total-entries" class="text-4xl font-semibold tabular-nums">{formatNumber(dashboard.totalEntries)}</Card.Title>
               <Card.Description>{$t`Total entries`}</Card.Description>

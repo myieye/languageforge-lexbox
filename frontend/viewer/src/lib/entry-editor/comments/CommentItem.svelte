@@ -60,10 +60,10 @@
   />
   <div class="min-w-0 flex-1">
     <div class="mb-0.5 flex items-center gap-1.5">
-      <span class="truncate text-[13px] font-semibold">
+      <span class="truncate text-[0.8125rem] font-semibold">
         {comment.authorName || $t`(unknown)`}
       </span>
-      <div class="ms-auto flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+      <div class="ms-auto flex shrink-0 items-center gap-1 text-[0.6875rem] text-muted-foreground">
         <FormatRelativeDate
           class="shrink-0"
           date={comment.createdAt}
@@ -96,7 +96,7 @@
           aria-label={$t`Edit comment`}
           rows={3}
           disabled={saving}
-          class="max-h-40 overflow-y-auto text-[13px]"
+          class="max-h-40 overflow-y-auto text-[0.8125rem]"
         />
         <div class="flex gap-1.5">
           <Button size="sm" onclick={() => onSaveEdit(draftText)} disabled={!draftText.trim()} loading={saving}>
@@ -108,14 +108,14 @@
         </div>
       </div>
     {:else}
-      <p class={cn('m-0 text-[13px] leading-relaxed break-words whitespace-pre-wrap', !comment.text && 'text-muted-foreground')}>
+      <p class={cn('m-0 text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap', !comment.text && 'text-muted-foreground')}>
         {comment.text || $t`Empty comment`}
       </p>
       {#if canEdit}
         <Button
           variant="ghost"
           size="xs"
-          class="mt-0.5 h-5 px-1 text-[11px] text-muted-foreground"
+          class="mt-0.5 h-5 px-1 text-[0.6875rem] text-muted-foreground"
           onclick={onStartEdit}
           disabled={saving}
         >
