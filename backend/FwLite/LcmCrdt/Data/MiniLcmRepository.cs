@@ -144,6 +144,7 @@ public class MiniLcmRepository(
     {
         options ??= FilterQueryOptions.Default;
         var (queryable, _) = await FilterEntries(Entries, query, options);
+        if (options.CountLimit is { } limit) queryable = queryable.Take(limit);
         return await AsyncExtensions.CountAsync(queryable);
     }
 
@@ -225,28 +226,37 @@ public class MiniLcmRepository(
         {
             // Do this BEFORE doing the FTS, which returns an expression that confuses the gridify query
             EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, config.Value.Mapper);
-            queryable = queryable.ApplyFiltering(options.Filter.GridifyFilter, config.Value.Mapper);
+            var filter = CustomFieldFilter.IsUsedIn(options.Filter.GridifyFilter)
+                ? CustomFieldFilter.Resolve(options.Filter.GridifyFilter, await AsyncExtensions.ToArrayAsync(CustomFieldDefinitions), field => field.Id.ToString())
+                : options.Filter.GridifyFilter;
+            queryable = queryable.ApplyFiltering(filter, config.Value.Mapper);
         }
 
         bool sortingHandled = false;
         if (!string.IsNullOrEmpty(query))
         {
-            if (SearchService is not null && SearchService.ValidSearchTerm(query))
+            if (SearchService is not null && SearchService.CanSearch(query, options.SearchFields))
             {
                 var morphTypes = await dbContext.MorphTypes.ToArrayAsyncEF();
+                var extraFields = options.SearchFields;
                 if (sortOptions is not null && sortOptions.Field == SortField.SearchRelevance)
                 {
                     //ranking must be done at the same time as part of the full-text search, so we can't use normal sorting
                     sortingHandled = true;
-                    queryable = SearchService.FilterAndRank(queryable, query, sortOptions.WritingSystem, morphTypes, options.MatchDiacritics);
+                    queryable = SearchService.FilterAndRank(queryable, query, sortOptions.WritingSystem, morphTypes, options.MatchDiacritics, extraFields);
                 }
                 else
                 {
                     var filterWs = sortOptions?.WritingSystem
                         ?? (await GetWritingSystem(default, WritingSystemType.Vernacular))?.WsId
                         ?? default;
-                    queryable = SearchService.Filter(queryable, query, filterWs, morphTypes, options.MatchDiacritics);
+                    queryable = SearchService.Filter(queryable, query, filterWs, morphTypes, options.MatchDiacritics, extraFields);
                 }
+            }
+            else if (options.SearchFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches))
+            {
+                // extra fields are not searched for short queries (or without the index), so they add nothing
+                queryable = queryable.Where(e => false);
             }
             else
             {
@@ -366,7 +376,7 @@ public class MiniLcmRepository(
             0,
             options?.Filter,
             options?.MatchDiacritics ?? false
-        );
+        ) { SearchFields = options?.SearchFields ?? ExtraSearchFields.None };
 
         IQueryable<Entry> queryable;
         (queryable, queryOptions) = await FilterAndSortEntries(query, queryOptions);

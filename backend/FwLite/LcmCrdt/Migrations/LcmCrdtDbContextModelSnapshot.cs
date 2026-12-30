@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224174825_AddCustomFields";
+    public override string LastMigrationId => "20261229222809_AddCustomFieldsToEntrySearchTable";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -52,7 +52,23 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("CustomFields")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Definition")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Example")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FoldedCore")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("FoldedExtra")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
@@ -65,6 +81,10 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("LexemeForm")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Translation")
                     .IsRequired()
                     .HasColumnType("TEXT");
 

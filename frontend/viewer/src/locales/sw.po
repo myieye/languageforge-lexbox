@@ -131,12 +131,30 @@ msgstr "{0} aina za shughuli"
 msgid "{0} ago"
 msgstr "{0} iliyopita"
 
+#. Names an active filter above the entry list. {0} = a semantic domain, e.g. "7.2 Move". Words in domains below it are listed too
+#: src/project/browse/ActiveFilters.svelte
+msgid "{0} and subdomains"
+msgstr ""
+
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} authors"
 msgstr "{0} waandishi"
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} can't be added: this device already has a different project with the same code, {1}."
+msgstr ""
+
+#. Status text above the word list, next to a "Clear filters" link. {0} = number of entries/words the user's filters leave out
+#. Follows a count, e.g. "12 words · 34 hidden by filters."
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "{0} hidden by filters."
+msgstr ""
+
+#. Status text above the word list, next to a "Show all" link. {0} = number of entries/words that the chosen view (FieldWorks Lite) leaves out by itself, such as suffixes
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "{0} hidden by this view."
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -168,6 +186,11 @@ msgstr "{0} MB"
 #. Read out by screen readers after a field was moved in the form for custom views. {0} is the name of the field
 #: src/lib/views/custom/CustomViewCustomFields.svelte
 msgid "{0} moved to position {1} of {2}"
+msgstr ""
+
+#. Beside the previous and next buttons of an open entry: {0} = its place in the list, {1} = how many entries the list has, e.g. "13 of 56"
+#: src/project/browse/EntryView.svelte
+msgid "{0} of {1}"
 msgstr ""
 
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
@@ -210,8 +233,18 @@ msgstr "{num, plural, other {# mabadiliko}}"
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# ingizo limebaki} other {# maingizo yaliyobaki}}"
 
+#. How many entries the entry list shows, in the FieldWorks Classic view. The FieldWorks Lite view says "# words"
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# entry} other {# entries}}"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# more result} other {# more results}}"
+msgstr ""
+
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
 #. Morph type: linguistic category of an entry (e.g. stem, prefix, clitic).
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
 msgid "{num, plural, one {# morph type} other {# morph types}}"
 msgstr ""
@@ -226,6 +259,10 @@ msgstr "{num, plural, one {# kumbuka mpya ya FieldWorks Classic} other {# kumbuk
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, one {# kumbuka mpya ya FieldWorks Lite} other {# kumbukas mpya za FieldWorks Lite}}"
 
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# result} other {# results}}"
+msgstr ""
+
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# maoni yasiyosomewa} other {# maoni yasiyosomewa}}"
@@ -235,6 +272,11 @@ msgstr "{num, plural, one {# maoni yasiyosomewa} other {# maoni yasiyosomewa}}"
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# neno limebaki} other {# maneno yaliyobaki}}"
+
+#. How many words the word list shows, in the FieldWorks Lite view. The FieldWorks Classic view says "# entries"
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# word} other {# words}}"
+msgstr ""
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -647,6 +689,15 @@ msgstr ""
 msgid "Also on this network"
 msgstr ""
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Also search definitions and examples"
+msgstr ""
+
+#. Checkbox under the search box's filters, in a project whose team added custom fields in FieldWorks. Without those, "Also search definitions and examples"
+#: src/project/browse/SearchFilter.svelte
+msgid "Also search definitions, examples and custom fields"
+msgstr ""
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Always allow for this plugin"
 msgstr ""
@@ -857,6 +908,8 @@ msgstr "Kulingana na {0}"
 
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
 msgstr "Ujumbe bora"
 
@@ -1043,6 +1096,11 @@ msgstr "futa"
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "Clear filter"
+msgstr ""
+
+#: src/project/browse/EntriesListEmptyState.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "Clear filters"
 msgstr ""
 
 #. Activity-log line. {0} = field label (e.g. "Gloss", "Definition"). Means the field's value was erased.
@@ -1250,6 +1308,11 @@ msgstr ""
 msgid "Couldn't get the FieldWorks Classic status from Lexbox."
 msgstr "Haikuweza kupata hadhi ya FieldWorks Classic kutoka Lexbox."
 
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
+msgid "Couldn't load more results"
+msgstr ""
+
 #. Notice above the entries list when a search failed; the list still shows the results of the search before it
 #: src/project/browse/EntriesList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
@@ -1407,6 +1470,31 @@ msgstr ""
 msgid "Custom fields"
 msgstr ""
 
+#. Heading in the list of fields to filter by: fields that the team added to entries in FieldWorks. In the Lite view: "Custom fields of words"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of entries"
+msgstr ""
+
+#. As "Custom fields of words", for example sentences
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of examples"
+msgstr ""
+
+#. As "Custom fields of words", for meanings. In the Classic view: "Custom fields of senses"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of meanings"
+msgstr ""
+
+#. As "Custom fields of entries", for senses. In the Lite view: "Custom fields of meanings"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of senses"
+msgstr ""
+
+#. Heading in the list of fields to filter by: fields that the team added to words in FieldWorks. In the Classic view: "Custom fields of entries"
+#: src/project/browse/filter/FieldSelect.svelte
+msgid "Custom fields of words"
+msgstr ""
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom view"
@@ -1450,6 +1538,7 @@ msgstr ""
 #. Appears under each Sense/Meaning in entry editor
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Definition"
 msgstr "Maana"
@@ -1959,6 +2048,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 msgid "Example"
 msgstr "Mfano"
 
@@ -1975,10 +2065,12 @@ msgstr ""
 msgid "Example sentence"
 msgstr "Sentensi ya mfano"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Sentensi za mfano"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr ""
@@ -2045,6 +2137,7 @@ msgstr "Imeshindwa kupakia shughuli"
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
 msgid "Failed to load entries"
 msgstr "Imeshindwa kupakia ingizo"
 
@@ -2091,6 +2184,7 @@ msgstr "Maoni & Msaada"
 
 #. Column header in filters
 #. Dropdown showing available fields to filter by (Word, Definition, Example, etc.)
+#: src/project/browse/filter/FieldSelect.svelte
 #: src/project/browse/filter/FieldSelect.svelte
 msgid "Field"
 msgstr "Sehemu"
@@ -2251,9 +2345,14 @@ msgid "Filter..."
 msgstr "Kichuja..."
 
 #. Header in entry filter panel
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Filters"
 msgstr "Vichujio"
+
+#: src/project/browse/EntriesListEmptyState.svelte
+msgid "Filters are on."
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
@@ -2337,6 +2436,7 @@ msgstr "Pata msaada"
 #. Appears under each sense/meaning; concise translation
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Gloss"
 msgstr "Glosi"
@@ -2440,6 +2540,16 @@ msgstr ""
 msgid "Headword"
 msgstr "Neno la kichwa"
 
+#. Sort option: by headword, from the first letter of the alphabet to the last. Use the first and last letter your readers expect
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Headword A-Z"
+msgstr ""
+
+#. Sort option: by headword, from the last letter of the alphabet to the first. Use the first and last letter your readers expect
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Headword Z-A"
+msgstr ""
+
 #: src/project/ProjectSidebar.svelte
 msgid "Help & More"
 msgstr "Msaada na mengine"
@@ -2533,6 +2643,15 @@ msgstr "Ingiza"
 msgid "in {0}"
 msgstr "katika {0}"
 
+#: src/project/browse/EntriesList.svelte
+msgid "In definitions and examples"
+msgstr ""
+
+#. Under a number of search results, such as "3 more results": where they were found
+#: src/project/browse/EntriesList.svelte
+msgid "In definitions, examples and custom fields"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "In this project"
@@ -2562,6 +2681,16 @@ msgstr "Inasakinisha Sasisho..."
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Internet"
+msgstr ""
+
+#. Filter: the chosen field has no text
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty"
+msgstr ""
+
+#. Filter: the chosen field has text
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty"
 msgstr ""
 
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
@@ -2944,6 +3073,7 @@ msgstr "Neno Linalokosekana {0}"
 #. Filter result label
 #. Shows "Missing: Definition" or "Missing: Example" in filtered results
 #. {0} = field name (Definition, Gloss, Example sentence, etc.)
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Missing: {0}"
 msgstr "Yenye kushindwa: {0}"
@@ -3113,6 +3243,11 @@ msgstr "Zipya kwanza"
 msgid "Next"
 msgstr "Inayofuata"
 
+#. Icon button on an open entry: opens the entry after it in the entry list. FieldWorks Classic view; the Lite view says "Next word"
+#: src/project/browse/EntryView.svelte
+msgid "Next entry"
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
 msgstr "Hatua inayofuata: {0}. {1} bado."
@@ -3121,6 +3256,11 @@ msgstr "Hatua inayofuata: {0}. {1} bado."
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Next picture"
 msgstr "Picha inayofuata"
+
+#. Icon button on an open word: opens the word after it in the word list. FieldWorks Lite view
+#: src/project/browse/EntryView.svelte
+msgid "Next word"
+msgstr ""
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
@@ -3210,6 +3350,10 @@ msgstr ""
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "No media files found"
 msgstr "Hakuna faili za vyombo vya habari zilizopatikana"
+
+#: src/project/browse/EntriesList.svelte
+msgid "No more results"
+msgstr ""
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are no pending changes. Paired with "New data".
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3395,6 +3539,10 @@ msgstr ""
 msgid "Oldest first"
 msgstr "Za zamani kwanza"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "On for this search, from \"more results\". Turns off when you clear the search."
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "On large projects this may take a long time. Do not close the app until it finishes."
 msgstr ""
@@ -3510,6 +3658,10 @@ msgstr ""
 msgid "Other FieldWorks Lite users"
 msgstr ""
 
+#: src/project/browse/EntriesList.svelte
+msgid "Over {0} more results"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Component"
 #. Column header
@@ -3544,6 +3696,7 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Sehemu za mazungumzo"
 
@@ -3637,6 +3790,7 @@ msgstr "Picha haipatikani"
 
 #. Sense-level field label in the entry editor for the FieldWorks Pictures field (attached images)
 #: src/lib/views/entity-config.ts
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Pictures"
 msgstr "Picha"
 
@@ -3759,10 +3913,20 @@ msgstr ""
 msgid "Preview: the plugin would make {0}"
 msgstr ""
 
+#. Icon button on an open entry: opens the entry before it in the entry list. FieldWorks Classic view; the Lite view says "Previous word"
+#: src/project/browse/EntryView.svelte
+msgid "Previous entry"
+msgstr ""
+
 #. Accessible label for the arrow button that shows the previous picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Previous picture"
 msgstr "Picha ya awali"
+
+#. Icon button on an open word: opens the word before it in the word list. FieldWorks Lite view
+#: src/project/browse/EntryView.svelte
+msgid "Previous word"
+msgstr ""
 
 #: src/home/HomeView.svelte
 #: src/lib/about/PrivacyDialog.svelte
@@ -3822,6 +3986,7 @@ msgstr ""
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "Uchapishaji"
 
@@ -4021,6 +4186,11 @@ msgstr "Ondoa"
 msgid "Remove audio"
 msgstr "Ondoa sauti"
 
+#. Screen reader name of a button that shows an active filter with an x. {0} = the filter, e.g. "Missing: Pictures"
+#: src/project/browse/ActiveFilters.svelte
+msgid "Remove filter: {0}"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
 msgstr ""
@@ -4146,6 +4316,15 @@ msgstr "Anza upya"
 msgid "Restore"
 msgstr "Rejesha"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+msgstr ""
+
+#. Explains the checkbox "Also search definitions, examples and custom fields"
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr ""
@@ -4260,6 +4439,15 @@ msgstr ""
 msgid "Search # or #"
 msgstr "Tafuta # au #"
 
+#: src/project/browse/EntriesList.svelte
+msgid "Search definitions and examples"
+msgstr ""
+
+#. Button after the search results that looks for more of them
+#: src/project/browse/EntriesList.svelte
+msgid "Search definitions, examples and custom fields"
+msgstr ""
+
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte
 msgid "Search Dictionaries"
@@ -4267,6 +4455,10 @@ msgstr "Tafuta Kamusi"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "Searching..."
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -4324,6 +4516,7 @@ msgstr ""
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "Kikoa cha kumkutania"
 
@@ -4381,6 +4574,11 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
+msgstr ""
+
+#. Option in the filter for incomplete entries: entries without a sense
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Senses"
 msgstr ""
 
 #. Field label for example text
@@ -4479,6 +4677,7 @@ msgid "Show {0} more..."
 msgstr "Onyesha {0} zaidi..."
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
+#: src/project/browse/HiddenByFilter.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Show all"
 msgstr ""
@@ -5134,6 +5333,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/ExampleEditorPrimitive.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 msgid "Translation"
 msgstr "Tafsiri"
 
@@ -5161,6 +5361,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5329,6 +5530,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
@@ -5487,6 +5689,8 @@ msgstr ""
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
+#: src/project/browse/EntryListViewOptions.svelte
+#: src/project/browse/EntryListViewOptions.svelte
 msgid "View options"
 msgstr ""
 

@@ -8,6 +8,8 @@ export const sortOptions = [
   {field: SortField.Headword, dir: 'desc'}
 ] as const;
 
+export type SortChoice = Pick<SortConfig, 'field' | 'dir'>;
+
 export interface SortConfig {
   field: SortField;
   dir: SortDirection;

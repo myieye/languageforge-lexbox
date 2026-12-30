@@ -97,12 +97,12 @@
       {signal},
     ): Promise<{candidates: IEntry[]; queries: DuplicateCheckQueries; capped: boolean} | undefined> => {
       // These searches leave matchDiacritics unset, so the backend ignores diacritics and accent
-      // variants come back for the client to classify. Vernacular text keeps its diacritics so an
+      // variants come back for the client to classify. The text keeps its diacritics so an
       // identical headword ranks above accent variants and stays within FETCH_COUNT. Each query is searched
       // sorted by the writing system it was typed in, so that WS's headword matches sort first.
       const searches = [
         ...queries.vernacular.map((query) => ({text: query.exact, writingSystem: query.wsId})),
-        ...queries.analysis.map((text) => ({text, writingSystem: 'default'})),
+        ...queries.analysis.map((query) => ({text: query.exact, writingSystem: 'default'})),
       ];
       if (!searches.length) return undefined;
       const results = await Promise.all(searches.map((s) => search(s.text, s.writingSystem)));

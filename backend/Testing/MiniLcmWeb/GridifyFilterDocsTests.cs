@@ -9,7 +9,7 @@ public class GridifyFilterDocsTests
     public void DocumentedFieldsMatchTheMapperTheServerFiltersWith()
     {
         var serverFields = new LcmCrdtConfig().Mapper.GetCurrentMaps()
-            .Select(map => map.To.Parameters.Count > 1 ? $"{map.From}[ws]" : map.From);
+            .Select(map => map.To.Parameters.Count > 1 ? $"{map.From}[{(map.From.EndsWith("CustomFields") ? "field id" : "ws")}]" : map.From);
         GridifyFilterDocs.Fields.Should().BeEquivalentTo(serverFields);
     }
 
@@ -18,6 +18,7 @@ public class GridifyFilterDocsTests
     {
         GridifyFilterDocs.Description.Should()
             .Contain("- `LexemeForm[ws]`")
+            .And.Contain("- `Senses.CustomFields[field id]`")
             .And.Contain("- `Senses.SemanticDomains.Code`")
             .And.Contain("- `MorphType`");
     }

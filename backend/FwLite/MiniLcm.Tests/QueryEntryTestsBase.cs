@@ -1,4 +1,5 @@
 using System.Text;
+using MiniLcm.Media;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Soenneker.Utils.AutoBogus;
 
@@ -362,6 +363,24 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     {
         var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.SemanticDomains=[]" })).ToArrayAsync();
         results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(Peach);
+    }
+
+    [Fact]
+    public async Task CanFilterByMissingPictures()
+    {
+        // like the other fields of a sense: an entry matches when any of its senses has none
+        await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Illustrated" } },
+            Senses = [new Sense { Gloss = { { "en", "Fruit" } }, Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "localhost") }] }],
+        }, CreateEntryOptions.AsIs);
+
+        (await Headwords(Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.Pictures=null" })))).Should().BeEquivalentTo(Peach, Banana, Kiwi);
+        (await Headwords(Api.SearchEntries("Fruit", new(Filter: new() { GridifyFilter = "Senses.Pictures=null" })))).Should().NotContain("Illustrated");
+        (await Headwords(Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.Pictures!=null" })))).Should().BeEquivalentTo("Illustrated");
+
+        static async Task<string[]> Headwords(IAsyncEnumerable<Entry> entries) =>
+            await entries.Select(e => e.LexemeForm["en"]).ToArrayAsync();
     }
 
     [Fact]
@@ -888,6 +907,28 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
         var words = await Api.SearchEntries(searchTerm).Select(e => e.LexemeForm["en"]).ToArrayAsync();
         words.Should().NotContain(word);
         words.Should().NotContain(word.Normalize(NormalizationForm.FormD));
+    }
+
+    [Theory]
+    [InlineData("words ")]
+    [InlineData(" neele")]
+    [InlineData("\t neele \u00A0")]
+    [InlineData("ne ")] //crdt fts only kicks in at 3 chars
+    [InlineData("two words ")]
+    public async Task SpacesAroundTheSearchTextAreIgnored(string searchTerm)
+    {
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "neele two words" } });
+        (await Api.SearchEntries(searchTerm).Select(e => e.Id).ToArrayAsync()).Should().Equal(entry.Id);
+        (await Api.CountEntries(searchTerm)).Should().Be(1);
+        (await Api.GetEntryIndex(entry.Id, searchTerm)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task OnlySpacesIsNoSearch()
+    {
+        var all = await Api.CountEntries();
+        (await Api.CountEntries("  ")).Should().Be(all);
+        (await Api.SearchEntries("  ").CountAsync()).Should().Be(all);
     }
 
     [Theory]

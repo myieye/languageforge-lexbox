@@ -5,8 +5,14 @@
   import type {SortDirection} from './options';
 
   const sortLabels = {
+    [SortField.SearchRelevance]: {asc: msg`Best match`, desc: msg`Best match`},
+    [SortField.Headword]: {asc: msg`Headword A-Z`, desc: msg`Headword Z-A`},
+  } as const;
+
+  // On the button the icon shows the direction, and a narrow list has no room for more.
+  const shortLabels = {
     [SortField.SearchRelevance]: msg`Best match`,
-    [SortField.Headword]: msg`Headword`
+    [SortField.Headword]: msg`Headword`,
   } as const;
 
   const sortIcons: Partial<Record<SortField, Record<SortDirection, IconClass>>> = {
@@ -22,28 +28,22 @@
   import {badgeVariants} from '$lib/components/ui/badge';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
   import {cn} from '$lib/utils';
-  import {watch, type Getter} from 'runed';
   import {Icon} from '$lib/components/ui/icon';
-  import {sortOptions, type SortConfig} from './options';
+  import {sortOptions, type SortChoice} from './options';
   import {Button, buttonVariants} from '$lib/components/ui/button';
 
   type Props = {
-    value?: SortConfig;
-    autoSelector: Getter<SortField>;
+    /** Undefined = auto */
+    choice?: SortChoice;
+    autoField: SortField;
   };
 
   let {
-    value = $bindable(),
-    autoSelector,
+    choice = $bindable(),
+    autoField,
   }: Props = $props();
 
-  let selectedSortField = $state<SortField>();
-  let direction = $state<SortDirection>('asc');
-  const autoSort = $derived(autoSelector());
-  const sortField = $derived(selectedSortField ?? autoSort);
-  watch(() => ({ sortField, direction }), ({ sortField, direction }) => {
-    value = { field: sortField, dir: direction };
-  });
+  const shown = $derived<SortChoice>(choice ?? {field: autoField, dir: 'asc'});
 </script>
 
 <ResponsiveMenu.Root>
@@ -51,38 +51,33 @@
     {#snippet child({props})}
       <Button {...props}
         data-testid="sort-menu-trigger"
-        icon={sortIcons[sortField]?.[direction] ?? 'i-mdi-arrow-down'}
+        aria-label={$t(sortLabels[shown.field][shown.dir])}
+        icon={sortIcons[shown.field]?.[shown.dir] ?? 'i-mdi-arrow-down'}
         iconProps={{ class: 'size-4' }}>
-        {$t(sortLabels[sortField])}
+        {$t(shortLabels[shown.field])}
       </Button>
     {/snippet}
   </ResponsiveMenu.Trigger>
   <ResponsiveMenu.Content align="start">
     <ResponsiveMenu.Item
-        onSelect={() => {
-          selectedSortField = undefined;
-          direction = 'asc';
-        }}
-        class={cn(!selectedSortField && 'bg-muted')}
+        onSelect={() => choice = undefined}
+        class={cn(!choice && 'bg-muted')}
         >
         {$t`Auto`}
         <span class="text-muted-foreground ml-auto">
-          ({$t(sortLabels[autoSort])})
+          ({$t(sortLabels[autoField].asc)})
         </span>
     </ResponsiveMenu.Item>
     {#each sortOptions as option (option)}
       {@const icon = sortIcons[option.field]?.[option.dir]}
       <ResponsiveMenu.Item
-        onSelect={() => {
-          selectedSortField = option.field;
-          direction = option.dir;
-        }}
-        class={cn(selectedSortField === option.field && direction === option.dir && 'bg-muted')}
+        onSelect={() => choice = {...option}}
+        class={cn(choice?.field === option.field && choice.dir === option.dir && 'bg-muted')}
         >
         {#if icon}
           <Icon {icon} />
         {/if}
-        {$t(sortLabels[option.field])}
+        {$t(sortLabels[option.field][option.dir])}
       </ResponsiveMenu.Item>
     {/each}
   </ResponsiveMenu.Content>
