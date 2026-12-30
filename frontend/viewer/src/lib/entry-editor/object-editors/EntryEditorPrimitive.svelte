@@ -60,7 +60,7 @@
   // Not one of the view's fields: those come from Entry, and custom views would offer it where it can't show
   const alternateForms = useAlternateForms(() => !modalMode && viewService.currentView.base === ViewBase.FieldWorks ? entry : undefined);
   const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
-    field.fieldId === 'complexFormTypes' ? [field, {fieldId: 'allomorphs', show: !!alternateForms.current.length}] : field));
+    field.fieldId === 'components' ? [field, {fieldId: 'allomorphs', show: !!alternateForms.current.length}] : field));
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
