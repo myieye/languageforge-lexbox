@@ -316,6 +316,14 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           projectName: inMemoryLexboxApi.projectName,
           projectCode: inMemoryLexboxApi.projectName,
           projectType: 'crdt',
+          projectData: {
+            name: inMemoryLexboxApi.projectName,
+            code: inMemoryLexboxApi.projectName,
+            id: 'demo',
+            clientId: 'demo',
+            role: UserProjectRole.Manager,
+            serverId: state.hasNoServer ? undefined : server.id,
+          },
           syncService: demoSyncService(state, server),
           server,
         });

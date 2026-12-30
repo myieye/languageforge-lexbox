@@ -1,9 +1,11 @@
+using System.Data;
 using System.Diagnostics;
 using System.Net.Sockets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -66,7 +68,7 @@ public class DbStartupService : IHostedService
         {
 
             // there's a method to check if we can connect, but that won't work when the database is not created yet.
-            await dbContext.Database.MigrateAsync(cancellationToken);
+            await Migrate(dbContext, cancellationToken);
             return true;
         }
         //copied from NpgsqlDatabaseCreator.Exists
@@ -87,6 +89,30 @@ public class DbStartupService : IHostedService
         catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TryAgain)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// EF only holds its own lock for one migration at a time, but lists the pending ones once. So with several of them,
+    /// pods that start together would apply the later ones twice. This lock is held for all of them.
+    /// </summary>
+    public static async Task Migrate(DbContext dbContext, CancellationToken cancellationToken = default)
+    {
+        const long migrationLock = 7_276_041_532;
+        var databaseCreator = dbContext.Database.GetService<IRelationalDatabaseCreator>();
+        if (!await databaseCreator.ExistsAsync(cancellationToken)) await databaseCreator.CreateAsync(cancellationToken);
+        await dbContext.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_lock({migrationLock})", cancellationToken);
+            await dbContext.Database.MigrateAsync(cancellationToken);
+        }
+        finally
+        {
+            //a lost connection has no lock any more
+            if (dbContext.Database.GetDbConnection().State == ConnectionState.Open)
+                await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({migrationLock})", CancellationToken.None);
+            await dbContext.Database.CloseConnectionAsync();
         }
     }
 

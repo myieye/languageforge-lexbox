@@ -103,7 +103,7 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         await SlowDownIndexBuild(seconds: 2);
 
         //without the seeding that follows, which can fail when several pods do it at the same moment
-        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => CreatePod().GetDbContext().Database.MigrateAsync())).WaitAsync(Timeout);
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => DbStartupService.Migrate(CreatePod().GetDbContext()))).WaitAsync(Timeout);
 
         await AssertMigrated();
     }

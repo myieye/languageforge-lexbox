@@ -9,6 +9,8 @@ export interface DemoSyncState {
   unsent: number;
   /** Left out: the server never answers */
   toReceive?: number;
+  /** The dictionary was started here and is on no server */
+  hasNoServer?: boolean;
 }
 
 /** Reads `state` at each call, so a test can change it without an event */
