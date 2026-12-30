@@ -282,6 +282,12 @@ test.describe('Special letters', () => {
   test.describe('on a phone', () => {
     test.use({viewport: {width: 390, height: 520}, hasTouch: true});
 
+    test('is not cut off in the new entry dialog', async ({page}) => {
+      await page.getByRole('button', {name: 'New', exact: true}).click();
+      await expect(page.getByRole('dialog').locator('[data-field-id="lexemeForm"] input').first()).toBeFocused();
+      await expect(letter(page, 'ŋ')).toBeInViewport({ratio: 1});
+    });
+
     test('covers neither the button for a new word nor the field that gets the focus', async ({page}) => {
       await page.getByRole('textbox', {name: 'Filter'}).click();
       await expect(row(page)).toBeVisible();

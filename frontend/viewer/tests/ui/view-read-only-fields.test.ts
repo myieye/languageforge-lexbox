@@ -91,15 +91,14 @@ test('another field can still be edited, and a new meaning can have a read-only 
     (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses.length, entryId)).toBe(2);
 });
 
-test('what is being typed is saved when another view makes its field read-only', async ({page}) => {
-  const {entryId} = await openWord(page, id => id === 'lexemeForm' || id === 'note');
-  await selectView(page, 'FieldWorks Classic');
-  const word = page.locator('[data-field-id="lexemeForm"] input').first();
-  const note = page.locator('[data-field-id="note"] [contenteditable]').first();
-  const saved = () => page.evaluate(async id => JSON.stringify(await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id)), entryId);
+// A test per field and view, because changing views takes long in WebKit on CI
+for (const [fieldId, text] of [['lexemeForm', 'typed word'], ['note', 'typed note']]) {
+  test(`what is being typed in ${fieldId} is saved when another view makes it read-only`, async ({page}) => {
+    const {entryId} = await openWord(page, id => id === 'lexemeForm' || id === 'note');
+    await selectView(page, 'FieldWorks Classic');
+    const saved = () => page.evaluate(async id => JSON.stringify(await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id)), entryId);
 
-  for (const [field, text] of [[word, 'typed word'], [note, 'typed note']] as const) {
-    await field.click();
+    await page.locator(`[data-field-id="${fieldId}"] :is(input, [contenteditable])`).first().click();
     await page.keyboard.type(text);
     // The view changes while the field still has the focus, as when a manager's edit arrives
     expect(await saved()).not.toContain(text);
@@ -108,32 +107,29 @@ test('what is being typed is saved when another view makes its field read-only',
     await expect(page.locator('[data-field-id="lexemeForm"] input[readonly]').first()).toBeVisible();
     await page.keyboard.press('Escape');
     await expect.poll(saved).toContain(text);
-    await selectView(page, 'FieldWorks Classic');
-  }
-});
+  });
 
-for (const [change, view] of [['makes its field read-only', 'Test view'], ['hides its field', 'Without them']]) {
-  test(`what is being typed is saved when another view ${change}, without a blur or change event`, async ({page}) => {
-    const {entryId} = await openWord(page, id => id === 'lexemeForm' || id === 'note');
-    await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
-      id: crypto.randomUUID(), name: 'Without them', base,
-      entryFields: [{fieldId: 'citationForm'}], senseFields: [{fieldId: 'gloss'}], exampleFields: [],
-    }), ViewBase.FwLite);
-    const saved = () => page.evaluate(async id => JSON.stringify(await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id)), entryId);
-    // WebKit doesn't always send them when a focused field is taken away
-    await page.evaluate(() => ['blur', 'focusout', 'change'].forEach(type => window.addEventListener(type, (event) => {
-      if (event.target instanceof HTMLElement && event.target.matches('[data-field-id] :is(input, .ProseMirror)')) event.stopImmediatePropagation();
-    }, true)));
+  for (const [change, view] of [['makes it read-only', 'Test view'], ['hides it', 'Without them']]) {
+    test(`what is being typed in ${fieldId} is saved when another view ${change}, without a blur or change event`, async ({page}) => {
+      const {entryId} = await openWord(page, id => id === 'lexemeForm' || id === 'note');
+      await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
+        id: crypto.randomUUID(), name: 'Without them', base,
+        entryFields: [{fieldId: 'citationForm'}], senseFields: [{fieldId: 'gloss'}], exampleFields: [],
+      }), ViewBase.FwLite);
+      const saved = () => page.evaluate(async id => JSON.stringify(await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id)), entryId);
+      // WebKit doesn't always send them when a focused field is taken away
+      await page.evaluate(() => ['blur', 'focusout', 'change'].forEach(type => window.addEventListener(type, (event) => {
+        if (event.target instanceof HTMLElement && event.target.matches('[data-field-id] :is(input, .ProseMirror)')) event.stopImmediatePropagation();
+      }, true)));
 
-    for (const [fieldId, text] of [['lexemeForm', 'typed word'], ['note', 'typed note']]) {
       await selectView(page, 'FieldWorks Classic');
       await page.locator(`[data-field-id="${fieldId}"] :is(input, [contenteditable])`).first().click();
       await page.keyboard.type(text);
       expect(await saved()).not.toContain(text);
       await selectView(page, view);
       await expect.poll(saved).toContain(text);
-    }
-  });
+    });
+  }
 }
 
 test('a link in a read-only field can be followed but not removed', async ({page}) => {
