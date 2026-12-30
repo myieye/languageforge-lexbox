@@ -1,7 +1,9 @@
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.LocalSync;
+using MiniLcm.Media;
 using LcmCrdt.Tests.Reviews;
+using SIL.Harmony.Resource;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
 namespace LcmCrdt.Tests.LocalSync;
@@ -112,6 +114,21 @@ public class OlderChangeNotificationTests : IAsyncLifetime
         await _local.Api.SetCommentThreadStatus(thread.Id, ThreadStatus.Closed);
 
         (await EventsOfASync()).Should().BeEmpty();
+    }
+
+    /// <summary>A file isn't part of a word, and must not stop the event for the words that arrive with it</summary>
+    [Fact]
+    public async Task AFileDeletedOnBothDevices_DoesNotStopTheEventForAWord()
+    {
+        var entry = await _other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        var fileId = Guid.NewGuid();
+        await _other.DataModel.AddChange(Guid.NewGuid(), new CreateRemoteResourceChange<LcmFileMetadata>(fileId, "remote"));
+        await _local.DataModel.SyncWith(OverOther());
+        await Edit(_other, entry, false, "fr");
+        await _other.DataModel.AddChange(Guid.NewGuid(), new DeleteRemoteResourceChange<LcmFileMetadata>(fileId));
+        await _local.DataModel.AddChange(Guid.NewGuid(), new DeleteRemoteResourceChange<LcmFileMetadata>(fileId));
+
+        (await EventsOfASync()).Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
     }
 
     private async Task<List<EntriesChangedEvent>> EventsOfASync()
