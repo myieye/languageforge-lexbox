@@ -85,6 +85,23 @@ describe('project links', () => {
     expect(fetchMock.mock.lastCall![1].body).toBe(JSON.stringify({linkId: 'link-id', on: true}));
   });
 
+  test('says so when someone opens links too often', async () => {
+    answerWith({answer: 'TOO_MANY_TRIES'});
+    expect(await openLink(key)).toEqual({answer: 'TOO_MANY_TRIES'});
+    expect(await joinProject(key, 'link-id')).toBe('TOO_MANY_TRIES');
+    answerWith([{answer: 'TOO_MANY_TRIES'}]);
+    expect(await lastOpenedLink()).toEqual({answer: 'TOO_MANY_TRIES'});
+  });
+
+  test('a manager who made too many links is no failure', async () => {
+    const input = {role: ProjectRole.Observer, days: 7, maxPeople: 25, requiresApproval: false} as const;
+    fetchMock.mockResolvedValueOnce(new Response(null, {status: 429}));
+    expect(await createProjectLink('project', input)).toBeUndefined();
+    // turning a link off has no limit, so there it is a failure like any other
+    answerWith({}, 429);
+    await expect(turnProjectLink('project', 'link-id', false)).rejects.toThrow();
+  });
+
   test('a manager sees when a change fails', async () => {
     answerWith({}, 401);
     await expect(turnProjectLink('project', 'link-id', false)).rejects.toThrow();

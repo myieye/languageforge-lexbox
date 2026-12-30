@@ -21,11 +21,21 @@
   let key: string | undefined;
   let view = $state<ProjectLinkView>();
   let joining = $state(false);
+  let opening = $state(false);
 
   const code = $derived(view?.projectCode ?? '');
   const project = $derived($t('join_project.project', {code, project: view?.projectName ?? ''}));
 
   onMount(load);
+
+  async function tryAgain(): Promise<void> {
+    opening = true;
+    try {
+      await load();
+    } finally {
+      opening = false;
+    }
+  }
 
   async function load(): Promise<void> {
     const keyInAddress = window.location.hash.slice(1);
@@ -34,7 +44,7 @@
       view = await openLink(key);
       // back in the address, so that the page can still be opened in another browser
       if (!keyInAddress) replaceState(resolve(`/join#${key}`), {});
-      if (view.answer === 'LOGIN_REQUIRED') pendingKey.set(key);
+      if (view.answer === 'LOGIN_REQUIRED' || view.answer === 'TOO_MANY_TRIES') pendingKey.set(key);
       else pendingKey.clear();
     } else {
       view = user ? await lastOpenedLink() : {answer: 'LINK_NOT_FOUND'};
@@ -83,6 +93,14 @@
   {/if}
 {/snippet}
 
+{#snippet logInOrRegister()}
+  <div class="flex flex-wrap gap-4">
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+    <a class="btn btn-primary" href={loginUrl} data-sveltekit-reload>{$t('login.button_login')}</a>
+    <a class="btn btn-primary" href={resolve(`/register${returnHere}`)}>{$t('register.title')}</a>
+  </div>
+{/snippet}
+
 <TitlePage title={$t('join_project.title')}>
   <div class="space-y-4">
     {#if !view}
@@ -90,11 +108,14 @@
     {:else if view.answer === 'LOGIN_REQUIRED'}
       {@render invitation()}
       <p>{$t('join_project.account_needed')}</p>
-      <div class="flex flex-wrap gap-4">
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-        <a class="btn btn-primary" href={loginUrl} data-sveltekit-reload>{$t('login.button_login')}</a>
-        <a class="btn btn-primary" href={resolve(`/register${returnHere}`)}>{$t('register.title')}</a>
-      </div>
+      {@render logInOrRegister()}
+    {:else if view.answer === 'TOO_MANY_TRIES'}
+      <p>{$t('join_project.too_many_tries')}</p>
+      <Button variant="btn-primary" loading={opening} onclick={tryAgain}>{$t('join_project.try_again')}</Button>
+      {#if !user}
+        <p>{$t('join_project.too_many_tries_log_in')}</p>
+        {@render logInOrRegister()}
+      {/if}
     {:else if view.answer === 'CAN_JOIN' || view.answer === 'EMAIL_NOT_VERIFIED'}
       {@render invitation()}
       <p>

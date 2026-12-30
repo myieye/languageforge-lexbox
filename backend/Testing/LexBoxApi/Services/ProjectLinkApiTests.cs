@@ -33,7 +33,7 @@ public class ProjectLinkApiTests
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<LoggedInContext>();
         // no database: nothing here may get that far
-        builder.Services.AddScoped(_ => new ProjectLinkService(null!, new ProjectLinkKeys(Options.Create(JwtOptions.TestingOptions)), options));
+        builder.Services.AddScoped(_ => new ProjectLinkService(null!, new ProjectLinkKeys(Options.Create(JwtOptions.TestingOptions)), new ProjectLinkLimits(), options));
         builder.Services.AddScoped(_ => (LexAuthService)RuntimeHelpers.GetUninitializedObject(typeof(LexAuthService)));
         var app = builder.Build();
         app.MapControllers();

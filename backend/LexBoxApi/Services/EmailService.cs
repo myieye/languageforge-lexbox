@@ -222,6 +222,13 @@ public class EmailService(
         await SendEmailWithRetriesAsync(email);
     }
 
+    public async Task SendPeopleWaitingEmail(User manager, string projectName, string projectCode, int count)
+    {
+        var email = StartUserEmail(manager) ?? throw new ArgumentException("The manager has no email address", nameof(manager));
+        await RenderEmail(email, new PeopleWaitingEmail(manager.Name, projectName, projectCode, count), manager.LocalizationCode);
+        await SendEmailWithRetriesAsync(email);
+    }
+
     public async Task SendJoinFwLiteBetaEmail(User user)
     {
         var email = StartUserEmail("Lexbox Support", "lexbox_support@groups.sil.org"); // TODO: Get from environment

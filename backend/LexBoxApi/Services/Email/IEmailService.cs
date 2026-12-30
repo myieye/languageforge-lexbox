@@ -58,6 +58,10 @@ public interface IEmailService
     public Task SendCreateProjectRequestEmail(LexAuthUser user, CreateProjectInput projectInput);
     public Task SendApproveProjectRequestEmail(User user, CreateProjectInput projectInput);
     public Task SendUserAddedEmail(User user, string projectName, string projectCode);
+    /// <summary>
+    /// Tells a manager how many people wait for approval after opening a project link. Not who, because they choose their own names.
+    /// </summary>
+    public Task SendPeopleWaitingEmail(User manager, string projectName, string projectCode, int count);
     public Task SendJoinFwLiteBetaEmail(User user);
     public Task SendEmailAsync(MimeMessage message, CancellationToken cancellationToken = default);
 }
