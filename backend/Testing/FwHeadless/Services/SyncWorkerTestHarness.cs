@@ -299,6 +299,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             NullLogger<CrdtFwdataProjectSyncService>.Instance,
             null!,
             null!,
+            null!,
             null!);
 
         syncService

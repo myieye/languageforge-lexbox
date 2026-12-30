@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Xml.Linq;
 using FwDataMiniLcmBridge.Api;
 using FwHeadless.Services;
+using FwLiteProjectSync;
 using FwLiteProjectSync.Tests;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
@@ -145,7 +146,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
 
     protected override async Task StartHistory()
     {
-        _simulation = await template.StartSimulation(services => services.AddScoped<MiniLcmApiValidationWrapperFactory>(sp =>
+        _simulation = await template.StartSimulation(services => services.Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = true).AddScoped<MiniLcmApiValidationWrapperFactory>(sp =>
             new KillingFactory(sp.GetRequiredService<MiniLcmValidators>(), () => _writesLeft-- <= 0 ? throw _simulation.Kill() : false)));
         _writesLeft = null;
         _changedByUnsentMerge = [];

@@ -7,6 +7,7 @@ public static class FwLiteProjectSyncKernel
 {
     public static IServiceCollection AddFwLiteProjectSync(this IServiceCollection services)
     {
+        services.AddOptions<FwLiteProjectSyncConfig>();
         services.AddScoped<CrdtFwdataProjectSyncService>();
         services.AddScoped<ProjectSnapshotService>();
         services.AddScoped<MiniLcmImport>();

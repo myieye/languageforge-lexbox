@@ -1,0 +1,118 @@
+== 1 | rel | nothing | syncs 6/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | rel | nothing | undone | syncs 6/0 0/4 0/0 
+     rel/mid            w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a g1b) w2(g2a g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | rel | online: types into w2 | syncs 6/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== 1 | rel | online: types into w2 | undone | syncs 6/2 0/4 0/0 
+     rel/mid            w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a* g1b)+Note w2(g2a* g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 4 | new, updated, replay, FwHeadless: equal
+== 1 | rel | offline: types into w2 | syncs 6/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | rel | online: moves and adds a meaning | syncs 6/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b NEW*) w3(g3a g3b g2b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== 1 | rel | offline: moves and adds a meaning | syncs 6/0 0/1 0/0 
+     rel/mid            w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a g1b g2b NEW*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== 1 | rel | offline: moves and adds a meaning | undone | syncs 6/0 0/3 0/0 
+     rel/mid            w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a g1b g2b) w2(g2a NEW*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== 1 | rel | offline: deletes w1 | syncs 6/0 0/3 0/0 
+     rel/mid/new1/new2  w3(g3a g3b) w4(g4a g4b)
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | rel | offline: deletes w2 | syncs 6/0 0/2 0/0 
+     rel/mid/new1/new2  w1(g1a g1b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | rel | later: types into w2 | syncs 6/0 0/2 0/0 ['note w2 refused: MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c1', 'newsense w2 refused: MiniLcm.Exceptions.NotFoundException: Not found: 6509e800-dba8-d645-572f-0a784c7']
+     rel/mid            w1(g1a g1b g2b*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a NEW* g1b g2b*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== 1 | rel | later: types into w2 | undone | syncs 6/0 0/5 0/0 ['note w2 refused: MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c1', 'newsense w2 refused: MiniLcm.Exceptions.NotFoundException: Not found: 6509e800-dba8-d645-572f-0a784c7']
+     rel/mid            w1(g1a g1b g2b*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a g1b) w2(NEW* g2a g2b*)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 3 | new, updated, replay, FwHeadless: equal
+== 1 | rel | later: deletes w1 | syncs 6/0 0/3 0/0 
+     rel/mid/new1/new2  w3(g3a g3b) w4(g4a g4b)
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | rel | later: deletes the combined meaning | syncs 6/0 0/2 0/0 
+     rel/mid/new1/new2  w1(g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | rel | later: deletes a link that came along | syncs 6/0 0/1 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | mid | online: types into w2 | syncs 6/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== 1 | mid | offline: types into w2 | syncs 6/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | mid | online: moves and adds a meaning | syncs 6/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b NEW*) w3(g3a g3b g2b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== 1 | mid | offline: moves and adds a meaning | syncs 6/0 0/1 0/0 
+     rel/mid            w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a g1b g2b NEW*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== 1 | mid | offline: deletes w1 | syncs 6/0 0/3 0/0 
+     rel/mid/new1/new2  w3(g3a g3b) w4(g4a g4b)
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | mid | offline: deletes w2 | syncs 6/0 0/2 0/0 
+     rel/mid/new1/new2  w1(g1a g1b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | mid | later: types into w2 | syncs 6/0 0/2 0/0 ['note w2 refused: MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c1', 'newsense w2 refused: MiniLcm.Exceptions.NotFoundException: Not found: 6509e800-dba8-d645-572f-0a784c7']
+     rel/mid            w1(g1a g1b g2b*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a NEW* g1b g2b*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== 1 | mid | later: deletes w1 | syncs 6/0 0/3 0/0 
+     rel/mid/new1/new2  w3(g3a g3b) w4(g4a g4b)
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | mid | later: deletes the combined meaning | syncs 6/0 0/2 0/0 
+     rel/mid/new1/new2  w1(g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | mid | later: deletes a link that came along | syncs 6/0 0/1 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | online: types into w2 | syncs 6/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | offline: types into w2 | syncs 6/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | online: moves and adds a meaning | syncs 6/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b NEW*) w3(g3a g3b g2b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | offline: moves and adds a meaning | syncs 6/0 0/1 0/0 
+     rel/mid            w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a g1b g2b NEW*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | offline: deletes w1 | syncs 6/0 0/3 0/0 
+     rel/mid/new1/new2  w3(g3a g3b) w4(g4a g4b)
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | offline: deletes w2 | syncs 6/0 0/2 0/0 
+     rel/mid/new1/new2  w1(g1a g1b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | later: types into w2 | syncs 6/0 0/2 0/0 ['note w2 refused: MiniLcm.Exceptions.NotFoundException: Not found: 644b4561-7770-4afd-bdb0-3a080c1', 'newsense w2 refused: MiniLcm.Exceptions.ParentMismatchException: Sense 6509e800-dba8-d645-572f-0a784c']
+     rel/mid            w1(g1a g1b g2b*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1a NEW* g1b g2b*) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | later: deletes w1 | syncs 6/0 0/3 0/0 
+     rel/mid            w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w3(g3a g3b) w4(g4a g4b)
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | later: deletes the combined meaning | syncs 6/0 0/2 0/0 
+     rel/mid            w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+     new1/new2          w1(g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== 1 | new1 | later: deletes a link that came along | syncs 6/0 0/1 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+done
