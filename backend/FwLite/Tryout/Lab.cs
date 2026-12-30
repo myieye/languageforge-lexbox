@@ -76,7 +76,7 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
     public static void LabSeed(LcmCache c)
     {
         var en = c.DefaultAnalWs;
-        var aud = c.WritingSystemFactory.GetWsFromStr("seh-Zxxx-x-audio");
+        var aud = c.WritingSystemFactory.GetWsFromStr(Environment.GetEnvironmentVariable("TRYOUT_VERN")?.Split(',')[^1] ?? "seh-Zxxx-x-audio");
         var dir = Path.Combine(c.LangProject.LinkedFilesRootDir, "AudioVisual");
         File.Copy(Path.Combine(dir, "nyumba.wav"), Path.Combine(dir, "mbuzi.wav"));
         Word(c, "mbuzi").CitationForm.set_String(aud, TsStringUtils.MakeString("mbuzi.wav", aud));
