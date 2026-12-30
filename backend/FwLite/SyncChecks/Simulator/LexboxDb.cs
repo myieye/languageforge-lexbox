@@ -10,7 +10,7 @@ namespace SyncChecks.Simulator;
 /// <summary>The part of Lexbox's database that FwHeadless uses, on SQLite. The whole of it needs Postgres.</summary>
 public class LexboxDb(DbContextOptions<LexBoxDbContext> options) : LexBoxDbContext(options, [])
 {
-    /// <summary>Creates the database for one project in a file.</summary>
+    /// <summary>Creates the database for one project in a file, or opens the one that is there.</summary>
     /// <param name="hasCommits">Whether Lexbox already has Harmony commits of the project, which is all that FwHeadless asks about them</param>
     public static async Task<DbContextOptions<LexBoxDbContext>> Create(string file, Guid projectId, string code, bool hasCommits)
     {
@@ -18,13 +18,15 @@ public class LexboxDb(DbContextOptions<LexBoxDbContext> options) : LexBoxDbConte
             .UseSqlite(new SqliteConnectionStringBuilder { DataSource = file, ForeignKeys = false }.ToString())
             .Options;
         await using var db = new LexboxDb(options);
-        await db.Database.EnsureCreatedAsync();
-        db.Projects.Add(new Project
+        if (await db.Database.EnsureCreatedAsync())
         {
-            Id = projectId, Code = code, Name = code, Description = null, Type = ProjectType.FLEx, RetentionPolicy = RetentionPolicy.Dev,
-            IsConfidential = null, LastCommit = null, Organizations = [], Users = [],
-        });
-        if (hasCommits) db.Add(new ServerCommit(Guid.NewGuid()) { ProjectId = projectId, ClientId = Guid.NewGuid(), HybridDateTime = new(DateTimeOffset.UnixEpoch, 0) });
+            db.Projects.Add(new Project
+            {
+                Id = projectId, Code = code, Name = code, Description = null, Type = ProjectType.FLEx, RetentionPolicy = RetentionPolicy.Dev,
+                IsConfidential = null, LastCommit = null, Organizations = [], Users = [],
+            });
+        }
+        if (hasCommits && !await db.Set<ServerCommit>().AnyAsync()) db.Add(new ServerCommit(Guid.NewGuid()) { ProjectId = projectId, ClientId = Guid.NewGuid(), HybridDateTime = new(DateTimeOffset.UnixEpoch, 0) });
         await db.SaveChangesAsync();
         return options;
     }

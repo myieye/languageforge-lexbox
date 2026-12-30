@@ -58,13 +58,15 @@ public class FlexUser(string name, string folder, HgHub hub, IProjectLoader load
     }
 
     /// <summary>Everything in the project that FwLite knows of</summary>
-    public async Task<ProjectSnapshot> ReadAll()
+    public Task<ProjectSnapshot> ReadAll() => Read(api => api.TakeProjectSnapshot());
+
+    public async Task<T> Read<T>(Func<FwDataMiniLcmApi, Task<T>> read)
     {
-        ProjectSnapshot? contents = null;
+        T contents;
         await using var services = FlexServices.Create();
         await using var scope = services.CreateAsyncScope();
         var factory = scope.ServiceProvider.GetRequiredService<FwDataFactory>();
-        using (var api = factory.GetFwDataMiniLcmApi(_project, saveOnDispose: false)) contents = await api.TakeProjectSnapshot();
+        using (var api = factory.GetFwDataMiniLcmApi(_project, saveOnDispose: false)) contents = await read(api);
         await factory.CloseProjectAsync(_project);
         return contents;
     }

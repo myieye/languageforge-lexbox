@@ -16,6 +16,9 @@ public enum Part
     /// <summary>S0's examples, and the translation of the first</summary>
     X0, X1, T0, T1,
     NewSenseX, NewSenseY, NewSenseL, NewExampleX, NewExampleY, NewExampleL, NewSubsenseX, NewSubsenseY,
+    /// <summary>S0's pictures. The second one's file is also that of PO, the picture of O0.</summary>
+    P0, P1, PO,
+    NewPictureX, NewPictureY, NewPictureL,
 }
 
 /// <summary>
@@ -60,7 +63,7 @@ public record SharedWord(int Case)
 
     private Sense Meaning(Part part) => new() { Id = this[part], Gloss = { ["en"] = $"g {part}", ["pt"] = $"p {part}" } };
 
-    /// <summary>What only FieldWorks can do: subsenses, a second form, a custom text, a variant and a reversal entry</summary>
+    /// <summary>What only FieldWorks can do: subsenses, a second form, a custom text, a variant and a reversal entry. The pictures and recordings are its own too.</summary>
     public void AddWhatOnlyFlexHas(LcmCache cache)
     {
         var senses = cache.ServiceLocator.GetInstance<ILexSenseFactory>();
@@ -74,7 +77,19 @@ public record SharedWord(int Case)
         cache.SetCustomText(word, "custom");
         cache.WordOf(this, Part.K).MakeVariantOf(cache.WordOf(this, Part.V), null);
         ReversalEntry = AddReversalEntry(cache, "reversal", Part.S0);
+        cache.AddPicture(this, Part.P0, Part.S0, cache.AddFile(this, CmFolderTags.LocalPictures, "P0.png", "picture P0"), "caption P0");
+        var shared = cache.AddFile(this, CmFolderTags.LocalPictures, "shared.png", "shared picture");
+        cache.AddPicture(this, Part.P1, Part.S0, shared, "caption P1");
+        cache.AddPicture(this, Part.PO, Part.O0, shared, "caption PO");
+        var recording = Path.GetFileName(cache.AddFile(this, Recordings, "M.wav", "recording M"));
+        word.LexemeFormOA.Form.set_String(cache.Ws(Audio), recording);
+        cache.Get<ILexExampleSentence>(this, Part.X0).Example.set_String(cache.Ws(Audio), TsStringUtils.MakeString(Path.GetFileName(cache.AddFile(this, Recordings, "X0.wav", "recording X0")), cache.Ws(Audio)));
     }
+
+    public const string Audio = "seh-Zxxx-x-audio";
+    public const string Recordings = "AudioVisual";
+
+    public string FileName(string name) => $"{Case} {name}";
 
     /// <summary>The one it starts with. liblcm chooses the id.</summary>
     public Guid ReversalEntry { get; private set; }
@@ -108,6 +123,26 @@ public static class SharedWordInFlex
 
         public void SetCustomText(ILexEntry word, string text) =>
             cache.DomainDataByFlid.SetString(word.Hvo, cache.MetaDataCacheAccessor.GetFieldId("LexEntry", "Singular", true), TsStringUtils.MakeString(text, cache.Ws("en")));
+
+        /// <returns>The path of the new file. What it holds says whose it is.</returns>
+        public string AddFile(SharedWord word, string folder, string name, string content)
+        {
+            var path = cache.PathOf(folder, word.FileName(name));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, content);
+            return path;
+        }
+
+        public string PathOf(string folder, string name) => Path.Combine(cache.LangProject.LinkedFilesRootDir, folder == CmFolderTags.LocalPictures ? "Pictures" : folder, name);
+
+        public ICmPicture AddPicture(SharedWord word, Part part, Part sense, string path, string caption)
+        {
+            var picture = cache.ServiceLocator.GetInstance<ICmPictureFactory>().Create(word[part]);
+            cache.SenseOf(word, sense).PicturesOS.Add(picture);
+            picture.UpdatePicture(path, null, CmFolderTags.LocalPictures, 0);
+            picture.Caption.set_String(cache.Ws("en"), caption);
+            return picture;
+        }
 
         /// <summary>As FLEx's grammatical info does</summary>
         public void SetPartOfSpeech(ILexSense sense, Guid? partOfSpeech) => sense.SandboxMSA =

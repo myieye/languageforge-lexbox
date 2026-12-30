@@ -12,20 +12,22 @@ public class BothSidesTests(ITestOutputHelper output)
     private const string PartVariable = "BOTH_SIDES_PART";
     private const string OutputVariable = "BOTH_SIDES_OUTPUT";
 
-    // The pair that once stopped every later sync
-    private const string AlwaysIncluded = "example-deleted x sense-to-other-word";
+    // The first pair once stopped every later sync. The other two lost what somebody moved, when the move came late.
+    private static readonly string[] _alwaysIncluded = ["example-deleted x sense-to-other-word", "other-word-deleted x sense-to-other-word", "sense-with-subsenses-deleted x example-to-other-sense"];
 
     [Theory]
     [InlineData(Timing.BeforeTheSync)]
     [InlineData(Timing.DuringTheSync)]
     [InlineData(Timing.AfterTheSync)]
     [InlineData(Timing.AfterAnotherFlexUser)]
+    [InlineData(Timing.FwLiteDuringTheSync)]
+    [FullRunData(Timing.FwLiteWhileAMergeWaits)]
     [FullRunData(Timing.WhileAMergeWaits)]
     public async Task PairsOfEdits(Timing timing)
     {
         var all = AllCases(timing);
         // Other pairs for each timing
-        var some = all.Where((word, index) => index % 16 == (int)timing || word.ToString().StartsWith(AlwaysIncluded)).ToArray();
+        var some = all.Where((word, index) => index % 16 == (int)timing || _alwaysIncluded.Any(word.ToString().StartsWith)).ToArray();
         var findings = await Run(timing, Environment.GetEnvironmentVariable(FullRun.Variable) == "1" ? all : some);
         findings.Where(finding => IsAlwaysWrong(finding.Case, finding.Text)).Select(finding => $"{finding.Case}: {finding.Text}").Should().BeEmpty();
     }
@@ -37,6 +39,8 @@ public class BothSidesTests(ITestOutputHelper output)
     [InlineData(Timing.WhileAMergeWaits)]
     [InlineData(Timing.AfterTheSync)]
     [InlineData(Timing.AfterAnotherFlexUser)]
+    [InlineData(Timing.FwLiteDuringTheSync)]
+    [InlineData(Timing.FwLiteWhileAMergeWaits)]
     [InlineData(Timing.OnlyFlexXFirst)]
     [InlineData(Timing.OnlyFlexXSecond)]
     public async Task SurveyOfPairs(Timing timing)
@@ -67,8 +71,11 @@ public class BothSidesTests(ITestOutputHelper output)
     /// Otherwise one of the two can lose, and Chorus can double what one moved and another edited. It does that to two FieldWorks users as well.
     /// </summary>
     private static bool IsAlwaysWrong(WordCase? word, string finding) => word is null
-        || new[] { "BEFORE", "NOTHING CHANGED", "SIDES DIFFER", "NEW DEVICE DIFFERS", "REPLAY DIFFERS" }.Any(finding.StartsWith)
-        || (word.InFlex is not { Takes: true } && word.InFwLite is not { Takes: true } && word.ByAnother is not { Takes: true } && word.InFlex != word.InFwLite && !BothSetPartsOfSpeech(word));
+        || new[] { "BEFORE", "NOTHING CHANGED", "SIDES DIFFER", "NEW DEVICE DIFFERS", "REPLAY DIFFERS", "NOBODY DELETED", "NO FORM HAS" }.Any(finding.StartsWith)
+        || (word.InFlex is not { Takes: true } && word.InFwLite is not { Takes: true } && word.ByAnother is not { Takes: true } && word.InFlex != word.InFwLite && !BothSetPartsOfSpeech(word) && !CorrectsAnEarlierForm(word, finding));
+
+    // Whoever corrects a lexeme form that FieldWorks has made an allomorph by then corrects that allomorph. The run looks whether it has the correction.
+    private static bool CorrectsAnEarlierForm(WordCase word, string finding) => word.CorrectsAnEarlierForm && finding.StartsWith("RULE M.lexeme.");
 
     // Meanings of a word with the same grammatical info share an object. When one person deletes it while another begins to use it, FixFwData clears the reference.
     // Two FieldWorks users lose it the same way.

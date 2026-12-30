@@ -1,11 +1,14 @@
+using System.Net;
 using LcmCrdt;
 using LcmCrdt.Data;
+using LcmCrdt.MediaServer;
 using LcmCrdt.RemoteSync;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.Project;
 using MiniLcm.SyncHelpers;
@@ -33,7 +36,7 @@ public sealed class FwLiteUser : IAsyncDisposable
             .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
             .AddLcmCrdtClient()
             .AddSingleton<TimeProvider>(clock)
-            .AddSingleton<IServerHttpClientProvider, NoMediaServer>()
+            .AddSingleton<IServerHttpClientProvider>(new MediaServer(this))
             .AddSingleton<ErrorRecorder>()
             .AddSingleton<ILoggerProvider>(s => s.GetRequiredService<ErrorRecorder>())
             .Configure<LcmCrdtConfig>(config => config.ProjectPath = folder)
@@ -111,6 +114,35 @@ public sealed class FwLiteUser : IAsyncDisposable
     }
 
     public Task Sync() => Sync(_app.ServiceProvider);
+
+    private bool _isUploading;
+
+    /// <summary>Uploads the recordings and pictures that wait for it. The app does that in each sync, before it notes what is sent.</summary>
+    public async Task UploadFiles()
+    {
+        _isUploading = true;
+        try
+        {
+            await _app.ServiceProvider.GetRequiredService<LcmMediaService>().UploadPendingResources();
+        }
+        finally
+        {
+            _isUploading = false;
+        }
+        // The commits that say so
+        await Sync();
+    }
+
+    /// <summary>What the app would show or play: its own file if it has one, otherwise the one it could download. It doesn't keep that, which takes most of the time.</summary>
+    public async Task<ReadFileResponse> OpenFile(MediaUri uri)
+    {
+        var response = await Api.GetFileStream(uri, downloadIfMissing: false);
+        if (response.Stream is not null) return response;
+        // As the app, which doesn't try to download what it doesn't know, or knows to be missing
+        if (uri == MediaUri.NotFound || await _app.ServiceProvider.GetRequiredService<LcmMediaService>().ResourceForLocalSync(uri.FileId) is not { Remote: true }) return new(ReadFileResult.NotFound);
+        var answer = await _client.GetAsync($"api/media/{uri.FileId}");
+        return answer.StatusCode == HttpStatusCode.NotFound ? new(ReadFileResult.NotFound) : new(await answer.EnsureSuccessStatusCode().Content.ReadAsStreamAsync(), uri.FileId.ToString());
+    }
 
     /// <summary>Syncs the way BackgroundSyncService does, while the project stays open: with services of its own.</summary>
     public async Task SyncInBackground()
@@ -199,9 +231,10 @@ public sealed class FwLiteUser : IAsyncDisposable
         SqliteConnection.ClearAllPools();
     }
 
-    private sealed class NoMediaServer : IServerHttpClientProvider
+    // Only UploadFiles is online. A file that is added waits until then, as on a device without a connection
+    private sealed class MediaServer(FwLiteUser user) : IServerHttpClientProvider
     {
-        public ValueTask<HttpClient> GetHttpClient() => throw new NotSupportedException("The simulator has no media");
-        public ValueTask<ConnectionStatus> ConnectionStatus(bool forceRefresh = false) => new(MiniLcm.Project.ConnectionStatus.NoServer);
+        public ValueTask<HttpClient> GetHttpClient() => new(user._client);
+        public ValueTask<ConnectionStatus> ConnectionStatus(bool forceRefresh = false) => new(user._isUploading ? MiniLcm.Project.ConnectionStatus.Online : MiniLcm.Project.ConnectionStatus.Offline);
     }
 }
