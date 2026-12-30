@@ -593,6 +593,18 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     expect(words.words).toEqual([before]);
   });
 
+  it('the word before does not come back when this one was done already', async () => {
+    const words = open();
+    const before = words.addText(undefined, 'moto');
+    const {find, answer} = search();
+    const word = words.begin(undefined, find, 'ulimi');
+    words.current = undefined; // the green button
+    answer([ulimi()]);
+    await word.answer;
+    expect(words.words).toEqual([before]);
+    expect(words.current).toBeUndefined();
+  });
+
   it('one that the dictionary has with another meaning is added', async () => {
     const words = open();
     const {find, answer} = search();
@@ -614,6 +626,7 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     words.setGloss(word, 'tongue');
     await settled(words);
     expect(word.existing).toBeUndefined();
+    expect(word.twins).toHaveLength(1);
     expect(only()).toMatchObject({lexemeForm: {seh: 'ulimi'}, senses: [{gloss: {en: 'tongue'}, pictures: [{}]}]});
   });
 
@@ -638,6 +651,25 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     });
   }
 
+  it('the answer comes while a photo is chosen, and that takes long to be made smaller', async () => {
+    const words = open();
+    const before = words.addText(undefined, 'moto');
+    const {find, answer} = search();
+    const word = words.begin(undefined, find, 'ulimi');
+    let choose!: () => void;
+    let prepared!: () => void;
+    void words.capture(() => new Promise<void>(resolve => (choose = resolve)));
+    answer([ulimi()]);
+    await new Promise(resolve => setTimeout(resolve));
+    const taken = words.capture(() => new Promise<void>(resolve => (prepared = resolve)).then(() => words.addPhoto(photo())));
+    choose();
+    await new Promise(resolve => setTimeout(resolve));
+    prepared();
+    expect(await taken).toBe(word);
+    await settled(words);
+    expect(before.data.photo).toBeUndefined();
+  });
+
   it('a slip of the finger does not take a complete one off the device', async () => {
     const words = open();
     words.setGloss(words.begin(undefined, search().find, 'moto'), 'fire');
@@ -645,6 +677,29 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     await Promise.resolve();
     expect([...stored.values()]).toMatchObject([{word: 'moto', gloss: 'fire'}]);
     expect([...stored.values()][0].recording).toBeUndefined();
+  });
+
+  it('a photo was there first: the word is added, and says that the dictionary has it', async () => {
+    const words = open();
+    const photographed = words.addPhoto(photo());
+    const word = words.begin(undefined, () => Promise.resolve([ulimi()]), 'ulimi');
+    expect(word).toBe(photographed);
+    await word.answer;
+    await settled(words);
+    expect(word.twins).toHaveLength(1);
+    expect(only().lexemeForm.seh).toBe('ulimi');
+  });
+
+  it('a saved word that gets the text of another one stays, and says that the dictionary has it', async () => {
+    const words = open();
+    const word = words.begin(undefined, () => Promise.resolve([]), 'ulim');
+    await word.answer;
+    await settled(words);
+    words.change(word, () => Promise.resolve([{...ulimi(), id: word.id}, ulimi()]), 'ulimi');
+    await word.answer;
+    await settled(words);
+    expect(word.twins).toMatchObject([{id: ulimi().id}]);
+    expect(only().lexemeForm.seh).toBe('ulimi');
   });
 
   it('a corrected text counts, whatever the answer for the first one is', async () => {
@@ -690,6 +745,18 @@ describe('goes on with a word after the app was closed', () => {
     words.setGloss(word, 'fire');
     await settled(words);
     expect(only()).toMatchObject({lexemeForm: {seh: 'moto'}, senses: [{gloss: {en: 'fire'}, pictures: [{}]}]});
+  });
+
+  it('another photo is added to the one it had already', async () => {
+    let words = open();
+    const {data} = words.addText(undefined, 'moto');
+    words.addPhoto(photo());
+    await settled(words);
+    words = open();
+    await words.resume({...data, recording: undefined, photo: undefined, saved: undefined});
+    words.addPhoto(photo());
+    await settled(words);
+    expect(only().senses[0].pictures).toHaveLength(2);
   });
 
   it('a corrected text is saved', async () => {
