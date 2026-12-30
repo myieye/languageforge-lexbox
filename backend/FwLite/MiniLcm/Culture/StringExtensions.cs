@@ -59,7 +59,7 @@ public static class StringExtensions
 
     /// <summary>
     /// Search relevance of a gloss, lower is better, null without a match. An exact gloss is 1, or 2 if its diacritics differ,
-    /// an exact one in a list ("hut, house") is 3, and others follow by how much longer than the search they are.
+    /// an exact one in a list ("hut, house") is 3, and others follow by how much longer than the search they are. A match inside another word counts as longer.
     /// </summary>
     public static int? GlossMatchRank(ReadOnlySpan<char> gloss, ReadOnlySpan<char> search, bool matchDiacritics)
     {
@@ -73,13 +73,30 @@ public static class StringExtensions
         return fewest + 3;
     }
 
+    // More than "to " or an article adds, so that searching "eat" finds "to eat" before "heat"
+    private const int InsideWord = 5;
+
     private static int? LettersBesidesMatch(ReadOnlySpan<char> text, ReadOnlySpan<char> search, CompareOptions options)
     {
         text = text.Trim();
-        var start = CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, search, options, out var length);
-        if (start < 0) return null;
-        return CountLetters(text[..start]) + CountLetters(text[(start + length)..]);
+        int? fewest = null;
+        for (var from = 0; from < text.Length;)
+        {
+            var start = CultureInfo.InvariantCulture.CompareInfo.IndexOf(text[from..], search, options, out var length);
+            if (start < 0) break;
+            var before = text[..(from + start)];
+            var after = text[(from + start + length)..];
+            var insideWord = (before.Length > 0 && IsPartOfWord(before[^1])) || (after.Length > 0 && IsPartOfWord(after[0]));
+            var letters = CountLetters(before) + CountLetters(after) + (insideWord ? InsideWord : 0);
+            if (!(letters >= fewest)) fewest = letters;
+            if (!insideWord) break;
+            from += start + Math.Max(length, 1);
+        }
+        return fewest;
     }
+
+    private static bool IsPartOfWord(char c) =>
+        char.IsLetterOrDigit(c) || char.IsSurrogate(c) || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
 
     // The same for composed and decomposed text: FieldWorks stores accents as separate characters
     private static int CountLetters(ReadOnlySpan<char> text)
