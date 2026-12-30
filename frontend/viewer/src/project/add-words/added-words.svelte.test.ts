@@ -399,7 +399,7 @@ describe('taking a word off', () => {
     ['a caption', entry => { entry.senses[0].pictures[0].caption.en = {spans: [{text: 'our house', ws: 'en'}]}; }],
   ])('a word that got %s in the dictionary stays', async (_, change) => {
     const words = open();
-    const word = words.addText('nyumba');
+    const word = words.addText(undefined, 'nyumba');
     words.setGloss(word, 'house');
     words.addPhoto(photo());
     record(words);
@@ -415,7 +415,7 @@ describe('taking a word off', () => {
   it('a word with everything that this page can add is deleted', async () => {
     const words = open();
     words.topic = {id: 'topic', code: '6.5', name: {en: 'Working with buildings'}, abbreviation: {}, description: {}, predefined: true};
-    const word = words.addText('nyumba');
+    const word = words.addText(undefined, 'nyumba');
     words.setGloss(word, 'house');
     words.addPhoto(photo());
     record(words);
@@ -441,7 +441,7 @@ describe('taking a word off', () => {
     async function removed(change?: (words: AddedWords) => void) {
       const words = open();
       await words.start();
-      const word = words.addText('nyumba');
+      const word = words.addText(undefined, 'nyumba');
       words.setGloss(word, 'house');
       record(words);
       await settled(words);
@@ -526,7 +526,7 @@ describe('taking a word off', () => {
         words.commitRemoval();
         await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed'}]));
       }
-      const again = words.begin('nyumba');
+      const again = words.begin(undefined, 'nyumba');
       words.setGloss(again, 'house');
       await again.answer;
       await settled(words);
@@ -548,7 +548,7 @@ describe('taking a word off', () => {
 
     it('the field for the next word does not bring it back', async () => {
       const first = open();
-      const word = first.addText('nyumba');
+      const word = first.addText(undefined, 'nyumba');
       await settled(first);
       const inTheField = {...word.data, saved: undefined};
       first.remove(word);
@@ -616,7 +616,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
     const other = only();
     other.lexemeForm.seh = 'mkono';
     other.senses[0].gloss.en = 'arm';
-    words.addText('dzanja');
+    words.addText(undefined, 'dzanja');
     words.setGloss(word, 'hand');
     await settled(words);
     const all = [...entries.values()];
@@ -628,7 +628,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
 
   it('a recording does not replace the one that somebody else made', async () => {
     const words = open();
-    words.addText('mkono');
+    words.addText(undefined, 'mkono');
     await settled(words);
     only().lexemeForm['seh-Zxxx-x-audio'] = 'media/theirs';
     record(words);
@@ -639,7 +639,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
 
   it('a meaning comes beside the one that somebody else wrote', async () => {
     const words = open();
-    const word = words.addText('mkono');
+    const word = words.addText(undefined, 'mkono');
     words.addPhoto(photo());
     await settled(words);
     only().senses[0].gloss.en = 'arm';
@@ -653,7 +653,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
     words.addPhoto(photo());
     await settled(words);
     only().lexemeForm.seh = 'mkono';
-    words.addText('mkono');
+    words.addText(undefined, 'mkono');
     await settled(words);
     expect(only().lexemeForm.seh).toBe('mkono');
   });
