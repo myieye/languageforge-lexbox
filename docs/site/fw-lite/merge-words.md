@@ -63,7 +63,7 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
 
 - **Notes, glosses and definitions** are joined, for example "house; home". You can also keep only one.
 - **The word itself, its recordings and the part of speech** can't be joined, so one has to be chosen.
-  FieldWorks keeps the other spelling as an allomorph. The page says so before you merge, and you can see it with the [**FieldWorks Classic** view](./allomorphs.md).
+  In a FieldWorks project, the other spelling is kept as an allomorph. The page says so before you merge, and you can see it with the [**FieldWorks Classic** view](./allomorphs.md).
 - **Custom fields with text** are joined too. For the other custom fields, such as dates and numbers, the page only names them: if both
   words have a value, that of the word that stays is kept.
 - **Will be lost** at the end of the page lists everything that isn't kept. A link between

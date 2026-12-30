@@ -174,10 +174,29 @@ test('in a FieldWorks project, the other lexeme form is kept as an allomorph', a
   await candidates(page).filter({hasText: 'karumba'}).click();
 
   await expect(page.getByTestId('merge-allomorph')).toHaveText('Kept as an allomorph: karumba');
-  await expect(summary(page)).toHaveText('Everything is kept');
+  await expect(summary(page)).toContainText('Everything is kept');
   await expect(page.getByTestId('merge-lost')).toBeHidden();
-  await page.locator('[data-merge-choice^="entry|lexemeForm"]').getByRole('radio', {name: 'karumba'}).click();
+  const choice = page.locator('[data-merge-choice^="entry|lexemeForm"]');
+  await expect(choice).toContainText('Kept as an allomorph');
+  await expect(choice).not.toContainText('Will be lost');
+  await expect(choice.locator('.line-through')).toHaveCount(0);
+  await choice.getByRole('radio', {name: 'karumba'}).click();
   await expect(page.getByTestId('merge-allomorph')).toHaveText('Kept as an allomorph: kalumba');
+});
+
+test('in a project that FieldWorks Lite merges itself, the other lexeme form is lost', async ({page}) => {
+  const [stays, goes] = words();
+  await start(page, [stays, {...goes, lexemeForm: {seh: 'karumba'}}]);
+  await openEntry(page, STAYS);
+  await openPicker(page);
+  await page.getByRole('dialog').getByRole('textbox').fill('karumba');
+  await candidates(page).filter({hasText: 'karumba'}).click();
+
+  const choice = page.locator('[data-merge-choice^="entry|lexemeForm"]');
+  await expect(choice).toContainText('Will be lost');
+  await expect(choice.locator('.line-through')).toHaveText('karumba');
+  await expect(page.getByTestId('merge-lost')).toContainText('karumba');
+  await expect(page.getByTestId('merge-allomorph')).toBeHidden();
 });
 
 test('lists formatting that is lost although the text is kept', async ({page}) => {

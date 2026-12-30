@@ -8,6 +8,7 @@
   import {cn} from '$lib/utils';
   import {useComplexFormTypes, usePublications, useWritingSystemService} from '$project/data';
   import {MultiSelect, MultiWsInput, RichMultiWsInput, Select, type WsInputNote} from '$lib/components/field-editors';
+  import CitationFormField from '../field-editors/CitationFormField.svelte';
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
   import VariantLinks from '../field-editors/VariantLinks.svelte';
@@ -38,6 +39,8 @@
     /** Shows that the word could be recorded when the project has no audio */
     offerAudio?: boolean;
     lexemeFormNotes?: Partial<Record<string, WsInputNote>>;
+    /** Whoever uses this shows the citation form somewhere else */
+    citationFormElsewhere?: boolean;
     /** Defaults to the view's vernacular writing systems */
     lexemeFormWs?: IWritingSystem[];
   }
@@ -52,6 +55,7 @@
     newEntry = false,
     offerAudio = false,
     lexemeFormNotes,
+    citationFormElsewhere = false,
     lexemeFormWs,
     ...rest
   }: Props = $props();
@@ -90,7 +94,7 @@
   // Without it, a word that is shown differently elsewhere looks like it has a typo here
   const citationFormNotes = $derived.by(() => {
     const notes: Partial<Record<string, WsInputNote>> = {};
-    if (fields.citationForm?.show) return notes;
+    if (fields.citationForm?.show || citationFormElsewhere) return notes;
     const label = pt($tvt(entityConfig.entry.citationForm.label), viewService.currentView);
     for (const {wsId, isAudio} of lexemeFormWritingSystems) {
       const citationForm = entry.citationForm[wsId]?.trim();
@@ -153,17 +157,9 @@
     </Editor.Field.Body>
   </Editor.Field.Root>
 
-  <Editor.Field.Root fieldId="citationForm" class={cn(fields.citationForm?.show || 'hidden')}>
-    <Editor.Field.Title name={$tvt(entityConfig.entry.citationForm.label)} helpId={entityConfig.entry.citationForm.helpId} />
-    <Editor.Field.Body subGrid>
-      <MultiWsInput
-          onchange={() => onFieldChanged('citationForm')}
-          bind:value={entry.citationForm}
-          {readonly}
-          autofocus={autofocus && !fields.lexemeForm?.show}
-          writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
-    </Editor.Field.Body>
-  </Editor.Field.Root>
+  {#if !citationFormElsewhere}
+    <CitationFormField bind:value={entry.citationForm} onchange={() => onFieldChanged('citationForm')} {readonly} autofocus={autofocus && !fields.lexemeForm?.show} class={cn(fields.citationForm?.show || 'hidden')} />
+  {/if}
 
   {#if !modalMode}
     <Editor.Field.Root fieldId="complexForms" class={cn(fields.complexForms?.show || 'hidden')}>

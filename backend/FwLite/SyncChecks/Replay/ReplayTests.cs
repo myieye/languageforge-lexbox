@@ -15,6 +15,9 @@ public abstract class ReplayTests(ITestOutputHelper output)
     /// <summary>Set it to 1 to replay every commit in the list, which takes hours instead of minutes.</summary>
     public const string FullHistoryVariable = "SYNC_CHECKS_FULL_HISTORY";
 
+    /// <summary>Set it to 1 to print which object each finding is about.</summary>
+    public const string ShowObjectsVariable = "SYNC_CHECKS_SHOW_OBJECTS";
+
     private const int Parts = 4;
 
     protected async Task Replay(string before, string after)
@@ -26,6 +29,7 @@ public abstract class ReplayTests(ITestOutputHelper output)
         output.WriteLine($"Applied: {string.Join(", ", result.Applied.OrderBy(a => a.Key))}");
         output.WriteLine($"Not supported yet, and unharmed: {string.Join(", ", result.LeftBehind.OrderBy(a => a.Key))}");
         output.WriteLine($"Findings: {string.Join("; ", result.Findings)}");
+        if (Environment.GetEnvironmentVariable(ShowObjectsVariable) == "1") foreach (var detail in result.Details) output.WriteLine($"  {detail}");
         Verdict.AssertOnlyKnownFailures(pair.Scenario, result.Findings, ReplayKnownFailures.All);
     }
 
