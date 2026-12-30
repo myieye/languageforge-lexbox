@@ -41,6 +41,10 @@ msgstr ""
 msgid "“{0}” changed an entry"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "“{0}” is in the list now, and “{1}” was not added."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr ""
@@ -5780,6 +5784,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "여러분의 사전은 여기서 시작됩니다"
+
+#: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+msgid "Your first try was added after all"
+msgstr ""
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte

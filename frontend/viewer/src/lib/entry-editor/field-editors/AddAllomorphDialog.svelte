@@ -2,12 +2,13 @@
   import type {IAllomorph, IEntry, IMultiString, MorphTypeKind} from '$lib/dotnet-types';
   import * as Editor from '$lib/components/editor';
   import {MultiWsInput, type WsInputNote} from '$lib/components/field-editors';
+  import {AppNotification} from '$lib/notifications/notifications';
   import {useSaveHandler} from '$lib/services/save-event-service.svelte';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {randomId} from '$lib/utils';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
-  import {isSameForm} from '$project/data/allomorph-forms';
+  import {isEqualForm, isSameForm} from '$project/data/allomorph-forms';
   import {checkLexemeForm, findMorphType, type LexemeFormCheck} from '$project/data/morph-type-markers';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -30,12 +31,15 @@
   const morphTypes = useMorphTypesService();
 
   let id = '';
+  /** An earlier try can have been added without an answer */
+  let tried = false;
   let form = $state<IMultiString>({});
   let showNotes = $state(false);
 
   watch(() => open, () => {
     if (!open) return;
     id = randomId();
+    tried = false;
     form = {};
     showNotes = false;
   });
@@ -82,14 +86,35 @@
 
   async function submit() {
     const [entryId, newId, text] = [entry.id, id, $state.snapshot(stored)];
-    try {
-      await saveHandler.handleSave(() => api.addAllomorph(entryId, newId, text, morphType));
-    } catch (error) {
-      // It may have been added all the same, now or on an earlier try
-      const allomorphs = await api.getAllomorphs(entryId).catch(() => []);
-      if (!allomorphs.some(allomorph => allomorph.id === newId)) throw error;
-    }
-    onadded(newId);
+    await saveHandler.handleSave(async () => {
+      const earlier = tried && (await api.getAllomorphs(entryId)).find(allomorph => allomorph.id === newId);
+      if (earlier) {
+        onadded(newId);
+        if (!isEqualForm(earlier.form, text)) {
+          AppNotification.display($t`Your first try was added after all`, {
+            type: 'warning',
+            description: $t`“${display(earlier.form)}” is in the list now, and “${display(text)}” was not added.`,
+          });
+        }
+        return;
+      }
+      tried = true;
+      try {
+        await api.addAllomorph(entryId, newId, text, morphType);
+      } catch (error) {
+        const allomorphs = await api.getAllomorphs(entryId).catch(() => []);
+        if (allomorphs.some(allomorph => allomorph.id === newId)) {
+          onadded(newId);
+          open = false;
+        }
+        throw error;
+      }
+      onadded(newId);
+    });
+  }
+
+  function display(form: IMultiString): string {
+    return writingSystemService.vernacularNoAudio.map(({wsId}) => morphTypes.decorate(form[wsId], morphType)).filter(Boolean).join(', ');
   }
 </script>
 
