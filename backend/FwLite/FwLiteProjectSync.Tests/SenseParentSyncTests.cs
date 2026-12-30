@@ -189,13 +189,17 @@ public class SenseParentSyncTests : IAsyncLifetime
     {
         var entryId = await CreateEntry("p(a,b),x");
         await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
         var senses = (await CrdtApi.GetEntry(entryId))!.Senses;
         var index = senses.FindIndex(s => s.Id == _ids[deleted]);
         await CrdtApi.DeleteSense(entryId, senses[index].Id);
-        await Sync(await _fixture.RegenerateAndGetSnapshot());
+        await Sync(snapshot);
+        (await FwTree(entryId)).Should().NotContain(deleted);
 
-        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
         await _fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(), new CreateSenseChange(senses[index], entryId));
+        // restoring a whole word brings the parents back as well
+        await CrdtApi.CopySenseParents(new Dictionary<Guid, Guid> { [_ids["a"]] = _ids["p"], [_ids["b"]] = _ids["p"] });
         await Sync(snapshot);
 
         (await FwTree(entryId)).Should().Be(expected);
