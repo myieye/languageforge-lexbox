@@ -114,6 +114,20 @@ public class MergeWithDeletedListItemTests(SyncFixture fixture) : MergeSyncTests
         (await SyncTwice()).Should().Be("B(b1:eb:ea)");
     }
 
+    [Fact]
+    public async Task SuchAMerge_CanBeUndoneInLite()
+    {
+        foreach (var name in new[] { "A", "a1", "B", "b1" }) Set(name, "gone");
+        await Import();
+        DeleteItem();
+        await MergeInLite("A", "B", ("a1", "b1"));
+        (await SyncTwice()).Should().Be("B(b1:eb:ea)");
+
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea) B(b1:eb)");
+    }
+
     /// <summary>These don't read the field</summary>
     [Fact]
     public async Task EditsMovesAndDeletes_AreSynced()
