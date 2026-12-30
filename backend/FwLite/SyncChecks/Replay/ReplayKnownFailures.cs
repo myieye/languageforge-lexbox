@@ -39,10 +39,6 @@ public static class ReplayKnownFailures
             (Echo, "Backward, RemovePublicationChange", [("46de7b5cf060", 2364), ("89ec3eceb976", 601)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx deleted the complex form reference of an entry. Sync empties the reference but leaves it there.",
-            (NotApplied, "LexEntryRef.(deleted)", [("5f0db1e9c379", 2), ("cdaa868cb260", 2), ("89ec3eceb976", 2)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx chose another default font for a writing system. Sync adds the new one to the file, but the old one is still marked as the default there. FwLite users can't choose a font yet.",
             (WrongValue, "(writing system file).special/external-resources", [("594857a4001e", 1)])),
 
@@ -107,11 +103,6 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",
             (Damaged, "ReversalIndex.DateModified (nothing else changed)", [("b6e15dc63109", 2), ("4cebe65071e9", 2), ("6ec6a25d6087", 2)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx deleted the main entry of a variant, and keeps the reference without a target. Sync deletes the reference with its last target.",
-            (Damaged, "LexEntryRef(variant).(deleted)", [("2612c66affb0", 4), ("b6e15dc63109", 1), ("a57a55e0f7d1", 2), ("4cebe65071e9", 1)]),
-            (Damaged, "LexEntry.EntryRefs", [("2612c66affb0", 4), ("b6e15dc63109", 1), ("a57a55e0f7d1", 2), ("4cebe65071e9", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a second reference from a variant to a main entry it already had one to. FwLite shows both as one link.",
