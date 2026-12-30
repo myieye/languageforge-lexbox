@@ -1,5 +1,6 @@
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture, type ISemanticDomain} from '$lib/dotnet-types';
+import {defaultSense} from '$lib/utils';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {ConnectionLostError} from '$lib/services/backend-connection';
 import {flushSync} from 'svelte';
@@ -365,6 +366,42 @@ describe('taking a word off', () => {
     words.addText('mwezi');
     await settled(words);
     await vi.waitFor(() => expect(only().lexemeForm.seh).toBe('mwezi'));
+  });
+
+  it.each<[string, (entry: IEntry) => void]>([
+    ['a note', entry => { entry.note.en = {spans: [{text: 'a note', ws: 'en'}]}; }],
+    ['a meaning', entry => { entry.senses.push({...defaultSense(entry.id), gloss: {en: 'home'}}); }],
+    ['a gloss in another language', entry => { entry.senses[0].gloss.fr = 'maison'; }],
+    ['a definition', entry => { entry.senses[0].definition.en = {spans: [{text: 'where people live', ws: 'en'}]}; }],
+    ['a caption', entry => { entry.senses[0].pictures[0].caption.en = {spans: [{text: 'our house', ws: 'en'}]}; }],
+  ])('a word that got %s in the dictionary stays', async (_, change) => {
+    const words = open();
+    const word = words.addText(undefined, 'nyumba');
+    words.setGloss(word, 'house');
+    words.addPhoto(photo());
+    record(words);
+    await settled(words);
+    change(only());
+    words.remove(word);
+    words.commitRemoval();
+    await vi.waitFor(() => expect(words.words).toEqual([word]));
+    only();
+    expect(word.status).toBe('saved');
+  });
+
+  it('a word with everything that this page can add is deleted', async () => {
+    const words = open();
+    words.topic = {id: 'topic', code: '6.5', name: {en: 'Working with buildings'}, abbreviation: {}, description: {}, predefined: true};
+    const word = words.addText(undefined, 'nyumba');
+    words.setGloss(word, 'house');
+    words.addPhoto(photo());
+    record(words);
+    await settled(words);
+    expect(only().senses[0]).toMatchObject({pictures: [{}], semanticDomains: [{id: 'topic'}]});
+    words.remove(word);
+    words.commitRemoval();
+    await vi.waitFor(() => expect(entries.size).toBe(0));
+    expect(words.words).toEqual([]);
   });
 
   it('a word that somebody else deleted does not come back', async () => {
