@@ -213,7 +213,7 @@ public class CustomFieldValueFacts(ITestOutputHelper output) : IAsyncLifetime
         // deleting the list itself
         output.WriteLine("   setting a field with a dangling item: " + TryText(() => { Set(b, b); return "ok"; }));
         Do(() => Cache.ServiceLocator.GetInstance<ICmPossibilityListRepository>().GetObject(list).Delete());
-        Show("list deleted"); await SaveAndClose("list deleted");
+        output.WriteLine(TryText(() => { Show("list deleted"); return "   list deleted: read"; })); await SaveAndClose("list deleted");
         await foreach (var d in Api.GetCustomFieldDefinitions()) output.WriteLine($"   {d.Name} {d.Type} {d.DestinationClass} {d.ListId}");
     }
 
