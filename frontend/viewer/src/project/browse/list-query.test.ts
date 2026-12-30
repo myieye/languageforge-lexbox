@@ -39,6 +39,13 @@ describe('toGridifyFilter', () => {
     [{fieldText: 'ab'}, '(lexemeForm[seh]#di*ab|lexemeForm[pt]#di*ab)'],
     [{fieldText: 'ab', fieldWs: ['pt'], fieldOp: 'equals'}, '(lexemeForm[pt]=ab)'],
     [{fieldText: 'ab', field: 'senses.gloss'}, '(senses.gloss[en]#di*ab)'],
+    [{fieldText: 'ab', field: 'senses.definition', fieldOp: 'starts-with'}, '(senses.definition[en]#di^ab)'],
+    [{fieldText: 'ab', field: 'senses.exampleSentences.sentence', fieldOp: 'ends-with'}, '(senses.exampleSentences.sentence[seh]#di$ab|senses.exampleSentences.sentence[pt]#di$ab)'],
+    [{fieldText: 'ab', field: 'senses.exampleSentences.translations.text', fieldOp: 'equals'}, '(senses.exampleSentences.translations.text[en]=ab)'],
+    [{fieldText: 'ab', field: 'note'}, '(note[en]#di*ab)'],
+    [{fieldOp: 'empty'}, 'lexemeForm[seh pt]='],
+    [{field: 'senses.exampleSentences.sentence', fieldOp: 'empty', fieldText: 'left over'}, 'senses.exampleSentences.sentence[seh pt]='],
+    [{field: 'senses.exampleSentences.sentence', fieldOp: 'not-empty', fieldWs: ['pt']}, 'senses.exampleSentences.sentence[pt]!='],
     [{field: 'custom-a1', fieldText: 'a,b'}, '(CustomFields[a1]#di*a\\,b)'],
     [{field: 'custom-b2', fieldOp: 'empty'}, 'Senses.CustomFields[b2]='],
     [{field: 'custom-c3', fieldOp: 'not-empty', fieldText: 'left over'}, 'Senses.ExampleSentences.CustomFields[c3]!='],
@@ -59,7 +66,7 @@ describe('toGridifyFilter', () => {
     {field: 'custom-deleted', fieldText: 'ab'},
     {field: 'custom-deleted', fieldOp: 'empty'},
     {field: 'custom-a1'},
-    {fieldOp: 'empty'},
+    {field: 'note', fieldOp: 'empty', fieldWs: []},
   ])('ignores %j', (filters) => {
     expect(toGridifyFilter({...noFilters(), ...filters}, context)).toBeUndefined();
     expect(hasUserFilters({...noFilters(), ...filters}, context)).toBe(false);

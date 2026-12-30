@@ -2,7 +2,6 @@
   import {plural, t} from 'svelte-i18n-lingui';
   import {tick} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
-  import {entityConfig} from '$lib/views/entity-config';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt, tvt} from '$lib/views/view-text';
   import {useCustomFieldService, useWritingSystemService} from '$project/data';
@@ -13,7 +12,8 @@
   import {commentOptions} from './filter/CommentSelect.svelte';
   import {missingOptions} from './filter/MissingSelect.svelte';
   import {isNoFilter, offeredMorphTypes, sameFilter, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
-  import {ops} from './filter/OpFilter.svelte';
+  import {opsFor} from './filter/OpFilter.svelte';
+  import {filterFieldConfig} from './filter/filter-fields';
   import {isEmptyOp} from './filter/field-filter';
   import {morphTypesOf} from './list-query';
 
@@ -44,11 +44,8 @@
   }
 
   const customField = $derived(customFieldService.searchable.find(({fieldId}) => fieldId === filters.field));
-  const fieldLabel = $derived(isCustomFieldId(filters.field) ? customField?.label : {
-    'lexemeForm': pt($tvt(entityConfig.entry.lexemeForm.label), view),
-    'citationForm': pt($tvt(entityConfig.entry.citationForm.label), view),
-    'senses.gloss': $t(entityConfig.sense.gloss.label),
-  }[filters.field]);
+  const fieldLabel = $derived(isCustomFieldId(filters.field) ? customField?.label : pt($tvt(filterFieldConfig(filters.field).label), view));
+  const fieldEntity = $derived(isCustomFieldId(filters.field) ? customField?.entity : filterFieldConfig(filters.field).entity);
 
   /** The same filters as hasUserFilters() counts */
   const active = $derived.by(() => {
@@ -68,11 +65,12 @@
     if (missing) list.push({label: $t`Missing: ${$t(missing.label)}`, remove: () => filters.missing = undefined});
     const comments = commentOptions.find(({id}) => id === filters.comments);
     if (comments) list.push({label: $t(comments.label), remove: () => filters.comments = undefined});
-    const op = ops.find(({value}) => value === filters.fieldOp);
+    const op = opsFor(fieldEntity ?? 'entry').find(({value}) => value === filters.fieldOp);
+    const opLabel = op ? pt($tvt(op.label), view) : '';
     if (fieldLabel && isEmptyOp(filters.fieldOp)) {
-      list.push({label: `${fieldLabel}: ${op ? $t(op.label) : ''}`, remove: () => Object.assign(filters, {fieldOp: 'contains', fieldText: ''})});
+      list.push({label: `${fieldLabel}: ${opLabel}`, remove: () => Object.assign(filters, {fieldOp: 'contains', fieldText: ''})});
     } else if (fieldLabel && filters.fieldText) {
-      list.push({label: `${fieldLabel}: ${op ? $t(op.label) : ''} “${filters.fieldText}”`, remove: () => filters.fieldText = ''});
+      list.push({label: `${fieldLabel}: ${opLabel} “${filters.fieldText}”`, remove: () => filters.fieldText = ''});
     }
     return list;
   });

@@ -32,6 +32,7 @@ import {
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
 import {demoCustomFieldDefinitions, withParts} from './demo-custom-fields';
+import {demoFieldFilter, splitClauses} from './demo-field-filter';
 import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writingSystems} from './demo-entry-data';
 
 import {WritingSystemService} from '../data/writing-system-service.svelte';
@@ -86,21 +87,6 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses.Pictures=null': e => e.senses.some(s => !s.pictures?.length),
   'PublishIn=null': e => !e.publishIn?.length,
 };
-
-// The clauses customFieldClause() in field-filter.ts emits, without the escaping of special characters
-function customFieldFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
-  const [, path, id, op, text] = /^\(?([\w.]*CustomFields)\[([^\]]+)\](=|!=|#d?i\*)(.*?)\)?$/.exec(clause) ?? [];
-  if (!path) return undefined;
-  return entry => {
-    const objects = path === 'CustomFields' ? [entry] : path === 'Senses.CustomFields' ? entry.senses : entry.senses.flatMap(s => s.exampleSentences);
-    return objects.some(object => {
-      const texts = Object.values(object.customFields?.texts[id] ?? {}).map(value => value.spans.map(span => span.text).join(''));
-      if (op === '=') return !texts.length;
-      if (op === '!=') return !!texts.length;
-      return texts.some(value => findTextMatches(value, text, {matchDiacritics: op === '#i*'}).length);
-    });
-  };
-}
 
 /** The demo plays the role of the server; it mirrors the backend's 10 MB upload limit. */
 const DEMO_FILE_SIZE_LIMIT = 10 * 1024 * 1024;
@@ -631,9 +617,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     }
     const gridifyFilter = options.filter?.gridifyFilter;
     if (gridifyFilter) {
-      // Only the "Missing ..." clauses and those on custom fields are emulated; other clauses are ignored.
-      for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = missingFilters[clause] ?? customFieldFilter(clause);
+      // Only the "Missing ..." clauses and those on text fields are emulated; other clauses are ignored.
+      for (const clause of splitClauses(gridifyFilter)) {
+        const matches = missingFilters[clause] ?? demoFieldFilter(clause);
         if (matches) entries = entries.filter(matches);
       }
     }

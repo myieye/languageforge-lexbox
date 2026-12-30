@@ -5,6 +5,13 @@ namespace MiniLcm.Filtering;
 
 public abstract class EntryFilterMapProvider<T>
 {
+    /// <summary>
+    /// The second parameter of a text map: one writing system, or several with spaces between, like <c>Senses.Definition[en fr]=</c>.
+    /// With several, an object has one value: its non-empty texts in them, joined with <see cref="TranslationSeparator"/>.
+    /// So "=" finds a sense without a definition in any of them, which one clause per writing system can't.
+    /// </summary>
+    protected static string[] WritingSystems(string parameter) => parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
     public abstract Expression<Func<T, object?>> EntrySensesSemanticDomains { get; }
     public abstract Expression<Func<T, object?>> EntrySensesSemanticDomainsCode { get; }
     public virtual Func<string, object>? EntrySensesSemanticDomainsConverter { get; } = null;
