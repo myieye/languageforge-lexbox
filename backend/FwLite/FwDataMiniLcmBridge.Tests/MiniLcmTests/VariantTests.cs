@@ -224,16 +224,79 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task DeletingAnEntryOrSense_LeavesNoEmptyRef(bool deleteSense)
+    public async Task DeletingAnEntryOrSense_KeepsTheRefsThatSaySomething(bool deleteSense)
     {
         var alreadyEmpty = FwDataApi.AddVariantRef(_variantEntryId, []);
-        FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainSenseId1);
-        var shared = FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainSenseId1, _mainSenseId2);
+        var typed = FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainSenseId1);
+        var commented = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
+        var hidden = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
+        FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
+        var shared = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1, _mainSenseId2);
+        FwDataApi.Do(() =>
+        {
+            commented.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            hidden.HideMinorEntry = 1;
+        });
 
         if (deleteSense) await Api.DeleteSense(_mainEntryId, _mainSenseId1);
         else await Api.DeleteEntry(_mainEntryId);
 
-        VariantLexEntry.EntryRefsOS.Should().Equal(deleteSense ? [alreadyEmpty, shared] : [alreadyEmpty]);
+        VariantLexEntry.EntryRefsOS.Should().Equal(deleteSense ? [alreadyEmpty, typed, commented, hidden, shared] : [alreadyEmpty, typed, commented, hidden]);
+        typed.VariantEntryTypesRS.Should().ContainSingle(t => t.Guid == Spelling);
+        commented.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("a comment");
+        (await VariantOf()).Should().HaveCount(deleteSense ? 1 : 0, "Lite doesn't show a variant of nothing");
+    }
+
+    /// <summary>What FieldWorks itself leaves, which the sync should leave too</summary>
+    [Fact]
+    public void LiblcmKeepsARefWhoseMainEntryIsDeleted()
+    {
+        var variantRef = FwDataApi.AddVariantRef(_variantEntryId, [Spelling], _mainEntryId);
+        FwDataApi.Do(() =>
+        {
+            variantRef.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            FwDataApi.EntriesRepository.GetObject(_mainEntryId).Delete();
+        });
+
+        VariantLexEntry.EntryRefsOS.Should().Equal(variantRef);
+        variantRef.ComponentLexemesRS.Should().BeEmpty();
+        variantRef.VariantEntryTypesRS.Should().ContainSingle();
+        variantRef.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("a comment");
+    }
+
+    [Theory]
+    [InlineData("same", true)]
+    [InlineData("more", true)]
+    [InlineData("other type", false)]
+    [InlineData("other comment", false)]
+    [InlineData("no comment", false)]
+    [InlineData("shown", false)]
+    public async Task ANewLink_FillsAnEmptyRefThatSaysNothingElse(string linkIs, bool fills)
+    {
+        var blank = FwDataApi.AddVariantRef(_variantEntryId, []);
+        var emptied = FwDataApi.AddVariantRef(_variantEntryId, [Spelling]);
+        FwDataApi.Do(() =>
+        {
+            blank.HideMinorEntry = emptied.HideMinorEntry = 3;
+            emptied.Summary.SetAnalysisDefaultWritingSystem("a comment");
+        });
+        Guid[] types = linkIs switch { "more" => [Dialectal, Spelling], "other type" => [Dialectal], _ => [Spelling] };
+        var link = Variant.FromEntries(_variantEntry, _mainEntry) with
+        {
+            Types = [.. types.Select(t => new VariantTypeRef { Id = t })],
+            HideMinorEntry = linkIs != "shown",
+            Comment = linkIs == "no comment" ? new() : new() { { "en", new RichString(linkIs == "other comment" ? "another" : "a comment", "en") } }
+        };
+
+        var created = await Api.CreateVariant(link);
+
+        created.Should().BeEquivalentTo(link, o => o.Excluding(v => v.Id).Excluding(v => v.MaybeId).Excluding(v => v.Types));
+        created.Types.Select(t => t.Id).Should().BeEquivalentTo(types);
+        emptied.VariantEntryTypesRS.Should().HaveCount(linkIs == "more" ? 2 : 1).And.OnlyHaveUniqueItems();
+        emptied.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("a comment");
+        emptied.HideMinorEntry.Should().Be(3);
+        emptied.ComponentLexemesRS.Should().HaveCount(fills ? 1 : 0);
+        VariantLexEntry.EntryRefsOS.Should().HaveCount(linkIs == "shown" ? 3 : 2);
     }
 
     /// <summary>The bridge asks liblcm's rule before it adds a link, so liblcm must decide the same</summary>
