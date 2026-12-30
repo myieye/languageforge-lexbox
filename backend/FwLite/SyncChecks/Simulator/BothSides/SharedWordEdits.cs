@@ -17,11 +17,23 @@ public record WordEdit(string Name, string Changes, Action<LcmCache, SharedWord,
 {
     /// <summary>For a command of liblcm that makes its own undo step</summary>
     public bool HasOwnTask { get; init; }
+
+    /// <summary>Whether it takes something from where it was: a delete, a move to another parent, a merge or a cleared value</summary>
+    public bool Takes => SharedWordEdits.ThoseThatTake.Contains(Name);
 }
 
 public static class SharedWordEdits
 {
     private const string L = "l";
+
+    public static readonly HashSet<string> ThoseThatTake =
+    [
+        "gloss-cleared", "part-of-speech-cleared", "domain-removed",
+        "sense-deleted", "sense-with-subsenses-deleted", "subsense-deleted", "sense-to-other-word", "sense-to-new-word",
+        "subsense-to-other-sense", "subsense-promoted", "sense-made-subsense", "sense-merged", "subsenses-swapped",
+        "example-deleted", "example-to-other-sense", "component-removed", "variant-removed",
+        "word-deleted", "other-word-deleted", "component-word-deleted", "word-merged-into-other", "other-merged-into-word", "reversal-deleted",
+    ];
 
     public static readonly WordEdit[] All =
     [
@@ -42,7 +54,7 @@ public static class SharedWordEdits
         new("part-of-speech", "S0.pos", (c, w, p, by) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[Number(by)]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[3])),
         new("part-of-speech-same", "S0.pos", (c, w, p, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[1]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[1])),
         new("part-of-speech-cleared", "S0.pos", (c, w, _, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), null), (a, w, _) => a.SetSensePartOfSpeech(w[Part.S0], null)),
-        new("part-of-speech-S1", "S1.pos", (c, w, p, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S1), p.PartsOfSpeech[1]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S1], p.PartsOfSpeech[0])),
+        new("part-of-speech-S1", "S1.pos", (c, w, p, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S1), p.PartsOfSpeech[0]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S1], p.PartsOfSpeech[0])),
         new("domain-added", "S0.domain+", (c, w, p, by) => c.SenseOf(w, Part.S0).SemanticDomainsRC.Add((ICmSemanticDomain)c.ServiceLocator.GetObject(p.Domains[by == "y" ? 2 : 1].Id)), (a, w, p) => a.AddSemanticDomainToSense(w[Part.S0], p.Domains[1])),
         new("domain-removed", "S0.domain-", (c, w, p, _) => c.SenseOf(w, Part.S0).SemanticDomainsRC.Remove((ICmSemanticDomain)c.ServiceLocator.GetObject(p.Domains[0].Id)), (a, w, p) => a.RemoveSemanticDomainFromSense(w[Part.S0], p.Domains[0].Id)),
         new("publication-removed", "M.publication-", (c, w, p, _) => c.WordOf(w, Part.M).DoNotPublishInRC.Add((ICmPossibility)c.ServiceLocator.GetObject(p.Publications[0])), (a, w, p) => a.RemovePublication(w[Part.M], p.Publications[0])),

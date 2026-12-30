@@ -55,6 +55,7 @@ Tests run one after another, because Chorus and FLEx Bridge keep static state. T
 | Delete and edit, two FLEx users | The edit wins, whoever sends first |
 | Delete and edit, two FW Lite users | The delete wins |
 | Delete and edit, FW Lite and FLEx | The delete wins if FLEx sent before the merge, and the edit if FLEx sent during it |
+| FW Lite moves a sense or example into something that FLEx deletes | What it was moved into comes back in FLEx |
 | FW Lite users move a sense and delete its old entry | It survives if the move was earlier, and goes with the entry if the delete was |
 | Delete and edit in FW Lite, and an edit in FLEx that is sent after that merge | FLEx brings the object back with the FLEx edit only |
 | Two FLEx users move one sense to different entries | It ends up in both, once under a new id |
@@ -84,6 +85,23 @@ A failed Send/Receive leaves the server's FLEx project in one of two states:
 |---|---|
 | Chorus's check of the files it has just committed | Goes back to the commit before, without the FW Lite edits |
 | The merge with someone else's work | Keeps the FW Lite edits, because they are committed by then |
+
+## Both sides change one word
+
+`BothSidesTests` makes 53 edits in FieldWorks and 43 in FwLite, and combines each with each: texts, grammatical info, meanings, subsenses, examples, links, whole words, merges and reversal entries.
+Every pair has a word of its own, so one Send/Receive does hundreds of them. The FieldWorks edit arrives before the sync, during it, while a merge waits, after it (then the FieldWorks user's
+Chorus merges), or after Chorus has merged it with another FieldWorks user's.
+
+`WordJudge` compares the word before, each person's word and the result, value by value, and doesn't know what the edits were. A normal run takes every 16th pair of four timings.
+It always wants a working sync, the same word everywhere, nothing to do for a second sync, and a history that replays to the same. If nobody deleted or moved anything, it also wants every edit in its place.
+
+```sh
+SYNC_CHECKS_FULL_SIMULATION=1 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~SurveyOfPairs&DisplayName~DuringTheSync" --logger "console;verbosity=detailed"
+```
+
+This prints everything that isn't as if nobody had been in the way, for all pairs, in about 12 minutes for each timing. `BOTH_SIDES_CASES="gloss x word-deleted;note x "` picks pairs, `BOTH_SIDES_PART=1/4` a quarter,
+and `BOTH_SIDES_OUTPUT` is a folder for the list. `OnlyFlexXFirst` and `OnlyFlexXSecond` make both edits in FieldWorks, to see what Chorus does without us: it doubles what one person moves or merges
+while the other edits it, drops the grammatical info of a meaning that comes back, and brings back a word without its links.
 
 ## Random plans
 
