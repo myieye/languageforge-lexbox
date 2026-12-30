@@ -310,6 +310,66 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         await AssertHomographNumbersMatch(secondSync, a.Id, b.Id);
     }
 
+    /// <summary>The others move up when it leaves them, and it goes behind them when it comes back</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Integration")]
+    public async Task AWordThatLosesItsHeadword_AndGetsItBack(bool inLite)
+    {
+        var (snapshot, a, b, c) = await CreateSyncedHomographs("run");
+        Guid[] ids = [a.Id, b.Id, c.Id];
+
+        await SetHeadword(b.Id, new(), inLite);
+        if (inLite) (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(1, 0, 2);
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), ids);
+        (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(1, 0, 2);
+
+        snapshot = await fixture.RegenerateAndGetSnapshot();
+        await SetHeadword(b.Id, new() { { "en", "run" } }, inLite);
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot), ids);
+        (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(1, 3, 2);
+    }
+
+    /// <summary>The old numbers mean nothing once the words have a headword, whichever side gives it to them and whether or not FieldWorks took them out</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [Trait("Category", "Integration")]
+    public async Task WordsWithAnOldNumberAndNoHeadword_GetOne(bool inLite, bool clearedInFieldWorks)
+    {
+        var a = await fixture.FwDataApi.CreateEntry(new() { CitationForm = { { "en", "run" } } });
+        var b = await fixture.FwDataApi.CreateEntry(new());
+        var c = await fixture.FwDataApi.CreateEntry(new());
+        SetNumbersInFwData((b.Id, 1), (c.Id, 2));
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        Guid[] ids = [a.Id, b.Id, c.Id];
+        (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(0, 1, 2);
+        // Nothing changed, so the old numbers stay
+        (await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, await fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+        (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(0, 1, 2);
+
+        var snapshot = await fixture.RegenerateAndGetSnapshot();
+        if (clearedInFieldWorks) SetNumbersInFwData((b.Id, 0), (c.Id, 0));
+        foreach (var id in new[] { c.Id, b.Id }) await SetHeadword(id, new() { { "en", "run" } }, inLite);
+        var sync = await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot);
+        // What FieldWorks cleared is out of date
+        if (inLite) sync.CrdtChanges.Should().Be(0);
+
+        await AssertHomographNumbersMatch(await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, await fixture.RegenerateAndGetSnapshot()), ids);
+        (await Task.WhenAll(ids.Select(NumberInCrdt))).Should().Equal(1, 3, 2);
+    }
+
+    private async Task SetHeadword(Guid id, MultiString form, bool inLite)
+    {
+        IMiniLcmApi api = inLite ? fixture.CrdtApi : fixture.FwDataApi;
+        var entry = (await api.GetEntry(id))!;
+        await api.UpdateEntry(entry, entry with { LexemeForm = form });
+        (await api.GetEntry(id))!.LexemeForm["en"].Should().Be(form["en"]);
+    }
+
     /// <summary>
     /// FieldWorks asks which writing system to number by when the default changes. If it isn't the default one, the two sides group differently.
     /// FieldWorks' numbers win, in the same sync, and stay
