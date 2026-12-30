@@ -42,7 +42,8 @@ public partial class StoredFormatAuditTests : BaseSerializationTest
 
     /// <summary>
     /// What reading gives when a member is missing. "needed" means the change can't be read without it, so no app may ever leave it out.
-    /// Anything else is what the member counts as then: a member that gets this value on purpose can't be told from one that is missing.
+    /// "left out again" means that this app knows that it is missing. Anything else is what the member counts as then:
+    /// a member that gets this value on purpose can't be told from one that is missing.
     /// A member may go from "needed" to a default, never the other way round, and a default may never change:
     /// the changes that lack the member are stored for good.
     /// </summary>
@@ -79,7 +80,7 @@ public partial class StoredFormatAuditTests : BaseSerializationTest
             return $"needed ({e.GetType().Name})";
         }
         if (read is null or OpaqueChange) return "needed (unreadable)";
-        var value = JsonSerializer.SerializeToNode(read, HarmonyJsonOptions)!.AsObject()[member];
+        if (!JsonSerializer.SerializeToNode(read, HarmonyJsonOptions)!.AsObject().TryGetPropertyValue(member, out var value)) return "left out again";
         if (value is null) return "null";
         // An id that is made up while reading would differ on every device
         return NewId().Replace(value.ToJsonString(), "<an id made up while reading>");
