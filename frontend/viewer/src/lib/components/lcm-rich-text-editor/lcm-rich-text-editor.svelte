@@ -66,7 +66,10 @@
       state: newState(),
       dispatchTransaction: (transaction) => {
         if (!editor) return;
-        if (transaction.docChanged && !editor.composing) addMissingBr(transaction);
+        if (transaction.docChanged && !editor.composing) {
+          removeEmptiedSpans(transaction);
+          addMissingBr(transaction);
+        }
         const newState = editor.state.apply(transaction);
         if (!newState.doc.eq(editor.state.doc)) {
           //todo, eventually we might want to let the user edit span props, not sure if node attributes or marks are the correct way to handle that
@@ -236,6 +239,12 @@
     const caret = Math.min(tr.selection.from, textEnd);
     // inserting moves the caret behind the <br>, where text can't go
     tr.insert(textEnd, textSchema.node('br')).setSelection(TextSelection.create(tr.doc, caret));
+  }
+
+  /** Otherwise the next text typed would take over the writing system and style of the deleted one. */
+  function removeEmptiedSpans(tr: Transaction): void {
+    const hasProps = tr.doc.children.some((span) => Object.keys(span.attrs.richSpan as IRichSpan).length > 0);
+    if (hasProps && !tr.doc.textContent) tr.delete(0, tr.doc.content.size);
   }
 
   function asSaved(doc: Node): Node {

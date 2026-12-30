@@ -18,14 +18,14 @@ test.describe('Undo in a rich-text field', () => {
     await note.click();
   });
 
-  async function setNote(page: Page, id: string, text: string): Promise<void> {
+  async function setNote(page: Page, id: string, text: string, ws = 'en'): Promise<void> {
     await page.evaluate(
-      async ({id, text}) => {
+      async ({id, text, ws}) => {
         const api = window.__PLAYWRIGHT_UTILS__.demoApi;
         const before = (await api.getEntry(id))!;
-        await api.updateEntry(before, {...before, note: {en: {spans: [{text, ws: 'en'}]}}});
+        await api.updateEntry(before, {...before, note: {en: {spans: [{text, ws}]}}});
       },
-      {id, text},
+      {id, text, ws},
     );
   }
 
@@ -44,7 +44,7 @@ test.describe('Undo in a rich-text field', () => {
     return page.locator('[data-field-id="literalMeaning"] [contenteditable="true"]').first();
   }
 
-  async function expectSaved(page: Page, text: string): Promise<void> {
+  async function expectSaved(page: Page, text: string, ws = 'en'): Promise<void> {
     await note.blur();
     await expect
       .poll(() =>
@@ -53,7 +53,7 @@ test.describe('Undo in a rich-text field', () => {
           entryId,
         ),
       )
-      .toEqual([{text, ws: 'en'}]);
+      .toEqual([{text, ws}]);
     // the entry is read again after a save
     await projectPage.entryView.waitForEntrySaved();
   }
@@ -113,6 +113,20 @@ test.describe('Undo in a rich-text field', () => {
 
     await undo(page);
     await expect(note).toHaveText('old text');
+  });
+
+  test('deleting text of another writing system letter by letter, then typing', async ({page}) => {
+    await setNote(page, entryId, 'alt', 'de');
+    await expect(note).toHaveText('alt');
+    await note.click();
+    await page.keyboard.press('End');
+    for (let i = 0; i < 'alt'.length; i++) await page.keyboard.press('Backspace');
+    await page.keyboard.type('new');
+    await expectSaved(page, 'new');
+
+    await note.click();
+    await undo(page);
+    await expectSaved(page, 'alt', 'de');
   });
 
   test('removing text typed on a new line', async ({page}) => {
