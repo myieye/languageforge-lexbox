@@ -80,16 +80,15 @@ list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic
 
 In FieldWorks Classic a sense can have subsenses. FieldWorks Lite shows them under their
 meaning, with the same numbers: **Meaning 1.1** and **Meaning 1.2** belong to **Meaning 1**.
-You can edit them like any other meaning. To put a meaning under another one or take it out, use
-FieldWorks Classic.
+You can edit them like any other meaning, but only FieldWorks Classic can put a meaning under
+another one or take it out.
 
 - The numbers come from the last [Sync](/fw-lite/how-sync-works) with FieldWorks Classic. If
   nobody has pressed **Sync** since your team got this version, you see 1, 2, 3 instead.
-- If you move or delete a meaning that has others under it, those can show as separate meanings
-  at first. After the next Sync, the numbers match FieldWorks Classic again.
-- If you move a meaning to a place between another meaning and the ones under it, the next Sync puts it
-  under that meaning too, also in FieldWorks Classic. To keep it separate, move it below the last one.
-- Deleting a meaning keeps the ones under it.
+- Moving a meaning takes the ones under it along. **Meaning 1.1** can only change places with the others
+  under **Meaning 1**.
+- Deleting a meaning keeps the ones under it. They show as separate meanings at first. After the next
+  Sync, the numbers match FieldWorks Classic again.
 
 ## Your changes sync on their own
 

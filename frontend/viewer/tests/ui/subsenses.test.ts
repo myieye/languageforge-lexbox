@@ -97,8 +97,8 @@ test.describe('Subsenses', () => {
 
     await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 1.1', 'Meaning 1.2', 'Meaning 1.2.1', 'Meaning 2'], {useInnerText: true});
     await expect.poll(() => glosses(page)).toEqual(['move', 'walk', 'run', 'flee', 'stay']);
-    // the only subsense of "run" has no other place
-    await expect(headings(page).nth(3).locator('..').getByRole('button')).toHaveCount(2);
+    // "flee" is the only subsense of "run": it can only be deleted
+    await expect(headings(page).nth(3).locator('..').getByRole('button')).toHaveCount(1);
   });
 
   test('stay when their meaning is deleted', async ({page}) => {
