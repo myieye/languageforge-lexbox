@@ -13,7 +13,7 @@
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
   import {Label} from '$lib/components/ui/label';
   import {EditorView} from 'prosemirror-view';
-  import {AllSelection, EditorState, Selection, TextSelection} from 'prosemirror-state';
+  import {AllSelection, EditorState, Selection, TextSelection, type Transaction} from 'prosemirror-state';
   import {keymap} from 'prosemirror-keymap';
   import {baseKeymap} from 'prosemirror-commands';
   import {closeHistory, undo, redo, history} from 'prosemirror-history';
@@ -66,6 +66,7 @@
       state: newState(),
       dispatchTransaction: (transaction) => {
         if (!editor) return;
+        if (transaction.docChanged && !editor.composing) addMissingBr(transaction);
         const newState = editor.state.apply(transaction);
         if (!newState.doc.eq(editor.state.doc)) {
           //todo, eventually we might want to let the user edit span props, not sure if node attributes or marks are the correct way to handle that
@@ -212,19 +213,34 @@
 
   function canKeepDoc({composing, state: {doc}}: EditorView, newDoc: Node): boolean {
     // Rendering the span again would interrupt the composition
-    return (composing && newDoc.textContent === doc.textContent) || onlyLacksBr(doc, newDoc);
+    return (composing && newDoc.textContent === doc.textContent) || showsSameText(doc, newDoc);
   }
 
   /**
-   * Text typed in an empty field leaves out the final <br>, and removing that text leaves an empty span.
-   * Neither needs a new state, which would drop the undo history. Only a final line break needs the <br>.
+   * Typing can leave out the final <br> or leave an empty span behind, and saving fills in the writing system
+   * and decomposes the text. None of that needs a new state, which would drop the undo history.
    */
-  function onlyLacksBr(doc: Node, newDoc: Node): boolean {
-    if (doc.childCount !== 1 || newDoc.childCount > 1 || doc.textContent.endsWith(newLine)) return false;
-    const span = doc.child(0);
-    const text = span.textContent ? [textSchema.text(span.textContent)] : [];
-    const withBr = span.copy(Fragment.from([...text, textSchema.node('br')]));
-    return withBr.eq(newDoc.childCount ? newDoc.child(0) : emptySpan());
+  function showsSameText(doc: Node, newDoc: Node): boolean {
+    return !lacksBr(doc) && asSaved(doc).eq(asSaved(newDoc));
+  }
+
+  /** A line break at the end only shows if a <br> follows. */
+  function lacksBr(doc: Node): boolean {
+    return doc.textContent.endsWith(newLine) && !isBr(doc.lastChild?.lastChild ?? null);
+  }
+
+  /** As part of the edit itself, so that undoing it takes the <br> away again. */
+  function addMissingBr(tr: Transaction): void {
+    if (!lacksBr(tr.doc)) return;
+    const textEnd = tr.doc.content.size - 1;
+    const caret = Math.min(tr.selection.from, textEnd);
+    // inserting moves the caret behind the <br>, where text can't go
+    tr.insert(textEnd, textSchema.node('br')).setSelection(TextSelection.create(tr.doc, caret));
+  }
+
+  function asSaved(doc: Node): Node {
+    const spans = doc.children.map(richSpanFromNode);
+    return spansToDoc(spans.map((s) => ({...s, ws: s.ws ?? normalWs, text: s.text.normalize('NFD')})));
   }
 
   /**
@@ -288,6 +304,8 @@
         keymap({
           'Mod-z': undo,
           'Mod-y': redo,
+          // always handled: with nothing to redo and Caps Lock on, the keymap would go on to Mod-z
+          'Mod-Shift-z': (state, dispatch) => redo(state, dispatch) || true,
           // eslint-disable-next-line @typescript-eslint/naming-convention
           Enter: () => {
             // This handler is not triggered reliably on mobile, so we're using handleDOMEvents.keydown instead
@@ -301,18 +319,7 @@
             // If the field becomes empty, Siht+Enter results in a RangeError (seen in Chrome)
             // And there's no reason to add a new line to an empty field
             if (!state.doc.textContent) return true;
-            if (dispatch) {
-              const tr = state.tr.insertText(newLine);
-              // a line break at the end only shows if a <br> follows
-              if (tr.doc.lastChild?.lastChild?.isText) {
-                const textEnd = tr.doc.content.size - 1;
-                const caret = Math.min(tr.selection.from, textEnd);
-                tr.insert(textEnd, textSchema.node('br'));
-                // inserting moves the caret behind the <br>, where text can't go
-                tr.setSelection(TextSelection.create(tr.doc, caret));
-              }
-              dispatch(tr);
-            }
+            if (dispatch) dispatch(state.tr.insertText(newLine));
             return true;
           },
           // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -359,10 +366,14 @@
   }
 
   function valueToDoc(): Node {
+    return spansToDoc(value?.spans ?? []);
+  }
+
+  function spansToDoc(spans: IRichSpan[]): Node {
     return textSchema.node(
       'doc',
       {},
-      value?.spans.filter((s) => s.text).map((s, i, all) => richSpanToNode(s, i === all.length - 1)) ?? [],
+      spans.filter((s) => s.text).map((s, i, all) => richSpanToNode(s, i === all.length - 1)),
     );
   }
 
@@ -380,8 +391,8 @@
     ]);
   }
 
-  function richSpanFromNode(node: Node) {
-    return {...node.attrs.richSpan, text: replaceNewLineWithLineSeparator(node.textContent)};
+  function richSpanFromNode(node: Node): IRichSpan {
+    return {...(node.attrs.richSpan as IRichSpan), text: replaceNewLineWithLineSeparator(node.textContent)};
   }
 
   function selectAll(editor: EditorView) {
