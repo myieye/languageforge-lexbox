@@ -26,7 +26,8 @@ public class LookupTypesTests
     private static readonly string[] NoLinks =
     [
         "Sense.EntryId", "ExampleSentence.SenseId", "UserComment.CommentThreadId",
-        "Entry.PublishIn", "Entry.ComplexFormTypes", "Sense.PartOfSpeechId", "Sense.SemanticDomains", "Variant.Types"
+        "Entry.PublishIn", "Entry.ComplexFormTypes", "Sense.PartOfSpeechId", "Sense.SemanticDomains", "Variant.Types",
+        "Entry.CustomFields", "Sense.CustomFields", "ExampleSentence.CustomFields"
     ];
 
     private static Type[] ObjectTypes()
@@ -59,6 +60,7 @@ public class LookupTypesTests
     private static IEnumerable<string> References(Type type)
     {
         var o = (IObjectWithId)Faker.Generate(type)!;
+        if (o is IHasCustomFields withFields) withFields.CustomFields = new() { Texts = { [Guid.NewGuid()] = new() } };
         var properties = type.GetProperties().Where(p => p.Name != nameof(IObjectWithId.Id) && p.GetIndexParameters().Length == 0)
             .Select(p => (p.Name, Type: p.PropertyType, Value: p.GetValue(o))).ToArray();
         properties.Where(p => p.Value is null && (p.Type == typeof(Guid?) || p.Type.GetMethod(nameof(IObjectWithId.GetReferences)) is not null)).Select(p => p.Name)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony.Core;
 using SystemTextJsonPatch;
@@ -28,11 +29,56 @@ public class RandomHistoryTests(ITestOutputHelper output)
     [Theory, InlineData(11), InlineData(12), InlineData(13)]
     public Task TheListAgreesWithTheWords(int seed) => Run(seed, withMore: true);
 
+    /// <summary>Also with merges and what undoes them, variants, and words that are deleted and restored</summary>
+    [Theory, InlineData(21), InlineData(22), InlineData(23), InlineData(24)]
+    public Task TheListAgreesWithTheWords_AfterMergesToo(int seed) => Run(seed, withMore: true, withMerges: true);
+
+    private readonly List<(Guid Id, Guid IntoId, bool IsEntry)> _merges = [];
+
+    private async Task MergeStep(Random random, MiniLcmApiFixture device, int d, List<Guid> words)
+    {
+        T Pick<T>(IReadOnlyList<T> from) => from[random.Next(from.Count)];
+        var api = device.Api;
+        var action = random.Next(10);
+        _log.Add($"{d} merge action {action}");
+        if (action > 7)
+        {
+            var id = Pick(words);
+            var restore = device.GetService<EntryRestoreService>();
+            if (await api.GetEntry(id) is not null) await api.DeleteEntry(id);
+            else if (await restore.GetDeletedEntry(id) is not null) await restore.RestoreEntry(id);
+            return;
+        }
+        if (action > 4)
+        {
+            if (_merges.Count == 0) return;
+            var (id, into, isEntry) = Pick(_merges);
+            if (await device.DataModel.GetLatest<IObjectWithId>(id) is null) return;
+            await device.Add(isEntry ? new UndoMergeChange<Entry>(id, into) : new UndoMergeChange<Sense>(id, into));
+            return;
+        }
+        var there = await api.GetEntries().Where(e => words.Contains(e.Id)).ToArrayAsync();
+        if (there.Length == 0) return;
+        var (from, to) = (Pick(there), Pick(there));
+        if (action == 4 && from != to && words.IndexOf(from.Id) < words.IndexOf(to.Id) && from.VariantOf.All(v => v.MainEntryId != to.Id))
+            await api.CreateVariant(Variant.FromEntries(from, to, random.Next(2) == 0 ? to.Senses.FirstOrDefault()?.Id : null));
+        else if (action < 2 && from != to)
+        {
+            await device.Add(new MergeChange<Entry>(from.Id, to.Id));
+            _merges.Add((from.Id, to.Id, true));
+        }
+        else if (action is 2 or 3 && from.Senses.Count > 0 && to.Senses.Count > 0 && Pick(from.Senses).Id is var sense && Pick(to.Senses).Id is var target && sense != target)
+        {
+            await device.Add(new MergeChange<Sense>(sense, target));
+            _merges.Add((sense, target, false));
+        }
+    }
+
     private readonly HashSet<(Guid SenseId, Guid EntryId)> _deletedSenses = [];
     private Guid[] _partsOfSpeech = [];
     private Guid[] _domains = [];
 
-    private async Task Run(int seed, bool withMore = false)
+    private async Task Run(int seed, bool withMore = false, bool withMerges = false)
     {
         var random = new Random(seed);
         await using var a = MiniLcmApiFixture.Create();
@@ -57,7 +103,8 @@ public class RandomHistoryTests(ITestOutputHelper output)
             for (var step = 0; step < 50; step++)
             {
                 var d = random.Next(devices.Length);
-                if (withMore && random.Next(3) == 0) await OtherStep(random, devices[d], d, words);
+                if (withMerges && random.Next(3) == 0) await MergeStep(random, devices[d], d, words);
+                else if (withMore && random.Next(3) == 0) await OtherStep(random, devices[d], d, words);
                 else await Step(random, devices[d], d, words, looks);
                 await ListAgrees(devices[d], words);
                 if (random.Next(4) != 0) continue;
