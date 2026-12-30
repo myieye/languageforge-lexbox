@@ -89,6 +89,24 @@ test.describe('Choosing the view to start with', () => {
     expect(await stored(page)).toBe('ask:2');
   });
 
+  test('neither is coming back from another page', async ({page}) => {
+    await openAsNewUser(page);
+    await expect.poll(() => stored(page)).toBe('ask:2');
+    await page.getByRole('button', {name: 'Dashboard'}).click();
+    await expect(card(page)).toBeHidden();
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await expect(card(page)).toBeVisible();
+    expect(await stored(page)).toBe('ask:2');
+  });
+
+  test('isn\'t asked in a project where a view was chosen before', async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem('project:Sena 3:currentView', 'FieldWorks'));
+    await openAsNewUser(page);
+    await expect(page.getByRole('button', {name: 'New Entry'})).toBeVisible();
+    await expect(card(page)).toBeHidden();
+    expect(await stored(page)).toBe('ask:3');
+  });
+
   test('fits on a narrow phone', async ({page}) => {
     await page.setViewportSize({width: 320, height: 568});
     await openAsNewUser(page);
