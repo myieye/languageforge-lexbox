@@ -164,8 +164,11 @@ public class SyncServiceTests : IAsyncLifetime
         _device.Role.Should().Be(UserProjectRole.Editor, "the project stays editable");
     }
 
-    [Fact]
-    public async Task AddedAgain_TheNextSyncSendsEverything_EvenWithAnOldLogin()
+    // Not every user who has access is listed, e.g. because of a role in the project's organization
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddedAgain_TheNextSyncSendsEverything_EvenWithAnOldLogin(bool listed)
     {
         await _otherDevice.Edit();
         await _otherDevice.Sync.ExecuteSync();
@@ -174,7 +177,7 @@ public class SyncServiceTests : IAsyncLifetime
         await _device.Sync.ExecuteSync();
         _device.LastStatus.Should().Be(SyncStatus.NoAccess);
 
-        _lexbox.Role = ProjectRole.Editor;
+        if (listed) _lexbox.Role = ProjectRole.Editor;
         _lexbox.DownloadResponse = _lexbox.StateResponse = _lexbox.UploadResponse = HttpStatusCode.OK;
         _lexbox.RefusedTokens.Add(_login.CurrentToken);
         (await _device.Sync.ExecuteSync()).IsSynced.Should().BeTrue("the refused sync is repeated with a new login");

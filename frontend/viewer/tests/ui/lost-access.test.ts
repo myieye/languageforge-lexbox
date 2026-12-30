@@ -27,6 +27,8 @@ for (const {name, viewport} of [
       await demo.goto();
       await page.getByRole('table').getByRole('row').first().click();
       for (const status of [SyncStatus.Success, SyncStatus.Offline, SyncStatus.NotLoggedIn, SyncStatus.UnknownError]) {
+        await setSyncState(page, {status: SyncStatus.NoAccess, unsent: 2});
+        await expect(chip(page)).toBeVisible();
         await setSyncState(page, {status, unsent: 2});
         await expect(chip(page)).toBeHidden();
       }
@@ -67,6 +69,7 @@ for (const {name, viewport} of [
       await dialog.getByRole('button', {name: 'Try again'}).click();
       await expect(dialog.getByRole('status').filter({hasText: 'It did not work.'})).toBeInViewport();
       await expect(dialog.getByText(noAccess)).toBeVisible();
+      await page.waitForTimeout(500); // a notification would come in after the text
       await expect(page.getByText(`Couldn't sync right now`)).toBeHidden();
     });
   });
