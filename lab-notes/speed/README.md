@@ -68,7 +68,7 @@ Opening a word fetches all domains in both; claude/open-faster and its neighbour
 
 ## Not measured
 
-Phones, Windows and Mac, a real server, a first download, an import, and deletes in a project where everything is linked. The two fixes were measured without the sync with FieldWorks.
+Phones, Windows and Mac, a real server, a first download, an import, and deletes in a project where everything is linked. With the two fixes, the sync with FieldWorks was run once: the same number of changes as without them, 1,588 after the upgrade and then 50 and 50.
 
 ## Do it again
 
