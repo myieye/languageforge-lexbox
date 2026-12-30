@@ -79,7 +79,7 @@ public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
     //a recording holds the address of its file, which is not a name
     private static string? FirstWrittenForm(MultiString form)
     {
-        return form.Values.Where(kvp => !kvp.Key.IsAudio).OrderBy(kvp => kvp.Key.Code).FirstOrDefault().Value?.Trim();
+        return form.Values.Where(kvp => !kvp.Key.IsAudio && !string.IsNullOrWhiteSpace(kvp.Value)).OrderBy(kvp => kvp.Key.Code).FirstOrDefault().Value?.Trim();
     }
 
     /// <summary>

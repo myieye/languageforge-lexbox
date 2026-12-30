@@ -4,6 +4,7 @@ using LcmCrdt.Harmony;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
+using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
@@ -25,7 +26,20 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
         await using var repo = await repoFactory.CreateRepoAsync();
         // Harmony throws for an edit to a sense that never existed here; a deleted sense still gets the picture, so history keeps it
         if (!await repo.EverExisted(senseId)) return;
-        await harmonyChangeWriter.AddChange(new CreateSensePictureChange(picture, senseId, between));
+        await harmonyChangeWriter.AddChanges(CreateChanges(picture, await repo.GetSense(senseId), senseId, between));
+    }
+
+    /// <summary>
+    /// Every app works out the position of a new picture again when it replays the change, and always halfway between the neighbours.
+    /// So a position that leaves room for more pictures is written after it, which older apps understand too.
+    /// </summary>
+    private static IEnumerable<IChange> CreateChanges(Picture picture, Sense? sense, Guid senseId, BetweenPosition? between)
+    {
+        var create = new CreateSensePictureChange(picture, senseId, between);
+        yield return create;
+        if (sense is null || between is null or { MoreToCome: 0 }) yield break;
+        var order = OrderPicker.PickOrder(sense.Pictures, between);
+        if (order != OrderPicker.PickOrder(sense.Pictures, create.Between)) yield return new ReorderSensePictureChange(create.PictureId, senseId, order);
     }
 
     private async Task VerifySenseBelongsToEntry(Guid entryId, Guid senseId)
@@ -135,7 +149,7 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
             await harmonyChangeWriter.AddChange(remove);
             return;
         }
-        await harmonyChangeWriter.AddChanges([remove, new CreateSensePictureChange(picture, targetSenseId, between)]);
+        await harmonyChangeWriter.AddChanges([remove, .. CreateChanges(picture, await repo.GetSense(targetSenseId), targetSenseId, between)]);
     }
 
     public async Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)

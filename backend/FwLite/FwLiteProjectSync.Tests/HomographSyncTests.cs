@@ -249,6 +249,43 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         new[] { await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().Equal(1, 2);
     }
 
+    /// <summary>Send/Receive or an old import can leave zeros and gaps. What an import copies stays until the group changes, new words are numbered at once</summary>
+    [Theory]
+    [InlineData(true, 0, 0)]
+    [InlineData(true, 0, 1)]
+    [InlineData(true, 2, 0)]
+    [InlineData(true, 3, 3)]
+    [InlineData(false, 0, 0)]
+    [InlineData(false, 0, 1)]
+    [InlineData(false, 2, 0)]
+    [InlineData(false, 3, 3)]
+    [Trait("Category", "Integration")]
+    public async Task WrongNumbersInFieldWorks(bool imported, int first, int second)
+    {
+        if (!imported) await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        var snapshot = imported ? null : await fixture.RegenerateAndGetSnapshot();
+        var a = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "run" } } });
+        var b = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "run" } } });
+        var alone = await fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", "walk" } } });
+        SetNumbersInFwData((a.Id, first), (b.Id, second), (alone.Id, first));
+
+        if (imported)
+        {
+            await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+            new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(alone.Id) }.Should().Equal(first, second, first);
+            await fixture.Services.GetRequiredService<DataModel>().RegenerateSnapshots();
+            new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(alone.Id) }.Should().Equal(first, second, first);
+            await AssertHomographNumbersMatch(await SyncTwice(await fixture.RegenerateAndGetSnapshot()), a.Id, b.Id, alone.Id);
+            snapshot = await fixture.RegenerateAndGetSnapshot();
+        }
+
+        var c = await fixture.CrdtApi.CreateEntry(new() { LexemeForm = { { "en", "run" } } });
+        await AssertHomographNumbersMatch(await SyncTwice(snapshot!), a.Id, b.Id, c.Id, alone.Id);
+        new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().BeEquivalentTo([1, 2, 3]);
+        await fixture.Services.GetRequiredService<DataModel>().RegenerateSnapshots();
+        new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().BeEquivalentTo([1, 2, 3]);
+    }
+
     /// <summary>
     /// FieldWorks asks which writing system to number by when the default changes. If it isn't the default one, the two sides group differently.
     /// FieldWorks' numbers win, in the same sync, and stay

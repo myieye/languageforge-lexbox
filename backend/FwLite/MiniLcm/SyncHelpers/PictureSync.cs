@@ -56,7 +56,7 @@ public static class PictureSync
 
         public async Task<int> Add(Picture afterPicture, BetweenPosition<Picture> between)
         {
-            var position = new BetweenPosition(between.Previous?.Id, between.Next?.Id);
+            var position = new BetweenPosition(between.Previous?.Id, between.Next?.Id) { MoreToCome = between.MoreToCome };
             // a known id arriving here is a move (e.g. FLEx "Merge Sense"); see ExampleSentenceSync
             if (context.ExistedBefore(afterPicture) is { } before)
             {
@@ -69,7 +69,7 @@ public static class PictureSync
 
         public async Task<int> Move(Picture picture, BetweenPosition<Picture> between)
         {
-            await api.SubmitMovePicture(entryId, senseId, picture.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id));
+            await api.SubmitMovePicture(entryId, senseId, picture.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id) { MoreToCome = between.MoreToCome });
             return 1;
         }
 

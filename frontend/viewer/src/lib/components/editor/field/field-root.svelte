@@ -70,15 +70,19 @@
   /**
    * Whether an editor is read-only: because it was told so, or because the view shows its field as read-only.
    * Every editor that is used in a field has to ask this, so that the object editors don't have to know about the view.
+   * The view protects what is there, so it doesn't count while there is nothing (`fillable`).
    */
-  export function useFieldReadonly(own: () => boolean | undefined): {readonly current: boolean} {
+  export function useFieldReadonly(
+    own: () => boolean | undefined,
+    fillable: () => boolean = () => false,
+  ): {readonly current: boolean} {
     const field = tryUseFieldBody();
     $effect(() => {
-      if (field?.readonlyInView && !own()) return field.blockEditor();
+      if (field?.readonlyInView && !own() && !fillable()) return field.blockEditor();
     });
     return {
       get current() {
-        return !!own() || !!field?.readonlyInView;
+        return !!own() || (!!field?.readonlyInView && !fillable());
       },
     };
   }

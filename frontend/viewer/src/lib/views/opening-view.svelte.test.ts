@@ -158,6 +158,31 @@ describe('opening a project', () => {
     await vi.waitFor(() => expect(views.ready).toBe(true));
   });
 
+  it('waits for the view that somebody chose for the device', async () => {
+    let loading = $state(true);
+    const spies = [
+      vi.spyOn(startView, 'loading', 'get').mockImplementation(() => loading),
+      vi.spyOn(startView, 'view', 'get').mockImplementation(() => loading ? undefined : ViewBase.FieldWorks),
+    ];
+    setup();
+    const {views} = project.start();
+    await settle();
+    expect(views.ready).toBe(false);
+    loading = false;
+    await settle();
+    expect(views.ready).toBe(true);
+    expect(views.currentView.id).toBe(CLASSIC);
+    for (const spy of spies) spy.mockRestore();
+  });
+
+  it('keeps a custom field read-only in a view that says so', async () => {
+    setup({defaultView: 'custom', customViews: [{...customView('custom'), entryFields: [{fieldId: 'custom-a', isReadOnly: true}, {fieldId: 'custom-b'}]}]});
+    const field = {class: 'LexEntry', type: 'MultiUnicode', name: 'Field', label: 'Field', wsSelector: -3, valuesAreSynced: true};
+    project.getCustomFieldDefinitions.mockResolvedValue([{...field, id: 'a'}, {...field, id: 'b'}]);
+    const fields = (await project.open()).currentView.entryFields;
+    expect(fields.filter(f => String(f.fieldId).startsWith('custom-')).map(f => !!f.isReadOnly)).toEqual([true, false]);
+  });
+
   it('opens without the custom fields when they can\'t be loaded', async () => {
     setup({defaultView: CLASSIC});
     project.getCustomFieldDefinitions.mockRejectedValue(new Error('offline'));

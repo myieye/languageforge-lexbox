@@ -52,7 +52,9 @@ public class InterruptedSwapTests(SyncSimulationTemplate template) : IClassFixtu
 
         FormsInFieldWorks(simulation, entryId).Should().Be(("swapped-in", "word-corrected"));
         (await simulation.InLite(api => api.GetEntry(entryId)))!.LexemeForm["en"].Should().Be("swapped-in");
-        (await simulation.Sync()).Should().Be(new SyncJobResult(new SyncResult(0, 0)));
+        // Failed once on CI with two changes for FW Lite. Nobody could repeat it, so the message says what they were
+        var last = await simulation.Sync();
+        last.Should().Be(new SyncJobResult(new SyncResult(0, 0)), "nothing is left, but the newest changes are {0}", await simulation.NewestChanges(4));
     }
 
     private static XElement Object(XDocument fwdata, string guid) => fwdata.Root!.Elements("rt").Single(rt => rt.Attribute("guid")!.Value == guid);

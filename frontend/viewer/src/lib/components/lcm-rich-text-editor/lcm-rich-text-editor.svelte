@@ -44,6 +44,7 @@
     autofocus,
     class: className,
     enterkeyhint = 'next',
+    dir = 'auto',
     ...rest
   }: {
     value: IRichString | undefined;
@@ -98,6 +99,7 @@
         ...(ariaLabelledby ? {'aria-labelledby': ariaLabelledby} : {}),
         ...(ariaLabel ? {'aria-label': ariaLabel} : {}),
         role: 'textbox',
+        ...(dir ? {dir} : {}),
         ...(autocapitalize ? {autocapitalize} : {}),
         ...(autocorrect ? {autocorrect} : {}),
         spellcheck: 'false',
@@ -533,12 +535,12 @@
 </script>
 
 {#if label}
-  <div class={className} {...rest}>
+  <div class={className} {dir} {...rest}>
     <Label>{label}</Label>
     <div bind:this={elementRef} data-ws={normalWs}></div>
   </div>
 {:else}
-  <div bind:this={elementRef} data-ws={normalWs} class={className} {...rest}></div>
+  <div bind:this={elementRef} data-ws={normalWs} class={className} {dir} {...rest}></div>
 {/if}
 
 <style global>

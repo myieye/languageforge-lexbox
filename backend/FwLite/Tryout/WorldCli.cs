@@ -33,6 +33,7 @@ public static class WorldCli
                 }
                 break;
             case "fw": w.Fw(c => Fw(c, a)); break;
+            case "labseed": w.Fw(World.LabSeed); break;
             default: throw new ArgumentException(step);
         }
     }

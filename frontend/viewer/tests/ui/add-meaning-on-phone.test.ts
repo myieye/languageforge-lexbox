@@ -32,10 +32,10 @@ test('no button of a word is covered on a phone, and a meaning can be added at t
   expect(covered.looked).toBeGreaterThan(20);
   expect(covered.found).toEqual([]);
 
-  const add = page.getByRole('button', {name: 'Add Meaning'});
+  const add = page.getByRole('button', {name: 'Add meaning'});
   await add.scrollIntoViewIfNeeded();
   const box = (await add.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   await add.tap();
-  await expect(page.getByRole('dialog').getByRole('button', {name: 'Add Meaning'})).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', {name: 'Add meaning'})).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import {expect, test, type Page} from '@playwright/test';
+import {expect, test, type Locator, type Page} from '@playwright/test';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
@@ -42,6 +42,12 @@ async function openWord(page: Page, readOnly: (fieldId: string) => boolean): Pro
   }), {fields, base: ViewBase.FwLite});
   await selectView(page, 'Test view');
   return {entryId, fieldIds};
+}
+
+async function choose(form: Locator, field: string, choice: 'Can be edited' | 'Read-only') {
+  await form.getByRole('button', {name: `${field}: `}).click();
+  await expect(form.page().getByRole('option')).toHaveText(['Can be edited', 'Read-only']);
+  await form.page().getByRole('option', {name: choice}).click();
 }
 
 async function selectView(page: Page, name: string) {
@@ -295,7 +301,7 @@ test('saving a view says what the form opened with, so that marks from elsewhere
   await page.getByRole('button', {name: 'Manage views'}).click();
   await page.getByRole('button', {name: 'Edit Mine'}).click();
   const edit = page.getByRole('dialog', {name: 'Edit Custom View'});
-  await edit.getByRole('button', {name: 'Gloss: can be edited'}).click();
+  await choose(edit, 'Gloss', 'Read-only');
   await edit.getByRole('button', {name: 'Save View'}).click();
   await expect(edit).toBeHidden();
   const {view, before} = await page.evaluate(() => (window as unknown as {sent: Record<'view' | 'before', ICustomView>}).sent);
@@ -321,9 +327,10 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     await page.getByRole('button', {name: 'Manage views'}).click();
     await page.getByRole('button', {name: 'Edit Mine'}).click();
     const edit = page.getByRole('dialog', {name: 'Edit Custom View'});
-    await edit.getByRole('button', {name: 'Gloss: can be edited'}).click();
-    await edit.getByRole('button', {name: 'Note: read-only'}).click();
+    await choose(edit, 'Gloss', 'Read-only');
+    await choose(edit, 'Note', 'Can be edited');
     await expect(edit.getByRole('button', {name: /^Definition:/})).toHaveCount(0);
+    await expect(edit.getByRole('button', {name: 'Gloss: read-only'})).toHaveText('Read-only');
     const [button, box] = await Promise.all([
       edit.getByRole('button', {name: 'Uses components as: can be edited'}).boundingBox(),
       edit.locator('.border', {hasText: 'Uses components as'}).first().boundingBox(),
@@ -338,3 +345,48 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     expect(marks).toEqual(['fromTheFuture', 'gloss']);
   });
 }
+
+test('a word that nobody has written yet can be written down although the view shows the word as read-only', async ({page}) => {
+  const {entryId} = await openWord(page, id => id === 'lexemeForm');
+  const recorded = await page.evaluate(async id => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const recorded = {...(await demoApi.getEntry(id))!, id: crypto.randomUUID(), lexemeForm: {'seh-Zxxx-x-audio': 'my-recording'}, citationForm: {}, senses: []};
+    await demoApi.createEntry(recorded, {includeComplexFormsAndComponents: false, autoAddMainPublication: false});
+    return recorded.id;
+  }, entryId);
+  const word = page.locator('[data-field-id="lexemeForm"]');
+  const lock = word.locator('button:has(.i-mdi-lock-outline)');
+  const text = word.locator('input').first();
+  const saved = () => page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.lexemeForm, recorded);
+  const open = (id: string) => page.evaluate(id => {
+    const url = new URL(location.href);
+    url.searchParams.set('entryId', id);
+    history.pushState({}, '', url);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, id);
+
+  await open(recorded);
+  await expect(text).toHaveValue('');
+  await expect(text).toBeEditable();
+  await expect(lock).toHaveCount(0);
+  // The recording is there, so it stays protected
+  await word.locator('button:has(.i-mdi-dots-vertical)').click();
+  await expect(page.getByRole('menuitem', {name: /Save as/i})).toBeVisible();
+  await expect(page.getByRole('menuitem', {name: /Remove|Replace/})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await text.fill('goot');
+  await page.keyboard.press('Tab');
+  await expect.poll(saved).toEqual({'seh-Zxxx-x-audio': 'my-recording', seh: 'goot'});
+  await text.fill('goat'); // a slip can be corrected until the word is left
+  await page.keyboard.press('Tab');
+  await expect.poll(saved).toEqual({'seh-Zxxx-x-audio': 'my-recording', seh: 'goat'});
+
+  await open(entryId);
+  await expect(text).toHaveValue('0000');
+  await expect(text).not.toBeEditable();
+  await open(recorded);
+  await expect(text).toHaveValue('goat');
+  await expect(text).not.toBeEditable();
+  await expect(lock).toBeVisible();
+});
