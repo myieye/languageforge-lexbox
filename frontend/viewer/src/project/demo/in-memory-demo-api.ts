@@ -57,6 +57,7 @@ import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
 import {ProjectDataFormat} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ProjectDataFormat';
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
@@ -177,6 +178,15 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           project: {name: inMemoryLexboxApi.projectName, dataFormat: ProjectDataFormat.Harmony},
           event: {type: FwEventType.CustomFieldsChanged, isGlobal: false} satisfies ICustomFieldsChangedEvent,
         } as IProjectEvent);
+      },
+      setHistoryService(historyService: IHistoryServiceJsInvokable) {
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          historyService,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+        });
       },
       setProjectRole(role: UserProjectRole) {
         // The demo has no project data (so it counts as local and manageable) until a test sets a role.
@@ -617,7 +627,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   async getEntry(guid: string) {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) throw new Error(`Entry ${guid} not found`);
+    if (!entry) return undefined!; // like the backend
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 

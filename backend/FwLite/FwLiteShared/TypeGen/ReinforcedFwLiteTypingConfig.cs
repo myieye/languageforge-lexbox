@@ -146,7 +146,7 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
-            if (propExportBuilder.Member.Name == nameof(FilterQueryOptions.MatchDiacritics))
+            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(CreateEntryOptions.LeaveOutExistingParts))
                 propExportBuilder.ForceNullable();
         }));
     }
@@ -206,6 +206,11 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ActivityAuthor),
             typeof(ActivityChangeType),
             typeof(ActivityQuery),
+            typeof(DeletedEntry),
+            typeof(RestoredEntry),
+            typeof(LeftOutPart),
+            typeof(VersionRestore),
+            typeof(VersionRestores),
             typeof(ChangeContext),
             typeof(ChangeEntity<IChange>),
             typeof(IChange),
@@ -240,6 +245,7 @@ public static class ReinforcedFwLiteTypingConfig
             .WithProperty(q => q.ChangeTypeKeys, p => p.Type<ChangeType[]>());
 
         builder.ExportAsEnum<ActivitySort>().UseString();
+        builder.ExportAsEnum<LeftOutPartKind>().UseString();
         builder.ExportAsEnum<FwEventType>().UseString();
         builder.ExportAsEnum<UserNotificationType>().UseString();
         builder.ExportAsEnum<UserNotificationDuration>().UseString();

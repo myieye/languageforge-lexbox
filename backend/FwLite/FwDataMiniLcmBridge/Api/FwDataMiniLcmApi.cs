@@ -1203,6 +1203,11 @@ public partial class FwDataMiniLcmApi(
                 Cache.ServiceLocator.ActionHandler,
                 () =>
                 {
+                    if (options.LeaveOutExistingParts)
+                    {
+                        if (EntriesRepository.TryGetObject(entry.Id, out _)) return;
+                        entry = WithoutExistingParts(entry);
+                    }
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
                     UpdateLcmMultiString(lexEntry.LexemeFormOA.Form, entry.LexemeForm);
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
@@ -1249,6 +1254,23 @@ public partial class FwDataMiniLcmApi(
         }
 
         return await GetEntry(entry.Id) ?? throw new InvalidOperationException("Entry was not created");
+    }
+
+    /// <summary>liblcm refuses a second object with the same id, and then nothing of the entry is created</summary>
+    private Entry WithoutExistingParts(Entry entry)
+    {
+        entry = entry.Copy();
+        var objects = Cache.ServiceLocator.ObjectRepository;
+        entry.Senses.RemoveAll(s => objects.IsValidObjectId(s.Id));
+        foreach (var sense in entry.Senses)
+        {
+            sense.ExampleSentences.RemoveAll(e => objects.IsValidObjectId(e.Id));
+            foreach (var example in sense.ExampleSentences) example.Translations = [.. example.Translations.Where(t => !objects.IsValidObjectId(t.Id))];
+            sense.Pictures.RemoveAll(p => objects.IsValidObjectId(p.Id));
+        }
+        // Links to a sense that was moved went along with it
+        entry.ComplexForms.RemoveAll(c => c.ComponentSenseId is { } senseId && entry.Senses.All(s => s.Id != senseId));
+        return entry;
     }
 
     public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)

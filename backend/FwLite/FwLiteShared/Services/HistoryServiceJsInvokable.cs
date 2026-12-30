@@ -1,3 +1,5 @@
+using FwLiteShared.Events;
+using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.JSInterop;
 using MiniLcm.Models;
@@ -5,7 +7,13 @@ using SIL.Harmony.Db;
 
 namespace FwLiteShared.Services;
 
-public class HistoryServiceJsInvokable(HistoryService historyService)
+public class HistoryServiceJsInvokable(
+    HistoryService historyService,
+    EntryRestoreService restoreService,
+    VersionRestoreService versionRestoreService,
+    IBackgroundSyncService backgroundSyncService,
+    ProjectEventBus eventBus,
+    IProjectIdentifier project)
 {
     [JSInvokable]
     public Task<IObjectWithId> GetObject(Guid commitId, Guid entityId)
@@ -53,5 +61,43 @@ public class HistoryServiceJsInvokable(HistoryService historyService)
     public Task<ChangeContext> LoadChangeContext(Guid commitId, int changeIndex)
     {
         return Task.Run(async () => await historyService.LoadChangeContext(commitId, changeIndex));
+    }
+
+    /// <returns>null when the entry isn't deleted, or was never here</returns>
+    [JSInvokable]
+    public Task<DeletedEntry?> GetDeletedEntry(Guid entryId)
+    {
+        return Task.Run(() => restoreService.GetDeletedEntry(entryId));
+    }
+
+    [JSInvokable]
+    public async Task<RestoredEntry> RestoreEntry(Guid entryId)
+    {
+        var restored = await Task.Run(() => restoreService.RestoreEntry(entryId));
+        eventBus.PublishEntriesChanged(project,
+        [
+            entryId,
+            .. restored.Entry.Components.Select(c => c.ComponentEntryId),
+            .. restored.Entry.ComplexForms.Select(c => c.ComplexFormEntryId),
+        ], []);
+        backgroundSyncService.TriggerSync(project);
+        return restored;
+    }
+
+    [JSInvokable]
+    public Task<VersionRestores> GetVersionRestores(Guid commitId, Guid objectId)
+    {
+        return Task.Run(() => versionRestoreService.GetVersionRestores(commitId, objectId));
+    }
+
+    /// <returns>false when nothing was written, because the object has changed since <see cref="GetVersionRestores"/></returns>
+    [JSInvokable]
+    public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, bool undo, Guid currentSnapshotId)
+    {
+        var restored = await Task.Run(() => versionRestoreService.RestoreVersion(commitId, objectId, undo, currentSnapshotId));
+        if (!restored) return false;
+        if (await Task.Run(() => historyService.GetOwningEntryId(objectId)) is { } entryId) eventBus.PublishEntriesChanged(project, [entryId], []);
+        backgroundSyncService.TriggerSync(project);
+        return true;
     }
 }

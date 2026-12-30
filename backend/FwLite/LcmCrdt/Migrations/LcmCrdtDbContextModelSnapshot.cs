@@ -948,19 +948,19 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Components")
                     .HasForeignKey("ComplexFormEntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("ComplexForms")
                     .HasForeignKey("ComponentEntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany()
                     .HasForeignKey("ComponentSenseId")
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
@@ -1005,7 +1005,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany("ExampleSentences")
                     .HasForeignKey("SenseId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
@@ -1059,13 +1059,13 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Senses")
                     .HasForeignKey("EntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.PartOfSpeech", "PartOfSpeech")
                     .WithMany()
                     .HasForeignKey("PartOfSpeechId")
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
@@ -1080,7 +1080,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.CommentThread", null)
                     .WithMany("Comments")
                     .HasForeignKey("CommentThreadId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
