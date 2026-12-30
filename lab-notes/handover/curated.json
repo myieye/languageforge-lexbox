@@ -1,0 +1,1053 @@
+{
+ "H13": {
+  "wave": "1"
+ },
+ "H14": {
+  "wave": "1"
+ },
+ "H15": {
+  "wave": "1",
+  "what": "Empties tables that a newer app left behind when somebody goes back a version"
+ },
+ "H4": {
+  "wave": "1",
+  "what": "Stores an object again after a late commit changed its past, so that no table keeps an old row"
+ },
+ "H16": {
+  "wave": "1",
+  "needs": "H4 in the same release (it holds H4)"
+ },
+ "L130": {
+  "wave": "1",
+  "what": "A project opens again after the app was killed while updating its database"
+ },
+ "L244": {
+  "wave": "1",
+  "replaced_by": "L257 (holds it)",
+  "what": "An app can read changes that it stored before it knew them"
+ },
+ "L257": {
+  "wave": "1",
+  "what": "Rebuilds every project once, before new kinds of changes arrive (model version 3)",
+  "needs": "H13, H14, H15 released"
+ },
+ "L299": {
+  "wave": "1",
+  "what": "Test that every object names everything it points at"
+ },
+ "L123": {
+  "wave": "1",
+  "what": "Example sentences survive when FieldWorks merges words. Changes the foreign keys of every project database"
+ },
+ "L269": {
+  "wave": "1",
+  "needs": "only together with L267 or after it"
+ },
+ "L152": {
+  "wave": "1"
+ },
+ "L159": {
+  "wave": "1",
+  "what": "The file that a sync compares with is replaced in one step, so that a crash can't leave half of it"
+ },
+ "L180": {
+  "wave": "1",
+  "what": "A failed sync with FieldWorks no longer undoes newer edits: the merge happens in a copy and is finished later"
+ },
+ "L267": {
+  "wave": "1",
+  "what": "A sync goes on when a newer app wrote something this version can't read, but FieldWorks waits",
+  "needs": "H4 and H16 released; L123 and L180 in the same release"
+ },
+ "L271": {
+  "wave": "1"
+ },
+ "L275": {
+  "wave": "1",
+  "needs": "L267 and L271"
+ },
+ "L119": {
+  "wave": "1"
+ },
+ "L282": {
+  "wave": "1"
+ },
+ "L164": {
+  "wave": "1"
+ },
+ "L324": {
+  "wave": "1",
+  "what": "Never syncs or saves a FieldWorks project that could only be read in part",
+  "needs": "best with L164"
+ },
+ "L139": {
+  "wave": "A"
+ },
+ "L237": {
+  "wave": "A",
+  "what": "The server's browser tests try again when installing the browser stalls (CI only)"
+ },
+ "L179": {
+  "wave": "A"
+ },
+ "L264": {
+  "wave": "A",
+  "what": "Tests for gaps in the FieldWorks sync that mutation testing found"
+ },
+ "L124": {
+  "wave": "C",
+  "what": "Highlights search matches by the rules that the search itself uses"
+ },
+ "L125": {
+  "wave": "C",
+  "what": "Search can also look in definitions, examples and translations, on request (backend)"
+ },
+ "L126": {
+  "wave": "C"
+ },
+ "L127": {
+  "wave": "C"
+ },
+ "L192": {
+  "wave": "C"
+ },
+ "L162": {
+  "wave": "C"
+ },
+ "L191": {
+  "wave": "C"
+ },
+ "L301": {
+  "wave": "C"
+ },
+ "L352": {
+  "wave": "C"
+ },
+ "L239": {
+  "wave": "C"
+ },
+ "L198": {
+  "wave": "C"
+ },
+ "L232": {
+  "wave": "C"
+ },
+ "L201": {
+  "wave": "C",
+  "what": "One place answers which words an object belongs to"
+ },
+ "H20": {
+  "wave": "D",
+  "needs": "best with H3"
+ },
+ "L148": {
+  "wave": "D"
+ },
+ "L345": {
+  "wave": "D"
+ },
+ "L133": {
+  "wave": "D"
+ },
+ "L277": {
+  "wave": "D"
+ },
+ "L167": {
+  "wave": "D"
+ },
+ "L185": {
+  "wave": "D"
+ },
+ "L186": {
+  "wave": "D"
+ },
+ "L354": {
+  "wave": "D",
+  "needs": "L186"
+ },
+ "L176": {
+  "wave": "D"
+ },
+ "L278": {
+  "wave": "D"
+ },
+ "L279": {
+  "wave": "D"
+ },
+ "L221": {
+  "wave": "D"
+ },
+ "L347": {
+  "wave": "D"
+ },
+ "L350": {
+  "wave": "D"
+ },
+ "L351": {
+  "wave": "D"
+ },
+ "L356": {
+  "wave": "D",
+  "what": "Saves the update of a word whole or not at all",
+  "needs": "H20 released"
+ },
+ "L358": {
+  "wave": "D"
+ },
+ "L359": {
+  "wave": "D"
+ },
+ "H2": {
+  "wave": "E",
+  "copied": true
+ },
+ "H3": {
+  "wave": "E",
+  "needs": "H2 in the same release",
+  "copied": true
+ },
+ "H7": {
+  "wave": "E",
+  "needs": "after H3",
+  "copied": true
+ },
+ "H9": {
+  "wave": "E",
+  "what": "A server can say how many commits a device still lacks, by the same rule that sends them",
+  "needs": "after H2",
+  "copied": true
+ },
+ "H6": {
+  "wave": "E",
+  "copied": true
+ },
+ "H10": {
+  "wave": "E",
+  "copied": true
+ },
+ "H11": {
+  "wave": "E"
+ },
+ "H12": {
+  "wave": "E",
+  "what": "Tests for writing many changes at once and for the file that a failed sync leaves, and one small fix"
+ },
+ "L188": {
+  "wave": "E",
+  "what": "Takes the fixes of Harmony PRs 2 to 10 into FW Lite and the server",
+  "needs": "H2 to H10 released; then it is only an update of the package and three tests"
+ },
+ "L156": {
+  "wave": "E",
+  "needs": "if H2 is in: use its count of missing commits"
+ },
+ "L107": {
+  "wave": "E",
+  "needs": "after L156"
+ },
+ "L166": {
+  "wave": "E"
+ },
+ "L348": {
+  "wave": "E",
+  "needs": "L166"
+ },
+ "L122": {
+  "wave": "E",
+  "what": "A project download that could not sync fails, instead of leaving an incomplete project"
+ },
+ "L160": {
+  "wave": "E"
+ },
+ "L170": {
+  "wave": "E"
+ },
+ "L199": {
+  "wave": "E"
+ },
+ "L172": {
+  "wave": "E"
+ },
+ "L173": {
+  "wave": "E"
+ },
+ "L266": {
+  "wave": "E",
+  "what": "An index on the server's commits, so that syncs start faster (server migration)"
+ },
+ "L344": {
+  "wave": "E",
+  "what": "Servers that start together no longer fail when several database updates wait",
+  "needs": "L266"
+ },
+ "L300": {
+  "wave": "E"
+ },
+ "L236": {
+  "wave": "E"
+ },
+ "L320": {
+  "wave": "E",
+  "needs": "the fix 7948ec51d from L149"
+ },
+ "L187": {
+  "wave": "E",
+  "replaced_by": "L181 (same change)"
+ },
+ "L181": {
+  "wave": "E",
+  "what": "Other websites can't use the local web API, and edits made through it are synced"
+ },
+ "L175": {
+  "wave": "E"
+ },
+ "L118": {
+  "wave": "F",
+  "what": "Subsenses and list items below a deleted one stay in FieldWorks"
+ },
+ "L138": {
+  "wave": "F",
+  "needs": "L118 first"
+ },
+ "L189": {
+  "wave": "F",
+  "needs": "L138, and the links of L283 for a moved component"
+ },
+ "L111": {
+  "wave": "F",
+  "what": "Changing the part of speech of one meaning no longer changes other meanings of the word in FieldWorks"
+ },
+ "L117": {
+  "wave": "F",
+  "what": "Counts part of speech edits in the result of a sync",
+  "needs": "L111"
+ },
+ "L171": {
+  "wave": "F",
+  "needs": "L111; never L243 without it"
+ },
+ "L243": {
+  "wave": "F",
+  "needs": "L171"
+ },
+ "L287": {
+  "wave": "F"
+ },
+ "L292": {
+  "wave": "F"
+ },
+ "L147": {
+  "wave": "F"
+ },
+ "L245": {
+  "wave": "F"
+ },
+ "L260": {
+  "wave": "F",
+  "needs": "L138 before it, or together"
+ },
+ "L131": {
+  "wave": "F",
+  "what": "Every new example translation gets an id, and a sync repairs those without one"
+ },
+ "L153": {
+  "wave": "F",
+  "what": "A sync no longer fails when both sides moved the same meaning"
+ },
+ "L155": {
+  "wave": "G"
+ },
+ "L158": {
+  "wave": "G"
+ },
+ "L165": {
+  "wave": "G"
+ },
+ "L289": {
+  "wave": "G"
+ },
+ "L193": {
+  "wave": "G"
+ },
+ "L290": {
+  "wave": "G"
+ },
+ "L291": {
+  "wave": "G"
+ },
+ "L294": {
+  "wave": "G"
+ },
+ "L337": {
+  "wave": "G"
+ },
+ "L200": {
+  "wave": "G"
+ },
+ "L297": {
+  "wave": "G"
+ },
+ "L235": {
+  "wave": "G"
+ },
+ "L238": {
+  "wave": "G",
+  "what": "Replacing a picture no longer replaces it on other words that use the same file"
+ },
+ "L263": {
+  "wave": "G"
+ },
+ "L217": {
+  "wave": "G",
+  "what": "A meaning stores only the id, code and name of its semantic domains, not their long descriptions"
+ },
+ "L296": {
+  "wave": "G"
+ },
+ "L143": {
+  "wave": "H",
+  "needs": "L123"
+ },
+ "L144": {
+  "wave": "H"
+ },
+ "L231": {
+  "wave": "H"
+ },
+ "L302": {
+  "wave": "H",
+  "needs": "with L288 the rule KeepTextsOfMerged from L149"
+ },
+ "L258": {
+  "wave": "H"
+ },
+ "L223": {
+  "wave": "H",
+  "needs": "L180"
+ },
+ "L214": {
+  "wave": "H",
+  "needs": "L180"
+ },
+ "L207": {
+  "wave": "H"
+ },
+ "L242": {
+  "wave": "H",
+  "needs": "L180"
+ },
+ "L259": {
+  "wave": "H",
+  "what": "Remembers which lexeme form somebody saw when they edited it (stored for good)",
+  "needs": "server deployed before the apps"
+ },
+ "L272": {
+  "wave": "H",
+  "needs": "L259; with L288 the fix d428267ad from L149"
+ },
+ "L240": {
+  "wave": "I"
+ },
+ "L248": {
+  "wave": "I"
+ },
+ "L197": {
+  "wave": "I",
+  "needs": "L200"
+ },
+ "L251": {
+  "wave": "I"
+ },
+ "L254": {
+  "wave": "I"
+ },
+ "L262": {
+  "wave": "I"
+ },
+ "L265": {
+  "wave": "I"
+ },
+ "L276": {
+  "wave": "I",
+  "needs": "L262, L265"
+ },
+ "L227": {
+  "wave": "J"
+ },
+ "L228": {
+  "wave": "J"
+ },
+ "L229": {
+  "wave": "J"
+ },
+ "L230": {
+  "wave": "J"
+ },
+ "L220": {
+  "wave": "J"
+ },
+ "L336": {
+  "wave": "J"
+ },
+ "L328": {
+  "wave": "J"
+ },
+ "L329": {
+  "wave": "J"
+ },
+ "L360": {
+  "wave": "J"
+ },
+ "L331": {
+  "wave": "J"
+ },
+ "L311": {
+  "wave": "K"
+ },
+ "L312": {
+  "wave": "K",
+  "needs": "L311"
+ },
+ "L315": {
+  "wave": "K",
+  "needs": "L312; L344 in the same release"
+ },
+ "L317": {
+  "wave": "K",
+  "needs": "L315"
+ },
+ "L132": {
+  "wave": "L",
+  "what": "Test tool: replays real FieldWorks histories through our sync"
+ },
+ "L141": {
+  "wave": "L",
+  "what": "Test tool: checks that a sync changes only what was edited"
+ },
+ "L150": {
+  "wave": "L",
+  "what": "Test tool: checks that projects from older releases still sync"
+ },
+ "L151": {
+  "wave": "L",
+  "what": "Test tool: simulates several people who sync one project"
+ },
+ "L178": {
+  "wave": "L",
+  "what": "Test tool: lets FieldWorks' own code judge a project after our sync"
+ },
+ "H8": {
+  "wave": "2",
+  "what": "Lets two rows swap a unique value in one save"
+ },
+ "H17": {
+  "wave": "2",
+  "what": "Dynamic changes: a change can cause others when it is replayed, on top of the groundwork fixes"
+ },
+ "H18": {
+  "wave": "2",
+  "what": "Reactions can see which app version wrote a change"
+ },
+ "H19": {
+  "wave": "2"
+ },
+ "H21": {
+  "wave": "2",
+  "what": "Looks for links to an object only among the types that can have them, which is much faster"
+ },
+ "L281": {
+  "wave": "2",
+  "what": "Copies of names and links to moved meanings stay up to date (permanent format, model version 4)",
+  "needs": "H17 (holds H13 to H16 and H4); L267"
+ },
+ "L283": {
+  "wave": "2",
+  "what": "Links between words follow their meaning (part of model version 4)",
+  "needs": "same release as L281, L284, L288 and L293 (one model version)"
+ },
+ "L305": {
+  "wave": "2",
+  "needs": "L283"
+ },
+ "L284": {
+  "wave": "2",
+  "what": "Stores variants and syncs them with FieldWorks (part of model version 4)",
+  "needs": "H8; same release as L281 and L283; server first"
+ },
+ "L285": {
+  "wave": "2",
+  "needs": "after the server runs L284"
+ },
+ "L195": {
+  "wave": "2",
+  "needs": "needs a new base: L285 instead of L177"
+ },
+ "L226": {
+  "wave": "2",
+  "needs": "needs a new base: L284 instead of L168"
+ },
+ "L288": {
+  "wave": "2",
+  "what": "Merges words and meanings, with undo and FieldWorks sync, without screens (six permanent types, part of model version 4)",
+  "needs": "never without L243 and L111; the fix 704b23033 from L149"
+ },
+ "L319": {
+  "wave": "2",
+  "needs": "L288, L243"
+ },
+ "L342": {
+  "wave": "2",
+  "needs": "L288"
+ },
+ "L357": {
+  "wave": "2",
+  "needs": "L342"
+ },
+ "L293": {
+  "wave": "2",
+  "what": "Numbers words with the same headword in one place, as FieldWorks does (part of model version 4)",
+  "needs": "same release as L288; server first"
+ },
+ "L298": {
+  "wave": "2",
+  "needs": "L285, L288, L293, L277, L133"
+ },
+ "L362": {
+  "wave": "2",
+  "needs": "H21 released"
+ },
+ "L202": {
+  "wave": "2",
+  "what": "Stores custom fields: definitions and texts (permanent format, model version 5)"
+ },
+ "L203": {
+  "wave": "2",
+  "what": "Reads and writes custom fields in FieldWorks projects"
+ },
+ "L222": {
+  "wave": "2",
+  "what": "Syncs custom fields between FW Lite and FieldWorks",
+  "needs": "L180, L242, L202, L203, L257; server deployed before the apps"
+ },
+ "L314": {
+  "wave": "2",
+  "what": "Stores which list a custom field uses (joins model version 5)",
+  "needs": "same release as L202"
+ },
+ "L303": {
+  "wave": "2",
+  "needs": "L222"
+ },
+ "L321": {
+  "wave": "2",
+  "needs": "L303, L127, L162"
+ },
+ "L325": {
+  "wave": "2",
+  "needs": "L303, L302"
+ },
+ "L219": {
+  "wave": "2"
+ },
+ "L233": {
+  "wave": "2",
+  "what": "Stores reversal entries and syncs them from FieldWorks (permanent format, model version 6)",
+  "needs": "L219, L257; server before the apps, and no way back for FwHeadless"
+ },
+ "L310": {
+  "wave": "2",
+  "needs": "L233"
+ },
+ "L308": {
+  "wave": "3",
+  "what": "Shows subsenses under their meaning, read-only (permanent format, model version 8)",
+  "needs": "L189, L260, L244; same release as L304; server first"
+ },
+ "L304": {
+  "wave": "3",
+  "what": "Stores that a word was reviewed (permanent format, model version 7)",
+  "needs": "L267; not before custom fields, variants and subsenses; server first"
+ },
+ "L309": {
+  "wave": "3",
+  "needs": "L304, L162"
+ },
+ "L363": {
+  "wave": "3"
+ },
+ "L333": {
+  "wave": "3",
+  "what": "Stores a default view for a project (permanent format, model version 9)",
+  "needs": "L267; server first"
+ },
+ "L334": {
+  "wave": "3"
+ },
+ "L340": {
+  "wave": "3",
+  "what": "Stores which fields of a view are read-only (model version 10)",
+  "needs": "L334, L267"
+ },
+ "L341": {
+  "wave": "3",
+  "needs": "L340"
+ },
+ "L316": {
+  "wave": "Z",
+  "what": "A page for adding words by voice, photo or typing",
+  "needs": "nearly everything: L133, L193, L197, L238, L251, L254, L265, L305, L306"
+ },
+ "L349": {
+  "wave": "Z",
+  "needs": "L316"
+ },
+ "L355": {
+  "wave": "Z",
+  "needs": "L316"
+ },
+ "L332": {
+  "wave": "Z",
+  "needs": "last of all: it changes labels of every other branch"
+ },
+ "L149": {
+  "wave": "never",
+  "what": "Everything merged together, for testing. Never merge"
+ },
+ "L205": {
+  "wave": "never",
+  "replaced_by": "L304"
+ },
+ "L206": {
+  "wave": "never",
+  "replaced_by": "L303"
+ },
+ "L209": {
+  "wave": "never",
+  "replaced_by": "L309"
+ },
+ "L210": {
+  "wave": "never",
+  "replaced_by": "L309"
+ },
+ "L211": {
+  "wave": "never",
+  "replaced_by": "L304"
+ },
+ "L212": {
+  "wave": "never",
+  "replaced_by": "L316"
+ },
+ "L213": {
+  "wave": "never",
+  "replaced_by": "L316"
+ },
+ "L215": {
+  "wave": "never",
+  "replaced_by": "L304"
+ },
+ "L216": {
+  "wave": "never",
+  "replaced_by": "L284"
+ },
+ "L246": {
+  "wave": "never",
+  "replaced_by": "L308"
+ },
+ "L249": {
+  "wave": "never",
+  "replaced_by": "L251"
+ },
+ "L250": {
+  "wave": "never",
+  "replaced_by": "L251"
+ },
+ "L252": {
+  "wave": "never",
+  "replaced_by": "L302"
+ },
+ "L253": {
+  "wave": "never",
+  "replaced_by": "L302"
+ },
+ "L93": {
+  "wave": "never",
+  "what": "Several entry editor changes in one branch, for trying out only"
+ },
+ "H1": {
+  "wave": "replaced",
+  "replaced_by": "H17",
+  "what": "The first version of dynamic changes: a change can cause others when it is replayed"
+ },
+ "L154": {
+  "wave": "replaced",
+  "replaced_by": "L283"
+ },
+ "L168": {
+  "wave": "replaced",
+  "replaced_by": "L284"
+ },
+ "L177": {
+  "wave": "replaced",
+  "replaced_by": "L285"
+ },
+ "L224": {
+  "wave": "replaced",
+  "replaced_by": "L288"
+ },
+ "L255": {
+  "wave": "replaced",
+  "replaced_by": "L288"
+ },
+ "L256": {
+  "wave": "replaced",
+  "replaced_by": "L288"
+ },
+ "L268": {
+  "wave": "replaced",
+  "replaced_by": "L298"
+ },
+ "L273": {
+  "wave": "replaced",
+  "replaced_by": "L298"
+ },
+ "L280": {
+  "wave": "replaced",
+  "replaced_by": "L298"
+ },
+ "L96": {
+  "wave": "replaced",
+  "replaced_by": "L296"
+ },
+ "L66": {
+  "wave": "replaced",
+  "replaced_by": "L183 (holds it)"
+ },
+ "L68": {
+  "wave": "replaced",
+  "replaced_by": "L218 (holds it)"
+ },
+ "L69": {
+  "wave": "replaced",
+  "replaced_by": "L173, except \"Try again\""
+ },
+ "L73": {
+  "wave": "replaced",
+  "replaced_by": "L162"
+ },
+ "L74": {
+  "wave": "replaced",
+  "replaced_by": "L133"
+ },
+ "L13": {
+  "wave": "replaced",
+  "replaced_by": "L181"
+ },
+ "L109": {
+  "wave": "replaced",
+  "replaced_by": "L281"
+ },
+ "L88": {
+  "wave": "replaced",
+  "replaced_by": "L290 and L193"
+ },
+ "L5": {
+  "wave": "old"
+ },
+ "L6": {
+  "wave": "old"
+ },
+ "L7": {
+  "wave": "old"
+ },
+ "L8": {
+  "wave": "old"
+ },
+ "L9": {
+  "wave": "old"
+ },
+ "L14": {
+  "wave": "old"
+ },
+ "L15": {
+  "wave": "old"
+ },
+ "L17": {
+  "wave": "old",
+  "what": "Makes room between two items that have the same position, by moving their neighbours"
+ },
+ "L19": {
+  "wave": "old",
+  "what": "Test for how often one can insert between two items before the numbers run out"
+ },
+ "L20": {
+  "wave": "old"
+ },
+ "L21": {
+  "wave": "old"
+ },
+ "L24": {
+  "wave": "old"
+ },
+ "L31": {
+  "wave": "old"
+ },
+ "L34": {
+  "wave": "old"
+ },
+ "L49": {
+  "wave": "old"
+ },
+ "L53": {
+  "wave": "old"
+ },
+ "L54": {
+  "wave": "old"
+ },
+ "L55": {
+  "wave": "old"
+ },
+ "L56": {
+  "wave": "old"
+ },
+ "L60": {
+  "wave": "old"
+ },
+ "L61": {
+  "wave": "old"
+ },
+ "L65": {
+  "wave": "old"
+ },
+ "L70": {
+  "wave": "old"
+ },
+ "L71": {
+  "wave": "old"
+ },
+ "L72": {
+  "wave": "old"
+ },
+ "L80": {
+  "wave": "old"
+ },
+ "L87": {
+  "wave": "old"
+ },
+ "L89": {
+  "wave": "old"
+ },
+ "L94": {
+  "wave": "old"
+ },
+ "L97": {
+  "wave": "old"
+ },
+ "L98": {
+  "wave": "old"
+ },
+ "L99": {
+  "wave": "old"
+ },
+ "L100": {
+  "wave": "old"
+ },
+ "L101": {
+  "wave": "old"
+ },
+ "L108": {
+  "wave": "old"
+ },
+ "L110": {
+  "wave": "old"
+ },
+ "L112": {
+  "wave": "old"
+ },
+ "L364": {
+  "wave": "A",
+  "what": "A dialog no longer closes itself when the browser reports a step back late"
+ },
+ "L134": {
+  "wave": "B",
+  "what": "One list says what kind of text each field holds, and which fields a new word needs"
+ },
+ "L135": {
+  "wave": "B",
+  "what": "The new word dialog, the word list and the preview show only the fields of the view"
+ },
+ "L183": {
+  "wave": "B"
+ },
+ "L184": {
+  "wave": "B"
+ },
+ "L306": {
+  "wave": "B"
+ },
+ "L190": {
+  "wave": "B"
+ },
+ "L194": {
+  "wave": "B"
+ },
+ "L196": {
+  "wave": "B"
+ },
+ "L204": {
+  "wave": "B"
+ },
+ "L208": {
+  "wave": "B"
+ },
+ "L218": {
+  "wave": "B"
+ },
+ "L225": {
+  "wave": "B"
+ },
+ "L247": {
+  "wave": "B"
+ },
+ "L270": {
+  "wave": "B"
+ },
+ "L274": {
+  "wave": "B"
+ },
+ "L322": {
+  "wave": "B"
+ },
+ "L326": {
+  "wave": "B"
+ },
+ "L338": {
+  "wave": "B"
+ },
+ "L346": {
+  "wave": "B"
+ },
+ "L353": {
+  "wave": "B"
+ },
+ "L361": {
+  "wave": "B"
+ },
+ "L157": {
+  "wave": "B"
+ },
+ "L174": {
+  "wave": "B"
+ },
+ "L261": {
+  "wave": "B"
+ },
+ "L323": {
+  "wave": "B"
+ },
+ "L327": {
+  "wave": "B"
+ },
+ "L343": {
+  "wave": "B"
+ }
+}
