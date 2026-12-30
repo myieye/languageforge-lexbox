@@ -11,21 +11,13 @@ namespace FwDataMiniLcmBridge.Api;
 
 internal static class LcmHelpers
 {
-    internal static string? LexEntryHeadword(this ILexEntry entry, int? ws = null, bool applyMorphTokens = true)
+    internal static string? LexEntryHeadword(this ILexEntry entry, int ws, bool applyMorphTokens = true)
     {
-        var citationFormTs =
-            ws.HasValue ? entry.CitationForm.get_String(ws.Value)
-            : entry.CitationForm.StringCount > 0 ? entry.CitationForm.BestVernacularAlternative
-            : null;
-        var citationForm = citationFormTs?.Text?.Trim(WhitespaceChars);
+        var citationForm = entry.CitationForm.get_String(ws)?.Text?.Trim(WhitespaceChars);
 
         if (!string.IsNullOrEmpty(citationForm)) return citationForm;
 
-        var lexemeFormTs =
-            ws.HasValue ? entry.LexemeFormOA?.Form.get_String(ws.Value)
-            : entry.LexemeFormOA?.Form.StringCount > 0 ? entry.LexemeFormOA?.Form.BestVernacularAlternative
-            : null;
-        var lexemeForm = lexemeFormTs?.Text?.Trim(WhitespaceChars);
+        var lexemeForm = entry.LexemeFormOA?.Form.get_String(ws)?.Text?.Trim(WhitespaceChars);
 
         if (string.IsNullOrEmpty(lexemeForm) || !applyMorphTokens) return lexemeForm;
 
@@ -35,10 +27,14 @@ internal static class LcmHelpers
         return (leading + lexemeForm + trailing).Trim(WhitespaceChars);
     }
 
-    internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry, int? ws = null, bool applyMorphTokens = true)
+    /// <summary>What a link calls an entry: its headword in the first vernacular writing system that has one, like QueryLinkName does for CRDT projects</summary>
+    internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry)
     {
-        var headword = entry.LexEntryHeadword(ws, applyMorphTokens);
-        return string.IsNullOrEmpty(headword) ? Entry.UnknownHeadword : headword;
+        var writingSystems = entry.Cache.ServiceLocator.WritingSystems;
+        return writingSystems.CurrentVernacularWritingSystems.Concat(writingSystems.VernacularWritingSystems)
+            .Where(ws => !entry.Cache.GetWritingSystemId(ws.Handle).IsAudio)
+            .Select(ws => entry.LexEntryHeadword(ws.Handle))
+            .FirstOrDefault(headword => !string.IsNullOrEmpty(headword)) ?? Entry.UnknownHeadword;
     }
 
     internal static bool SearchHeadWord(this ILexEntry entry, string value, bool matchDiacritics)
