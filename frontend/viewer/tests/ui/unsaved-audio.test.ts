@@ -209,4 +209,64 @@ test.describe('Audio that is not saved yet', () => {
     await expect(audioDialog(page)).toBeHidden();
     expect(page.url()).toBe(url);
   });
+
+  test('is still there when the app stops while saving it', async ({page}) => {
+    await chooseFile(page);
+    await page.evaluate(() => (window.__PLAYWRIGHT_UTILS__.demoApi.saveFile = () => new Promise(() => {})));
+    await saveButton(page).click();
+    await page.reload();
+    const message = page.getByText(/^Audio was not saved: .+, .+/);
+    await expect(message).toBeVisible();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', {name: 'Download'}).click();
+    expect((await download).suggestedFilename()).toBe('word.wav');
+
+    await page.getByRole('button', {name: 'Add audio'}).nth(1).click();
+    await expect(audioDialog(page)).toBeVisible();
+    await expect(saveButton(page)).toBeHidden(); // it is for another field
+    await audioDialog(page).getByRole('button', {name: 'Close'}).click();
+    await page.getByRole('button', {name: 'Add audio'}).first().click();
+    await expect(message).toBeHidden();
+    await expect(saveButton(page)).toBeEnabled();
+    await saveButton(page).press('Enter');
+    await expect(audioDialog(page)).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('button', {name: 'Add audio'}).first()).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(message).toBeHidden();
+  });
+
+  test('that is discarded does not come back', async ({page}) => {
+    await chooseFile(page);
+    await waysOut['the X'](page);
+    await question(page).getByRole('button', {name: 'Discard', exact: true}).click();
+    await expect(audioDialog(page)).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('button', {name: 'Add audio'}).first()).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByText('Audio was not saved')).toBeHidden();
+    await page.getByRole('button', {name: 'Add audio'}).first().click();
+    await expect(audioDialog(page)).toBeVisible();
+    await expect(saveButton(page)).toBeHidden();
+  });
+
+  test('can be saved again after the connection was lost', async ({page}) => {
+    await chooseFile(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const save = api.saveFile.bind(api);
+      api.saveFile = () => {
+        api.saveFile = save;
+        return new Promise(() => {});
+      };
+    });
+    await saveButton(page).click();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('fwlite-connection-lost'));
+      window.dispatchEvent(new Event('fwlite-connection-restored'));
+    });
+    await expect(saveButton(page)).toBeEnabled();
+    await saveButton(page).press('Enter');
+    await expect(audioDialog(page)).toBeHidden();
+  });
 });

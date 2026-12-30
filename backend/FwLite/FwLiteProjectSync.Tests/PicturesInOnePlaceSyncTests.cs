@@ -45,6 +45,47 @@ public class PicturesInOnePlaceSyncTests : IAsyncLifetime
         (await Sync(snapshot)).Changes.Should().Be((0, 0));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task PicturesChangedInBothAtRandom_GetTheSameOrder(int seed)
+    {
+        var random = new Random(seed);
+        await FwData.CreateEntry(new Entry { Id = _entryId, LexemeForm = { ["en"] = "word" }, Senses = [new() { Id = _senseId, Gloss = { ["en"] = "sense" } }] });
+        await _fixture.SyncService.Import(Crdt, FwData);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        for (var round = 1; round <= 8; round++)
+        {
+            await ChangeAtRandom(FwData, random);
+            var changedHere = random.Next(3) > 0;
+            if (changedHere) await ChangeAtRandom(Crdt, random);
+            var order = await Order(FwData);
+
+            snapshot = (await Sync(snapshot)).Snapshot;
+
+            (await Order(Crdt)).Should().Equal(await Order(FwData), "both have the same order after round {0}", round);
+            if (!changedHere) (await Order(FwData)).Should().Equal(order, "only FieldWorks was changed in round {0}", round);
+            (await Sync(snapshot)).Changes.Should().Be((0, 0), "nothing is left to sync after round {0}", round);
+        }
+    }
+
+    private async Task ChangeAtRandom(IMiniLcmApi api, Random random)
+    {
+        for (var i = random.Next(4); i > 0; i--)
+        {
+            var order = (await Order(api)).ToList();
+            var moved = order.Count > 1 && random.Next(2) == 0 ? order[random.Next(order.Count)] : (Guid?)null;
+            if (moved is not null) order.Remove(moved.Value);
+            var place = random.Next(order.Count + 1);
+            var between = new BetweenPosition(place > 0 ? order[place - 1] : null, place < order.Count ? order[place] : null);
+            if (moved is null) await AddPicture(api, between);
+            else if (random.Next(4) == 0) await api.DeletePicture(_entryId, _senseId, moved.Value);
+            else await api.MovePicture(_entryId, _senseId, moved.Value, between);
+        }
+    }
+
     private async Task<((int, int) Changes, ProjectSnapshot Snapshot)> Sync(ProjectSnapshot snapshot)
     {
         var result = await _fixture.SyncService.Sync(Crdt, FwData, snapshot);

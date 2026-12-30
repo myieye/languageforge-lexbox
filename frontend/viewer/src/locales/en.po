@@ -90,6 +90,7 @@ msgid "\"{0}\" was added for everyone on this project."
 msgstr "\"{0}\" was added for everyone on this project."
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/project/add-words/added-words.svelte.ts
 msgid "\"{0}\" was deleted while you were changing it"
 msgstr "\"{0}\" was deleted while you were changing it"
 
@@ -1454,6 +1455,10 @@ msgstr "Audio saved and uploaded to Lexbox"
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "Audio saved locally"
 msgstr "Audio saved locally"
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "Audio was not saved: {0}"
+msgstr "Audio was not saved: {0}"
 
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
@@ -2840,6 +2845,7 @@ msgstr "Dot below"
 
 #. Notification action button
 #: src/home/Server.svelte
+#: src/lib/components/audio/FieldAudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -8757,6 +8763,10 @@ msgstr "To check"
 #: src/project/browse/SearchFilter.svelte
 msgid "To review"
 msgstr "To review"
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "To save it, choose the microphone in the same field again."
+msgstr "To save it, choose the microphone in the same field again."
 
 #. Tells a user who lost access to the project what to do. "Project manager" is a role in Lexbox.
 #: src/project/sync/NoAccessMessage.svelte
