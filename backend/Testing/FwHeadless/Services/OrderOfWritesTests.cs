@@ -43,7 +43,7 @@ public class OrderOfWritesTests(SyncSimulationTemplate template) : IClassFixture
 
         if (fault is not null || crash is not null) (await simulation.SyncUnlessKilled())?.Status.Should().NotBe(SyncJobStatusEnum.Success);
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
-        var log = await disk.ReadUntil($"{Record} deleted");
+        var log = await disk.ReadAll();
 
         simulation.GlossesInFwDataFile().LiteWord.Should().Be("one");
         log.Should().Contain($"{fwDataFile} written").And.Contain($"{snapshotFile} written").And.EndWith($"{Record} deleted");
@@ -103,6 +103,8 @@ public class OrderOfWritesTests(SyncSimulationTemplate template) : IClassFixture
         private readonly FileSystemWatcher _watcher;
         private readonly string[] _files;
         private readonly List<string> _log = [];
+        private const string EndMarker = "everything before this was seen";
+        private readonly TaskCompletionSource _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public DiskLog(string folder, params string[] files)
         {
@@ -122,6 +124,7 @@ public class OrderOfWritesTests(SyncSimulationTemplate template) : IClassFixture
         private void Add(string path, string what)
         {
             var file = Path.GetFileName(path);
+            if (file == EndMarker) _end.TrySetResult();
             if (!_files.Contains(file)) return;
             lock (_log)
             {
@@ -129,16 +132,12 @@ public class OrderOfWritesTests(SyncSimulationTemplate template) : IClassFixture
             }
         }
 
-        public async Task<string[]> ReadUntil(string last)
+        /// <summary>The events come late when the machine is busy, but in order. So those of the sync are there once that of a newer file is.</summary>
+        public async Task<string[]> ReadAll()
         {
-            for (var i = 0; ; i++)
-            {
-                lock (_log)
-                {
-                    if (_log.LastOrDefault() == last || i == 100) return [.. _log];
-                }
-                await Task.Delay(100);
-            }
+            await File.WriteAllTextAsync(Path.Combine(_watcher.Path, EndMarker), "");
+            await _end.Task.WaitAsync(TimeSpan.FromMinutes(1));
+            lock (_log) return [.. _log];
         }
 
         public void Dispose() => _watcher.Dispose();
