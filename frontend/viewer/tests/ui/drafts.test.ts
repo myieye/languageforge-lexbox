@@ -577,9 +577,7 @@ test.describe('A half-filled new word', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('group', {name: 'zzagain'})).toBeFocused();
     await page.getByRole('button', {name: 'Dashboard'}).click();
-    await page.getByRole('button', {name: 'Browse'}).click();
-    await projectPage.entriesList.searchInput.fill('zzagain');
-    await projectPage.entriesList.entryRows.filter({hasText: 'zzagain'}).first().click();
+    await page.getByRole('button', {name: 'Browse'}).click(); // the last word is still open there
     const field = page.locator('[data-field-id="lexemeForm"] input').first();
     await expect(field).toHaveValue('zzagain');
     await expect(field).toBeFocused();
