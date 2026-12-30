@@ -522,6 +522,11 @@ msgstr "Add Word"
 msgid "Add your first entry to start building your dictionary."
 msgstr "Add your first entry to start building your dictionary."
 
+#. Dashboard of a dictionary without any words. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Add your first word to start building your dictionary."
+msgstr "Add your first word to start building your dictionary."
+
 #. In a plugin's change preview, after a field path like "Sense 2 Example 1": this item is new
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "added"
@@ -1011,7 +1016,6 @@ msgstr "Choose theme"
 #. Field label: form for citing in dictionary
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Citation form"
 msgstr "Citation form"
 
@@ -1805,10 +1809,6 @@ msgstr "entries"
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Entries missing..."
 msgstr "Entries missing..."
-
-#: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
-msgstr "Entries with a part of speech"
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with examples"
@@ -2614,7 +2614,6 @@ msgstr "Let this version use the internet?"
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Lexeme form"
 
@@ -5051,6 +5050,13 @@ msgstr "Topics the sense belongs to"
 msgid "Total entries"
 msgstr "Total entries"
 
+#. Dashboard, below the number of words in the dictionary. Lite view; the Classic view says 'Total entries'
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+msgid "Total words"
+msgstr "Total words"
+
 #. Task instruction. The sentence to translate is highlighted in the entry shown above it.
 #: src/project/tasks/tasks-service.ts
 msgid "Translate the Example sentence"
@@ -5564,6 +5570,26 @@ msgstr "words"
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
 msgstr "Words and phrases"
+
+#. Title of a card on the dashboard: how many words have a part of speech. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with a part of speech"
+msgstr "Words with a part of speech"
+
+#. Title of a card on the dashboard: how many words have at least one example sentence. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with examples"
+msgstr "Words with examples"
+
+#. Title of a card on the dashboard: how many words have at least one meaning. Lite view; the Classic view says 'Entries with senses'
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with meanings"
+msgstr "Words with meanings"
+
+#. Title of a card on the dashboard: how many words have at least one semantic domain. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with semantic domains"
+msgstr "Words with semantic domains"
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"
