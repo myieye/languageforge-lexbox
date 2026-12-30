@@ -33,7 +33,7 @@
   const code = untrack(() => _code);
   projectContext.projectCode = code;
   projectContext.inParatext = untrack(() => paratext);
-  // Before openCrdtProject (in onMount): opening triggers a sync that can change the role.
+  // Before openCrdtProject (below): opening triggers a sync that can change the role.
   projectContext.watchProjectRole(useEventBus());
 
   initProjectStorage(code);
