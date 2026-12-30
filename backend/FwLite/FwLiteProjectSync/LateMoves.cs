@@ -15,16 +15,16 @@ internal static class LateMoves
     /// Creates what was lost that way again in the CRDT where it was at the last sync, with what FW Lite changed in it since, so that the sync has nothing special to do.
     /// If its old place is gone too, it is taken out of the snapshot instead, and the sync creates it where FieldWorks has it.
     /// </summary>
-    /// <returns>also the examples that the sync creates along with those although FW Lite deleted them</returns>
-    public static async Task<(int Changes, ExampleSentence[] ToDeleteAgain)> Restore(Entry[] snapshot, Entry[] fwData, CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi)
+    /// <returns>also what the CRDT gets from FieldWorks: without examples that FW Lite deleted, which it would create along with those</returns>
+    public static async Task<(int Changes, Entry[] FwData)> Restore(Entry[] snapshot, Entry[] fwData, CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi)
     {
         var inFwData = Parts(fwData).ToHashSet();
         var (lost, deleted) = await crdt.FindMovedIntoDeleted([.. Parts(snapshot).Where(inFwData.Contains), .. snapshot.SelectMany(e => e.Components).Select(c => c.MaybeId).OfType<Guid>(),
             .. snapshot.SelectMany(e => e.VariantOf).Select(v => v.MaybeId).OfType<Guid>()]);
-        if (lost.Count == 0) return (0, []);
+        if (lost.Count == 0) return (0, fwData);
 
         var changes = 0;
-        List<ExampleSentence> toDeleteAgain = [];
+        HashSet<Guid> toLeaveOut = [];
         var inSnapshot = Parts(snapshot).ToHashSet();
         // Not what FieldWorks deleted in the meantime
         var examples = lost.Values.OfType<ExampleSentence>().Where(example => inFwData.Contains(example.Id) || !inSnapshot.Contains(example.Id)).ToDictionary(example => example.Id);
@@ -35,16 +35,19 @@ internal static class LateMoves
             if (await crdt.GetEntry(entry.Id) is not { } current)
             {
                 entry.Senses.Remove(sense);
-                toDeleteAgain.AddRange(sense.ExampleSentences.Where(example => deleted.Contains(example.Id)));
+                toLeaveOut.UnionWith(sense.ExampleSentences.Select(example => example.Id).Where(deleted.Contains));
                 continue;
             }
-            // Those that FW Lite has in it, and those that were moved into something else that is gone. The others were deleted, or are still somewhere
-            lostSense.ExampleSentences = [.. examples.Values
-                .Select(example => (Example: example, Index: sense.ExampleSentences.FindIndex(e => e.Id == example.Id)))
-                .Where(e => e.Example.SenseId == sense.Id || (e.Index >= 0 && lost.GetValueOrDefault(e.Example.SenseId) is not Sense))
-                .OrderBy(e => e.Index < 0).ThenBy(e => e.Index).ThenBy(e => e.Example.Order)
-                .Select(e => BackIn(sense, e.Example))];
-            foreach (var example in lostSense.ExampleSentences) examples.Remove(example.Id);
+            // Examples that aren't lost were deleted, or are still somewhere
+            lostSense.ExampleSentences = [.. examples.Values.Where(example => example.SenseId == sense.Id).OrderBy(example => example.Order)];
+            foreach (var (index, example) in sense.ExampleSentences.Index())
+            {
+                // moved into something else that is gone
+                if (!examples.TryGetValue(example.Id, out var movedAway) || lost.GetValueOrDefault(movedAway.SenseId) is Sense) continue;
+                var previous = sense.ExampleSentences.Take(index).LastOrDefault(e => lostSense.ExampleSentences.Exists(own => own.Id == e.Id));
+                lostSense.ExampleSentences.Insert(lostSense.ExampleSentences.FindIndex(own => own.Id == previous?.Id) + 1, movedAway);
+            }
+            foreach (var example in lostSense.ExampleSentences) examples.Remove(BackIn(sense, example).Id);
             lostSense.EntryId = entry.Id;
             lostSense.DeletedAt = null;
             await crdtApi.SubmitCreateSense(entry.Id, lostSense, Between(sense, entry.Senses, current.Senses));
@@ -72,7 +75,14 @@ internal static class LateMoves
             entry.VariantOf.RemoveAll(variant => variant.MaybeId is { } id && lost.ContainsKey(id));
             entry.Variants.RemoveAll(variant => variant.MaybeId is { } id && lost.ContainsKey(id));
         }
-        return (changes, [.. toDeleteAgain]);
+        return (changes, toLeaveOut.Count == 0 ? fwData : [.. fwData.Select(WithoutThose)]);
+
+        Entry WithoutThose(Entry entry)
+        {
+            var copy = entry.Copy();
+            foreach (var sense in copy.Senses) sense.ExampleSentences.RemoveAll(example => toLeaveOut.Contains(example.Id));
+            return copy;
+        }
 
         static ExampleSentence BackIn(Sense sense, ExampleSentence example)
         {

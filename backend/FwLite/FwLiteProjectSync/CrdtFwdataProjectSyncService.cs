@@ -259,12 +259,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
         var lateMoves = await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
-        crdtChanges += lateMoves.Changes + lateMoves.ToDeleteAgain.Length;
+        crdtChanges += lateMoves.Changes;
         var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger, customFields.SingleTextFields);
         crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);
         var (syncedEntries, editedFwDataEntries, repeatedMerges) = config.Value.RepeatFieldWorksMergesInCrdt
-            ? await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries)
-            : (projectSnapshot.Entries, currentFwDataEntries, 0);
+            ? await mergeSync.RepeatInCrdt(projectSnapshot.Entries, lateMoves.FwData)
+            : (projectSnapshot.Entries, lateMoves.FwData, 0);
         crdtChanges += repeatedMerges;
         var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);
         var (mergedSyncedEntries, mergedFwDataEntries) = await mergeSync.WithMergesOfLite(
@@ -273,7 +273,6 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
         crdtChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
             HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi);
-        foreach (var example in lateMoves.ToDeleteAgain) await crdtApi.DeleteExampleSentence(Guid.Empty, example.SenseId, example.Id);
         var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
             fwdata.HomographWritingSystem, crdtApi);
         crdtChanges += numberChanges;
