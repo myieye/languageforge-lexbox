@@ -6,6 +6,7 @@ using SIL.LCModel;
 using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.Core.WritingSystems;
+using SIL.LCModel.DomainServices;
 
 namespace FwDataMiniLcmBridge.Api;
 
@@ -286,6 +287,39 @@ internal static class LcmHelpers
             environment.Description.set_String(cache.DefaultAnalWs, "Default infix position environment");
         }
         infix.PositionRS.Add(environment);
+    }
+
+    /// <summary>
+    /// The same as liblcm's CreateCircumfix, which needs a sense and replaces the lexeme form. FLEx's parser reads only the two parts.
+    /// A text without two parts, which FLEx refuses, gives none.
+    /// </summary>
+    internal static void AddCircumfixParts(ILexEntry circumfix, LcmCache cache)
+    {
+        circumfix.LexemeFormOA.IsAbstract = true;
+        IMoForm? leftForm = null, rightForm = null;
+        foreach (var ws in cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems)
+        {
+            // a recording holds the name of its file, which has a period too
+            if (cache.GetWritingSystemId(ws.Handle).IsAudio) continue;
+            var text = circumfix.LexemeFormOA.Form.get_String(ws.Handle).Text?.Trim();
+            if (string.IsNullOrEmpty(text) || !StringServices.GetCircumfixLeftAndRightParts(cache,
+                    TsStringUtils.MakeString(text, ws.Handle), out var left, out var right)) continue;
+            leftForm ??= AddCircumfixPart(circumfix, left, MoMorphTypeTags.kguidMorphPrefix, cache);
+            rightForm ??= AddCircumfixPart(circumfix, right, MoMorphTypeTags.kguidMorphSuffix, cache);
+            leftForm.Form.set_String(ws.Handle, MorphServices.EnsureNoMarkers(left, cache));
+            rightForm.Form.set_String(ws.Handle, MorphServices.EnsureNoMarkers(right, cache));
+        }
+    }
+
+    private static IMoForm AddCircumfixPart(ILexEntry circumfix, string text, Guid defaultType, LcmCache cache)
+    {
+        var part = cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create();
+        circumfix.AlternateFormsOS.Add(part);
+        var type = MorphServices.FindMorphType(cache, ref text, out _);
+        var isInfix = type.Guid == MoMorphTypeTags.kguidMorphInfix;
+        part.MorphTypeRA = isInfix ? type : cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(defaultType);
+        if (isInfix) AddDefaultPosition(part, cache);
+        return part;
     }
 
     internal static IMoForm SetLexemeForm(ILexEntry lexEntry, MorphTypeKind morphType, LcmCache cache)
