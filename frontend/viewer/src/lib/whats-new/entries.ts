@@ -20,7 +20,6 @@ export interface WhatsNewEntry {
 export const whatsNewEntries: readonly WhatsNewEntry[] = [
   {id: 'add-words', headline: msg`Add many words quickly: say them, take photos or type`, showMe: 'add-words', docs: 'fw-lite/add-words'},
   {id: 'collect-from-list', headline: msg`Collect words from your own list of meanings, one after another`, showMe: 'add-words', docs: 'fw-lite/add-words#go-through-a-word-list'},
-  {id: 'choose-look', headline: msg`See your dictionary with simple names, or like in FieldWorks Classic`, docs: 'fw-lite/getting-started#choose-your-view'},
   {id: 'review-words', headline: msg`Mark the words you have checked, and see which ones still need checking`, docs: 'fw-lite/review-words'},
   {id: 'meaning-index', headline: msg`Find a word through its meaning in English or another language`, showMe: 'reversal', docs: 'fw-lite/meaning-index'},
   {id: 'restore', headline: msg`Get back a word you deleted, or an older version of a text`, docs: 'fw-lite/faq#i-deleted-a-word-by-mistake-can-i-get-it-back'},

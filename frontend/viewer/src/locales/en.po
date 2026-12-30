@@ -6959,10 +6959,6 @@ msgstr "See the text you searched for highlighted in the word list"
 msgid "See your account, other projects or the rest of the app"
 msgstr "See your account, other projects or the rest of the app"
 
-#: src/lib/whats-new/entries.ts
-msgid "See your dictionary with simple names, or like in FieldWorks Classic"
-msgstr "See your dictionary with simple names, or like in FieldWorks Classic"
-
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
 #: src/project/reversal/ReversalView.svelte

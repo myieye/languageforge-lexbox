@@ -6964,10 +6964,6 @@ msgstr ""
 msgid "See your account, other projects or the rest of the app"
 msgstr ""
 
-#: src/lib/whats-new/entries.ts
-msgid "See your dictionary with simple names, or like in FieldWorks Classic"
-msgstr ""
-
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
 #: src/project/reversal/ReversalView.svelte
