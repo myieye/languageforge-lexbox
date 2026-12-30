@@ -119,6 +119,34 @@ Add new language: Edit `lingui.config.ts`, then run extract.
 
 Extraction skips `gt` in `<script module>` (those strings never reach `en.po`): call `gt` inside the instance `<script>` or the markup.
 
+## Labels
+
+Buttons, menu items, tabs, dialog titles and field labels. The lint rule `viewer/label-style` checks capitals and dots; the rest is up to you.
+
+- **Verb first, then what it acts on:** `Add meaning`, not `Meaning`. Leave the object out only where the place says it (`Save`, `Remove` in the menu of a link). No verb: places that open (`History`, `Settings`), `New word`, and answers to a question (`Not now`).
+- **Only the first word and names have a capital:** `Delete word`, `Open in FieldWorks`.
+- **No `...` on a button, also when it opens a dialog:** `Merge with another word`. Dots mean that something runs (`Syncing...`) or that text goes there (`Find word...`). Three dots, never `…`.
+- **No half sentences, and no word put into a label:** `Link a main word`, not `{word} is a variant of...`. Only names that people gave may be put in (`Open in {plugin}`). Lite and Classic each get a whole string: ``pt($t`Go to entry`, $t`Go to word`, view)``.
+- **The dialog has the title of the button that opens it.** What needs explaining is a full sentence below the title: "kitcha becomes a variant of the word or meaning you select."
+- **A link button names the word that is picked:** `Link a variant`, `Link a main word`, `Link a component`, `Link a whole word`.
+- **The accessible name contains the visible text:** `Try it: Crossword` for the button `Try it`.
+- **One verb per action:**
+
+| Verb | Use | Not |
+|---|---|---|
+| New | open the empty form: `New word`, `New project` | Create, Add |
+| Add | put something into the dictionary or a word: `Add word`, `Add picture` | Create, Insert |
+| Create | save a new project or view: `Create view` | |
+| Link | connect to a word: `Link a variant` | Add |
+| Remove | take off a link or an unsaved part; the other word stays | Delete |
+| Delete | destroy data: `Delete word` | Remove |
+| Edit, then Save | change what something contains | Update, Submit |
+| Change | swap a choice: `Change the topic` | |
+| Select | pick from a list, or a file: `Select word` | Choose, Pick |
+| Log in, Log out | as on lexbox.org | Login, Logout |
+
+Names of changes in the history (`change-labels.ts`) are not buttons: they follow the capitals only. A reworded label loses its translations, so don't reword for taste.
+
 ## Adding Components
 
 ```bash
