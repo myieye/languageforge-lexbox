@@ -9,14 +9,18 @@
 <script lang="ts" generics="T">
 
   import ItemListItem, {type ItemListItemProps} from './ItemListItem.svelte';
+  import {useFieldReadonly} from '$lib/components/editor/field/field-root.svelte';
   import ReadonlyField from '$lib/components/field-editors/readonly-field.svelte';
 
   let {
     items = $bindable(),
     actions,
-    readonly = false,
+    readonly: ownReadonly = false,
     ...rest
   } : ItemListProps<T> = $props();
+
+  const fieldReadonly = useFieldReadonly(() => ownReadonly);
+  const readonly = $derived(fieldReadonly.current);
 
 </script>
 

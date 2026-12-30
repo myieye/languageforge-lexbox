@@ -44,6 +44,8 @@
   let subjects = $derived(TasksService.subjects(task, $state.snapshot(entry)));
   let subjectIndex = $state(0);
   let subject = $derived(subjects.at(subjectIndex));
+  // Then it can fill every field, as in Browse
+  const isNewExample = $derived(!!subject?.exampleSentence && !subject.sense?.exampleSentences.some(e => e.id === subject.exampleSentence?.id));
   const overrides = $derived.by((): Overrides => {
     if (task.overrides) return task.overrides;
     if (!task.subjectWritingSystemId) return {};
@@ -160,7 +162,7 @@
               <input type="submit" style="display: none;"/>
               <Editor.Root bind:this={editor}>
                 <Editor.Grid>
-                  <OverrideFields {shownFields} {overrides}>
+                  <OverrideFields {shownFields} {overrides} keepReadOnly={!isNewExample}>
                     {#if task.subjectType === 'entry' && subject.entry}
                       <EntryEditorPrimitive autofocus modalMode bind:entry={subject.entry}/>
                     {:else if task.subjectType === 'sense' && subject.sense}

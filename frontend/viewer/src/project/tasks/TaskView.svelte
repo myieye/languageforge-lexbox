@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {useTasksService} from './tasks-service';
+  import {canDoTask, useTasksService} from './tasks-service';
   import {type IEntry, SortField} from '$lib/dotnet-types';
   import EntriesList from '../browse/EntriesList.svelte';
   import {Button} from '$lib/components/ui/button';
@@ -56,7 +56,15 @@
   }
 </script>
 <div class="flex flex-col h-full gap-4 overflow-auto">
-  {#if task}
+  {#if task && !canDoTask(task, viewService.currentView)}
+    {@const viewName = viewService.currentView.name}
+    <!-- From a link, or after choosing another view -->
+    <div class="flex grow flex-col items-center justify-center gap-3 p-4 text-center">
+      <Icon icon="i-mdi-lock-outline" class="text-muted-foreground size-16" />
+      <p class="max-w-sm">{$t`The view "${viewName}" doesn't let you change this field. To do this task, choose another view.`}</p>
+      <Button variant="outline" icon="i-mdi-arrow-left" iconProps={{class: 'rtl:rotate-180'}} onclick={onClose} class="mt-2">{$t`Back to tasks`}</Button>
+    </div>
+  {:else if task}
     {#if !showDone}
       <DevContent>
         <details class="max-h-30 overflow-auto">

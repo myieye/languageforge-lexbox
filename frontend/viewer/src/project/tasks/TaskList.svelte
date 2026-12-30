@@ -10,7 +10,7 @@
   import {type IWritingSystem, WritingSystemType} from '$lib/dotnet-types';
   import {plural, t} from 'svelte-i18n-lingui';
   import {navigate, useRouter} from 'svelte-routing';
-  import {taskLabel, useTasksService, type Task} from './tasks-service';
+  import {canDoTask, taskLabel, useTasksService, type Task} from './tasks-service';
   import {getEntityConfig} from '$lib/views/entity-config';
   import {pt, tvt, type ViewText} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -57,6 +57,7 @@
   const fields = $derived.by(() => {
     const groups: Field[] = [];
     for (const task of tasksService.listTasks()) {
+      if (!canDoTask(task, viewService.currentView)) continue;
       // The editors hide audio writing systems when the feature is off.
       if (writingSystemOf(task)?.isAudio && !features.audio) continue;
       const key = fieldKey(task);
@@ -75,6 +76,8 @@
     }
     return groups;
   });
+
+  const leavesOutTasks = $derived(tasksService.listTasks().some(task => !canDoTask(task, viewService.currentView)));
 
   // Meanings first: they hold the most common tasks.
   const entities = $derived((['sense', 'example', 'entry'] as const)
@@ -291,6 +294,12 @@
 
     <section class="flex flex-col gap-3">
       {#if !drilledIn}<h2 id="task-list-heading" tabindex="-1" class="text-base font-semibold outline-none">{$t`All tasks`}</h2>{/if}
+      {#if leavesOutTasks && !drilledIn}
+        {@const viewName = viewService.currentView.name}
+        <p class="text-muted-foreground text-sm">
+          {$t`Fields that are read-only in the view "${viewName}" have no tasks here. To see them, choose another view.`}
+        </p>
+      {/if}
       <div class="grid items-start gap-6 md:grid-cols-[repeat(2,minmax(0,28rem))]">
         {#if !drilledIn}
           <div class="flex flex-col gap-5" bind:this={fieldColumn} bind:offsetHeight={listHeight}>

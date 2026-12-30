@@ -2,7 +2,7 @@
   import type {IWritingSystem} from '$lib/dotnet-types';
   import type {ReadonlyDeep} from 'type-fest';
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
-  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
+  import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
 
   const fieldBodyProps = tryUseFieldBody();
@@ -19,7 +19,9 @@
     autofocus?: boolean;
   } = $props();
 
-  const {readonly = false, writingSystem: ws, onchange, autofocus} = $derived(constProps);
+  const {writingSystem: ws, onchange, autofocus} = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const readonly = $derived(fieldReadonly.current);
 
   function onRichTextChange() {
     value?.spans.forEach((span) => (span.ws ??= ws.wsId));

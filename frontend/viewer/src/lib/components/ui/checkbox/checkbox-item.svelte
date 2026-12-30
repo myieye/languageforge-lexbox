@@ -49,7 +49,7 @@
         >{label} <span id={hintId} aria-hidden="true" class="ms-1 text-xs text-muted-foreground">{hint}</span></span
       >
     {:else}
-      <span class="min-w-0 flex-1 text-sm truncate">{label}</span>
+      <span class="min-w-0 flex-1 text-sm wrap-break-word">{label}</span>
     {/if}
   </Label>
 {:else}

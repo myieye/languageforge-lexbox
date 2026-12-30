@@ -193,6 +193,18 @@ msgstr "{0} Kimetatuliwa"
 msgid "{0} Server"
 msgstr "Seva ya {0}"
 
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "{0}: can be edited"
+msgstr ""
+
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "{0}: read-only"
+msgstr ""
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "{0}: read-only in this view"
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -682,6 +694,7 @@ msgstr "Mifumo ya uandishi wa uchambuzi"
 msgid "Analytics are turned off."
 msgstr "Uchanganuzi umezimwa."
 
+#. Activity list, after "Edited custom view NAME": that edit also changed which of the view's fields are read-only.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "and which fields are read-only"
 msgstr ""
@@ -841,6 +854,7 @@ msgstr ""
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskView.svelte
+#: src/project/tasks/TaskView.svelte
 #: src/project/tasks/TasksView.svelte
 msgid "Back to tasks"
 msgstr "Rudi kwenye kazi"
@@ -894,6 +908,11 @@ msgstr "Kamera"
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Can access the internet (and could send dictionary data there)"
+msgstr ""
+
+#. Button behind a field in the form for a custom view. Pressing it changes it to "Read-only".
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "Can be edited"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
@@ -2107,6 +2126,10 @@ msgstr "Sehemu"
 msgid "Fields"
 msgstr "Maeneo"
 
+#: src/project/tasks/TaskList.svelte
+msgid "Fields that are read-only in the view \"{0}\" have no tasks here. To see them, choose another view."
+msgstr ""
+
 #: src/project/SyncDialog.svelte
 msgid "FieldWorks Classic (in Lexbox)"
 msgstr ""
@@ -3116,6 +3139,11 @@ msgstr "Hatua inayofuata: {0}. {1} bado."
 msgid "Next picture"
 msgstr "Picha inayofuata"
 
+#. Form for a custom view, above the list of fields. Each field has a list beside it with "Can be edited" and "Read-only"
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Next to each field, choose if people can edit it in this view. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
 msgstr ""
@@ -3858,13 +3886,20 @@ msgstr "Chapisha Neno katika"
 msgid "Read this project's dictionary"
 msgstr ""
 
+#: src/lib/components/editor/field/field-title.svelte
 #: src/lib/plugins/PluginsView.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/browse/ReadonlyChip.svelte
 #: src/project/browse/ReadonlyChip.svelte
 msgid "Read-only"
 msgstr "Soma tu"
+
+#. Tooltip of the lock behind a field's name in the word editor.
+#: src/lib/components/editor/field/field-title.svelte
+msgid "Read-only in this view"
+msgstr ""
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Read-only: cannot change your dictionary"
@@ -4911,6 +4946,14 @@ msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
+msgstr ""
+
+#: src/project/tasks/TaskView.svelte
+msgid "The view \"{0}\" doesn't let you change this field. To do this task, choose another view."
+msgstr ""
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "The view \"{0}\" shows this field, but doesn't let you change it. To change it, choose another view."
 msgstr ""
 
 #. Relevant view: Lite

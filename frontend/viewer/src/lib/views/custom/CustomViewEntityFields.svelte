@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends EntityType">
   import * as Checkbox from '$lib/components/ui/checkbox';
   import {t} from 'svelte-i18n-lingui';
+  import ReadOnlyToggle from './ReadOnlyToggle.svelte';
 
   import {type EntityType, getEntityConfig, entityFieldIds, isBorrowedField} from '$lib/views/entity-config';
   import type {IViewField, ViewBase} from '$lib/dotnet-types';
@@ -48,14 +49,21 @@
       {@const checkboxId = `field-${entityType}-${fieldId as string}`}
       {@const field = pt($tvt(entity[fieldId].label), baseView)}
       {@const entryEntity = pt($tvt(getEntityConfig('entry').$label), baseView)}
-      <Checkbox.Item
-        id={checkboxId}
-        checked={isChecked(fieldId)}
-        disabled={isBorrowedField(entityType, fieldId)}
-        onCheckedChange={(checked) => toggle(fieldId, !!checked)}
-        label={field}
-        hint={isBorrowedField(entityType, fieldId) ? $t`Same as ${entryEntity} › ${field}` : undefined}
-      />
+      <div class="flex min-w-0 items-center justify-between gap-2">
+        <div class="min-w-0">
+          <Checkbox.Item
+            id={checkboxId}
+            checked={isChecked(fieldId)}
+            disabled={isBorrowedField(entityType, fieldId)}
+            onCheckedChange={(checked) => toggle(fieldId, !!checked)}
+            label={field}
+            hint={isBorrowedField(entityType, fieldId) ? $t`Same as ${entryEntity} › ${field}` : undefined}
+          />
+        </div>
+        {#if isChecked(fieldId) && !isBorrowedField(entityType, fieldId)}
+          <ReadOnlyToggle {fieldId} label={field} bind:items {onchange} />
+        {/if}
+      </div>
     {/each}
   </Checkbox.Group>
 </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import {onDestroy, onMount, untrack, type ComponentProps} from 'svelte';
+  import {onFieldClosedByView} from '../editor/field/field-root.svelte';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import LcmRichTextEditor from '../lcm-rich-text-editor/lcm-rich-text-editor.svelte';
@@ -28,6 +29,7 @@
   $effect(() => {
     if (idleService.isIdle) untrack(commitAnyChanges);
   });
+  onFieldClosedByView(commitAnyChanges);
   // The contenteditable blur event comes too late when navigation removes the editor,
   // so commit when the location changes, while the editor is still mounted.
   // onMount, not $effect: commitAnyChanges reads state, which would re-subscribe on every keystroke.
