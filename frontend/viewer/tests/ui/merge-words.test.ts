@@ -673,6 +673,27 @@ test('is not offered when it is switched off or the project is read-only', async
   }
 });
 
+test('texts have the direction of their writing system, whatever they start with', async ({page}) => {
+  const mixed = (text: string) => rich('en', `كتاب ${text}`);
+  const [stays, goes] = words();
+  await start(page, [
+    {...stays, note: mixed('one.')},
+    {...goes, note: mixed('two.'), senses: [{...goes.senses[0], customFields: {texts: {'field-meaning': mixed('three.')}}}]},
+  ] as IEntry[]);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setCustomFields([
+    {id: 'field-meaning', type: 'MultiUnicode', label: 'Remark', name: 'Remark', class: 'LexSense', wsSelector: -1, valuesAreSynced: true} as never]));
+  await openMerge(page);
+  const choice = page.locator('[data-merge-choice^="entry|note"]');
+  await choice.getByRole('radio', {name: 'كتاب one. kalumba₁'}).click();
+
+  const texts = {preview: page.getByTestId('merge-preview'), choice, lost: page.getByTestId('merge-lost'), meanings: page.locator('[data-meaning]')};
+  for (const [where, part] of Object.entries(texts)) {
+    const mixedTexts = part.locator('[lang="en"]').filter({hasText: 'كتاب'});
+    await expect(mixedTexts.first(), where).toBeVisible();
+    for (const text of await mixedTexts.all()) await expect(text, where).toHaveCSS('direction', 'ltr');
+  }
+});
+
 test('custom fields are joined, or listed when they are not kept', async ({page}) => {
   const audio = 'seh-Zxxx-x-audio';
   const custom = (note: object, source: object) => ({customFields: {texts: {'field-note': note, 'field-source': source}}});

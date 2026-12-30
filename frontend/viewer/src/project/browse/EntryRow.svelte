@@ -211,7 +211,7 @@
         {@const headword = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, sortWs)}
         <div class="flex justify-between items-end gap-2">
           <div class="min-w-0 text-base wrap-break-word">
-            {#if headword}<bdi lang={headword.ws.wsId} data-ws={headword.ws.wsId}>{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></bdi>{:else}<UnwrittenWord {entry} beside={!!media} fallback={$t`Untitled`} />{/if}
+            {#if headword}<bdi lang={headword.ws.wsId} dir={directionFor(headword.ws)} data-ws={headword.ws.wsId}>{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></bdi>{:else}<UnwrittenWord {entry} beside={!!media} fallback={$t`Untitled`} />{/if}
           </div>
           {#if partOfSpeech}
             <Badge data-no-search-highlight>
@@ -231,7 +231,7 @@
             {#if fallbackWs}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
             {/if}
-            {#if best?.value}<span lang={best.ws.wsId} dir="auto" data-ws={best.ws.wsId}>{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<UnwrittenWord {entry} beside={!!media} fallback={$t`Untitled`} />{/if}
+            {#if best?.value}<span lang={best.ws.wsId} dir={directionFor(best.ws)} data-ws={best.ws.wsId}>{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<UnwrittenWord {entry} beside={!!media} fallback={$t`Untitled`} />{/if}
           </span>
           <span class="flex shrink-0 items-center gap-1">
             <VariantBadge {entry} />
