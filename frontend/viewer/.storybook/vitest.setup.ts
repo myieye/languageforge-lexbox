@@ -47,9 +47,15 @@ function isDemoStoryError(value: unknown): boolean {
   return false;
 }
 
+// Only Chromium puts the message in the stack
+function stringifyError({message, stack}: Error): string {
+  if (!stack) return message;
+  return stack.includes(message) ? stack : `${message}\n${stack}`;
+}
+
 function stringifyErrorArg(arg: unknown): string {
   if (typeof arg === 'string') return arg;
-  if (arg instanceof Error) return arg.stack ?? arg.message;
+  if (arg instanceof Error) return stringifyError(arg);
   try {
     return JSON.stringify(arg, null, 2);
   } catch {
@@ -80,7 +86,7 @@ beforeAll(() => {
   // Listen for uncaught errors & unhandled rejections in the browser environment
   if (typeof window !== 'undefined') {
     window.addEventListener('error', (e) => {
-      const msg = e.error?.stack || e.message || String(e);
+      const msg = e.error instanceof Error ? stringifyError(e.error) : e.message || String(e);
       const isIgnored = isDemoStoryError(e.error) || matchesIgnoredPattern(msg);
       if (isIgnored) {
         e.preventDefault();
@@ -90,7 +96,7 @@ beforeAll(() => {
     });
     window.addEventListener('unhandledrejection', (e) => {
       const reason = e.reason;
-      const msg = typeof reason === 'string' ? reason : (reason?.stack || JSON.stringify(reason));
+      const msg = stringifyErrorArg(reason);
       const isIgnored = isDemoStoryError(reason) || matchesIgnoredPattern(msg);
       if (isIgnored) {
         e.preventDefault();
