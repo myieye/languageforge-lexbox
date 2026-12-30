@@ -53,6 +53,7 @@ public class SyncFixture : IAsyncLifetime
 
     public CrdtFwdataProjectSyncService SyncService =>
         _services.ServiceProvider.GetRequiredService<CrdtFwdataProjectSyncService>();
+    public FwLiteProjectSyncConfig SyncConfig => _services.ServiceProvider.GetRequiredService<IOptions<FwLiteProjectSyncConfig>>().Value;
     public IServiceProvider Services => _services.ServiceProvider;
     protected static readonly string DefaultVernacularWritingSystem = "en";
     private readonly string _projectName;

@@ -24,6 +24,7 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
     public virtual async Task InitializeAsync()
     {
         Fixture.DeleteSyncSnapshot();
+        Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = true;
         // Comments need an author
         await Fixture.Services.GetRequiredService<CurrentProjectService>().UpdateLastUser("Test", "test");
     }

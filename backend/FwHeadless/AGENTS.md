@@ -178,6 +178,8 @@ public class FwHeadlessConfig
 }
 ```
 
+`FwLiteProjectSync__RepeatFieldWorksMergesInCrdt` (`FwLiteProjectSyncConfig`) is off until few apps are left that can't read a merge.
+
 ### Environment Settings
 
 - `appsettings.json` - Base configuration
