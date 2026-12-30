@@ -1,5 +1,5 @@
 import {expect, test, type BrowserContext, type Page} from '@playwright/test';
-import {find, openPage} from './add-words.page';
+import {find, openPage, say} from './add-words.page';
 
 // Windows share what the device keeps. Each demo has its own dictionary.
 const added = async (page: Page) => (await find(page, ({lexemeForm}) => !!lexemeForm.seh?.startsWith('zz')))
@@ -61,12 +61,39 @@ test('a word survives when the app is killed at the Enter that adds it', async (
   const {page, ...ui} = await openWindow(context);
   await ui.word.fill('zzkali');
   await ui.gloss.fill('fierce');
+  const reloaded = page.waitForEvent('load');
   await ui.gloss.evaluate((field) => {
     // A slow device: nothing gets into the database any more
     IDBDatabase.prototype.transaction = () => ({objectStore: () => ({put: () => ({}), delete: () => ({})})}) as never;
     field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
     location.reload();
   });
+  await reloaded; // WebKit still answers from the old page for a while
   await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
   await expect.poll(async () => await ui.word.inputValue() === 'zzkali' || (await added(page)).length === 1).toBe(true);
+});
+
+test('a recording and a photo that are not saved yet survive a reload where the browser keeps no files', async ({context}) => {
+  // As a private window of Safari, and WebKit in these tests
+  await context.addInitScript(() => {
+    const hasFile = (value: unknown): boolean => value instanceof Blob
+      || !!value && typeof value === 'object' && !ArrayBuffer.isView(value) && Object.values(value).some(hasFile);
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (hasFile(value)) throw new DOMException('Error preparing Blob/File data to be stored in object store', 'UnknownError');
+      return put.call(this, value, key);
+    };
+  });
+  const {page, ...ui} = await openWindow(context);
+  await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.saveFile = () => Promise.reject(new Error('refused')); });
+  await page.getByTestId('photo-file').setInputFiles({name: 'goat.png', mimeType: 'image/png', buffer: Buffer.from('photo')});
+  await expect(ui.card).toHaveAttribute('data-status', 'failed');
+  await say(ui, page);
+  await expect(ui.card).toHaveAttribute('data-status', 'failed', {timeout: 30_000});
+  await page.reload();
+  await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+  await expect.poll(async () => (await find(page, ({lexemeForm, senses}) =>
+    !!lexemeForm['seh-Zxxx-x-audio'] && !!senses[0]?.pictures?.some(({mediaUri}) => mediaUri))).length, {timeout: 30_000}).toBe(1);
+  const photo = page.getByTestId('added-words').locator('img');
+  expect(await photo.evaluate(async (image: HTMLImageElement) => (await fetch(image.src)).text())).toBe('photo');
 });
