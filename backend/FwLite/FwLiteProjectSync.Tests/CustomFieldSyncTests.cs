@@ -397,6 +397,39 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await SecondSyncShouldDoNothing();
     }
 
+    /// <summary>For example because somebody went back to a FieldWorks backup from before the deletion</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task FieldsThatWereGoneForASync_ComeBackWithTheirTexts(bool liteDeviceWasOffline)
+    {
+        AddFields();
+        await SetTexts(FwData, "text");
+        await Import();
+        foreach (var @class in Classes.Keys)
+        foreach (var type in TextTypes)
+        {
+            var field = FieldInFieldWorks(@class, type.ToString());
+            field.MarkForDeletion = true;
+            Do(field.UpdateCustomField);
+        }
+        (await Sync()).Should().Be((9, 0));
+        await ShouldHaveTexts();
+
+        if (liteDeviceWasOffline)
+        {
+            // it doesn't know of the deletion, and the server's fields are gone when its texts arrive
+            await SetTexts(Crdt, "offline");
+            (await Sync()).Should().Be((0, 0));
+        }
+        foreach (var @class in Classes.Keys)
+        foreach (var type in TextTypes) AddField(@class, type);
+        await SetTexts(FwData, "text");
+
+        (await Sync()).Should().Be((12, 0));
+
+        await ShouldHaveTexts(Nine("en: text"));
+        await SecondSyncShouldDoNothing();
+    }
+
     [Fact]
     public async Task AFieldRemadeInFieldWorksBeforeTheNextSync_LosesItsOldTexts()
     {

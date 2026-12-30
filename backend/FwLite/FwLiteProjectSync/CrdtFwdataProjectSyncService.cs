@@ -68,6 +68,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         // liblcm would save by itself after 5 minutes, and a sync that stops after that would leave half of a merge in FwData.
         if (!dryRun) fwdata.StopAutoSave();
         fwdata.ReadCustomFieldValues = true;
+        fwdata.ReadWholeLexicon();
 
         // Project snapshot logic/handling is done outside of this class so that Sync vs Import is explicit.
         // We still choose to explicitly verify a consistent state to avoid accidental misuse.
