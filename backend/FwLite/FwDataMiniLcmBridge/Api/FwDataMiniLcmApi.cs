@@ -39,18 +39,31 @@ public class FwDataMiniLcmApi(
     private FwDataBridgeConfig Config => config.Value;
     public const string AudioVisualFolder = "AudioVisual";
     public const string PicturesFolder = "Pictures";
+    private readonly Lazy<LfLcmUi?> _lcmUi = new(() => cacheLazy.Value.ServiceLocator.GetInstance<ILcmUI>() as LfLcmUi);
     public LcmCache Cache
     {
         get
         {
             var cache = cacheLazy.Value;
             // Guard against use-after-dispose (e.g. "Open in FieldWorks" closed the cache mid-request).
-            if (cache.IsDisposed)
-                throw new ObjectDisposedException(nameof(LcmCache),
-                    $"FwData project '{Project.FileName}' was closed during this request (likely opened in FieldWorks or evicted from cache).");
+            if (cache.IsDisposed) throw Closed();
+            LfLcmUi? lcmUi;
+            try
+            {
+                lcmUi = _lcmUi.Value;
+            }
+            catch (Exception) // it's being closed right now
+            {
+                throw Closed();
+            }
+            if (lcmUi?.LoadError is { } error) throw error;
             return cache;
+
+            ObjectDisposedException Closed() => new(nameof(LcmCache),
+                $"FwData project '{Project.FileName}' was closed during this request (likely opened in FieldWorks or evicted from cache).");
         }
     }
+    private bool HasLoadError => !cacheLazy.Value.IsDisposed && _lcmUi.Value?.LoadError is not null;
     public FwDataProject Project { get; } = project;
     public Guid ProjectId => Cache.LangProject.Guid;
 
@@ -79,7 +92,8 @@ public class FwDataMiniLcmApi(
     {
         try
         {
-            if (onCloseSave && cacheLazy.IsValueCreated)
+            // Save would only repeat the load error
+            if (onCloseSave && cacheLazy.IsValueCreated && !HasLoadError)
             {
                 Save();
             }
@@ -99,6 +113,36 @@ public class FwDataMiniLcmApi(
 
     /// <summary>From now on, only <see cref="Save"/> writes the project, until it's loaded again</summary>
     public void StopAutoSave() => Cache.ServiceLocator.GetInstance<IUndoStackManager>().StopSaveTimer();
+
+    /// <summary>
+    /// liblcm only loads what is asked for. This throws if any of the lexicon can't be read, before a sync has changed something.
+    /// </summary>
+    public void ReadWholeLexicon()
+    {
+        int[] classes =
+        [
+            LangProjectTags.kClassId,
+            LexDbTags.kClassId,
+            LexEntryTags.kClassId,
+            LexEntryRefTags.kClassId,
+            LexEtymologyTags.kClassId,
+            LexPronunciationTags.kClassId,
+            LexSenseTags.kClassId,
+            LexExampleSentenceTags.kClassId,
+            LexReferenceTags.kClassId,
+            MoFormTags.kClassId,
+            MoMorphSynAnalysisTags.kClassId,
+            CmTranslationTags.kClassId,
+            CmPictureTags.kClassId,
+            CmFileTags.kClassId,
+            CmPossibilityListTags.kClassId,
+            CmPossibilityTags.kClassId,
+            ReversalIndexEntryTags.kClassId,
+        ];
+        var objects = Cache.ServiceLocator.GetInstance<ICmObjectRepository>();
+        foreach (var classId in classes)
+        foreach (var _ in objects.AllInstances(classId)) { }
+    }
 
     public int EntryCount => EntriesRepository.Count;
 
@@ -756,7 +800,7 @@ public class FwDataMiniLcmApi(
             result.SortComplexForms(ComplexFormHeadwordComparer());
             return result;
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not UnreadableFwDataException)
         {
             var headword = entry.LexEntryHeadwordOrUnknown();
             throw new InvalidOperationException($"Failed to map FW entry to MiniLCM entry '{headword}' ({entry.Guid})", e);

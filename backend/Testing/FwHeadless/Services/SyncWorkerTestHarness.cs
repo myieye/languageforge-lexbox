@@ -47,6 +47,9 @@ internal sealed class SyncWorkerTestHarness : IDisposable
     public Guid ProjectId { get; } = Guid.NewGuid();
     public string ProjectCode { get; } = "test-project";
 
+    /// <summary>What liblcm reports when it can't load all of an object</summary>
+    public Exception? LoadError { get; set; }
+
     public List<SyncStep> Steps { get; } = [];
 
     public Mock<ISendReceiveService> SendReceiveMock { get; } = new();
@@ -392,7 +395,13 @@ internal sealed class SyncWorkerTestHarness : IDisposable
         {
             EnsureFwDataFileExists();
         }
-        sp.GetRequiredService<MockFwProjectLoader>().NewProject(FwDataProject, analysisWs: "en", vernacularWs: "fr");
+        var cache = sp.GetRequiredService<MockFwProjectLoader>().NewProject(FwDataProject, analysisWs: "en", vernacularWs: "fr");
+        if (LoadError is null) return;
+        try
+        {
+            cache.ServiceLocator.GetInstance<ILcmUI>().ReportException(LoadError, true);
+        }
+        catch (UnreadableFwDataException) { }
     }
 
     private sealed class SpyCrdtSyncService(List<SyncStep> steps)

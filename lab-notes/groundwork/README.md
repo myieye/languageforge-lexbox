@@ -7,6 +7,14 @@ Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb
 
 **Result: the set works as one piece. No fault was found that comes from the combination, and no product code had to change.**
 
+## December 30: with #324 at 0894786f8
+A sync now stops and names the record when liblcm could read a dictionary record only in part.
+
+- **Conflicts:** `LcmUi.cs`, `FwDataMiniLcmApi.cs`, `CrdtFwdataProjectSyncService.cs` and `fwheadless-merge.md`. Both sides added something at the same place, and both stay. In the sync, `StopAutoSave` comes before `ReadWholeLexicon`.
+- **With #180, no conflict:** the check runs after a merge that FieldWorks already has was finished, and before a new one is recorded. So a stopped sync leaves nothing pending. `UnreadableFwDataSimulationTests`, only on this branch and on `claude/lab-cf-loss`, tests it with FwHeadless killed at three points before. It belongs into whichever of #180 and #324 is merged second.
+- **With #267, no conflict:** a project with both faults reports the one that is found first, and the other one once that is solved.
+- **Tested here (Debug):** 216 tests of the sync worker, stopped syncs, merges in a fork, unreadable changes, deleted list items and the new case, all pass in one run; also #324's sync test with a real project file, and its tests of single records with those of loading and saving a project.
+
 ## December 29: with #119, #282, #299 and #267 at 9458a98b7
 The page for the rollout is [../groundwork.md](../groundwork.md). Debug builds, a shared machine with 4 cores. No product code had to change.
 

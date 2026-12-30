@@ -1,6 +1,6 @@
 # Groundwork release: rollout page
 
-State of December 29, 2026. Nothing here is merged. `claude/lab-groundwork-together` holds everything in one piece, for testing and as the pattern for the merge conflicts. Details and scripts: [groundwork/README.md](groundwork/README.md).
+State of December 30, 2026. Nothing here is merged. `claude/lab-groundwork-together` holds everything in one piece, for testing and as the pattern for the merge conflicts. Details and scripts: [groundwork/README.md](groundwork/README.md).
 
 **What it is for:** it prepares every project, once, for new kinds of changes. It also closes several ways to lose data in the sync with FieldWorks. It has no new kind of change itself.
 
@@ -18,6 +18,7 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 | 7 | #271 6e4c8b4da, #275 acb6b320f | The Sync dialog answers at once and says what FieldWorks lacks | 4 files |
 | 8 | #119 5f29ba847 | A publication or complex form type that was added and deleted between two syncs no longer blocks them | `SyncTests.cs` |
 | 9 | #282 263023afc | Faster imports, large saves and deletions | |
+| 10 | #324 0894786f8 | A sync stops and names the record when FieldWorks' library could read a dictionary record only in part. Before, the rest looked deleted and was deleted on both sides | 4 files, keep both |
 
 **Release all of it at once.** #267 needs #123 and #180, and #269 and #275 need #267.
 
@@ -29,6 +30,7 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 - During that time a second window can't open the project. After 30 seconds it shows an error, and trying again works.
 - The first sync with FieldWorks takes longer too: 57 instead of 37 seconds at that size.
 - Projects that were stuck because of #119 sync again by themselves. Some words that the search had missed are found again.
+- **A project with a dictionary record that can't be read completely stops syncing,** with a message that names the record and says how to repair it. Edits in FW Lite stay on Lexbox until then, and the first sync after the repair brings them over. Such a project synced before, and lost data without a word. Damaged people, texts, notebook records and styles stop nothing.
 - FieldWorks users see `FieldWorks Lite sync` with a short code in the project's history.
 
 ## What to watch in the first days
@@ -36,11 +38,13 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 - **FwHeadless's log:** "wasn't merged … which this server can't read" means that somebody uses a newer app than the server. "Failed to migrate database" means that a project can't be opened there.
 - **FwHeadless's memory and disk:** at most 1.6 of its 2.4 GB in the test. The first sync briefly needs about 450 MB of disk at that size.
 - **Failed syncs per day,** compared with the week before.
-- **Before the rollout:** count change types in production that this version doesn't know, for example from test builds. Such a project would stop syncing with FieldWorks.
+- **Before the rollout:** search FwHeadless's log for "Project contains a corrupted record". Today's version already prints it, with the record. Each hit whose class belongs to the dictionary (`LexEntry`, `LexSense`, `MoStemAllomorph` and so on) is a project that will stop until somebody repairs it in FieldWorks. Projects that haven't synced lately don't show up. Afterwards, look for "can't be read completely" in the log.
+- **Also before:** count change types in production that this version doesn't know, for example from test builds. Such a project would stop syncing with FieldWorks.
 
 ## How to go back
 - **Not to the version of December 1, the last one with a release tag.** Tested with its database code, which apps and FwHeadless share: it can't open a project any more once this version has opened it ("no such column: c.Hash"). The cause is a migration that develop has had since December 18, not this release. Nothing is damaged, and the new version still opens the project. So **for people who come from December 1, repair forwards**, and keep a backup of FwHeadless's project folders from before the rollout.
 - **To a build of develop from December 18 or later: works.** It rebuilds each project once more. For FwHeadless, first look for `pending_merge/state.json` in the project folders and let those projects sync. An app needs 48 seconds and 1.4 GB of memory for 21,000 words, which a phone may not manage.
+- **A project that #324 stopped would sync again on an older build, and lose what that build can't read.** Repair such projects first.
 - **After a later release with new kinds of changes, never go back to before this one.** FwHeadless would delete in FieldWorks what it can't read.
 
 ## Not tested
