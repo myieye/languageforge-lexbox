@@ -138,6 +138,7 @@
     list.leave();
     player.pause();
     words.commitRemoval();
+    words.known = undefined;
   });
 </script>
 

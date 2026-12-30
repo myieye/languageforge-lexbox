@@ -2,16 +2,13 @@
   import {Button} from '$lib/components/ui/button';
   import {Input} from '$lib/components/ui/input';
   import {Label} from '$lib/components/ui/label';
-  import {SortField, type IEntry, type MorphTypeKind} from '$lib/dotnet-types';
-  import {classifyDuplicateCheckResults, getDuplicateCheckQueries} from '$lib/entry-editor/duplicate-check/duplicate-check';
+  import type {MorphTypeKind} from '$lib/dotnet-types';
   import {logError} from '$lib/errors/global-errors';
-  import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useWritingSystemService} from '$project/data';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
   import {untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
-  import {unlessConnectionLost} from '$lib/services/backend-connection';
   import type {AddedWord, AddedWords, ListPrompt} from './added-words.svelte';
   import {EMPTY_DRAFT, readDraft, storeDraft, takeOverDraft, type Draft} from './word-draft';
   import type {StoredWord} from './word-store';
@@ -27,7 +24,6 @@
 
   /** Word, Enter, meaning, Enter. */
   const {words, focusAtOnce, prompt, onEmptyEnter}: Props = $props();
-  const api = useMiniLcmApi();
   const writingSystems = useWritingSystemService();
   const morphTypes = useMorphTypesService();
   const wordWs = $derived(writingSystems.vernacularNoAudio[0]);
@@ -45,7 +41,7 @@
 
   let wordInput = $state<HTMLElement | null>(null);
   let glossInput = $state<HTMLElement | null>(null);
-  let known = $state.raw<{word: string; gloss: string; meanings: string; added: boolean; prompt?: ListPrompt}>();
+  const known = $derived(words.known && {...words.known, meanings: words.known.entries.map(entry => writingSystems.glosses(entry)).filter(Boolean).join('; ')});
   $effect(() => {
     if (!wordInput || !(focusAtOnce || matchMedia('(pointer: fine)').matches)) return;
     // Hidden while the project loads, and then it can't take the focus
@@ -73,6 +69,8 @@
     });
     return () => {
       left = true;
+      // What was removed isn't added again when the page is opened the next time
+      if (entered && !words.words.includes(entered)) storeDraft(words, here, {...readDraft(words, here), added: undefined});
       entered = resuming = undefined;
     };
   });
@@ -95,22 +93,14 @@
     return match.valid ? [stripMarkers(typed, match), match.kind, typed] : [typed];
   }
 
-  async function findSame(typed: string): Promise<IEntry[]> {
-    const queries = getDuplicateCheckQueries({lexemeForm: {[wordWs.wsId]: typed}, citationForm: {}}, undefined, writingSystems);
-    const found = await unlessConnectionLost(() => api.searchEntries(typed, {
-      offset: 0, count: 50, order: {field: SortField.SearchRelevance, writingSystem: wordWs.wsId, ascending: true},
-    }));
-    return classifyDuplicateCheckResults(found, queries, writingSystems).filter(({kind}) => kind === 'same-word').map(({entry}) => entry);
-  }
-
   /** A new word is saved before its meaning is typed. One that exists already waits for the meaning. */
   function enterWord() {
     const typed = draft.word.trim();
     if (!typed) return;
     if (resuming) return void resuming.then(enterWord);
     if (entered?.text !== typed) {
-      known = undefined;
-      keepUpWith(entered ? correct(entered, typed) : words.begin(prompt, () => findSame(typed), ...parts(typed)));
+      words.known = undefined;
+      keepUpWith(entered ? correct(entered, typed) : words.begin(prompt, ...parts(typed)));
     }
     glossInput?.focus();
   }
@@ -120,7 +110,7 @@
     setDraft({added: textsOf(word)});
     void word.answer.then(() => {
       if (entered !== word) return;
-      if (word.existing) setDraft({added: undefined});
+      setDraft({added: word.existing ? undefined : textsOf(word)});
       if (word.existing?.length === 0) entered = undefined;
     });
   }
@@ -133,7 +123,7 @@
   function setWord(word: string) {
     setDraft({word});
     if (word) return;
-    if (entered?.unconfirmed && !entered.data.saved && words.words.includes(entered)) words.setGloss(entered, ''); // the field doesn't keep it any more
+    if (entered?.data.unchecked && !entered.data.saved && words.words.includes(entered)) words.setGloss(entered, ''); // the field doesn't keep it any more
     entered = resuming = undefined;
     setDraft({added: undefined});
   }
@@ -144,8 +134,8 @@
     const {data} = word;
     if (words.words.includes(word)) {
       const canChange = changed[1] === data.morphType || !!data.recording || !!data.photo;
-      if (word.unconfirmed ? !data.saved : canChange) {
-        words.change(word, () => findSame(typed), ...changed);
+      if (data.unchecked ? !data.saved : canChange) {
+        words.change(word, ...changed);
         return word;
       }
       if (canChange) {
@@ -154,7 +144,7 @@
       }
       words.remove(word); // a saved stem can't become an affix
     }
-    return words.begin(prompt, () => findSame(typed), ...changed);
+    return words.begin(prompt, ...changed);
   }
 
   function enterGloss() {
@@ -162,33 +152,15 @@
     if (!draft.word.trim()) return wordInput?.focus();
     if (resuming) return void resuming.then(enterGloss);
     enterWord();
-    const typed = draft.word.trim();
-    const gloss = about?.gloss ?? draft.gloss.trim();
     let word = entered!;
-    if (word.existing && !tellKnown(word, typed, gloss, about) || !word.existing && !words.words.includes(word)) {
-      word = save(typed, about); // it has another meaning, or was removed before its meaning was there
-    }
-    if (!word.existing) {
-      words.setGloss(word, about ? '' : gloss);
-      void word.answer.then(() => tellKnown(word, typed, gloss, about));
-    }
+    if (!word.existing && !words.words.includes(word)) word = save(draft.word.trim(), about); // it was removed before its meaning was there
+    words.setGloss(word, about ? '' : draft.gloss.trim());
     entered = undefined;
     draft = EMPTY_DRAFT;
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
     // The app can be closed right now, so the text stays stored until the word is
     const here = place;
     void words.stored.then(() => storeDraft(words, here, here === place ? draft : EMPTY_DRAFT));
-  }
-
-  /** False if the dictionary doesn't have it with this meaning */
-  function tellKnown({existing, twins, data: {topic}}: AddedWord, typed: string, gloss: string, about?: ListPrompt): boolean {
-    const found = existing ?? twins;
-    if (!found.length) return false;
-    const [same] = gloss ? words.sensesWith(found, gloss, about?.language) : [];
-    if (gloss && !same) return false;
-    known = {word: typed, gloss, meanings: found.map(entry => writingSystems.glosses(entry)).filter(Boolean).join('; '), added: !existing, prompt: about};
-    if (existing && same && topic && !same.semanticDomains.some(({id}) => id === topic.id)) void api.addSemanticDomainToSense(same.id, topic);
-    return true;
   }
 
   /** Call before the prompt changes: text without an Enter would get the next one's meaning. */
@@ -202,8 +174,8 @@
 
   function addAnyway() {
     if (!known) return;
-    words.setGloss(save(known.word, known.prompt), known.prompt ? '' : known.gloss);
-    known = undefined;
+    words.setGloss(save(known.text, known.prompt), known.prompt ? '' : known.gloss);
+    words.known = undefined;
     wordInput?.focus();
   }
 
@@ -235,9 +207,9 @@
   {#if known}
     <div class="flex flex-wrap items-center gap-2" role="status">
       {#if known.added}
-        <span>{known.meanings ? $t`"${known.word}" (${known.meanings}) is already in the dictionary. This one was added too.` : $t`"${known.word}" is already in the dictionary. This one was added too.`}</span>
+        <span>{known.meanings ? $t`"${known.text}" (${known.meanings}) is already in the dictionary. This one was added too.` : $t`"${known.text}" is already in the dictionary. This one was added too.`}</span>
       {:else}
-        <span>{known.meanings ? $t`"${known.word}" (${known.meanings}) is already in the dictionary.` : $t`"${known.word}" is already in the dictionary.`}</span>
+        <span>{known.meanings ? $t`"${known.text}" (${known.meanings}) is already in the dictionary.` : $t`"${known.text}" is already in the dictionary.`}</span>
         <Button variant="outline" size="sm" onclick={addAnyway}>{$t`Add anyway`}</Button>
       {/if}
     </div>

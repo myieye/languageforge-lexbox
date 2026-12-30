@@ -1,5 +1,5 @@
 import {expect, test, type BrowserContext, type Page} from '@playwright/test';
-import type {IEntry} from '$lib/dotnet-types';
+import type {IEntry, ISemanticDomain} from '$lib/dotnet-types';
 import type {StoredWord} from '$project/add-words/word-store';
 
 /**
@@ -33,8 +33,10 @@ interface Answer {
   lacking?: string;
   /** Typed again with its meaning while the dictionary had it */
   again?: boolean;
-  /** A window ended before it knew that. The next one saves what it finds on the device. */
-  unknown?: boolean;
+  /** Its first Enter and the end of the window came so close that the text may wait in the field once more */
+  mayWait?: boolean;
+  /** Chosen when it was begun, with the name that is on the screen */
+  topic?: string;
 }
 
 function randomNumbers(seed: number) {
@@ -51,7 +53,7 @@ class Dictionary {
   fault: Fault = 'none';
 
   async call(name: string, args: unknown[]): Promise<unknown> {
-    const writes = /^(create|update|save)/.test(name);
+    const writes = /^(create|update|save|add)/.test(name);
     if (this.fault === 'slow') await pause(400);
     while (this.fault === 'stalled') await pause(20);
     if (this.fault === 'refused' && writes) throw new Error('refused');
@@ -75,6 +77,12 @@ class Dictionary {
         return entry;
       }
       case 'updateEntry': this.entries.set((args[1] as IEntry).id, args[1] as IEntry); return args[1];
+      case 'addSemanticDomainToSense': {
+        const sense = all.flatMap(({senses}) => senses).find(({id}) => id === args[0])!;
+        const topic = args[1] as ISemanticDomain;
+        if (!sense.semanticDomains.some(({id}) => id === topic.id)) sense.semanticDomains.push(topic);
+        return;
+      }
       case 'createPicture': this.entries.get(args[0] as string)!.senses.find(({id}) => id === args[1])!.pictures.push(args[2] as never); return args[2];
       case 'saveFile': return {result: 'SavedLocally', mediaUri: args[0]};
       default: throw new Error(name);
@@ -86,7 +94,7 @@ class Dictionary {
 function connect() {
   const {backend} = window as unknown as {backend: Backend['call']};
   const changes = new BroadcastChannel('test-dictionary');
-  const names = ['countEntries', 'getEntryOutlines', 'getEntriesByIds', 'getEntry', 'searchEntries', 'createEntry', 'updateEntry', 'createPicture'];
+  const names = ['countEntries', 'getEntryOutlines', 'getEntriesByIds', 'getEntry', 'searchEntries', 'createEntry', 'updateEntry', 'createPicture', 'addSemanticDomainToSense'];
   let utils: typeof window.__PLAYWRIGHT_UTILS__;
   Object.defineProperty(window, '__PLAYWRIGHT_UTILS__', {
     get: () => utils,
@@ -152,8 +160,7 @@ class History {
 
   async #load(page: Page, go: () => Promise<unknown>) {
     await go();
-    await expect(page.locator(button('Add a photo'))).toBeVisible({timeout: 30_000});
-    await expect(page.locator('footer[inert]')).toHaveCount(0);
+    await expect(page.locator('footer:not([inert])')).toHaveCount(1, {timeout: 30_000}); // hidden at the end of a list
   }
 
   #pick<T>(from: T[]): T {
@@ -169,6 +176,7 @@ class History {
       const seen = {
         possible,
         prompt: document.querySelector('[data-testid=prompt]')?.textContent ?? undefined,
+        topic: document.querySelector('button[title="Change the topic"] span:last-child')?.textContent ?? undefined,
         word: word?.value.trim() ?? '',
         gloss: document.querySelector<HTMLInputElement>('#add-gloss')?.value.trim() ?? '',
       };
@@ -180,10 +188,11 @@ class History {
     }, {selector, before});
   }
 
-  #enter(page: Page, {possible, word, gloss}: {possible: boolean; word: string; gloss: string}, complete = true) {
+  #enter(page: Page, {possible, word, gloss, topic}: {possible: boolean; word: string; gloss: string; topic?: string}, complete = true) {
     if (!possible || !word) return;
     const answer = this.answers.get(word);
     if (!answer) throw new Error(`Nobody typed ${word}`);
+    if (!answer.entered) answer.topic = topic;
     answer.entered = true;
     answer.complete ||= complete;
     answer.window = page;
@@ -209,22 +218,50 @@ class History {
       return text && (await this.#typeMeaning(page) || text);
     }],
     'type a word again and its meaning, Enter': [2, async (page) => {
-      const saved = [...this.dictionary.entries.values()].flatMap(({lexemeForm}) => Object.values(lexemeForm));
-      const text = this.#pick([...this.answers].filter(([text, {gloss, complete}]) => gloss && complete && saved.includes(text)).map(([text]) => text));
-      if (!text || !/^(none|slow|stalled)$/.test(this.dictionary.fault)) return false;
+      const saved = [...this.dictionary.entries.values()];
+      const text = this.#pick([...this.answers].filter(([text, {gloss, complete}]) => gloss && complete
+        && saved.some(({lexemeForm, senses}) => lexemeForm.seh === text && senses.some(sense => sense.gloss.en === gloss))).map(([text]) => text));
+      if (!text) return false;
       const answer = this.answers.get(text)!;
       const typed = await page.evaluate(({text, gloss}) => {
         const [word, meaning] = ['#add-word', '#add-gloss'].map(field => document.querySelector<HTMLInputElement>(field));
-        if (!meaning?.checkVisibility() || word!.value || word!.closest('[inert]')) return false;
+        if (!meaning?.checkVisibility() || word!.value || word!.closest('[inert]')) return null;
+        const topic = document.querySelector('button[title="Change the topic"] span:last-child')?.textContent ?? '';
         for (const [field, value] of [[word!, text], [meaning, gloss]] as const) {
           field.value = value;
           field.dispatchEvent(new Event('input', {bubbles: true}));
           field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
         }
-        return true;
+        return topic;
       }, {text, gloss: answer.gloss!});
-      if (typed) Object.assign(answer, {again: true, window: page});
-      return typed && text;
+      if (typed === null) return false;
+      Object.assign(answer, {again: true, window: page});
+      if (typed) answer.topic = typed;
+      return `${text} ${typed}`;
+    }],
+    'empty the field': [1, async (page) => {
+      const word = await page.evaluate(() => {
+        const field = document.querySelector<HTMLInputElement>('#add-word');
+        if (!field?.checkVisibility() || field.closest('[inert]')) return '';
+        const {value} = field;
+        field.value = '';
+        field.dispatchEvent(new Event('input', {bubbles: true}));
+        return value;
+      });
+      const answer = this.answers.get(word);
+      if (answer?.entered) answer.complete = true; // the device has to keep it now
+      else this.answers.delete(word); // the person took it back
+      return word;
+    }],
+    'choose a topic': [2, async (page) => {
+      for (const name of ['No topic', 'Next topic']) {
+        if (this.random() < 0.5 && (await this.#press(page, `button[title^="${name}"]`)).possible) return name;
+      }
+      if (!(await this.#press(page, 'button[title="Choose a topic"]')).possible) return false;
+      await expect(page.locator('[data-topic]').first()).toBeVisible();
+      await this.#pick(await page.locator('[data-topic]').all()).press('Enter');
+      await expect(page.getByRole('dialog')).toBeHidden();
+      return await page.locator('button[title="Change the topic"]').innerText();
     }],
     'keyboard': [2, async page => (await this.#press(page, button('Type a word'))).possible],
     'next': [4, page => this.#leave(page, button('Next'))],
@@ -238,23 +275,26 @@ class History {
       await expect(page.locator(button('Stop recording'))).toBeVisible();
       await pause(450); // a shorter one is a slip of the finger
       await this.#press(page, button('Stop recording'));
-      this.answers.set(sound, {prompt: seen.prompt, entered: true, window: page, number: this.#answered++, lacking});
+      this.answers.set(sound, {prompt: seen.prompt, topic: seen.topic, entered: true, window: page, number: this.#answered++, lacking});
       return sound;
     }],
     'photo': [2, async (page) => {
       const name = this.#new('photo');
       const lacking = await this.#lacking(page, 'img');
-      const prompt = await page.evaluate((name) => {
+      const seen = await page.evaluate((name) => {
         const input = document.querySelector<HTMLInputElement>('[data-testid=photo-file]')!;
-        if (document.querySelector('footer')!.inert || document.querySelector('[role=dialog]')) return null;
+        if (document.querySelector('footer')!.inert || document.querySelector('[role=dialog]')) return undefined;
         const files = new DataTransfer();
         files.items.add(new File([name], 'photo.png', {type: 'image/png'}));
         input.files = files.files;
         input.dispatchEvent(new Event('change', {bubbles: true}));
-        return document.querySelector('[data-testid=prompt]')?.textContent ?? undefined;
+        return {
+          prompt: document.querySelector('[data-testid=prompt]')?.textContent ?? undefined,
+          topic: document.querySelector('button[title="Change the topic"] span:last-child')?.textContent ?? undefined,
+        };
       }, name);
-      if (prompt !== null) this.answers.set(name, {prompt, entered: true, window: page, number: this.#answered++, lacking});
-      return prompt !== null && name;
+      if (seen) this.answers.set(name, {...seen, entered: true, window: page, number: this.#answered++, lacking});
+      return !!seen && name;
     }],
     'open the list, or another one': [2, async (page) => {
       if (this.dictionary.fault === 'stalled') return false; // the dialog waits until the dictionary is read
@@ -341,16 +381,21 @@ class History {
   }
 
   /** A word, and the same one again while nobody knows that the dictionary has it */
-  async typeTwice(withPhoto: boolean) {
+  async typeTwice(then: 'nothing' | 'a photo' | 'the app closes') {
     const [page] = this.windows;
     await this.try('type a word and its meaning, Enter');
     await expect.poll(() => this.dictionary.entries.size).toBe(1);
     await expect.poll(() => this.#unsaved(page)).toEqual([]);
     this.stall();
     expect(await this.try('type a word again and its meaning, Enter')).toBe(true);
-    if (withPhoto) await this.try('photo');
+    if (then === 'a photo') await this.try('photo');
+    if (then === 'the app closes') {
+      await expect.poll(() => this.#stored(page)).toMatchObject([{unchecked: true}]);
+      await this.try('reload');
+      await this.try('keyboard');
+    }
     this.dictionary.fault = 'none';
-    await expect(page.getByText(withPhoto ? 'This one was added too.' : 'is already in the dictionary.')).toBeVisible();
+    await expect(page.getByText(then === 'a photo' ? 'This one was added too.' : 'is already in the dictionary.')).toBeVisible();
     await expect.poll(() => this.#unsaved(page)).toEqual([]);
   }
 
@@ -381,17 +426,20 @@ class History {
     const waiting = await this.#drafts(this.windows[0]);
     const entries = [...this.dictionary.entries.values()].map(({lexemeForm, senses}) => ({
       parts: [...Object.values(lexemeForm), ...senses.flatMap(({pictures}) => pictures.map(({mediaUri}) => mediaUri))],
+      topics: senses.flatMap(({semanticDomains}) => semanticDomains.flatMap(({name}) => Object.values(name))),
       meanings: senses.flatMap(({gloss}) => Object.values(gloss)),
     }));
-    for (const [part, {prompt, gloss, entered}] of this.answers) {
+    for (const [part, {prompt, gloss, entered, mayWait, again, topic}] of this.answers) {
       const having = entries.filter(({parts}) => parts.includes(part));
       if (!entered && !having.length) {
         expect(waiting.filter(word => word === part), `${part} waits once`).toHaveLength(1);
         continue;
       }
-      if (!this.answers.get(part)!.again) expect(having, `${part} is saved once`).toHaveLength(1);
+      if (mayWait && !having.length && waiting.includes(part)) continue;
       // Typed again, it is only added for its own sound or photo
-      else if (!this.answers.get(part)!.unknown) expect(having.filter(({parts}) => parts.length === 1).length, `${part} is there twice for nothing`).toBeLessThanOrEqual(1);
+      if (again) expect(having.filter(({parts}) => parts.length === 1).length, `${part} is there twice for nothing`).toBeLessThanOrEqual(1);
+      expect(having.length, `${part} is saved ${again ? '' : 'once'}`)[again ? 'toBeGreaterThan' : 'toBe'](again ? 0 : 1);
+      if (topic) expect(having.flatMap(({topics}) => topics), `the topic of ${part}`).toContain(topic);
       if (prompt || gloss) for (const {meanings} of having) expect(meanings, `the meaning of ${part}`).toEqual([prompt ?? gloss]);
       else expect(having[0].meanings.filter(meaning => meaning.startsWith('zzmeaning')), `${part} has no meaning of a list`).toEqual([]);
       this.#checkTogether(part, having[0].parts);
@@ -414,13 +462,24 @@ class History {
     expect(between.map(([other]) => other), `entered between ${part} and its text ${text}`).toEqual([]);
   }
 
-  /** Text after only one Enter is still in the field when nobody could say whether the word is new. Then it waits there again. */
+  /**
+   * Text after only one Enter is still in the field when nobody could say whether the word is new. Then it waits there
+   * again. A window can also end at the very moment of an Enter, but a sound or photo takes a moment to be stored.
+   */
   async #beforeItEnds(page: Page) {
-    await this.#isKept(page);
-    const saved = JSON.stringify([...this.dictionary.entries.values(), ...await this.#stored(page)]);
+    const saved = async () => JSON.stringify([...this.dictionary.entries.values(), ...await this.#stored(page)]);
+    const isIn = (part: string, all: string) => new RegExp(`${part}\\b`).test(all);
+    let all = await saved();
+    if (this.random() < 0.5 || [...this.answers].some(([part, {entered}]) => entered && !part.startsWith('zztext') && !isIn(part, all))) {
+      await this.#isKept(page);
+      all = await saved();
+    }
+    const onDevice = JSON.stringify(await this.#stored(page));
     for (const [part, answer] of this.answers) {
-      if (answer.again && answer.window === page) answer.unknown = true;
-      if (answer.entered && !new RegExp(`${part}\\b`).test(saved)) answer.entered = false;
+      if (answer.again && answer.window === page && !isIn(part, onDevice)) answer.topic = undefined; // it may be in the field only
+      if (!answer.entered || isIn(part, all)) continue;
+      if (answer.complete) answer.mayWait = true;
+      else answer.entered = false;
     }
   }
 
@@ -444,7 +503,7 @@ class History {
   }
 
   /** What the device keeps until it is saved, with what is in the files */
-  #stored(page: Page): Promise<{id: string; word?: string; files: string[]}[]> {
+  #stored(page: Page): Promise<{id: string; word?: string; unchecked?: boolean; files: string[]}[]> {
     return page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('fw-lite-add-words');
@@ -456,8 +515,8 @@ class History {
         request.onsuccess = () => resolve(request.result as StoredWord[]);
       }) : [];
       database.close();
-      return Promise.all(words.map(async ({id, word, recording, photo}) =>
-        ({id, word, files: await Promise.all([recording, photo].map(file => new Blob(file?.pieces).text()))})));
+      return Promise.all(words.map(async ({id, word, unchecked, recording, photo}) =>
+        ({id, word, unchecked, files: await Promise.all([recording, photo].map(file => new Blob(file?.pieces).text()))})));
     });
   }
 }
@@ -475,7 +534,8 @@ for (let seed = FIRST; seed < FIRST + COUNT; seed++) {
       await history.try('keyboard');
       if (seed % 2) await history.try('open the list, or another one');
       else {
-        if (seed % 4 === 0) await history.typeTwice(seed % 8 === 0);
+        const then = ([undefined, 'the app closes', 'a photo', 'nothing'] as const)[seed / 2 % 4];
+        if (then) await history.typeTwice(then);
         history.stall();
       }
       for (let i = 0; i < STEPS; i++) await history.step();
