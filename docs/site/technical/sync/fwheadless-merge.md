@@ -115,6 +115,9 @@ each subsense's parent, to number them 1, 1.1, 1.2. The parent is left out of bo
 reads the tree from FwData, compares it with the parents stored in Harmony, not with the snapshot, and stores what
 is different. So a project from before this existed gets its parents at its next merge, and FwData never changes because of them.
 
+Moving senses in FieldWorks Lite only changes the order of senses with the same parent. Between the two steps, the merge
+puts each entry's senses in the nearest order that fits FwData's tree, and writes that order to Harmony too. A new sense is at the top level.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. A link to a sense follows the sense to another entry by itself, in FieldWorks and in FieldWorks Lite, so a moved sense needs no change to its links. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
@@ -150,6 +153,7 @@ FieldWorks, comments and new senses in FieldWorks Lite.
   In a field with room for one text (`String`), a text replaces a recording. The recording's file stays.
   A merge made in FieldWorks itself leaves out the merged one's custom texts of the type `MultiString`.
 - When FieldWorks can't make a merge, the senses still move. The rest of the entry stays in FieldWorks and comes back in FieldWorks Lite.
+  Only the log says so. The merge isn't counted among the changes made in FieldWorks.
 
 ### Homograph numbers
 
@@ -185,6 +189,10 @@ Reversal entries are the exception to the rules above: they only go from FieldWo
 shows them but can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
 says. Reversal indexes with the same writing system count as one, and an index that can't be read, for example because
 its writing system code isn't valid, is logged and left as it is in Harmony.
+
+One thing does go back to FwData: the links of a restored word or meaning. When a deleted meaning is removed from FwData,
+its reversal entries there lose their link to it, but Harmony keeps the link, as it was in FwData just before that. When the meaning is restored in FieldWorks Lite, the
+merge creates it in FwData again and links it to those reversal entries again. A reversal entry that was deleted in FieldWorks meanwhile stays deleted.
 
 ## Resetting the hg repo
 
@@ -313,6 +321,16 @@ project until it is updated: what the change did looks undone in its copy, so th
 ends with `UnableToSync` and says that Lexbox needs an update. FieldWorks' side isn't written, and the first sync after the
 update brings everything over. Only an update that knows the change ends this; an admin can't unblock it. FwHeadless's log
 names the change, its commit and its model version.
+
+**A project that can't be read completely.** liblcm keeps a record half empty when it can't load all of it, for
+example because of text in a custom field that isn't defined. The rest would look deleted in FieldWorks, and would
+be gone from the file once that record changes. So the merge reads the whole lexicon before it changes anything, and
+the job ends as `ProjectIncompatible` with the name of the record and how to repair it. A project that is opened
+directly stops when it gets to that record. Records that FW Lite never changes, such as the notebook and texts, don't
+stop anything: liblcm copies them to the new file as they are.
+
+Two cases go unnoticed, in FieldWorks too: elements that liblcm doesn't know, and `AUni` texts in a writing system
+that the project doesn't have.
 
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded

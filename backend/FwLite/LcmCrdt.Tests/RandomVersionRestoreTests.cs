@@ -33,6 +33,12 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
     }
 
     private static readonly string[] WritingSystems = ["en", "fr"];
+    private static readonly CustomFieldDefinition[] CustomFields =
+    [
+        .. from @class in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence }
+           from type in new[] { CustomFieldType.SingleText, CustomFieldType.PlainMultiText }
+           select new CustomFieldDefinition { Id = CustomFieldDefinition.MakeId(@class, type, type), Class = @class, Type = type, Name = type, Label = $"{@class} {type}", ValuesAreSynced = true }
+    ];
     private static RichMultiString Rich(string text, string ws = "en") => new() { [ws] = new RichString(text, ws) };
     private static async Task<Entry[]> State(MiniLcmApiFixture device) => [.. (await device.Api.GetAllEntries().ToArrayAsync()).OrderBy(e => e.Id)];
 
@@ -41,6 +47,7 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
     public async Task AnyVersionComesBack_NothingElseIsLost_AndDevicesEndUpTheSame(int seed)
     {
         var random = new Random(seed);
+        foreach (var field in CustomFields) await _devices[0].Api.CreateCustomFieldDefinition(field);
         for (var i = 0; i < 6; i++) await RandomEdit(random, _devices[0]);
         foreach (var device in _devices) await _devices[0].DataModel.SyncWith(device.DataModel);
 
@@ -103,11 +110,17 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
         var now = await State(device);
         var restored = Find(now, obj.Id);
         if (undo) AssertUndone(obj, restored, beforeChange!, version, restore.LeftOut);
-        else AssertShows(restored, version, now, restore.LeftOut);
+        else
+        {
+            AssertShows(restored, version, now, restore.LeftOut);
+            foreach (var fieldId in CustomTexts(restored).Keys.Except(CustomTexts(version).Keys))
+                (await device.DataModel.GetBeforeCommit<CustomFieldDefinition>(commitId, fieldId))?.DeletedAt.Should().NotBeNull("otherwise it was empty then");
+        }
         AssertShows(restored, restore.Restored, now, []);
 
         // Everything else is as it was: put the old object's own fields back and compare
         Ids(before).Except(Ids(now)).Should().BeEmpty("nothing added since is lost");
+        ((IHasCustomFields)restored).CustomFields = ((IHasCustomFields)obj).CustomFields;
         if (obj is ExampleSentence example)
         {
             foreach (var added in example.Translations.Where(t => ((ExampleSentence)(undo ? beforeChange! : version)).Translations.All(old => old.Id != t.Id)))
@@ -141,6 +154,7 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
         }
     }
 
+    private static Dictionary<Guid, RichMultiString> CustomTexts(IObjectWithId obj) => ((IHasCustomFields)obj).CustomFields?.Texts ?? [];
     private static string Text(MultiString text) => string.Join("|", text.Values.Where(t => t.Value != "").OrderBy(t => t.Key.Code).Select(t => $"{t.Key.Code}:{t.Value}"));
     private static string Text(RichMultiString text) => string.Join("|", text.Where(t => !t.Value.IsEmpty).OrderBy(t => t.Key.Code).Select(t => $"{t.Key.Code}:{t.Value.GetPlainText()}"));
 
@@ -152,6 +166,11 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
             var (nowIds, thenIds) = (now.Select(i => i.Id).ToArray(), then.Select(i => i.Id).ToArray());
             nowIds.Except(thenIds).Should().BeEmpty();
             if (leftOut is not null) thenIds.Except(nowIds).Should().HaveCount(leftOut.Count(l => l.Kind == kind));
+        }
+        foreach (var (fieldId, texts) in CustomTexts(version))
+        {
+            if (CustomTexts(actual).TryGetValue(fieldId, out var now)) Text(now).Should().Be(Text(texts));
+            else if (leftOut is not null) leftOut.Should().Contain(new LeftOutPart(LeftOutPartKind.CustomField, CustomFields.Single(f => f.Id == fieldId).Label));
         }
         switch (actual, version)
         {
@@ -205,6 +224,9 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
             ],
             _ => throw new NotSupportedException(),
         };
+        values = [..values, ..CustomTexts(obj).SelectMany(t => CustomFields.Single(f => f.Id == t.Key).Type == CustomFieldType.SingleText
+            ? [($"custom {t.Key}", Text(t.Value))]
+            : RichTexts($"custom {t.Key}", t.Value))];
         return values.Where(v => v.Value != "").ToDictionary(v => v.Name, v => v.Value);
     }
 
@@ -224,7 +246,7 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
             {
                 n.Should().Be(o, $"{name} is either as before the change or can't come back");
                 // gone, or in another sense
-                (name.StartsWith("item ") || name.StartsWith("part ")).Should().BeTrue($"{name} is a text");
+                (name.StartsWith("item ") || name.StartsWith("part ") || name.StartsWith("custom ")).Should().BeTrue($"{name} is a text");
                 if (leftOut is not null && !name.StartsWith("part ")) leftOut.Should().NotBeEmpty();
             }
         }
@@ -273,7 +295,23 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
         void Set(MultiString texts) { if (random.Next(3) == 0) texts.Values.Remove(ws); else texts[ws] = text; }
         void SetRich(RichMultiString texts) { if (random.Next(3) == 0) texts.Remove(ws); else texts[ws] = new RichString(text, ws); }
 
-        return await ((entry is null ? 0 : random.Next(27)) switch
+        void SetCustom(IHasCustomFields obj, string @class)
+        {
+            var field = Pick(CustomFields.Where(f => f.Class == @class))!;
+            var texts = (obj.CustomFields ??= new()).Texts.GetValueOrDefault(field.Id, []);
+            if (random.Next(3) == 0) texts.Remove(ws);
+            else if (field.Type == CustomFieldType.SingleText) texts = Rich(text, ws);
+            else texts[ws] = new RichString(text, ws);
+            obj.CustomFields.Texts[field.Id] = texts;
+        }
+        async Task DeleteOrRemakeCustomField()
+        {
+            var field = Pick(CustomFields)!;
+            if (await api.GetCustomFieldDefinitions().AnyAsync(f => f.Id == field.Id)) await api.DeleteCustomFieldDefinition(field.Id);
+            else await api.CreateCustomFieldDefinition(field);
+        }
+
+        return await ((entry is null ? 0 : random.Next(33)) switch
         {
             0 or 1 => Do("new entry", api.CreateEntry(new Entry { Id = NewId(), LexemeForm = { ["en"] = $"w{random.Next(6)}" }, Senses = [NewSense(), NewSense()] })),
             2 => Do("new publication", api.CreatePublication(new Publication { Id = NewId(), Name = { ["en"] = text } })),
@@ -299,6 +337,9 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
             24 when example is not null => Change("example", (_, _, x) => { SetRich(x.Sentence); x.Reference = random.Next(2) == 0 ? null : new RichString(text, "en"); }),
             25 when example is not null => Change("translation", (_, _, x) => { if (x.Translations.Count == 0) x.Translations.Add(new Translation { Id = NewId(), Text = Rich(text) }); else if (random.Next(2) == 0) x.Translations.Clear(); else SetRich(x.Translations[0].Text); }),
             26 when example is not null => Change("delete example", (_, s, x) => s.ExampleSentences.Remove(x)),
+            27 or 28 => Change("custom texts of the word", (e, _, _) => SetCustom(e, CustomFieldClass.Entry)),
+            29 or 30 when example is not null => Change("custom texts of the sense and example", (_, s, x) => { SetCustom(s, CustomFieldClass.Sense); SetCustom(x, CustomFieldClass.ExampleSentence); }),
+            31 => Do("delete or remake a custom field", DeleteOrRemakeCustomField()),
             _ => Change("lexeme form", (e, _, _) => e.LexemeForm["en"] = text),
         });
     }

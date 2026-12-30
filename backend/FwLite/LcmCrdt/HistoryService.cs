@@ -311,6 +311,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         };
     }
 
+    // This version only writes assignments for everyone
+    private const string SetDefaultView = "Set default view";
+
     public static string ChangeTypeLabel(Type changeType)
     {
         if (changeType.IsGenericType && changeType.Name.Contains("JsonPatch", StringComparison.Ordinal))
@@ -328,6 +331,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(SetCustomFieldTextChange<>))
             return $"Edit{changeType.GetGenericArguments()[0].Name}CustomField".Humanize();
         if (changeType == typeof(SetReviewMarkChange)) return "Mark or unmark as reviewed";
+        if (changeType == typeof(SetViewAssignmentChange)) return SetDefaultView;
         var changeName = changeType.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }
@@ -536,7 +540,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         // OpaqueChange is an unregistered change type (its EntityType is null), so we can't name it meaningfully.
         if (change is OpaqueChange) return "Unknown";
         if (isRestore && change.Undeletes()) return $"Restore{change.EntityType?.Name}".Humanize();
-        if (change is SetReviewMarkChange mark) return mark.Seen is null ? "Remove reviewed mark" : "Mark as reviewed";
+        if (change is SetReviewMarkChange mark) return mark.Removed ? "Remove reviewed mark" : "Mark as reviewed";
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();
@@ -546,6 +550,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         else if (change is ISetCustomFieldTextChange) return $"Edit{change.EntityType?.Name}CustomField".Humanize();
         else if (type.Name.StartsWith("MergeChange`")) return $"Merge{change.EntityType?.Name}".Humanize();
         else if (type.Name.StartsWith("UndoMergeChange`")) return $"UndoMergeOf{change.EntityType?.Name}".Humanize();
+        else if (change is SetViewAssignmentChange && change.EntityId == ViewAssignment.EveryoneId) return SetDefaultView;
         var changeName = type.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }

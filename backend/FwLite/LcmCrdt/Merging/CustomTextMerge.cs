@@ -70,7 +70,7 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
         && into.CustomFields?.Texts.GetValueOrDefault(missing.FieldId) is { } own && own.TryGetValue(missing.Ws, out var ownText)
         && JoinedTexts.HasWords(ownText.GetPlainText(), (texts.TryGetValue(missing.Ws, out var text) ? text : texts.First().Value).GetPlainText());
 
-    private static void Join(CustomFieldValues values, CustomFieldDefinition field, RichMultiString other)
+    public static void Join(CustomFieldValues values, CustomFieldDefinition field, RichMultiString other)
     {
         var own = values.Texts.GetValueOrDefault(field.Id) ?? [];
         if (field.Type == CustomFieldType.SingleText && own.Count > 0 && other.Count > 0)

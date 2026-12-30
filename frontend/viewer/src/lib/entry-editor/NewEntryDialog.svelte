@@ -2,9 +2,14 @@
   export type EntryTemplate = Partial<Pick<IEntry, 'publishIn'>>;
   // should not include partOfSpeechId, because the editor doesn't read that it only sets it
   export type SenseTemplate = Partial<Pick<ISense, 'partOfSpeech' | 'semanticDomains'>>;
+  export type NewEntryOptions = {
+    /** Offer to add one word after another. The caller gets the last one. */
+    allowAnother?: boolean;
+  };
 </script>
 
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import type {IEntry, ISense, MorphTypeKind} from '$lib/dotnet-types';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {tick, untrack} from 'svelte';
@@ -20,6 +25,8 @@
   import {useDialogsService} from '$lib/services/dialogs-service.js';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {isSubmitEnter} from '$lib/utils/submit-on-enter';
+  import {hasPrimaryModifier, primaryShortcut} from '$lib/utils/platform';
+  import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {pt, tvt} from '$lib/views/view-text';
   import * as Editor from '$lib/components/editor';
   import Icon from '$lib/components/ui/icon/icon.svelte';
@@ -83,11 +90,15 @@
   const features = useFeatures();
   const labels = useMergeLabels();
   const addedMeanings = useAddedMeanings();
+  const platform = usePlatformFeaturesService();
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
   let hasMainPublication = false;
   let addMainPublicationPromise: Promise<void> | undefined;
+  let allowAnother = $state(false);
+  /** The last word that was added while the dialog stayed open */
+  let lastAdded = $state.raw<IEntry>();
 
   // Watch for changes in the open state to detect when the dialog is closed
   $effect(() => {
@@ -146,7 +157,7 @@
 
   const storedEntry = $derived({...entry, lexemeForm: morphType.storedLexemeForm});
 
-  async function createEntry(e: Event) {
+  async function createEntry(e: Event, startAnother = false) {
     e.preventDefault();
     e.stopPropagation();
     // we might already be creating something
@@ -171,6 +182,11 @@
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
       creatingId = entrySnapshot.id;
+      storeDraft(drafts.get(entrySnapshot.id)?.sent); // until it's there
+      if (startAnother) {
+        await saveAndStartAnother(entrySnapshot);
+        return;
+      }
       await saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(entrySnapshot)));
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
@@ -192,8 +208,31 @@
       if (!same(sent, newEntry)) autosave.save(sent, newEntry);
       return;
     }
-    storeDraft(newEntry);
+    const draft = drafts.get(newEntry.id);
+    if (draft) drafts.set(newEntry.id, {...draft, sent: newEntry});
     await api.createEntry(newEntry, createEntryOptions.asIs);
+  }
+
+  /** Empties the form at once, so that nothing typed while the word is being saved is lost. */
+  async function saveAndStartAnother(newEntry: IEntry) {
+    const saving = saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(newEntry)));
+    const {lexemeForm: _, ...template} = requested.entry;
+    requested = {...requested, entry: template};
+    startNew();
+    void tick().then(() => focusFirstField());
+    try {
+      await saving;
+      drafts.delete(newEntry.id);
+      lastAdded = newEntry;
+    } catch (error) {
+      const unsaved = drafts.get(newEntry.id);
+      if (open && unsaved) {
+        editor?.commitFields();
+        if (hasTyped()) offered = unsaved;
+        else continueDraft(unsaved);
+      }
+      throw error;
+    }
   }
 
   /** The word that is being added, or whose meaning is, also after the dialog closed */
@@ -257,6 +296,16 @@
       creatingId = undefined;
       loading = false;
     }
+  }
+
+  function headwordOf(newEntry: IEntry): string {
+    return writingSystemService.viewBestHeadword(newEntry, viewService.currentView) || $t`Untitled`;
+  }
+
+  /** Someone who goes to another word doesn't want to end up at the last one that was added. */
+  function closeForAnotherEntry() {
+    lastAdded = undefined;
+    close();
   }
 
   function goneMessage(mergedInto?: IEntry): string {
@@ -325,11 +374,13 @@
     }
   });
 
-  function openWithValue(newEntry: Partial<IEntry>, newSense?: Request['sense']): Promise<IEntry | undefined> {
+  function openWithValue(newEntry: Partial<IEntry>, newSense?: Request['sense'], options?: NewEntryOptions): Promise<IEntry | undefined> {
     return new Promise<IEntry | undefined>((resolve) => {
       if (requester) requester.resolve(undefined);
       requester = { resolve };
 
+      allowAnother = !!options?.allowAnother;
+      lastAdded = undefined;
       const unfinished = drafts.newestFirst.filter(draft => draft.entry.id !== creatingId);
       const {lexemeForm} = newEntry;
       const wanted = lexemeForm
@@ -388,12 +439,16 @@
     field.focus();
   }
 
+  function hasTyped(): boolean {
+    const typed = {...$state.snapshot(entry), senses: sense ? [$state.snapshot(sense)] : []};
+    return changedTexts({...defaultEntry(), ...request.entry, morphType: entry.morphType}, typed).length > 0;
+  }
+
   function keepDraft() {
     if (!open) return;
     editor?.commitFields();
-    const typed = {...$state.snapshot(entry), senses: sense ? [$state.snapshot(sense)] : []};
     const sent = drafts.get(entry.id)?.sent;
-    if (sent || changedTexts({...defaultEntry(), ...request.entry, morphType: entry.morphType}, typed).length) storeDraft(sent);
+    if (sent || hasTyped()) storeDraft(sent);
     else drafts.delete(entry.id);
   }
 
@@ -446,11 +501,18 @@
 
   function onClosing() {
     if (requester) {
-      requester.resolve(undefined);
+      requester.resolve(lastAdded);
       requester = undefined;
     }
     entry = defaultEntry();
     addMainPublicationPromise = undefined;
+  }
+
+  // Everywhere in the dialog: after picking a part of speech, the focus is on its picker. Hence also before the picker sees it.
+  function handleKeydownCapture(event: KeyboardEvent) {
+    if (!allowAnother || event.key !== 'Enter' || !hasPrimaryModifier(event) || event.isComposing) return;
+    if (event.repeat) event.preventDefault();
+    else void createEntry(event, true);
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -473,7 +535,7 @@
 <Dialog.Root bind:open={() => open, (value) => { if (!value) close(); }}>
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
-  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onOpenAutoFocus={focusFirstField}
+  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onkeydowncapture={handleKeydownCapture} onOpenAutoFocus={focusFirstField}
     class="grid-rows-[auto_1fr] sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New entry`, $t`New word`, viewService.currentView)}</Dialog.DialogTitle>
@@ -496,6 +558,11 @@
         </div>
       {/if}
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
+      {#if allowAnother}
+        <p aria-live="polite" class="text-sm text-muted-foreground">
+          {#if lastAdded}{$t`Added "${headwordOf(lastAdded)}"`}{/if}
+        </p>
+      {/if}
       <OverrideFields shownFields={[...fields, ...(morphType.showPicker ? ['morphType'] as const : [])]}
         overrides={{vernacular: view.vernacular, analysis: view.analysis}}>
         <Editor.Root bind:this={editor}>
@@ -521,9 +588,10 @@
         </Editor.Root>
       </OverrideFields>
       <DuplicateCheckSection entry={storedEntry} {sense}
-        onNavigateToEntry={close}
+        onNavigateToEntry={closeForAnotherEntry}
         onAddMeaning={features.write && fields.some(id => id === 'gloss' || id === 'definition') ? addMeaningTo : undefined} busy={loading} />
     </div>
+    <SpecialLetterRow />
     {#if errors.length}
       <div class="text-end space-y-2" role="alert">
         {#each errors as error (error)}
@@ -532,7 +600,13 @@
       </div>
     {/if}
     <Dialog.DialogFooter>
-      <Button onclick={discard} variant="secondary">{$t`Cancel`}</Button>
+      <Button onclick={lastAdded ? close : discard} variant="secondary">{lastAdded ? $t`Close` : $t`Cancel`}</Button>
+      {#if allowAnother}
+        <Button onclick={e => createEntry(e, true)} variant="secondary" disabled={loading}
+          aria-keyshortcuts="Control+Enter Meta+Enter" title={platform.features.hasHardwareKeyboard ? primaryShortcut('Enter') : undefined}>
+          {$t`Add and start another`}
+        </Button>
+      {/if}
       <Button onclick={e => createEntry(e)} {loading}>
         {pt($t`Add entry`, $t`Add word`, viewService.currentView)}
       </Button>

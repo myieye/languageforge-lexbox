@@ -33,7 +33,7 @@ public class CrdtReviewApi(
 
     public async Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
     {
-        //a change without the list takes the mark away
+        //a mark without the list would ask for another check at once
         if (entries.Any(e => e.Seen is null)) throw new ArgumentException($"{nameof(CheckedEntry.Seen)} is missing", nameof(entries));
         var seen = entries.ToDictionary(e => e.EntryId, e => e.Seen);
         var toMark = (await GetEntryReviews(seen.Keys)).Where(r => r.State != ReviewState.Reviewed).Select(r => r.EntryId).ToArray();
@@ -45,6 +45,6 @@ public class CrdtReviewApi(
     public async Task RemoveReviewMark(Guid entryId)
     {
         if ((await GetEntryReviews([entryId])).Single().State == ReviewState.NotReviewed) return;
-        await harmonyChangeWriter.AddChange(new SetReviewMarkChange(ReviewMark.IdFor(entryId), entryId, null));
+        await harmonyChangeWriter.AddChange(new SetReviewMarkChange(ReviewMark.IdFor(entryId), entryId, null, removed: true));
     }
 }

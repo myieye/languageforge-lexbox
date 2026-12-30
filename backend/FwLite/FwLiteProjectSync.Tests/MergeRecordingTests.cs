@@ -6,8 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
-using SIL.LCModel.Core.Cellar;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.Infrastructure;
 
@@ -157,6 +158,40 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
         await SyncTwice();
 
         (await Entry(FwData, "B")).CitationForm[AudioWs].Should().Be(own);
+    }
+
+    [Fact]
+    public async Task RecordingsWithoutAFileHere_ArentJoined_InCustomFieldsToo()
+    {
+        CreateCustomFields(CellarPropertyType.MultiUnicode, CellarPropertyType.String);
+        var (cache, data) = (FwData.Cache, FwData.Cache.DomainDataByFlid);
+        var audio = cache.WritingSystemFactory.GetWsFromStr(AudioWs);
+        var metaData = cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
+        int CustomField(CellarPropertyType type) => metaData.GetFields(LexEntryTags.kClassId, true, (int)CellarPropertyTypeFilter.All)
+            .Single(f => metaData.IsCustom(f) && metaData.GetFieldType(f) == (int)type);
+        SetAll("A", "missing-other.wav");
+        SetAll("B", "missing-own.wav");
+        var (a, b) = (await Entry(FwData, "A"), await Entry(FwData, "B"));
+
+        await FwData.MergeEntries(a, b, b.Copy(), new Dictionary<Guid, Guid> { [Id("a1")] = Id("b1") }, true);
+
+        var entry = LexEntry("B");
+        new[]
+        {
+            entry.CitationForm.get_String(audio), entry.LexemeFormOA.Form.get_String(audio), LexSense("b1").Definition.get_String(audio),
+            data.get_MultiStringAlt(entry.Hvo, CustomField(CellarPropertyType.MultiUnicode), audio),
+            data.get_StringProp(entry.Hvo, CustomField(CellarPropertyType.String))
+        }.Select(t => t.Text).Should().AllBe("missing-own.wav");
+
+        void SetAll(string name, string fileName) => NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var (lexEntry, text) = (LexEntry(name), TsStringUtils.MakeString(fileName, audio));
+            lexEntry.CitationForm.set_String(audio, text);
+            lexEntry.LexemeFormOA.Form.set_String(audio, text);
+            lexEntry.SensesOS[0].Definition.set_String(audio, text);
+            data.SetMultiStringAlt(lexEntry.Hvo, CustomField(CellarPropertyType.MultiUnicode), audio, text);
+            data.SetString(lexEntry.Hvo, CustomField(CellarPropertyType.String), text);
+        });
     }
 
     /// <summary>Other tests leave files with the usual names</summary>

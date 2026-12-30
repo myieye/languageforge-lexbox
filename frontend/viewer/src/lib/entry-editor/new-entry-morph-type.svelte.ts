@@ -127,6 +127,7 @@ export class NewEntryMorphType {
     return this.#picked;
   }
 
+  /** `picked` keeps what the user picked before, for a word that comes back */
   reset(picked?: MorphTypeKind): void {
     this.#unusual = false;
     this.#picked = picked;

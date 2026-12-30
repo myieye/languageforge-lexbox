@@ -48,6 +48,41 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     [Fact]
     public Task WithDeletes_BothSidesAreTheSame() => RunSeeds(withDeletes: true);
 
+    public static TheoryData<string> Interruptions =>
+        [.. Enum.GetNames<Testing.FwHeadless.Services.CrashPoint>(), .. Enum.GetNames<SendReceiveFault>()];
+
+    /// <summary>
+    /// Seed 5, history 7 of <see cref="RandomMergeSyncTests"/> before it finished killed syncs, in short: FieldWorks merged B on into C while Lite merged A into it,
+    /// and that sync is stopped. If the next one took the merges in FwData for new ones, it would delete A and its meanings again.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Interruptions))]
+    public async Task BothSidesMerged_AndLiteUndoesItsMergeAfterAStoppedSync(string interruption)
+    {
+        Random = new Random(1);
+        await StartHistory();
+        await CreateEntry(FwData, "A", Sense("a1", "ea1"), Sense("a2", "ea2"), Sense("a3", "ea3"));
+        await CreateEntry(FwData, "B", Sense("b1", "eb1"), Sense("b2", "eb2"));
+        await CreateEntry(FwData, "C", Sense("c1", "ec1"));
+        await Import();
+        await MergeInLite("A", "B", ("a1", "b1"), ("a2", "b2"), ("a3", "b1"));
+        MergeInFieldWorks("B", "C");
+        if (Enum.TryParse<SendReceiveFault>(interruption, out var fault)) _simulation.Hub.NextFault = fault;
+        else _simulation.NextCrash = Enum.Parse<Testing.FwHeadless.Services.CrashPoint>(interruption);
+        // Without it there is nothing for hg to merge
+        if (fault is SendReceiveFault.MergeFails) _simulation.Hub.BeforeNextSend = () => _simulation.Hub.EditInFieldWorks(fwdata => fwdata);
+
+        (await TrySync())?.Status.Should().NotBe(SyncJobStatusEnum.Success);
+
+        _simulation.Hub.NextFault.Should().BeNull("the fault should have happened");
+        _simulation.NextCrash.Should().BeNull("the crash should have happened");
+        await Crdt.UndoMergeEntries(Id("A"));
+        // The second one settles what FieldWorks makes of a word that is new again
+        await Sync();
+        await Sync();
+        (await ShouldBeInSync()).Should().Be("A(a1:ea1 a2:ea2 a3:ea3) C(c1:ec1 b1:eb1 b2:eb2)");
+    }
+
     /// <summary>Several at once, each in projects of its own</summary>
     private async Task RunSeeds(bool withDeletes)
     {

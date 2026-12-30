@@ -186,8 +186,9 @@ public class LocalSyncHostTests : IAsyncLifetime
     [Fact]
     public async Task ResentCommits_DoNotMarkTheHostsReadCommentsUnreadAgain()
     {
+        var entry = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { { "en", "commented" } } });
         await _joiner.Api.CreateCommentThread(
-            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = Guid.NewGuid() },
+            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = entry.Id },
             new UserComment { Id = Guid.NewGuid(), Text = "from the joiner" });
         await _joiner.DataModel.SyncWith(HostWire());
         (await _host.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle("the comment came from someone else");

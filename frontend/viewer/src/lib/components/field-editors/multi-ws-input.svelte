@@ -5,8 +5,9 @@
 <script lang="ts">
   import {type IMultiString, type IWritingSystem} from '$lib/dotnet-types';
   import type {ReadonlyDeep} from 'type-fest';
-  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
+  import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
   import {Label} from '../ui/label';
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import OfferAudioButton from '$lib/components/audio/OfferAudioButton.svelte';
@@ -35,7 +36,9 @@
     offerAudio?: boolean;
   } = $props();
 
-  const {readonly = false, writingSystems, onchange, autofocus, notes, offerAudio = false} = $derived(constProps);
+  const {writingSystems, onchange, autofocus, notes, offerAudio = false} = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const readonly = $derived(fieldReadonly.current);
   let visibleWritingSystems = $derived(supportsAudio ? writingSystems : writingSystems.filter((ws) => !ws.isAudio));
 
   const rows = $derived(joinAudio(visibleWritingSystems));
@@ -81,6 +84,7 @@
           aria-describedby={note ? noteId : undefined}
           aria-invalid={note?.severity === 'error' || undefined}
           {readonly}
+          {...lettersAttribute(ws, readonly)}
           autofocus={autofocus && i === 0}
           autocorrect={autocorrectFor(ws)}
           onchange={() => onchange?.(ws.wsId, value[ws.wsId], value)}

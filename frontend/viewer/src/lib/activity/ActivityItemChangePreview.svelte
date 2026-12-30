@@ -19,7 +19,7 @@
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
   import {changeLabel} from './change-labels';
-  import {changeBadge, changeKind, headwordMovedOn, isLink, isReorder, linkEnds, oncePerEntry, parentCrumb} from './change-header';
+  import {changeBadge, changeKind, EVERYONE_VIEW_ASSIGNMENT_ID, headwordMovedOn, isLink, isReorder, linkEnds, oncePerEntry, parentCrumb} from './change-header';
   import {pt, tvt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
@@ -76,6 +76,10 @@
     ? (since.status === 'deleted' ? 'deleted' : undefined)
     : ownBadge === 'deleted' && isMerged ? 'merged' : ownBadge);
 
+  function sameName(name: string): AnchorText {
+    return {before: name, after: name};
+  }
+
   // The identity across the same span the diff shows
   const anchor = $derived.by((): AnchorText | undefined => {
     const currentView = viewService.currentView;
@@ -83,7 +87,9 @@
       case 'entry': return entryAnchor(writingSystemService, currentView, diffBefore as IEntry | undefined, diffAfter as IEntry | undefined);
       case 'sense': return senseAnchor(writingSystemService, currentView, diffBefore as ISense | undefined, diffAfter as ISense | undefined);
       case 'example': return exampleAnchor(writingSystemService, currentView, diffBefore as IExampleSentence | undefined, diffAfter as IExampleSentence | undefined);
-      case 'object': return objectAnchor(writingSystemService, context.entityType as ObjectType, diffBefore, diffAfter);
+      case 'object':
+        if (anySnapshot?.id === EVERYONE_VIEW_ASSIGNMENT_ID) return sameName($t`Default view`);
+        return objectAnchor(writingSystemService, context.entityType as ObjectType, diffBefore, diffAfter);
       // The word that the mark is about: the mark itself has no name
       case 'reviewMark': return affectedEntry && entryAnchor(writingSystemService, currentView, affectedEntry, affectedEntry);
       default: return undefined;

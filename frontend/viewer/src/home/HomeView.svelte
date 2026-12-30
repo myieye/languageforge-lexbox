@@ -187,6 +187,11 @@
   <div class="space-y-4 md:space-y-8">
     {#if localProjects.value}
       <WhatsNewHomeRow onOpen={() => whatsNewOpen = true} onHide={() => menuTrigger?.focus()}/>
+      {#if !localProjects.value.length}
+        <p class="mx-2 mt-4 md:mt-0">
+          {$t`Is your dictionary on Lexbox? You can download it below. To look around first, create the example project.`}
+        </p>
+      {/if}
     {/if}
     <section>
       <HomeSectionHeading title={$t`Local`}>

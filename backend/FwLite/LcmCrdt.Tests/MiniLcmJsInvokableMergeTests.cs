@@ -2,6 +2,7 @@ using FwLiteShared;
 using FwLiteShared.Events;
 using FwLiteShared.Services;
 using FwLiteShared.Sync;
+using LcmCrdt.Data;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -63,6 +64,34 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
     }
 
     [Fact]
+    public void OnlyFieldWorksProjects_OfferAllomorphs()
+    {
+        Create().SupportedFeatures().Allomorphs.Should().BeFalse();
+        Create(api: Mock.Of<IMiniLcmApi>(), project: new FwDataProject("sena-3", ProjectDataFormat.FwData)).SupportedFeatures().Allomorphs.Should().BeTrue();
+    }
+
+    /// <summary>Like every save, so that quitting or closing the project waits for it too</summary>
+    [Fact]
+    public async Task AnAllomorph_IsSavedAfterTheSavesBeforeIt()
+    {
+        var firstSave = new TaskCompletionSource();
+        var api = new Mock<IMiniLcmApi>();
+        api.Setup(a => a.DeleteEntry(It.IsAny<Guid>())).Returns(firstSave.Task);
+        var js = Create(api: api.Object, project: new FwDataProject("sena-3", ProjectDataFormat.FwData));
+        var before = js.DeleteEntry(Guid.NewGuid());
+
+        var allomorph = js.AddAllomorph(Guid.NewGuid(), Guid.NewGuid(), new() { ["en"] = "form" }, MorphTypeKind.Stem);
+        var allSaved = js.WaitForSentSaves();
+
+        await Task.Delay(200);
+        allomorph.IsCompleted.Should().BeFalse();
+        allSaved.IsCompleted.Should().BeFalse();
+        firstSave.SetResult();
+        await Task.WhenAll(before, allomorph, allSaved).WaitAsync(TimeSpan.FromSeconds(10));
+        api.Verify(a => a.AddAllomorph(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<MultiString>(), MorphTypeKind.Stem), Times.Once);
+    }
+
+    [Fact]
     public async Task MergesWithoutTheSwitch_KnowsWhereTheEntryWent_AndUndoes()
     {
         var js = Create(offerMerging: false);
@@ -96,6 +125,32 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
         await Create(api: api.Object).MergeEntries(entry with { Id = Guid.NewGuid() }, entry, entry, []);
 
         api.Verify(a => a.MergeEntries(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IReadOnlyDictionary<Guid, Guid>>(), true));
+    }
+
+    /// <summary>FieldWorks can only have what left this device</summary>
+    [Fact]
+    public async Task KnowsWhetherTheMergeWasSynced()
+    {
+        var js = Create();
+        var source = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        var target = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await UpdateSyncDate();
+        (await js.IsMergeSynced(source.Id)).Should().BeFalse("it isn't merged");
+        await js.MergeEntries(source, target, target, []);
+        (await js.IsMergeSynced(source.Id)).Should().BeFalse();
+
+        await UpdateSyncDate();
+
+        (await js.IsMergeSynced(source.Id)).Should().BeTrue();
+        await js.UndoMergeEntries(source.Id);
+        await js.MergeEntries(source, target, target, []);
+        (await js.IsMergeSynced(source.Id)).Should().BeFalse("this is another merge");
+
+        async Task UpdateSyncDate()
+        {
+            var repository = _fixture.GetService<SyncRepository>();
+            await repository.UpdateSyncDate(DateTimeOffset.UtcNow, (await repository.GetUnsyncedCommits()).Select(c => c.Id));
+        }
     }
 
     /// <summary>So that the history offers to undo only the last one</summary>

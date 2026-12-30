@@ -6,11 +6,12 @@ using LinqToDB.Async;
 using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
     public async Task<Sense?> GetSense(Guid senseId)
     {
@@ -35,7 +36,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task SubmitCreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        sense.Order = await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
+        sense.Order = await PickSenseOrder(repo, entryId, null, between);
         await harmonyChangeWriter.AddChanges(await CreateSenseChanges(entryId, sense, repo.SemanticDomains, await repo.GetKnownCustomFields([sense, .. sense.ExampleSentences])).ToArrayAsync());
     }
 
@@ -133,7 +134,8 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         if (kind == MoveKind.Reorder)
         {
             // the sense is gone or was reparented on this side: the reorder is moot, skip it
-            var sense = await repo.GetSense(senseId);
+            // (one that is only deleted here still gets it, for when it is restored)
+            var sense = await dataModel.GetLatest<Sense>(senseId);
             if (sense is null || sense.EntryId != entryId) return;
             await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, senseId, position)));
             return;
@@ -142,9 +144,12 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, senseId, position)));
     }
 
-    private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, Guid movedId, BetweenPosition between)
+    private async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, Guid? movedId, BetweenPosition? between)
     {
-        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between, movedId);
+        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), GetDeletedSibling, between, movedId);
+
+        async Task<Sense?> GetDeletedSibling(Guid id) =>
+            await dataModel.GetLatest<Sense>(id) is { } sense && sense.EntryId == entryId ? sense : null;
     }
 
     /// <summary>Stores FieldWorks' tree. Only for the sync with FieldWorks, which owns it.</summary>

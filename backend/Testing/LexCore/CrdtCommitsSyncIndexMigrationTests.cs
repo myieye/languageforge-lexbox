@@ -102,8 +102,7 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         await SeedCommits(10);
         await SlowDownIndexBuild(seconds: 2);
 
-        //without the seeding that follows, which can fail when several pods do it at the same moment
-        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => DbStartupService.MigrateOneAtATime(CreatePod().GetDbContext()))).WaitAsync(Timeout);
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Migrate(CreatePod().GetDbContext()))).WaitAsync(Timeout);
 
         await AssertMigrated();
     }
@@ -113,9 +112,52 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
     {
         await _dbContext.GetService<IMigrator>().MigrateAsync("20260916045229_AddOptedOutOfAnalyticsColumnToUser");
 
-        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => DbStartupService.MigrateOneAtATime(CreatePod().GetDbContext()))).WaitAsync(Timeout);
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Migrate(CreatePod().GetDbContext()))).WaitAsync(Timeout);
 
         await AssertMigrated();
+    }
+
+    [Fact]
+    public async Task SeveralPodsCanStartTogether()
+    {
+        //the first start adds what the pods seed, and the others write it again
+        for (var start = 0; start < 5; start++)
+        {
+            await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => StartPod(CreatePod()))).WaitAsync(Timeout);
+        }
+
+        await AssertMigrated();
+    }
+
+    [Fact]
+    public async Task SeveralPodsCanStartTogetherWithoutADatabase()
+    {
+        //which of them are too late, and how Postgres tells them, varies
+        for (var start = 0; start < 5; start++)
+        {
+            NpgsqlConnection.ClearAllPools();
+            await _dbContext.Database.EnsureDeletedAsync();
+
+            await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => StartPod(CreatePod()))).WaitAsync(Timeout);
+
+            await AssertMigrated();
+        }
+    }
+
+    [Fact]
+    public async Task AWaitingPodDoesNotBlockABuildThatIsConcurrent()
+    {
+        await DbStartupService.OneAtATime(_dbContext, async () =>
+        {
+            var waiting = DbStartupService.OneAtATime(CreatePod().GetDbContext(), () => Task.CompletedTask);
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            waiting.IsCompleted.Should().BeFalse();
+
+            await _dbContext.Database.ExecuteSqlRawAsync(BuildByHand);
+
+            waiting.IsCompleted.Should().BeFalse();
+        });
+        (await Indexes()).Should().Contain((SyncIndex, true));
     }
 
     [Fact]
@@ -232,6 +274,8 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         return pod;
     }
 
+    private static Task Migrate(LexBoxDbContext dbContext) => DbStartupService.OneAtATime(dbContext, () => dbContext.Database.MigrateAsync());
+
     private static async Task StartPod(ServiceProvider pod)
     {
         await pod.GetServices<IHostedService>().OfType<DbStartupService>().Single().StartAsync(CancellationToken.None);
@@ -281,9 +325,11 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         return connection;
     }
 
-    /// <summary>Sleeps at the end of the build, inside its transaction</summary>
+    /// <summary>Sleeps at the end of the build, inside its transaction. Not for the indexes of later migrations</summary>
     private Task SlowDownIndexBuild(int seconds) => Execute($"""
-        CREATE FUNCTION slow_index_build() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep({seconds}); END $$;
+        CREATE FUNCTION slow_index_build() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN
+            IF EXISTS (SELECT FROM pg_event_trigger_ddl_commands() WHERE object_identity LIKE '%{SyncIndex}%') THEN PERFORM pg_sleep({seconds}); END IF;
+        END $$;
         CREATE EVENT TRIGGER slow_index_build ON ddl_command_end WHEN TAG IN ('CREATE INDEX') EXECUTE FUNCTION slow_index_build();
         """);
 

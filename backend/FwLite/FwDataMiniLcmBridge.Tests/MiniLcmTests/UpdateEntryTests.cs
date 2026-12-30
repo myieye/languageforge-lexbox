@@ -99,7 +99,7 @@ public class UpdateEntryTests(ProjectLoaderFixture fixture) : UpdateEntryTestsBa
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task UpdateEntry_MoveSenseBetweenSubsenses(bool useNext)
+    public async Task UpdateEntry_MoveSenseBetweenSubsenses_StaysOutsideOfThem(bool useNext)
     {
         // Arrange
         var entryId = Guid.NewGuid();
@@ -143,18 +143,18 @@ public class UpdateEntryTests(ProjectLoaderFixture fixture) : UpdateEntryTestsBa
             : new BetweenPosition(senseId1_1, null);
         await Api.MoveSense(entryId, senseId2, between);
 
-        // Assert
+        // Assert: only FieldWorks changes the tree
         var updatedEntry = await Api.GetEntry(entryId);
         updatedEntry.Should().NotBeNull();
         updatedEntry.Senses.Select(s => s.Id).Should()
-            .BeEquivalentTo([senseId1, senseId1_1, senseId2, senseId1_2],
+            .BeEquivalentTo(useNext ? [senseId2, senseId1, senseId1_1, senseId1_2] : new[] { senseId1, senseId1_1, senseId1_2, senseId2 },
             options => options.WithStrictOrdering());
 
         lexEntry = fwApi.EntriesRepository.GetObject(entryId);
         lexEntry.SensesOS.Select(s => s.Id.Guid).Should()
-            .BeEquivalentTo([senseId1]);
-        lexEntry.SensesOS[0].SensesOS.Select(s => s.Id.Guid).Should()
-            .BeEquivalentTo([senseId1_1, senseId2, senseId1_2]);
+            .BeEquivalentTo([senseId1, senseId2]);
+        lexEntry.SensesOS.Single(s => s.Guid == senseId1).SensesOS.Select(s => s.Id.Guid).Should()
+            .BeEquivalentTo([senseId1_1, senseId1_2]);
     }
 
     [Theory]

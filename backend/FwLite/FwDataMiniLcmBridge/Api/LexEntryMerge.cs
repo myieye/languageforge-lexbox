@@ -236,6 +236,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     /// </summary>
     private void MoveCustomFields(ICmObject from, ICmObject into)
     {
+        ForgetDeletedItems(from);
+        ForgetDeletedItems(into);
         var metaData = Cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
         var data = Cache.DomainDataByFlid;
         foreach (var field in metaData.GetFields(from.ClassID, true, (int)CellarPropertyTypeFilter.OwningAtomic).Where(metaData.IsCustom))
@@ -267,6 +269,30 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
                         data.SetMultiStringAlt(into.Hvo, field, ws, string.IsNullOrEmpty(other.Text) ? text : TsStringUtils.MergeString(text, other, true));
                     }
                     break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// When a list item is deleted, liblcm mostly leaves its id in custom fields with room for one item, and saves it.
+    /// MergeObject throws for such a field, and so does every other way to read or clear it.
+    /// </summary>
+    private void ForgetDeletedItems(ICmObject obj)
+    {
+        var metaData = Cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
+        lock (Cache)
+        {
+            var properties = CustomProperties(Cache);
+            foreach (var field in metaData.GetFields(obj.ClassID, true, (int)CellarPropertyTypeFilter.ReferenceAtomic).Where(metaData.IsCustom))
+            {
+                var isDeleted = properties.GetValueOrDefault(new(obj, field)) switch
+                {
+                    ICmObject item => !item.IsValidObject,
+                    // As it is in the file, until something reads it
+                    ICmObjectId id => !Cache.ServiceLocator.ObjectRepository.IsValidObjectId(id.Guid),
+                    _ => false
+                };
+                if (isDeleted) properties.Remove(new(obj, field));
             }
         }
     }

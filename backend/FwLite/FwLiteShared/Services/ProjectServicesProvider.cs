@@ -41,13 +41,6 @@ public class ProjectServicesProvider(
         await service.Value.DisposeAsync();
     }
 
-    [JSInvokable]
-    public string? TryGetCrdtProjectName(string code)
-    {
-        var crdtProject = crdtProjectsService.GetProject(code);
-        return crdtProject?.Data?.Name;
-    }
-
     /// <returns>null when the project doesn't exist (any more), e.g. the saved last page points at a deleted project</returns>
     [JSInvokable]
     public Task<ProjectScope?> OpenCrdtProject(string code)

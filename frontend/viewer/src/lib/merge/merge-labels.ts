@@ -43,8 +43,8 @@ export function useMergeLabels() {
       const fields = {...entityConfig.entry, ...entityConfig.sense};
       return pt(get(tvt)(fields[conflict.field].label), viewService.currentView);
     },
-    /** The value that isn't kept */
-    lost(conflict: MergeConflict): {text: string; wsId?: string} {
+    /** The value that wasn't chosen */
+    notChosen(conflict: MergeConflict): {text: string; wsId?: string} {
       const side = conflict.keep === 'target' ? 'source' : 'target';
       return {text: this.value(conflict, side), wsId: wsIdOf(conflict, side)};
     },

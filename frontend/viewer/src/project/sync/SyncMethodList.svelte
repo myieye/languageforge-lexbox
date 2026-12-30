@@ -46,7 +46,7 @@
     if (error) onErrorEvent(error);
   });
   const rememberedFolder = resource(() => showFolder, async (show) => show ? service.getRememberedSyncFolder() : undefined);
-  const cloudIcon = $derived(syncStatus === SyncStatus.Offline ? 'i-mdi-cloud-off-outline' : 'i-mdi-cloud-outline');
+  const cloudIcon = $derived(syncStatus === SyncStatus.Offline || syncStatus === SyncStatus.NoAccess ? 'i-mdi-cloud-off-outline' : 'i-mdi-cloud-outline');
 </script>
 
 <div class="flex flex-col gap-4 max-md:mt-8">
@@ -81,6 +81,8 @@
           {$t`Not logged in`}
         {:else if syncStatus === SyncStatus.NoServer}
           {projectContext.projectData?.serverId ? $t`No server configured` : $t`Only on this device`}
+        {:else if syncStatus === SyncStatus.NoAccess}
+          {$t`No access to this project`}
         {:else}
           {$t`Sync failed`}
         {/if}

@@ -271,6 +271,19 @@ public class SyncWorker(
 {
     public async Task<SyncJobResult> ExecuteSync(CancellationToken stoppingToken, bool onlyHarmony = false)
     {
+        try
+        {
+            return await ExecuteSyncInternal(stoppingToken, onlyHarmony);
+        }
+        catch (UnreadableFwDataException e)
+        {
+            logger.LogError(e, "The sync stopped because the FieldWorks project can't be read completely");
+            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
+        }
+    }
+
+    private async Task<SyncJobResult> ExecuteSyncInternal(CancellationToken stoppingToken, bool onlyHarmony)
+    {
         using var activity = FwHeadlessActivitySource.Value.StartActivity();
         activity?.SetTag("app.project_id", projectId);
         logger.LogInformation("About to execute sync request for {projectId}", projectId);

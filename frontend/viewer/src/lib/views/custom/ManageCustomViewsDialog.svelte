@@ -8,8 +8,10 @@
   import CreateCustomViewDialog from './CreateCustomViewDialog.svelte';
   import EditCustomViewDialog from './EditCustomViewDialog.svelte';
   import {useDialogsService} from '$lib/services/dialogs-service';
+  import DefaultViewSelect from './DefaultViewSelect.svelte';
   import {useCustomViewService} from '$project/data/custom-view-service.svelte';
   import {ViewBase, type ICustomView} from '$lib/dotnet-types';
+  import {watch} from 'runed';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
 
   interface Props {
@@ -26,6 +28,7 @@
   let createOpen = $state(false);
   let editOpen = $state(false);
   let editValue = $state<ICustomView | undefined>(undefined);
+  let beforeEdit: ICustomView | undefined;
 
   const subDialogOpen = $derived(createOpen || editOpen);
   // We close the "manage" dialog if a "sub" dialog is open, because
@@ -34,8 +37,14 @@
   const manageOpen = $derived(open && !subDialogOpen);
   useBackHandler({addToStack: () => open, onBack: () => open = false, key: 'manage-custom-views-dialog'});
 
+  // Another manager may have changed them since the project was opened
+  watch(() => open, (isOpen) => {
+    if (isOpen) void customViewService.refresh();
+  });
+
   function openEdit(view: ICustomView) {
     editValue = structuredClone($state.snapshot(view));
+    beforeEdit = $state.snapshot(view);
     editOpen = true;
   }
 
@@ -63,7 +72,9 @@
   }
 
   async function onDelete(view: ICustomView) {
-    const shouldDelete = await dialogsService.promptDelete($t`custom view`, view.name);
+    const shouldDelete = await dialogsService.promptDelete($t`custom view`, view.name, view.id === customViewService.defaultViewId
+      ? {details: $t`This is the default view. People who haven't chosen a view will see ${FW_LITE_VIEW.name}.`}
+      : undefined);
     if (!shouldDelete) return;
     await customViewService.delete(view.id);
   }
@@ -71,15 +82,18 @@
   async function onSave(result: ICustomView) {
     if (!result.id) throw new Error('Edited custom view missing ID');
     if (result.id !== editValue?.id) throw new Error('Custom view IDs don\'t match')
-    await customViewService.update(result);
+    await customViewService.update(result, beforeEdit);
   }
 </script>
 
-<ResponsiveDialog bind:open={() => manageOpen, (v) => { if (!v) open = false; }} title={$t`Manage custom views`} contentProps={{class: 'max-w-lg'}}>
-  <div class="space-y-3">
+<ResponsiveDialog bind:open={() => manageOpen, (v) => { if (!v) open = false; }} title={$t`Manage views`} contentProps={{class: 'max-w-lg'}}>
+  <div class="space-y-4">
+    <DefaultViewSelect />
+    <div class="space-y-3">
+    <h3 class="font-medium">{$t`Custom views`}</h3>
     <div class="sr-only" role="status">{status}</div>
     <div class="flex items-center justify-between gap-x-4 gap-y-2 max-sm:flex-col max-sm:items-stretch">
-      <p class="text-sm text-muted-foreground">{$t`Custom views are shared with everyone in this project. Each person chooses which view they use.`}</p>
+      <p class="text-sm text-muted-foreground">{$t`Custom views are shared with everyone in this project. Everyone can choose another view.`}</p>
       <Button icon="i-mdi-plus" class="shrink-0" onclick={() => createOpen = true}>
         {$t`New custom view`}
       </Button>
@@ -97,20 +111,25 @@
                 {$t`Based on ${view.base === ViewBase.FieldWorks ? FW_CLASSIC_VIEW.name : FW_LITE_VIEW.name}`}
               </div>
             </div>
-            {#if view.id === viewService.currentView.id}
-              <Badge variant="secondary" class="mx-1">{$t`Current`}</Badge>
-            {:else}
-              <Button
-                variant="outline"
-                size="sm"
-                class="mx-1 shrink-0"
-                title={$t`Use ${view.name}`}
-                aria-label={$t`Use ${view.name}`}
-                onclick={(e) => use(view, e.currentTarget)}
-              >
-                {$t`Use`}
-              </Button>
-            {/if}
+            <div class="flex shrink-0 items-center gap-1 max-sm:flex-col">
+              {#if view.id === customViewService.defaultViewId}
+                <Badge variant="outline" class="ms-1">{$t`Default`}</Badge>
+              {/if}
+              {#if view.id === viewService.currentView.id}
+                <Badge variant="secondary" class="mx-1">{$t`Current`}</Badge>
+              {:else}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="mx-1 shrink-0"
+                  title={$t`Use ${view.name}`}
+                  aria-label={$t`Use ${view.name}`}
+                  onclick={(e) => use(view, e.currentTarget)}
+                >
+                  {$t`Use`}
+                </Button>
+              {/if}
+            </div>
             <Button
               variant="ghost"
               size="icon"
@@ -134,6 +153,7 @@
         {/each}
       </ul>
     {/if}
+    </div>
   </div>
 </ResponsiveDialog>
 

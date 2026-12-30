@@ -42,9 +42,9 @@ test.describe('Morph type of an existing entry', () => {
     await expect(select).toHaveText('suffix');
     await select.click();
 
-    const stem = page.getByRole('option', {name: 'stem (Only possible in FieldWorks Classic)', exact: true});
+    const stem = page.getByRole('option', {name: 'stem (Only in FieldWorks)', exact: true});
     await expect(stem).toHaveAttribute('aria-disabled', 'true');
-    await expect(stem).toContainText('Only possible in FieldWorks Classic');
+    await expect(stem).toContainText('Only in FieldWorks');
     await expect(page.getByRole('option', {name: /^circumfix/})).toHaveAttribute('aria-disabled', 'true');
     await stem.click({force: true});
     await expect(stem).toBeVisible();
@@ -86,7 +86,7 @@ test.describe('Morph type of an existing entry', () => {
     const id = await openWord(page, 'Stem');
     await page.setViewportSize({width: 390, height: 780});
     await morphTypeField(page).getByRole('combobox').click();
-    await expect(page.getByRole('dialog').getByText('Only possible in FieldWorks Classic').first()).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Only in FieldWorks').first()).toBeVisible();
     await page.getByRole('option', {name: 'phrase', exact: true}).click();
     await expect.poll(() => savedMorphType(page, id)).toBe('Phrase');
   });

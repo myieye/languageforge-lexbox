@@ -466,6 +466,11 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.GetEntryLetters(query, options);
     }
 
+    public async Task<WordLetters[]> GetWordLetters()
+    {
+        return await entryApi.GetWordLetters();
+    }
+
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await entryApi.BulkCreateEntries(entries);
@@ -764,14 +769,24 @@ public partial class CrdtMiniLcmApi(
         return await customViewApi.CreateCustomView(customView);
     }
 
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
-        return await customViewApi.UpdateCustomView(customView);
+        return await customViewApi.UpdateCustomView(customView, before);
     }
 
     public async Task DeleteCustomView(Guid id)
     {
         await customViewApi.DeleteCustomView(id);
+    }
+
+    public Task<string?> GetDefaultView()
+    {
+        return customViewApi.GetDefaultView();
+    }
+
+    public async Task SetDefaultView(string? viewId)
+    {
+        await customViewApi.SetDefaultView(viewId);
     }
     #endregion
 
@@ -779,6 +794,12 @@ public partial class CrdtMiniLcmApi(
     public IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
     {
         return reversalEntryApi.GetReversalEntries(writingSystem);
+    }
+
+    /// <summary>For the sync: the links to these senses are there too, also when the sense is deleted</summary>
+    public IAsyncEnumerable<ReversalEntry> GetReversalEntries(IReadOnlySet<Guid> shownDeletedSenses)
+    {
+        return reversalEntryApi.GetReversalEntries(shownDeletedSenses: shownDeletedSenses);
     }
 
     public async Task<ReversalEntry?> GetReversalEntry(Guid id)
@@ -855,6 +876,11 @@ public partial class CrdtMiniLcmApi(
         return commentApi.GetCommentThreads(subjectType, subjectId, includeComments);
     }
 
+    public async Task<EntryComments> GetEntryComments(Guid entryId)
+    {
+        return await commentApi.GetEntryComments(entryId);
+    }
+
     public async Task<CommentThread?> GetCommentThread(Guid id)
     {
         return await commentApi.GetCommentThread(id);
@@ -878,6 +904,11 @@ public partial class CrdtMiniLcmApi(
     public IAsyncEnumerable<UserComment> GetUnreadCommentsForSubject(SubjectType subjectType, Guid subjectId)
     {
         return commentApi.GetUnreadCommentsForSubject(subjectType, subjectId);
+    }
+
+    public IAsyncEnumerable<UserComment> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        return commentApi.GetUnreadCommentsForEntry(entryId);
     }
 
     public async Task<int> CountUnreadComments(Guid? threadId = null)

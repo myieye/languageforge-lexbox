@@ -6,6 +6,7 @@
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import {Icon} from '$lib/components/ui/icon';
   import type {ICustomFieldDefinition, ISense} from '$lib/dotnet-types';
+  import {senseNumbers} from '$lib/entry-editor/sense-numbers';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {asString, useWritingSystemService} from '$project/data';
@@ -32,11 +33,12 @@
   const sourceName = $derived(labels.word(merge.source));
   const wordConflicts = $derived(plan.conflicts.filter(conflict => !conflict.senseId));
   const senses = $derived(plan.result.senses);
+  const numbers = $derived(senseNumbers(senses));
   const originals = $derived(new Map([...merge.target.senses, ...merge.source.senses].map(sense => [sense.id, sense])));
 
   const meaning = $derived(pt($t`Sense`, $t`Meaning`, view));
   function nameOf(sense: ISense): string {
-    const number = senses.findIndex(({id}) => id === sense.id) + 1;
+    const number = numbers[senses.findIndex(({id}) => id === sense.id)];
     const text = writingSystemService.viewFirstGlossOrDef(sense, view);
     return [`${meaning} ${number}`, text].filter(Boolean).join(': ');
   }
@@ -224,12 +226,16 @@
     </div>
   {/if}
 
+  {#if plan.keptAsAllomorph.length}
+    <p class="text-sm text-muted-foreground wrap-anywhere" data-testid="merge-allomorph">{$t`Kept as an allomorph: ${plan.keptAsAllomorph.map(conflict => labels.notChosen(conflict).text).join(' / ')}`}</p>
+  {/if}
+
   {#if plan.dropped.length || plan.lostFormatting.length || plan.linksBetween}
     <section aria-labelledby="merge-lost">
       <h2 id="merge-lost" tabindex="-1" class="mb-2 rounded text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{$t`Will be lost`}</h2>
       <ul class="divide-y rounded-lg border text-sm" data-testid="merge-lost">
         {#each plan.dropped as conflict (conflict.key)}
-          {@const lost = labels.lost(conflict)}
+          {@const lost = labels.notChosen(conflict)}
           <li class="flex items-center gap-2 px-3 py-2">
             <span class="min-w-0 grow wrap-anywhere">
               <span class="text-muted-foreground">{[labels.field(conflict), labels.writingSystem(lost.wsId)].filter(Boolean).join(' · ')}</span>

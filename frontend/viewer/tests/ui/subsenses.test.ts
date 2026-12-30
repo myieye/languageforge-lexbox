@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
 // FieldWorks' tree: move(run(flee),walk),stay
@@ -35,6 +36,18 @@ function headings(page: Page) {
   return page.getByRole('heading', {level: 2, name: /^Meaning \d/});
 }
 
+function reorderButton(page: Page, index: number) {
+  return headings(page).nth(index).locator('..').getByRole('button').first();
+}
+
+/** What was saved */
+async function glosses(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const entries = await window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('subsenses');
+    return entries[0].senses.map(s => s.gloss.en);
+  });
+}
+
 async function lefts(page: Page): Promise<number[]> {
   const boxes = await Promise.all((await headings(page).all()).map(h => h.boundingBox()));
   return boxes.map(b => Math.round(b!.x));
@@ -49,6 +62,7 @@ test.describe('Subsenses', () => {
     expect(run).toBeGreaterThan(move);
     expect(flee).toBeGreaterThan(run);
     expect([walk, stay]).toEqual([run, move]);
+    await expect(headings(page).nth(2).locator('..').getByRole('button', {name: 'Delete Meaning 1.1.1'})).toBeVisible();
   });
 
   test('are only numbered on a phone', async ({page}) => {
@@ -59,16 +73,51 @@ test.describe('Subsenses', () => {
     expect(new Set(await lefts(page)).size).toBe(1);
   });
 
-  test('have the same numbers in the list for reordering', async ({page}) => {
+  test('move with their meaning', async ({page}) => {
     await open(page);
 
-    await headings(page).nth(2).locator('..').getByRole('button').first().click();
+    await reorderButton(page, 0).click();
     const items = page.getByRole('menuitem');
-    await expect(items).toHaveText(['1: move', '1.1: run', '1.1.1: flee', '1.2: walk', '2: stay'], {useInnerText: true});
+    await expect(items).toHaveText(['1: move', '2: stay'], {useInnerText: true});
+    await items.nth(1).hover();
+    await expect(items).toHaveText(['1: stay', '2: move'], {useInnerText: true});
+    await items.nth(1).click();
 
-    // shown where it would go, with the numbers it would get
-    await items.nth(3).hover();
-    await expect(items).toHaveText(['1: move', '1.1: run', '1.2: walk', '2: flee', '3: stay'], {useInnerText: true});
+    await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 2', 'Meaning 2.1', 'Meaning 2.1.1', 'Meaning 2.2'], {useInnerText: true});
+    await expect.poll(() => glosses(page)).toEqual(['stay', 'move', 'run', 'flee', 'walk']);
+  });
+
+  test('move only under their own meaning', async ({page}) => {
+    await open(page);
+
+    await reorderButton(page, 3).click();
+    const items = page.getByRole('menuitem');
+    await expect(items).toHaveText(['1.1: run', '1.2: walk'], {useInnerText: true});
+    await items.first().hover();
+    await expect(items).toHaveText(['1.1: walk', '1.2: run'], {useInnerText: true});
+    await items.first().click();
+
+    await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 1.1', 'Meaning 1.2', 'Meaning 1.2.1', 'Meaning 2'], {useInnerText: true});
+    await expect.poll(() => glosses(page)).toEqual(['move', 'walk', 'run', 'flee', 'stay']);
+    // "flee" is the only subsense of "run": it can only be deleted
+    await expect(headings(page).nth(3).locator('..').getByRole('button')).toHaveCount(1);
+  });
+
+  test('keep their numbers, but no buttons, when a view makes every field of a meaning read-only', async ({page}) => {
+    await open(page);
+    await expect(headings(page).nth(2).locator('..').getByRole('button')).not.toHaveCount(0);
+    await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
+      id: crypto.randomUUID(), name: 'Only the word', base, entryFields: [{fieldId: 'lexemeForm'}],
+      senseFields: [{fieldId: 'gloss', isReadOnly: true}, {fieldId: 'definition', isReadOnly: true}], exampleFields: [],
+    }), ViewBase.FwLite);
+    await page.locator('button:has(.i-mdi-layers)').first().click();
+    await page.getByRole('radio', {name: 'Only the word'}).click();
+    await page.keyboard.press('Escape');
+
+    await expect(page.locator('[data-field-id="gloss"] input[readonly]').first()).toBeVisible();
+    await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 1.1', 'Meaning 1.1.1', 'Meaning 1.2', 'Meaning 2'], {useInnerText: true});
+    await expect(headings(page).nth(2).locator('..').getByRole('button')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Add Meaning'})).toHaveCount(0);
   });
 
   test('stay when their meaning is deleted', async ({page}) => {

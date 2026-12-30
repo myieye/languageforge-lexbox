@@ -78,6 +78,7 @@ public class EntryRestoreTests : IAsyncLifetime
         [typeof(MorphType)] = "belongs to the project",
         [typeof(WritingSystem)] = "belongs to the project",
         [typeof(CustomView)] = "belongs to the project",
+        [typeof(ViewAssignment)] = "belongs to the project",
         [typeof(Plugin)] = "belongs to the project",
         [typeof(RemoteResource<LcmFileMetadata>)] = "belongs to the project",
     };
@@ -745,6 +746,105 @@ public class EntryRestoreTests : IAsyncLifetime
 
         (await newDevice.Api.GetEntry(target.Id))!.Senses.Should().ContainSingle(s => s.Id == senseId)
             .Which.ExampleSentences.Should().ContainSingle();
+    }
+
+    /// <summary>The sense had the link before it was moved, or got it afterwards</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task LinkToASenseThatWasMovedBefore_ComesBackWithTheEntryItIsInNow(bool restoreComplexForm, bool linkedAfterTheMove)
+    {
+        var oldComponent = await CreateEntry("old component", NewSense("moves"));
+        var component = await CreateEntry("component");
+        var complexForm = await CreateEntry("complex form");
+        var senseId = oldComponent.Senses[0].Id;
+        if (!linkedAfterTheMove) await Link(oldComponent.Id);
+        await Api.MoveSense(component.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        if (linkedAfterTheMove) await Link(component.Id);
+
+        var deletedId = restoreComplexForm ? complexForm.Id : component.Id;
+        await Api.DeleteEntry(deletedId);
+        (await Service.RestoreEntry(deletedId)).LeftOut.Should().BeEmpty();
+
+        await ShouldHaveTheLink();
+        await _fixture.DataModel.RegenerateSnapshots();
+        await ShouldHaveTheLink();
+        // The link has nothing to do with this one any more
+        await Api.DeleteEntry(oldComponent.Id);
+        await Service.RestoreEntry(oldComponent.Id);
+        await ShouldHaveTheLink();
+
+        async Task Link(Guid componentId) => await Api.CreateComplexFormComponent(
+            new ComplexFormComponent { ComplexFormEntryId = complexForm.Id, ComponentEntryId = componentId, ComponentSenseId = senseId });
+        async Task ShouldHaveTheLink()
+        {
+            (await Api.GetEntry(component.Id))!.Senses.Should().ContainSingle().Which.Id.Should().Be(senseId);
+            var link = (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+            (link.ComponentEntryId, link.ComponentSenseId).Should().Be((component.Id, senseId));
+            (await Api.GetEntry(component.Id))!.ComplexForms.Should().ContainSingle();
+            (await Api.GetEntry(oldComponent.Id))!.ComplexForms.Should().BeEmpty();
+        }
+    }
+
+    /// <summary>The link comes back with the second of the two, whatever was deleted first</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task BothEndsOfALinkToAMovedSenseDeleted_LinkComesBackWithTheSecondOne(bool deleteComplexFormFirst, bool restoreComplexFormFirst)
+    {
+        var oldComponent = await CreateEntry("old component", NewSense("moves"));
+        var component = await CreateEntry("component");
+        var complexForm = await CreateEntry("complex form");
+        var senseId = oldComponent.Senses[0].Id;
+        await Api.CreateComplexFormComponent(new ComplexFormComponent { ComplexFormEntryId = complexForm.Id, ComponentEntryId = oldComponent.Id, ComponentSenseId = senseId });
+        await Api.MoveSense(component.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        foreach (var id in InOrder(deleteComplexFormFirst)) await Api.DeleteEntry(id);
+
+        foreach (var id in InOrder(restoreComplexFormFirst)) await Service.RestoreEntry(id);
+
+        var link = (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+        (link.ComponentEntryId, link.ComponentSenseId).Should().Be((component.Id, senseId));
+
+        Guid[] InOrder(bool complexFormFirst) => complexFormFirst ? [complexForm.Id, component.Id] : [component.Id, complexForm.Id];
+    }
+
+    [Fact]
+    public async Task LinkThatWentWithTheOldEntryOfAMovedSense_ComesBackWithTheComplexForm()
+    {
+        var oldComponent = await CreateEntry("old component", NewSense("moves"));
+        var component = await CreateEntry("component");
+        var complexForm = await CreateEntry("complex form");
+        var senseId = oldComponent.Senses[0].Id;
+        await Api.CreateComplexFormComponent(new ComplexFormComponent { ComplexFormEntryId = complexForm.Id, ComponentEntryId = oldComponent.Id, ComponentSenseId = senseId });
+        await Api.MoveSense(component.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteEntry(oldComponent.Id);
+        await Api.DeleteEntry(complexForm.Id);
+
+        (await Service.RestoreEntry(complexForm.Id)).LeftOut.Should().BeEmpty();
+
+        var link = (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+        (link.ComponentEntryId, link.ComponentSenseId).Should().Be((component.Id, senseId));
+    }
+
+    [Fact]
+    public async Task ReversalLinkToAMovedSense_ComesBackWithTheEntryItIsInNow()
+    {
+        var oldEntry = await CreateEntry("old entry", NewSense("moves"));
+        var entry = await CreateEntry("entry");
+        var senseId = oldEntry.Senses[0].Id;
+        var reversalEntry = new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", Form = { ["en"] = "reversal" }, SenseIds = [senseId] };
+        await Api.CreateReversalEntries([reversalEntry]);
+        await Api.MoveSense(entry.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await Api.DeleteEntry(entry.Id);
+        (await Api.GetReversalEntriesForSense(senseId).ToArrayAsync()).Should().BeEmpty();
+        await Service.RestoreEntry(entry.Id);
+
+        (await Api.GetReversalEntriesForSense(senseId).SingleAsync()).Id.Should().Be(reversalEntry.Id);
     }
 
     [Theory]

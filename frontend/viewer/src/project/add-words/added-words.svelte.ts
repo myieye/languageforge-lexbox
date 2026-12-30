@@ -36,7 +36,6 @@ const CLOSING_MS = 1000;
 
 /** A word added on this device in this visit. What isn't saved yet is also in the store. */
 export class AddedWord {
-  readonly id: string;
   readonly data: StoredWord;
   status = $state<'saving' | 'saved' | 'failed'>('saving');
   word = $state<string>();
@@ -49,14 +48,17 @@ export class AddedWord {
   running: Promise<void> | undefined;
 
   constructor(data: StoredWord) {
-    this.id = data.id;
     this.data = data;
     this.show();
   }
 
+  get id(): string {
+    return this.data.id;
+  }
+
   show() {
-    const {word, gloss, topic, recording, photo} = this.data;
-    this.word = word;
+    const {word, marked, gloss, topic, recording, photo} = this.data;
+    this.word = marked ?? word;
     this.gloss = gloss;
     this.topic = topic;
     this.soundUrl ??= recording && URL.createObjectURL(asFile(recording));
@@ -334,7 +336,7 @@ export class AddedWords {
     }
   }
 
-  async #forget(word: AddedWord): Promise<void> {
+  async #forget(word: {id: string}): Promise<void> {
     try {
       await this.#options.store.delete(word.id);
     } catch (error) {
@@ -384,9 +386,10 @@ export class AddedWords {
 
     // More can arrive while this is saved
     await this.#options.languagesReady();
-    const saving = {...data, recording: data.recording?.mediaUri ? data.recording : undefined, photo: data.photo?.mediaUri ? data.photo : undefined};
     const existing = await unlessConnectionLost(() => api.getEntry(data.id));
-    if (!existing && data.saved) return false;
+    if (!existing && data.saved && !(await this.#startOver(data))) return false;
+    if (existing) this.#replaceMovedSense(data, existing);
+    const saving = {...data, recording: data.recording?.mediaUri ? data.recording : undefined, photo: data.photo?.mediaUri ? data.photo : undefined};
     if (existing) {
       const sense = existing.senses.find(({id}) => id === data.senseId);
       if (sense && this.#isNew(saving, 'photo') && !sense.pictures.some(({id}) => id === data.pictureId)) {
@@ -400,6 +403,31 @@ export class AddedWords {
     }
     data.saved = {word: saving.marked ?? saving.word, gloss: saving.gloss, recording: saving.recording?.mediaUri, photo: saving.photo?.mediaUri};
     return true;
+  }
+
+  /**
+   * The word is gone, but got something new here since. Then it becomes a new word, or that would be lost.
+   * A text alone doesn't bring back what somebody deleted, but it does if the word was merged.
+   */
+  async #startOver(data: StoredWord): Promise<boolean> {
+    if (!this.#isNew(data, 'recording') && !this.#isNew(data, 'photo')) {
+      if (!this.#isNew(data, 'word') && !this.#isNew(data, 'gloss')) return false;
+      if (!(await unlessConnectionLost(() => this.#options.api().getMergedInto(data.id)))) return false;
+    }
+    const goneId = data.id;
+    Object.assign(data, {id: randomId(), senseId: randomId(), pictureId: randomId(), saved: undefined});
+    await this.#store({...data});
+    await this.#forget({id: goneId});
+    return true;
+  }
+
+  /** Its meaning is in another word now, or gone. Nothing can be added to it from here, and its id can't be used again. */
+  #replaceMovedSense(data: StoredWord, entry: IEntry): void {
+    const wasSaved = data.saved && (data.topic || data.saved.gloss || data.saved.photo);
+    if (!wasSaved || entry.senses.some(({id}) => id === data.senseId)) return;
+    if (!this.#isNew(data, 'gloss') && !this.#isNew(data, 'photo')) return;
+    data.senseId = randomId();
+    data.saved = {...data.saved, gloss: undefined};
   }
 
   /** What was saved before may have been corrected elsewhere since */

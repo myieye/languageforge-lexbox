@@ -68,6 +68,18 @@ async function openMerge(page: Page) {
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
 }
 
+test('numbers the meanings below another one as the word itself does', async ({page}) => {
+  const [stays, ...others] = words();
+  stays.senses[1].parentSenseId = 's1';
+  await start(page, [stays, ...others]);
+  await openMerge(page);
+
+  await expect(page.getByTestId('merge-preview')).toContainText('1.1');
+  await expect(page.getByRole('heading', {name: /^Meaning /})).toHaveText(['Meaning 1: child', 'Meaning 1.1: beginner', 'Meaning 2: Child; young one']);
+  await page.getByRole('button', {name: 'Join with another meaning'}).last().click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Meaning 1: child', 'Meaning 1.1: beginner']);
+});
+
 test('merges a duplicate, combines the same meaning, and undoes it', async ({page}) => {
   await start(page);
   const before = [await getEntry(page, STAYS), await getEntry(page, GOES)];
@@ -137,6 +149,22 @@ test('lists what is lost, and swaps the two', async ({page}) => {
   await expect.poll(async () => (await getEntry(page, GOES))?.lexemeForm.seh).toBe('karumba');
   expect(await getEntry(page, STAYS)).toBeFalsy();
   expect((await getEntry(page, GOES))!.senses).toHaveLength(3);
+});
+
+test('in a FieldWorks project, the other lexeme form is kept as an allomorph', async ({page}) => {
+  const [stays, goes] = words();
+  await start(page, [stays, {...goes, lexemeForm: {seh: 'karumba'}}]);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setAllomorphs([]));
+  await openEntry(page, STAYS);
+  await openPicker(page);
+  await page.getByRole('dialog').getByRole('textbox').fill('karumba');
+  await candidates(page).filter({hasText: 'karumba'}).click();
+
+  await expect(page.getByTestId('merge-allomorph')).toHaveText('Kept as an allomorph: karumba');
+  await expect(summary(page)).toHaveText('Everything is kept');
+  await expect(page.getByTestId('merge-lost')).toBeHidden();
+  await page.locator('[data-merge-choice^="entry|lexemeForm"]').getByRole('radio', {name: 'karumba'}).click();
+  await expect(page.getByTestId('merge-allomorph')).toHaveText('Kept as an allomorph: kalumba');
 });
 
 test('lists formatting that is lost although the text is kept', async ({page}) => {

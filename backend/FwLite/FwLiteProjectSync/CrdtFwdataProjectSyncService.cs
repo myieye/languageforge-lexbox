@@ -68,6 +68,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         // liblcm would save by itself after 5 minutes, and a sync that stops after that would leave half of a merge in FwData.
         if (!dryRun) fwdata.StopAutoSave();
         fwdata.ReadCustomFieldValues = true;
+        fwdata.ReadWholeLexicon();
 
         // Project snapshot logic/handling is done outside of this class so that Sync vs Import is explicit.
         // We still choose to explicitly verify a consistent state to avoid accidental misuse.
@@ -135,7 +136,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         }
 
         ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(senseParentChanges.Select(change =>
-            new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopySenseParents), $"Set parent of sense {change.EntityId} to {change.ParentSenseId?.ToString() ?? "none"}")));
+            new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopySenseParents), $"Set parent of sense {change.EntityId} to {change.ParentId?.ToString() ?? "none"}")));
         LogRecordedRun(crdtApi, "crdt");
         LogRecordedRun(fwdataApi, "fwdata");
         return new DryRunSyncResult(syncResult.CrdtChanges, syncResult.FwdataChanges,
@@ -198,7 +199,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// and those of the CRDT between the two diffs, because until then only the CRDT knows where what FieldWorks changed goes.</item>
     /// <item>Homograph numbers follow after the entries of each diff, when every entry is there.</item>
     /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
-    /// <item>Reversal entries come last, one way: by then FieldWorks has unlinked the senses that were deleted in FW Lite.</item>
+    /// <item>Reversal entries come last, one way: by then FieldWorks has unlinked the senses that were deleted in FW Lite. Only the links of restored senses go back.</item>
     /// </list>
     /// </remarks>
     private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, LexemeFormSwaps swaps, bool dryRun)
@@ -273,9 +274,23 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         await RemoveDeletedReferences(crdtEntries, crdtApi);
         // Before the merges are repeated in FieldWorks, which joins the texts of the merged ones
         customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);
+        // While FwData still has the links of what it deletes or merges next
+        var reversalLinks = new ReversalLinks(crdt, fwdata, currentFwDataEntries, crdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
         fwdataChanges += merged.Changes;
         UnresolvedMedia.UseFwDataValues(merged.Crdt, merged.FwData, fwdata);
+        // Both sides get the order that fits FieldWorks' tree, so that moving senses in FW Lite never changes the tree
+        var senseTree = new SenseTree(merged.FwData);
+        var senseIdsInCrdt = crdtEntries.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
+        bool IsInCrdt(Sense sense) => senseIdsInCrdt.Contains(sense.Id);
+        foreach (var entry in merged.Crdt)
+        {
+            var arranged = senseTree.Arrange(entry);
+            // a merge that FieldWorks refused leaves senses that only FieldWorks has
+            crdtChanges += await EntrySync.ReorderSenses(entry with { Senses = [.. entry.Senses.Where(IsInCrdt)] }, [.. arranged.Where(IsInCrdt)], senseTree.Subsenses(entry), crdtApi);
+            entry.Senses = arranged;
+        }
+        if (!dryRun) fwdata.PrepareSenseTree(senseTree.LeavingSenses(merged.Crdt), senseTree.RestoredSubsenses(merged.Crdt));
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
         fwdataChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes)),
@@ -287,12 +302,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             fwdataChanges += numbers.FwDataChanges;
         }
 
-        // Last and one way, FieldWorks to FW Lite. By now FieldWorks has unlinked the senses that were deleted in FW Lite.
-        // A sense that FW Lite doesn't have, for example in a dry run, would look like a new link at every sync.
-        var crdtSenseIds = merged.Crdt.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
-        var fwDataReversalEntries = fwdata.ReadReversalEntries();
-        foreach (var reversalEntry in fwDataReversalEntries.Entries) reversalEntry.SenseIds.RemoveAll(id => !crdtSenseIds.Contains(id));
-        crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries.Entries, fwDataReversalEntries.UnreadIds.ToHashSet(), crdtApi);
+        // Last and one way, FieldWorks to FW Lite, except for the links of restored senses
+        var (fwDataReversalEntries, unreadIds, relinked) = await reversalLinks.Restore(merged.Crdt, fwdataApi as RecordingMiniLcmApi);
+        fwdataChanges += relinked;
+        crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries, unreadIds, crdtApi, reversalLinks.ReadCrdt);
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

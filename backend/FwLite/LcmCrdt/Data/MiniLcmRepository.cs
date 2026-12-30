@@ -101,6 +101,7 @@ public class MiniLcmRepository(
     public IQueryable<PartOfSpeech> PartsOfSpeech => dbContext.PartsOfSpeech;
     public IQueryable<Publication> Publications => dbContext.Publications;
     public IQueryable<CustomView> CustomViews => dbContext.CustomViews;
+    public IQueryable<ViewAssignment> ViewAssignments => dbContext.ViewAssignments;
     public IQueryable<Plugin> Plugins => dbContext.Plugins;
     public IQueryable<ReversalEntry> ReversalEntries => dbContext.ReversalEntries;
     public IQueryable<ReversalEntrySense> ReversalEntrySenses => dbContext.ReversalEntrySenses;
@@ -159,13 +160,10 @@ public class MiniLcmRepository(
         return await GetWritingSystem(id, WritingSystemType.Analysis) ?? await GetWritingSystem(id, WritingSystemType.Vernacular);
     }
 
-    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
-        ComplexFormComponent complexFormComponent,
-        BetweenPosition? between = null)
+    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(ComplexFormComponent complexFormComponent)
     {
         complexFormComponent.Order = await OrderPicker.PickOrder(
-            dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId),
-            between);
+            dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId));
         return new AddEntryComponentChange(complexFormComponent);
     }
 
@@ -461,6 +459,9 @@ public class MiniLcmRepository(
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
 
+    public async Task<bool> IsCommitSynced(Guid commitId) =>
+        (await EntityFrameworkQueryableExtensions.SingleOrDefaultAsync(((ICrdtDbContext)dbContext).Commits.AsNoTracking(), c => c.Id == commitId))?.SyncDate() is not null;
+
     public async Task<MergeChange<Entry>> GetMerge(Guid entryId, Guid commitId) =>
         (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entryId)))
         .Select(c => c.Change).OfType<MergeChange<Entry>>().First();
@@ -552,6 +553,27 @@ public class MiniLcmRepository(
             .Where(s => entityIds.Contains(s.EntityId))
             .Select(s => (Guid?)s.EntityId));
         if (usedId is { } id) throw DuplicateObjectException.ForId(id);
+    }
+
+    /// <returns>also those of deleted links</returns>
+    public async Task<Guid[]> GetPastComponentIds(Guid complexFormEntryId)
+    {
+        return await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ObjectSnapshot>()
+            .Where(s => s.TypeName == nameof(ComplexFormComponent) && s.References.Contains(complexFormEntryId))
+            .Select(s => s.EntityId)
+            .Distinct());
+    }
+
+    public async Task<bool> WasRemoved(ComplexFormComponent component)
+    {
+        var changes = await EntityFrameworkQueryableExtensions.ToArrayAsync(EntityFrameworkQueryableExtensions.AsNoTracking(
+            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == component.Id)));
+        return changes.Any(c => c.Change is DeleteChange<ComplexFormComponent>);
+    }
+
+    public async Task<bool> BothEndsExist(ComplexFormComponent component)
+    {
+        return await AsyncExtensions.CountAsync(Entries, e => e.Id == component.ComplexFormEntryId || e.Id == component.ComponentEntryId) == 2;
     }
 
     // pictures live in the sense's jsonb column, so finding the owner means searching every sense's pictures
@@ -759,6 +781,17 @@ public class MiniLcmRepository(
             if (latest is { EntityIsDeleted: true, Entity.DbObject: IHasCustomFields { CustomFields: { } texts } }) beforeDelete[obj.Id] = texts;
         }
         return new(fieldIds, beforeDelete);
+    }
+
+    public async Task<WordLetters[]> GetWordLetters()
+    {
+        var counter = new LetterCounter();
+        var words = AsyncExtensions.AsAsyncEnumerable(Entries.Select(e => new { e.LexemeForm, e.CitationForm }));
+        await foreach (var word in words)
+        {
+            counter.AddWord(word.LexemeForm, word.CitationForm);
+        }
+        return counter.GetResult();
     }
 
     public Task<Publication?> GetMainPublication()

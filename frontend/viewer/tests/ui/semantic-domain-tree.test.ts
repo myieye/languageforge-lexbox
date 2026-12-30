@@ -255,4 +255,30 @@ test.describe('Semantic domain tree', () => {
     await filter(page).fill('4.2.3.3');
     await expect(page.getByRole('option').first()).toHaveAccessibleName('4.2.3.3 Sing, below Social behavior, Social activity, Music');
   });
+
+  test('opening a word loads no domains before their picker is opened', async ({page}) => {
+    projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await page.evaluate(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const getSemanticDomains = demoApi.getSemanticDomains.bind(demoApi);
+      Object.assign(window, {domainLoads: 0});
+      demoApi.getSemanticDomains = () => {
+        (window as unknown as {domainLoads: number}).domainLoads++;
+        return getSemanticDomains();
+      };
+    });
+    function loads() {
+      return page.evaluate(() => (window as unknown as {domainLoads: number}).domainLoads);
+    }
+    await projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'}).first().click();
+    field = page.locator('[data-field-id="semanticDomains"]').getByRole('combobox');
+    await expect(field).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await loads()).toBe(0);
+
+    await field.click();
+    await expect(highlighted(page)).toHaveCount(1);
+    expect(await loads()).toBe(1);
+  });
 });

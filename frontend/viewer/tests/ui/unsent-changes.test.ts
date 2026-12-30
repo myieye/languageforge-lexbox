@@ -59,15 +59,16 @@ for (const {name, viewport} of [
   });
 }
 
-for (const {status, unsent, color, says} of [
+for (const {status, hasNoServer, unsent, color, says} of [
   {status: SyncStatus.Success, unsent: 0, color: 'bg-green-500', says: 'Synced'},
   {status: SyncStatus.Success, unsent: 3, color: 'bg-amber-500', says: threeUnsent},
-  {status: SyncStatus.NoServer, unsent: 0, color: 'bg-muted-foreground', says: 'Only on this device'},
+  {status: SyncStatus.NoServer, unsent: 0, color: 'bg-muted-foreground', says: 'No server configured'},
+  {status: SyncStatus.NoServer, hasNoServer: true, unsent: 0, color: 'bg-muted-foreground', says: 'Only on this device'},
   {status: SyncStatus.Offline, unsent: 3, color: 'bg-red-500', says: 'Offline'},
 ]) {
   test(`the sidebar's dot is ${color} and says "${says}" with status ${status} and ${unsent} unsent`, async ({page}) => {
     await new DemoProjectPage(page).goto();
-    await page.evaluate(state => window.__PLAYWRIGHT_UTILS__.setSyncState(state), {status, unsent});
+    await page.evaluate(state => window.__PLAYWRIGHT_UTILS__.setSyncState(state), {status, hasNoServer, unsent});
     const button = page.getByRole('button', {name: 'Sync changes'});
     await expect(button).toHaveAccessibleName(`Sync changes ${says}`);
     await expect(button.getByTitle(says)).toHaveClass(new RegExp(`(^| )${color}( |$)`));

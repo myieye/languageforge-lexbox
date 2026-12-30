@@ -51,7 +51,6 @@
   }
 
   // Going back to an older version doesn't cover them yet
-  const hasCustomTexts = $derived(Object.keys((plan.current as IEntry | ISense | IExampleSentence).customFields?.texts ?? {}).length > 0);
 
   let title = $state<HTMLElement | null>(null);
   $effect(() => title?.focus());
@@ -104,9 +103,6 @@
       </p>
     {:else if !plan.undo && kind === 'sense'}
       <p class="text-sm text-muted-foreground">{$t`Example sentences stay as they are.`}</p>
-    {/if}
-    {#if hasCustomTexts}
-      <p class="text-sm text-muted-foreground">{$t`Custom fields stay as they are.`}</p>
     {/if}
   {:else}
     <p>{$t`There is nothing left to restore.`}</p>

@@ -64,9 +64,6 @@ public class VersionRestoreTests : IAsyncLifetime
         ["Entry.PublishIn"] = null,
         ["Entry.Id"] = "never changes",
         ["Entry.DeletedAt"] = "EntryRestoreService",
-        ["Entry.CustomFields"] = "not on screen in FW Lite yet, so nobody could check them",
-        ["Sense.CustomFields"] = "not on screen in FW Lite yet, so nobody could check them",
-        ["ExampleSentence.CustomFields"] = "not on screen in FW Lite yet, so nobody could check them",
         ["Entry.VariantOf"] = "have their own history",
         ["Entry.Variants"] = "have their own history",
         ["Entry.Merged"] = "Undo merge",
@@ -79,6 +76,9 @@ public class VersionRestoreTests : IAsyncLifetime
         ["Entry.Senses"] = "have their own history",
         ["Entry.Components"] = "have their own history",
         ["Entry.ComplexForms"] = "have their own history",
+        ["Entry.CustomFields"] = null,
+        ["Sense.CustomFields"] = null,
+        ["ExampleSentence.CustomFields"] = null,
         ["Sense.Gloss"] = null,
         ["Sense.Definition"] = null,
         ["Sense.PartOfSpeech"] = null,
@@ -115,8 +115,26 @@ public class VersionRestoreTests : IAsyncLifetime
             .Should().BeEquivalentTo(Properties.Keys, $"{nameof(VersionRestoreService)} and the tests here must handle a new property");
     }
 
+    private static readonly string[] CustomTextTypes = [CustomFieldType.SingleText, CustomFieldType.PlainMultiText, CustomFieldType.RichMultiText];
+
+    private static CustomFieldDefinition CustomField(string @class, string type) => new()
+    {
+        Id = CustomFieldDefinition.MakeId(@class, type, type), Class = @class, Type = type, Name = type, Label = $"{@class} {type}", WsSelector = -3, ValuesAreSynced = true
+    };
+
+    private async Task CreateCustomFields()
+    {
+        foreach (var @class in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence })
+        foreach (var type in CustomTextTypes) await Api.CreateCustomFieldDefinition(CustomField(@class, type));
+    }
+
+    /// <summary>In every kind of custom text field</summary>
+    private static CustomFieldValues CustomTexts<T>(string text, string ws = "en") where T : IHasCustomFields =>
+        new() { Texts = CustomTextTypes.ToDictionary(t => CustomField(CustomFieldClass.Of<T>(), t).Id, _ => new RichMultiString { [ws] = new RichString(text, ws) }) };
+
     private async Task<Entry> CreateFullEntry(string text)
     {
+        if (!await Api.GetCustomFieldDefinitions().AnyAsync()) await CreateCustomFields();
         var values = await NewListItems(text);
         return await Api.CreateEntry(new Entry
         {
@@ -127,6 +145,7 @@ public class VersionRestoreTests : IAsyncLifetime
             MorphType = MorphTypeKind.Root,
             ComplexFormTypes = [values.Type],
             PublishIn = [values.Publication],
+            CustomFields = CustomTexts<Entry>(text),
             Senses =
             [
                 new Sense
@@ -134,11 +153,12 @@ public class VersionRestoreTests : IAsyncLifetime
                     Id = Guid.NewGuid(),
                     Gloss = { ["en"] = text },
                     Definition = Rich(text),
+                    CustomFields = CustomTexts<Sense>(text),
                     PartOfSpeech = values.PartOfSpeech,
                     PartOfSpeechId = values.PartOfSpeech.Id,
                     SemanticDomains = [values.Domain],
                     Pictures = [NewPicture(text)],
-                    ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = Rich(text), Reference = new RichString(text, "en"), Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich(text) }] }],
+                    ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), CustomFields = CustomTexts<ExampleSentence>(text), Sentence = Rich(text), Reference = new RichString(text, "en"), Translations = [new Translation { Id = Guid.NewGuid(), Text = Rich(text) }] }],
                 }
             ],
         }, CreateEntryOptions.AsIs);
@@ -169,7 +189,9 @@ public class VersionRestoreTests : IAsyncLifetime
             e.MorphType = MorphTypeKind.Stem;
             e.ComplexFormTypes = [items.Type];
             e.PublishIn = [items.Publication];
+            e.CustomFields = CustomTexts<Entry>("new", "fr");
             var s = e.Senses[0];
+            s.CustomFields = new();
             s.Gloss = new() { ["en"] = "new", ["fr"] = "new" };
             s.Definition = new();
             s.PartOfSpeechId = items.PartOfSpeech.Id;
@@ -178,6 +200,7 @@ public class VersionRestoreTests : IAsyncLifetime
             s.Pictures[0].Caption = Rich("new");
             s.Pictures[0].MediaUri = new MediaUri(Guid.NewGuid(), "test");
             var x = s.ExampleSentences[0];
+            x.CustomFields = CustomTexts<ExampleSentence>("new");
             x.Sentence = Rich("new");
             x.Reference = null;
             x.Translations[0].Text = Rich("new");
@@ -398,6 +421,123 @@ public class VersionRestoreTests : IAsyncLifetime
         ((Entry)shown.Undo.Restored).PublishIn.Should().BeEquivalentTo(((Entry)shown.Undo.Current).PublishIn);
     }
 
+    #region Custom fields
+
+    private static readonly CustomFieldDefinition Single = CustomField(CustomFieldClass.Entry, CustomFieldType.SingleText);
+    private static readonly CustomFieldDefinition Multi = CustomField(CustomFieldClass.Entry, CustomFieldType.RichMultiText);
+
+    private Task SetText(Guid entryId, CustomFieldDefinition field, string? text, string ws = "en") =>
+        Api.SetCustomFieldTexts<Entry>(entryId, entryId, [new(field.Id, ws, text is null ? null : new RichString(text, ws))]);
+
+    private static string CustomText(IObjectWithId entry, CustomFieldDefinition field) =>
+        string.Join(", ", (((Entry)entry).CustomFields?.Texts.GetValueOrDefault(field.Id) ?? []).OrderBy(t => t.Key.Code).Select(t => $"{t.Key}: {t.Value.GetPlainText()}"));
+
+    private async Task<string> CustomText(Guid entryId, CustomFieldDefinition field) => CustomText(await Get(entryId), field);
+
+    private async Task<Guid> NewWord() => (await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" } }, CreateEntryOptions.AsIs)).Id;
+
+    [Fact]
+    public async Task Undo_InACustomField_KeepsNewerTextsElsewhere()
+    {
+        await CreateCustomFields();
+        var id = await NewWord();
+        await SetText(id, Multi, "one");
+        await SetText(id, Multi, "two");
+        await SetText(id, Multi, "deux", "fr");
+        await SetText(id, Single, "single");
+        await Edit(id, e => e.Note = Rich("note"));
+        var commits = await Commits(id);
+
+        var shown = await Undo(commits[2], id);
+
+        shown.LeftOut.Should().BeEmpty();
+        CustomText(shown.Current, Multi).Should().Be("en: two, fr: deux");
+        CustomText(shown.Restored, Multi).Should().Be("en: one, fr: deux");
+        (await CustomText(id, Multi)).Should().Be("en: one, fr: deux");
+        (await CustomText(id, Single)).Should().Be("en: single");
+        (await Get(id)).Note.Should().BeEquivalentTo(Rich("note"));
+
+        // the change that wrote the first text
+        await Undo(commits[4], id);
+        (await CustomText(id, Single)).Should().BeEmpty();
+        (await CustomText(id, Multi)).Should().Be("en: one, fr: deux");
+        await _fixture.DataModel.RegenerateSnapshots();
+        (await CustomText(id, Multi)).Should().Be("en: one, fr: deux");
+    }
+
+    [Fact]
+    public async Task ASingleTextInAnotherLanguage_IsReplacedAndNotJoined()
+    {
+        await CreateCustomFields();
+        var id = await NewWord();
+        await SetText(id, Single, "one");
+        await SetText(id, Single, "deux", "fr");
+        await SetText(id, Single, "three", "es");
+        var commits = await Commits(id);
+
+        // like other texts, also if there is a newer one
+        CustomText((await Undo(commits[2], id)).Restored, Single).Should().Be("en: one");
+        (await CustomText(id, Single)).Should().Be("en: one");
+        CustomText((await Restore(commits[2], id)).Restored, Single).Should().Be("fr: deux");
+        (await CustomText(id, Single)).Should().Be("fr: deux");
+    }
+
+    [Fact]
+    public async Task ADeletedCustomField_IsLeftOutAndNamed()
+    {
+        await CreateCustomFields();
+        var id = await NewWord();
+        await SetText(id, Multi, "one");
+        await Api.SetCustomFieldTexts<Entry>(id, id, [new(Multi.Id, "en", new RichString("two", "en")), new(Single.Id, "en", new RichString("single", "en"))]);
+        await Edit(id, e => e.Note = Rich("note"));
+        await Api.DeleteCustomFieldDefinition(Multi.Id);
+        var commits = await Commits(id);
+
+        LeftOutPart[] leftOut = [new(LeftOutPartKind.CustomField, Multi.Label)];
+        (await GetUndo(commits[2], id))!.LeftOut.Should().BeEquivalentTo(leftOut);
+        (await GetUndo(commits[3], id))!.LeftOut.Should().BeEmpty("that change was in another field");
+        (await Restore(commits[2], id)).LeftOut.Should().BeEquivalentTo(leftOut);
+        (await CustomText(id, Single)).Should().Be("en: single");
+        (await Get(id)).CustomFields!.Texts.Keys.Should().Equal(Single.Id);
+
+        // one that FieldWorks makes again can be filled again
+        await Api.CreateCustomFieldDefinition(Multi);
+        (await Restore(commits[2], id)).LeftOut.Should().BeEmpty();
+        (await CustomText(id, Multi)).Should().Be("en: two");
+    }
+
+    /// <summary>FieldWorks may have had the text all the time, and FW Lite only learned about the field after that version</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ACustomFieldThatIsNewerThanTheVersion_KeepsItsText(bool wasKnownWithoutTexts)
+    {
+        var id = await NewWord();
+        if (wasKnownWithoutTexts)
+        {
+            await Api.CreateCustomFieldDefinition(Multi with { ValuesAreSynced = false });
+            await Edit(id, e => e.CitationForm["en"] = "word");
+            await Api.UpdateCustomFieldDefinition(Multi);
+        }
+        else
+        {
+            await Api.CreateCustomFieldDefinition(Multi);
+        }
+        await SetText(id, Multi, "from FieldWorks");
+        await Edit(id, e => e.Note = Rich("note"));
+        await SetText(id, Multi, null);
+        await SetText(id, Multi, "newer");
+        var commits = await Commits(id);
+
+        await Restore(commits[wasKnownWithoutTexts ? 1 : 0], id);
+
+        (await CustomText(id, Multi)).Should().Be("en: newer");
+        (await Get(id)).Note.Should().BeEmpty();
+        // the field was there, and empty
+        await Restore(commits[^2], id);
+        (await CustomText(id, Multi)).Should().BeEmpty();
+    }
+
+    #endregion
+
     #region Undo
 
     // word -> note A -> citation form B -> note C
@@ -517,19 +657,24 @@ public class VersionRestoreTests : IAsyncLifetime
     [InlineData("first", null, "first; of the other")]
     public async Task Undo_AfterAMerge_KeepsTheTextsOfTheMergedOnes(string? before, string? after, string expected)
     {
+        await CreateCustomFields();
         var (target, source) = (await Create(before), await Create("of the other"));
+        var (createdEntry, createdSense) = (await Commits(target.Id), await Commits(target.Senses[0].Id));
         await Edit(target.Id, e => SetTexts(e, after));
-        var (ofEntry, ofSense) = ((await Commits(target.Id))[^1], (await Commits(target.Senses[0].Id))[^1]);
+        // one for the custom fields, and one for the others
+        var (ofEntry, ofSense) = ((await Commits(target.Id)).Except(createdEntry).ToArray(), (await Commits(target.Senses[0].Id)).Except(createdSense).ToArray());
+        ofEntry.Should().HaveCount(2);
+        ofSense.Should().HaveCount(2);
         target = await Get(target.Id);
         var result = target.Copy();
         SetTexts(result, after is null ? "of the other" : $"{after}; of the other");
         await Api.MergeEntries(source, target, result, new Dictionary<Guid, Guid> { [source.Senses[0].Id] = target.Senses[0].Id });
 
-        await Undo(ofEntry, target.Id);
-        await Undo(ofSense, target.Senses[0].Id);
+        foreach (var commit in ofEntry) await Undo(commit, target.Id);
+        foreach (var commit in ofSense) await Undo(commit, target.Senses[0].Id);
 
         var undone = await Get(target.Id);
-        Texts(undone).Should().Equal(Enumerable.Repeat(expected, 4));
+        Texts(undone).Should().Equal(Enumerable.Repeat(expected, 4 + 2 * CustomTextTypes.Length));
 
         async Task<Entry> Create(string? text)
         {
@@ -542,12 +687,33 @@ public class VersionRestoreTests : IAsyncLifetime
         {
             var sense = entry.Senses[0];
             (entry.Note, entry.LiteralMeaning, sense.Definition) = text is null ? ([], [], []) : (Rich(text), Rich(text), Rich(text));
+            (entry.CustomFields, sense.CustomFields) = text is null ? (new(), new()) : (CustomTexts<Entry>(text), CustomTexts<Sense>(text));
             if (text is null) sense.Gloss.Values.Remove("en");
             else sense.Gloss["en"] = text;
         }
 
         static string?[] Texts(Entry entry) =>
-            [entry.Note["en"].GetPlainText(), entry.LiteralMeaning["en"].GetPlainText(), entry.Senses[0].Definition["en"].GetPlainText(), entry.Senses[0].Gloss["en"]];
+            [entry.Note["en"].GetPlainText(), entry.LiteralMeaning["en"].GetPlainText(), entry.Senses[0].Definition["en"].GetPlainText(), entry.Senses[0].Gloss["en"],
+                .. entry.CustomFields!.Texts.Values.Concat(entry.Senses[0].CustomFields!.Texts.Values).Select(t => t["en"].GetPlainText())];
+    }
+
+    /// <summary>A single text has one language, and the merge put the other word's text into that</summary>
+    [Fact]
+    public async Task Undo_AfterAMerge_KeepsASingleTextOfAnotherLanguage()
+    {
+        await CreateCustomFields();
+        var (target, source) = (await Get(await NewWord()), await Get(await NewWord()));
+        await SetText(target.Id, Single, "one");
+        await SetText(target.Id, Single, "two");
+        await SetText(source.Id, Single, "trois", "fr");
+        var commit = (await Commits(target.Id))[^1];
+        target = await Get(target.Id);
+        await Api.MergeEntries(await Get(source.Id), target, target.Copy());
+        (await CustomText(target.Id, Single)).Should().Be("en: two; trois");
+
+        await Undo(commit, target.Id);
+
+        (await CustomText(target.Id, Single)).Should().Be("en: one; trois");
     }
 
     /// <summary>Somebody adds the text of the merged word only after the merge, and takes that back</summary>
@@ -716,48 +882,20 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CustomTextsAndVariants_StayAsTheyAre()
+    public async Task Variants_StayAsTheyAre()
     {
-        CustomFieldDefinition Field(string on) => new()
-        {
-            Id = CustomFieldDefinition.MakeId(on, CustomFieldType.PlainMultiText, "Speaker"), Class = on,
-            Type = CustomFieldType.PlainMultiText, Name = "Speaker", Label = "Speaker", WsSelector = -3, ValuesAreSynced = true,
-        };
-        var (onEntry, onSense, onExample) = (Field(CustomFieldClass.Entry), Field(CustomFieldClass.Sense), Field(CustomFieldClass.ExampleSentence));
-        foreach (var field in new[] { onEntry, onSense, onExample }) await Api.CreateCustomFieldDefinition(field);
-        var entry = await CreateFullEntry("old");
-        var (sense, example, main) = (entry.Senses[0], entry.Senses[0].ExampleSentences[0], await CreateFullEntry("main"));
-
-        await SetCustomTexts("one");
-        foreach (var id in new[] { entry.Id, sense.Id, example.Id })
-            (await Service.GetVersionRestores((await Commits(id))[^1], id)).Should().Be(new VersionRestores(null, null), "a custom text is all that changed");
-
+        var (entry, main) = (await CreateFullEntry("old"), await CreateFullEntry("main"));
         var edited = await Edit(entry.Id, e =>
         {
             e.Note = Rich("new");
             e.VariantOf = [new Variant { VariantEntryId = e.Id, MainEntryId = main.Id }];
-            e.Senses[0].Gloss["en"] = "new";
-            e.Senses[0].ExampleSentences[0].Sentence = Rich("new");
         });
-        await SetCustomTexts("two");
 
-        foreach (var id in new[] { entry.Id, sense.Id, example.Id }) await Restore((await Commits(id))[0], id);
+        await Restore((await Commits(entry.Id))[0], entry.Id);
 
         var restored = await Get(entry.Id);
         restored.Note["en"].GetPlainText().Should().Be("old");
-        restored.Senses[0].Gloss["en"].Should().Be("old");
-        restored.Senses[0].ExampleSentences[0].Sentence["en"].GetPlainText().Should().Be("old");
         restored.VariantOf.Should().BeEquivalentTo(edited.VariantOf).And.ContainSingle();
-        new IHasCustomFields[] { restored, restored.Senses[0], restored.Senses[0].ExampleSentences[0] }
-            .Select(o => o.CustomFields!.Texts.Values.Single()["en"].GetPlainText()).Should().Equal("two", "two", "two");
-
-        async Task SetCustomTexts(string text)
-        {
-            CustomFieldText[] Text(CustomFieldDefinition field) => [new(field.Id, "en", new RichString(text, "en"))];
-            await Api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, Text(onEntry));
-            await Api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, Text(onSense));
-            await Api.SetCustomFieldTexts<ExampleSentence>(entry.Id, example.Id, Text(onExample));
-        }
     }
 
     [Theory]

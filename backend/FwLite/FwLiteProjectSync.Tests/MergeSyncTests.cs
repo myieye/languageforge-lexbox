@@ -579,6 +579,53 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SubjectOf("tA")).Should().Be("B");
     }
 
+    /// <summary>The user is told how many changes were made in FieldWorks</summary>
+    [Theory]
+    [InlineData("LexEntry")]
+    [InlineData("LexSense")]
+    public async Task ARefusedMerge_IsNotCountedAsAChange(string owner)
+    {
+        var field = Create<IFwMetaDataCacheManaged>().AddCustomField(owner, "Refused", CellarPropertyType.OwningAtomic, LexPronunciationTags.kClassId);
+        await CreateEntry(FwData, "X", Sense("x1"));
+        await CreateEntry(FwData, "Y", Sense("y1"));
+        var refused = owner == "LexEntry" ? (ICmObject)LexEntry("X") : LexSense("x1");
+        FwData.Do(() => FwData.Cache.DomainDataByFlid.MakeNewObject(LexPronunciationTags.kClassId, refused.Hvo, field, -2));
+        await Sync();
+        await MergeInLite("X", "Y", ("x1", "y1"));
+
+        // Without the word, its meaning can still be merged
+        (await Sync()).Should().Be(new SyncResult(0, owner == "LexEntry" ? 1 : 0));
+
+        (await Show(FwData)).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec) " + (owner == "LexEntry" ? "X() Y(y1)" : "X(x1) Y(y1)"));
+        // They come back, which is counted then
+        (await Sync()).Should().Be(new SyncResult(1, 0));
+        await ShouldBeInSync();
+    }
+
+    /// <summary>Without any change counted, FwHeadless doesn't send the project</summary>
+    [Fact]
+    public async Task WhatIsCreatedForARefusedMerge_IsCounted()
+    {
+        var metaData = Create<IFwMetaDataCacheManaged>();
+        var onEntry = metaData.AddCustomField("LexEntry", "RefusedEntry", CellarPropertyType.OwningAtomic, LexPronunciationTags.kClassId);
+        var onSense = metaData.AddCustomField("LexSense", "RefusedSense", CellarPropertyType.OwningAtomic, LexPronunciationTags.kClassId);
+        await CreateEntry(FwData, "X", Sense("x1"));
+        await CreateEntry(FwData, "Y", Sense("y1"));
+        FwData.Do(() =>
+        {
+            FwData.Cache.DomainDataByFlid.MakeNewObject(LexPronunciationTags.kClassId, LexEntry("X").Hvo, onEntry, -2);
+            FwData.Cache.DomainDataByFlid.MakeNewObject(LexPronunciationTags.kClassId, LexSense("x1").Hvo, onSense, -2);
+        });
+        await Sync();
+        await MergeInLite("X", "Y", ("x1", "y1"));
+        await FwData.DeleteSense(Id("Y"), Id("y1"));
+
+        var result = await Sync();
+
+        (await Show(FwData)).Should().EndWith("X(x1) Y(y1)");
+        result.FwdataChanges.Should().BeGreaterThan(0);
+    }
+
     /// <summary>Having another writing system in common doesn't count</summary>
     [Fact]
     public async Task SeveralWordsWithTheHeadwordOfOne_KeepEveryForm()

@@ -142,10 +142,12 @@ jobs:
         include:
           - { browser: chromium, shard: 1/2 }
           - { browser: chromium, shard: 2/2 }
-          - { browser: webkit, shard: 1/4 }
-          - { browser: webkit, shard: 2/4 }
-          - { browser: webkit, shard: 3/4 }
-          - { browser: webkit, shard: 4/4 }
+          - { browser: webkit, shard: 1/6 }
+          - { browser: webkit, shard: 2/6 }
+          - { browser: webkit, shard: 3/6 }
+          - { browser: webkit, shard: 4/6 }
+          - { browser: webkit, shard: 5/6 }
+          - { browser: webkit, shard: 6/6 }
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

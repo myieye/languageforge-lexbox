@@ -266,7 +266,8 @@ public class SyncResultsProcessor(
         foreach (var id in commits.SelectMany(c => c.ChangeEntities, (_, change) => change.EntityId).Distinct())
         {
             if (withSnapshot.Contains(id)) continue;
-            var changed = await dataModel.GetLatest<IObjectWithId>(id);
+            // Not every object is one of ours: a file is Harmony's
+            var changed = await dataModel.GetLatest<object>(id) as IObjectWithId;
             if (changed is not null) yield return changed;
             // It was merged here since, and what arrived went along
             while (changed is IMergeable { DeletedAt: not null, Merged: { } merged })

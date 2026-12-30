@@ -75,6 +75,7 @@ internal static class ActivityChangeInfoResolver
                 case MergeChange<Sense> m: senseIds.Add(m.IntoId); break;
                 case UndoMergeChange<Entry> { IntoId: { } intoId }: entryIds.Add(intoId); break;
                 case UndoMergeChange<Sense> { IntoId: { } intoId }: senseIds.Add(intoId); break;
+                case SetViewAssignmentChange { ViewId: { } viewId } when Guid.TryParse(viewId, out var id): customViewIds.Add(id); break;
                 case AddEntryComponentChange a:
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
@@ -290,6 +291,8 @@ internal static class ActivityChangeInfoResolver
             AddVariantTypeChange a when variantTypes.TryGetValue(a.VariantTypeId, out var type) => Label(type.Name),
             RemoveVariantTypeChange r when variantTypes.TryGetValue(r.VariantTypeId, out var type) => Label(type.Name),
             ISetCustomFieldTextChange s when customFields.TryGetValue(s.FieldId, out var customField) => CustomFieldLabel(customField),
+            // A view that comes with the app is named by the viewer, which translates it.
+            SetViewAssignmentChange { ViewId: { } viewId } when Guid.TryParse(viewId, out var id) && customViews.TryGetValue(id, out var view) => NullIfEmpty(view.Name),
             // Sense create/delete pair with the ResolveSubject override above: subject is the parent entry
             // headword, target names the sense ("gwa₁ · Added sense senseN").
             CreateSenseChange or DeleteChange<Sense> when senses.TryGetValue(change.EntityId, out var sense) => SenseLabel(sense),
@@ -335,7 +338,6 @@ internal static class ActivityChangeInfoResolver
         string? SenseLabel(Sense sense) =>
             Label(sense.Gloss) ?? BestAlternative(sense.Definition, writingSystemOrder, d => Truncate(d?.GetPlainText(), TextSnippetBudget));
 
-        static string? CustomFieldLabel(CustomFieldDefinition field) => NullIfEmpty(field.Label) ?? NullIfEmpty(field.Name);
 
         // The combination of code + name is the standard label for a semantic domain
         string SemanticDomainLabel(SemanticDomain domain) =>
@@ -344,9 +346,12 @@ internal static class ActivityChangeInfoResolver
         string? Label(MultiString multiString) => BestAlternative(multiString.Values, writingSystemOrder, v => v);
     }
 
+    private static string? CustomFieldLabel(CustomFieldDefinition field) => NullIfEmpty(field.Label) ?? NullIfEmpty(field.Name);
+
     /// <summary>The name of an object that a person knows it by, in the first writing system that has one.</summary>
     public static string? PlainName(object? obj, WritingSystems writingSystems)
     {
+        if (obj is CustomFieldDefinition field) return CustomFieldLabel(field);
         var name = obj switch
         {
             Entry e => EntryQueryHelpers.ComputeHeadwords(e, new Dictionary<MorphTypeKind, MorphType>()),
@@ -386,7 +391,7 @@ internal static class ActivityChangeInfoResolver
 
     // Bulk loads snapshots for things not available in the projected tables (because they're deleted),
     // but that we still want to give a name to.
-    private static async Task RecoverDeleted<T>(ICrdtDbContext db, HashSet<Guid> ids, Dictionary<Guid, T> loaded)
+    internal static async Task RecoverDeleted<T>(ICrdtDbContext db, HashSet<Guid> ids, Dictionary<Guid, T> loaded)
         where T : class, IObjectWithId
     {
         var missingIds = ids.Where(id => !loaded.ContainsKey(id)).ToHashSet();

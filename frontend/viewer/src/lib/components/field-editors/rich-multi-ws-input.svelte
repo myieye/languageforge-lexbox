@@ -2,8 +2,9 @@
   import {type IRichMultiString, type IWritingSystem} from '$lib/dotnet-types';
   import type {ReadonlyDeep} from 'type-fest';
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
-  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
+  import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
   import {Label} from '../ui/label';
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import {useFieldAudio} from '$lib/components/audio/field-audio.svelte';
@@ -28,7 +29,9 @@
     autofocus?: boolean;
   } = $props();
 
-  const {readonly = false, writingSystems, onchange, autofocus} = $derived(constProps);
+  const {writingSystems, onchange, autofocus} = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const readonly = $derived(fieldReadonly.current);
   let visibleWritingSystems = $derived(supportsAudio ? writingSystems : writingSystems.filter((ws) => !ws.isAudio));
 
   function onRichTextChange(wsId: string) {
@@ -87,6 +90,7 @@
           id={inputId}
           aria-labelledby="{labelledBy ?? ''} {labelId}"
           {readonly}
+          {...lettersAttribute(ws, readonly)}
           autofocus={autofocus && i === 0}
           autocorrect={autocorrectFor(ws)}
           onchange={() => onRichTextChange(ws.wsId)}

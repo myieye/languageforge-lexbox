@@ -1,5 +1,9 @@
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using LcmCrdt.Changes;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony.Changes;
 
 namespace LcmCrdt.Tests;
 
@@ -77,6 +81,37 @@ public class SenseParentTests : IAsyncLifetime
         sense.ParentSenseId.Should().Be(_parent);
     }
 
+    /// <summary>These are stored for ever, in every project. Never change them</summary>
+    [Theory]
+    [InlineData("""{"$type":"SetParentChange:Sense","ParentId":"11111111-1111-1111-1111-111111111111","EntityId":"22222222-2222-2222-2222-222222222222"}""")]
+    [InlineData("""{"$type":"SetParentChange:Sense","ParentId":null,"EntityId":"22222222-2222-2222-2222-222222222222"}""")]
+    public void TheStoredFormat(string json)
+    {
+        var parentId = JsonNode.Parse(json)!["ParentId"]?.GetValue<Guid>();
+        var change = new SetSenseParentChange(new("22222222-2222-2222-2222-222222222222"), parentId);
+        JsonSerializer.Serialize<IChange>(change, TestJsonOptions.Harmony()).Should().Be(json);
+        JsonSerializer.Deserialize<IChange>(json, TestJsonOptions.Harmony()).Should().BeEquivalentTo(change);
+        foreach (var options in new[] { TestJsonOptions.Harmony(), TestJsonOptions.Sync() })
+        {
+            var fromLaterApp = JsonSerializer.SerializeToNode<IChange>(change, options)!.AsObject();
+            fromLaterApp["addedByALaterApp"] = 1;
+            var read = fromLaterApp.Deserialize<IChange>(options);
+            read.Should().BeEquivalentTo(change);
+            JsonNode.DeepEquals(JsonSerializer.SerializeToNode(read, options), fromLaterApp).Should().BeTrue("the member isn't ours to drop");
+        }
+    }
+
+    /// <summary>Unlike an edit of several members, this one has nothing to say without its parent, so a missing one is a top level sense like null</summary>
+    [Fact]
+    public async Task AChangeWithoutAParent_MakesATopLevelSense()
+    {
+        var change = JsonSerializer.Deserialize<IChange>($$"""{"$type":"SetParentChange:Sense","EntityId":"{{_subsense}}"}""", TestJsonOptions.Harmony())!;
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), change);
+        (await _fixture.Api.GetSense(_entryId, _subsense))!.ParentSenseId.Should().BeNull();
+        await _fixture.DataModel.RegenerateSnapshots();
+        (await _fixture.Api.GetSense(_entryId, _subsense))!.ParentSenseId.Should().BeNull();
+    }
+
     [Fact]
     public async Task ParentThatArrivesAfterADelete_IsHarmless()
     {
@@ -86,5 +121,25 @@ public class SenseParentTests : IAsyncLifetime
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetSenseParentChange(_subsense, _parent));
 
         (await _fixture.Api.GetEntry(_entryId))!.Senses.Should().BeEmpty();
+    }
+
+    /// <summary>An older app stores the parents of FieldWorks as they came, and can't apply them</summary>
+    [Theory, InlineData(2), InlineData(LcmCrdtKernel.SubsensesModelVersion - 1)]
+    public async Task ParentsStoredByAnOlderApp_AreThereAfterTheUpgrade(int version)
+    {
+        await _fixture.Api.UpdateSense(_entryId, _subsense, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited"));
+        var expected = (await _fixture.Api.GetEntry(_entryId))!.Senses;
+
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"UPDATE Sense SET ParentSenseId = NULL");
+        await _fixture.DbContext.Database.ExecuteSqlAsync($"UPDATE Snapshots SET Entity = json_remove(Entity, '$.Obj.ParentSenseId') WHERE TypeName = 'Sense'");
+        (await OlderApp.StoreChanges(_fixture, version)).Should().BeEquivalentTo(SetSenseParentChange.TypeName);
+        await OlderApp.StoreModelVersion(_fixture.DataModel, version);
+        (await _fixture.Api.GetSense(_entryId, _subsense))!.ParentSenseId.Should().BeNull();
+
+        (await _fixture.DataModel.ReconcileModelVersions()).StoredVersion.Should().Be(version);
+
+        var senses = (await _fixture.Api.GetEntry(_entryId))!.Senses;
+        senses.Should().BeEquivalentTo(expected, options => options.WithStrictOrdering());
+        senses.Select(s => (s.ParentSenseId, s.Gloss["en"])).Should().Equal((null, "parent"), (_parent, "edited"));
     }
 }

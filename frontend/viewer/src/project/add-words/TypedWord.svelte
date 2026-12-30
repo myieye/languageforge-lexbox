@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import {Button} from '$lib/components/ui/button';
   import {Input} from '$lib/components/ui/input';
   import {Label} from '$lib/components/ui/label';
@@ -48,6 +49,7 @@
   let looked: Promise<Looked> | undefined;
   let lookedFor = '';
   let answered = false;
+  let finishing: Promise<void> | undefined;
   resumeDraft();
 
   function resumeDraft() {
@@ -73,6 +75,9 @@
   /** A new word is saved before its meaning is typed. One that exists already waits for the meaning. */
   async function look(typed: string): Promise<Looked> {
     if (words.current && !words.current.word) return {typed, existing: [], added: save(typed)};
+    // The same word may just have been typed
+    await finishing;
+    for (const {word, running} of words.words) if (word === typed) await running;
     let existing: IEntry[] = [];
     try {
       const queries = getDuplicateCheckQueries({lexemeForm: {[wordWs.wsId]: typed}, citationForm: {}}, undefined, writingSystems);
@@ -143,7 +148,7 @@
     lookedFor = '';
     draft.current = {word: '', gloss: ''};
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
-    void result.then((answer) => finish(answer, gloss)).finally(letGo);
+    finishing = result.then((answer) => finish(answer, gloss)).catch(logError).finally(letGo);
   }
 
   function finish({typed, existing, added}: Looked, gloss: string): void {
@@ -184,7 +189,7 @@
   <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
     <div class="flex flex-col gap-1">
       <Label for="add-word">{$t`Word`} <span class="text-muted-foreground font-normal">{wordWs.name}</span></Label>
-      <Input id="add-word" bind:ref={wordInput} bind:value={draft.current.word} {onkeydown} oninput={forgetWhenEmptied} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
+      <Input id="add-word" {...lettersAttribute(wordWs, false)} bind:ref={wordInput} bind:value={draft.current.word} {onkeydown} oninput={forgetWhenEmptied} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck={false} class="h-12 text-lg md:text-lg" />
     </div>
     <div class="flex flex-col gap-1">

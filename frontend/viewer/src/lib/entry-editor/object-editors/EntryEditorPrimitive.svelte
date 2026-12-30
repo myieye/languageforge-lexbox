@@ -2,7 +2,7 @@
   import * as Editor from '$lib/components/editor';
   import {MorphTypeKind, ViewBase, type IEntry, type IWritingSystem} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
-  import {fieldRecord} from '$lib/views/view-data';
+  import {fieldRecord, isAllReadOnly} from '$lib/views/view-data';
   import {entityConfig, type EntryFieldId} from '../../views/entity-config';
   import {cn} from '$lib/utils';
   import {useComplexFormTypes, usePublications, useWritingSystemService} from '$project/data';
@@ -72,7 +72,9 @@
   const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
   // Not one of the view's fields: those come from Entry, and custom views would offer it where it can't show
   const alternateForms = useAlternateForms(() => !modalMode && viewService.currentView.base === ViewBase.FieldWorks ? entry : undefined);
-  const showAllomorphs = $derived(!!alternateForms.current.length || alternateForms.failed || (!readonly && !!alternateForms.newType));
+  // So a view can only make them read-only along with all fields of the word
+  const allomorphsReadonly = $derived(readonly || isAllReadOnly(viewService.currentView.entryFields));
+  const showAllomorphs = $derived(!!alternateForms.current.length || alternateForms.failed || (!allomorphsReadonly && !!alternateForms.newType));
   const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
     field.fieldId === 'variants' ? [field, {fieldId: 'allomorphs', show: showAllomorphs}] : field));
   const morphTypeOptions = $derived(morphTypes.current
@@ -84,9 +86,9 @@
   function morphTypeDisabledReason(kind: MorphTypeKind): string | undefined {
     if (newEntry) return undefined;
     switch (morphTypeChangeProblem(entry, kind, !!alternateForms.current.length)) {
-      case 'unsupported': return $t`Only possible in FieldWorks Classic`;
+      case 'unsupported': return $t`Only in FieldWorks`;
       case 'hasComponents': return $t`Remove the components first`;
-      case 'hasAllomorphs': return $t`Change the allomorphs too, in FieldWorks Classic`;
+      case 'hasAllomorphs': return $t`Change the allomorphs too, in FieldWorks`;
     }
   }
   const canChangeMorphType = $derived(morphTypeOptions
@@ -203,7 +205,7 @@
       <Editor.Field.Root style="grid-area: allomorphs" data-field-id="allomorphs">
         <Editor.Field.Title name={$t`Allomorphs`} />
         <Editor.Field.Body>
-          <AlternateForms {alternateForms} {entry} {readonly} />
+          <AlternateForms {alternateForms} {entry} readonly={allomorphsReadonly} />
         </Editor.Field.Body>
       </Editor.Field.Root>
     {/if}

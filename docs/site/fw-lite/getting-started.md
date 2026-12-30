@@ -96,15 +96,33 @@ only the word itself has a microphone, or there is none, audio isn't on yet: see
 
 If someone else deletes the word or meaning while you record, you can still download the recording.
 
-:::tip[Used FieldWorks Classic before?]
-FieldWorks Lite says *word* and *meaning* where FieldWorks Classic says *entry* and
-*sense*, and its default view hides some fields. To see more fields, with their FieldWorks
-Classic names, select <AppIcon name="layers" label="view options" /> above the word
-list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic fields aren't in FieldWorks Lite yet.
+### Choose how your dictionary looks {/* #choose-your-view */}
+
+The first time you open a project on a new device, a small card above the word list asks
+**How should your dictionary look?**
+
+- **FieldWorks Lite** has simple names, like *Word* and *Meaning*, and the most common
+  fields. Choose it if you are new to dictionary programs. It is what you see until you
+  choose.
+- **FieldWorks Classic** has all the fields, with the names that FieldWorks Classic uses, like
+  *Lexeme form* and *Sense*. Its word list also shows prefixes and suffixes. Choose it if you
+  have used FieldWorks Classic before.
+
+Either way you work on the same dictionary, and nobody else's screen changes. Your choice
+also counts for the other projects you open on this device, except where you choose
+another view. You don't have to choose: close the card, or ignore it. After you have opened
+a project three times, it stops asking.
+
+If a manager has [chosen a view for the team](/fw-lite/views#default-view), you get that one and
+aren't asked.
+
+**Want to change it later, or never saw the card?** Select
+<AppIcon name="layers" label="view options" /> above the word list, then choose a view
+under **View**. This changes only the project you are in. See
+[Choose which fields you see](/fw-lite/views). Some FieldWorks Classic fields aren't in FieldWorks Lite yet.
 Fields that your team added itself are: see [Use custom fields](/fw-lite/custom-fields).
 
 <Screenshot name="view-options" width={271} alt="The view options, with FieldWorks Lite and FieldWorks Classic under View" />
-:::
 
 ## Search your words
 
@@ -171,14 +189,15 @@ meanings.
 
 In FieldWorks Classic a sense can have subsenses. FieldWorks Lite shows them under their
 meaning, with the same numbers: **Meaning 1.1** and **Meaning 1.2** belong to **Meaning 1**.
-You can edit them like any other meaning, but only FieldWorks Classic can put a meaning under
-another one or take it out.
+You can edit them like any other meaning. To put a meaning under another one or take it out, use
+FieldWorks Classic.
 
 - The numbers come from the last [Sync](/fw-lite/how-sync-works) with FieldWorks Classic. If
   nobody has pressed **Sync** since your team got this version, you see 1, 2, 3 instead.
-- If you move or delete a meaning that has others under it, those can show as separate meanings
-  at first. After the next Sync, the numbers match FieldWorks Classic again.
-- Deleting a meaning keeps the ones under it.
+- Moving a meaning takes the ones under it along. **Meaning 1.1** can only change places with the others
+  under **Meaning 1**.
+- Deleting a meaning keeps the ones under it. They show as separate meanings at first. After the next
+  Sync, the numbers match FieldWorks Classic again.
 
 ## Comment on a word
 

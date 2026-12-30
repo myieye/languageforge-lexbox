@@ -45,10 +45,6 @@ public static class EntryQueryHelpers
     public static Entry? QueryVariantEntry(Variant v) => throw new NotSupportedException();
     public static Entry? QueryMainEntry(Variant v) => throw new NotSupportedException();
     public static List<Sense> QueryOnlyThisSense(Sense? s) => throw new NotSupportedException();
-    public static List<CommentThread> QueryCommentThreads(Entry e) => throw new NotSupportedException();
-    public static List<CommentThread> QueryOpenCommentThreads(Entry e) => throw new NotSupportedException();
-    public static List<UnreadComment> QueryThreadsUnreadComments(CommentThread ct) => throw new NotSupportedException();
-    public static List<UnreadComment> QueryEntryUnreadComments(Entry e) => throw new NotSupportedException();
 
     [Sql.Expression("""
                     (select WsId
@@ -59,6 +55,25 @@ public static class EntryQueryHelpers
                     """,
         ServerSideOnly = true)]
     public static WritingSystemId DefaultWritingSystem(WritingSystemType type) => throw new NotSupportedException();
+
+    /// <summary>What a link calls an entry: its headword in the first vernacular writing system that has one, like LexEntryHeadwordOrUnknown does for FwData</summary>
+    [ExpressionMethod(nameof(QueryLinkNameExpression))]
+    public static string QueryLinkName(this Entry e) => throw new NotSupportedException();
+
+    private static Expression<Func<Entry, string>> QueryLinkNameExpression() =>
+        e => e.QueryHeadwordWithTokens(FirstVernacularWithText(WritingSystemType.Vernacular, e.CitationForm, e.LexemeForm));
+
+    [Sql.Expression("""
+                    (select w.WsId
+                    from WritingSystem w
+                    where w.Type = {0}
+                      and not (w.WsId like '%-zxxx-%' and (w.WsId like '%-audio' or w.WsId like '%-audio-%'))
+                      and trim(coalesce({1} ->> w.WsId, '') || coalesce({2} ->> w.WsId, '')) <> ''
+                    order by w."Order", w.Id
+                    limit 1)
+                    """,
+        ServerSideOnly = true)]
+    private static WritingSystemId FirstVernacularWithText(WritingSystemType vernacular, MultiString citationForm, MultiString lexemeForm) => throw new NotSupportedException();
 
     [ExpressionMethod(nameof(QueryHeadwordWithTokensExpression))]
     public static string QueryHeadwordWithTokens(this Entry e, WritingSystemId ws) => throw new NotSupportedException();

@@ -33,7 +33,7 @@ public class CustomFieldIndexUpkeepTests
         for (var step = 0; step < 60; step++)
         {
             var device = random.Next(2) == 0 ? devices.First : devices.Second;
-            var done = step % 6 == 5 ? "sync" : await Edit(device.Api, random);
+            var done = step % 6 == 5 ? "sync" : random.Next(5) == 0 ? await GoBack(device, random) : await Edit(device.Api, random);
             if (done == "sync")
             {
                 await devices.Sync(random.Next(2) == 0);
@@ -72,7 +72,7 @@ public class CustomFieldIndexUpkeepTests
         var target = Pick(entries);
         var before = entry.Copy();
         var sense = entry.Senses.Count > 0 ? Pick(entry.Senses) : null;
-        switch (random.Next(10))
+        switch (random.Next(12))
         {
             case 0:
                 await api.DeleteEntry(entry.Id);
@@ -109,10 +109,31 @@ public class CustomFieldIndexUpkeepTests
                 await api.DeleteCustomFieldDefinition(field.Id);
                 if (random.Next(3) > 0) await api.CreateCustomFieldDefinition(field);
                 return "delete or remake field";
+            case 9 or 10 when target.Id != entry.Id:
+                Dictionary<Guid, Guid> combine = sense is not null && target.Senses.Count > 0 && random.Next(2) == 0 ? new() { [sense.Id] = target.Senses[0].Id } : [];
+                await api.MergeEntries(entry, target, target.Copy(), combine);
+                if (random.Next(2) == 0) return "merge entries";
+                await api.UndoMergeEntries(entry.Id);
+                return "merge entries and undo it";
             default:
                 await api.CreateEntry(NewEntry(random));
                 return "create entry";
         }
+    }
+
+    private static async Task<string> GoBack(MiniLcmApiFixture device, Random random)
+    {
+        var entries = await device.Api.GetEntries().ToArrayAsync();
+        var ids = entries.SelectMany(e => (Guid[])[e.Id, .. e.Senses.Select(s => s.Id), .. e.Senses.SelectMany(s => s.ExampleSentences).Select(x => x.Id)]).Order().ToArray();
+        var id = ids[random.Next(ids.Length)];
+        var history = await device.GetService<HistoryService>().GetHistory(id);
+        var commitId = history[random.Next(history.Length)].CommitId;
+        var service = device.GetService<VersionRestoreService>();
+        var restores = await service.GetVersionRestores(commitId, id);
+        var restore = random.Next(2) == 0 ? restores.Undo : restores.Restore;
+        if (restore is null) return "nothing to go back to";
+        (await service.RestoreVersion(commitId, id, restore.Undo, restore.CurrentSnapshotId)).Should().BeTrue();
+        return "go back to a version";
     }
 
     private static async Task IndexShouldBeRight(MiniLcmApiFixture device, int step, string done)

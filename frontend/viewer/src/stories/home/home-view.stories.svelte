@@ -49,6 +49,12 @@
   <HomeViewStory loggedIn={false} />
 </Story>
 
+<Story name="First start" play={async ({canvasElement}) => {
+  await expect(await within(canvasElement).findByText(/Is your dictionary on Lexbox/)).toBeInTheDocument();
+}}>
+  <HomeViewStory loggedIn={false} localProjects={[]} />
+</Story>
+
 <Story name="Nothing downloaded">
   <HomeViewStory loggedIn localProjects={[]} />
 </Story>

@@ -46,18 +46,31 @@ public partial class FwDataMiniLcmApi(
     private FwDataBridgeConfig Config => config.Value;
     public const string AudioVisualFolder = "AudioVisual";
     public const string PicturesFolder = "Pictures";
+    private readonly Lazy<LfLcmUi?> _lcmUi = new(() => cacheLazy.Value.ServiceLocator.GetInstance<ILcmUI>() as LfLcmUi);
     public LcmCache Cache
     {
         get
         {
             var cache = cacheLazy.Value;
             // Guard against use-after-dispose (e.g. "Open in FieldWorks" closed the cache mid-request).
-            if (cache.IsDisposed)
-                throw new ObjectDisposedException(nameof(LcmCache),
-                    $"FwData project '{Project.FileName}' was closed during this request (likely opened in FieldWorks or evicted from cache).");
+            if (cache.IsDisposed) throw Closed();
+            LfLcmUi? lcmUi;
+            try
+            {
+                lcmUi = _lcmUi.Value;
+            }
+            catch (Exception) // it's being closed right now
+            {
+                throw Closed();
+            }
+            if (lcmUi?.LoadError is { } error) throw error;
             return cache;
+
+            ObjectDisposedException Closed() => new(nameof(LcmCache),
+                $"FwData project '{Project.FileName}' was closed during this request (likely opened in FieldWorks or evicted from cache).");
         }
     }
+    private bool HasLoadError => !cacheLazy.Value.IsDisposed && _lcmUi.Value?.LoadError is not null;
     public FwDataProject Project { get; } = project;
     public Guid ProjectId => Cache.LangProject.Guid;
 
@@ -89,7 +102,8 @@ public partial class FwDataMiniLcmApi(
     {
         try
         {
-            if (onCloseSave && cacheLazy.IsValueCreated)
+            // Save would only repeat the load error
+            if (onCloseSave && cacheLazy.IsValueCreated && !HasLoadError)
             {
                 Save();
             }
@@ -113,6 +127,39 @@ public partial class FwDataMiniLcmApi(
 
     /// <summary>From now on, only <see cref="Save"/> writes the project, until it's loaded again</summary>
     public void StopAutoSave() => Cache.ServiceLocator.GetInstance<IUndoStackManager>().StopSaveTimer();
+
+    /// <summary>
+    /// liblcm only loads what is asked for. This throws if any of the lexicon, or a link to it from a text, can't be read, before a sync has changed something.
+    /// </summary>
+    public void ReadWholeLexicon()
+    {
+        int[] classes =
+        [
+            LangProjectTags.kClassId,
+            LexDbTags.kClassId,
+            LexEntryTags.kClassId,
+            LexEntryRefTags.kClassId,
+            LexEtymologyTags.kClassId,
+            LexPronunciationTags.kClassId,
+            LexSenseTags.kClassId,
+            LexExampleSentenceTags.kClassId,
+            LexReferenceTags.kClassId,
+            MoFormTags.kClassId,
+            MoMorphSynAnalysisTags.kClassId,
+            CmTranslationTags.kClassId,
+            CmPictureTags.kClassId,
+            CmFileTags.kClassId,
+            CmPossibilityListTags.kClassId,
+            CmPossibilityTags.kClassId,
+            ReversalIndexEntryTags.kClassId,
+            // Deleting or merging a sense changes the words in texts that link to it
+            WfiAnalysisTags.kClassId,
+            WfiMorphBundleTags.kClassId,
+        ];
+        var objects = Cache.ServiceLocator.GetInstance<ICmObjectRepository>();
+        foreach (var classId in classes)
+        foreach (var _ in objects.AllInstances(classId)) { }
+    }
 
     public int EntryCount => EntriesRepository.Count;
 
@@ -926,6 +973,24 @@ public partial class FwDataMiniLcmApi(
         }
     }
 
+    /// <summary>Only for the sync, when it creates a deleted sense again</summary>
+    /// <param name="senseIds">All senses in order, to know where the added ones go</param>
+    public void AddReversalLinks(Guid reversalEntryId, IReadOnlyList<Guid> senseIds, IReadOnlyCollection<Guid> added)
+    {
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Reversal Links",
+            "Remove reversal links",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var links = ReversalIndexEntryRepository.GetObject(reversalEntryId).SensesRS;
+                foreach (var (i, senseId) in senseIds.Index().Where(s => added.Contains(s.Item)))
+                {
+                    var previous = i == 0 ? -1 : links.IndexOf(SenseRepository.GetObject(senseIds[i - 1]));
+                    links.Insert(previous + 1, SenseRepository.GetObject(senseId));
+                }
+            });
+    }
+
     public Task<ReversalEntry?> GetReversalEntry(Guid id)
     {
         return Task.FromResult(ReversalIndexEntryRepository.TryGetObject(id, out var entry)
@@ -1050,7 +1115,7 @@ public partial class FwDataMiniLcmApi(
             result.SortComplexForms(ComplexFormHeadwordComparer());
             return result;
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not UnreadableFwDataException)
         {
             var headword = entry.LexEntryHeadwordOrUnknown();
             throw new InvalidOperationException($"Failed to map FW entry to MiniLCM entry '{headword}' ({entry.Guid})", e);
@@ -1691,6 +1756,14 @@ public partial class FwDataMiniLcmApi(
         return string.IsNullOrEmpty(gloss) ? null : gloss;
     }
 
+    public Task<WordLetters[]> GetWordLetters()
+    {
+        var counter = new LetterCounter();
+        foreach (var entry in EntriesRepository.AllInstances())
+            counter.AddWord(FromLcmMultiString(entry.LexemeFormOA?.Form), FromLcmMultiString(entry.CitationForm));
+        return Task.FromResult(counter.GetResult());
+    }
+
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;
@@ -1718,6 +1791,7 @@ public partial class FwDataMiniLcmApi(
                     }
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
                     UpdateLcmMultiString(lexEntry.LexemeFormOA.Form, entry.LexemeForm);
+                    if (entry.MorphType == MorphTypeKind.Circumfix) LcmHelpers.AddCircumfixParts(lexEntry, Cache);
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);
@@ -2577,73 +2651,72 @@ public partial class FwDataMiniLcmApi(
     {
         if (sense.Id == default) sense.Id = Guid.NewGuid();
         var lexSense = LexSenseFactory.Create(sense.Id);
-        InsertSense(lexEntry, lexSense, between);
+        InsertSense(lexEntry, lexSense, TakeAbsentSubsenseParent(lexSense.Guid, lexEntry), between);
         ApplySenseToLexSense(sense, lexSense);
     }
 
     /// <summary>
-    /// Subsenses whose parent moved to another entry without them, with that parent.
-    /// If they follow it (each moves on its own), they become its subsenses again.
+    /// The parents of subsenses that aren't in their parent's entry now: one of the two moved to another entry, or the subsense is about to be restored.
+    /// If a subsense comes to the entry of its parent, it goes back under it.
     /// </summary>
-    private readonly Dictionary<Guid, Guid> _separatedParents = [];
+    private readonly Dictionary<Guid, Guid> _absentSubsenseParents = [];
 
-    internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, BetweenPosition? between = null)
+    private ILexSense? TakeAbsentSubsenseParent(Guid senseId, ILexEntry lexEntry)
     {
-        var previousSenseId = between?.Previous;
-        var nextSenseId = between?.Next;
+        return _absentSubsenseParents.Remove(senseId, out var parentId) && SenseRepository.TryGetObject(parentId, out var parent) && parent.Entry == lexEntry
+            ? parent
+            : null;
+    }
 
-        var previousSense = previousSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == previousSenseId) : null;
-        var nextSense = nextSenseId.HasValue ? lexEntry.AllSenses.Find(s => s.Guid == nextSenseId) : null;
-
-        // A sense takes its subsenses along, so it can't go between them. Where it already is, is as close as it gets.
-        // (LCM would put it inside itself and then loop forever.)
-        if ((previousSense ?? nextSense) is { } neighbor && lexSense.AllSenses.Contains(neighbor)) return;
-
-        // put it back under its parent if that is right above it
-        _separatedParents.Remove(lexSense.Guid, out var separatedParent);
-
-        if (previousSense is not null)
-        {
-            if (previousSense.SensesOS.Count > 0 || previousSense.Guid == separatedParent)
+    /// <summary>For the sync, before it writes FW Lite's changes: they are ordered for the tree that this leaves.</summary>
+    /// <param name="leaving">senses that FW Lite deleted or moved to another entry; their subsenses stay</param>
+    /// <param name="restored">the parents of subsenses that FW Lite has and FieldWorks doesn't</param>
+    public void PrepareSenseTree(IEnumerable<Guid> leaving, IReadOnlyDictionary<Guid, Guid> restored)
+    {
+        _absentSubsenseParents.Clear();
+        foreach (var (senseId, parentId) in restored) _absentSubsenseParents[senseId] = parentId;
+        var parents = leaving.Select(SenseRepository.GetObject).Where(s => s.SensesOS.Count > 0).ToArray();
+        if (parents.Length == 0) return;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Separate subsenses",
+            "Put subsenses back",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
             {
-                // if the sense has sub-senses, our sense will only come directly after it if it is the first sub-sense
-                // ILcmOwningSequence treats an insert as a move if the item is already in it
-                previousSense.SensesOS.Insert(0, lexSense);
-            }
-            else
-            {
-                var owner = previousSense.Owner;
-                var currentOwner = lexSense.IsValidObject ? lexSense.Owner : null;
-                // prefer flat hierarchies: if the previous sense is the last subsense of its parent, we can promote lexSense,
-                // but not out of its own parent: there it only became the last subsense
-                while (owner is ILexSense parent && parent.Guid != separatedParent && parent != currentOwner && previousSense == parent.SensesOS.LastOrDefault())
-                {
-                    owner = parent.Owner;
-                    previousSense = parent;
-                }
-                var allSiblings = owner == lexEntry ? lexEntry.SensesOS
-                    : owner is ILexSense parentSense ? parentSense.SensesOS
-                    : throw new InvalidOperationException("Sense parent is not a sense or the expected entry");
-                var insertI = allSiblings.IndexOf(previousSense) + 1;
-                // ILcmOwningSequence treats an insert as a move if the item is already in it
-                allSiblings.Insert(insertI, lexSense);
-            }
-            return;
-        }
+                foreach (var parent in parents) SeparateSubsenses(parent);
+            });
+    }
 
-        if (nextSense is not null)
+    private void SeparateSubsenses(ILexSense sense)
+    {
+        foreach (var subsense in sense.SensesOS) _absentSubsenseParents[subsense.Guid] = sense.Guid;
+        PromoteSubsenses(sense);
+    }
+
+    /// <summary>
+    /// Puts the sense, with its subsenses, under the parent or at the top level. MiniLcm has a flat list, so the neighbors can be anywhere in the tree:
+    /// they only choose the place among the parent's subsenses. A sense goes past all subsenses of the one it is put behind.
+    /// </summary>
+    internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, ILexSense? parent, BetweenPosition? between = null)
+    {
+        ICmObject owner = parent is null ? lexEntry : parent;
+        var siblings = parent?.SensesOS ?? lexEntry.SensesOS;
+        var allSenses = lexEntry.AllSenses;
+        var previous = between?.Previous is { } previousId ? allSenses.Find(s => s.Guid == previousId) : null;
+        var neighbor = previous ?? (between?.Next is { } nextId ? allSenses.Find(s => s.Guid == nextId) : null);
+
+        var index = siblings.Count;
+        if (neighbor is not null)
         {
-            // todo the user might have wanted it to be a subsense of whatever is before nextSense
-            var allSiblings = nextSense.Owner == lexEntry ? lexEntry.SensesOS
-                    : nextSense.Owner is ILexSense parentSense ? parentSense.SensesOS
-                    : throw new InvalidOperationException("Sense parent is not a sense or the expected entry");
-            var insertI = allSiblings.IndexOf(nextSense);
-            // ILcmOwningSequence treats an insert as a move if the item is already in it
-            allSiblings.Insert(insertI, lexSense);
-            return;
-        }
+            var sibling = neighbor;
+            while (sibling is not null && sibling.Owner != owner) sibling = sibling.Owner as ILexSense;
+            // It is already next to itself or its own subsenses. (LCM would put it inside itself and then loop forever.)
+            if (sibling == lexSense) return;
 
-        AddOrMoveToEnd(lexEntry.SensesOS, lexSense);
+            if (sibling is not null) index = sibling.IndexInOwner + (previous is null ? 0 : 1);
+            else if (allSenses.IndexOf(neighbor) <= allSenses.IndexOf(parent!)) index = 0;
+        }
+        // Not Add: that lists a sense that is already last a second time. An insert moves it.
+        siblings.Insert(index, lexSense);
     }
 
     /// <summary>Liblcm moves an item that is already in the sequence, except the last one: that one is then in it twice</summary>
@@ -2780,11 +2853,11 @@ public partial class FwDataMiniLcmApi(
             {
                 if (lexSense.Entry == lexEntry)
                 {
-                    InsertSense(lexEntry, lexSense, between);
+                    InsertSense(lexEntry, lexSense, lexSense.Owner as ILexSense, between);
                     return;
                 }
-                foreach (var subsense in lexSense.SensesOS) _separatedParents[subsense.Guid] = lexSense.Guid;
-                PromoteSubsenses(lexSense);
+                SeparateSubsenses(lexSense);
+                var parent = TakeAbsentSubsenseParent(lexSense.Guid, lexEntry);
                 lexSense.MoveToEntry(lexEntry, () =>
                 {
                     // LibLCM gives the words of texts a form of the new entry only if the sense goes
@@ -2799,7 +2872,7 @@ public partial class FwDataMiniLcmApi(
                     foreach (var (word, _) in wordsWithOtherForms) word.MorphRA = null;
                     lexEntry.SensesOS.Insert(0, lexSense);
                     foreach (var (word, form) in wordsWithOtherForms) word.MorphRA = form;
-                    InsertSense(lexEntry, lexSense, between);
+                    InsertSense(lexEntry, lexSense, parent, between);
                 });
             });
         return Task.CompletedTask;
