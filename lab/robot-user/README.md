@@ -1,0 +1,31 @@
+# Robot user
+
+Uses the real FW Lite (FwLiteWeb with the built viewer, in Chromium) at random, and looks for text that a person typed and
+that is then gone, doubled or in the wrong place, although the app didn't say so.
+
+```bash
+pnpm -C frontend install && pnpm -C frontend/viewer run build      # after every change to the viewer
+dotnet build backend/FwLite/FwLiteWeb
+lab/robot-user/seed.sh /tmp/robot-user                             # once: a made-up project of ten words
+cd lab/robot-user
+node run.mjs 1 20                                                  # seeds 1 to 20, 25 actions each
+node run.mjs 7 1 --verbose                                         # one seed, telling what it does
+node run.mjs --replay /tmp/robot-user/found/7.json --tries 3       # the same actions again
+node run.mjs --replay /tmp/robot-user/found/7.json --shrink --tries 3  # fewest actions that still fail, in 7.small.json
+node run.mjs 100 6 --plant late                                    # with a fault put in (plants.mjs): it must be noticed
+```
+
+Options: `--actions 25`, `--profile basic` (no faults, nobody else) or `wide`, `--port 5931`, `--dir /tmp/robot-user`.
+Analytics are off. `CHROMIUM` is the path of the browser.
+
+- `robot.mjs`: the actions. A seed gives a list of actions with random numbers; which field or word they mean is decided by what is on the screen then.
+- `wide.mjs`: deleting, other people (through the API), windows, tasks, "Add words", and faults (frozen, killed, locked database).
+- `model.mjs`: what a person would expect. Every typed text has a mark of its own, like `z12z`. Texts of the project are compared one by one, so damage elsewhere shows too.
+
+A text counts as explained if the app named it in a message, or still offers it as a draft. The same seed can end differently, because
+timing isn't repeated; `--tries` helps. Every history is written to `found/<seed>.json`, with a picture if something was found.
+
+The ids on the screen come from "Entry as JSON", which the release channel `dev` shows.
+
+What it doesn't do: pictures, recordings, links between words, parts of speech and other lists, merging, restoring an older version,
+FieldWorks projects, a real Lexbox, Safari, and keyboards that compose letters.

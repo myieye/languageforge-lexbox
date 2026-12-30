@@ -55,6 +55,7 @@ export const wide = {
   async restore() {
     const id = this.openEntry();
     const button = this.p.getByRole('button', {name: /^\W*Restore/});
+    if (id && !(await button.count())) await wait(600);
     if (!id || !(await button.count()) || !(await this.click(button))) return 'nothing to restore';
     await wait(this.healthy ? 800 : 100);
     if (this.model.removed.has(id)) this.model.restore(id);
@@ -142,7 +143,7 @@ export const wide = {
     else { await this.recover(); await this.newPage(); }
   },
   async project() {
-    if (!(await this.click(this.p.getByRole('button', {name: 'Close dictionary'}).or(this.p.getByText('Close dictionary'))))) return 'no menu';
+    if (!(await this.menu(/^\s*Close dictionary/))) return 'no menu';
     await wait(700);
     if (!(await this.click(this.p.getByText('lab', {exact: true})))) await this.goto(`/project/${this.code}/browse`);
     await this.ready();
@@ -154,7 +155,7 @@ export const wide = {
     if (!/\/tasks/.test(this.p.url())) {
       this.left();
       await this.toWord([0, 0, 0]);
-      if (!(await this.click(this.p.locator('[data-sidebar] a, [data-sidebar] button').filter({hasText: /^\s*Tasks/})))) return 'no menu';
+      if (!(await this.menu(/^\s*Tasks/))) return 'no menu';
       await wait(400);
     }
     if (!(await this.dialog().count())) {
@@ -188,14 +189,20 @@ export const wide = {
     if (!/\/add-words/.test(this.p.url())) {
       this.left();
       await this.toWord([0, 0, 0]);
-      if (!(await this.click(this.p.locator('[data-sidebar] a, [data-sidebar] button').filter({hasText: /^\s*Add words/})))) return 'no menu';
+      if (!(await this.menu(/^\s*Add words/))) return 'no menu';
       await wait(500);
     }
     const input = this.p.locator('#add-word');
     if (!(await input.count())) { await this.click(this.p.getByRole('button', {name: 'Type a word'}).or(this.p.getByTitle('Type a word'))); await wait(300); }
     if (which > 0.7 && await this.click(this.p.getByTitle(/Select a topic|Change the topic/))) { await wait(400); await this.click(this.p.locator('[data-topic]').nth(1)); await wait(300); await this.click(this.p.locator('[data-topic]').nth(0)); await wait(300); }
     if (!(await this.click(input))) return 'no box';
-    if (await input.inputValue({timeout: 500})) return 'not empty: ' + await input.inputValue();
+    const half = await input.inputValue({timeout: 500});
+    if (half) { // continue with it
+      const item = this.model.items.find((i) => i.values.get('lexemeForm/seh') === half);
+      await this.p.keyboard.press('Enter');
+      if (item) item.status = 'submitted';
+      return `"${half}", continued`;
+    }
     const word = this.token(), gloss = this.token(), {keyboard} = this.p, delay = Math.floor(speed * 25);
     const item = {kind: 'word', page: this.p, status: 'maybe', values: new Map([['lexemeForm/seh', word]])};
     this.model.items.push(item);

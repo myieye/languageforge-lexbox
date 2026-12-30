@@ -1,4 +1,6 @@
 // What a person would expect to find: a text per place, and what was typed into dialogs and comments.
+/** Line breaks and double spaces aside */
+export const tidy = (text) => text.normalize().replace(/[\s\u2028\u200b\ufeff]+/g, ' ').trim();
 const plain = (v) => (typeof v === 'string' ? v : (v?.spans ?? []).map((s) => s.text).join(''));
 export const TOKEN = /z\d+z/g;
 export const tokens = (text) => text?.match(TOKEN) ?? [];
@@ -6,7 +8,7 @@ export const tokens = (text) => text?.match(TOKEN) ?? [];
 /** Entries as JSON to `object id/field/writing system` -> text. */
 export function flatten(entries) {
   const out = new Map();
-  const put = (key, text) => text && out.set(key, text.normalize());
+  const put = (key, text) => text && tidy(text) && out.set(key, tidy(text));
   const multi = (id, field, value) => Object.entries(value ?? {}).forEach(([ws, v]) => put(`${id}/${field}/${ws}`, plain(v)));
   const custom = (o) => Object.entries(o.customFields?.texts ?? {}).forEach(([field, texts]) => multi(o.id, 'custom-' + field, texts));
   for (const e of entries) {
@@ -47,11 +49,11 @@ export class Model {
     return this.places.get(key) ?? new Set(['']);
   }
   expect(key, ...texts) {
-    this.places.set(key, new Set(texts.map((t) => t.normalize())));
+    this.places.set(key, new Set(texts.map(tidy)));
   }
   /** Either what was expected so far, or this */
   allow(key, ...texts) {
-    this.places.set(key, new Set([...this.allowed(key), ...texts.map((t) => t.normalize())]));
+    this.places.set(key, new Set([...this.allowed(key), ...texts.map(tidy)]));
   }
   children(id) {
     const ids = [id];
@@ -73,10 +75,10 @@ export class Model {
   }
 
   /**
-   * @param actual flattened entries; `comments`: texts; `said`: everything the app put in messages; `drafts`: what it still keeps
+   * @param actual flattened entries; `comments`: texts; `said`: everything the app put in messages; `drafts`: what it still keeps; `screen`: the text in open dialogs
    * @returns what was lost, doubled or misplaced, and in `notes` what is only explained by a message or a draft
    */
-  judge(actual, comments, said, drafts) {
+  judge(actual, comments, said, drafts, screen = '') {
     const findings = [], notes = [];
     const report = (kind, place, expected, found) => {
       const lost = [...new Set(tokens([expected].flat().join(' ')))].filter((t) => !tokens(found).includes(t));
@@ -114,10 +116,10 @@ export class Model {
     }
     const seen = new Set();
     for (const item of this.items) {
-      const values = [...item.values].filter(([, v]) => v);
+      const values = [...item.values].map(([k, v]) => [k, tidy(v)]).filter(([, v]) => v);
       const all = values.map(([, v]) => v).join(' ');
       if (!tokens(all).length) continue;
-      if (item.kind === 'message') continue;
+      if (item.kind === 'message' || item.status === 'open' && screen.includes(tokens(all)[0])) continue;
       if (item.kind === 'task') {
         const [[place, v]] = values;
         for (const [id, places] of added) if (places.get(place) === v) seen.add(id); // an example for its translation
@@ -131,13 +133,14 @@ export class Model {
         else if (item.status === 'dropped' && n.length) findings.push({kind: 'cancelled comment is there', expected: '', found: n});
         continue;
       }
-      const mine = [...added].filter(([, places]) => places.get('@in') && [...places.values()].some((v) => tokens(v).some((t) => tokens(all).includes(t))));
+      const mine = [...added].filter(([id, places]) => places.get('@in') && (item.ids?.has(id) || [...places.values()].some((v) => tokens(v).some((t) => tokens(all).includes(t)))));
+      for (const m of mine) for (const a of added) if (a[1].get('@in') === m[0] && !mine.includes(a)) mine.push(a); // its empty first meaning
       mine.forEach(([id]) => seen.add(id));
       const own = mine.filter(([, places]) => (item.kind === 'word') === (places.get('@in') === 'word') && (item.kind === 'word' || item.kind !== 'example' || places.get('@in') === item.parent));
       if (own.length > 1) findings.push({kind: 'doubled ' + item.kind, expected: Object.fromEntries(values), found: own.map(([id, v]) => [id, Object.fromEntries(v)])});
-      if (item.status === 'dropped' || item.status === 'kept') {
+      if (['dropped', 'kept', 'open'].includes(item.status)) {
         if (mine.length) findings.push({kind: `${item.status} ${item.kind} is there`, expected: Object.fromEntries(values), found: mine.map(([, v]) => Object.fromEntries(v))});
-        else if (item.status === 'kept') report('unfinished ' + item.kind, '', all, '');
+        else if (item.status !== 'dropped') report('unfinished ' + item.kind, '', all, '');
         continue;
       }
       if (!mine.length) {

@@ -25,6 +25,8 @@ export class App {
         LcmCrdt__ProjectPath: this.dir + '/projects', FwDataBridge__ProjectsFolder: this.dir + '/fw', FwLiteWeb__OpenBrowser: 'false',
         FwLiteWeb__LogFileName: this.dir + '/fw-lite-web.log', Auth__CacheFileName: this.dir + '/msal.json'},
     });
+    this.child.once('exit', (code, signal) => this.stopping || console.log('the backend stopped by itself', code, signal));
+    this.stopping = false;
     for (let i = 0; i < 300; i++) {
       if (await fetch(this.url + '/api/localProjects', {signal: AbortSignal.timeout(3000)}).then((r) => r.ok, () => false)) return;
       await wait(150);
@@ -34,6 +36,7 @@ export class App {
   freeze() { this.child.kill('SIGSTOP'); }
   thaw() { this.child.kill('SIGCONT'); }
   async kill() {
+    this.stopping = true;
     const gone = new Promise((r) => this.child.once('exit', r));
     if (this.child.exitCode === null && this.child.signalCode === null) { this.child.kill('SIGKILL'); await gone; }
   }
