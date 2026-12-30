@@ -1,0 +1,39 @@
+import {expect, test} from '@playwright/test';
+import {DemoProjectPage} from './demo-project.page';
+
+const definition = 'a long text about how the word is used '.repeat(256);
+
+test('a long definition leaves room for other words in the list', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  await page.evaluate(async (text) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const [first] = await demoApi.getEntries({offset: 0, count: 1} as never);
+    for (const [form, long] of [['qlongword1', text], ['qlongword2', 'short']]) {
+      await demoApi.createEntry({
+        ...first, id: crypto.randomUUID(), lexemeForm: {seh: form}, citationForm: {}, components: [], complexForms: [],
+        senses: [{
+          ...first.senses[0], id: crypto.randomUUID(), gloss: {}, exampleSentences: [], semanticDomains: [],
+          definition: {en: {spans: [{text: long, ws: 'en'}]}},
+        }],
+      } as never, {autoAddMainPublication: false} as never);
+    }
+  }, definition);
+  await projectPage.entriesList.filterByText('qlongword');
+  const long = projectPage.entriesList.entryRows.filter({hasText: 'qlongword1'});
+  const short = projectPage.entriesList.entryRows.filter({hasText: 'qlongword2'});
+
+  await expect(short).toBeInViewport({ratio: 1});
+  expect((await long.boundingBox())!.height).toBeLessThan(150);
+  // A short one is as high as before
+  const shortHeight = (await short.boundingBox())!.height;
+  expect(shortHeight).toBeLessThan(90);
+  await expect(long).toContainText('a long text about');
+
+  await page.locator('button:has(.i-mdi-layers)').first().click();
+  await page.getByRole('tab', {name: 'Preview'}).click();
+  await page.keyboard.press('Escape');
+  await expect(long.locator('strong')).toBeVisible();
+  await expect(short).toBeInViewport({ratio: 1});
+  expect((await long.boundingBox())!.height).toBeLessThan(200);
+});

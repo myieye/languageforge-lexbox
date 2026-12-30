@@ -32,7 +32,7 @@
     {@render badge?.()}
   </div>
   <div class="flex justify-between items-baseline">
-    <p class="text-muted-foreground" lang={definition?.ws.wsId} data-ws={definition?.ws.wsId}>{definition?.value ?? '–'}</p>
+    <p class="min-w-0 text-muted-foreground line-clamp-3 wrap-break-word" lang={definition?.ws.wsId} data-ws={definition?.ws.wsId}>{definition?.value ?? '–'}</p>
     {#if partOfSpeech}
       <Badge class="max-w-1/2 shrink">
         <span class="truncate" title={partOfSpeech}>{partOfSpeech}</span>

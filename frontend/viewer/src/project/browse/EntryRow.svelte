@@ -87,7 +87,7 @@
     if (!query) return;
     const options = {matchDiacritics: searchMatch?.matchDiacritics};
     function update() {
-      showsMatch = findSearchMatchRanges(element, query!, options).length > 0;
+      showsMatch = findSearchMatchRanges(element, query!, options).some(range => !isCutOff(range));
     }
     update();
     const observer = new MutationObserver(update);
@@ -96,6 +96,11 @@
       observer.disconnect();
       showsMatch = undefined;
     };
+  }
+  /** Below the last line that a long text shows */
+  function isCutOff(range: AbstractRange): boolean {
+    const box = range.startContainer.parentElement?.closest('[data-clamped]');
+    return !!box && range instanceof Range && range.getBoundingClientRect().top > box.getBoundingClientRect().bottom - 1;
   }
   const matchLine = $derived.by(() => {
     if (!entry || !searchMatch || showsMatch !== false) return undefined;
@@ -145,7 +150,7 @@
     <div class="contents" {@attach watchShownMatch}>
       {#if glossWs !== undefined}
         <h2 class="font-medium text-2xl flex min-w-0 justify-between items-center gap-2">
-          <span class="min-w-0 wrap-break-word">
+          <span class="min-w-0 line-clamp-3 wrap-break-word" data-clamped>
             {#if rowGloss?.label}
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={rowGloss.label.name}>{rowGloss.label.abbreviation || rowGloss.label.wsId}</span>
             {/if}
@@ -169,7 +174,8 @@
           {/if}
         </div>
       {:else if previewDictionary}
-        <DictionaryEntry {entry}/>
+        <!-- Clamped here and below: one word with a long text would fill the whole list -->
+        <div class="line-clamp-6" data-clamped><DictionaryEntry {entry}/></div>
       {:else}
         <!-- Show the WS abbreviation if the headword we display does not match what the user is expecting -->
         {@const best = writingSystemService.viewBestHeadwordIn(entry, viewService.currentView, defaultWs)}
@@ -193,7 +199,7 @@
               <!-- Usually has no meaning of its own, or an empty one, so the row would look like an empty entry -->
               <div class="min-w-0 text-sm text-muted-foreground wrap-break-word" data-no-search-highlight>{$t`Variant of ${mainHeadwords(entry)}`}</div>
             {:else}
-              <div class="text-sm text-muted-foreground" lang={sensePreview?.ws.wsId} data-ws={sensePreview?.ws.wsId}>
+              <div class="min-w-0 text-sm text-muted-foreground line-clamp-3 wrap-break-word" data-clamped lang={sensePreview?.ws.wsId} data-ws={sensePreview?.ws.wsId}>
                 {sensePreview?.value}
               </div>
             {/if}
