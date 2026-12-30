@@ -89,8 +89,9 @@ get no topic.
 
 ## Something went wrong
 
-- **Wrong word:** press the bin. The round arrow puts the word back. If somebody has added something to the word in
-  the dictionary, like a note or a second meaning, the word stays there and the app says so.
+- **Wrong word:** press the bin. The round arrow puts the word back, until you do something else or close the app. If
+  somebody has changed the word in the dictionary or added something to it, like a note or a second meaning, the
+  word stays there and the app says so.
 - **A phone call while you record:** what you said so far is kept.
 - **A red mark on a word:** it isn't saved yet. Press the word, then the red button with the arrow.
   The recording or photo stays on this device until it is saved.

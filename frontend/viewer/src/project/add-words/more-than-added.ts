@@ -1,4 +1,4 @@
-import type {IEntry, IRichString} from '$lib/dotnet-types';
+import {MorphTypeKind, type IEntry, type IRichString} from '$lib/dotnet-types';
 import type {StoredWord} from './word-store';
 
 type Texts = Record<string, string | IRichString | undefined>;
@@ -10,10 +10,11 @@ function textsOf(...fields: (object | undefined)[]): string[] {
 }
 
 /** Whether the dictionary has something in this word that wasn't added on this page, by somebody else or in the word itself. */
-export function hasMoreThanAdded({word, marked, gloss, recording, photo, saved, senseId, pictureId, topic}: StoredWord, entry: IEntry): boolean {
+export function hasMoreThanAdded({word, marked, morphType, gloss, recording, photo, saved, senseId, pictureId, topic}: StoredWord, entry: IEntry): boolean {
   const own = new Set([word, marked, saved?.word, gloss, saved?.gloss, recording?.mediaUri, saved?.recording].map(text => text?.normalize()));
   const isOwn = (text: string) => own.has(text.normalize());
   return !textsOf(entry.lexemeForm).every(isOwn)
+    || ![MorphTypeKind.Stem, morphType].includes(entry.morphType)
     || textsOf(entry.citationForm, entry.literalMeaning, entry.note, ...Object.values(entry.customFields?.texts ?? {})).length > 0
     || [entry.components, entry.complexForms, entry.complexFormTypes, entry.variantOf, entry.variants].some(links => links?.length)
     || entry.senses.some(sense => sense.id !== senseId

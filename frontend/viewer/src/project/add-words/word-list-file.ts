@@ -43,11 +43,20 @@ function encodingOf(bytes: Uint8Array): string {
  */
 export function readColumns(text: string, isCsv: boolean, languages: Language[]): ListColumn[] {
   if (isCsv) return toColumns(splitRows(text, ['\t', ';', ',']), languages).columns;
+  text = withoutNumbers(text);
   const lines = toColumns(splitRows(text, ['\t']), languages).columns;
   const separator = copiedSeparator(text);
   if (!separator) return lines;
   const {columns, hasHeadings, hasNumbers} = toColumns(splitQuoted(text, separator) ?? [], languages);
   return hasHeadings || hasNumbers ? columns : [...lines, ...columns];
+}
+
+/** "1. water" and "2. moon" are a numbered list, but only if every line has a number and they count up. */
+function withoutNumbers(text: string): string {
+  const lines = nonEmptyLines(text);
+  const numbers = lines.map(line => /^\s*(\d+)[.)]\s+(?=\S)/.exec(line));
+  const isNumbered = lines.length > 1 && numbers.every((number, i) => number && +number[1] === +numbers[0]![1] + i);
+  return isNumbered ? lines.map((line, i) => line.slice(numbers[i]![0].length)).join('\n') : text;
 }
 
 /** `hasNumbers`: some of the columns, but not all, have no words. */

@@ -1,4 +1,5 @@
 import type {IEntry, IWritingSystem} from '$lib/dotnet-types';
+import {gt} from 'svelte-i18n-lingui';
 import type {ReadonlyDeep} from 'type-fest';
 
 type Word = ReadonlyDeep<Pick<IEntry, 'lexemeForm' | 'citationForm' | 'senses'>>;
@@ -18,4 +19,10 @@ export function unwrittenKind(entry: Word, vernacular: Vernacular): 'recording' 
 /** The photo that a row shows for the word */
 export function photoOf(entry: Word): string | undefined {
   return entry.senses.flatMap((sense) => sense.pictures ?? []).find((picture) => picture.mediaUri)?.mediaUri;
+}
+
+/** For a message, which can't show the photo */
+export function unwrittenName(entry: Word, vernacular: Vernacular): string {
+  const kind = unwrittenKind(entry, vernacular);
+  return kind === 'recording' ? gt`Recorded word` : kind === 'photo' ? gt`Photo without a word` : gt`Untitled`;
 }

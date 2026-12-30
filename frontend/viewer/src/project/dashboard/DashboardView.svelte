@@ -221,9 +221,9 @@
 
       <div class="grid gap-4 sm:grid-cols-2">
         {@render summaryCard(pt($t`Entries with senses`, $t`Words with meanings`, viewService.currentView), dashboard.entriesWithSenses)}
-        {@render summaryCard(pt($t`Entries with examples`, $t`Words with examples`, viewService.currentView), dashboard.entriesWithExamples)}
-        {@render summaryCard(pt($t`Entries with grammatical info.`, $t`Words with a part of speech`, viewService.currentView), dashboard.entriesWithPartOfSpeech, 'partOfSpeechId')}
-        {@render summaryCard(pt($t`Entries with semantic domains`, $t`Words with semantic domains`, viewService.currentView), dashboard.entriesWithSemanticDomains, 'semanticDomains')}
+        {@render summaryCard(pt($t`Entries with examples for every sense`, $t`Words with examples for every meaning`, viewService.currentView), dashboard.entriesWithExamples)}
+        {@render summaryCard(pt($t`Entries with grammatical info. for every sense`, $t`Words with a part of speech for every meaning`, viewService.currentView), dashboard.entriesWithPartOfSpeech, 'partOfSpeechId')}
+        {@render summaryCard(pt($t`Entries with semantic domains for every sense`, $t`Words with semantic domains for every meaning`, viewService.currentView), dashboard.entriesWithSemanticDomains, 'semanticDomains')}
       </div>
       </div>
 

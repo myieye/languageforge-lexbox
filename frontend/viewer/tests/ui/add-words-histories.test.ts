@@ -35,6 +35,10 @@ interface Answer {
   again?: boolean;
   /** Its first Enter and the end of the window came so close that the text may wait in the field once more */
   mayWait?: boolean;
+  /** The word was taken off with the bin in this window, and nobody put it back */
+  removed?: Page;
+  /** Somebody wrote a note in the word, so the bin never deletes it. If its text is entered again, there are two. */
+  noted?: boolean;
   /** Chosen when it was begun, with the name that is on the screen */
   topic?: string;
 }
@@ -53,7 +57,7 @@ class Dictionary {
   fault: Fault = 'none';
 
   async call(name: string, args: unknown[]): Promise<unknown> {
-    const writes = /^(create|update|save|add)/.test(name);
+    const writes = /^(create|update|save|add|delete)/.test(name);
     if (this.fault === 'slow') await pause(400);
     while (this.fault === 'stalled') await pause(20);
     if (this.fault === 'refused' && writes) throw new Error('refused');
@@ -77,6 +81,7 @@ class Dictionary {
         return entry;
       }
       case 'updateEntry': this.entries.set((args[1] as IEntry).id, args[1] as IEntry); return args[1];
+      case 'deleteEntry': this.entries.delete(args[0] as string); return;
       case 'addSemanticDomainToSense': {
         const sense = all.flatMap(({senses}) => senses).find(({id}) => id === args[0])!;
         const topic = args[1] as ISemanticDomain;
@@ -94,7 +99,7 @@ class Dictionary {
 function connect() {
   const {backend} = window as unknown as {backend: Backend['call']};
   const changes = new BroadcastChannel('test-dictionary');
-  const names = ['countEntries', 'getEntryOutlines', 'getEntriesByIds', 'getEntry', 'searchEntries', 'createEntry', 'updateEntry', 'createPicture', 'addSemanticDomainToSense'];
+  const names = ['countEntries', 'getEntryOutlines', 'getEntriesByIds', 'getEntry', 'searchEntries', 'createEntry', 'updateEntry', 'createPicture', 'addSemanticDomainToSense', 'deleteEntry'];
   let utils: typeof window.__PLAYWRIGHT_UTILS__;
   Object.defineProperty(window, '__PLAYWRIGHT_UTILS__', {
     get: () => utils,
@@ -147,6 +152,8 @@ class History {
   #made = 0;
   #lists = 0;
   #answered = 0;
+  /** What the round arrow of a window brings back */
+  readonly #undo = new Map<Page, string[]>();
 
   constructor(private readonly context: BrowserContext, private readonly random: () => number) {}
 
@@ -194,6 +201,7 @@ class History {
     if (!answer) throw new Error(`Nobody typed ${word}`);
     if (!answer.entered) answer.topic = topic;
     answer.entered = true;
+    answer.removed = undefined; // the field had it still
     answer.complete ||= complete;
     answer.window = page;
     answer.number ??= this.#answered++;
@@ -219,7 +227,7 @@ class History {
     }],
     'type a word again and its meaning, Enter': [2, async (page) => {
       const saved = [...this.dictionary.entries.values()];
-      const text = this.#pick([...this.answers].filter(([text, {gloss, complete}]) => gloss && complete
+      const text = this.#pick([...this.answers].filter(([text, {gloss, complete, removed}]) => gloss && complete && (!removed || removed === page)
         && saved.some(({lexemeForm, senses}) => lexemeForm.seh === text && senses.some(sense => sense.gloss.en === gloss))).map(([text]) => text));
       if (!text) return false;
       const answer = this.answers.get(text)!;
@@ -235,9 +243,35 @@ class History {
         return topic;
       }, {text, gloss: answer.gloss!});
       if (typed === null) return false;
-      Object.assign(answer, {again: true, window: page});
+      Object.assign(answer, {again: true, window: page, removed: undefined});
       if (typed) answer.topic = typed;
       return `${text} ${typed}`;
+    }],
+    'bin': [9, async (page) => {
+      const before = (await this.#stored(page)).filter(({removed}) => removed).map(({id}) => id);
+      const text = await page.locator('[data-testid=word-card] p').allTextContents();
+      if ([...this.answers].some(([part, {again}]) => again && text.some(shown => new RegExp(`${part}\\b`).test(shown)))) return false;
+      if (!(await this.#press(page, 'button[title="Remove this word"]')).possible) return false;
+      let removed: string[] | undefined;
+      await expect.poll(async () => removed = (await this.#stored(page)).find(word => word.removed && !before.includes(word.id))?.parts, {intervals: [20], message: 'The removal is stored at once'}).toBeDefined();
+      for (const part of removed!) if (this.answers.has(part)) this.answers.get(part)!.removed = page;
+      this.#undo.set(page, removed!);
+      return removed!.join();
+    }],
+    'put it back': [6, async (page) => {
+      if (!(await this.#press(page, 'button[title="Put the word back"]')).possible) return false;
+      const parts = this.#undo.get(page)!;
+      for (const part of parts) if (this.answers.has(part)) this.answers.get(part)!.removed = undefined;
+      return parts.join();
+    }],
+    'somebody writes a note in the removed word': [6, async (page) => {
+      if (!await page.locator('button[title="Put the word back"]').isVisible()) return false;
+      const parts = this.#undo.get(page)!;
+      const entry = [...this.dictionary.entries.values()].find(entry => parts.every(part => JSON.stringify(entry).includes(`"${part}"`)));
+      if (!entry) return false;
+      entry.note = {en: {spans: [{text: 'a note', ws: 'en'}]}};
+      for (const part of parts) if (this.answers.has(part)) Object.assign(this.answers.get(part)!, {noted: true, removed: undefined});
+      return parts.join();
     }],
     'empty the field': [1, async (page) => {
       const word = await page.evaluate(() => {
@@ -249,6 +283,7 @@ class History {
         return value;
       });
       const answer = this.answers.get(word);
+      if (answer?.removed) return word;
       if (answer?.entered) answer.complete = true; // the device has to keep it now
       else this.answers.delete(word); // the person took it back
       return word;
@@ -399,6 +434,14 @@ class History {
     await expect.poll(() => this.#unsaved(page)).toEqual([]);
   }
 
+  /** A word is taken off, and then this happens */
+  async bin(then: 'reload' | 'put it back' | 'somebody writes a note in the removed word') {
+    await this.try(this.#pick(['say', 'photo']));
+    if (then !== 'reload' || this.random() < 0.5) await expect.poll(() => this.#unsaved(this.windows[0])).toEqual([]);
+    expect(await this.try('bin')).toBe(true);
+    expect(await this.try(then)).toBe(true);
+  }
+
   stall() {
     this.dictionary.fault = 'stalled';
     this.log.push('the backend is stalled');
@@ -417,6 +460,8 @@ class History {
   /** Everything that can be saved is, once the backend answers again */
   async check() {
     this.dictionary.fault = 'none';
+    // Nothing else is done after the bin, and the app is closed
+    for (const page of this.windows) if (await page.locator('button[title="Put the word back"]').isVisible()) await this.#load(page, () => page.reload());
     await this.#isKept(this.windows[0]); // or an empty store could mean that the last answer isn't there yet
     await expect.poll(async () => {
       for (const page of this.windows) await this.#comeBack(page);
@@ -429,8 +474,16 @@ class History {
       topics: senses.flatMap(({semanticDomains}) => semanticDomains.flatMap(({name}) => Object.values(name))),
       meanings: senses.flatMap(({gloss}) => Object.values(gloss)),
     }));
-    for (const [part, {prompt, gloss, entered, mayWait, again, topic}] of this.answers) {
+    for (const [part, {prompt, gloss, entered, mayWait, again, topic, removed, noted}] of this.answers) {
       const having = entries.filter(({parts}) => parts.includes(part));
+      if (noted) {
+        expect(having.length, `${part} stays with its note`).toBeGreaterThan(0);
+        continue;
+      }
+      if (removed) {
+        expect(having, `${part} was removed`).toEqual([]);
+        continue;
+      }
       if (!entered && !having.length) {
         expect(waiting.filter(word => word === part), `${part} waits once`).toHaveLength(1);
         continue;
@@ -470,14 +523,14 @@ class History {
     const saved = async () => JSON.stringify([...this.dictionary.entries.values(), ...await this.#stored(page)]);
     const isIn = (part: string, all: string) => new RegExp(`${part}\\b`).test(all);
     let all = await saved();
-    if (this.random() < 0.5 || [...this.answers].some(([part, {entered}]) => entered && !part.startsWith('zztext') && !isIn(part, all))) {
+    if (this.random() < 0.5 || [...this.answers].some(([part, {entered, removed}]) => entered && !removed && !part.startsWith('zztext') && !isIn(part, all))) {
       await this.#isKept(page);
       all = await saved();
     }
     const onDevice = JSON.stringify(await this.#stored(page));
     for (const [part, answer] of this.answers) {
       if (answer.again && answer.window === page && !isIn(part, onDevice)) answer.topic = undefined; // it may be in the field only
-      if (!answer.entered || isIn(part, all)) continue;
+      if (!answer.entered || answer.removed || isIn(part, all)) continue;
       if (answer.complete) answer.mayWait = true;
       else answer.entered = false;
     }
@@ -488,7 +541,7 @@ class History {
     await expect.poll(async () => {
       const kept = [...this.dictionary.entries.values(), ...await this.#stored(page)].map(word => JSON.stringify(word)).join();
       const waiting = this.dictionary.fault === 'stalled' ? await this.#drafts(page) : [];
-      return [...this.answers].filter(([part, {entered, complete}]) => entered && !new RegExp(`${part}\\b`).test(kept) && (complete || !waiting.includes(part)))
+      return [...this.answers].filter(([part, {entered, complete, removed}]) => entered && !removed && !new RegExp(`${part}\\b`).test(kept) && (complete || !waiting.includes(part)))
         .map(([part]) => part);
     }, {timeout: 3000, intervals: [20], message: 'It is stored at once'}).toEqual([]);
   }
@@ -503,7 +556,7 @@ class History {
   }
 
   /** What the device keeps until it is saved, with what is in the files */
-  #stored(page: Page): Promise<{id: string; word?: string; unchecked?: boolean; files: string[]}[]> {
+  #stored(page: Page): Promise<{id: string; word?: string; unchecked?: boolean; removed?: boolean; files: string[]; parts: string[]}[]> {
     return page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('fw-lite-add-words');
@@ -515,8 +568,10 @@ class History {
         request.onsuccess = () => resolve(request.result as StoredWord[]);
       }) : [];
       database.close();
-      return Promise.all(words.map(async ({id, word, unchecked, recording, photo}) =>
-        ({id, word, unchecked, files: await Promise.all([recording, photo].map(file => new Blob(file?.pieces).text()))})));
+      return Promise.all(words.map(async ({id, word, unchecked, removed, recording, photo}) => {
+        const files = await Promise.all([recording, photo].map(file => new Blob(file?.pieces).text()));
+        return {id, word, unchecked, removed, files, parts: [word ?? '', ...files].filter(Boolean)};
+      }));
     });
   }
 }
@@ -536,8 +591,10 @@ for (let seed = FIRST; seed < FIRST + COUNT; seed++) {
       else {
         const then = ([undefined, 'the app closes', 'a photo', 'nothing'] as const)[seed / 2 % 4];
         if (then) await history.typeTwice(then);
-        history.stall();
+        if (seed % 4) history.stall();
       }
+      const thenBin = (['reload', 'put it back', 'somebody writes a note in the removed word'] as const)[seed % 3];
+      if (!history.answers.size) await history.bin(thenBin);
       for (let i = 0; i < STEPS; i++) await history.step();
       await history.check();
       if (process.env.SHOW_HISTORIES) console.log(`Passed ${seed}:\n${history.log.join('\n')}`);
