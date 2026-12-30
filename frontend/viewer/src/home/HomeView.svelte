@@ -31,6 +31,8 @@
   import {useLocalAuthorName} from '$lib/author/local-author-name.svelte';
   import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
   import OpenFromFolderItem from './OpenFromFolderItem.svelte';
+  import {docsUrl} from '$lib/updates/utils';
+  import {guideStartPage} from '$project/guide-pages';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import {SYNC_DIALOG_QUERY_PARAM} from '../project/SyncDialog.svelte';
   import {markFirstScreenReady} from '$lib/first-screen';
@@ -142,6 +144,10 @@
               {$t`Your name`}
             </ResponsiveMenu.Item>
           {/if}
+          <ResponsiveMenu.Item href={docsUrl(guideStartPage)} target="_blank" icon="i-mdi-book-open-page-variant">
+            {$t`User guide`}
+            <Icon icon="i-mdi-open-in-new" class="ms-auto size-4" />
+          </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => updateDialogOpen = true} icon="i-mdi-update">
             {$t`Updates`}
           </ResponsiveMenu.Item>

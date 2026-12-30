@@ -14,6 +14,11 @@ export const releaseNotesUrl = 'https://community.software.sil.org/t/10807';
 // but the "Download Update" button in the app already goes there.
 export const downloadPageUrl = 'https://lexbox.org/fw-lite';
 
+/** `page` is a path in docs/site, such as `fw-lite/faq#what-is-lexbox` */
+export function docsUrl(page: string): string {
+  return `https://docs.lexbox.org/${page}`;
+}
+
 /**
  * will start download directly or open the appropriate store page
  */
