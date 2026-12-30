@@ -74,4 +74,18 @@ public static class ChangeContextHelpers
     {
         return context.GetObjectsOfType<T>(MiniLcmCrdtAdapter.GetObjectTypeName(typeof(T)));
     }
+
+    /// <summary>Goes only through the snapshots of <typeparamref name="T"/>, not through all of them as when the type is filtered afterwards</summary>
+    public static IAsyncEnumerable<T> GetObjectsReferencing<T>(this IChangeContext context, Guid id)
+        where T : class, IObjectWithId
+    {
+        return context.GetObjectsReferencing(id, [MiniLcmCrdtAdapter.GetObjectTypeName(typeof(T))]).Cast<T>();
+    }
+
+    /// <inheritdoc cref="GetObjectsReferencing{T}"/>
+    public static IAsyncEnumerable<T> GetObjectsWithKey<T>(this IChangeContext context, string key)
+        where T : class, IObjectWithId
+    {
+        return context.GetObjectsWithKey(key, [MiniLcmCrdtAdapter.GetObjectTypeName(typeof(T))]).Cast<T>();
+    }
 }
