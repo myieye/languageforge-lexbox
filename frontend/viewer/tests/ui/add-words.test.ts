@@ -330,6 +330,24 @@ test.describe('on a computer', () => {
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce'], ['zzmwezi', 'moon']]);
   });
 
+  test('the app closes while looking for a word that the dictionary has: it is not added again, and that is told', async ({page}) => {
+    const ui = await openPage(page, true);
+    // The demo forgets what a test added
+    const [{id, lexemeForm, senses}] = await find(page, ({lexemeForm, senses}) => /^\w+$/.test(lexemeForm.seh ?? '') && !!senses[0]?.gloss.en);
+    const same = () => find(page, entry => entry.lexemeForm.seh === lexemeForm.seh).then(entries => entries.map(entry => entry.id));
+    const before = await same();
+    expect(before).toContain(id);
+    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
+    await enter(ui, lexemeForm.seh, senses[0].gloss.en);
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect(page.getByRole('status').filter({hasText: `"${lexemeForm.seh}"`})).toContainText('is already in the dictionary.');
+    await expect(page.getByRole('button', {name: 'Add anyway'})).toBeVisible();
+    await expect(ui.list).toHaveCount(0);
+    expect(await same()).toEqual(before);
+  });
+
   test('the app closes before a word with a topic is saved: it is saved at the next start', async ({page}) => {
     const ui = await openPage(page, true);
     await page.getByRole('button', {name: /^(Choose|Select) a topic$/}).click();
@@ -427,13 +445,14 @@ test.describe('on a computer', () => {
 
   test('a lost connection while looking for the word keeps it', async ({page}) => {
     const ui = await openPage(page, true);
-    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
+    await stallSearch(page);
     await ui.word.fill('zzkali');
     await ui.word.press('Enter');
     await ui.gloss.fill('fierce');
     await ui.gloss.press('Enter');
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
     await expect(ui.card).toHaveAttribute('data-status', 'failed');
+    await answerSearch(page); // only a call from before the connection was lost never gets an answer
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
   });
