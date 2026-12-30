@@ -41,6 +41,10 @@ public static class ReplayKnownFailures
             (Echo, "Backward, RemovePublicationChange", [("46de7b5cf060", 2364), ("89ec3eceb976", 601)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx deleted the complex form reference of an entry. Sync empties the reference but leaves it there.",
+            (NotApplied, "LexEntryRef.(deleted)", [("5f0db1e9c379", 2), ("cdaa868cb260", 2), ("89ec3eceb976", 2)])),
+
+        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx chose another default font for a writing system. Sync adds the new one to the file, but the old one is still marked as the default there. FwLite users can't choose a font yet.",
             (WrongValue, "(writing system file).special/external-resources", [("594857a4001e", 1)])),
 
@@ -113,6 +117,10 @@ public static class ReplayKnownFailures
     /// </summary>
     private static IReadOnlyList<KnownFailure> OutsideTheNormalRun { get; } =
     [
+        .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx deleted the complex form reference of an entry. It had a type and no components. Sync takes out the type and leaves an empty reference, as liblcm does when both are cleared.",
+            (NotApplied, "LexEntryRef.(deleted)", [("c53a530d84e1", 5), ("8b74151edd13", 1), ("61e79327ccf5", 1), ("669b9af703c7", 1), ("416f0dcfee43", 8), ("2f6153c2226d", 3), ("b862c9104873", 1), ("1dfdb749997e", 1), ("f107578de4ff", 1), ("d4206a7769a6", 4)])),
+
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added or deleted a reference that says nothing: a complex form without a type and components, or a variant without a main entry. FwLite doesn't show it, so sync leaves FLEx as it was.",
             (NotApplied, "LexEntryRef.(deleted)", [("f531bb5eea10", 2), ("1ec435292622", 1), ("668a62ae7fb9", 1), ("0ff2edb440a1", 2), ("dbd16b871c84", 1), ("36055aa26e9b", 1), ("6af6529cdd15", 4)]),
