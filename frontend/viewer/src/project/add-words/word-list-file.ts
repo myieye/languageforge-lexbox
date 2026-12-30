@@ -37,16 +37,29 @@ function encodingOf(bytes: Uint8Array): string {
   }
 }
 
-/** One prompt a line. Tabs separate columns, and so do commas or semicolons in a CSV file, or in text that was clearly copied from one. */
+/**
+ * One prompt a line. Tabs separate columns, and so do commas or semicolons in a CSV file.
+ * In other text they do when it was clearly copied from such a file. When it only looks like that ("big,large"), whole lines come first.
+ */
 export function readColumns(text: string, isCsv: boolean, languages: Language[]): ListColumn[] {
-  isCsv ||= looksLikeCsv(text);
-  const rows = splitRows(text, isCsv).map(row => row.map(cleanCell)).filter(row => row.some(cell => cell));
-  if (!rows.length) return [];
+  if (isCsv) return toColumns(splitRows(text, ['\t', ';', ',']), languages).columns;
+  const lines = toColumns(splitRows(text, ['\t']), languages).columns;
+  const separator = copiedSeparator(text);
+  if (!separator) return lines;
+  const {columns, hasHeadings, hasNumbers} = toColumns(splitQuoted(text, separator) ?? [], languages);
+  return hasHeadings || hasNumbers ? columns : [...lines, ...columns];
+}
+
+/** `hasNumbers`: some of the columns, but not all, have no words. */
+function toColumns(cells: string[][], languages: Language[]): {columns: ListColumn[], hasHeadings: boolean, hasNumbers: boolean} {
+  const rows = cells.map(row => row.map(cleanCell)).filter(row => row.some(cell => cell));
+  if (!rows.length) return {columns: [], hasHeadings: false, hasNumbers: false};
   const headings = rows[0].map(heading => languages.find(({name, wsId}) =>
     [name, wsId].some(value => value.toLowerCase() === heading.toLowerCase()))?.wsId);
-  if (headings.some(heading => heading)) rows.shift();
+  const hasHeadings = headings.some(heading => heading);
+  if (hasHeadings) rows.shift();
   const width = rows.reduce((max, {length}) => Math.max(max, length), 0);
-  const columns = Array.from({length: width}, (_, i): ListColumn => {
+  const all = Array.from({length: width}, (_, i): ListColumn => {
     const prompts = new Map<string, string>();
     // Upper and lower case can be two meanings, such as German "Arm" and "arm"
     for (const row of rows) {
@@ -54,10 +67,14 @@ export function readColumns(text: string, isCsv: boolean, languages: Language[])
       if (key && !prompts.has(key)) prompts.set(key, row[i]);
     }
     return {prompts: [...prompts.values()], language: headings[i]};
-  }).filter(({prompts}) => prompts.length);
+  });
   // Not the numbers of the lines
-  const withWords = columns.filter(({prompts}) => prompts.some(prompt => /\p{L}/u.test(prompt)));
-  return withWords.length ? withWords : columns;
+  const withWords = all.filter(({prompts}) => prompts.some(prompt => /\p{L}/u.test(prompt)));
+  return {
+    columns: withWords.length ? withWords : all.filter(({prompts}) => prompts.length),
+    hasHeadings,
+    hasNumbers: withWords.length > 0 && withWords.length < all.length,
+  };
 }
 
 function cleanCell(cell: string): string {
@@ -65,10 +82,10 @@ function cleanCell(cell: string): string {
 }
 
 /** Equally many separators in every line, and never a space behind one, as people write it: "to cut; to slice" is one meaning. */
-function looksLikeCsv(text: string): boolean {
+function copiedSeparator(text: string): string | undefined {
   const lines = bareLines(text);
-  if (lines.length < 2 || text.includes('\t')) return false;
-  return [';', ','].some(separator => {
+  if (lines.length < 2 || text.includes('\t')) return undefined;
+  return [';', ','].find(separator => {
     const count = lines[0].split(separator).length;
     return count > 1 && lines.every(line => line.split(separator).length === count && !line.includes(`${separator} `));
   });
@@ -83,9 +100,10 @@ function bareLines(text: string): string[] {
   return nonEmptyLines(text).map(line => line.replace(/"[^"]*"/g, ''));
 }
 
-function splitRows(text: string, isCsv: boolean): string[][] {
+/** Only a CSV file has quoted cells without a separator. */
+function splitRows(text: string, separators: string[]): string[][] {
+  const isCsv = separators.length > 1;
   const lines = nonEmptyLines(text);
-  const separators = isCsv ? ['\t', ';', ','] : ['\t'];
   const bare = isCsv ? bareLines(text) : lines;
   const usedIn = separators.map(separator => bare.filter(line => line.includes(separator)).length);
   const most = Math.max(...usedIn);

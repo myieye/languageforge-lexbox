@@ -45,7 +45,8 @@ You say or type your word for each.
 2. Paste the list, one meaning per line, or press **Choose a file**. Text and CSV files work. An Excel list
    does too if you copy its cells and paste them.
    If letters look wrong in the box, open the file in the program it comes from, copy the meanings and paste them.
-3. If the list has several columns, choose the **Column** to show. Check the **Language of the list**.
+3. If the list has several columns, choose the **Column** to show. If a comma or semicolon can also belong to the
+   meanings, as in *big,large*, whole lines come first, and the single columns after them. Check the **Language of the list**.
 4. Press **Start**.
 
 Before you use somebody's list, check that you may. This page brings no list of its own. If you see
