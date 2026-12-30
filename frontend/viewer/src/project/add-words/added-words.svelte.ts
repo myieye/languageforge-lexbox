@@ -541,10 +541,10 @@ export class AddedWords {
       // Also when saving failed: the answer may have been lost, not the word
       const entry = await unlessConnectionLost(() => this.#options.api().getEntry(word.id));
       if (entry && hasMoreThanAdded(word.data, entry)) {
-        await this.#forget(word);
         word.data.removed = undefined;
-        word.status = 'saved';
         this.words = [word, ...this.words];
+        if (word.status === 'saved') await this.#forget(word);
+        else this.retry(word); // a part of it isn't saved yet
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
       }
@@ -598,7 +598,10 @@ export class AddedWords {
         if (!word.dirty) {
           await (word.data.removed ? this.#store({...word.data}) : this.#forget(word));
           word.status = 'saved';
-          if (!exists) this.#dropDeleted(word);
+          if (!exists) {
+            this.#dropDeleted(word);
+            this.#tellDeleted(word.data);
+          }
         }
       } catch (error) {
         logError(error); // the word shows it, and has the way to try again
@@ -610,6 +613,13 @@ export class AddedWords {
   #dropDeleted(word: AddedWord): void {
     this.words = this.words.filter(other => other !== word);
     if (this.current === word) this.current = undefined;
+  }
+
+  /** What was typed since then doesn't bring it back, but it can be copied */
+  #tellDeleted(data: StoredWord): void {
+    const texts = [this.#isNew(data, 'word') && (data.marked ?? data.word), this.#isNew(data, 'gloss') && data.gloss].filter(text => !!text).join('\n');
+    const headword = data.marked ?? data.word ?? data.gloss ?? '';
+    if (texts) AppNotification.error(gt`"${headword}" was deleted while you were changing it`, texts, texts);
   }
 
   /** False if somebody deleted the word meanwhile. The ids stay the same, so a second try never makes a second word. */
@@ -629,12 +639,17 @@ export class AddedWords {
     }
     if (existing) this.#replaceMovedSense(data, existing);
     const saving = {...data, recording: data.recording?.mediaUri ? data.recording : undefined, photo: data.photo?.mediaUri ? data.photo : undefined};
+    // Stored before it is sent: the answer can get lost, and then this tells what is the own text
+    const {word, marked, gloss, recording} = saving;
+    data.sent = [...data.sent ?? [], ...[word, marked, gloss, recording?.mediaUri].filter(text => text !== undefined && !data.sent?.includes(text)) as string[]];
+    void this.#store({...data});
     if (existing) {
       const sense = existing.senses.find(({id}) => id === data.senseId);
       if (sense && this.#isNew(saving, 'photo') && !sense.pictures.some(({id}) => id === data.pictureId)) {
         await unlessConnectionLost(() => api.createPicture(data.id, data.senseId, pictureOf(saving)));
       }
       const before = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? existing;
+      if (this.#wasFilledIn(saving, before)) return this.#saveWhatIsMissing(data);
       const after = this.#filled(saving, structuredClone(before), true);
       if (JSON.stringify(before) !== JSON.stringify(after)) await unlessConnectionLost(() => api.updateEntry(before, after));
     } else {
@@ -662,17 +677,17 @@ export class AddedWords {
     return this.#gotAnother(data, 'word', lexemeForm[word!]) || this.#gotAnother(data, 'recording', lexemeForm[recording!]);
   }
 
-  /** Not when this page saved something there before, or when an answer was lost and nobody knows. Then a new text corrects the own one. */
+  /** Not when it is what this page sent before. Then a new text corrects the own one. */
   #gotAnother(data: StoredWord, part: 'word' | 'gloss' | 'recording', current: string | undefined): boolean {
-    if (!data.saved || data.saved[part] || !current?.trim() || !this.#isNew(data, part)) return false;
-    const own = part === 'word' ? [data.word, data.marked] : [part === 'gloss' ? data.gloss : data.recording?.mediaUri];
+    if (!data.sent && !data.saved || !current?.trim() || !this.#isNew(data, part)) return false;
+    const own = [...data.sent ?? [], data.saved?.[part], data.word, data.marked, data.gloss, data.recording?.mediaUri];
     return !own.some(text => normalizeForExactCompare(text) === normalizeForExactCompare(current));
   }
 
   /** The old id can't be used again: that word is deleted, or somebody else's now */
   async #becomeNew(data: StoredWord): Promise<void> {
     const goneId = data.id;
-    Object.assign(data, {id: randomId(), senseId: randomId(), pictureId: randomId(), saved: undefined});
+    Object.assign(data, {id: randomId(), senseId: randomId(), pictureId: randomId(), sent: undefined, saved: undefined});
     await this.#store({...data});
     await this.#forget({id: goneId});
   }
