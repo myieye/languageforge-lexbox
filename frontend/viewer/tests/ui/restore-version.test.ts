@@ -50,7 +50,7 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
       getHistory: async (objectId: string) => {
         (window as {historyOf?: string}).historyOf = objectId;
         if (wordIsSlow && objectId === id) {
-          await new Promise((resolve) => setTimeout(resolve, 3000));
+          await new Promise<void>((resolve) => (window as unknown as {answerNow: () => void}).answerNow = resolve);
           setTimeout(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered = true, 100);
         }
         return versions.map((_, i) => ({
@@ -179,6 +179,7 @@ test('the slow history of a word does not take the place of that of its meaning'
   await expect(undo).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered)).toBeUndefined();
 
+  await page.evaluate(() => (window as unknown as {answerNow: () => void}).answerNow());
   await page.waitForFunction(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered);
   await expect(undo).toBeVisible();
 });
