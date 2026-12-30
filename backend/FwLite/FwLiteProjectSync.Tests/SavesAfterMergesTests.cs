@@ -85,18 +85,6 @@ public class SavesAfterMergesTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         kept.Senses[1].Gloss["en"].Should().Be("a2");
     }
 
-    /// <summary>a2 is in B by now, where somebody else changed it</summary>
-    [Fact]
-    public async Task OfAMeaningThatMovedOn()
-    {
-        var open = await Entry(Crdt, "A");
-        await Crdt.MoveSense(Id("B"), Id("a2"), new(null, null), MoveKind.Reparent);
-        await Edit(Crdt, "B", e => e.Senses.Single(s => s.Id == Id("a2")).Gloss["en"] = "theirs");
-
-        await Save(open, e => e.Senses[1].Gloss["en"] = "mine").Should().ThrowAsync<Exception>();
-        (await Entry(Crdt, "B")).Senses.Single(s => s.Id == Id("a2")).Gloss["en"].Should().Be("theirs");
-    }
-
     /// <summary>
     /// The phone was offline and moved c1 into D, which FieldWorks had deleted. It comes back into C, and at the same time FieldWorks merges C into B.
     /// </summary>

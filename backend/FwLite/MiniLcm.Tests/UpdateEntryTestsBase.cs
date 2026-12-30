@@ -1,4 +1,5 @@
 using MiniLcm.Exceptions;
+using MiniLcm.SyncHelpers;
 using System.Globalization;
 using FluentValidation;
 
@@ -589,6 +590,27 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var stored = (await Api.GetEntry(Entry1Id))!;
         stored.Senses[0].Gloss["en"].Should().Be(wasCleared ? "" : "theirs");
         stored.CitationForm["en"].Should().Be("Kevin");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingOverANewerTextOfASenseThatMovedToAnotherEntry()
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var senseId = before.Senses[0].Id;
+        await Api.MoveSense(Entry2Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        var elsewhere = (await Api.GetEntry(Entry2Id))!;
+        var edited = elsewhere.Copy();
+        edited.Senses.Single(s => s.Id == senseId).Gloss["en"] = "theirs";
+        await Api.UpdateEntry(elsewhere, edited);
+
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        own.CitationForm["en"] = "mine";
+        // FwData refuses every edit of a sense that is in another entry
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<Exception>();
+
+        (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).Gloss["en"].Should().Be("theirs");
+        (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
     }
 
     [Fact]
