@@ -225,11 +225,10 @@ public class ReversalEntrySyncTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// The sync in between deleted the sense in FieldWorks, and its link there with it. FieldWorks owns the links until the sync goes both ways,
-    /// so FW Lite ends up without it too.
+    /// The sync in between deleted the sense in FieldWorks, and its link there with it. More cases are in <see cref="RestoredReversalLinksTests"/>
     /// </summary>
     [Fact]
-    public async Task ASenseRestoredInFwLiteAfterASync_HasNoLinksAsInFieldWorks()
+    public async Task ASenseRestoredInFwLiteAfterASync_HasItsLinksAgain()
     {
         var entry = NewEntry(NewIndex("en"), "fruit", _senses[0], _senses[1]);
         await Sync();
@@ -242,7 +241,7 @@ public class ReversalEntrySyncTests : IAsyncLifetime
         await Sync();
 
         await ShouldBeEqual();
-        (await CrdtApi.GetReversalEntry(entry.Guid))!.SenseIds.Should().Equal(_senses[1].Guid);
+        (await CrdtApi.GetReversalEntry(entry.Guid))!.SenseIds.Should().Equal(_senses[0].Guid, _senses[1].Guid);
         (await FwDataApi.GetSense(sense.Id)).Should().NotBeNull();
     }
 
