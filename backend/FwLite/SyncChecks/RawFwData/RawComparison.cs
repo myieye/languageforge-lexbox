@@ -50,6 +50,11 @@ public class RawComparison
 
     public IReadOnlyList<Finding> Findings => [.. _findings.Select(f => new Finding(f.Key.Kind, f.Key.Subject, f.Value))];
 
+    private readonly List<string> _details = [];
+
+    /// <summary>For each finding the object it is about, and the ids that the property refers to before, in the target and in the result. No text.</summary>
+    public IReadOnlyList<string> Details => _details;
+
     /// <summary>Whether FLEx changed anything that FwLite should sync.</summary>
     public static bool HasSupportedChange(RawProject before, RawProject target) =>
         Compare(before, target, target).Applied.Keys.Any(subject => FwLiteSupport.Of(subject) == Support.Supported);
@@ -121,7 +126,12 @@ public class RawComparison
             if (r is not null && IsOwningCollection(className, r, part.Property) && r.Elements().All(e => IsOwnedBy(id, e))) continue;
             // An object that was deleted takes the references to it along. Elsewhere FLEx may have put something new in its place.
             if (FwLiteSupport.Of($"{className}.{part.ReportedName}") == Support.Backlog && PropertyValue.Compare(b, t) != Difference.None)
-                b = WithoutDeleted(b);
+            {
+                var withoutDeleted = WithoutDeleted(b);
+                // It did lose something, which is a reason for a new modified date
+                if (!ReferenceEquals(withoutDeleted, b)) _changedObjects.Add(id);
+                b = withoutDeleted;
+            }
             Judge(part.ReportedName, b, t, r);
 
             XElement? Value(RawObject? obj) => obj?.Parts.GetValueOrDefault(part);
@@ -141,15 +151,21 @@ public class RawComparison
             if (fromTarget != Difference.None && support == Support.Backlog && before is null)
             {
                 if (r is null || (target is null ? IsUsedGrammaticalInfo(id) : FwLiteSupport.MayDifferInNewObject(subject))) Add(_leftBehind, subject);
-                else AddFinding(target is null ? FindingKind.Damaged : FindingKind.WrongValue, Describe(subject, fromTarget));
+                else AddFindingHere(target is null ? FindingKind.Damaged : FindingKind.WrongValue, Describe(subject, fromTarget));
                 return;
             }
-            if (PropertyValue.Compare(b, t) == Difference.None) AddFinding(FindingKind.Damaged, Describe(subject, fromTarget));
-            else if (fromTarget != Difference.None && fromBefore != Difference.None) AddFinding(FindingKind.WrongValue, Describe(subject, fromTarget));
-            else if (support == Support.Unlisted) AddFinding(FindingKind.UnlistedProperty, subject);
+            if (PropertyValue.Compare(b, t) == Difference.None) AddFindingHere(FindingKind.Damaged, Describe(subject, fromTarget));
+            else if (fromTarget != Difference.None && fromBefore != Difference.None) AddFindingHere(FindingKind.WrongValue, Describe(subject, fromTarget));
+            else if (support == Support.Unlisted) AddFindingHere(FindingKind.UnlistedProperty, subject);
             else if (fromTarget == Difference.None) Add(_applied, subject);
-            else if (support == Support.Supported) AddFinding(FindingKind.NotApplied, Describe(subject, fromTarget));
+            else if (support == Support.Supported) AddFindingHere(FindingKind.NotApplied, Describe(subject, fromTarget));
             else Add(_leftBehind, subject);
+
+            void AddFindingHere(FindingKind kind, string name)
+            {
+                AddFinding(kind, name);
+                _details.Add($"{kind}: {name}, {id} of {(result ?? target ?? before)!.OwnerId}: {References(b)} | {References(t)} | {References(r)}");
+            }
         }
     }
 
@@ -169,8 +185,18 @@ public class RawComparison
         var projects = _onlyDateModifiedChanged.Where(id => _resultObjects[id].Class == "LangProject").ToArray();
         if (changed.Count > 0 || _onlyDateModifiedChanged.Count > projects.Length) changed.UnionWith(projects);
         foreach (var id in _onlyDateModifiedChanged.Except(changed))
+        {
             AddFinding(FindingKind.Damaged, $"{_resultObjects[id].Class}.{DateModified} (nothing else changed)");
+            _details.Add($"{FindingKind.Damaged}: {_resultObjects[id].Class}.{DateModified}, {id}");
+        }
     }
+
+    private static string References(XElement? value) => value switch
+    {
+        null => "none",
+        { HasElements: true } when value.Elements("objsur").Any() => string.Join(' ', value.Elements("objsur").Select(o => o.Attribute("guid")!.Value)),
+        _ => "a value",
+    };
 
     private static string Describe(string subject, Difference difference) =>
         difference == Difference.Value ? subject : $"{subject} ({difference})";

@@ -6,10 +6,12 @@ namespace SyncChecks.Replay;
 
 /// <param name="Applied">Changes that reached FLEx, by class and property</param>
 /// <param name="LeftBehind">Changes FwLite doesn't support yet and left alone, by class and property</param>
+/// <param name="Details">Which objects in FLEx the findings are about</param>
 public record ReplayResult(
     IReadOnlyList<Finding> Findings,
     IReadOnlyDictionary<string, int> Applied,
-    IReadOnlyDictionary<string, int> LeftBehind);
+    IReadOnlyDictionary<string, int> LeftBehind,
+    IReadOnlyList<string> Details);
 
 /// <summary>
 /// Syncs what FLEx users changed between two neighbouring commits, in both directions, and compares the results with what FLEx made of it.
@@ -52,11 +54,11 @@ public static class ReplayScenario
 
             step = "Backward again";
             await SyncAgain(fwLite, before);
-            return new(Finding.Sum(findings), comparison.Applied, comparison.LeftBehind);
+            return new(Finding.Sum(findings), comparison.Applied, comparison.LeftBehind, comparison.Details);
         }
         catch (Exception e)
         {
-            return new(Finding.Sum([.. findings, CrashFinding.From(step, e)]), new Dictionary<string, int>(), new Dictionary<string, int>());
+            return new(Finding.Sum([.. findings, CrashFinding.From(step, e)]), new Dictionary<string, int>(), new Dictionary<string, int>(), []);
         }
 
         async Task SyncAgain(FwLiteProject fwLite, FlexProject flex)
