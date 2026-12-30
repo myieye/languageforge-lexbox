@@ -31,9 +31,11 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (IsHeadwordOfSource(source, target, result)) SwapLexemeForms(source, target);
         // MergeObject deletes it when only the texts are the same, and links from texts with it
         if (source.LexemeFormOA is { } form && target.LexemeFormOA is { } other && form.ClassID != other.ClassID) target.AlternateFormsOS.Add(form);
+        TakeChosenRecordings(source.CitationForm, target.CitationForm, result.CitationForm);
+        if (source.LexemeFormOA is { } sourceForm && target.LexemeFormOA is { } targetForm) TakeChosenRecordings(sourceForm.Form, targetForm.Form, result.LexemeForm);
         RemoveSecondRecordings(source, target);
         MoveCustomFields(source, target);
-        MoveCustomFieldsOfForms(source, target);
+        PrepareFormsThatAreMerged(source, target);
         MergeAllomorphIntoHeadword(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
         RemoveLinksThatCloseALoop(source, target);
@@ -45,15 +47,15 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         // After the entries, so that a sense never uses the grammatical info of another entry
         foreach (var (sense, into) in combinedSenses)
         {
-            var partOfSpeechId = result.Senses.Find(s => s.Id == into.Guid)?.PartOfSpeechId;
-            CombineSenses(sense, into, partOfSpeechId);
+            CombineSenses(sense, into, result.Senses.Find(s => s.Id == into.Guid));
         }
         api.WriteTexts(target, result);
     }
 
     /// <summary>must be called as part of an lcm action, with two senses of the same entry. The texts of the remaining one are written afterwards</summary>
-    public void CombineSenses(ILexSense sense, ILexSense into, Guid? partOfSpeechId)
+    public void CombineSenses(ILexSense sense, ILexSense into, Sense? result)
     {
+        var partOfSpeechId = result?.PartOfSpeechId;
         JoinRepeatedVariantLinks(sense, into);
         MoveCustomFields(sense, into);
         MoveOutOf(sense, into);
@@ -65,9 +67,28 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         // Texts name both a sense and its grammatical info, which MergeObject deletes when no other sense has it
         var grammaticalInfo = sense.MorphoSyntaxAnalysisRA;
         var linksFromTexts = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(b => b.SenseRA == sense && b.MsaRA == grammaticalInfo).ToArray();
+        if (result is not null) TakeChosenRecordings(sense.Definition, into.Definition, result.Definition);
         RemoveSecondRecordings(sense, into);
         into.MergeObject(sense, true);
         foreach (var link in linksFromTexts) link.MsaRA = into.MorphoSyntaxAnalysisRA;
+    }
+
+    /// <summary>One without a file on this computer can't be written afterwards, so its name has to come from the one that goes</summary>
+    private void TakeChosenRecordings(ITsMultiString from, ITsMultiString into, MultiString chosen) =>
+        TakeChosenRecordings(from, into, ws => chosen.Values.TryGetValue(ws, out var text) ? text : null);
+
+    private void TakeChosenRecordings(ITsMultiString from, ITsMultiString into, RichMultiString chosen) =>
+        TakeChosenRecordings(from, into, ws => chosen.TryGetValue(ws, out var text) ? text.GetPlainText() : null);
+
+    private void TakeChosenRecordings(ITsMultiString from, ITsMultiString into, Func<WritingSystemId, string?> chosen)
+    {
+        for (var i = 0; i < from.StringCount; i++)
+        {
+            var recording = from.GetStringFromIndex(i, out var ws);
+            var other = into.get_String(ws).Text;
+            if (recording.Length == 0 || string.IsNullOrEmpty(other) || !api.GetWritingSystemId(ws).IsAudio) continue;
+            if (chosen(api.GetWritingSystemId(ws)) is { } uri && uri == api.ToMediaUri(recording.Text) && uri != api.ToMediaUri(other)) into.set_String(ws, recording);
+        }
     }
 
     /// <summary>
@@ -231,19 +252,25 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
     private static extern ref Dictionary<Tuple<ICmObject, int>, object> CustomProperties(LcmCache cache);
 
     /// <summary>MergeObject also merges the lexeme forms, or makes that of the source an allomorph, and then merges allomorphs that are the same</summary>
-    private void MoveCustomFieldsOfForms(ILexEntry source, ILexEntry target)
+    private void PrepareFormsThatAreMerged(ILexEntry source, ILexEntry target)
     {
         IEnumerable<IMoForm> allomorphs = [.. target.AlternateFormsOS, .. source.AlternateFormsOS];
         if (source.LexemeFormOA is { } from && target.LexemeFormOA is { } into)
         {
             var (fromText, intoText) = (TextOf(from), TextOf(into));
             if (fromText != intoText && fromText is not null && intoText is not null) allomorphs = allomorphs.Append(from);
-            else if (from.ClassID == into.ClassID) MoveCustomFields(from, into);
+            else if (from.ClassID == into.ClassID) Move(from, into);
         }
         // The first one in the list of the target stays
         foreach (var same in allomorphs.OrderBy(f => f.Owner == target ? 0 : f == source.LexemeFormOA ? 1 : 2).GroupBy(f => (f.ClassID, TextOf(f), f.MorphTypeRA)))
         {
-            foreach (var repeated in same.Skip(1).ToArray()) MoveCustomFields(repeated, same.First());
+            foreach (var repeated in same.Skip(1).ToArray()) Move(repeated, same.First());
+        }
+
+        void Move(IMoForm from, IMoForm into)
+        {
+            MoveCustomFields(from, into);
+            RemoveSecondRecordings(from, into);
         }
     }
 
