@@ -112,6 +112,9 @@
                   </span>
                 </Popover.InfoTrigger>
                 <Popover.Content class="w-auto p-2 text-sm text-center max-w-48">
+                  <div class="font-semibold mb-1">
+                    <FormatDate date={activity.metadata.extraMetadata['SyncDate']} options={{dateStyle: 'medium', timeStyle: 'medium'}} />
+                  </div>
                   {$t`The time when you uploaded or downloaded these changes`}
                 </Popover.Content>
               </Popover.Root>
