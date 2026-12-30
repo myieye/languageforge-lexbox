@@ -19,6 +19,8 @@ test.describe('Special letters', () => {
   const setCaret = (input: Locator, start: number, end = start) =>
     input.evaluate((el: HTMLInputElement, [s, e]) => el.setSelectionRange(s, e), [start, end]);
 
+  const otherField = () => projectPage.entryView.lexemeFormField.locator('input').nth(1);
+
   async function openEntry(headword = 'zŋa'): Promise<Locator> {
     await projectPage.selectEntryByFilter(headword);
     const input = await projectPage.entryView.getLexemeInput();
@@ -40,7 +42,7 @@ test.describe('Special letters', () => {
     await expect(row(page)).toBeHidden();
 
     // This writing system has hardly any words, so it gets the letters of the others.
-    await projectPage.entryView.lexemeFormField.locator('input').nth(1).click();
+    await otherField().click();
     await expect(letter(page, 'ŋ')).toBeVisible();
     await expect(input).not.toBeFocused();
   });
@@ -138,11 +140,10 @@ test.describe('Special letters', () => {
     await input.press('End');
     await input.pressSequentially('ŋɓŋɓŋ');
     await expect(row(page)).toBeVisible();
-    await input.press('Tab');
+    await otherField().click();
     await expect(row(page)).toBeHidden();
 
-    await page.reload();
-    await projectPage.waitFor();
+    await projectPage.goto();
     await projectPage.entriesList.entryRows.first().click();
     await (await projectPage.entryView.getLexemeInput()).click();
     await page.waitForTimeout(500);
@@ -154,7 +155,7 @@ test.describe('Special letters', () => {
     await input.press('End');
     await letter(page, 'Acute accent').click();
     await input.pressSequentially('ŋɓŋɓŋ');
-    await input.press('Tab');
+    await otherField().click();
     await page.waitForTimeout(300);
     await expect(row(page)).toBeVisible();
   });
@@ -164,7 +165,7 @@ test.describe('Special letters', () => {
     const input = await openEntry('zŋɓŋɓ');
     await input.press('End');
     await input.pressSequentially('abcdef');
-    await input.press('Tab');
+    await otherField().click();
     await page.waitForTimeout(300);
     await expect(row(page)).toBeVisible();
   });
@@ -271,7 +272,7 @@ test.describe('Special letters', () => {
     await row(page).getByRole('button', {name: 'Hide special letters'}).click();
     await expect(row(page)).toBeHidden();
 
-    await page.getByRole('button', {name: 'View options'}).click();
+    await page.getByRole('button', {name: 'View options'}).last().click();
     await page.getByRole('switch', {name: 'Special letters'}).click();
     await page.keyboard.press('Escape');
     await input.click();
