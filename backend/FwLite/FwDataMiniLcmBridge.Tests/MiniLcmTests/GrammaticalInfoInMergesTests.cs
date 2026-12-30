@@ -130,6 +130,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         public required ILexSense Source, Target, SourceThird, TargetThird;
         private readonly List<(IWfiMorphBundle Word, ILexSense? Sense, string Info, bool OfSource, bool IsThatOfItsSense)> _words = [];
         private IMoMorphSynAnalysis[] _unused = [];
+        private bool _sourceHadInfo;
 
         public static async Task<Data> Create(GrammaticalInfoInMergesTests test, Infos infos, UsedBy usedBy, Words words, bool hasEmptyInfo)
         {
@@ -166,6 +167,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
                 }
             });
             data._unused = [.. data.SourceWord.MorphoSyntaxAnalysesOC.Concat(data.TargetWord.MorphoSyntaxAnalysesOC).Where(i => !i.ReferringObjects.Any())];
+            data._sourceHadInfo = data.Source.MorphoSyntaxAnalysisRA is not null;
             return data;
 
             Task<Entry> Word(string form) => test._api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", $"{form} {Guid.NewGuid()}" } }, Senses = [Sense(), Sense()] });
@@ -189,6 +191,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
             word.AnalysesOC.Add(analysis);
             var bundle = test.Create<IWfiMorphBundleFactory>().Create();
             analysis.MorphBundlesOS.Add(bundle);
+            bundle.MorphRA = (isSource ? SourceWord : TargetWord).LexemeFormOA;
             bundle.MsaRA = info;
             bundle.SenseRA = sense;
             _words.Add((bundle, sense, Describe(info), isSource, sense?.MorphoSyntaxAnalysisRA == info));
@@ -229,6 +232,11 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
                 else if (isThatOfItsSense && now != word.SenseRA?.MorphoSyntaxAnalysisRA) Fail($"{kind} doesn't follow its meaning");
                 else if (Describe(now) != info && !(isCombined && (now == ofMeaning || now == word.SenseRA?.MorphoSyntaxAnalysisRA))) Fail($"{kind} has {Describe(now)} instead of {info}");
                 if (word.SenseRA != (isCombined && sense == Source ? Target : sense)) Fail($"{kind} has another meaning");
+                if (merge is Merge.MeaningsOfTwoWords && ofSource && sense == Source)
+                {
+                    if (_sourceHadInfo && now?.Owner != TargetWord) Fail($"{kind} has info of the old word");
+                    if (word.MorphRA?.Owner != TargetWord) Fail($"{kind} has a form of the old word");
+                }
             }
             var remaining = TargetWord.MorphoSyntaxAnalysesOC.ToArray();
             foreach (var info in remaining.Where(i => !_unused.Contains(i) && !i.ReferringObjects.Any(o => o is ILexSense or IWfiMorphBundle))) Fail($"nothing uses {Describe(info)}");

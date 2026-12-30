@@ -2497,12 +2497,10 @@ public partial class FwDataMiniLcmApi(
                 async () =>
                 {
                     sense.Entry.KeepMsasWithinTheirEntries();
-                    var restoreInfoOfWords = sense.Entry != into.Entry ? LexEntryMerge.HoldInfoOfWords(sense, into) : null;
                     if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
                     // liblcm only takes it along when neither is a subsense
                     into.Entry.KeepMsasWithinTheirEntries();
                     new LexEntryMerge(this).CombineSenses(sense, into, result);
-                    restoreInfoOfWords?.Invoke();
                     WriteTexts(into, result);
                 });
         }
