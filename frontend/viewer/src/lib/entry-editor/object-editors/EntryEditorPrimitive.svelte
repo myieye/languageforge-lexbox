@@ -77,7 +77,7 @@
   function morphTypeDisabledReason(kind: MorphTypeKind): string | undefined {
     if (newEntry) return undefined;
     switch (morphTypeChangeProblem(entry, kind)) {
-      case 'unsupported': return $t`Only possible in FieldWorks Classic`;
+      case 'unsupported': return $t`Only in FieldWorks`;
       case 'hasComponents': return $t`Remove the components first`;
     }
   }
