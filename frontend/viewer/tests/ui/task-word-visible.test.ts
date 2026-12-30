@@ -1,0 +1,41 @@
+import {expect, test} from '@playwright/test';
+import {DemoProjectPage} from './demo-project.page';
+
+test('the word, the question and the field stay visible above the keyboard of a phone', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+  await page.evaluate(async (id) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const entry = structuredClone(await demoApi.getEntry(id))!;
+    await demoApi.updateEntry(entry, {
+      ...entry,
+      senses: Array.from({length: 8}, (_, i) => ({
+        ...entry.senses[0], id: crypto.randomUUID(), definition: {}, exampleSentences: [], gloss: {en: `meaning ${i}`},
+      })),
+    });
+  }, entryId);
+  await page.getByRole('button', {name: 'Tasks'}).first().click();
+  await page.locator('[data-field-key]').filter({hasText: 'Definition'}).first().click();
+  await page.locator('[data-task-id="sense-no-definition-en"]').click();
+  await page.setViewportSize({width: 390, height: 780});
+  await projectPage.entriesList.entryRows.filter({hasText: headword}).first().click();
+
+  const popup = page.getByRole('dialog');
+  const field = popup.getByRole('textbox', {name: 'Eng'});
+  await expect(field).toBeFocused();
+  await page.setViewportSize({width: 390, height: 400});
+  await field.pressSequentially('typed');
+  await field.evaluate((el) => el.scrollIntoView({block: 'nearest'})); // as phones do when the keyboard opens
+
+  await expect(popup.locator('strong').first()).toBeInViewport({ratio: 1});
+  await expect(popup.getByText('Type a Definition')).toBeInViewport({ratio: 1});
+  await expect(field).toBeInViewport({ratio: 1});
+  await expect(popup.getByRole('button', {name: 'Next'})).toBeInViewport({ratio: 1});
+  // Nothing lies over the word
+  const covered = await popup.locator('strong').first().evaluate((el) => {
+    const {left, top, height} = el.getBoundingClientRect();
+    return !el.contains(document.elementFromPoint(left + 5, top + height / 2));
+  });
+  expect(covered).toBe(false);
+});
