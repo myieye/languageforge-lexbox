@@ -95,6 +95,7 @@
           bind:value={draftText}
           aria-label={$t`Edit comment`}
           rows={3}
+          dir="auto"
           disabled={saving}
           class="max-h-40 overflow-y-auto text-[13px]"
         />
@@ -108,7 +109,7 @@
         </div>
       </div>
     {:else}
-      <p class={cn('m-0 text-[13px] leading-relaxed break-words whitespace-pre-wrap', !comment.text && 'text-muted-foreground')}>
+      <p dir="auto" class={cn('m-0 text-[13px] leading-relaxed break-words whitespace-pre-wrap', !comment.text && 'text-muted-foreground')}>
         {comment.text || $t`Empty comment`}
       </p>
       {#if canEdit}

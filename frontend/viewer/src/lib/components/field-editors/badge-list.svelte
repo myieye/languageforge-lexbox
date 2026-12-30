@@ -10,7 +10,7 @@
 <div class="flex flex-wrap justify-start gap-2 overflow-hidden">
   {#each items as item (item.id)}
     <Badge>
-      {item.label || $t`Untitled`}
+      <bdi>{item.label || $t`Untitled`}</bdi>
     </Badge>
   {:else}
     <span class="text-muted-foreground x-ellipsis">

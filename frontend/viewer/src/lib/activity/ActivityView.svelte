@@ -258,7 +258,7 @@
                           </div>
                         {:else if group.entry && group.facts.length > 1}
                           <div>
-                            <div class="font-semibold text-foreground">{group.entry.headword}<HomographNumber homographNumber={group.entry.homographNumber} /></div>
+                            <div class="font-semibold text-foreground"><bdi>{group.entry.headword}<HomographNumber homographNumber={group.entry.homographNumber} /></bdi></div>
                             <div class="ms-1 space-y-0.5 border-s border-muted-foreground/40 ps-2">
                               {#each group.facts as entry, i (i)}
                                 {@render factLine(entry, true)}

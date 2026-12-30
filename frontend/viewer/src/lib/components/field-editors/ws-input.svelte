@@ -3,6 +3,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   const fieldBodyProps = tryUseFieldBody();
   const labelledBy = fieldBodyProps?.labelId;
@@ -25,6 +26,7 @@
 <StompSafeInput
   {readonly}
   bind:value
+  dir={directionFor(ws)}
   title={`${ws.name} (${ws.wsId})`}
   placeholder={ws.abbreviation}
   {autofocus}

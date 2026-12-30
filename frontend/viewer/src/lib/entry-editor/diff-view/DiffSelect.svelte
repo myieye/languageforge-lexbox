@@ -22,20 +22,20 @@
 <DiffShell class="items-center">
   {#if !changed}
     {#if after}
-      <span class="text-foreground">{label(after)}</span>
+      <span class="text-foreground"><bdi>{label(after)}</bdi></span>
     {:else}
       <span class={diffEmpty}>&nbsp;</span>
     {/if}
   {:else}
     <span class="inline-flex flex-wrap items-center gap-1.5">
       {#if before}
-        <span class="rounded-sm px-1 {diffRemoved}"><DiffMarker state="removed" />{label(before)}</span>
+        <span class="rounded-sm px-1 {diffRemoved}"><DiffMarker state="removed" /><bdi>{label(before)}</bdi></span>
       {/if}
       {#if before && after}
         <Icon icon="i-mdi-arrow-right" class="size-4 shrink-0 text-muted-foreground" />
       {/if}
       {#if after}
-        <span class="rounded-sm px-1 {diffAdded}"><DiffMarker state="added" />{label(after)}</span>
+        <span class="rounded-sm px-1 {diffAdded}"><DiffMarker state="added" /><bdi>{label(after)}</bdi></span>
       {/if}
     </span>
   {/if}

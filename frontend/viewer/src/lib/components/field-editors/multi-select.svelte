@@ -367,7 +367,7 @@
     aria-label={label}
     aria-checked={selected}
   >
-    <span class="min-w-0 flex-1 break-words">{label || $t`Untitled`}</span>
+    <span class="min-w-0 flex-1 text-left break-words" dir="auto">{label || $t`Untitled`}</span>
     <OptionIndicator state={selected} />
   </CommandItem>
 {/snippet}

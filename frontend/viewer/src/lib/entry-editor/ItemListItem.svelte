@@ -39,7 +39,7 @@
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger class={badgeVariants({ class: 'max-w-full space-x-2 pr-1 text-sm' })}>
-    <span class="truncate" title={displayName}>{displayName}</span>
+    <span class="truncate" dir="auto" title={displayName}>{displayName}</span>
     <Icon icon="i-mdi-dots-vertical" class="shrink-0" />
   </DropdownMenu.Trigger>
   <DropdownMenu.Content>

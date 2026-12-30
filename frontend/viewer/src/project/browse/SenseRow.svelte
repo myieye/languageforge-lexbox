@@ -25,14 +25,14 @@
 
 <ListItem {...rest}>
   <div class="flex justify-between items-center">
-    <p class="font-medium text-xl">{#if number}<span class="font-bold">{number}</span>&nbsp;·&nbsp;{/if}{writingSystemService.firstGloss(sense).padStart(1, '–')}</p>
+    <p class="font-medium text-xl">{#if number}<span class="font-bold">{number}</span>&nbsp;·&nbsp;{/if}<bdi>{writingSystemService.firstGloss(sense).padStart(1, '–')}</bdi></p>
     {@render badge?.()}
   </div>
   <div class="flex justify-between items-baseline">
-    <p class="text-muted-foreground">{writingSystemService.firstDef(sense).padStart(1, '–')}</p>
+    <p class="min-w-0 text-start text-muted-foreground" dir="auto">{writingSystemService.firstDef(sense).padStart(1, '–')}</p>
     {#if sense.partOfSpeech}
       <Badge>
-        {writingSystemService.pickBestAlternative(sense.partOfSpeech.name, 'analysis')}
+        <bdi>{writingSystemService.pickBestAlternative(sense.partOfSpeech.name, 'analysis')}</bdi>
       </Badge>
     {/if}
   </div>

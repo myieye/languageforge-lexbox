@@ -5,6 +5,7 @@
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import {Label} from '../ui/label';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import AudioInput from '$lib/components/field-editors/audio-input.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
 
@@ -63,6 +64,7 @@
         <StompSafeLcmRichTextEditor
           bind:value={value[ws.wsId]}
           normalWs={ws.wsId}
+          dir={directionFor(ws)}
           id={inputId}
           aria-labelledby="{labelledBy ?? ''} {labelId}"
           {readonly}

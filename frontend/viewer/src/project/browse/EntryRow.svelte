@@ -71,18 +71,18 @@
         {#if fallbackWs}
           <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
         {/if}
-        {#if best?.value}{best.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+        {#if best?.value}<span dir="auto">{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
       </span>
       {@render badge?.()}
     </h2>
     {#if entry.senses.length}
       <div class="flex justify-between items-end">
-        <div class="text-sm text-muted-foreground">
+        <div class="min-w-0 text-start text-sm text-muted-foreground" dir="auto">
           {sensePreview}
         </div>
         {#if partOfSpeech}
           <Badge data-no-search-highlight>
-            {partOfSpeechService.getLabel(partOfSpeech)}
+            <bdi>{partOfSpeechService.getLabel(partOfSpeech)}</bdi>
           </Badge>
         {/if}
       </div>
