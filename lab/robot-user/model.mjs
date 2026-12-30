@@ -133,7 +133,7 @@ export class Model {
     // what is below a meaning stays, one level up
     const up = this.allowed(id + '/parent/-');
     for (const [k, v] of this.places) if (k.endsWith('/parent/-') && v.has(id)) this.allow(k, '', ...up);
-    this.removed.set(id, kept);
+    if (!this.removed.has(id)) this.removed.set(id, kept); // the menu of a deleted word offers it again
   }
   restore(id) {
     for (const [k, v] of this.removed.get(id) ?? []) if (k.includes('/component/')) this.allow(k, ...v); else this.places.set(k, new Set([...v, ...(this.places.get(k)?.size > 1 ? this.places.get(k) : [])]));

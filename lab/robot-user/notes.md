@@ -25,7 +25,7 @@ Nothing else. The case of a lost answer, somebody else's edit and a second try w
 ## Seen, and left alone
 
 - What is typed while the dialog closes goes on in the word that opens: the last letters of a gloss landed in the word itself (22000). It took
-  typing at the very moment of closing. The first field of the word gets the focus, and the new meaning only a moment later. For people to decide.
+  typing at the very moment of closing. Fixed later, see below.
 - A text of the word itself, e.g. "Display as", that is typed after "Add as new meaning" was pressed is left out (23000). The dialog says so.
 - A closed tab takes its drafts along, also the text of a save that is still under way (21000). Known limit.
 - 23009: a second try after a lost answer didn't end within 6 s. Not seen again in 8 more tries; two robots shared the backend then.
@@ -42,3 +42,49 @@ just being deleted (31000); Escape that didn't reach the recording dialog (23012
 All 14 are noticed when the history does the action. Each was run for 2 to 4 histories, with `--only`: late, twice, draft, picture, caption, recording,
 pos, domains, link, unlink (1 of 3), hiddenMeaning (2 of 3), hiddenWord, hiddenCaption (2 of 3), overwrite.
 `link` wasn't noticed at first: the robot believed the app about which meaning it had linked. Now it compares.
+
+# Runs of December 30, 2026, night
+
+On claude/lab-batch28 (8e90d170f), from seed 43000 on with the focus fixes of claude/lab-batch29-lane3, from 43500, 45200 and 53000 on also with #400.
+The backend was built once, at 8e90d170f; the small changes to the order of moved things that came later aren't in it.
+
+## Seeds
+
+144 histories without a plant, 35 actions each. Every run had a backend and data folder of its own, three at a time. The machine was overloaded for
+most of the time, up to a load of 34 on 4 cores, which made everything slower than it is for people. 41000 to 43001, 44000, 44001, 51000 and 51001 used the older project,
+without meanings below others.
+
+| Profile | Seeds | Histories |
+| --- | --- | --- |
+| media | 44000 to 44001, 44100 to 44106, 44200 to 44205, 44300 | 16 |
+| moves | 51000 to 51001, 52000 to 52001, 53000 to 53004, 53100 to 53104, 53200 to 53207 | 22 |
+| rough | 42000 to 42012, 45000 to 45001, 45100 to 45118, 45200 to 45206, 45300 to 45305 | 47 |
+| wide | 41000 to 41011, 43000 to 43001, 43100 to 43105, 43200 to 43202, 43300 to 43304, 43400 to 43411, 43500 to 43507, 43600 to 43604, 43700 to 43705 | 59 |
+
+Of 41000 to 41059 only the first twelve count: then the run was stopped, and the rest found no backend.
+
+## Found in the app
+
+1. **The last letters typed while the new word dialog closes changed the word** (22000, from the evening). Now the word as a whole gets the focus, and Tab
+   goes to its first field: #390, and for "Add as new meaning" #392. The action `typeOver` types across the closing; nothing was changed in any history since.
+2. **A half-filled new meaning or example was gone when the window got narrow** (43406), if its word was only shown beside the list. #400.
+
+## Seen, and left alone
+
+- What is typed and never left before the tab closes was gone three times (41004, 43301, 43304), each time on the overloaded machine. In 12 tries
+  one after the other it was always saved. It is sent while the tab closes, and that can be too late. Known limit, as for a save under way.
+- 45106: text typed in a word that somebody else deleted was gone without a message. Not seen again in 3 tries, nor in a short history made for it, where
+  the app named the text each time. In 45106 the word was also deleted, restored, and deleted again. Not explained.
+- When the backend dies while the page is loading, the page stays empty until it is loaded again (52000). Nothing is lost.
+
+## False alarms, all repaired
+
+A caption that was saved (42009); a meaning that moved in a merge (43103); a text that was typed over, or deleted with its meaning, in a word that was
+just added (53004, 53104, 43600); typing in the comment box while the last comment is sent, when it takes nothing (45204); what is still being saved in the
+other project (51001, 43507); meanings below others, which can't be made through the API (51000); a word deleted twice (44205); buttons of "Meaning 1.1" taken for those of "Meaning 2".
+
+## Plants
+
+Eight new ones, all noticed: move, moveExample, subsense, variant, hiddenTask, hiddenAddWord, project, stray, each in at least one of 1 to 4 histories
+made for it. At first subsense, variant, hiddenAddWord and project weren't: the histories didn't get there, and half-typed words weren't required to stay.
+The 14 older plants weren't run again.
