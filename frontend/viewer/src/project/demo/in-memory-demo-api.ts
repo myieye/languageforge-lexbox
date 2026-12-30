@@ -35,6 +35,7 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writin
 import {useWritingSystemService, WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -626,6 +627,20 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     sense.exampleSentences.push(exampleSentence);
     this.#projectEventBus.notifyEntryUpdated(entry);
     return Promise.resolve(exampleSentence);
+  }
+
+  updateEntryIfUnchanged(before: IEntry, after: IEntry): Promise<IEntry | undefined> {
+    const current = this._entries.find(e => e.id === after.id);
+    if (!current) return this.updateEntry(before, after);
+    const {merged, conflicts} = mergeEdit(before, after, current);
+    return conflicts.some(({deleted}) => !deleted) ? Promise.resolve(undefined) : this.updateEntry(current, merged);
+  }
+
+  async deleteEntryIfUnchanged(seen: IEntry): Promise<boolean> {
+    const current = this._entries.find(e => e.id === seen.id);
+    if (current && !same(seen, current)) return false;
+    await this.deleteEntry(seen.id);
+    return true;
   }
 
   deleteEntry(guid: string): Promise<void> {

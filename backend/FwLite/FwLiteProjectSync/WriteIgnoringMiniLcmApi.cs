@@ -134,12 +134,12 @@ public partial class WriteIgnoringMiniLcmApi(IMiniLcmReadApi api) : IMiniLcmApi
         return (await api.GetEntry(id))!;
     }
 
-    public Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api)
+    public Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
     {
         return Task.FromResult(after);
     }
 
-    public Task DeleteEntry(Guid id)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         return Task.CompletedTask;
     }
