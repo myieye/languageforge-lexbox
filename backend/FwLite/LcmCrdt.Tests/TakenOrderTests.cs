@@ -104,6 +104,35 @@ public class TakenOrderTests : IAsyncLifetime
         async Task AssertOrder() => (await _fixture.Api.GetEntry(_entryId))!.Senses.Select(s => s.Id).Should().Equal([.. added, _senseIds[3], _senseIds[1], _senseIds[2]]);
     }
 
+    /// <summary>FieldWorks puts d and e beside a component that was removed here. That one is gone, which doesn't mean that they were put first or last.</summary>
+    [Theory]
+    [InlineData(1, 0, 1, "a,d,e,c")] // between a and b, b is gone
+    [InlineData(1, 1, 2, "a,d,e,c")] // between b and c, b is gone
+    [InlineData(0, null, 0, "d,e,b,c")] // before a, which is gone
+    [InlineData(2, 2, null, "a,b,d,e")] // after c, which is gone
+    public async Task PuttingAComponentBesideOneThatWasRemoved(int removed, int? previous, int? next, string expected)
+    {
+        var complexForm = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+        List<Entry> entries = [];
+        foreach (var name in "abcde") entries.Add(await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = $"{name}" } }));
+        foreach (var entry in entries[..3]) await _fixture.Api.CreateComplexFormComponent(Component(entry));
+        await _fixture.Api.DeleteComplexFormComponent(Component(entries[removed]));
+        BetweenPosition<ComplexFormComponent> forD = new(Neighbour(previous), Neighbour(next)), forE = new(Component(entries[3]), Neighbour(next));
+
+        await _fixture.Api.SubmitCreateComplexFormComponent(Component(entries[3]), forD);
+        await _fixture.Api.SubmitCreateComplexFormComponent(Component(entries[4]), forE);
+        (await Order()).Should().Be(expected);
+
+        await _fixture.Api.SubmitMoveComplexFormComponent(Component(entries[4]), forE);
+        (await Order()).Should().Be(expected, "the same again changes nothing");
+
+        // as FieldWorks has it, without an id
+        ComplexFormComponent Component(Entry entry) => new() { ComplexFormEntryId = complexForm.Id, ComponentEntryId = entry.Id };
+        ComplexFormComponent? Neighbour(int? index) => index is null ? null : Component(entries[index.Value]);
+        async Task<string> Order() =>
+            string.Join(",", (await _fixture.Api.GetEntry(complexForm.Id))!.Components.Select(c => entries.Single(e => e.Id == c.ComponentEntryId).LexemeForm["en"]));
+    }
+
     /// <summary>The same for pictures, which are placed by code of their own</summary>
     [Theory]
     [InlineData(true)]
