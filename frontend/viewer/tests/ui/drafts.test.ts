@@ -547,6 +547,44 @@ test.describe('A half-filled new word', () => {
     expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzslow').then((words) => words.map((w) => w.lexemeForm.seh)))).toEqual(['zzslow']);
   });
 
+  test('opens in its first field again from the list, once another word was open', async ({page}) => {
+    await openDialog();
+    await form.fill('zzagain');
+    await page.keyboard.press('Enter');
+    const word = page.getByRole('group', {name: 'zzagain'});
+    await expect(word).toBeFocused();
+    await page.keyboard.press('Tab');
+    // Beside a field is nothing that takes the focus
+    await page.locator('[data-field-id="lexemeForm"]').first().evaluate((e) => e.parentElement!.setAttribute('data-test-word', ''));
+    await page.locator('[data-test-word]').click({position: {x: 1, y: 1}});
+    await expect(page.locator('body')).toBeFocused();
+
+    const {entryRows, searchInput} = projectPage.entriesList;
+    const field = page.locator('[data-field-id="lexemeForm"] input').first();
+    const added = entryRows.filter({hasText: 'zzagain'});
+    await added.click(); // it is open already
+    await entryRows.filter({hasNotText: 'zzagain'}).first().click();
+    await expect(field).not.toHaveValue('zzagain');
+    await searchInput.fill('zzagain');
+    await added.first().click();
+    await expect(field).toHaveValue('zzagain');
+    await expect(field).toBeFocused();
+  });
+
+  test('opens in its first field again after another page', async ({page}) => {
+    await openDialog();
+    await form.fill('zzagain');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('group', {name: 'zzagain'})).toBeFocused();
+    await page.getByRole('button', {name: 'Dashboard'}).click();
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await projectPage.entriesList.searchInput.fill('zzagain');
+    await projectPage.entriesList.entryRows.filter({hasText: 'zzagain'}).first().click();
+    const field = page.locator('[data-field-id="lexemeForm"] input').first();
+    await expect(field).toHaveValue('zzagain');
+    await expect(field).toBeFocused();
+  });
+
   test('does not change the word whose field had the focus before the dialog', async ({page}) => {
     await projectPage.entriesList.entryRows.nth(1).click();
     const field = page.locator('[data-field-id="lexemeForm"] input').first();
