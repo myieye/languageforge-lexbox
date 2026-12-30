@@ -268,10 +268,18 @@ public class ProjectLinkService(
         // Deleting an account takes the person before their membership, and changing a role or deleting a project takes the
         // membership before the project. In another order they and this could wait for each other.
         await dbContext.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR KEY SHARE""");
-        await dbContext.Database.ExecuteSqlAsync($"""SELECT 1 FROM "ProjectUsers" WHERE "ProjectId" = {projectId} AND "UserId" = {userId} FOR UPDATE""");
+        var locked = await dbContext.Database.SqlQuery<Guid>($"""SELECT "Id" FROM "ProjectUsers" WHERE "ProjectId" = {projectId} AND "UserId" = {userId} FOR UPDATE""").ToListAsync();
         if (Enabled && !await LockProjectRow(dbContext, projectId)) return;
-        var removed = await dbContext.ProjectUsers.Where(pu => pu.ProjectId == projectId && pu.UserId == userId)
-            .ExecuteDeleteAsync();
+        var membership = dbContext.ProjectUsers.Where(pu => pu.ProjectId == projectId && pu.UserId == userId);
+        if (locked.Count == 0 && await membership.AnyAsync())
+        {
+            // They became a member while this waited, so their membership isn't locked yet. Now it would be the wrong order.
+            await transaction.DisposeAsync();
+            await RemoveMember(projectId, userId);
+            return;
+        }
+
+        var removed = await membership.ExecuteDeleteAsync();
         if (removed > 0)
         {
             await dbContext.Database.ExecuteSqlAsync($"""
