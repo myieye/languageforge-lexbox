@@ -529,7 +529,7 @@ describe('taking a word off', () => {
         words.commitRemoval();
         await vi.waitFor(() => expect(words.words).toMatchObject([{status: 'failed'}]));
       }
-      const again = words.begin('nyumba');
+      const again = words.begin(undefined, 'nyumba');
       words.setGloss(again, 'house');
       await again.answer;
       await settled(words);
