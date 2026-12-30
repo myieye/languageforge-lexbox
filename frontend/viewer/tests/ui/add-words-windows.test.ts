@@ -1,0 +1,58 @@
+import {expect, test, type BrowserContext, type Page} from '@playwright/test';
+import {find, openPage} from './add-words.page';
+
+// Windows share what the device keeps. Each demo has its own dictionary.
+const added = async (page: Page) => (await find(page, ({lexemeForm}) => !!lexemeForm.seh?.startsWith('zz')))
+  .map(({lexemeForm, senses}) => [lexemeForm.seh, senses[0]?.gloss.en]).sort();
+
+async function openWindow(context: BrowserContext) {
+  const page = await context.newPage();
+  return {page, ...await openPage(page, true)};
+}
+
+test('each window adds the text that was typed in it', async ({context}) => {
+  const [a, b] = [await openWindow(context), await openWindow(context)];
+  await a.word.fill('zzkali');
+  await b.word.fill('zzmwezi');
+  for (const [ui, gloss] of [[a, 'fierce'], [b, 'moon']] as const) {
+    await ui.word.press('Enter');
+    await ui.gloss.fill(gloss);
+    await ui.gloss.press('Enter');
+  }
+  await expect.poll(() => added(a.page)).toEqual([['zzkali', 'fierce']]);
+  await expect.poll(() => added(b.page)).toEqual([['zzmwezi', 'moon']]);
+});
+
+test('a saved word does not turn into the one of another window', async ({context}) => {
+  const [a, b] = [await openWindow(context), await openWindow(context)];
+  await a.word.fill('zzkali');
+  await a.word.press('Enter');
+  await expect(a.card).toHaveAttribute('data-status', 'saved');
+  await b.word.fill('zzmwezi');
+  await a.gloss.fill('fierce');
+  await a.gloss.press('Enter');
+  await expect.poll(() => added(a.page)).toEqual([['zzkali', 'fierce']]);
+  await expect(b.word).toHaveValue('zzmwezi');
+});
+
+test('half-typed text stays in its window until that is closed', async ({context}) => {
+  const a = await openWindow(context);
+  await a.word.fill('zzkal');
+  const b = await openWindow(context);
+  await expect(b.word).toBeVisible();
+  await b.page.waitForTimeout(4000); // longer than a window that is closing is waited for
+  await expect(b.word).toHaveValue('');
+  await b.word.fill('zzmwe');
+  await a.page.reload();
+  await expect(a.word).toHaveValue('zzkal');
+  await b.page.reload();
+  await expect(b.word).toHaveValue('zzmwe');
+  await a.page.close();
+  await b.page.close();
+  const c = await openWindow(context);
+  await expect(c.word).toHaveValue(/^zz(kal|mwe)$/);
+  const first = await c.word.inputValue();
+  await c.word.fill('');
+  await c.page.reload();
+  await expect(c.word).toHaveValue(first === 'zzkal' ? 'zzmwe' : 'zzkal');
+});
