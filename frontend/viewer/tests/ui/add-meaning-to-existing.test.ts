@@ -260,6 +260,67 @@ test('a second try after an error does not add the meaning twice', async ({page}
   expect((await glosses(page)).slice(4)).toEqual(['scholar']);
 });
 
+test('what is typed during a second try does not undo what somebody else wrote since the first', async ({page}) => {
+  await start(page);
+  const dialog = await typeWord(page, 'kalumba', 'student');
+  await page.evaluate(id => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const {createSense, getEntry, updateEntry} = api;
+    api.createSense = async (...args) => {
+      api.createSense = createSense;
+      await createSense.apply(api, args);
+      const entry = (await getEntry.call(api, id))!;
+      const senses = entry.senses.map((sense, i) => i < 4 ? sense : {...sense, definition: {en: {spans: [{text: 'elsewhere', ws: 'en'}]}}});
+      await updateEntry.call(api, entry, {...entry, senses});
+      // The dialog looks for the meaning after an error
+      api.getEntry = () => Promise.reject(new Error('no answer'));
+      throw new Error('no answer');
+    };
+    window.addEventListener('test-second-try', () => {
+      api.getEntry = async (...args) => {
+        await new Promise<void>(resolve => (window as unknown as {answer?: () => void}).answer = resolve);
+        api.getEntry = getEntry;
+        return getEntry.apply(api, args);
+      };
+    });
+    // Like the backend, write only what differs
+    api.updateEntry = async (before, after) => {
+      const current = (await getEntry.call(api, id))!;
+      const changed = Object.entries(after.senses[4]).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before.senses[4][key as keyof ISense]));
+      return updateEntry.call(api, current, {...current, senses: current.senses.with(4, {...current.senses[4], ...Object.fromEntries(changed)})});
+    };
+  }, WORD);
+  await addButton(page).click();
+  await expect(page.getByText('no answer').first()).toBeVisible();
+  await expect(addButton(page)).toBeEnabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('test-second-try')));
+  await addButton(page).click();
+  await page.waitForFunction(() => 'answer' in window);
+  await field(dialog, 'gloss').fill('scholar');
+  await page.evaluate(() => (window as unknown as {answer: () => void}).answer());
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await getEntry(page))!.senses.slice(4).map(({gloss, definition}) => [gloss.en, definition.en?.spans[0].text]))
+    .toEqual([['scholar', 'elsewhere']]);
+});
+
+test('a gloss that is emptied while the meaning is being added stays', async ({page}) => {
+  await start(page);
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const createSense = api.createSense.bind(api);
+    api.createSense = async (...args) => {
+      await new Promise<void>(resolve => (window as unknown as {answer?: () => void}).answer = resolve);
+      return createSense(...args);
+    };
+  });
+  const dialog = await typeWord(page, 'kalumba', 'student');
+  await addButton(page).click();
+  await page.waitForFunction(() => 'answer' in window);
+  await field(dialog, 'gloss').fill('');
+  await page.evaluate(() => (window as unknown as {answer: () => void}).answer());
+  await expectAtNewMeaning(page, 'student');
+});
+
 test('the word that the user opened in the list stays open when another one changes', async ({page}) => {
   await start(page);
   await page.evaluate(entry => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(entry, {includeComplexFormsAndComponents: true, autoAddMainPublication: false}),

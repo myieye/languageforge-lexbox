@@ -45,7 +45,7 @@
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
   import {useDrafts} from './drafts.svelte';
   import {useEntryAutosave} from './entry-autosave.svelte';
-  import {changedTexts, same} from './merge-edit';
+  import {changedTexts, mergeEdit, same} from './merge-edit';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
@@ -341,9 +341,9 @@
     const {id, entryId, exampleSentences} = added;
     const [before, after] = [sent, typed].map(meaning => ({...meaning, id, entryId, exampleSentences}));
     const withMeaning = (meaning: ISense) => ({...target, senses: target.senses.map(other => other.id === id ? meaning : other)});
-    // Compared with what was sent, so that only what was typed since is written
+    // Compared with what was sent, not with what is stored: somebody else may have changed that since
     autosave.save(withMeaning(before), withMeaning(after));
-    return after;
+    return mergeEdit<ISense>(before, after, added).merged;
   }
 
   function headwordOf(newEntry: IEntry): string {
