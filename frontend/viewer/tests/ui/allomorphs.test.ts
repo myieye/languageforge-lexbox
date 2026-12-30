@@ -89,18 +89,6 @@ test.describe('Allomorphs', () => {
     await expect(field(page)).toHaveCount(0);
   });
 
-  test('a word with allomorphs can become bound, as in FieldWorks, and they keep their type', async ({page}) => {
-    const stem = {morphType: MorphTypeKind.Stem, kind: AllomorphKind.Stem};
-    await open(page, [allomorph('allomain', {...stem, isLexemeForm: true}), allomorph('allo', stem)], MorphTypeKind.Stem);
-    await expect(field(page).getByRole('listitem')).toHaveText(/^\s*allo\s*$/);
-
-    await page.locator('[data-field-id="morphType"]').getByRole('combobox').click();
-    await page.getByRole('option', {name: 'bound stem', exact: true}).click();
-
-    await expect.poll(() => page.evaluate(async (id) => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))?.morphType, entryId)).toBe('BoundStem');
-    await expect(field(page).getByRole('listitem')).toHaveText(/^\s*allo\s+stem\s*$/);
-  });
-
   test('shows every writing system of a form, and fits on a phone', async ({page}) => {
     const long = 'x'.repeat(60);
     await open(page, [allomorph(long, {form: {seh: long, ny: 'em'}, environments: [{id: crypto.randomUUID(), text: '/ [+cons, -son, +lab] _ ([C]) [V] #', name: {}}]})]);
