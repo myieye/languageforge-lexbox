@@ -31,6 +31,10 @@ interface Answer {
   number?: number;
   /** The word on the card that lacked this sound or photo */
   lacking?: string;
+  /** Typed again with its meaning while the dictionary had it */
+  again?: boolean;
+  /** A window ended before it knew that. The next one saves what it finds on the device. */
+  unknown?: boolean;
 }
 
 function randomNumbers(seed: number) {
@@ -204,6 +208,24 @@ class History {
       const text = await this.#type(page);
       return text && (await this.#typeMeaning(page) || text);
     }],
+    'type a word again and its meaning, Enter': [2, async (page) => {
+      const saved = [...this.dictionary.entries.values()].flatMap(({lexemeForm}) => Object.values(lexemeForm));
+      const text = this.#pick([...this.answers].filter(([text, {gloss, complete}]) => gloss && complete && saved.includes(text)).map(([text]) => text));
+      if (!text || !/^(none|slow|stalled)$/.test(this.dictionary.fault)) return false;
+      const answer = this.answers.get(text)!;
+      const typed = await page.evaluate(({text, gloss}) => {
+        const [word, meaning] = ['#add-word', '#add-gloss'].map(field => document.querySelector<HTMLInputElement>(field));
+        if (!meaning?.checkVisibility() || word!.value || word!.closest('[inert]')) return false;
+        for (const [field, value] of [[word!, text], [meaning, gloss]] as const) {
+          field.value = value;
+          field.dispatchEvent(new Event('input', {bubbles: true}));
+          field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+        }
+        return true;
+      }, {text, gloss: answer.gloss!});
+      if (typed) Object.assign(answer, {again: true, window: page});
+      return typed && text;
+    }],
     'keyboard': [2, async page => (await this.#press(page, button('Type a word'))).possible],
     'next': [4, page => this.#leave(page, button('Next'))],
     'back': [2, page => this.#leave(page, button('Back'))],
@@ -318,6 +340,20 @@ class History {
     while (!await this.try(this.#pick(names)));
   }
 
+  /** A word, and the same one again while nobody knows that the dictionary has it */
+  async typeTwice(withPhoto: boolean) {
+    const [page] = this.windows;
+    await this.try('type a word and its meaning, Enter');
+    await expect.poll(() => this.dictionary.entries.size).toBe(1);
+    await expect.poll(() => this.#unsaved(page)).toEqual([]);
+    this.stall();
+    expect(await this.try('type a word again and its meaning, Enter')).toBe(true);
+    if (withPhoto) await this.try('photo');
+    this.dictionary.fault = 'none';
+    await expect(page.getByText(withPhoto ? 'This one was added too.' : 'is already in the dictionary.')).toBeVisible();
+    await expect.poll(() => this.#unsaved(page)).toEqual([]);
+  }
+
   stall() {
     this.dictionary.fault = 'stalled';
     this.log.push('the backend is stalled');
@@ -353,8 +389,10 @@ class History {
         expect(waiting.filter(word => word === part), `${part} waits once`).toHaveLength(1);
         continue;
       }
-      expect(having, `${part} is saved once`).toHaveLength(1);
-      if (prompt || gloss) expect(having[0].meanings, `the meaning of ${part}`).toEqual([prompt ?? gloss]);
+      if (!this.answers.get(part)!.again) expect(having, `${part} is saved once`).toHaveLength(1);
+      // Typed again, it is only added for its own sound or photo
+      else if (!this.answers.get(part)!.unknown) expect(having.filter(({parts}) => parts.length === 1).length, `${part} is there twice for nothing`).toBeLessThanOrEqual(1);
+      if (prompt || gloss) for (const {meanings} of having) expect(meanings, `the meaning of ${part}`).toEqual([prompt ?? gloss]);
       else expect(having[0].meanings.filter(meaning => meaning.startsWith('zzmeaning')), `${part} has no meaning of a list`).toEqual([]);
       this.#checkTogether(part, having[0].parts);
     }
@@ -368,6 +406,7 @@ class History {
     if (part.startsWith('zztext') || number === undefined) return;
     if (lacking) return expect(parts, `${part} is with the word on the card`).toContain(lacking);
     const text = parts.find(other => other.startsWith('zztext'));
+    if (text && this.answers.get(text)?.again) return;
     const textNumber = text && this.answers.get(text)?.number;
     if (typeof textNumber !== 'number') return;
     const [from, to] = [number, textNumber].sort((a, b) => a - b);
@@ -380,6 +419,7 @@ class History {
     await this.#isKept(page);
     const saved = JSON.stringify([...this.dictionary.entries.values(), ...await this.#stored(page)]);
     for (const [part, answer] of this.answers) {
+      if (answer.again && answer.window === page) answer.unknown = true;
       if (answer.entered && !new RegExp(`${part}\\b`).test(saved)) answer.entered = false;
     }
   }
@@ -434,7 +474,10 @@ for (let seed = FIRST; seed < FIRST + COUNT; seed++) {
       // Where most can go wrong. While nothing is answered, words can wait for each other only without a list
       await history.try('keyboard');
       if (seed % 2) await history.try('open the list, or another one');
-      else history.stall();
+      else {
+        if (seed % 4 === 0) await history.typeTwice(seed % 8 === 0);
+        history.stall();
+      }
       for (let i = 0; i < STEPS; i++) await history.step();
       await history.check();
       if (process.env.SHOW_HISTORIES) console.log(`Passed ${seed}:\n${history.log.join('\n')}`);
