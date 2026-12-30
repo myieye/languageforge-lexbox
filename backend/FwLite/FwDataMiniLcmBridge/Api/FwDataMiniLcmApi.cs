@@ -1183,6 +1183,7 @@ public class FwDataMiniLcmApi(
                 {
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
                     UpdateLcmMultiString(lexEntry.LexemeFormOA.Form, entry.LexemeForm);
+                    if (entry.MorphType == MorphTypeKind.Circumfix) LcmHelpers.AddCircumfixParts(lexEntry, Cache);
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);
