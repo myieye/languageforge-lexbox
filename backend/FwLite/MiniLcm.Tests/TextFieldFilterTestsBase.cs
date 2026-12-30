@@ -17,7 +17,7 @@ public abstract class TextFieldFilterTestsBase : MiniLcmTestBase
         await Create("halves", null, Texts(("en", "dog")), Texts(("fr", "chien")));
         await Create("oneLacks", null, Texts(("en", "driver")), Texts());
         // what someone emptied, and a text in two parts
-        await Create("blank", Text(("en", "")), Texts(("en", "")));
+        await Create("blank", Text(("en", ""), ("fr", "")), Texts(("en", ""), ("fr", "")));
         await Create("spans", new RichMultiString { ["en"] = new RichString([new RichSpan { Text = "riv", Ws = "en" }, new RichSpan { Text = "er", Ws = "en", Bold = RichTextToggle.On }]) });
     }
 
