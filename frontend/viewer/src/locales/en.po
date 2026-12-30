@@ -3410,6 +3410,10 @@ msgstr "Only change these when support asks you to."
 msgid "Only if editing was turned on for it, and only with your approval"
 msgstr "Only if editing was turned on for it, and only with your approval"
 
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Only in FieldWorks"
+msgstr "Only in FieldWorks"
+
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
 msgstr "Only project managers can add or change plugins."
@@ -4004,6 +4008,10 @@ msgstr "Remove audio"
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
 msgstr "Remove from project"
+
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Remove the components first"
+msgstr "Remove the components first"
 
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
 #: src/lib/plugins/plugin-api-adapter.ts

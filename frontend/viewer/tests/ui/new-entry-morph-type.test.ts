@@ -52,10 +52,8 @@ test.describe('New entry morph type', () => {
     await expect(dialog).toBeHidden();
     expect(await createdMorphTypes(page, 'zed')).toEqual(['Infix']);
 
-    await test.step('the entry editor shows the morph type read-only', async () => {
-      const readonlyMorphType = page.locator('[data-field-id="morphType"]:visible').getByRole('textbox');
-      await expect(readonlyMorphType).toHaveText('infix');
-      await expect(readonlyMorphType).toHaveAttribute('aria-readonly', 'true');
+    await test.step('the entry editor shows the morph type', async () => {
+      await expect(morphTypeSelect(page)).toHaveText('infix');
     });
   });
 
