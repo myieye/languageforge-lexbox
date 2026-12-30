@@ -766,7 +766,7 @@ public class WholeProjectSubsenseTests(ITestOutputHelper output) : WholeProjectT
                 var senses = flex.Get<ILexEntry>(target.Id).SensesOS;
                 senses.Insert(senses.Count, flex.Get<ILexSense>(sense.Id));
             },
-            Differences = _ => WithoutItsSubsenses(files, word, sense, target),
+            Differences = _ => [.. WithoutItsSubsenses(files, word, sense, target), .. AtTheTopLevel(files, sense)],
         };
     });
 
@@ -789,12 +789,17 @@ public class WholeProjectSubsenseTests(ITestOutputHelper output) : WholeProjectT
         }
     }
 
+    /// <summary>FwLite copies the tree of FieldWorks. The sync moves the subsenses up there, so their owner is the word, which "LexSense.(owner)" checks.</summary>
+    private static IEnumerable<RightDifference> AtTheTopLevel(RawProject files, RawObject sense) =>
+        files.Senses(sense).Select(subsense => InFwLite(subsense.Id, "Sense.ParentSenseId", "", "In FieldWorks it has no parent any more"));
+
     /// <summary>The user deletes one meaning, and sees that the others stay.</summary>
     [Fact]
     public Task MeaningWithSubsenses_Deleted() => Check(files =>
     {
         var word = WithSubsenses(files)[0];
-        return Edit([word], api => api.DeleteSense(word.Guid, WithSubsense(files, word).Guid));
+        var sense = WithSubsense(files, word);
+        return Edit([word], api => api.DeleteSense(word.Guid, sense.Guid)) with { Differences = _ => AtTheTopLevel(files, sense) };
     });
 
     [Fact]
