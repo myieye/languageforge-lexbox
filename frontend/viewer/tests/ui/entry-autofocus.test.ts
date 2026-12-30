@@ -35,7 +35,7 @@ test.describe('Entry autofocus', () => {
       await expect(lexemeInput).not.toBeFocused();
 
       // and not when switching to another entry either
-      const second = await projectPage.api.getEntryAtIndex(4);
+      const second = await projectPage.api.getEntryAtIndex(2);
       await entryRow(page, second.headword).tap();
       await expect(lexemeInput).toHaveValue(second.headword);
       await expect(lexemeInput).not.toBeFocused();

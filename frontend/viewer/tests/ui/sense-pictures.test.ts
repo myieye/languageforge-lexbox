@@ -23,7 +23,7 @@ test.describe('Sense pictures', () => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
 
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
 
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     await expect(picturesField).toBeVisible({timeout: 5000});
@@ -288,7 +288,7 @@ test.describe('Sense pictures', () => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     // "nyumba" has demo pictures whose media-server filename is deterministic (demo-picture.svg).
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     // Download works without loading the image; act on the (unloaded) placeholder's actions menu.
     await expect(picturesField.getByRole('button', {name: 'Load picture'}).first()).toBeVisible({timeout: 5000});
@@ -307,7 +307,7 @@ test.describe('Sense pictures', () => {
   test('the three-dots menu Download saves the image under its media-server filename', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     await expect(picturesField.getByRole('button', {name: 'Load picture'}).first()).toBeVisible({timeout: 5000});
 
@@ -342,7 +342,7 @@ test.describe('Sense pictures', () => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     // "nyumba" has two pictures, each with an English and Portuguese caption.
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     // Load the first picture (click), then click it again to open the viewer.
     await loadFirstPicture(picturesField);
@@ -391,7 +391,7 @@ test.describe('Sense pictures', () => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     // "nyumba" has two pictures.
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     await loadFirstPicture(picturesField);
     await picturesField.getByRole('button', {name: 'View Picture'}).first().click();
@@ -430,7 +430,7 @@ test.describe('Sense pictures', () => {
   test('the viewer reuses the thumbnail image from the entry-scoped cache (loaded once)', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     // Load the thumbnail (click), capture its object URL, then open the viewer.
     await loadFirstPicture(picturesField);
@@ -448,7 +448,7 @@ test.describe('Sense pictures', () => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     // "nyumba"'s pictures are remote-only, so the field starts showing a "Load picture" placeholder.
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     const firstPicture = picturesField.locator('figure').first();
     await expect(firstPicture.getByRole('button', {name: 'Load picture'})).toBeVisible({timeout: 5000});
@@ -472,7 +472,7 @@ test.describe('Sense pictures', () => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     // "nyumba"'s first picture has two captions (English + Portuguese), i.e. more than one line.
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     await loadFirstPicture(picturesField);
     await picturesField.getByRole('button', {name: 'View Picture'}).first().click();
@@ -510,14 +510,14 @@ test.describe('Sense pictures', () => {
 
     // "nyumba"'s first picture is remote-only, so it starts as a "Load picture" placeholder. Click
     // it to download the file, which then lives locally (server-side cache).
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
     let picturesField = page.locator('[data-field-id="pictures"]').first();
     await loadFirstPicture(picturesField);
 
     // Navigate to a different entry, then back to "nyumba". The entry-scoped cache is torn down, but
     // ensureLocal (downloadIfMissing=false) finds the now-local file...
     await projectPage.selectEntryByFilter('ambuka');
-    await projectPage.selectEntryByFilter('nyumba');
+    await projectPage.selectEntryByFilter('!nyumba');
 
     // ...so that picture displays again on its own — no "Load picture" placeholder, no re-click and
     // no extra remote download. (The object URL differs: a fresh cache minted a new one.) Scope to
