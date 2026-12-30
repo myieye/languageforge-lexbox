@@ -31,6 +31,7 @@
   import * as Editor from '$lib/components/editor';
   import Icon from '$lib/components/ui/icon/icon.svelte';
   import DuplicateCheckSection from './duplicate-check/DuplicateCheckSection.svelte';
+  import CitationFormField from './field-editors/CitationFormField.svelte';
   import EntryEditorPrimitive from './object-editors/EntryEditorPrimitive.svelte';
   import ObjectHeader from './object-editors/ObjectHeader.svelte';
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
@@ -356,9 +357,9 @@
   let request = $state.raw<Request>({entry: {}});
   const entryTemplate = $derived(request.entry);
   const senseTemplate = $derived(request.sense);
-  /** The one of an unfinished word, which can be from a version that showed the field in every view */
-  let citationFormOfDraft = $state.raw<IEntry['citationForm']>();
-  const fields = $derived(newEntryFields(view, {citationForm: citationFormOfDraft, ...entryTemplate}, senseTemplate));
+  const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
+  // Few words need a citation form while they are being added, and above the meaning it is a Tab stop for every language between the word and its gloss
+  const citationFormBelow = $derived(fields.includes('lexemeForm') && fields.includes('citationForm'));
   const showSense = $derived(view.senseFields.some(({fieldId}) => fields.includes(fieldId)));
   // The searched text's writing system shows too, even if the view hides it
   const lexemeFormWs = $derived(writingSystemService.filterWs(writingSystemService.vernacular, view.vernacular
@@ -414,7 +415,6 @@
     request = requested;
     offered = otherDraft;
     continuing = false;
-    citationFormOfDraft = undefined;
     const tmpEntry = defaultEntry();
     publishInIsFromTemplate = undefined;
     entry = {...tmpEntry, ...request.entry, senses: [], id: tmpEntry.id};
@@ -431,7 +431,6 @@
     request = draft.request;
     offered = undefined;
     continuing = true;
-    citationFormOfDraft = draft.entry.citationForm;
     publishInIsFromTemplate = partOfSpeechIsFromTemplate = semanticDomainIsFromTemplate = false;
     // Another id until it was sent: a window opened from this one has a copy, and may have added that
     const id = draft.sent ? draft.entry.id : randomId();
@@ -595,11 +594,11 @@
           {#if lastAdded}{$t`Added "${headwordOf(lastAdded)}"`}{/if}
         </p>
       {/if}
-      <OverrideFields shownFields={[...fields, ...(morphType.showPicker ? ['morphType'] as const : [])]}
+      <OverrideFields shownFields={[...fields.filter(id => id !== 'citationForm' || !citationFormBelow), ...(morphType.showPicker ? ['morphType'] as const : [])]}
         overrides={{vernacular: view.vernacular, analysis: view.analysis}}>
         <Editor.Root bind:this={editor}>
           <Editor.Grid>
-            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry {lexemeFormNotes} {lexemeFormWs}
+            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry citationFormElsewhere={citationFormBelow} {lexemeFormNotes} {lexemeFormWs}
               onchange={onEntryFieldChanged}
               publishInDescription={entryTemplate?.publishIn?.length ? publishInNote : undefined} />
             {#if sense}
@@ -619,6 +618,11 @@
               <div class="col-span-full flex justify-end" data-no-sense>
                 <AddSenseButton onclick={onSenseAdded} />
               </div>
+            {/if}
+            {#if citationFormBelow}
+              <Editor.SubGrid style="grid-template-areas: 'citationForm citationForm citationForm'">
+                <CitationFormField bind:value={entry.citationForm} onchange={() => onEntryFieldChanged(entry, 'citationForm')} />
+              </Editor.SubGrid>
             {/if}
           </Editor.Grid>
         </Editor.Root>
