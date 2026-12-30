@@ -3,7 +3,8 @@
 
   /** What an editor needs to offer comments on a meaning or example. */
   export type SubjectComments = {
-    canComment: boolean;
+    /** People with something to read see the button without it too. */
+    canStart: boolean;
     of: (subjectId: string) => SubjectSummary;
     show: (subjectId: string) => void;
   };
@@ -39,7 +40,7 @@
   });
 </script>
 
-{#if comments.canComment || summary.total}
+{#if comments.canStart || summary.total}
   <div class="relative">
     <Button
       size="icon"

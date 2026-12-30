@@ -1,6 +1,7 @@
 import type {IEntry, IExampleSentence, ISense} from '$lib/dotnet-types';
 import type {IEntryComments} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IEntryComments';
 import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
+import {hasFlag} from '$lib/feature-flags/feature-flags.svelte';
 import type {WritingSystemService} from '$project/data';
 import type {View} from '$lib/views/view-data';
 import {subscribeLanguageChange} from '$lib/i18n';
@@ -16,6 +17,14 @@ export type CommentSubject = {
   label: string;
   deleted?: boolean;
 };
+
+/**
+ * Apps from before comments on meanings and examples count those as unread, but can't show them.
+ * So an app that reads them is released first. Delete the flag one release later.
+ */
+export function canStartAbout(type: SubjectType): boolean {
+  return type === SubjectType.Entry || hasFlag('comment-on-meaning');
+}
 
 /** Everything in the entry that can be commented on, in the order of the page. */
 export function entrySubjects(writingSystemService: WritingSystemService, view: View, entry: IEntry): CommentSubject[] {

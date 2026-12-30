@@ -15,7 +15,7 @@
   import CommentThread from './CommentThread.svelte';
   import {useCommentDrafts} from './comment-drafts.svelte';
   import type {ThreadView} from './types';
-  import type {CommentSubject} from './comment-subjects';
+  import {canStartAbout, type CommentSubject} from './comment-subjects';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
   import {tick} from 'svelte';
   import {slide} from 'svelte/transition';
@@ -345,7 +345,7 @@
                       <span title={subject.label} class="block truncate py-1">{subject.label}</span>
                     {/if}
                   </h3>
-                  {#if canComment && !subject.deleted}
+                  {#if canComment && !subject.deleted && canStartAbout(subject.type)}
                     <Button variant="ghost" size="icon-xs" icon="i-mdi-plus" class="text-muted-foreground"
                       title={$t`Start a conversation`}
                       aria-label={`${$t`Start a conversation`}: ${subject.label}`}
