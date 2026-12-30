@@ -115,6 +115,18 @@ function headwordMatchRank(headword: string, query: string, matchDiacritics = fa
   return exact === 0 ? 0 : exact > 0 ? 1 : 2;
 }
 
+/** GlossMatchRank in StringExtensions.cs: an exact gloss, an exact one in a list, then the less there is besides the query. */
+function glossMatchRank(gloss: string, query: string, matchDiacritics = false): number | undefined {
+  function lettersBesides(text: string, matchDiacritics: boolean): number {
+    const [folded, search] = [text.trim(), query].map(value => foldText(value, {matchDiacritics}));
+    return folded.includes(search) ? folded.length - search.length : Infinity;
+  }
+  const whole = lettersBesides(gloss, matchDiacritics);
+  if (whole === Infinity) return undefined;
+  if (whole === 0) return lettersBesides(gloss, true) === 0 ? 1 : 2;
+  return 3 + Math.min(whole, ...gloss.split(/[,;\u060C\u061B\u3001\uFF0C\uFF1B]/).map(part => lettersBesides(part, matchDiacritics)));
+}
+
 /** The clause that toGridify() in morph-type-filter.ts emits */
 function morphTypeFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
   if (!/^\(MorphType=\w+(\|MorphType=\w+)*\)$/.test(clause)) return undefined;
@@ -971,6 +983,21 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       : entries.filter(entry => core(entry) || extra(entry));
   }
 
+  /** The order of "Best match" in the backend, lowest first: the word, its other forms, glosses, definitions, other fields */
+  private searchRank(entry: IEntry, query: string, sortWs: string, matchDiacritics?: boolean): number {
+    const inHeadword = headwordMatchRank(this.#writingSystemService.headword(entry, sortWs), query, matchDiacritics);
+    if (inHeadword < 5) return inHeadword;
+    function matches(value: string): boolean {
+      return findTextMatches(value, query, {matchDiacritics}).length > 0;
+    }
+    if ([...Object.values(entry.lexemeForm), ...Object.values(entry.citationForm)].some(matches)) return 5;
+    const glosses = entry.senses.flatMap(sense => Object.values(sense.gloss).map(gloss => glossMatchRank(gloss, query, matchDiacritics) ?? Infinity));
+    const inGloss = Math.min(...glosses);
+    if (inGloss < Infinity) return 5 + inGloss;
+    const inDefinition = entry.senses.some(sense => Object.values(sense.definition).some(text => matches(text.spans.map(span => span.text).join(''))));
+    return inDefinition ? Number.MAX_SAFE_INTEGER - 1 : Number.MAX_SAFE_INTEGER;
+  }
+
   private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>, from?: IEntry[]): IEntry[] {
     const entries = this.getFilteredEntries(query, options, from);
     const defaultWs = writingSystems.vernacular[0].wsId;
@@ -979,7 +1006,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const stem = morphTypes.find(m => m.kind === MorphTypeKind.Stem)!;
     const search = options?.order?.field === SortField.SearchRelevance ? query?.trim() : undefined;
     const ranks = search && new Map(entries.map(entry =>
-      [entry, headwordMatchRank(this.#writingSystemService.headword(entry, sortWs), search, options?.matchDiacritics)]));
+      [entry, this.searchRank(entry, search, sortWs, options?.matchDiacritics)]));
     return entries
       .sort((e1, e2) => {
         // morph-tokens should not be included when sorting

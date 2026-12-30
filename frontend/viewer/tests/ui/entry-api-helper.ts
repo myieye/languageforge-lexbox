@@ -97,14 +97,17 @@ export class EntryApiHelper {
   }
 
   /** Create an entry with explicit per-writing-system lexeme forms (e.g. {seh: 'x', ny: 'y'}). */
-  async createEntryWithForms(lexemeForm: Record<string, string>, morphType = MorphTypeKind.Stem): Promise<{id: string}> {
-    return this.page.evaluate(async ({forms, morphType}) => {
+  async createEntryWithForms(lexemeForm: Record<string, string>, morphType = MorphTypeKind.Stem, gloss?: string): Promise<{id: string}> {
+    return this.page.evaluate(async ({forms, morphType, gloss}) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const entryId = crypto.randomUUID();
       const created = await api.createEntry({
-        id: crypto.randomUUID(),
+        id: entryId,
         lexemeForm: forms,
         citationForm: {},
-        senses: [],
+        senses: gloss ? [{
+          id: crypto.randomUUID(), entryId, gloss: {en: gloss}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: [],
+        }] : [],
         note: {},
         literalMeaning: {},
         morphType,
@@ -117,7 +120,7 @@ export class EntryApiHelper {
         homographNumber: 0,
       }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
       return {id: created.id};
-    }, {forms: lexemeForm, morphType});
+    }, {forms: lexemeForm, morphType, gloss});
   }
 
   async createEntryWithHeadword(headword: string): Promise<{id: string; headword: string}> {
