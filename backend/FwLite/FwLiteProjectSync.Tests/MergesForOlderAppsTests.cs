@@ -117,10 +117,10 @@ public class MergesForOlderAppsTests(SyncFixture fixture) : MergeSyncTestsBase(f
         Allomorphs(LexEntry("B")).Should().Equal("A");
     }
 
-    /// <summary>The word stays when Lite put something into it that FieldWorks didn't know when it merged it</summary>
+    /// <summary>The word stays when Lite merged another one into it that FieldWorks didn't know when it merged it</summary>
     [Theory]
     [InlineData(true, "A(a1) B(b1:eb:ea a2)")]
-    [InlineData(false, "A(a1 c1) B(b1:eb:ea a2) C()")]
+    [InlineData(false, "B(b1:eb:ea a2 c1) C()")]
     public async Task LiteMergedOrMovedSomethingIntoTheSource(bool isMerged, string expected)
     {
         if (isMerged) await MergeInLite("C", "A", ("c1", "a1"));

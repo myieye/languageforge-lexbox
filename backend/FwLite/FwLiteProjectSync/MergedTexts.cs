@@ -5,7 +5,7 @@ namespace FwLiteProjectSync;
 
 /// <summary>
 /// When one side merged two entries or senses, the other one can have changed their texts since the last sync.
-/// The merge knows only the old ones, so what was written would be gone on both sides. Of headwords only recordings are carried over: FieldWorks keeps the form of the merged entry.
+/// The merge knows only the old ones, so what was written would be gone on both sides. Of lexeme forms only recordings are carried over: FieldWorks keeps the form of the merged entry.
 /// </summary>
 internal static class MergedTexts
 {
@@ -20,13 +20,14 @@ internal static class MergedTexts
     /// <param name="Edited">as it is on the side that didn't merge, the one of <see cref="Edit{T}"/></param>
     public record struct Target<T>(T Before, T Merged, T FwData, T Edited);
 
+    /// <param name="withCitationForms">Without it, only recordings of them are carried over</param>
     /// <returns>whether anything was carried over</returns>
-    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into)
+    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, bool withCitationForms = false)
     {
         return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, edit.IsMergedToo, edit.HasJoinedText)
             | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, edit.IsMergedToo, edit.HasJoinedText)
             | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, into.Edited.LexemeForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: true)
-            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: true);
+            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: !withCitationForms);
     }
 
     /// <inheritdoc cref="CarryOver(Edit{Entry}, Target{Entry})"/>
@@ -42,21 +43,28 @@ internal static class MergedTexts
     /// </summary>
     /// <param name="sources">what was merged, at the last sync</param>
     /// <param name="mergedThere">those of them that the other side merged the same way, so that its text can hold theirs in any form</param>
-    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into)
+    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into, bool withCitationForms = false)
     {
-        return KeepFirstTexts(sources.Select(s => s.Note), mergedThere.Select(s => s.Note), into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note)
+        return (withCitationForms && KeepFirstTexts(sources.Select(s => s.CitationForm), mergedThere.Select(s => s.CitationForm), into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm))
+            | KeepFirstTexts(sources.Select(s => s.Note), mergedThere.Select(s => s.Note), into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note)
             | KeepFirstTexts(sources.Select(s => s.LiteralMeaning), mergedThere.Select(s => s.LiteralMeaning), into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning);
     }
 
     /// <inheritdoc cref="KeepFirstTexts(IReadOnlyCollection{Entry}, IReadOnlyCollection{Entry}, Target{Entry})"/>
     public static bool KeepFirstTexts(IReadOnlyCollection<Sense> sources, IReadOnlyCollection<Sense> mergedThere, Target<Sense> into)
     {
-        var isChanged = KeepFirstTexts(sources.Select(s => s.Definition), mergedThere.Select(s => s.Definition), into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition);
-        foreach (var (ws, text) in into.Edited.Gloss.Values)
+        return KeepFirstTexts(sources.Select(s => s.Definition), mergedThere.Select(s => s.Definition), into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition)
+            | KeepFirstTexts(sources.Select(s => s.Gloss), mergedThere.Select(s => s.Gloss), into.Before.Gloss, into.Merged.Gloss, into.FwData.Gloss, into.Edited.Gloss);
+    }
+
+    private static bool KeepFirstTexts(IEnumerable<MultiString> sources, IEnumerable<MultiString> mergedThere, MultiString before, MultiString merged, MultiString fwData, MultiString edited)
+    {
+        var isChanged = false;
+        foreach (var (ws, text) in edited.Values)
         {
-            var current = Text(into.FwData.Gloss);
-            if (ws.IsAudio || PartsBeside(text, sources.Select(s => Text(s.Gloss)), mergedThere.Select(s => Text(s.Gloss)), Text(into.Before.Gloss), Text(into.Merged.Gloss), current) is not { } parts) continue;
-            into.FwData.Gloss[ws] = string.Join(Separator, [text, .. parts]);
+            var current = Text(fwData);
+            if (ws.IsAudio || PartsBeside(text, sources.Select(Text), mergedThere.Select(Text), Text(before), Text(merged), current) is not { } parts) continue;
+            fwData[ws] = string.Join(Separator, [text, .. parts]);
             isChanged = true;
 
             string? Text(MultiString texts) => texts.Values.TryGetValue(ws, out var value) ? value : null;

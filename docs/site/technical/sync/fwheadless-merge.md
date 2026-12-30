@@ -93,8 +93,10 @@ FieldWorks, comments and new senses in FieldWorks Lite.
 
 FwHeadless does this for merges made in FieldWorks only when `FwLiteProjectSync__RepeatFieldWorksMergesInCrdt` is `true`. It is off by
 default because apps from before FieldWorks Lite could merge can't read such a merge: they keep showing the merged entry, and nobody else sees
-a note typed there. While it is off, the merge reaches FieldWorks Lite as moves and a delete. Every app understands those, but they delete the
-comments on the merged entry, and what was typed in it or added to it since the last sync, and nobody can undo the merge in FieldWorks Lite.
+a note typed there. While it is off, the merge reaches FieldWorks Lite as moves and a delete. Every app understands those. Texts,
+senses, examples and pictures that somebody added to the merged entry since the last sync go along: a text is written where the remaining entry has
+none, and otherwise behind that one, as FieldWorks does it. A sense that somebody moved elsewhere stays there. But comments on the merged entry are
+deleted with it, and so are new links and what a device sends later that was offline, and nobody can undo the merge in FieldWorks Lite.
 Turn it on when hardly any such app is left. It can be switched at any time: only merges that are synced from then on are affected.
 Merges made in FieldWorks Lite are always repeated in FieldWorks.
 
