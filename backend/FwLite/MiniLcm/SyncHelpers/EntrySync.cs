@@ -298,7 +298,7 @@ public static class EntrySync
 
         public async Task<int> Add(Sense sense, BetweenPosition<Sense> between)
         {
-            var position = new BetweenPosition(between.Previous?.Id, between.Next?.Id);
+            var position = new BetweenPosition(between.Previous?.Id, between.Next?.Id) { MoreToCome = between.MoreToCome };
             // a known id arriving here is a move; its new parent's Add owns it, then a three-way sync applies edits
             if (context.ExistedBefore(sense) is { } before)
             {
@@ -319,7 +319,7 @@ public static class EntrySync
         public async Task<int> Move(Sense sense, BetweenPosition<Sense> between)
         {
             // tolerant: the sense may have been deleted on the side we're applying to, making the reorder moot
-            await api.SubmitMoveSense(entryId, sense.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id));
+            await api.SubmitMoveSense(entryId, sense.Id, new BetweenPosition(between.Previous?.Id, between.Next?.Id) { MoreToCome = between.MoreToCome });
             return 1;
         }
 
