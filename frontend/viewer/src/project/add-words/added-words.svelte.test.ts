@@ -43,7 +43,8 @@ const api = {
 
 const store: WordStore = {
   all: (project) => Promise.resolve([...stored.values()].filter(word => word.project === project)),
-  put: (word) => Promise.resolve(void stored.set(word.id, {...word})),
+  // The browser refuses what it can't clone, such as a proxy from $state. A copy would turn the files into other objects here.
+  put: (word) => Promise.resolve(void (structuredClone({...word, recording: undefined, photo: undefined}), stored.set(word.id, {...word}))),
   delete: (id) => Promise.resolve(void stored.delete(id)),
 };
 
@@ -437,6 +438,16 @@ describe('the word on the card was changed by somebody else, and then it gets so
     await settled(words);
     expect(storedThen).toContain(word.id);
     deleting.mockRestore();
+  });
+
+  it('a word with a topic stays on the device until it is saved', async () => {
+    const domains = $state([{id: 'topic', code: '2.1', name: {en: 'Body'}}] as unknown as ISemanticDomain[]);
+    const words = open();
+    words.topic = domains[0];
+    failNext.createEntry = 'before';
+    words.addText('ulimi');
+    await settled(words);
+    expect([...stored.values()]).toMatchObject([{word: 'ulimi', topic: {id: 'topic', code: '2.1'}}]);
   });
 
   it('a meaning typed after the topic was moved to another word with its meaning is not lost', async () => {

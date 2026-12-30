@@ -208,7 +208,7 @@ export class AddedWords {
       project: this.#project,
       session: this.#session,
       addedAt: Date.now(),
-      topic: this.topic,
+      topic: $state.snapshot(this.topic), // the store cannot clone a proxy
     });
   }
 
