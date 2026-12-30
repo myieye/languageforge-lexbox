@@ -131,13 +131,13 @@ public class RestoredReversalLinksTests : IAsyncLifetime
         var sides = Enum.GetValues<Side>();
         bool[] yesAndNo = [true, false];
         var cases = new TheoryData<Part, Side, bool, Side, bool>();
+        // Without a sync the other side still has it, so there is nothing to restore
         var all =
             from part in Enum.GetValues<Part>()
             from deleted in sides
             from syncBetween in yesAndNo
             from restored in sides
             from shared in yesAndNo
-            // Without a sync the other side still has it, so there is nothing to restore
             where syncBetween || deleted == restored
             select (part, deleted, syncBetween, restored, shared);
         foreach (var (part, deleted, syncBetween, restored, shared) in all) cases.Add(part, deleted, syncBetween, restored, shared);
