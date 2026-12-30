@@ -1,5 +1,4 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
-import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
 async function openNewEntryDialog(page: Page): Promise<Locator> {
@@ -59,17 +58,14 @@ test.describe('The new word dialog with the keyboard', () => {
     await expect(textIn(dialog, 'gloss').first()).toBeFocused();
   });
 
-  test('a custom view that shows Display as has it in the dialog too', async ({page}) => {
+  test('Display as comes after the meaning, and is enough to add a word', async ({page}) => {
     await new DemoProjectPage(page).goto();
-    await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
-      id: crypto.randomUUID(), name: 'With Display as', base,
-      entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'citationForm'}], senseFields: [{fieldId: 'gloss'}], exampleFields: [],
-    }), ViewBase.FwLite);
-    await page.locator('button:has(.i-mdi-layers)').first().click();
-    await page.getByRole('radio', {name: 'With Display as'}).click();
-    await page.keyboard.press('Escape');
     const dialog = await openNewEntryDialog(page);
+    expect(await tabTo(page, 'citationForm')).toEqual(expect.arrayContaining(['lexemeForm', 'gloss', 'definition']));
 
-    await expect(textIn(dialog, 'citationForm').first()).toBeVisible();
+    await page.keyboard.type('only-shown-as');
+    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', {name: 'only-shown-as'}).first()).toBeVisible();
   });
 });

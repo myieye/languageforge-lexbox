@@ -1,6 +1,5 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import type {IEntry, ISense} from '$lib/dotnet-types';
-import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
 /** The new word dialog offers to add what was typed as a meaning of a word that exists already. */
@@ -96,13 +95,6 @@ test('undoes only what was added', async ({page}) => {
 
 test('says what is left out, and that the gloss is there already', async ({page}) => {
   await start(page);
-  await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
-    id: crypto.randomUUID(), name: 'With Display as', base,
-    entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'citationForm'}], senseFields: [{fieldId: 'gloss'}], exampleFields: [],
-  }), ViewBase.FwLite);
-  await page.locator('button:has(.i-mdi-layers)').first().click();
-  await page.getByRole('radio', {name: 'With Display as'}).click();
-  await page.keyboard.press('Escape');
   const dialog = await typeWord(page, 'kalumb', 'child');
   await field(dialog, 'citationForm').fill('akalumba');
   await expect(notice(page)).toContainText('This word already has a meaning with the gloss "child".');
