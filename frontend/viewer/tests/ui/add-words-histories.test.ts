@@ -129,6 +129,7 @@ class History {
 
   async open(): Promise<Page> {
     const page = await this.context.newPage();
+    page.on('pageerror', ({message}) => this.log.push(`error in window ${this.windows.indexOf(page) + 1}: ${message}`));
     this.windows.push(page);
     await this.#load(page, () => page.goto('/testing/project-view/add-words'));
     return page;
@@ -178,7 +179,7 @@ class History {
 
   /** What can happen in one window, and how often */
   readonly #steps: Record<string, [number, (page: Page) => Promise<unknown>]> = {
-    'type': [4, async (page) => {
+    'type': [5, async (page) => {
       const text = this.#new('text');
       const prompt = await page.evaluate((text) => {
         const field = document.querySelector<HTMLInputElement>('#add-word');
@@ -245,7 +246,7 @@ class History {
       if (!await field.isVisible()) return 'the same one';
       const first = this.#lists++ * 2;
       await field.fill([0, 1, 2, 3].map(i => `zzmeaning${first + i}`).join('\n'));
-      await page.getByRole('button', {name: /^Start with/}).click();
+      await page.getByRole('button', {name: /^Start with/}).press('Enter'); // a message may lie over it
       await expect(page.getByRole('dialog')).toBeHidden();
       return `from zzmeaning${first}`;
     }],
@@ -255,7 +256,7 @@ class History {
       await page.close();
       if (!this.windows.length) await this.open();
     }],
-    'open a window': [1, async () => this.windows.length < 2 && !!await this.open()],
+    'open a window': [3, async () => this.windows.length < 2 && !!await this.open()],
     'the backend is': [3, async (page) => {
       this.dictionary.fault = this.#pick(['none', 'none', 'slow', 'refused', 'answer lost']);
       if (this.dictionary.fault === 'none') await this.#comeBack(page);
@@ -316,6 +317,7 @@ class History {
       else expect(having[0].meanings.filter(meaning => meaning.startsWith('zzmeaning')), `${part} has no meaning of a list`).toEqual([]);
     }
     expect(entries.flatMap(({parts}) => parts).filter(part => !this.answers.has(part)), 'nothing else is saved').toEqual([]);
+    expect(this.log.filter(line => line.startsWith('error'))).toEqual([]);
   }
 
   #unsaved(page: Page): Promise<string[]> {
