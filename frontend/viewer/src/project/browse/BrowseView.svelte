@@ -175,17 +175,20 @@
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3">
           <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
-          <div class="my-2 flex flex-wrap items-center gap-2">
-            <SortMenu bind:choice={query.sort} autoField={autoSortField} />
-            <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
-            {#if features.comments}
-              <UnreadCommentBadge bind:unreadComments={() => unreadComments, (on) => query.filters.comments = on ? 'unread' : undefined}/>
-            {/if}
-            {#if features.reviews && (reviewsInUse.current || needsReview)}
-              <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
-                search={query.search} {gridifyFilter} {matchDiacritics} />
-            {/if}
-            <div class="ms-auto">
+          <!-- The view options keep their corner when the rest needs a second line -->
+          <div class="my-2 flex items-start gap-2">
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <SortMenu bind:choice={query.sort} autoField={autoSortField} />
+              <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
+              {#if features.comments}
+                <UnreadCommentBadge bind:unreadComments={() => unreadComments, (on) => query.filters.comments = on ? 'unread' : undefined}/>
+              {/if}
+              {#if features.reviews && (reviewsInUse.current || needsReview)}
+                <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
+                  search={query.search} {gridifyFilter} {matchDiacritics} />
+              {/if}
+            </div>
+            <div class="shrink-0">
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
