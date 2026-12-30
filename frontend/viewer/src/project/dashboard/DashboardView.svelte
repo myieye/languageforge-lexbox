@@ -14,10 +14,10 @@
   import {dashboardSuggestionUrl} from '$lib/about/community-links';
   import {Link} from 'svelte-routing';
   import {canDoTask, useTasksService, type Task} from '$project/tasks/tasks-service';
-  import type {FieldId} from '$lib/views/entity-config';
+  import {entityConfig, type FieldId} from '$lib/views/entity-config';
   import {useFeatures} from '$lib/services/feature-service';
   import {onErrorEvent} from '$lib/errors/global-errors';
-  import {pt} from '$lib/views/view-text';
+  import {pt, tvt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
 
   const stats = useDashboardStats();
@@ -36,6 +36,9 @@
   function findTask(field: FieldId, wsId?: string): Task | undefined {
     const task = tasksService.findTask(field, wsId);
     return task && canDoTask(task, viewService.currentView) ? task : undefined;
+  }
+  function fieldLabel(field: 'lexemeForm' | 'citationForm'): string {
+    return pt($tvt(entityConfig.entry[field].label), viewService.currentView);
   }
   // Not $derived: the resource's factory always resolves to the same DashboardStats instance,
   // so this reference never changes — reactivity comes from that instance's own $state fields.
@@ -159,7 +162,7 @@
               {:else}
                 <Skeleton class="h-10 w-28 self-center" />
               {/if}
-              <Card.Description>{$t`Total entries`}</Card.Description>
+              <Card.Description>{pt($t`Total entries`, $t`Total words`, viewService.currentView)}</Card.Description>
             </div>
           </Card.Header>
           {#if !failed}
@@ -174,7 +177,7 @@
               <Icon icon="i-mdi-sprout-outline" class="size-6 text-primary" />
               {$t`Your dictionary starts here`}
             </Card.Title>
-            <Card.Description>{$t`Add your first entry to start building your dictionary.`}</Card.Description>
+            <Card.Description>{pt($t`Add your first entry to start building your dictionary.`, $t`Add your first word to start building your dictionary.`, viewService.currentView)}</Card.Description>
           </Card.Header>
         {:else if milestone}
           {@const targetFormatted = formatNumber(milestone.target)}
@@ -183,7 +186,7 @@
             <div class="flex items-baseline gap-2">
               <Icon icon="i-mdi-trending-up" class="size-6 self-center text-primary" />
               <Card.Title data-testid="total-entries" class="text-4xl font-semibold tabular-nums">{formatNumber(dashboard.totalEntries)}</Card.Title>
-              <Card.Description>{$t`Total entries`}</Card.Description>
+              <Card.Description>{pt($t`Total entries`, $t`Total words`, viewService.currentView)}</Card.Description>
             </div>
           </Card.Header>
           <Card.Content class="space-y-2">
@@ -197,7 +200,7 @@
             <div class="flex items-baseline gap-2">
               <Icon icon="i-mdi-trophy-outline" class="size-6 self-center text-primary" />
               <Card.Title data-testid="total-entries" class="text-4xl font-semibold tabular-nums">{formatNumber(dashboard.totalEntries)}</Card.Title>
-              <Card.Description>{$t`Total entries`}</Card.Description>
+              <Card.Description>{pt($t`Total entries`, $t`Total words`, viewService.currentView)}</Card.Description>
             </div>
           </Card.Header>
           <Card.Content>
@@ -207,10 +210,10 @@
       </Card.Root>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        {@render summaryCard($t`Entries with senses`, dashboard.entriesWithSenses)}
-        {@render summaryCard($t`Entries with examples`, dashboard.entriesWithExamples)}
-        {@render summaryCard(pt($t`Entries with grammatical info.`, $t`Entries with a part of speech`, viewService.currentView), dashboard.entriesWithPartOfSpeech, 'partOfSpeechId')}
-        {@render summaryCard($t`Entries with semantic domains`, dashboard.entriesWithSemanticDomains, 'semanticDomains')}
+        {@render summaryCard(pt($t`Entries with senses`, $t`Words with meanings`, viewService.currentView), dashboard.entriesWithSenses)}
+        {@render summaryCard(pt($t`Entries with examples`, $t`Words with examples`, viewService.currentView), dashboard.entriesWithExamples)}
+        {@render summaryCard(pt($t`Entries with grammatical info.`, $t`Words with a part of speech`, viewService.currentView), dashboard.entriesWithPartOfSpeech, 'partOfSpeechId')}
+        {@render summaryCard(pt($t`Entries with semantic domains`, $t`Words with semantic domains`, viewService.currentView), dashboard.entriesWithSemanticDomains, 'semanticDomains')}
       </div>
       </div>
 
@@ -235,8 +238,8 @@
                   <Card.Title class={wsColorClass}>{ws.abbreviation}</Card.Title>
                 </Card.Header>
                 <Card.Content class={fieldStatGridClass}>
-                  {@render fieldStatRow($t`Lexeme form`, ws.lexemeForm, wsColorClass, ws, 'lexemeForm')}
-                  {@render fieldStatRow($t`Citation form`, ws.citationForm, wsColorClass, ws, 'citationForm')}
+                  {@render fieldStatRow(fieldLabel('lexemeForm'), ws.lexemeForm, wsColorClass, ws, 'lexemeForm')}
+                  {@render fieldStatRow(fieldLabel('citationForm'), ws.citationForm, wsColorClass, ws, 'citationForm')}
                   {@render fieldStatRow($t`Example sentences`, ws.exampleSentence, wsColorClass, ws, 'sentence')}
                 </Card.Content>
               </Card.Root>
