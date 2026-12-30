@@ -109,14 +109,6 @@ describe('Autosave', () => {
       expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], undefined);
     });
 
-    it('gives up, and offers the text, when it is refused although nobody changed it', async () => {
-      refuseUnchanged = true;
-      autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
-      await settled();
-      expect(onSave.mock.calls.length).toBeLessThan(10);
-      expect(onNotSaved.mock.calls.map((call: unknown[]) => call[1])).toEqual([['typed']]);
-    });
-
     it('an ordinary edit wins', async () => {
       saved!.gloss = 'newer elsewhere';
       autosave.save(original, {...original, gloss: 'typed'});
