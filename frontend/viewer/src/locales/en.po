@@ -3311,6 +3311,10 @@ msgstr "Filters"
 msgid "Filters are on."
 msgstr "Filters are on."
 
+#: src/lib/whats-new/entries.ts
+msgid "Find a semantic domain by typing an ordinary word"
+msgstr "Find a semantic domain by typing an ordinary word"
+
 #: src/project/add-words/TopicBar.svelte
 #: src/project/add-words/TopicBar.svelte
 msgid "Find a topic"
@@ -3333,10 +3337,6 @@ msgstr "Find nearby devices"
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "Find or type a new name"
 msgstr "Find or type a new name"
-
-#: src/lib/whats-new/entries.ts
-msgid "Find the right topic for a word by its meaning"
-msgstr "Find the right topic for a word by its meaning"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Find entry..."
@@ -3425,8 +3425,8 @@ msgid "Fullscreen"
 msgstr "Fullscreen"
 
 #: src/lib/whats-new/entries.ts
-msgid "Get back a deleted word, or an older version of your text"
-msgstr "Get back a deleted word, or an older version of your text"
+msgid "Get back a word you deleted, or an older version of a text"
+msgstr "Get back a word you deleted, or an older version of a text"
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "Get project from folder..."
@@ -3479,6 +3479,10 @@ msgstr "Go to \"To check\""
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Go to {0}"
 msgstr "Go to {0}"
+
+#: src/lib/whats-new/entries.ts
+msgid "Go to a letter in the word list, or sort the words by meaning"
+msgstr "Go to a letter in the word list, or sort the words by meaning"
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
@@ -3824,10 +3828,6 @@ msgstr "Joined"
 msgid "Joined: {0}"
 msgstr "Joined: {0}"
 
-#: src/lib/whats-new/entries.ts
-msgid "Jump to a letter, sort by gloss, or list words that are incomplete"
-msgstr "Jump to a letter, sort by gloss, or list words that are incomplete"
-
 #. Relative timestamp used instead of a duration when the event is less than one unit old, e.g. "Last sync: just now". Lowercase because it is usually substituted into a longer phrase.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "just now"
@@ -3960,10 +3960,6 @@ msgstr "Lexeme form or Citation form is required"
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
 msgstr "Light"
-
-#: src/lib/whats-new/entries.ts
-msgid "Link the variants of a word, such as other spellings"
-msgstr "Link the variants of a word, such as other spellings"
 
 #. Activity-log line, followed by the main entry's headword
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
@@ -5818,8 +5814,8 @@ msgid "Record Display as"
 msgstr "Record Display as"
 
 #: src/lib/whats-new/entries.ts
-msgid "Record how words sound. A manager can now turn this on here"
-msgstr "Record how words sound. A manager can now turn this on here"
+msgid "Record how words sound. A project manager can now turn this on in the app"
+msgstr "Record how words sound. A project manager can now turn this on in the app"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record Word or Display as"
@@ -6444,13 +6440,13 @@ msgstr "Search definitions and examples"
 msgid "Search Dictionaries"
 msgstr "Search Dictionaries"
 
+#: src/lib/whats-new/entries.ts
+msgid "Search in definitions, example sentences and their translations too"
+msgstr "Search in definitions, example sentences and their translations too"
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
 msgstr "Search index rebuilt"
-
-#: src/lib/whats-new/entries.ts
-msgid "Search now looks in definitions, examples and translations too"
-msgstr "Search now looks in definitions, examples and translations too"
 
 #: src/project/browse/EntriesList.svelte
 msgid "Searching..."
@@ -6461,16 +6457,16 @@ msgid "See all {0} examples"
 msgstr "See all {0} examples"
 
 #: src/lib/whats-new/entries.ts
-msgid "See and edit the custom fields that your team made in FieldWorks"
-msgstr "See and edit the custom fields that your team made in FieldWorks"
+msgid "See and change the text fields that your team added in FieldWorks Classic"
+msgstr "See and change the text fields that your team added in FieldWorks Classic"
 
 #: src/lib/whats-new/entries.ts
 msgid "See how complete your dictionary is, and what is still missing"
 msgstr "See how complete your dictionary is, and what is still missing"
 
 #: src/lib/whats-new/entries.ts
-msgid "See if all your changes were sent, and if FieldWorks has them"
-msgstr "See if all your changes were sent, and if FieldWorks has them"
+msgid "See if your changes were sent, and if FieldWorks Classic has them"
+msgstr "See if your changes were sent, and if FieldWorks Classic has them"
 
 #: src/lib/whats-new/entries.ts
 msgid "See the text you searched for highlighted in the word list"

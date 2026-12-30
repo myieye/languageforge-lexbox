@@ -167,9 +167,9 @@ sidebar is hidden, so a blue dot on the menu button tells you to look there. Cho
 **What's new** to see a short list. **Show me** takes you to the place in your dictionary,
 and **Read more** opens a page of this guide.
 
-Once you have looked, it moves out of the way. You can always open the list again: inside a
-project under **Help & More** in the sidebar, or on the home screen in the ⋮ menu at the top
-right. The list works offline. The full history is behind its **Release notes** link.
+Once you have looked, or chosen the ✕ on the home screen, it moves out of the way. You can
+always open the list again: inside a project under **Help & More** in the sidebar, or on the
+home screen in the ⋮ menu at the top right. The list works offline. The full history is behind its **Release notes** link.
 
 ## Is FieldWorks Lite finished?
 

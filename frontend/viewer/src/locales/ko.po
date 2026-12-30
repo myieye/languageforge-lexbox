@@ -3316,6 +3316,10 @@ msgstr "필터"
 msgid "Filters are on."
 msgstr ""
 
+#: src/lib/whats-new/entries.ts
+msgid "Find a semantic domain by typing an ordinary word"
+msgstr ""
+
 #: src/project/add-words/TopicBar.svelte
 #: src/project/add-words/TopicBar.svelte
 msgid "Find a topic"
@@ -3337,10 +3341,6 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "Find or type a new name"
-msgstr ""
-
-#: src/lib/whats-new/entries.ts
-msgid "Find the right topic for a word by its meaning"
 msgstr ""
 
 #. Relevant view: Lite
@@ -3430,7 +3430,7 @@ msgid "Fullscreen"
 msgstr ""
 
 #: src/lib/whats-new/entries.ts
-msgid "Get back a deleted word, or an older version of your text"
+msgid "Get back a word you deleted, or an older version of a text"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -3484,6 +3484,10 @@ msgstr ""
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Go to {0}"
 msgstr "{0}으로 이동"
+
+#: src/lib/whats-new/entries.ts
+msgid "Go to a letter in the word list, or sort the words by meaning"
+msgstr ""
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
@@ -3829,10 +3833,6 @@ msgstr ""
 msgid "Joined: {0}"
 msgstr ""
 
-#: src/lib/whats-new/entries.ts
-msgid "Jump to a letter, sort by gloss, or list words that are incomplete"
-msgstr ""
-
 #. Relative timestamp used instead of a duration when the event is less than one unit old, e.g. "Last sync: just now". Lowercase because it is usually substituted into a longer phrase.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "just now"
@@ -3965,10 +3965,6 @@ msgstr "Lexeme 양식 또는 인용 양식이 필요합니다."
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
 msgstr "빛"
-
-#: src/lib/whats-new/entries.ts
-msgid "Link the variants of a word, such as other spellings"
-msgstr ""
 
 #. Activity-log line, followed by the main entry's headword
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
@@ -5823,7 +5819,7 @@ msgid "Record Display as"
 msgstr "표시 방식 기록하기"
 
 #: src/lib/whats-new/entries.ts
-msgid "Record how words sound. A manager can now turn this on here"
+msgid "Record how words sound. A project manager can now turn this on in the app"
 msgstr ""
 
 #: src/project/tasks/tasks-service.ts
@@ -6449,12 +6445,12 @@ msgstr ""
 msgid "Search Dictionaries"
 msgstr "사전 검색"
 
-#: src/lib/troubleshoot/TroubleshootDialog.svelte
-msgid "Search index rebuilt"
+#: src/lib/whats-new/entries.ts
+msgid "Search in definitions, example sentences and their translations too"
 msgstr ""
 
-#: src/lib/whats-new/entries.ts
-msgid "Search now looks in definitions, examples and translations too"
+#: src/lib/troubleshoot/TroubleshootDialog.svelte
+msgid "Search index rebuilt"
 msgstr ""
 
 #: src/project/browse/EntriesList.svelte
@@ -6466,7 +6462,7 @@ msgid "See all {0} examples"
 msgstr ""
 
 #: src/lib/whats-new/entries.ts
-msgid "See and edit the custom fields that your team made in FieldWorks"
+msgid "See and change the text fields that your team added in FieldWorks Classic"
 msgstr ""
 
 #: src/lib/whats-new/entries.ts
@@ -6474,7 +6470,7 @@ msgid "See how complete your dictionary is, and what is still missing"
 msgstr ""
 
 #: src/lib/whats-new/entries.ts
-msgid "See if all your changes were sent, and if FieldWorks has them"
+msgid "See if your changes were sent, and if FieldWorks Classic has them"
 msgstr ""
 
 #: src/lib/whats-new/entries.ts
