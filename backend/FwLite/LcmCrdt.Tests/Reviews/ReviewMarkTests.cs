@@ -227,6 +227,7 @@ public class ReviewMarkTests
             sentOn.Contains("SeenUntil").Should().Be(members.Contains("SeenUntil"), "it isn't ours to drop");
         }
 
+        HistoryService.ChangeNameHelper(mark).Should().Be("Mark as reviewed");
         await devices.First.Add(mark);
         await devices.Sync();
         await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
