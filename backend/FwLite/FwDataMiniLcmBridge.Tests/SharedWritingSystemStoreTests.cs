@@ -248,6 +248,34 @@ public sealed class SharedWritingSystemStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheStoreRecoversWhenItDoesNotKnowWhichWritingSystemIsTheCause()
+    {
+        using var otherApp = OtherApp();
+        _shared.Set(new CoreWritingSystemDefinition(_tag) { Id = _tag });
+        var onlyAdded = typeof(SharedWritingSystemStore).GetField("_onlyAdded", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        ((HashSet<string>)onlyAdded.GetValue(_shared)!).Clear();
+        SaveFont(otherApp, "Font");
+
+        _shared.Get(_tag).DefaultFont.Name.Should().Be("Font");
+    }
+
+    [Fact]
+    public void AWritingSystemThatCannotBeWrittenFailsTheSaveAndNothingElse()
+    {
+        var unwritable = new CoreWritingSystemDefinition(_tag) { Id = _tag };
+        // libpalaso's LDML writer throws the same exception for this as when another app saved first
+        unwritable.SpellCheckDictionaries.Add(new SpellCheckDictionaryDefinition((SpellCheckDictionaryFormat)99));
+        _shared.Set(unwritable);
+        var added = $"{_tag}-added";
+        _shared.Set(new CoreWritingSystemDefinition(added) { Id = added });
+
+        var act = () => _shared.Save();
+
+        act.Should().Throw<KeyNotFoundException>();
+        _shared.Contains(added).Should().BeTrue();
+    }
+
+    [Fact]
     public void AnotherAppCanWriteTheTagInAnotherCase()
     {
         _shared.Set(new CoreWritingSystemDefinition(_tag) { Id = _tag });
