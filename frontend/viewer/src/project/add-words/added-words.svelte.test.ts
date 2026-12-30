@@ -418,7 +418,7 @@ describe('taking a word off', () => {
 
   it('a word with everything that this page can add is deleted', async () => {
     const words = open();
-    words.topic = {id: 'topic', code: '6.5', name: {en: 'Working with buildings'}, predefined: true};
+    words.topic = {id: 'topic', code: '6.5', name: {en: 'Working with buildings'}, abbreviation: {}, description: {}, predefined: true};
     const word = words.addText(undefined, 'nyumba');
     words.setGloss(word, 'house');
     words.addPhoto(photo());
