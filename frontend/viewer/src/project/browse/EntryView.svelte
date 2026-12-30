@@ -18,6 +18,7 @@
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {findFirstTabbable} from '$lib/utils/tabbable';
+  import {findField, focusedField, type FieldPlace} from '$lib/utils/field-place';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
@@ -55,7 +56,13 @@
     showClose?: boolean;
     showComments?: boolean;
     /** Previous and next in the word list. Left out when there is no list to step through. */
-    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean, place: () => {number: number, count: number} | undefined};
+    step?: {
+      to: (direction: 1 | -1) => void,
+      can: (direction: 1 | -1) => boolean,
+      place: () => {number: number, count: number} | undefined,
+      /** Whether that word was opened this way, and not picked in the list or just added */
+      reached: (entryId: string) => boolean,
+    };
   } = $props();
 
   // Reactive firewall:
@@ -165,10 +172,20 @@
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
   let stepButtons = $state<HTMLElement>();
+  // Whoever goes through the words to fill in one field stays in that field
+  let fieldToKeep: FieldPlace | undefined;
+  watch.pre(() => entryId, (_id, previousId) => {
+    const stepped = step?.reached(entryId);
+    const field = stepped ? focusedField(editorRef) : undefined;
+    // Stepping on before the last word has loaded: no field has the focus then
+    if (!stepped || field || loadedEntryId === previousId) fieldToKeep = field;
+  });
   watch([() => [loadedEntryId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
     // Pressed again, a Next button without the focus would type into the word instead
-    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) findFirstTabbable(editorRef)?.focus();
+    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement)) {
+      ((fieldToKeep && findField(editorRef, fieldToKeep)) ?? findFirstTabbable(editorRef))?.focus();
+    }
   });
 </script>
 
