@@ -23,7 +23,6 @@ export const whatsNewEntries: readonly WhatsNewEntry[] = [
   {id: 'review-words', headline: msg`Mark the words you have checked, and see which ones still need checking`, docs: 'fw-lite/review-words'},
   {id: 'meaning-index', headline: msg`Find a word through its meaning in English or another language`, showMe: 'reversal', docs: 'fw-lite/meaning-index'},
   {id: 'default-view', headline: msg`Managers: choose the view that your whole team starts with`, docs: 'fw-lite/views#default-view'},
-  {id: 'comment-on-meaning', headline: msg`Write a comment about one meaning or example of a word`, docs: 'fw-lite/comments'},
   {id: 'restore', headline: msg`Get back a word you deleted, or an older version of a text`, docs: 'fw-lite/faq#i-deleted-a-word-by-mistake-can-i-get-it-back'},
   {id: 'turn-on-audio', headline: msg`Record how words sound. A project manager can now turn this on in the app`, docs: 'fw-lite/record-audio'},
   {id: 'search-more', headline: msg`Search definitions, examples and translations too, with matches highlighted`, docs: 'fw-lite/getting-started#search-your-words'},

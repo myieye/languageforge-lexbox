@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
+import {STORAGE_KEY as RELEASE_CHANNEL_KEY} from '../../src/lib/feature-flags/feature-flags';
 import {DemoProjectPage} from './demo-project.page';
 
 const entryId = 'c0000000-0000-4000-8000-000000000001';
@@ -10,10 +11,14 @@ const ids = {
 };
 const sizes = {desktop: {width: 1280, height: 720}, phone: {width: 360, height: 640}};
 
+/** Starting one is behind a flag. The other tests run without it, as in a released app. */
+const canStart = {tag: '@can-start'};
+
 test.describe('Comments on a meaning or example', () => {
   let projectPage: DemoProjectPage;
 
-  test.beforeEach(async ({page}) => {
+  test.beforeEach(async ({page}, {tags}) => {
+    if (tags.includes(canStart.tag)) await page.addInitScript((key) => localStorage.setItem(key, 'comment-on-meaning'), RELEASE_CHANNEL_KEY);
     projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     await page.evaluate(async ({entryId, ids}) => {
@@ -57,7 +62,7 @@ test.describe('Comments on a meaning or example', () => {
     (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntryComments(entryId)).threads.map(t => [t.subjectType, t.subjectId, t.comments![0].text]), entryId);
 
   for (const [size, viewport] of Object.entries(sizes)) {
-    test(`are started from the meaning, and say what they are about (${size})`, async ({page}) => {
+    test(`are started from the meaning, and say what they are about (${size})`, canStart, async ({page}) => {
       await page.setViewportSize(viewport);
       await open();
       await page.getByRole('button', {name: 'Comment on meaning 2'}).click();
@@ -119,6 +124,36 @@ test.describe('Comments on a meaning or example', () => {
     });
   }
 
+  test("can't be started in a released app, but are read, answered and resolved there", async ({page}) => {
+    await arrive(page, 'Sense', ids.roof, 'about the roof');
+    await open();
+    const onMeaning = page.getByRole('button', {name: /^Comments on meaning 2/});
+    await expect(onMeaning).toHaveAccessibleName('Comments on meaning 2, 1 open conversation, 1 unread comment');
+    await expect(page.getByRole('button', {name: /^Comment on /})).toBeHidden();
+
+    await onMeaning.click();
+    await expect(heading(page, 'Meaning 2: roof')).toBeFocused();
+    await expect(page.getByRole('button', {name: /^Start a conversation/})).toBeHidden();
+    await row(page, 'about the roof').click();
+    await reply(page).fill('fixed it');
+    await page.getByRole('button', {name: 'Reply', exact: true}).click();
+    await expect(page.getByText('fixed it')).toBeVisible();
+    await page.getByRole('button', {name: 'Resolve', exact: true}).click();
+
+    await expect(onMeaning).toHaveAccessibleName('Comments on meaning 2');
+    await expect(page.getByText('fixed it')).toBeHidden();
+    await onMeaning.click();
+    await expect(page.getByText('fixed it')).toBeVisible();
+    await expect(box(page)).toBeHidden();
+
+    await page.getByRole('button', {name: 'Start a conversation', exact: true}).first().click();
+    await expect(page.getByText('About: Whole word')).toBeVisible();
+    await box(page).fill('on the word');
+    await send(page).click();
+    await expect(box(page)).toBeHidden();
+    expect((await subjects(page)).map(([type]) => type).sort()).toEqual(['Entry', 'Sense']);
+  });
+
   test('stay with the word when the meaning is deleted, and can still be answered', async ({page}) => {
     await arrive(page, 'Sense', ids.house, 'is this right?');
     await arrive(page, 'ExampleSentence', ids.example, 'and this?');
@@ -150,7 +185,7 @@ test.describe('Comments on a meaning or example', () => {
     await expect(heading(page, 'Deleted meaning: house')).toBeVisible();
   });
 
-  test('keep their text when the meaning is deleted while writing', async ({page}) => {
+  test('keep their text when the meaning is deleted while writing', canStart, async ({page}) => {
     await open();
     await page.getByRole('button', {name: 'Comment on meaning 1'}).click();
     await box(page).fill('half a thought');
@@ -163,7 +198,7 @@ test.describe('Comments on a meaning or example', () => {
   });
 
   for (const [size, viewport] of Object.entries(sizes)) {
-    test(`keep the keyboard focus after sending and cancelling (${size})`, async ({page}) => {
+    test(`keep the keyboard focus after sending and cancelling (${size})`, canStart, async ({page}) => {
       await page.setViewportSize(viewport);
       await open();
       const onMeaning = page.getByRole('button', {name: 'Comment on meaning 2'});
@@ -185,7 +220,7 @@ test.describe('Comments on a meaning or example', () => {
     });
   }
 
-  test('have a draft for each meaning', async ({page}) => {
+  test('have a draft for each meaning', canStart, async ({page}) => {
     await open();
     await page.getByRole('button', {name: 'Comment on meaning 1'}).click();
     await box(page).fill('about the house');
@@ -205,7 +240,7 @@ test.describe('Comments on a meaning or example', () => {
     expect(await subjects(page)).toEqual([['Sense', ids.house, 'about the house']]);
   });
 
-  test('can be reached on a small phone with several drafts', async ({page}) => {
+  test('can be reached on a small phone with several drafts', canStart, async ({page}) => {
     await page.setViewportSize({width: 320, height: 568});
     await arrive(page, 'Sense', ids.roof, 'about the roof');
     await open();
@@ -224,7 +259,7 @@ test.describe('Comments on a meaning or example', () => {
     await expect.poll(async () => { const {y, height} = await end(); return y + height; }).toBeLessThanOrEqual(568);
   });
 
-  test('can be written with a role that may only comment, and only read without it', async ({page}) => {
+  test('can be written with a role that may only comment, and only read without it', canStart, async ({page}) => {
     await page.evaluate(async () => {
       await window.__PLAYWRIGHT_UTILS__.setWrite(false);
       await window.__PLAYWRIGHT_UTILS__.enableComments();
@@ -265,7 +300,7 @@ test.describe('Comments on a meaning or example', () => {
     await expect(row(page, 'settled')).toHaveAccessibleName(/^\S+ Meaning 2: roof/);
   });
 
-  test('that are unread in a resolved conversation are shown, not hidden behind a new one', async ({page}) => {
+  test('that are unread in a resolved conversation are shown, not hidden behind a new one', canStart, async ({page}) => {
     const threadId = await arrive(page, 'Sense', ids.roof, 'answered after it was resolved');
     await page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.demoApi.setCommentThreadStatus(id, 'Closed' as never), threadId);
     await open();
@@ -355,15 +390,16 @@ test.describe('Comments on a meaning or example', () => {
     const other = await projectPage.api.getEntryAtIndex(15);
     await arrive(page, 'Entry', other.entryId, 'about the other');
     await page.evaluate((late) => {
-      const w = window as unknown as {lateAnswers: number};
+      const w = window as unknown as {lateAnswers: number, answerLate: () => void};
       w.lateAnswers = 0;
+      const released = new Promise<void>(resolve => { w.answerLate = resolve; });
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       for (const method of ['getEntryComments', 'getUnreadCommentsForEntry'] as const) {
         const original = api[method].bind(api) as (id: string) => Promise<never>;
         api[method] = async (id: string) => {
           const answer = await original(id);
           if (id !== late) return answer;
-          await new Promise(resolve => setTimeout(resolve, 3000));
+          await released;
           setTimeout(() => w.lateAnswers++, 100);
           return answer;
         };
@@ -377,6 +413,7 @@ test.describe('Comments on a meaning or example', () => {
     await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.markAllCommentsRead());
     await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
 
+    await page.evaluate(() => (window as unknown as {answerLate: () => void}).answerLate());
     await expect.poll(() => page.evaluate(() => (window as unknown as {lateAnswers: number}).lateAnswers)).toBeGreaterThanOrEqual(3);
     await expect(row(page, 'about the other')).toBeVisible();
     await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();

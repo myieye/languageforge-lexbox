@@ -37,7 +37,9 @@
   import {firstTruthy} from '$lib/utils';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
+  import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
   import {EntryCommentSummary} from '$lib/entry-editor/comments/entry-comment-summary.svelte';
+  import {canStartAbout} from '$lib/entry-editor/comments/comment-subjects';
   import type {SubjectComments} from '$lib/entry-editor/comments/SubjectCommentsButton.svelte';
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
@@ -433,7 +435,7 @@
   );
 
   const subjectComments: SubjectComments = {
-    get canComment() { return !!features.commentWrite; },
+    get canStart() { return !!features.commentWrite && canStartAbout(SubjectType.Sense); },
     of: (id) => commentSummary.of(id),
     show: (id) => {
       if (!showComments) subjectCommentsButton = document.activeElement;
