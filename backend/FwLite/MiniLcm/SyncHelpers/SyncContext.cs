@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using MiniLcm.Exceptions;
 using MiniLcm.Models;
 
 namespace MiniLcm.SyncHelpers;
@@ -21,12 +20,12 @@ public class SyncContext
     private record Descendants(
         IReadOnlyDictionary<Guid, Sense> Senses,
         IReadOnlyDictionary<Guid, ExampleSentence> Examples,
-        IReadOnlyDictionary<Guid, Picture> Pictures);
+        IReadOnlyDictionary<Guid, Picture> Pictures,
+        IReadOnlySet<Guid> Translations);
 
     /// <summary>Always defers deletes so descendants can move between entries; the caller must call <see cref="FlushDeletes"/>.</summary>
     public static SyncContext For(Entry[] beforeEntries, Entry[] afterEntries)
     {
-        VerifyNoUnsupportedMoves(beforeEntries, afterEntries);
         return new SyncContext(deferDeletes: true, All(beforeEntries), All(afterEntries));
     }
 
@@ -51,6 +50,7 @@ public class SyncContext
     public bool StillExists(Sense sense) => _after.Senses.ContainsKey(sense.Id);
     public bool StillExists(ExampleSentence example) => _after.Examples.ContainsKey(example.Id);
     public bool StillExists(Picture picture) => _after.Pictures.ContainsKey(picture.Id);
+    public bool StillExists(Translation translation) => _after.Translations.Contains(translation.Id);
 
     public Task<int> HandleDelete(Func<Task<int>> delete) => _deferDeletes
         ? _deferredDeletes.Defer(delete)
@@ -85,46 +85,20 @@ public class SyncContext
         Dictionary<Guid, Sense> senses = new(senseList.Length);
         Dictionary<Guid, ExampleSentence> examples = new(senseList.Sum(s => s.ExampleSentences.Count));
         Dictionary<Guid, Picture> pictures = new(senseList.Sum(s => s.Pictures.Count));
+        HashSet<Guid> translations = new(examples.Capacity);
         foreach (var sense in senseList)
         {
             senses[sense.Id] = sense;
             foreach (var example in sense.ExampleSentences)
+            {
                 examples[example.Id] = example;
+                foreach (var translation in example.Translations)
+                    translations.Add(translation.Id);
+            }
             foreach (var picture in sense.Pictures)
                 pictures[picture.Id] = picture;
         }
-        return new Descendants(senses, examples, pictures);
-    }
-
-    private static void VerifyNoUnsupportedMoves(Entry[] beforeEntries, Entry[] afterEntries)
-    {
-        ThrowIfContainsMoves(nameof(Translation), TranslationParents(beforeEntries), TranslationParents(afterEntries));
-    }
-
-    /// <summary>
-    /// An id whose parent differs between the states is a move. The parent is the DIRECT parent, so a
-    /// child riding along inside a moved sense or example is not itself a move.
-    /// </summary>
-    private static void ThrowIfContainsMoves(string typeName, IEnumerable<(Guid ChildId, Guid ParentId)> beforeParents, IEnumerable<(Guid ChildId, Guid ParentId)> afterParents)
-    {
-        var afterParentsLookup = afterParents.ToDictionary(p => p.ChildId, p => p.ParentId);
-        foreach (var (id, beforeParent) in beforeParents)
-        {
-            if (afterParentsLookup.TryGetValue(id, out var afterParent) && afterParent != beforeParent)
-                throw new MoveNotSupportedException(typeName, id, beforeParent, afterParent);
-        }
-    }
-
-    // the parent map tolerates duplicate ids (First wins): a duplicated child is corrupt data the sync
-    // otherwise handles, not something detection should turn into a hard failure
-    private static IEnumerable<(Guid ChildId, Guid ParentId)> TranslationParents(Entry[] entries)
-    {
-        return entries.SelectMany(e => e.Senses)
-            .SelectMany(s => s.ExampleSentences)
-            .SelectMany(x => x.Translations, (x, t) => (ChildId: t.Id, ParentId: x.Id))
-            .Where(t => !Translation.IsMissingTranslationId(t.ChildId))// the legacy placeholder id recurs across examples, so it can never identify a move
-            .GroupBy(t => t.ChildId)
-            .Select(g => (ChildId: g.Key, ParentId: g.First().ParentId));
+        return new Descendants(senses, examples, pictures, translations);
     }
 }
 
