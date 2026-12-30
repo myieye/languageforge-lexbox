@@ -72,7 +72,7 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
 async function openHistory(page: Page) {
   // a menu, or a drawer on a phone
   await page.locator('[aria-haspopup]:has(.i-mdi-dots-vertical)').filter({visible: true}).first().click();
-  await page.getByRole('menuitem', {name: 'History'}).or(page.getByRole('button', {name: 'History'})).click();
+  await page.locator('[role="menu"], [role="dialog"]').getByText('History', {exact: true}).click();
   await expect(page.getByRole('heading', {name: 'History'})).toBeVisible();
 }
 
@@ -126,7 +126,8 @@ for (const [way, open] of [
     await page.getByRole('button', {name: 'Restore this version'}).click();
   }],
 ] as const) {
-  test(`${way} brings the text of a custom field back too`, async ({page}) => {
+  for (const viewport of [{width: 1280, height: 720}, {width: 390, height: 844}]) test(`${way} brings the text of a custom field back too at ${viewport.width}px`, async ({page}) => {
+    await page.setViewportSize(viewport);
     const id = await openWordWithHistory(page, {region: true});
     await openHistory(page);
     await open(page);
