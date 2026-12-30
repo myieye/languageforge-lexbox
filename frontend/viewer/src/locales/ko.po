@@ -2522,7 +2522,7 @@ msgstr "불완전한 항목"
 #. Filters of the word list: heading above the choice of what a word lacks. Lite view; the Classic view says 'Incomplete entries'
 #: src/project/browse/SearchFilter.svelte
 msgid "Incomplete words"
-msgstr "불완전한 단어"
+msgstr ""
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -5586,7 +5586,7 @@ msgstr ""
 #. Filters of the word list: nothing chosen yet; the choices are for example 'Pictures' or 'Meanings'. Lite view; the Classic view says 'Entries missing...'
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Words missing..."
-msgstr "단어가 누락되었습니다..."
+msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"
