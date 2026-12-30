@@ -26,6 +26,9 @@
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
   import DevToolsDialog from '$lib/layout/DevToolsDialog.svelte';
+  import Anchor from '$lib/components/ui/anchor/anchor.svelte';
+  import {docsUrl} from '$lib/updates/utils';
+  import {guidePageFor} from './guide-pages';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import {cn} from '$lib/utils';
@@ -210,6 +213,17 @@
         <Collapsible.Content class="overflow-hidden">
           <Sidebar.GroupContent>
             <Sidebar.Menu>
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton>
+                  {#snippet child({props})}
+                    <Anchor {...props} href={docsUrl(guidePageFor($activeRoute?.uri))} target="_blank" rel="noopener noreferrer">
+                      <Icon icon="i-mdi-book-open-page-variant" />
+                      <span class="grow">{$t`User guide`}</span>
+                      <Icon icon="i-mdi-open-in-new" />
+                    </Anchor>
+                  {/snippet}
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton onclick={() => updateDialogOpen = true}>
                   <Icon icon="i-mdi-update" />
