@@ -1,5 +1,6 @@
 import type {IEntry, IMiniLcmJsInvokable, IPicture} from '$lib/dotnet-types';
 import {ConnectionLostError} from '$lib/services/backend-connection';
+import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {AppNotification} from '$lib/notifications/notifications';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {defaultSense} from '$lib/utils';
@@ -50,11 +51,10 @@ class History {
   readonly #mergedInto = new Map<string, string>();
   readonly #stored = new Map<string, StoredWord>();
   #isFrozen = false;
-  #moment = 0;
-  #readAt = 0;
   /** Requests that got no answer yet */
   #waiting: {go: () => void; kill: () => void}[] = [];
   #window!: Window;
+  #readNow: IEntry | undefined;
   #cards: Card[] = [];
   readonly #theirs = new Set<string>();
 
@@ -85,7 +85,7 @@ class History {
     }));
     const api = {
       getEntry: (id: string) => call(() => {
-        this.#readAt = this.#moment;
+        if (this.#chance(.4)) void this.#theyChangeSoon(id);
         return this.#entries.get(id);
       }),
       getMergedInto: (id: string) => call(() => this.#mergedInto.get(id)),
@@ -94,12 +94,22 @@ class History {
         this.#entries.set(entry.id, structuredClone(entry));
       }),
       updateEntry: (before: IEntry, after: IEntry) => call(() => this.#update(before, after)),
+      updateEntryIfUnchanged: (before: IEntry, after: IEntry) => call(() => {
+        const current = this.#entries.get(after.id);
+        if (current && mergeEdit(before, after, current).conflicts.some(({deleted}) => !deleted)) return null;
+        this.#update(before, after);
+        return this.#entries.get(after.id);
+      }),
       createPicture: (entryId: string, senseId: string, picture: IPicture) => call(() => {
         const sense = this.#entries.get(entryId)?.senses.find(({id}) => id === senseId);
         if (!sense) throw new Error('no such meaning');
         if (!sense.pictures.some(({id}) => id === picture.id)) sense.pictures.push(structuredClone(picture));
       }),
-      deleteEntry: (id: string) => call(() => void this.#entries.delete(id)),
+      deleteEntryIfUnchanged: (seen: IEntry) => call(() => {
+        if (!same(seen, this.#entries.get(seen.id) ?? seen)) return false;
+        this.#entries.delete(seen.id);
+        return true;
+      }),
       saveFile: async (file: Blob) => {
         const mediaUri = await file.text();
         return call(() => ({result: 'SavedLocally', mediaUri}));
@@ -167,7 +177,6 @@ class History {
   }
 
   #wait() {
-    this.#moment++;
     return Promise.resolve();
   }
 
@@ -287,11 +296,20 @@ class History {
     else this.#cards.push({added, ...part});
   }
 
-  async #theyChange(change: (entry: IEntry) => string | false) {
-    // No page can notice what arrives between its last look and its save
-    while (this.#moment - this.#readAt < 10) await this.#wait();
-    const entry = this.#pick([...this.#entries.values()]);
-    return entry && !this.#isFrozen ? change(entry) : false;
+  /** At any moment, also between the last look of a page and its save, or while the backend lets it wait */
+  #theyChange(change: (entry: IEntry) => string | false) {
+    const entry = this.#readNow ?? this.#pick([...this.#entries.values()]);
+    return entry ? change(entry) : false;
+  }
+
+  /** The word that was just read, before something from here can be saved in it */
+  async #theyChangeSoon(id: string) {
+    for (let i = this.#random() * 12; i > 0; i--) await this.#wait();
+    const [name, action] = this.#pick(Object.entries(this.#steps).filter(([name]) => name.startsWith('they')))!;
+    this.#readNow = this.#entries.get(id);
+    const what = this.#readNow && action();
+    this.#readNow = undefined;
+    if (what) this.log.push(`${name} at once: ${String(what)}`);
   }
 
   #replace(texts: Record<string, string>, language: string, prefix: string) {
