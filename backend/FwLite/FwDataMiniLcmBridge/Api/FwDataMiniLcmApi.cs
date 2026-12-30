@@ -9,6 +9,7 @@ using Gridify;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MiniLcm;
+using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.Media;
@@ -1160,6 +1161,14 @@ public class FwDataMiniLcmApi(
         }
 
         return Task.FromResult(-1);
+    }
+
+    public Task<WordLetters[]> GetWordLetters()
+    {
+        var counter = new LetterCounter();
+        foreach (var entry in EntriesRepository.AllInstances())
+            counter.AddWord(FromLcmMultiString(entry.LexemeFormOA?.Form), FromLcmMultiString(entry.CitationForm));
+        return Task.FromResult(counter.GetResult());
     }
 
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)

@@ -2,6 +2,7 @@
   import type {IPicture, IRichMultiString} from '$lib/dotnet-types';
   import * as Dialog from '$lib/components/ui/dialog';
   import * as Editor from '$lib/components/editor';
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {RichMultiWsInput} from '$lib/components/field-editors';
   import {Button} from '$lib/components/ui/button';
   import PictureImage from './PictureImage.svelte';
@@ -132,6 +133,7 @@
           </Editor.Field.Body>
         </Editor.Field.Root>
       </Editor.Grid>
+      <SpecialLetterRow class="sticky -bottom-6 mt-2" />
     </Editor.Root>
 
     <Dialog.DialogFooter>

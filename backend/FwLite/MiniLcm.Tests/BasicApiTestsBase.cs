@@ -432,4 +432,34 @@ public abstract class BasicApiTestsBase : MiniLcmTestBase
         var entries = await Api.GetEntries().ToArrayAsync();
         entries.Should().NotContain(e => e.Id == entry.Id);
     }
+
+    [Fact]
+    public async Task GetWordLetters_CountsTheWordsOfEachLetterAndWritingSystem()
+    {
+        await Api.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(),
+            Type = WritingSystemType.Vernacular,
+            WsId = "es",
+            Name = "Spanish",
+            Abbreviation = "es",
+            Font = "Arial",
+        });
+        await Api.CreateEntry(new Entry { LexemeForm = { { "en", "Ŋáŋa" }, { "es", "niño" } } });
+        // both forms make up one word
+        await Api.CreateEntry(new Entry { LexemeForm = { { "en", "áŋ" } }, CitationForm = { { "en", "ŋu" } } });
+        var deleted = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "ɓa" } } });
+        await Api.DeleteEntry(deleted.Id);
+
+        var letters = await Api.GetWordLetters();
+
+        letters.Select(l => l.WsId).Should().BeEquivalentTo(new WritingSystemId[] { "en", "es" });
+        var english = letters.Single(l => l.WsId == "en");
+        english.WordCount.Should().Be(4); // with Kevin and apple
+        english.Letters.Should().Contain(new LetterUse("ŋ", 2))
+            .And.Contain(new LetterUse("a\u0301", 2))
+            .And.Contain(new LetterUse("a", 3))
+            .And.NotContain(l => l.Letter == "ɓ");
+        letters.Single(l => l.WsId == "es").Letters.Should().Contain(new LetterUse("n\u0303", 1));
+    }
 }

@@ -44,6 +44,10 @@ public interface IMiniLcmReadApi
     /// Returns -1 if the entry is not found.
     /// </summary>
     Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null);
+    /// <summary>
+    /// The letters in the lexeme and citation forms of all entries, for each writing system that has any.
+    /// </summary>
+    Task<WordLetters[]> GetWordLetters();
 
     Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {

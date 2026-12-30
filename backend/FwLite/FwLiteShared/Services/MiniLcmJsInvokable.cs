@@ -129,6 +129,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<WordLetters[]> GetWordLetters()
+    {
+        return Task.Run(() => _wrappedApi.GetWordLetters());
+    }
+
+    [JSInvokable]
     public Task<Entry[]> GetEntries(QueryOptions? options = null)
     {
         return Task.Run(async () => await _wrappedApi.GetEntries(options).ToArrayAsync());
