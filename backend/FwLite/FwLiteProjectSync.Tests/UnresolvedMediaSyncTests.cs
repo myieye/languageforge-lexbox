@@ -147,6 +147,36 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
         Media((await api.GetEntry(_entry.Id))!).Should().Equal(Enumerable.Repeat(uri?.ToString() ?? "", 10), because);
     }
 
+    /// <summary>As the page for adding words makes them: people who can't write only say or photograph a word</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task WordsWithoutText_StayTheSame(bool filesArriveLater)
+    {
+        var (recording, photo) = (_files.New(), _files.New());
+        Entry[] words =
+        [
+            new() { Id = Guid.NewGuid(), LexemeForm = { [AudioWs] = recording.ToString() } },
+            new() { Id = Guid.NewGuid(), Senses = [new Sense { Id = Guid.NewGuid(), Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = photo }] }] }
+        ];
+        foreach (var word in words) await Crdt.CreateEntry(word.Copy(), CreateEntryOptions.WithMainPublication);
+        if (filesArriveLater) await Sync();
+        _files.Add(recording);
+        _files.Add(photo);
+        await Sync();
+        await SyncShouldDoNothing();
+        await SyncShouldDoNothing();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var spoken = (await api.GetEntry(words[0].Id))!;
+            spoken.LexemeForm[AudioWs].Should().Be(recording.ToString());
+            spoken.LexemeForm.Values.Should().HaveCount(1);
+            spoken.Senses.Should().BeEmpty();
+            var photographed = (await api.GetEntry(words[1].Id))!;
+            photographed.LexemeForm.Values.Should().BeEmpty();
+            photographed.Senses.Should().ContainSingle().Which.Pictures.Should().ContainSingle().Which.MediaUri.Should().Be(photo);
+        }
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public async Task AFileThatArrivesLater_IsSyncedThen(bool replacesAnother)
     {
