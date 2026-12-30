@@ -141,13 +141,13 @@ test.describe('Link labels', () => {
   test('the picker shows the label the link will get', async ({page}) => {
     await seed(page);
     await projectPage.selectEntryByFilter('qother');
-    await page.locator('[data-field-id="components"]').getByRole('button', {name: 'Component'}).click();
+    await page.locator('[data-field-id="components"]').getByRole('button', {name: 'Link a component'}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('Find word...').fill('qbank');
     await dialog.getByText('qbank', {exact: true}).first().click();
     await dialog.getByText('river edge').last().click();
     await expect(dialog.getByRole('button', {name: 'Word or meaning:'})).toContainText('qbank (2 · Noun · river edge)');
-    await dialog.getByRole('button', {name: 'Select Meaning'}).click();
+    await dialog.getByRole('button', {name: 'Select meaning'}).click();
     await expect(badges(page)).toHaveText(['qbank (2 · Noun · river edge)']);
   });
 

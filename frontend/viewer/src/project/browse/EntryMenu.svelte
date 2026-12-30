@@ -107,7 +107,7 @@
     {/if}
     {#if multiWindowService}
       <ResponsiveMenu.Item icon="i-mdi-open-in-new" onSelect={() => void multiWindowService.openEntryInNewWindow(entry.id)}>
-        {$t`Open in new Window`}
+        {$t`Open in new window`}
       </ResponsiveMenu.Item>
     {/if}
     {#if canOpenInFieldWorks}

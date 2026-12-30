@@ -16,7 +16,7 @@
     entryId: string;
     /** Defaults to Edit Entry/Word */
     editLabel?: string;
-    /** Defaults to Go to Entry/Word */
+    /** Defaults to Go to entry/word */
     goToLabel?: string;
     /** Appended to the accessible names, so cards' buttons can be told apart */
     headword?: string;
@@ -29,7 +29,7 @@
   let editOpen = $state(false);
   let editMounted = $state(false);
   const editText = $derived(editLabel ?? pt($t`Edit Entry`, $t`Edit Word`, viewService.currentView));
-  const goToText = $derived(goToLabel ?? pt($t`Go to Entry`, $t`Go to Word`, viewService.currentView));
+  const goToText = $derived(goToLabel ?? pt($t`Go to entry`, $t`Go to word`, viewService.currentView));
 
   function withHeadword(text: string): string | undefined {
     return headword ? `${text}: ${headword}` : undefined;
@@ -78,7 +78,7 @@
         {#if multiWindowService}
           <DropdownMenu.Item class="cursor-pointer" onSelect={() => multiWindowService.openEntryInNewWindow(entryId)}>
             <Icon icon="i-mdi-open-in-new" />
-            {$t`Open in new Window`}
+            {$t`Open in new window`}
           </DropdownMenu.Item>
         {/if}
       </DropdownMenu.Content>

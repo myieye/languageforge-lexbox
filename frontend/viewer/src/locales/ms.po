@@ -162,17 +162,31 @@ msgid "{0} authors"
 msgstr "{0} penulis"
 
 #. Relevant view: Classic
+#. Lite view equivalent: "{0} becomes part of the word you select."
+#. Under the title "Link a complex form". {0} = headword of the open entry, sometimes with one of its senses
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "{0} becomes a component of the entry you select."
+msgstr ""
+
+#. Relevant view: Classic
 #. Lite view equivalent: "{0} becomes a variant of the word or meaning you select."
-#. Under the title "Add variant of". {0} = headword of the current entry
+#. Under the title "Link a main entry". {0} = headword of the current entry
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "{0} becomes a variant of the entry or sense you select."
 msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "{0} becomes a variant of the entry or sense you select."
-#. Under the title "Add variant of". {0} = headword of the current word
+#. Under the title "Link a main word". {0} = headword of the current word
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "{0} becomes a variant of the word or meaning you select."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "{0} becomes a component of the entry you select."
+#. Under the title "Link a whole word". {0} = headword of the open word, sometimes with one of its meanings
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "{0} becomes part of the word you select."
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -454,12 +468,6 @@ msgstr "**Lebih sedikit jenis morfem** (hanya *Akar*, *Akar Terikat*, *Batang*, 
 msgid "**Simpler terminology** (e.g. *Word* instead of *Lexeme form*, *Meaning* instead of *Sense*)"
 msgstr "**Terminologi lebih mudah** (cth. *Perkataan* bukan *bentuk leksem*, *Makna* bukan *Sense*)"
 
-#. Button in the field "Variant of": opens a dialog to pick the main entry or word
-#. # is the headword of the open entry, which is the variant
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "# is a variant of…"
-msgstr ""
-
 #. A link between two dictionary entries: first # is the component (a word plus maybe its sense), second # is the complex form it belongs to
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "# part of #"
@@ -645,12 +653,6 @@ msgstr ""
 msgid "Add a photo"
 msgstr ""
 
-#. Button in the field "Variants": opens a dialog to pick the entry or word that is a variant
-#. # is the headword of the open entry, which is the main one
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Add a variant of #…"
-msgstr ""
-
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
@@ -709,23 +711,14 @@ msgstr "Tambah audio untuk teks lain?"
 msgid "Add comment"
 msgstr ""
 
-#. Relevant view: Classic
-#. Lite view equivalent: "Add part of"
-#. Button to add compound entry that this entry is a component of (e.g., "sun" is component of "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Add complex form"
-msgstr "Tambah bentuk kompleks"
-
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Add complex form type"
 msgstr ""
 
-#. Button to add component
-#. Adds an existing entry as a component of this compound word
-#. Example: If "sunflower" is a compound, add entries "sun" and "flower" as components
+#. Kind of change, in the activity filter and as the title of a change: a word was linked as a part of another. A noun phrase is fine too.
+#. Example: If "sunflower" is a compound, "sun" and "flower" are its components
 #: src/lib/activity/change-labels.ts
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 msgid "Add component"
 msgstr "Tambah komponen"
 
@@ -802,13 +795,6 @@ msgstr "Tambah perkataan baharu"
 msgid "Add or rename..."
 msgstr ""
 
-#. Relevant view: Lite
-#. Classic view equivalent: "Add complex form"
-#. Button to add compound entry that this entry is a component of (e.g. "sun" is a "part of" "sunflower"; "flower" is a "part of" "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Add part of"
-msgstr "Tambah sebahagian daripada"
-
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Add picture"
@@ -875,17 +861,10 @@ msgstr ""
 msgid "Add translation"
 msgstr ""
 
-#. Title of the dialog that picks an entry to become a variant of the current one
+#. Kind of change, in the activity filter and as the title of a change: a word was linked as a variant of another. A noun phrase is fine too.
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/activity/change-labels.ts
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "Add variant"
-msgstr ""
-
-#. Title of the dialog that picks the main entry; the current entry becomes a variant of it
-#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Add variant of"
 msgstr ""
 
 #: src/lib/activity/change-labels.ts
@@ -1730,17 +1709,13 @@ msgstr ""
 msgid "Comparing all words..."
 msgstr ""
 
-#: src/lib/plugins/plugin-api-adapter.ts
-#: src/lib/restore/left-out.ts
-msgid "Complex form"
-msgstr ""
-
 #. Field label
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Complex Form"
+#: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/left-out.ts
+msgid "Complex form"
 msgstr "Bentuk Kompleks"
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added complex form type"). Refers to a user-defined classification of compound-word relationships (e.g. "compound", "derivative").
@@ -1778,11 +1753,8 @@ msgstr "Bentuk kompleks"
 msgid "component"
 msgstr ""
 
-#. Relevant view: Classic
-#. Lite view equivalent: "Part"
-#. Field label in complex forms editor
+#. Both views. Field name, and a badge in the list of words to link: this word can't be picked, because it is a component already
 #. Entry that is a component/part of a compound word (e.g., "sun" is a component of "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
@@ -2060,12 +2032,12 @@ msgid "Current"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Current Word"
+#. Lite view equivalent: "Current word"
 #. Label in picker: marks the entry that is currently being edited
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Current Entry"
+msgid "Current entry"
 msgstr "Entri Semasa"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
@@ -2073,17 +2045,11 @@ msgid "Current version"
 msgstr ""
 
 #. Screen readers only: the word that the next recording, photo or text belongs to
-#: src/project/add-words/WordCard.svelte
-msgid "Current word"
-msgstr ""
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Current Entry"
-#. Label in picker: marks the word that is currently being edited
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Current Word"
+#: src/project/add-words/WordCard.svelte
+msgid "Current word"
 msgstr "Perkataan Semasa"
 
 #. Radio option in custom view writing system picker.
@@ -2883,8 +2849,6 @@ msgstr "Entri"
 #. Lite view equivalent: "Word"
 #. Item type label: dictionary entry (word/headword with definitions)
 #: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
 msgid "Entry"
@@ -2911,7 +2875,7 @@ msgstr ""
 #. Lite view equivalent: "Word only"
 #. Label for picker when creating relationships: select only the entry itself (not a specific sense/meaning)
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Entry Only"
+msgid "Entry only"
 msgstr "Entri Sahaja"
 
 #. Relevant view: Classic
@@ -3449,7 +3413,6 @@ msgstr ""
 #. Button link to navigate to entry
 #. Clicking jumps to an entry (e.g. from change history or a related entry)
 #. {0} = entry/word name (e.g., "Go to banana")
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Go to {0}"
@@ -3466,16 +3429,11 @@ msgstr ""
 #. Relevant view: Classic
 #. Lite view equivalent: "Go to word"
 #. Tooltip on a possible-duplicate result in the New Entry dialog; clicking closes the dialog and opens that entry
+#: src/lib/activity/EntryActionsButton.svelte
+#: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Go to entry"
 msgstr "Pergi ke entri"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Go to Word"
-#. Menu option on a change in the activity view; leaves the activity view and opens the changed entry in the dictionary
-#: src/lib/activity/EntryActionsButton.svelte
-msgid "Go to Entry"
-msgstr ""
 
 #. Button under "Project not found" that returns to the list of projects.
 #: src/DotnetProjectView.svelte
@@ -3519,16 +3477,11 @@ msgstr ""
 #. Relevant view: Lite
 #. Classic view equivalent: "Go to entry"
 #. Tooltip on a possible-duplicate result in the New Word dialog; clicking closes the dialog and opens that word
+#: src/lib/activity/EntryActionsButton.svelte
+#: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Go to word"
 msgstr "Pergi ke perkataan"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Go to Entry"
-#. Menu option on a change in the activity view; leaves the activity view and opens the changed word in the dictionary
-#: src/lib/activity/EntryActionsButton.svelte
-msgid "Go to Word"
-msgstr ""
 
 #. Button that closes the "How tasks work" help card in the Tasks list.
 #: src/project/tasks/TaskList.svelte
@@ -3928,6 +3881,45 @@ msgstr "Bentuk leksem atau bentuk sitasi diperlukan."
 msgid "Light"
 msgstr "Terang"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Link a whole word"
+#. Button in the field "Complex forms", and the title of the dialog it opens. "a complex form" is the entry that the user picks: the open entry is a component of it
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Link a complex form"
+msgstr ""
+
+#. Both views. Button in the field "Components", and the title of the dialog it opens. "a component" is the word that the user picks: a part of the open word, like "black" in "blackboard"
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "Link a component"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Link a main word"
+#. Button in the field "Variant of", and the title of the dialog it opens. "a main entry" is the entry that the user picks: the open entry is a variant of it
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Link a main entry"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Link a main entry"
+#. Button in the field "Variant of", and the title of the dialog it opens. "a main word" is the word that the user picks: the open word is a variant of it. Not "noun"
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Link a main word"
+msgstr ""
+
+#. Both views. Button in the field "Variants", and the title of the dialog it opens. Links to a word that is (or will be) in the dictionary
+#. "a variant" is the word that the user picks, not the open one: another spelling, a dialect form or an irregular form
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Link a variant"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Link a complex form"
+#. Button in the field "Part of", and the title of the dialog it opens. "a whole word" is the word that the user picks: the open word is a part of it, like "black" in "blackboard"
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Link a whole word"
+msgstr ""
+
 #. Activity-log line, followed by the main entry's headword
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/activity/ChangeSummary.svelte
@@ -4174,7 +4166,6 @@ msgstr ""
 #. Relevant view: Lite
 #. Classic view equivalent: "Sense"
 #. Field label: one meaning/definition of a word
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
@@ -5176,7 +5167,7 @@ msgstr ""
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/project/browse/EntryMenu.svelte
-msgid "Open in new Window"
+msgid "Open in new window"
 msgstr "Buka dalam Tetingkap baharu"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -5231,25 +5222,10 @@ msgstr ""
 msgid "Over {0} more results"
 msgstr ""
 
-#. Relevant view: Lite
-#. Classic view equivalent: "Component"
-#. Column header
-#. Entry that is a component/part of a compound word (e.g., "sun" is a part of "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Part"
-msgstr "Bahagian"
-
 #. Relationship field label
 #. Shows compound entries that this word is a component of (inverse of Components)
 #. Example: "sun" has "Part of": "sunflower"
 #. Related: "Components" (entries that make up this compound)
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
@@ -6410,11 +6386,6 @@ msgstr ""
 msgid "See your account, other projects or the rest of the app"
 msgstr ""
 
-#. Dialog title with field name
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Select {0}"
-msgstr "Pilih {0}"
-
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
 msgid "Select {0} to view details"
@@ -6435,11 +6406,32 @@ msgstr "Pilih sekurang-kurangnya satu sistem penulisan analisis."
 msgid "Select at least one vernacular writing system"
 msgstr "Pilih sekurang-kurangnya satu sistem tulisan vernakular"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Select word"
+#. Button that confirms the entry chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select entry"
+msgstr ""
+
 #. Dialog button
 #: src/lib/components/audio/audio-provider.svelte
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Select file"
 msgstr "Pilih fail"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select sense"
+#. Button that confirms the meaning chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select meaning"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Select meaning"
+#. Button that confirms the sense chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select sense"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Select the two that are the same word."
@@ -6453,6 +6445,13 @@ msgstr ""
 #. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Select the two that are the same word."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select entry"
+#. Button that confirms the word chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select word"
 msgstr ""
 
 #: src/lib/components/field-editors/multi-select.svelte
@@ -6505,7 +6504,6 @@ msgstr ""
 #. Relevant view: Classic
 #. Lite view equivalent: "Meaning"
 #. Field label: one meaning/definition of an entry
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
@@ -6656,8 +6654,8 @@ msgstr "Tunjukkan"
 
 #. Expand button with count
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Show {0} more..."
-msgstr "Tunjukkan {0} lagi..."
+msgid "Show {0} more"
+msgstr "Tunjukkan {0} lagi"
 
 #. Button that opens a group in the activity filter. {0} is the group, e.g. "Examples"
 #: src/lib/activity/ChangeTypeFilter.svelte
@@ -7104,8 +7102,15 @@ msgid "The entry may not have been added. Try again when the connection is back.
 msgstr ""
 
 #. Relevant view: Classic
+#. Lite view equivalent: "The word or meaning you select becomes part of {0}."
+#. Under the title "Link a component". {0} = headword of the open entry
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "The entry or sense you select becomes a component of {0}."
+msgstr ""
+
+#. Relevant view: Classic
 #. Lite view equivalent: "The word you select becomes a variant of {0}."
-#. Under the title "Add variant". {0} = headword of the current entry
+#. Under the title "Link a variant". {0} = headword of the current entry
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "The entry you select becomes a variant of {0}."
 msgstr ""
@@ -7248,8 +7253,15 @@ msgid "The word may not have been added. Try again when the connection is back."
 msgstr ""
 
 #. Relevant view: Lite
+#. Classic view equivalent: "The entry or sense you select becomes a component of {0}."
+#. Under the title "Link a component". {0} = headword of the open word
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "The word or meaning you select becomes part of {0}."
+msgstr ""
+
+#. Relevant view: Lite
 #. Classic view equivalent: "The entry you select becomes a variant of {0}."
-#. Under the title "Add variant". {0} = headword of the current word
+#. Under the title "Link a variant". {0} = headword of the current word
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "The word you select becomes a variant of {0}."
 msgstr ""
@@ -7928,6 +7940,8 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/link-loops.ts
@@ -8220,6 +8234,15 @@ msgstr ""
 msgid "Where are my projects?"
 msgstr "Di manakah projek saya?"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Complex form"
+#. Badge in the list of words to link: this word can't be picked, because the open word is already a part of it
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Whole word"
+msgstr ""
+
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -8280,8 +8303,6 @@ msgstr "Perkataan"
 #. Relevant view: Lite
 #. Classic view equivalent: "Lexeme form" (field) / "Entry" (object)
 #: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
@@ -8298,7 +8319,7 @@ msgid "Word not found"
 msgstr ""
 
 #. Relevant view: Lite
-#. Classic view equivalent: "Entry Only"
+#. Classic view equivalent: "Entry only"
 #. Filter option: select only word-level (not meaning-level) items
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word only"

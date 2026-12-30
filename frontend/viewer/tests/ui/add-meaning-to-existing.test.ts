@@ -295,8 +295,8 @@ async function openComponentPicker(page: Page, id: string, form: string): Promis
   await page.getByRole('radio', {name: /FieldWorks Classic/}).click();
   await page.keyboard.press('Escape');
   await openWord(page, id, form);
-  await page.getByRole('button', {name: 'Component', exact: true}).click();
-  return page.getByRole('dialog', {name: 'Add component'});
+  await page.getByRole('button', {name: 'Link a component', exact: true}).click();
+  return page.getByRole('dialog', {name: 'Link a component'});
 }
 
 async function addSenseFromPicker(page: Page, picker: Locator) {
@@ -317,7 +317,7 @@ test('in the picker for a component, selects the entry', async ({page}) => {
   await addSenseFromPicker(page, picker);
   await picker.getByRole('button', {name: /^Entry or sense:/}).click();
   await expect(picker.getByRole('row', {name: /student/})).toBeVisible();
-  await expect(picker.getByRole('button', {name: 'Select Entry'})).toBeEnabled();
+  await expect(picker.getByRole('button', {name: 'Select entry'})).toBeEnabled();
 });
 
 test('the picker for a component drops a sense that is removed, e.g. by an undo', async ({page}) => {
@@ -327,21 +327,21 @@ test('the picker for a component drops a sense that is removed, e.g. by an undo'
   await picker.getByText('kalumba').click();
   const last = picker.getByRole('row', {name: /apprentice/});
   await last.click();
-  await expect(picker.getByRole('button', {name: 'Select Sense'})).toBeEnabled();
+  await expect(picker.getByRole('button', {name: 'Select sense'})).toBeEnabled();
   await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteSense(id, `${id}-3`), WORD);
   // Not the whole entry instead
-  await picker.getByRole('button', {name: 'Select Sense'}).click();
+  await picker.getByRole('button', {name: 'Select sense'}).click();
   await expect(picker.getByRole('alert')).toContainText('apprentice), because it was deleted.');
   expect((await getEntry(page, OTHER))!.components).toEqual([]);
-  await picker.getByText('Entry Only').click();
-  await expect(picker.getByRole('button', {name: 'Select Entry'})).toBeEnabled();
+  await picker.getByText('Entry only').click();
+  await expect(picker.getByRole('button', {name: 'Select entry'})).toBeEnabled();
 });
 
 test('in the picker for a component, the entry cannot be linked to itself', async ({page}) => {
   await start(page);
   const picker = await openComponentPicker(page, WORD, 'kalumba');
   await addSenseFromPicker(page, picker);
-  await expect(picker.getByText('Current Entry')).toBeVisible();
+  await expect(picker.getByText('Current entry')).toBeVisible();
   await expect(picker.getByRole('button', {name: /^Entry or sense:/})).toBeHidden();
   await expect(picker.getByRole('button', {name: /^Select/})).toBeDisabled();
 });

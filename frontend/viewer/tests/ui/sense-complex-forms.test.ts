@@ -67,12 +67,12 @@ test.describe('Sense complex forms', () => {
 
     const [, sense1Field] = await complexFormFields(page);
     // The demo opens in the FieldWorks Lite view, which uses its simpler wording
-    await sense1Field.getByRole('button', {name: 'Part of'}).click();
+    await sense1Field.getByRole('button', {name: 'Link a whole word'}).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toHaveAccessibleDescription('Meaning 1: first');
+    await expect(dialog).toHaveAccessibleDescription(`cfpart${seeded.entryLinked.slice(-6)} (1 · first) becomes part of the word you select.`);
     await dialog.getByPlaceholder('Find word...').fill(seeded.unlinked);
     await dialog.getByText(seeded.unlinked, {exact: true}).click();
-    await dialog.getByRole('button', {name: 'Select Word'}).click();
+    await dialog.getByRole('button', {name: 'Select word'}).click();
     await expect(dialog).toBeHidden();
 
     await expect(sense1Field).toContainText(seeded.unlinked);
@@ -98,7 +98,7 @@ test.describe('Sense complex forms', () => {
     await projectPage.selectEntryByFilter(`cfpart${seeded.entryLinked.slice(-6)}`);
 
     const [entryField] = await complexFormFields(page);
-    await entryField.getByRole('button', {name: 'Part of'}).click();
+    await entryField.getByRole('button', {name: 'Link a whole word'}).click();
     const picker = page.getByRole('dialog').first();
     const headword = `cfadded${seeded.entryLinked.slice(-6)}`;
     await picker.getByPlaceholder('Find word...').fill(headword);
@@ -107,7 +107,7 @@ test.describe('Sense complex forms', () => {
     await newWord.getByRole('button', {name: 'Add Word'}).click();
     await expect(newWord).toBeHidden();
 
-    await expect(picker.getByRole('button', {name: 'Select Word'})).toBeEnabled();
+    await expect(picker.getByRole('button', {name: 'Select word'})).toBeEnabled();
     await expect(picker.getByRole('row', {name: headword})).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -118,7 +118,7 @@ test.describe('Sense complex forms', () => {
     await projectPage.selectEntryByFilter(`cfpart${seeded.entryLinked.slice(-6)}`);
 
     const [entryField] = await complexFormFields(page);
-    await entryField.getByRole('button', {name: 'Part of'}).click();
+    await entryField.getByRole('button', {name: 'Link a whole word'}).click();
     const picker = page.getByRole('dialog').first();
     const headword = `cflate${seeded.entryLinked.slice(-6)}`;
     // Results to start from, as the button to add a word is hidden while there are none and a search runs
@@ -167,11 +167,11 @@ test.describe('Sense complex forms', () => {
     await expect(sense2Field).toContainText(seeded.senseLinked);
 
     // A whole-entry link to a complex form already linked through a sense is allowed
-    await entryField.getByRole('button', {name: 'Part of'}).click();
+    await entryField.getByRole('button', {name: 'Link a whole word'}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('Find word...').fill(seeded.senseLinked);
     await dialog.getByText(seeded.senseLinked, {exact: true}).click();
-    await dialog.getByRole('button', {name: 'Select Word'}).click();
+    await dialog.getByRole('button', {name: 'Select word'}).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => page.evaluate(async (id) => {
       const entry = await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id);

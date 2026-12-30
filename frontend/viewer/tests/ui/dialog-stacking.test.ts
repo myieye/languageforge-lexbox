@@ -226,7 +226,7 @@ test.describe('Dialog stacking', () => {
     await page.getByRole('radio', {name: 'Components (Lite)'}).click();
     await page.keyboard.press('Escape');
     await projectPage.entriesList.entryRows.first().click();
-    await page.getByRole('button', {name: 'Component'}).click();
+    await page.getByRole('button', {name: 'Link a component'}).click();
     const picker = page.getByRole('dialog');
     await picker.getByPlaceholder(/Find/).fill('qtxnothing');
     await picker.getByRole('button', {name: 'Add new word'}).click();
