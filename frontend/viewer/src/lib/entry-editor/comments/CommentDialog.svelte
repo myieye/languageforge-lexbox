@@ -31,6 +31,7 @@
     requestedSubjectId = $bindable(),
     unreadComments = null,
     class: className,
+    onThreadsChange,
     onUnreadCommentsChange,
     canShowSubject,
     onShowSubject,
@@ -42,6 +43,8 @@
     /** When null, unread comments are fetched for the entry. When set, used as-is (no fetch). */
     unreadComments?: IUserComment[] | null;
     class?: ClassValue;
+    /** After a change made here. */
+    onThreadsChange?: () => void;
     onUnreadCommentsChange?: (comments: IUserComment[]) => void;
     canShowSubject?: (subjectId: string) => boolean;
     onShowSubject?: (subjectId: string) => void;
@@ -279,6 +282,7 @@
     drafts.delete(id);
     await threadsResource.refetch();
     await refetchUnreadIfNeeded();
+    onThreadsChange?.();
   }
 
   async function sendNew(key: string, create: (comment: IUserComment, threadId: string) => Promise<unknown>): Promise<void> {
@@ -323,6 +327,7 @@
       await api.setCommentThreadStatus(threadView.thread.id, nextStatus);
       await threadsResource.refetch();
       await refetchUnreadIfNeeded();
+      onThreadsChange?.();
     } finally {
       saving = false;
     }

@@ -32,10 +32,7 @@ export class EntryCommentSummary {
       if (!readStatusOnly) void this.#threads.refetch();
       void this.#unread.refetch();
     });
-    onConnectionRestored(() => {
-      void this.#threads.refetch();
-      void this.#unread.refetch();
-    });
+    onConnectionRestored(() => void this.refetch());
   }
 
   get unread(): IUserComment[] {
@@ -46,8 +43,8 @@ export class EntryCommentSummary {
     this.#unread.mutate(comments);
   }
 
-  async refetchUnread(): Promise<void> {
-    await this.#unread.refetch();
+  async refetch(): Promise<void> {
+    await Promise.all([this.#threads.refetch(), this.#unread.refetch()]);
   }
 
   of(subjectId: string): SubjectSummary {

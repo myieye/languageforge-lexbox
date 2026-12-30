@@ -450,7 +450,6 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     };
     this._commentThreads = [...this._commentThreads, createdThread];
     this._userComments = [...this._userComments, createdComment];
-    this.#projectEventBus.notifyCommentsChanged();
     return Promise.resolve({...createdThread});
   }
 
@@ -466,7 +465,6 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     };
     this._userComments = [...this._userComments, createdComment];
     this.touchCommentThread(threadId, now);
-    this.#projectEventBus.notifyCommentsChanged();
     return Promise.resolve({...createdComment});
   }
 
@@ -488,7 +486,6 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
     const updatedThread = {...this._commentThreads[index], status, updatedAt: now};
     this._commentThreads = this._commentThreads.map((thread, i) => i === index ? updatedThread : thread);
-    this.#projectEventBus.notifyCommentsChanged();
     return Promise.resolve({...updatedThread});
   }
 

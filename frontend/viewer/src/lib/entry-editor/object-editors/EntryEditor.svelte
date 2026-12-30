@@ -298,7 +298,7 @@
           {#if showExamples && sense.exampleSentences.length}
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
               {#each sense.exampleSentences as example, j (example.id)}
-                <Editor.SubGrid class={cn(example.id === highlighted?.entity.id && 'highlight')}>
+                <Editor.SubGrid class={cn('scroll-mt-16', example.id === highlighted?.entity.id && 'highlight')}>
                   <div id="example{i + 1}-{j + 1}"></div> <!-- shouldn't be in the sticky header -->
                   <ObjectHeader type="example" index={j + 1}>
                     <EntityListItemActions i={j} {readonly}

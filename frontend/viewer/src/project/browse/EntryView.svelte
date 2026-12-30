@@ -191,7 +191,7 @@
   watch(
     () => showCommentDialog,
     (isOpen) => {
-      if (isOpen && features.comments) void commentSummary.refetchUnread();
+      if (isOpen && features.comments) void commentSummary.refetch();
       if (!isOpen) requestedSubjectId = undefined;
     },
   );
@@ -199,11 +199,11 @@
   const subjectComments: SubjectComments = {
     get canComment() { return !!features.commentWrite; },
     of: (id) => commentSummary.of(id),
-    show: (id, button) => {
+    show: (id) => {
       requestedSubjectId = id;
       showComments = true;
-      // Below xl the comments may cover it
-      setTimeout(() => button.scrollIntoView({block: 'nearest'}));
+      // Below xl the comments take the space that it was in
+      if (!IsExtraLarge.value) setTimeout(() => editor?.show(id));
     },
   };
 
@@ -350,6 +350,7 @@
             {entry}
             bind:requestedSubjectId
             unreadComments={commentSummary.unread}
+            onThreadsChange={() => void commentSummary.refetch()}
             onUnreadCommentsChange={(comments) => commentSummary.setUnread(comments)}
             canShowSubject={(id) => !!editor?.canShow(id)}
             onShowSubject={(id) => editor?.show(id)}

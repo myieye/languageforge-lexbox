@@ -5,7 +5,7 @@
   export type SubjectComments = {
     canComment: boolean;
     of: (subjectId: string) => SubjectSummary;
-    show: (subjectId: string, button: HTMLElement) => void;
+    show: (subjectId: string) => void;
   };
 </script>
 
@@ -46,7 +46,7 @@
       icon={summary.total ? 'i-mdi-comment-text' : 'i-mdi-comment-text-outline'}
       title={name}
       aria-label={name}
-      onclick={(e) => comments.show(subjectId, e.currentTarget as HTMLElement)}
+      onclick={() => comments.show(subjectId)}
     />
     {#if summary.open || summary.unread}
       <span
