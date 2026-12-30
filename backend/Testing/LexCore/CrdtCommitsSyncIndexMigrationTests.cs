@@ -102,8 +102,7 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         await SeedCommits(10);
         await SlowDownIndexBuild(seconds: 2);
 
-        //without the seeding that follows, which can fail when several pods do it at the same moment
-        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => DbStartupService.MigrateOneAtATime(CreatePod().GetDbContext()))).WaitAsync(Timeout);
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Migrate(CreatePod().GetDbContext()))).WaitAsync(Timeout);
 
         await AssertMigrated();
     }
@@ -113,9 +112,37 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
     {
         await _dbContext.GetService<IMigrator>().MigrateAsync("20260916045229_AddOptedOutOfAnalyticsColumnToUser");
 
-        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => DbStartupService.MigrateOneAtATime(CreatePod().GetDbContext()))).WaitAsync(Timeout);
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Migrate(CreatePod().GetDbContext()))).WaitAsync(Timeout);
 
         await AssertMigrated();
+    }
+
+    [Fact]
+    public async Task SeveralPodsCanStartTogether()
+    {
+        //the first start adds what the pods seed, and the others write it again
+        for (var start = 0; start < 5; start++)
+        {
+            await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => StartPod(CreatePod()))).WaitAsync(Timeout);
+        }
+
+        await AssertMigrated();
+    }
+
+    [Fact]
+    public async Task AWaitingPodDoesNotBlockABuildThatIsConcurrent()
+    {
+        await DbStartupService.OneAtATime(_dbContext, async () =>
+        {
+            var waiting = DbStartupService.OneAtATime(CreatePod().GetDbContext(), () => Task.CompletedTask);
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            waiting.IsCompleted.Should().BeFalse();
+
+            await _dbContext.Database.ExecuteSqlRawAsync(BuildByHand);
+
+            waiting.IsCompleted.Should().BeFalse();
+        });
+        (await Indexes()).Should().Contain((SyncIndex, true));
     }
 
     [Fact]
@@ -231,6 +258,8 @@ public class CrdtCommitsSyncIndexMigrationTests : IAsyncLifetime
         _pods.Add(pod);
         return pod;
     }
+
+    private static Task Migrate(LexBoxDbContext dbContext) => DbStartupService.OneAtATime(dbContext, () => dbContext.Database.MigrateAsync());
 
     private static async Task StartPod(ServiceProvider pod)
     {
