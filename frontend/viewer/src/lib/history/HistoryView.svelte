@@ -65,7 +65,10 @@
     return row.entityId === id || row.info.entry?.id === id;
   }
   function rowInfo(row: IHistoryLineItem): IActivityChangeInfo {
-    return row.entityId === id ? {...row.info, sense: undefined} : row.info;
+    if (row.entityId !== id) return row.info;
+    // The names in info are today's. Here the first row says what the object was made with, or an edit of it seems to have changed nothing.
+    if (describeChange(row.change).some(({kind}) => kind === 'create')) return {};
+    return {...row.info, sense: undefined};
   }
 
   function reset() {

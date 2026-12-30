@@ -155,6 +155,29 @@ for (const [device, viewport] of [['desktop', {width: 1280, height: 800}], ['pho
   });
 }
 
+test('the first row of a history says what the object was made with, not what it is called today', async ({page}) => {
+  const projectPage = await openDemoWithHistory(page);
+  await page.evaluate(() => {
+    const {activityCommits: [commit], __PLAYWRIGHT_UTILS__: {setHistoryService}} =
+      window as unknown as {activityCommits: {change: object}[], __PLAYWRIGHT_UTILS__: {setHistoryService: (service: unknown) => void}};
+    const row = (entityId: string, commitId: string, change: object, info: object) =>
+      ({...commit, commitId, entityId, changeIndex: 0, change: {...commit.change, commitId, entityId, change: {entityId, ...change}}, info});
+    setHistoryService({
+      loadChangeContext: (commitId: string) => Promise.resolve({commitId, changeIndex: 0, changeName: '', entityType: 'Unknown', affectedEntries: []}),
+      getHistory: (id: string) => Promise.resolve([
+        row(id, 'made', {$type: 'CreateEntryChange', lexemeForm: {seh: 'blakbird'}}, {entry: {id, headword: 'blackbird', homographNumber: 0}}),
+        row(id, 'edited', {$type: 'jsonPatch:Entry', patchDocument: [{op: 'replace', path: '/LexemeForm/seh', value: 'blackbird'}]}, {entry: {id, headword: 'blackbird', homographNumber: 0}}),
+      ]),
+    });
+  });
+  await projectPage.entriesList.entryRows.first().click({button: 'right'});
+  await page.getByRole('menuitem', {name: 'History'}).click();
+  const row = page.getByRole('dialog', {name: 'History'}).getByRole('row');
+  await expect(row).toHaveCount(2);
+  await expect(row.filter({hasText: 'Created word'})).toContainText('blakbird');
+  await expect(row.filter({hasText: 'Created word'})).not.toContainText('blackbird');
+});
+
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}});
 
