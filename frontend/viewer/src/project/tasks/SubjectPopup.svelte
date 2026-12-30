@@ -5,6 +5,7 @@
   import {Button, XButton} from '$lib/components/ui/button';
   import {type Task, TasksService} from './tasks-service';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import RootFields from '$lib/views/RootFields.svelte';
   import SenseEditorPrimitive from '$lib/entry-editor/object-editors/SenseEditorPrimitive.svelte';
   import EntryEditorPrimitive from '$lib/entry-editor/object-editors/EntryEditorPrimitive.svelte';
   import ExampleEditorPrimitive from '$lib/entry-editor/object-editors/ExampleEditorPrimitive.svelte';
@@ -141,7 +142,10 @@
     <div class="min-h-0 overflow-y-auto">
       <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4">
         {#if entry}
-          <DictionaryEntry {entry} headwordClass="text-2xl" highlightSenseId={subject?.sense?.id} highlightExampleId={subject?.exampleSentence?.id} hideExamples={task.subjectType !== 'example-sentence'}/>
+          <!-- A task can need a field the view hides, e.g. the sentence to translate -->
+          <RootFields>
+            <DictionaryEntry {entry} headwordClass="text-2xl" highlightSenseId={subject?.sense?.id} highlightExampleId={subject?.exampleSentence?.id} hideExamples={task.subjectType !== 'example-sentence'}/>
+          </RootFields>
         {/if}
       </div>
       <div class="flex flex-col gap-4 p-4 pb-0">

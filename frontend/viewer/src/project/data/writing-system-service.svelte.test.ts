@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {MorphTypesService} from './morph-types.svelte';
 import type {ProjectContext} from '$project/project-context.svelte';
-import type {View} from '$lib/views/view-data';
+import {FW_LITE_VIEW, type View} from '$lib/views/view-data';
 import {WritingSystemService} from './writing-system-service.svelte';
 
 // The dedup only looks at wsId, so a minimal stub is enough (distinct object per call so we can
@@ -16,11 +16,13 @@ function audioWs(wsId: string): IWritingSystem {
   return {wsId, isAudio: true} as unknown as IWritingSystem;
 }
 
-function viewWith({vernacular, analysis}: {vernacular?: string[]; analysis?: string[]} = {}): View {
+function viewWith({vernacular, analysis, hidden = []}: {vernacular?: string[]; analysis?: string[]; hidden?: string[]} = {}): View {
   return {
+    ...FW_LITE_VIEW,
+    senseFields: FW_LITE_VIEW.senseFields.filter(f => !hidden.includes(f.fieldId)),
     vernacular: vernacular?.map((wsId) => ({wsId})),
     analysis: analysis?.map((wsId) => ({wsId})),
-  } as unknown as View;
+  };
 }
 
 function entryWith({lexemeForm = {}, citationForm = {}}: {lexemeForm?: Record<string, string>; citationForm?: Record<string, string>}): IEntry {
@@ -201,6 +203,14 @@ describe('viewFirstDefOrGlossVal', () => {
     const sense = senseWith({gloss: {en: 'house'}});
 
     expect(service.viewFirstDefOrGlossVal(sense, viewWith({analysis: ['pt']}))).toBe('house');
+  });
+
+  it('leaves out fields the view hides', () => {
+    const sense = senseWith({gloss: {en: 'house'}, definition: {en: 'a house'}});
+
+    expect(service.viewFirstDefOrGlossVal(sense, viewWith())).toBe('a house');
+    expect(service.viewFirstDefOrGlossVal(sense, viewWith({hidden: ['definition']}))).toBe('house');
+    expect(service.viewFirstDefOrGlossVal(sense, viewWith({hidden: ['definition', 'gloss'], analysis: ['pt']}))).toBe('');
   });
 });
 

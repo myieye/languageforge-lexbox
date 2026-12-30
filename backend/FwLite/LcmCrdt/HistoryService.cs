@@ -340,7 +340,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         var previousSnapshotTask = ResolveSnapshot(async () => await dataModel.GetBeforeCommit<object>(commitId, change.EntityId));
         // the entity's latest state; a deleted entity comes back with DeletedAt set
         var currentSnapshotTask = ResolveSnapshot(async () => await dataModel.GetLatest<object>(change.EntityId));
-        var affectedEntriesTask = GetAffectedEntryIds(change)
+        // A link to a sense that moved into the linking entry names it twice
+        var affectedEntriesTask = GetAffectedEntryIds(change).Distinct()
             .Select(async (Guid entryId, CancellationToken _) => await GetCurrentOrLatestEntry(entryId))
             .ToArrayAsync()
             .AsTask();

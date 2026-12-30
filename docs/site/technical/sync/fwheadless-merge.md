@@ -98,6 +98,8 @@ choice and comment. So:
   deleted it. FieldWorks Lite doesn't show it. A new link that has all of its types and comments fills it again, for example
   when the deleted entry is restored. Otherwise the new link gets a reference of its own beside it.
 - When both sides added the same link, it keeps the types and comments of both. FieldWorks wins where they differ.
+- FieldWorks keeps the variant types of a link in an order. FieldWorks Lite has them without one, so the merge only adds and
+  removes types and leaves that order alone. A type added in Lite goes last.
 - When FieldWorks refuses a link because it would make a loop, the merge leaves it out and the next merge removes it from
   FieldWorks Lite too.
 - When a type is deleted in FieldWorks Lite, its sub-types stay. A type FieldWorks protects comes back with the next merge.
