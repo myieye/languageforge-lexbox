@@ -238,15 +238,6 @@
         {/if}
       </div>
     {/if}
-    {#if canComment}
-      {#each otherDrafts as subject (subject.id)}
-        <button type="button" onclick={() => onStartAdding(subject.id)}
-          class="flex shrink-0 cursor-pointer items-center gap-2 border-b border-border px-4 py-2 text-start text-xs hover:bg-accent">
-          <span class="shrink-0 text-primary">{$t`Draft`}</span>
-          <span dir="auto" class="min-w-0 flex-1 truncate">{subject.label}</span>
-        </button>
-      {/each}
-    {/if}
   {/if}
 
   {#if showThreadDetail && mobileThreadView}
@@ -313,8 +304,17 @@
       {/if}
     </div>
   {:else}
-    <div class="min-h-0 flex-1 overflow-y-auto p-3">
-      <div class="flex flex-col gap-2.5">
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      {#if canComment}
+        {#each otherDrafts as subject (subject.id)}
+          <button type="button" onclick={() => onStartAdding(subject.id)}
+            class="flex w-full cursor-pointer items-center gap-2 border-b border-border px-4 py-2 text-start text-xs hover:bg-accent">
+            <span class="shrink-0 text-primary">{$t`Draft`}</span>
+            <span dir="auto" class="min-w-0 flex-1 truncate">{subject.label}</span>
+          </button>
+        {/each}
+      {/if}
+      <div class="flex flex-col gap-2.5 p-3">
         {#if loading && !threadViews.length}
           <p class="pt-8 text-center text-[13px] text-muted-foreground">{$t`Loading comments...`}</p>
         {:else}
