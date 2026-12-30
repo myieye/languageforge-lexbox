@@ -156,6 +156,21 @@ test('"Show me" opens that part of the dictionary', async ({page}) => {
   await expect(dialog(page)).toHaveCount(0);
 });
 
+test('"Show me" opens the meaning index, if the dictionary has one', async ({page}) => {
+  await updated(page);
+  await new DemoProjectPage(page).goto();
+  await row(page).click();
+  const headline = dialog(page).getByRole('listitem').filter({hasText: 'through its meaning'});
+  await expect(headline).toBeVisible();
+  await expect(headline.getByRole('button', {name: 'Show me'})).toHaveCount(0);
+
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.setReversalIndexes({en: [{id: 'stone', text: 'stone'}]}));
+  await headline.getByRole('button', {name: 'Show me'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/reversal$/);
+  await expect(page.getByRole('heading', {name: 'Meaning index'})).toBeVisible();
+});
+
 test('the home screen shows the newest headline, and has the list in its menu', async ({page}) => {
   await updated(page);
   await openHome(page);
@@ -191,6 +206,24 @@ test('in another language', async ({page}) => {
   await page.goto('/testing/project-view');
   await page.getByRole('button', {name: /^Mambo mapya/}).click();
   await expect(page.getByRole('dialog', {name: 'Mambo mapya'}).getByRole('listitem').first()).toBeVisible();
+});
+
+test.describe('on a device in another language', () => {
+  test.use({locale: 'fr-CA'});
+
+  test('it is announced in the language of the device', async ({page}) => {
+    await page.route('**/@id/__x00__virtual:translated-locales*', (route) => route.fulfill({
+      contentType: 'text/javascript', body: 'export default {"fr": 1}',
+    }));
+    await page.route('**/locales/fr.po*', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({response, body: (await response.text()).replace("What's new", 'Quoi de neuf')});
+    });
+    await updated(page);
+    await page.goto('/testing/project-view');
+    await page.getByRole('button', {name: /^Quoi de neuf/}).click();
+    await expect(page.getByRole('dialog', {name: 'Quoi de neuf'}).getByRole('listitem').first()).toBeVisible();
+  });
 });
 
 test.describe('on a phone', () => {
