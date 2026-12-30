@@ -1039,6 +1039,12 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     // then the less there is besides the search
     [InlineData("berr", "bbb:berry|aa:cranberry")]
     [InlineData("house", "ccc:houses|bbb:hut, warehouse|aa:a house that belongs to the chief")]
+    // a whole word before a part of another one
+    [InlineData("eat", "ccc:eat|bbb:to eat|aa:heat")]
+    [InlineData("eat", "bbb:heat eat|aa:beaters")]
+    [InlineData("eau", "bbb:de l'eau|aa:beau")]
+    [InlineData("tage", "bbb:un tage|aa:e\u0301tage")]
+    [InlineData("go", "bbb:to go|aa:goat")]
     // the same gloss: shorter words, then alphabetical
     [InlineData("house", "a:house|ab:house|ac:House|bbb:house")]
     // too short for the full text search
