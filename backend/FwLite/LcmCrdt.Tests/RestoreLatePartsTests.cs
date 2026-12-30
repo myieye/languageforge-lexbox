@@ -166,6 +166,7 @@ public class RestoreLatePartsTests : IAsyncLifetime
         {
             foreach (var (name, work) in Work) await work(other.Api, words[name]);
         }
+        Task SyncOther() => order is Order.ArrivesLaterFromAnOldApp ? other.DataModel.SyncWith(server.DataModel) : Sync(other, server);
         async Task Restore(MiniLcmApiFixture device)
         {
             if (!delete) return;
@@ -185,18 +186,14 @@ public class RestoreLatePartsTests : IAsyncLifetime
         await Restore(restorer);
         if (order is Order.BothRestore) await Restore(other);
         await Sync(restorer, server);
-        if (order is Order.ArrivesLaterFromAnOldApp)
-        {
-            await other.DataModel.SyncWith(server.DataModel);
-            await Sync(restorer, server);
-        }
-        await Sync(other, server);
+        await SyncOther();
         await Sync(restorer, server);
+        await SyncOther();
 
         var result = await Describe(restorer.Api, words);
         (await Describe(other.Api, words)).Should().BeEquivalentTo(result);
         var commits = restorer.DbContext.Set<Commit>().Count();
-        await Sync(other, server);
+        await SyncOther();
         await Sync(restorer, server);
         restorer.DbContext.Set<Commit>().Count().Should().Be(commits, "nothing is left to bring back");
         await restorer.DataModel.RegenerateSnapshots();
@@ -222,6 +219,7 @@ public class RestoreLatePartsTests : IAsyncLifetime
         var offline = await AddDevice(server);
         await restorer.Api.DeleteEntry(words.Word);
         var added = await other.Api.CreateSense(words.Word, NewSense("new", "new example"));
+        var addedExample = await other.Api.CreateExampleSentence(words.Word, words.Sense, NewExample("new"));
         await other.Api.MoveSense(words.Word, words.OtherSense, new(null, words.Sense), MoveKind.Reparent);
         await Sync(other, server);
         await Restore(restorer, words.Word);
@@ -241,6 +239,7 @@ public class RestoreLatePartsTests : IAsyncLifetime
             (await device.DataModel.GetLatest<Sense>(added.Id))!.DeletedAt.Should().NotBeNull();
             (await device.DataModel.GetLatest<Sense>(words.OtherSense))!.DeletedAt.Should().NotBeNull();
             (await device.DataModel.GetLatest<ExampleSentence>(added.ExampleSentences[0].Id))!.DeletedAt.Should().NotBeNull();
+            (await device.DataModel.GetLatest<ExampleSentence>(addedExample.Id))!.DeletedAt.Should().NotBeNull();
         }
     }
 
@@ -259,6 +258,21 @@ public class RestoreLatePartsTests : IAsyncLifetime
         (await restorer.GetService<EntryRestoreService>().RestoreLateParts()).Should().BeEmpty();
         await Sync(other, server);
         (await other.GetService<EntryRestoreService>().RestoreLateParts()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MovedOnToAWordThatIsDeletedToo_NothingIsWritten()
+    {
+        var (server, restorer, other, words) = await Setup();
+        await restorer.Api.DeleteEntry(words.Word);
+        var added = await other.Api.CreateSense(words.Word, NewSense("new"));
+        await other.Api.MoveSense(words.Other, added.Id, new(null, null), MoveKind.Reparent);
+        await Sync(other, server);
+        await Restore(restorer, words.Word);
+        await restorer.Api.DeleteEntry(words.Other);
+        await restorer.DataModel.SyncWith(server.DataModel);
+
+        (await restorer.GetService<EntryRestoreService>().RestoreLateParts()).Should().BeEmpty();
     }
 
     [Fact]
