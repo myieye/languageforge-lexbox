@@ -9,6 +9,7 @@
   import {t} from 'svelte-i18n-lingui';
   import {mergedEntryIdOf} from './merge-change';
   import {useMergeUndo} from './merge-undo.svelte';
+  import UndoMergeNote from './UndoMergeNote.svelte';
 
   /** For changes in the history or activity. Shows nothing unless they merge two words that are still merged. */
   const {changes, onundone}: {changes: IChangeEntity[], onundone?: () => void} = $props();
@@ -25,6 +26,7 @@
   });
   useProjectEventBus().onEntriesChanged(() => void mergedId.refetch());
 
+  const noteId = $props.id();
   let undoing = $state(false);
   async function undo() {
     if (!mergedId.current) return;
@@ -40,7 +42,8 @@
 </script>
 
 {#if mergedId.current}
-  <div class="basis-full">
-    <Button variant="secondary" size="sm" icon="i-mdi-undo" loading={undoing} onclick={undo}>{$t`Undo merge`}</Button>
+  <div class="flex basis-full flex-col items-start gap-1">
+    <Button variant="secondary" size="sm" icon="i-mdi-undo" loading={undoing} onclick={undo} aria-describedby={noteId}>{$t`Undo merge`}</Button>
+    <UndoMergeNote id={noteId} mergedId={mergedId.current} />
   </div>
 {/if}
