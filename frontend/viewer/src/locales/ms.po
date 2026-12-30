@@ -1326,12 +1326,10 @@ msgstr "Sebarang penerbitan"
 msgid "Any semantic domain"
 msgstr "Mana-mana domain semantik"
 
-#. Filter dropdown option
-#. Clears writing system filter; "Ws" = writing system abbreviation
-#. Writing system = script/language variant
+#. Filters of the word list: the text can be in any of the writing systems. Has little room
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Any Ws"
-msgstr "Mana-mana Ws"
+msgid "Any writing system"
+msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Apply change"
@@ -1379,6 +1377,7 @@ msgstr ""
 #. Also in the Tasks list: group heading and screen-reader label (on a microphone icon) for tasks on recorded audio languages. Opposite of "Written".
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
+#: src/project/dashboard/DashboardView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
 #: src/project/tasks/WritingSystemName.svelte
@@ -1570,6 +1569,7 @@ msgstr ""
 msgid "Can use the internet"
 msgstr ""
 
+#. Merge with another word: heading above similar words that can't be merged with this one, each with its reason
 #. Merge page (two dictionary words become one). Beside the disabled button; the reason is at the top of the page
 #: src/lib/merge/MergeView.svelte
 msgid "Can't be merged"
@@ -3937,6 +3937,7 @@ msgstr ""
 #: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Grammatical info."
 msgstr "Maklumat tatabahasa."
 
@@ -4161,6 +4162,11 @@ msgstr "Sertakan subdomain"
 #: src/project/browse/SearchFilter.svelte
 msgid "Incomplete entries"
 msgstr "Entri tidak lengkap"
+
+#. Filters of the word list: heading above the choice of what a word lacks. Lite view; the Classic view says 'Incomplete entries'
+#: src/project/browse/SearchFilter.svelte
+msgid "Incomplete words"
+msgstr ""
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -4794,6 +4800,7 @@ msgstr ""
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/merge/MergeResult.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Meanings"
 msgstr ""
 
@@ -5408,7 +5415,6 @@ msgstr "Tiada data baru"
 msgid "No one has joined yet."
 msgstr ""
 
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "Tiada perbualan terbuka"
@@ -7790,7 +7796,6 @@ msgstr ""
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "Mulakan perbualan"
 
@@ -9485,6 +9490,11 @@ msgstr ""
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
+msgstr ""
+
+#. Filters of the word list: nothing chosen yet; the choices are for example 'Pictures' or 'Meanings'. Lite view; the Classic view says 'Entries missing...'
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Words missing..."
 msgstr ""
 
 #. Relevant view: Lite

@@ -4,6 +4,8 @@
   import {t} from 'svelte-i18n-lingui';
   import {useDashboardStats, type FieldCompletion} from './dashboard-stats.svelte';
   import {useWritingSystemService} from '$project/data';
+  import type {IWritingSystem} from '$lib/dotnet-types';
+  import {shortLabel} from '$lib/writing-system/short-label';
   import {formatNumber} from '$lib/components/ui/format';
   import * as Card from '$lib/components/ui/card';
   import {Progress} from '$lib/components/ui/progress';
@@ -104,6 +106,14 @@
     <Skeleton class="h-3.5 w-14 justify-self-end" />
     <Skeleton class="size-3.5 rounded-full justify-self-end" />
   {/if}
+{/snippet}
+
+{#snippet wsTitle(wsId: string, all: IWritingSystem[], wsColorClass: string)}
+  {@const ws = all.find(ws => ws.wsId === wsId)}
+  <Card.Title class="flex items-center gap-1.5 {wsColorClass}">
+    {ws ? shortLabel(ws, all) : wsId}
+    {#if ws?.isAudio}<Icon icon="i-mdi-microphone" class="size-4" /><span class="sr-only">{$t`Audio`}</span>{/if}
+  </Card.Title>
 {/snippet}
 
 {#snippet noValue(className: string)}
@@ -235,7 +245,7 @@
               {@const wsColorClass = writingSystemService.wsColor(ws.wsId, 'vernacular')}
               <Card.Root>
                 <Card.Header>
-                  <Card.Title class={wsColorClass}>{ws.abbreviation}</Card.Title>
+                  {@render wsTitle(ws.wsId, writingSystemService.vernacular, wsColorClass)}
                 </Card.Header>
                 <Card.Content class={fieldStatGridClass}>
                   {@render fieldStatRow(fieldLabel('lexemeForm'), ws.lexemeForm, wsColorClass, ws, 'lexemeForm')}
@@ -266,7 +276,7 @@
               {@const wsColorClass = writingSystemService.wsColor(ws.wsId, 'analysis')}
               <Card.Root>
                 <Card.Header>
-                  <Card.Title class={wsColorClass}>{ws.abbreviation}</Card.Title>
+                  {@render wsTitle(ws.wsId, writingSystemService.analysis, wsColorClass)}
                 </Card.Header>
                 <Card.Content class={fieldStatGridClass}>
                   {@render fieldStatRow($t`Gloss`, ws.gloss, wsColorClass, ws, 'gloss')}

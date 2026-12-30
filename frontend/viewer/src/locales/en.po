@@ -1321,12 +1321,10 @@ msgstr "Any publication"
 msgid "Any semantic domain"
 msgstr "Any semantic domain"
 
-#. Filter dropdown option
-#. Clears writing system filter; "Ws" = writing system abbreviation
-#. Writing system = script/language variant
+#. Filters of the word list: the text can be in any of the writing systems. Has little room
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Any Ws"
-msgstr "Any Ws"
+msgid "Any writing system"
+msgstr "Any writing system"
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Apply change"
@@ -1374,6 +1372,7 @@ msgstr "audio"
 #. Also in the Tasks list: group heading and screen-reader label (on a microphone icon) for tasks on recorded audio languages. Opposite of "Written".
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
+#: src/project/dashboard/DashboardView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
 #: src/project/tasks/WritingSystemName.svelte
@@ -1565,6 +1564,7 @@ msgstr "Can only be changed in FieldWorks Classic"
 msgid "Can use the internet"
 msgstr "Can use the internet"
 
+#. Merge with another word: heading above similar words that can't be merged with this one, each with its reason
 #. Merge page (two dictionary words become one). Beside the disabled button; the reason is at the top of the page
 #: src/lib/merge/MergeView.svelte
 msgid "Can't be merged"
@@ -3932,6 +3932,7 @@ msgstr "Got it"
 #: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Grammatical info."
 msgstr "Grammatical info."
 
@@ -4156,6 +4157,11 @@ msgstr "Include subdomains"
 #: src/project/browse/SearchFilter.svelte
 msgid "Incomplete entries"
 msgstr "Incomplete entries"
+
+#. Filters of the word list: heading above the choice of what a word lacks. Lite view; the Classic view says 'Incomplete entries'
+#: src/project/browse/SearchFilter.svelte
+msgid "Incomplete words"
+msgstr "Incomplete words"
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -4789,6 +4795,7 @@ msgstr "meanings"
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/merge/MergeResult.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Meanings"
 msgstr "Meanings"
 
@@ -5403,7 +5410,6 @@ msgstr "No new data"
 msgid "No one has joined yet."
 msgstr "No one has joined yet."
 
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "No open conversations"
@@ -7785,7 +7791,6 @@ msgstr "Start"
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "Start a conversation"
 
@@ -9481,6 +9486,11 @@ msgstr "Words"
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
 msgstr "Words and phrases"
+
+#. Filters of the word list: nothing chosen yet; the choices are for example 'Pictures' or 'Meanings'. Lite view; the Classic view says 'Entries missing...'
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Words missing..."
+msgstr "Words missing..."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entries with the same headword are often different words."

@@ -22,6 +22,7 @@
   import {cn} from '$lib/utils';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
   import {directionFor} from '$lib/writing-system/text-direction';
+  import {shortLabel} from '$lib/writing-system/short-label';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);
@@ -79,7 +80,7 @@
       )}
       title={`${ws.name} (${ws.wsId})`}
     >
-      <Label id={labelId} for={inputId}>{ws.abbreviation}</Label>
+      <Label id={labelId} for={inputId}>{shortLabel(ws, visibleWritingSystems)}</Label>
       {#if row.kind === 'text'}
         <StompSafeInput
           bind:value={value[ws.wsId]}

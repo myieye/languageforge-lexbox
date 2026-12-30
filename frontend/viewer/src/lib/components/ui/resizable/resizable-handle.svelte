@@ -79,7 +79,7 @@
   class={cn(
     'focus-visible:ring-ring relative flex items-center justify-center focus-visible:ring-1 focus-visible:ring-offset-1 focus-visible:outline-hidden',
     grabBar
-      ? 'border-border z-10 w-4 border-s bg-transparent data-[direction=vertical]:h-0 data-[direction=vertical]:w-full data-[direction=vertical]:border-s-0 data-[direction=vertical]:border-t [&[data-direction=vertical]>div]:absolute [&[data-direction=vertical]>div]:top-6 [&[data-direction=vertical]>div]:left-1/2 [&[data-direction=vertical]>div]:-translate-x-1/2 [&[data-direction=vertical]>div]:h-2 [&[data-direction=vertical]>div]:w-24'
+      ? 'border-border z-10 w-4 border-s bg-transparent data-[direction=vertical]:h-5 data-[direction=vertical]:w-full data-[direction=vertical]:border-s-0 data-[direction=vertical]:border-t [&[data-direction=vertical]>div]:h-2 [&[data-direction=vertical]>div]:w-24'
       : 'bg-border w-px after:absolute after:inset-y-0 after:inset-s-1/2 after:w-1 after:-translate-x-1/2 data-[direction=vertical]:h-px data-[direction=vertical]:w-full data-[direction=vertical]:after:inset-s-0 data-[direction=vertical]:after:h-1 data-[direction=vertical]:after:w-full data-[direction=vertical]:after:translate-x-0 data-[direction=vertical]:after:-translate-y-1/2 [&[data-direction=vertical]>div]:rotate-90',
     className,
   )}
