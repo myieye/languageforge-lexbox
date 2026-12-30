@@ -186,6 +186,9 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync());
         crdtChanges += merged.CrdtChanges;
         fwdataChanges += merged.FwDataChanges;
+        var (placedEntries, movedSubsenses) = await mergeSync.PlaceSubsensesOfMerged(currentFwDataEntries, merged.FwData, merged.Crdt);
+        merged = merged with { Crdt = placedEntries };
+        crdtChanges += movedSubsenses;
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
         fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),
