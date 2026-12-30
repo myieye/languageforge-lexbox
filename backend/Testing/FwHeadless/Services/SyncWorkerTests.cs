@@ -10,6 +10,19 @@ namespace Testing.FwHeadless.Services;
 public class SyncWorkerTests
 {
     [Fact]
+    public async Task ExecuteSync_UnreadableFwData_TellsWhyAndMergesNothing()
+    {
+        using var h = new SyncWorkerTestHarness();
+        h.LoadError = new Exception("""Project contains a corrupted record: <rt class="LexEntry" guid="b3c1"><Custom name="Deleted" /></rt>""", new Exception("Fieldname 'Deleted' does not exist"));
+
+        var result = await h.RunAsync(new SyncResult(CrdtChanges: 1, FwdataChanges: 1));
+
+        result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        result.Error.Should().Contain("LexEntry b3c1").And.Contain("'Deleted' does not exist");
+        h.Steps.Should().NotContain([Sync, Import, PostSendReceive, RegenerateSnapshot]);
+    }
+
+    [Fact]
     public async Task SyncHarmonyRoute_SucceedsWhenRequestScopeAlreadyHasProjectContext()
     {
         using var h = new SyncWorkerTestHarness();

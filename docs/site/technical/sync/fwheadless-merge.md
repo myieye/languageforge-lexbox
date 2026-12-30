@@ -97,5 +97,10 @@ immediately, before *and* after the merge. A blocked project is refused at the t
 checked again when its queued job starts. Only an admin can unblock it (or block a project by hand); there's no
 button for it.
 
+**A project that can't be read completely.** liblcm keeps an object half empty when it can't load all of it, for
+example because of text in a custom field that isn't defined. The rest would look deleted in FieldWorks, and would
+be gone from the file at the next save. So FwHeadless reads the whole lexicon before it merges, and the job stops
+with the name of the record. A project that is opened directly stops at that point too.
+
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data.

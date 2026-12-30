@@ -39,16 +39,28 @@ public class FwDataMiniLcmApi(
     private FwDataBridgeConfig Config => config.Value;
     public const string AudioVisualFolder = "AudioVisual";
     public const string PicturesFolder = "Pictures";
+    private readonly Lazy<LfLcmUi?> _lcmUi = new(() => cacheLazy.Value.ServiceLocator.GetInstance<ILcmUI>() as LfLcmUi);
     public LcmCache Cache
     {
         get
         {
             var cache = cacheLazy.Value;
             // Guard against use-after-dispose (e.g. "Open in FieldWorks" closed the cache mid-request).
-            if (cache.IsDisposed)
-                throw new ObjectDisposedException(nameof(LcmCache),
-                    $"FwData project '{Project.FileName}' was closed during this request (likely opened in FieldWorks or evicted from cache).");
+            if (cache.IsDisposed) throw Closed();
+            LfLcmUi? lcmUi;
+            try
+            {
+                lcmUi = _lcmUi.Value;
+            }
+            catch (Exception) // it's being closed right now
+            {
+                throw Closed();
+            }
+            if (lcmUi?.LoadError is { } error) throw error;
             return cache;
+
+            ObjectDisposedException Closed() => new(nameof(LcmCache),
+                $"FwData project '{Project.FileName}' was closed during this request (likely opened in FieldWorks or evicted from cache).");
         }
     }
     public FwDataProject Project { get; } = project;
@@ -95,6 +107,29 @@ public class FwDataMiniLcmApi(
         if (cacheLazy.Value.IsDisposed) return;
         logger.LogInformation("Saving FW data file {Name}", Cache.ProjectId.Name);
         Cache.ActionHandlerAccessor.Commit();
+    }
+
+    /// <summary>
+    /// liblcm only loads what is asked for. This throws if any of the lexicon can't be read, before a sync has changed something.
+    /// </summary>
+    public void ReadWholeLexicon()
+    {
+        var services = Cache.ServiceLocator;
+        IEnumerable<ICmObject>[] lexicon =
+        [
+            services.GetInstance<ILexEntryRepository>().AllInstances(),
+            services.GetInstance<ILexSenseRepository>().AllInstances(),
+            services.GetInstance<ILexExampleSentenceRepository>().AllInstances(),
+            services.GetInstance<ILexEntryRefRepository>().AllInstances(),
+            services.GetInstance<IMoFormRepository>().AllInstances(),
+            services.GetInstance<IMoMorphSynAnalysisRepository>().AllInstances(),
+            services.GetInstance<ICmPossibilityRepository>().AllInstances(),
+            services.GetInstance<ICmTranslationRepository>().AllInstances(),
+            services.GetInstance<ICmPictureRepository>().AllInstances(),
+            services.GetInstance<IReversalIndexEntryRepository>().AllInstances(),
+        ];
+        foreach (var objects in lexicon)
+        foreach (var _ in objects) { }
     }
 
     public int EntryCount => EntriesRepository.Count;
@@ -753,7 +788,7 @@ public class FwDataMiniLcmApi(
             result.SortComplexForms(ComplexFormHeadwordComparer());
             return result;
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not UnreadableFwDataException)
         {
             var headword = entry.LexEntryHeadwordOrUnknown();
             throw new InvalidOperationException($"Failed to map FW entry to MiniLCM entry '{headword}' ({entry.Guid})", e);

@@ -5,6 +5,11 @@ namespace FwDataMiniLcmBridge.LcmUtils;
 
 public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
 {
+    /// <summary>
+    /// Set once liblcm couldn't load all of an object. It keeps such an object half empty, so from then on nothing may be read or saved.
+    /// </summary>
+    public UnreadableFwDataException? LoadError { get; private set; }
+
     public void DisplayCircularRefBreakerReport(string msg, string caption)
     {
         Console.WriteLine(msg);
@@ -45,6 +50,10 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
     public void ReportException(Exception error, bool isLethal)
     {
         Console.WriteLine("Got exception: {0}: {1}\n{2}", error.GetType(), error.Message, error);
+        if (!isLethal) return;
+        LoadError ??= new UnreadableFwDataException(error);
+        // Also here, or whoever asked for the object would go on with it
+        throw LoadError;
     }
 
     public void ReportDuplicateGuids(string errorText)
