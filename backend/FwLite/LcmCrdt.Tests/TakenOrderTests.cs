@@ -87,6 +87,42 @@ public class TakenOrderTests : IAsyncLifetime
         async Task AssertOrder() => (await _fixture.Api.GetEntry(_entryId))!.Senses.Select(s => s.Id).Should().Equal([.. added, _senseIds[3], _senseIds[1], _senseIds[2]]);
     }
 
+    /// <summary>The same for pictures, which are placed by code of their own</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheFirstPictureLeaves_AndOthersArePutBeforeIt(bool atTheStart)
+    {
+        await AddSenses(1);
+        var pictures = await AddPictures(5);
+        var kept = atTheStart ? (Guid?)null : pictures[0];
+        var gone = atTheStart ? pictures[0] : pictures[1];
+        // others are nearer than 1 to the one before
+        if (!atTheStart) await _fixture.Api.MovePicture(_entryId, _senseIds[0], pictures[2], new BetweenPosition(pictures[0], pictures[1]));
+        await _fixture.Api.DeletePicture(_entryId, _senseIds[0], gone);
+        Guid[] added = [Guid.NewGuid(), Guid.NewGuid()];
+
+        for (var i = 0; i < added.Length; i++)
+            await _fixture.Api.SubmitCreatePicture(_entryId, _senseIds[0], new Picture { Id = added[i] }, new BetweenPosition(i == 0 ? kept : added[i - 1], gone));
+        await _fixture.Api.SubmitMovePicture(_entryId, _senseIds[0], pictures[4], new BetweenPosition(added[^1], gone));
+
+        await AssertOrder();
+        await _fixture.DataModel.RegenerateSnapshots();
+        await AssertOrder();
+
+        async Task AssertOrder() => (await GetPictures()).Select(p => p.Id).Should()
+            .Equal(atTheStart ? [.. added, pictures[4], pictures[1], pictures[2], pictures[3]] : [pictures[0], .. added, pictures[4], pictures[2], pictures[3]]);
+    }
+
+    private async Task<Guid[]> AddPictures(int count)
+    {
+        var ids = new Guid[count];
+        for (var i = 0; i < count; i++) ids[i] = (await _fixture.Api.CreatePicture(_entryId, _senseIds[0], new Picture { Id = Guid.NewGuid() })).Id;
+        return ids;
+    }
+
+    private async Task<List<Picture>> GetPictures() => (await _fixture.Api.GetSense(_entryId, _senseIds[0]))!.Pictures;
+
     /// <summary>Both sides can make the same move. The item's own order isn't taken, so the sync leaves it where it is.</summary>
     [Fact]
     public async Task MovingAnItemToWhereItIs_KeepsItsOrder()
