@@ -1,6 +1,6 @@
 import {connect, createServer, type AddressInfo, type Server, type Socket} from 'node:net';
 
-/** Forwards a local port to FwLiteWeb, so a test can drop the connection the way a network does. */
+/** Forwards a local port to a server, so a test can drop the connection the way a network does. */
 export class CuttableProxy {
   private readonly sockets = new Set<Socket>();
   private isCut = false;
@@ -30,7 +30,11 @@ export class CuttableProxy {
       this.server.once('error', reject);
       this.server.listen(0, '127.0.0.1', resolve);
     });
-    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+    return `http://127.0.0.1:${this.port}`;
+  }
+
+  get port(): number {
+    return (this.server.address() as AddressInfo).port;
   }
 
   cut() {

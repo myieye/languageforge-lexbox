@@ -154,9 +154,9 @@ public class SyncService(
         }
     }
 
-    // Lexbox answers an upload with 401 when the user's role isn't enough
+    // Lexbox answers with 401 when the user's role isn't enough. A refused download comes wrapped.
     private static bool IsRefusal(Exception e) =>
-        e is ApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
+        (e is CrdtSyncException ? e.InnerException : e) is ApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
 
     /// <summary>
     /// The commits a sync showed to be on the server. Downloaded ones aren't included, they got their sync date on arrival.

@@ -9,6 +9,7 @@ using FwLiteShared.Services;
 using FwLiteShared.Sync;
 using FwLiteShared.Tests.AppUpdate;
 using LcmCrdt;
+using LcmCrdt.RemoteSync;
 using LcmCrdt.Changes.Comments;
 using LexCore.Entities;
 using LexCore.Sync;
@@ -123,6 +124,23 @@ public class SyncServiceTests : IAsyncLifetime
         await _device.Sync.ExecuteSync(refreshServerProjects: true);
         _device.Role.Should().Be(UserProjectRole.Editor);
         (await _device.Sync.CountUnsentChanges()).Should().Be(0, "the edit is sent once the user may edit again");
+    }
+
+    // Somebody who was removed from the project may not download either
+    [Fact]
+    public async Task ARefusedDownload_RefreshesTheRole()
+    {
+        _lexbox.Role = ProjectRole.Editor;
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
+        await _device.Edit();
+        _lexbox.Role = ProjectRole.Observer;
+        _lexbox.DownloadResponse = HttpStatusCode.Unauthorized;
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<CrdtSyncException>();
+
+        _device.Role.Should().Be(UserProjectRole.Observer, "asking for the role is also what renews a login that still has the old one");
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
     }
 
     [Fact]
@@ -519,6 +537,7 @@ public class SyncServiceTests : IAsyncLifetime
         public List<Commit> Commits { get; } = [];
         public List<string> Requests { get; } = [];
         public HttpStatusCode UploadResponse { get; set; } = HttpStatusCode.OK;
+        public HttpStatusCode DownloadResponse { get; set; } = HttpStatusCode.OK;
         /// <summary>The user's role in the project. Null if the project isn't listed.</summary>
         public ProjectRole? Role { get; set; }
         public HttpStatusCode MediaResponse { get; set; } = HttpStatusCode.OK;
@@ -540,6 +559,7 @@ public class SyncServiceTests : IAsyncLifetime
                 case "checkConnection":
                     return new HttpResponseMessage(HttpStatusCode.OK);
                 case "changes":
+                    if (DownloadResponse != HttpStatusCode.OK) return new HttpResponseMessage(DownloadResponse) { RequestMessage = request };
                     var known = (await Read<SyncState>(request)).ClientHeads;
                     return Json(new ChangesResult<Commit>(
                         [.. Commits.Where(c => !known.TryGetValue(c.ClientId, out var head) || c.DateTime.ToUnixTimeMilliseconds() > head)],
