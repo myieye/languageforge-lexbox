@@ -207,6 +207,42 @@ public class SenseParentSyncTests : IAsyncLifetime
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 
+    [Theory]
+    [InlineData(true, "pab", "p(a,b)")]
+    [InlineData(false, "pab", "p(a,b),t")]
+    [InlineData(true, "apb", "a,p(b)")]
+    [InlineData(false, "apb", "a,p(b),t")]
+    public async Task SubsensesRestoredWhereTheirParentWasMoved_ComeBackUnderIt(bool toNewEntry, string order, string expected)
+    {
+        var entryId = await CreateEntry("p(a,b),x");
+        var otherId = await CreateEntry("t");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var senses = (await CrdtApi.GetEntry(entryId))!.Senses.ToDictionary(s => s.Gloss["en"]);
+        await CrdtApi.DeleteSense(entryId, _ids["a"]);
+        await CrdtApi.DeleteSense(entryId, _ids["b"]);
+        await Sync(snapshot);
+
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        if (toNewEntry) otherId = (await CrdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "new entry" } } })).Id;
+        Guid? previous = null;
+        Guid? next = toNewEntry ? null : _ids["t"];
+        foreach (var name in order.Select(c => c.ToString()))
+        {
+            var between = new BetweenPosition(previous, next);
+            if (name == "p") await CrdtApi.MoveSense(otherId, _ids[name], between, MoveKind.Reparent);
+            else await CrdtApi.CreateSense(otherId, senses[name], between);
+            previous = _ids[name];
+        }
+        await CrdtApi.CopySenseParents(new Dictionary<Guid, Guid> { [_ids["a"]] = _ids["p"], [_ids["b"]] = _ids["p"] });
+        await Sync(snapshot);
+
+        (await FwTree(otherId)).Should().Be(expected);
+        (await CrdtTree(otherId)).Should().Be(expected);
+        (await FwTree(entryId)).Should().Be("x");
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
     [Fact]
     public async Task ParentDeletedAndItsSubsenseMovedInFwLite_GoesWhereItWasPut()
     {
