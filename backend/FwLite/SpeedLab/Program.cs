@@ -72,6 +72,7 @@ internal static class Program
                 case "fwedits": await FwEdits(s); break;
 #if OURS
                 case "extra": await Extra(s); break;
+                case "reviewall": await ReviewAll(s); break;
 #endif
                 case "counts": await Counts(); break;
                 default: throw new NotSupportedException(phase);
@@ -113,8 +114,11 @@ internal static class Program
         var n = repeat ?? Repeat;
         try
         {
+            var first = Stopwatch.StartNew();
             if (warm) await action(-1);
-            for (var i = 0; i < (Sql ? 1 : n); i++)
+            if (first.Elapsed.TotalSeconds > 8) n = 1;
+            var all = Stopwatch.StartNew();
+            for (var i = 0; i < (Sql ? 1 : n) && all.Elapsed.TotalSeconds < 8; i++)
             {
                 if (Sql) { Console.WriteLine($"##### {op}"); _printSql = true; }
                 var before = Cpu(); var start = Stopwatch.GetTimestamp();
@@ -284,6 +288,12 @@ internal static class Program
         await Measure("edit: delete a part of speech", i => api.DeletePartOfSpeech(pos[3].Id), 1, warm: false);
 #if OURS
         await Measure("ours: a variant link", async i => await api.CreateVariant(Variant.FromEntries(words[i + 321], words[i + 421])));
+        await Measure("ours: an edit, then the list of what needs review", async i =>
+        {
+            var e = words[i + 261]; var after = e.Senses[0].Copy(); after.Gloss["en"] = "again " + i;
+            await api.UpdateSense(e.Id, e.Senses[0], after);
+            await api.CountEntries(null, new FilterQueryOptions(NeedsReview: true));
+        });
         await Measure("ours: mark reviewed", async i => { var r = await api.GetEntryWithReview(words[i + 201].Id); await api.MarkReviewed([new CheckedEntry(words[i + 201].Id, r!.Review.Seen)]); });
 #endif
     }
@@ -494,6 +504,16 @@ internal static class Program
     }
 
 #if OURS
+    private static async Task ReviewAll(IServiceProvider s)
+    {
+        var api = await Open(s);
+        foreach (var ids in (await api.GetAllEntries().ToListAsync()).Select(e => e.Id).Chunk(500))
+        {
+            var reviews = await api.GetEntryReviews(ids);
+            await api.MarkReviewed([.. reviews.Select(r => new CheckedEntry(r.EntryId, r.Seen))]);
+        }
+    }
+
     /// <summary>What only the combined app has: custom fields, variants, reversal entries, review marks</summary>
     private static async Task Extra(IServiceProvider s)
     {
