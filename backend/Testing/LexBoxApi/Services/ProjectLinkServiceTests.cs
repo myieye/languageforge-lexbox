@@ -862,6 +862,20 @@ public class ProjectLinkServiceTests : IAsyncLifetime
         (await _db.RemovedProjectMembers.CountAsync(r => r.ProjectId == _projectId && r.UserId == user)).Should().Be(1);
     }
 
+    [Fact]
+    public async Task AServerThatFreezesWhileItHoldsTheProjectOnlyHoldsUpOthersForAWhile()
+    {
+        var link = await CreateLink();
+        var user = await AddUser();
+        await using var frozen = NewDbContext();
+        await ServiceWith(frozen).BeginAddingMembers(frozen, _projectId);
+
+        // a request gives up after 30 seconds
+        (await Join(link, user).WaitAsync(TimeSpan.FromSeconds(20))).Should().Be(Joined);
+
+        await FluentActions.Awaiting(() => frozen.Projects.CountAsync()).Should().ThrowAsync<Exception>("it must not go on without the lock");
+    }
+
     private async Task WaitForPeopleWhoWaitForTheProject(int count)
     {
         for (var i = 0; i < 100; i++)

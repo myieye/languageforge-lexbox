@@ -465,6 +465,9 @@ public class ProjectLinkService(
     /// </summary>
     private static async Task<bool> LockProjectRow(LexBoxDbContext dbContext, Guid projectId)
     {
+        // A server that freezes or loses its network would hold up everyone who changes members of this project, until they
+        // time out. So nothing slow, such as a mail, may happen in the transaction.
+        await dbContext.Database.ExecuteSqlAsync($"SET LOCAL idle_in_transaction_session_timeout = '10s'");
         var locked = await dbContext.Database.SqlQuery<Guid>($"""
             SELECT "Id" FROM "Projects" WHERE "Id" = {projectId} AND "DeletedDate" IS NULL FOR NO KEY UPDATE
             """).ToListAsync();
