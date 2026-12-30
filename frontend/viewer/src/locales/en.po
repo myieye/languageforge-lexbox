@@ -8351,6 +8351,10 @@ msgstr "The view {0} doesn't show it. Change the view to see it."
 msgid "The word may not have been added. Try again when the connection is back."
 msgstr "The word may not have been added. Try again when the connection is back."
 
+#: src/project/add-words/added-words.svelte.ts
+msgid "The word stays in the dictionary, because something was added to it there."
+msgstr "The word stays in the dictionary, because something was added to it there."
+
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry or sense you select becomes a component of {0}."
 #. Under the title "Link a component". {0} = headword of the open word
