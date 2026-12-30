@@ -260,6 +260,27 @@ test('a write request waits while the plugin shows an entry over it', async ({pa
   await expect(frame.locator('#status')).toHaveText('created');
 });
 
+test('a waiting write request survives a step back in the history', async ({page}) => {
+  await addPluginViaStudio(page, askingPlugin('Stepping back', 'fwlite.openEntry(entry.id, {mode: "view"});'));
+  await projectCard(page, 'Stepping back').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Stepping back"]');
+  await clickInPlugin(frame.locator('#add'));
+  const entryDialog = page.getByRole('dialog', {name: /^View /});
+  await expect(entryDialog).toBeVisible();
+
+  // As when a dialog that was opened from the entry closes, such as a picture
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    history.pushState(null, '');
+    window.addEventListener('popstate', () => resolve(), {once: true});
+    history.back();
+  }));
+  await entryDialog.getByRole('button', {name: 'Close'}).last().click();
+  const approve = page.getByTestId('plugin-write-dialog').getByRole('button', {name: 'Add entry'});
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect(frame.locator('#status')).toHaveText('created');
+});
+
 test('a write request cannot be approved before the browser has drawn it', async ({page}) => {
   await addPluginViaStudio(page, askingPlugin('Not drawn'));
   await projectCard(page, 'Not drawn').getByRole('button', {name: 'Run'}).click();
