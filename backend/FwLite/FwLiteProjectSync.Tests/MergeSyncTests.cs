@@ -626,6 +626,33 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         result.FwdataChanges.Should().BeGreaterThan(0);
     }
 
+    /// <summary>Only FieldWorks still has the refused one, so the CRDT can't put its subsenses behind it</summary>
+    [Fact]
+    public async Task ARefusedMergeOfASenseWithSubsenses_MovesNothingInLite()
+    {
+        var field = Create<IFwMetaDataCacheManaged>().AddCustomField("LexSense", "RefusedParent", CellarPropertyType.OwningAtomic, LexPronunciationTags.kClassId);
+        await CreateEntry(FwData, "X", Sense("x1"), Sense("x2"));
+        await CreateEntry(FwData, "Y", Sense("y1"));
+        FwData.Do(() =>
+        {
+            LexSense("x1").SensesOS.Add(LexSense("x2"));
+            FwData.Cache.DomainDataByFlid.MakeNewObject(LexPronunciationTags.kClassId, LexSense("x1").Hvo, field, -2);
+        });
+        await Sync();
+        await MergeInLite("X", "Y", ("x1", "y1"));
+
+        var order = (await Entry(Crdt, "Y")).Senses.ToDictionary(s => s.Id, s => s.Order);
+
+        await Sync();
+
+        (await Entry(Crdt, "Y")).Senses.ToDictionary(s => s.Id, s => s.Order).Should().Equal(order);
+
+        (await Show(FwData)).Should().EndWith("Y(y1 x1 x2)");
+        LexSense("x2").Owner.Should().Be(LexSense("x1"));
+        await Sync();
+        await ShouldBeInSync();
+    }
+
     /// <summary>Having another writing system in common doesn't count</summary>
     [Fact]
     public async Task SeveralWordsWithTheHeadwordOfOne_KeepEveryForm()
