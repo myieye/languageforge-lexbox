@@ -64,6 +64,10 @@ test.describe('on a small phone', () => {
     await page.getByLabel('One meaning per line').fill(`to carry something heavy on the head over a long distance\tporter\nmoon\tlune`);
     await expect(page.getByLabel('Column')).toBeInViewport({ratio: 1});
     await expect(page.getByRole('button', {name: 'Start with 2 meanings'})).toBeInViewport({ratio: 1});
+    // Long languages wrap
+    const start = page.getByRole('button', {name: 'Start with 2 meanings'});
+    await start.getByText('Start with').evaluate(button => (button.textContent = 'Start with 2 meanings '.repeat(2)));
+    expect(await page.getByRole('dialog').evaluate(({scrollWidth, clientWidth}) => scrollWidth - clientWidth)).toBe(0);
   });
 });
 

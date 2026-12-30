@@ -107,7 +107,7 @@
       {/if}
     </div>
     <Dialog.DialogFooter>
-      <Button disabled={!count || count > MAX_PROMPTS} loading={starting} onclick={start}>
+      <Button class="h-auto min-h-10 whitespace-normal" disabled={!count || count > MAX_PROMPTS} loading={starting} onclick={start}>
         {count ? $plural(count, {one: 'Start with # meaning', other: 'Start with # meanings'}) : $t`Start`}
       </Button>
     </Dialog.DialogFooter>
