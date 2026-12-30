@@ -41,6 +41,10 @@ msgstr ""
 msgid "“{0}” changed an entry"
 msgstr ""
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "\"{0}\" could not be added."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr ""
@@ -5169,6 +5173,7 @@ msgstr ""
 msgid "Try {0}"
 msgstr ""
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte

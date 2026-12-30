@@ -63,6 +63,9 @@
   let allowAnother = $state(false);
   /** The last word that was added while the dialog stayed open */
   let lastAdded = $state.raw<IEntry>();
+  /** Words that could not be saved after the next one was started */
+  let failed = $state.raw<IEntry[]>([]);
+  let typedInNext = false;
 
   // Watch for changes in the open state to detect when the dialog is closed
   $effect(() => {
@@ -158,18 +161,50 @@
 
   /** Clears the form first, so that nothing typed while the word is being saved is lost. */
   async function saveAndStartAnother(newEntry: IEntry) {
-    const unsaved = {entry, sense};
+    const unsaved = {entry, sense, picked: morphType.picked};
     const {lexemeForm: _, ...template} = entryTemplate ?? {};
     startNew(template, senseTemplate);
     await tick();
     focusFirstField();
+    typedInNext = false;
     try {
-      await saveHandler.handleSave(() => api.createEntry(newEntry, createEntryOptions.asIs));
-      lastAdded = newEntry;
+      await add(newEntry);
     } catch (error) {
-      ({entry, sense} = unsaved);
+      if (typedInNext) {
+        failed = [...failed, newEntry];
+      } else {
+        ({entry, sense} = unsaved);
+        morphType.reset(unsaved.picked);
+      }
       throw error;
     }
+  }
+
+  async function add(newEntry: IEntry) {
+    await saveHandler.handleSave(() => api.createEntry(newEntry, createEntryOptions.asIs));
+    lastAdded = newEntry;
+  }
+
+  async function retry(newEntry: IEntry) {
+    if (loading) return;
+    loading = true;
+    try {
+      await add(newEntry);
+      failed = failed.filter(entry => entry !== newEntry);
+      focusFirstField();
+    } finally {
+      loading = false;
+    }
+  }
+
+  function headwordOf(newEntry: IEntry): string {
+    return writingSystemService.viewBestHeadword(newEntry, viewService.currentView) || $t`Untitled`;
+  }
+
+  /** Someone who goes to another word doesn't want to end up at the last one that was added. */
+  function closeForAnotherEntry() {
+    lastAdded = undefined;
+    open = false;
   }
 
   function focusFirstField() {
@@ -218,6 +253,7 @@
 
       allowAnother = !!options?.allowAnother;
       lastAdded = undefined;
+      failed = [];
       startNew(newEntry, newSense);
       open = true;
     });
@@ -294,7 +330,7 @@
 <Dialog.Root bind:open={open}>
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
-  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onkeydowncapture={handleKeydownCapture}
+  <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onkeydowncapture={handleKeydownCapture} oninput={() => typedInNext = true}
     class="sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
@@ -304,11 +340,15 @@
     <div class="min-w-0">
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       {#if allowAnother}
-        <p role="status" class="text-sm text-muted-foreground">
-          {#if lastAdded}
-            {$t`Added "${writingSystemService.viewBestHeadword(lastAdded, viewService.currentView) || $t`Untitled`}"`}
-          {/if}
+        <p aria-live="polite" class="text-sm text-muted-foreground">
+          {#if lastAdded}{$t`Added "${headwordOf(lastAdded)}"`}{/if}
         </p>
+        {#each failed as newEntry (newEntry.id)}
+          <div class="mb-2 flex items-center justify-between gap-2 text-sm" role="alert">
+            <p class="text-destructive">{$t`"${headwordOf(newEntry)}" could not be added.`}</p>
+            <Button variant="outline" size="xs" disabled={loading} onclick={() => retry(newEntry)}>{$t`Try again`}</Button>
+          </div>
+        {/each}
       {/if}
       <OverrideFields shownFields={[
         'lexemeForm', 'citationForm',
@@ -341,7 +381,7 @@
         </Editor.Root>
       </OverrideFields>
       <DuplicateCheckSection entry={storedEntry} {sense}
-        onNavigateToEntry={() => open = false} />
+        onNavigateToEntry={closeForAnotherEntry} />
     </div>
     {#if errors.length}
       <div class="text-end space-y-2">

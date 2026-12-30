@@ -101,10 +101,11 @@
     () => {
       if (!typeToFilter.active) filterValue = '';
       extraPages = 0;
-      if (open && value) {
+      if (open && value && !typeToFilter.active) {
         const current = itemValue(value);
         // After mount: the command list highlights its first item once the items register
         requestAnimationFrame(() => {
+          if (typeToFilter.active) return;
           highlighted = current;
           void tick().then(() =>
             commandRef?.querySelector('[data-command-item][data-selected]')?.scrollIntoView({block: 'nearest'}),

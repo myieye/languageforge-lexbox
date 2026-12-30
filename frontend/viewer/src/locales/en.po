@@ -36,6 +36,10 @@ msgstr "“{0}” can now make changes without asking. You can change this from 
 msgid "“{0}” changed an entry"
 msgstr "“{0}” changed an entry"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "\"{0}\" could not be added."
+msgstr "\"{0}\" could not be added."
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
@@ -5164,6 +5168,7 @@ msgstr "Trusted"
 msgid "Try {0}"
 msgstr "Try {0}"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte

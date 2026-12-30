@@ -46,7 +46,7 @@ test.describe('Adding one word after another', () => {
     await expect(field(page, 'partOfSpeechId').getByRole('combobox')).toBeFocused();
     await page.keyboard.press('ControlOrMeta+Enter');
 
-    await expect(dialog(page).getByRole('status')).toHaveText('Added "zzone"');
+    await expect(dialog(page).getByText('Added "')).toHaveText('Added "zzone"');
     await expect(word(page)).toBeFocused();
     await expect(word(page)).toHaveValue('');
     await expect(gloss(page)).toHaveValue('');
@@ -54,7 +54,7 @@ test.describe('Adding one word after another', () => {
 
     await page.keyboard.type('zztwo');
     await page.keyboard.press('ControlOrMeta+Enter');
-    await expect(dialog(page).getByRole('status')).toHaveText('Added "zztwo"');
+    await expect(dialog(page).getByText('Added "')).toHaveText('Added "zztwo"');
     const [one, two] = await stored(page, 'zz');
     expect(one).toEqual({word: 'zzone', gloss: 'first', partOfSpeech: 'Noun', publications: one.publications});
     expect(two).toEqual({word: 'zztwo', gloss: undefined, partOfSpeech: undefined, publications: one.publications});
@@ -80,7 +80,7 @@ test.describe('Adding one word after another', () => {
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(word(page)).toHaveValue('');
     await page.keyboard.type('zznext');
-    await expect(dialog(page).getByRole('status')).toHaveText('Added "zzslow"');
+    await expect(dialog(page).getByText('Added "')).toHaveText('Added "zzslow"');
     await expect(word(page)).toHaveValue('zznext');
     await page.keyboard.press('Enter');
     await expect(dialog(page)).toBeHidden({timeout: 10_000});
@@ -98,6 +98,64 @@ test.describe('Adding one word after another', () => {
     await expect(word(page)).toHaveValue('zzlost');
     await expect(gloss(page)).toHaveValue('kept');
     await expect(dialog(page).getByText('Added "')).toHaveCount(0);
+  });
+
+  test('a word that could not be saved leaves the next one alone, and can be tried again', async ({page}) => {
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const create = api.createEntry.bind(api);
+      api.createEntry = async () => {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        api.createEntry = create;
+        throw new Error('disk full');
+      };
+    });
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzlost');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(word(page)).toHaveValue('');
+    await page.keyboard.type('zznext');
+    const alert = dialog(page).getByRole('alert').filter({hasText: '"zzlost" could not be added.'});
+    await expect(alert).toBeVisible();
+    await expect(word(page)).toHaveValue('zznext');
+    await alert.getByRole('button', {name: 'Try again'}).click();
+    await expect(alert).toHaveCount(0);
+    await expect(dialog(page).getByText('Added "zzlost"')).toBeVisible();
+    await expect(word(page)).toHaveValue('zznext');
+    expect(await stored(page, 'zz')).toHaveLength(1);
+  });
+
+  test('a morph type that was picked comes back with the word', async ({page}) => {
+    await page.locator('button:has(.i-mdi-layers)').first().click();
+    await page.getByRole('radio', {name: /FieldWorks Classic/}).click();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+      window.__PLAYWRIGHT_UTILS__.demoApi.createEntry = () => Promise.reject(new Error('disk full'));
+    });
+    await page.keyboard.press('ControlOrMeta+e');
+    const dialog = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'New Entry'})});
+    const morphType = dialog.locator('[data-field-id="morphType"]:visible').getByRole('combobox');
+    await dialog.locator('[data-field-id="lexemeForm"] input').first().fill('zzroot');
+    await morphType.click();
+    await page.getByRole('option', {name: 'root', exact: true}).click();
+    await expect(morphType).toHaveText('root');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(page.getByText('disk full').first()).toBeVisible();
+    await expect(dialog.locator('[data-field-id="lexemeForm"] input').first()).toHaveValue('zzroot');
+    await expect(morphType).toHaveText('root');
+  });
+
+  test('going to a possible duplicate opens that one, not the last one added', async ({page}) => {
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzadded');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(dialog(page).getByText('Added "zzadded"')).toBeVisible();
+    await word(page).fill('baba');
+    await dialog(page).getByText(/already exist/i).first().click(); // the first match starts expanded
+    await dialog(page).getByRole('button', {name: 'Go to word'}).click();
+    await expect(dialog(page)).toBeHidden();
+    await page.waitForTimeout(500);
+    await expect(page.locator('header').getByRole('heading', {name: 'baba'})).toBeVisible();
   });
 
   test('a word that is missing stops it, and is asked for', async ({page}) => {
