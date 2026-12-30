@@ -46,12 +46,12 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
   };
 }
 
-export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => void {
+export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => () => void {
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   return (edited, typedTexts) => {
     const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView);
     const text = typedTexts.join('\n');
-    AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
+    return AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
   };
 }
