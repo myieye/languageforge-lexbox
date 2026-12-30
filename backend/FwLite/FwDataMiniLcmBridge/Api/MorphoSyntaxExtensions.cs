@@ -31,8 +31,7 @@ public static class MorphoSyntaxExtensions
         if (entry.AllSenses.Any(other => other != sense && other.MorphoSyntaxAnalysisRA == msa))
         {
             msa = CopyMsa(msa, entry);
-            // the setter moves the text analyses of this sense to the copy
-            sense.MorphoSyntaxAnalysisRA = msa;
+            sense.SetCopy(msa);
         }
 
         SetMsaPartOfSpeech(msa, pos);
@@ -65,6 +64,7 @@ public static class MorphoSyntaxExtensions
 
         // before the move, because liblcm deletes an unused MSA through the entry of the sense that used it last
         foreach (var user in senses) KeepMsaWithinItsEntry(user.MorphoSyntaxAnalysisRA);
+        KeepMsasThatOnlyTextsName(senses);
         var copies = new List<(ILexSense User, IMoMorphSynAnalysis Msa)>();
         foreach (var users in senses.GroupBy(s => s.MorphoSyntaxAnalysisRA).ToArray())
         {
@@ -87,6 +87,23 @@ public static class MorphoSyntaxExtensions
         foreach (var moved in senses) MergeIntoEqualMsa(moved);
         // liblcm clears the MSA of text analyses without a sense when it deletes an unused one
         foreach (var (bundle, user) in textAnalyses) bundle.MsaRA ??= user.MorphoSyntaxAnalysisRA;
+    }
+
+    /// <summary>
+    /// Text analyses of a sense that moves get its MSA. liblcm deletes an MSA that no sense uses as soon as one analysis gets another,
+    /// and clears it in all others. Those of other senses, or without one, get a copy.
+    /// </summary>
+    private static void KeepMsasThatOnlyTextsName(ILexSense[] senses)
+    {
+        var msas = senses.SelectMany(sense => sense.ReferringObjects.OfType<IWfiMorphBundle>()).Select(bundle => bundle.MsaRA).OfType<IMoMorphSynAnalysis>().Distinct().ToArray();
+        foreach (var msa in msas) KeepMsaWithinItsEntry(msa);
+        foreach (var msa in msas.Where(msa => msa.Owner is ILexEntry && msa.ReferringObjects.All(user => user is IWfiMorphBundle)).ToArray())
+        {
+            var others = msa.ReferringObjects.OfType<IWfiMorphBundle>().Where(bundle => !senses.Contains(bundle.SenseRA)).ToArray();
+            if (others.Length == 0) continue;
+            var copy = CopyMsa(msa, (ILexEntry)msa.Owner);
+            foreach (var bundle in others) bundle.MsaRA = copy;
+        }
     }
 
     /// <summary>For before a delete in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
@@ -121,7 +138,7 @@ public static class MorphoSyntaxExtensions
             if (isNeededByItsEntry)
             {
                 var copy = CopyMsa(msa, users.Key);
-                foreach (var user in users) user.MorphoSyntaxAnalysisRA = copy;
+                foreach (var user in users) user.SetCopy(copy);
             }
             else
             {
@@ -129,6 +146,19 @@ public static class MorphoSyntaxExtensions
                 users.Key.MorphoSyntaxAnalysesOC.Add(msa);
             }
         }
+    }
+
+    /// <summary>
+    /// The text analyses that have the MSA of the sense get the copy too.
+    /// liblcm would also give it to those with another MSA, and delete that if no sense uses it. Others could name it, and it could be what the sense gets next.
+    /// </summary>
+    private static void SetCopy(this ILexSense sense, IMoMorphSynAnalysis copy)
+    {
+        var msa = sense.MorphoSyntaxAnalysisRA;
+        var otherAnalyses = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(bundle => bundle.MsaRA is { } other && other != msa).ToArray();
+        foreach (var bundle in otherAnalyses) bundle.SenseRA = null;
+        sense.MorphoSyntaxAnalysisRA = copy;
+        foreach (var bundle in otherAnalyses) bundle.SenseRA = sense;
     }
 
     private static IMoMorphSynAnalysis CopyMsa(IMoMorphSynAnalysis source, ILexEntry entry)
