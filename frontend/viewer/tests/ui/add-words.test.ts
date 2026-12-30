@@ -445,13 +445,14 @@ test.describe('on a computer', () => {
 
   test('a lost connection while looking for the word keeps it', async ({page}) => {
     const ui = await openPage(page, true);
-    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
+    await stallSearch(page);
     await ui.word.fill('zzkali');
     await ui.word.press('Enter');
     await ui.gloss.fill('fierce');
     await ui.gloss.press('Enter');
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
     await expect(ui.card).toHaveAttribute('data-status', 'failed');
+    await answerSearch(page); // only a call from before the connection was lost never gets an answer
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
   });
