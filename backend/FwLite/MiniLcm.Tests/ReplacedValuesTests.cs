@@ -1,5 +1,7 @@
 using System.Reflection;
+using System.Text;
 using MiniLcm.Exceptions;
+using MiniLcm.RichText;
 using MiniLcm.SyncHelpers;
 
 namespace MiniLcm.Tests;
@@ -91,6 +93,83 @@ public class ReplacedValuesTests
             FluentActions.Invoking(() => ReplacedValues.ThrowIfNotStill(Base, current)).Should().Throw<ChangedMeanwhileException>();
             ReplacedValues.ThrowIfAny(Base, Base.Copy(), current);
         });
+    }
+
+    [Fact]
+    public void AnEditOfTheFormattingOnly_NoticesANewerText()
+    {
+        var bold = Base.Copy();
+        bold.Senses[0].Definition["en"] = new RichString([new RichSpan { Text = "text 1", Ws = "en", Bold = RichTextToggle.On }]);
+        var before = Base.Copy();
+        before.Senses[0].Definition["en"] = new RichString("text 1", "en");
+        var theirs = Base.Copy();
+        theirs.Senses[0].Definition["en"] = new RichString("text 2", "en");
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(before, bold, theirs)).Should().Throw<ChangedMeanwhileException>();
+        ReplacedValues.ThrowIfAny(before, bold, before);
+    }
+
+    [Fact]
+    public void ComparesEachWritingSystem()
+    {
+        var before = Base.Copy();
+        before.Senses[0].Gloss = new() { { "en", "text" }, { "fr", "texte" } };
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        var beside = before.Copy();
+        beside.Senses[0].Gloss["fr"] = "theirs";
+        ReplacedValues.ThrowIfAny(before, own, beside);
+        var same = before.Copy();
+        same.Senses[0].Gloss["en"] = "theirs";
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(before, own, same)).Should().Throw<ChangedMeanwhileException>();
+    }
+
+    [Fact]
+    public void TextsThatAreStoredComposed_AreTheSame()
+    {
+        // An edit arrives decomposed, but a text can have been stored before that was done
+        Entry WithGloss(string gloss, NormalizationForm form)
+        {
+            var entry = Base.Copy();
+            entry.Senses[0].Gloss["en"] = gloss.Normalize(form);
+            entry.Senses[0].Definition["en"] = new RichString(gloss.Normalize(form), "en");
+            return entry;
+        }
+        var seen = WithGloss("\u00e9t\u00e9", NormalizationForm.FormD);
+        var stored = WithGloss("\u00e9t\u00e9", NormalizationForm.FormC);
+        ReplacedValues.ThrowIfAny(seen, WithGloss("mine", NormalizationForm.FormD), stored);
+        ReplacedValues.ThrowIfNotStill(seen, stored);
+    }
+
+    [Fact]
+    public void TakingAPartAway_NoticesWhatItGotMeanwhile()
+    {
+        var withoutSense = Base with { Senses = [] };
+        var withoutExample = Base.Copy();
+        withoutExample.Senses[0].ExampleSentences.Clear();
+        Action<Entry>[] changes =
+        [
+            e => e.Senses[0].ExampleSentences.Add(new() { Id = Guid.NewGuid() }),
+            e => e.Senses[0].Pictures.Add(new() { Id = Guid.NewGuid(), MediaUri = new(Guid.NewGuid(), "test") }),
+            e => e.Senses[0].Gloss["fr"] = "theirs",
+            e => e.Senses[0].ExampleSentences[0].Sentence["en"] = new RichString("theirs", "en"),
+        ];
+        foreach (var change in changes)
+        {
+            var current = Base.Copy();
+            change(current);
+            FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutSense, current)).Should().Throw<ChangedMeanwhileException>();
+        }
+
+        var translated = Base.Copy();
+        translated.Senses[0].ExampleSentences[0].Translations.Add(new() { Id = Guid.NewGuid() });
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutExample, translated)).Should().Throw<ChangedMeanwhileException>();
+
+        var besideIt = Base.Copy();
+        besideIt.Senses[0].Gloss["en"] = "theirs";
+        besideIt.Senses.Add(new() { Id = Guid.NewGuid() });
+        ReplacedValues.ThrowIfAny(Base, withoutExample, besideIt);
+        ReplacedValues.ThrowIfAny(Base, withoutSense, Base.Copy());
+        ReplacedValues.ThrowIfAny(Base, withoutSense, withoutSense);
     }
 
     private static Entry With(Type type, string field, int value)
