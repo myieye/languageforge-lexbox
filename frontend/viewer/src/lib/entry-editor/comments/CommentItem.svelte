@@ -4,6 +4,7 @@
   import {Textarea} from '$lib/components/ui/textarea';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import HistoryView from '$lib/history/HistoryView.svelte';
+  import {reportUnsavedText} from '$lib/open-project/unsaved-text';
   import {useFeatures} from '$lib/services/feature-service';
   import {cn} from '$lib/utils';
   import {t} from 'svelte-i18n-lingui';
@@ -38,6 +39,8 @@
   const drafts = useCommentDrafts();
   const draftText = $derived(drafts.get(comment.id)?.text ?? comment.text);
   let showHistoryView = $state(false);
+
+  reportUnsavedText(() => editing && draftText !== comment.text);
 
   const isEdited = $derived(
     new Date(comment.updatedAt).getTime() !== new Date(comment.createdAt).getTime()

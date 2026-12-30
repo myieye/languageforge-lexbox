@@ -19,6 +19,7 @@ export type ProjectLinkAnswer =
 export type ProjectLinkView = {
   answer: ProjectLinkAnswer;
   linkId?: string | null;
+  projectId?: string | null;
   projectName?: string | null;
   projectCode?: string | null;
   invitedBy?: string | null;

@@ -34,6 +34,11 @@ public class ProjectLinkController(
     public record JoinResult(ProjectLinkAnswer Answer);
     public record TurnInput([property: System.Text.Json.Serialization.JsonRequired] Guid LinkId, [property: System.Text.Json.Serialization.JsonRequired] bool On);
 
+    /// <summary>Not found when project links are switched off, like everything here.</summary>
+    [HttpGet("enabled")]
+    [AllowAnonymous]
+    public IActionResult Enabled() => NoContent();
+
     [HttpPost("open")]
     [AllowAnonymous]
     public async Task<ActionResult<ProjectLinkView>> Open(KeyInput input)
