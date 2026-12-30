@@ -199,6 +199,73 @@ export const lists = {
     if (this.healthy) for (let i = 0; i < 30 && await this.dialogTitle(); i++) await wait(50);
     return `for ${target}: ${done}`;
   },
+  /** The answer to "Add as new meaning" is lost, somebody else changes that meaning, and then it is tried again. */
+  async lostAnswer([which, , whose, more]) {
+    await this.recover();
+    await this.escapeAll();
+    if (!(await this.click(this.p.getByRole('button', {name: /^New word$/})))) return 'no button';
+    await wait(300);
+    await this.sync();
+    const {item} = this.p.robot, words = [...this.model.places].filter(([k, v]) => k.endsWith('/lexemeForm/seh') && v.size === 1 && [...v][0]).map(([k, v]) => [k.split('/')[0], [...v][0]]);
+    const [target, text] = pick(words, which) ?? [];
+    if (!text || item?.kind !== 'word' || item.values.size || words.filter(([, t]) => t === text).length > 1) return 'instead continued a draft';
+    const lexeme = (await this.fields()).find((f) => f.dialog && f.field === 'lexemeForm' && f.ws === 'seh');
+    if (!lexeme || !(await this.click(this.p.locator(`[data-robot="${lexeme.i}"]`)))) return 'no field';
+    await this.p.keyboard.type(text);
+    item.values.set('lexemeForm/seh', text);
+    await this.type([0, 1, 0, 0], 'gloss');
+    const typed = item.values.get('gloss/en');
+    if (!typed) return 'no gloss in English';
+    const press = async () => {
+      const strip = this.dialog().getByRole('button', {name: /already exist/}).first(), button = this.dialog().getByRole('button', {name: /^Add as new (meaning|sense) of/}).first();
+      await strip.waitFor({timeout: 6000}).catch(() => {});
+      await wait(300);
+      if (!(await button.count())) { await this.click(strip); await wait(400); }
+      if (!(await button.count())) { await this.click(this.dialog().locator('li button').filter({hasText: text}).first()); await wait(400); }
+      return this.click(button);
+    };
+    const find = async () => (await this.app.api(this.code, 'GET', 'entry/' + target)).senses.find((s) => s.gloss.en === typed);
+    this.p.robot.deaf = true; // nothing from the backend arrives any more
+    if (!(await press())) { this.p.robot.deaf = false; return 'no such word found'; }
+    let sense;
+    for (let i = 0; i < 100 && !sense; i++) { sense = await find(); if (!sense) await wait(100); }
+    if (!sense) { this.p.robot.deaf = false; return 'the meaning did not arrive'; }
+    await this.app.kill();
+    await wait(300);
+    this.p.robot.deaf = false;
+    await this.app.start();
+    // somebody else
+    const e = await this.app.api(this.code, 'GET', 'entry/' + target), after = structuredClone(e), s = after.senses.find((x) => x.id === sense.id), theirs = this.token();
+    const field = whose < 0.5 ? 'gloss' : 'definition';
+    s[field].en = field === 'gloss' ? theirs : {spans: [{text: theirs, ws: 'en'}]};
+    await this.app.api(this.code, 'PUT', 'entry/' + target, {before: e, after});
+    // from now on it is a meaning like any other
+    this.model.items = this.model.items.filter((i) => i !== item);
+    this.model.expect(sense.id + '/@in', target);
+    this.model.expect(sense.id + '/gloss/en', field === 'gloss' ? theirs : typed);
+    if (field === 'definition') this.model.expect(sense.id + '/definition/en', theirs);
+    // the second try, also when the page has reloaded
+    await wait(1500);
+    await this.p.waitForFunction(() => !/Opening project/.test(document.body.innerText), undefined, {timeout: 20000}).catch(() => {});
+    if (!(await this.dialogTitle())) { await this.click(this.p.getByRole('button', {name: /^New word$/})); await wait(700); }
+    const gloss = (await this.fields()).find((f) => f.dialog && f.field === 'gloss' && f.ws === 'en');
+    if (!gloss || tidy(gloss.text) !== typed) return `${sense.id}, not offered again: ${gloss?.text}`;
+    let own = typed;
+    if (more < 0.7) { // typed on, or in another field, before the second try
+      const other = field === 'gloss' ? (await this.fields()).find((f) => f.dialog && f.field === 'gloss' && f.ws === 'fr') : gloss, t = this.token();
+      if (other && await this.click(this.p.locator(`[data-robot="${other.i}"]`))) {
+        await this.p.keyboard.press('End');
+        await this.p.keyboard.type((other === gloss ? ' ' : '') + t);
+        own = other === gloss ? typed + ' ' + t : t;
+        this.model.expect(`${sense.id}/gloss/${other.ws}`, own);
+      }
+    }
+    if (!(await press())) return `${sense.id}, no second try`;
+    for (let i = 0; i < 60 && await this.dialogTitle(); i++) await wait(100);
+    if (await this.dialogTitle()) return `${sense.id}, the second try did not end`;
+    this.p.robot.item = undefined;
+    return `${sense.id} in ${text}: they wrote ${field} "${theirs}", the second try had "${own}"`;
+  },
   async escapeAll() {
     for (let i = 0; i < 4 && await this.dialogTitle(); i++) { await this.p.keyboard.press('Escape'); await wait(300); await this.sync(); }
   },

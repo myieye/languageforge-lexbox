@@ -33,4 +33,6 @@ export const plants = {
   hiddenMeaning: {find: 'takeDraft(entry().id, entry().senses) ??', replace: ''},
   hiddenWord: {find: 'if (wanted) continueDraft(wanted);\n\t\t\telse startNew(unfinished[0]);', replace: 'startNew();'},
   hiddenCaption: {find: 'const draft = drafts.get($$props.draftId);\n\t\tconst { merged', replace: 'const draft = undefined;\n\t\tconst { merged'},
+  /** The second try writes the whole meaning, over what somebody else changed since the first. */
+  overwrite: {find: 'if (sameMeaning(sense, after)) return {', replace: 'if (!sameMeaning(stored, after)) { await this.getApi().updateSense(entry.id, { ...stored, entryId: entry.id }, after); return { entry: await this.#entryWith(sense.id, entry.id), sense: after }; } if (sameMeaning(sense, after)) return {'},
 };

@@ -24,15 +24,15 @@ export const profiles = {
     back: 3, forward: 1, reload: 2, page: 2, comment: 2, size: 1, filter: 1, view: 1},
   /** Mostly pictures, recordings, lists and links, some of it while the backend is slow or gone */
   media: {type: 8, leave: 2, openWord: 6, step: 3, addMeaning: 2, addExample: 2, newWord: 2, submit: 4, cancel: 0.7, escape: 3, enter: 0.7, back: 3, forward: 1, reload: 2, comment: 2, size: 1.5,
-    picture: 4, caption: 3, deletePicture: 0.7, record: 4, partOfSpeech: 5, domains: 5, link: 5, unlink: 1.5, addToExisting: 3,
+    picture: 4, caption: 3, deletePicture: 0.7, record: 4, partOfSpeech: 5, domains: 5, link: 5, unlink: 1.5, addToExisting: 3, lostAnswer: 1.2,
     deleteMeaning: 0.7, deleteWord: 0.7, restore: 1, otherText: 2, otherPicks: 2.5, otherDeletes: 0.7, window: 2.5, freeze: 3, lock: 0.7, killApp: 1, closeTab: 0.5, task: 1},
   /** Mostly typing and moving on while the backend is slow or gone */
   rough: {type: 18, leave: 1, openWord: 6, step: 4, back: 4, forward: 2, reload: 3, freeze: 5, killApp: 1.5, window: 2, closeTab: 0.7, otherText: 3, otherDeletes: 0.7,
-    addMeaning: 3, addExample: 2, newWord: 3, submit: 3, escape: 2, size: 2, comment: 2, task: 3, addWords: 2, deleteWord: 0.7, restore: 1.5, page: 1, picture: 1.5, caption: 1, record: 1.5, partOfSpeech: 2, domains: 2, link: 1.5, addToExisting: 1.5, otherPicks: 1},
+    addMeaning: 3, addExample: 2, newWord: 3, submit: 3, escape: 2, size: 2, comment: 2, task: 3, addWords: 2, deleteWord: 0.7, restore: 1.5, page: 1, picture: 1.5, caption: 1, record: 1.5, partOfSpeech: 2, domains: 2, link: 1.5, addToExisting: 1.5, otherPicks: 1, lostAnswer: 0.5},
   wide: {type: 16, leave: 3, openWord: 6, step: 2, addMeaning: 3, addExample: 2, newWord: 3, submit: 5, cancel: 1, escape: 3, enter: 2,
     back: 3, forward: 1, reload: 2, page: 1, comment: 2, size: 2, filter: 0.5, view: 0.7, deleteMeaning: 1, deleteExample: 1, deleteWord: 1, restore: 2,
     otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 0.7, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3, version: 1.5, merge: 1.5, undoMerge: 0.8,
-    picture: 1.5, caption: 1.2, deletePicture: 0.4, record: 1.5, partOfSpeech: 2, domains: 2, link: 2, unlink: 0.7, addToExisting: 1.5, otherPicks: 1},
+    picture: 1.5, caption: 1.2, deletePicture: 0.4, record: 1.5, partOfSpeech: 2, domains: 2, link: 2, unlink: 0.7, addToExisting: 1.5, otherPicks: 1, lostAnswer: 0.5},
 };
 
 /** The same seed always gives the same list. `r` says which field, word etc., as a share of what there is then. */
@@ -99,6 +99,10 @@ export class Robot {
     p.on('pageerror', (e) => this.note('  page error:', e.message.slice(0, 200)));
     p.on('console', (m) => { if (m.type() === 'error' && !/negotiat|ERR_CONN|status of 404|WebSocket|Failed to fetch/i.test(m.text())) this.note('  console:', m.text().slice(0, 200)); });
     p.on('dialog', (d) => void d.accept().catch(() => {}));
+    await p.routeWebSocket(/_blazor/, (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((m) => { if (!p.robot.deaf) ws.send(m); });
+    });
     p.robot = {pending: undefined, item: undefined, comment: undefined, edits: []};
     this.pages.push(p);
     this.p = p;
@@ -208,11 +212,13 @@ export class Robot {
   }
   /** Text that nobody left, or that the app couldn't store before it died, may be gone. */
   async lose(p, {all}) {
+    this.keptAtEnd = await this.drafts(p);
     const x = p.robot.pending;
     p.robot.pending = undefined;
     if (x) this.model.allow(x.key, x.after);
     if (all) for (const {key, before} of p.robot.edits) this.model.allow(key, before);
-    for (const item of this.model.items) if (item.page === p && item.status !== 'dropped' && (item.status !== 'submitted' || all)) item.status = 'maybe';
+    const kept = tokens(this.keptAtEnd); // its save hasn't been answered
+    for (const item of this.model.items) if (item.page === p && item.status !== 'dropped' && (item.status !== 'submitted' || all || tokens([...item.values.values()].join(' ')).some((t) => kept.includes(t)))) item.status = 'maybe';
   }
   /** Finds out what became of the dialog, without assuming that a click did what it should. */
   async sync() {
@@ -510,7 +516,7 @@ async function settle(robot, when) {
     const drafts = (await Promise.all(robot.pages.map((p) => robot.drafts(p)))).join('');
     result = robot.model.judge(await robot.stored(), robot.comments(), robot.said, drafts, when === 'at the end' ? (await Promise.all(robot.pages.map((p) => p.evaluate(() => [...document.querySelectorAll('[role=dialog] input,[role=dialog] textarea,[role=dialog] [contenteditable=true]')].map((e) => e.value ?? e.innerText).join(' ')).catch(() => '')))).join(' ') : '');
     const unsaved = (await Promise.all(robot.pages.map((p) => robot.unsaved(p)))).some(Boolean);
-    if (!result.findings.length && !unsaved) break;
+    if (!result.findings.length && !unsaved && !result.notes.some((n) => n.why === 'draft' && /^(text of )?new /.test(n.kind))) break; // a save may still be on its way
     if (i === 23 && unsaved) result.findings.push({kind: 'still unsaved', expected: '', found: drafts.slice(0, 600)});
     await wait(300);
   }
