@@ -439,6 +439,25 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>FLEx makes a link without a type "unspecified", and so does Lite when somebody adds one</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task TheSameLinkFromBothSides_IsNotUnspecifiedBesideARealType(bool unspecifiedInLite, bool unspecifiedInFieldWorks)
+    {
+        await Import();
+        await Crdt.CreateVariant(Link(null, unspecifiedInLite ? VariantTypeRef.UnspecifiedId : Free));
+        await FwData.CreateVariant(Link(null, unspecifiedInFieldWorks ? VariantTypeRef.UnspecifiedId : Free));
+
+        await Sync();
+
+        var expected = unspecifiedInLite && unspecifiedInFieldWorks ? VariantTypeRef.UnspecifiedId : Free;
+        (await TypesOf(Crdt, _variant)).Should().Equal(expected);
+        (await TypesOf(FwData, _variant)).Should().Equal(expected);
+        await ShouldBeInSync();
+    }
+
     [Theory]
     [InlineData(Side.FwData, "main")]
     [InlineData(Side.FwData, "variant")]
@@ -1312,6 +1331,35 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
             (await VariantOf(api, _variant)).Should().ContainSingle().Which.Types.Should().HaveCount(2);
         LexVariant.VariantEntryRefs.Single().Guid.Should().Be(refId);
+        await ShouldBeInSync();
+    }
+
+    /// <summary>The saved snapshot doesn't have a link that was hidden, so to the sync it looks new in FieldWorks</summary>
+    [Fact]
+    public async Task ALinkEditedInFieldWorksWhileLiteHidesIt_KeepsTheEdits()
+    {
+        await FwData.CreateVariant(LinkWithEverything(SenseId));
+        await Import();
+        await FwData.MoveSense(_variant.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Sync();
+
+        await FwData.MoveSense(_main.Id, SenseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        var link = (await VariantOf(FwData, _variant)).Single();
+        await FwData.UpdateVariant(link, link with
+        {
+            Types = [new() { Id = Dialectal }, new() { Id = Spelling }],
+            HideMinorEntry = false,
+            Comment = new() { { "en", new RichString("from FieldWorks", "en") } },
+        });
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var synced = (await VariantOf(api, _variant)).Should().ContainSingle().Subject;
+            synced.Types.Select(t => t.Id).Should().Contain([Dialectal, Spelling]);
+            synced.HideMinorEntry.Should().BeFalse();
+            synced.Comment["en"].GetPlainText().Should().Be("from FieldWorks");
+        }
         await ShouldBeInSync();
     }
 

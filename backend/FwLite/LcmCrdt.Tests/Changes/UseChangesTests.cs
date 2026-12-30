@@ -285,8 +285,6 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var removeVariantTypeChange = new RemoveVariantTypeChange(variant.Id, variantType2.Id);
         yield return new ChangeWithDependencies(removeVariantTypeChange, [addVariantTypeChange]);
 
-        yield return new ChangeWithDependencies(new MoveComponentWithSenseChange(complexFormComponent.Id), [createComplexFormComponentChange, setSenseEntryChange]);
-
         var setSenseOrderChange = new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 10);
         yield return new ChangeWithDependencies(setSenseOrderChange, [createSenseChange]);
 

@@ -7,7 +7,7 @@ using SIL.Harmony.Changes;
 
 namespace LcmCrdt.Tests.Changes;
 
-/// <summary>A variant link to a sense stores only the sense, so it needs nothing when the sense moves</summary>
+/// <summary>A variant link to a sense also stores the entry of the sense, which a reaction keeps right when the sense moves</summary>
 public class VariantToSenseTests
 {
     private sealed record Setup(TwoDevices Devices, Entry Variant, Entry[] Mains, Guid[] Senses, Guid[] Types) : IAsyncDisposable
@@ -56,7 +56,7 @@ public class VariantToSenseTests
                 new DeleteChange<Entry>(s.Mains[0].Id),
                 new MoveSenseToEntryChange(s.Senses[0], s.Mains[1].Id, 2),
                 new MoveSenseToEntryChange(s.Senses[0], s.Mains[2].Id, 2),
-                new AddVariantChange(Guid.NewGuid(), s.Variant.Id, null, s.Senses[0]),
+                new AddVariantChange(Guid.NewGuid(), s.Variant.Id, s.Mains[0].Id, s.Senses[0]),
             ];
             var time = DateTimeOffset.UtcNow;
             foreach (var (i, minute) in order.Select((i, minute) => (i, minute)))
@@ -151,6 +151,43 @@ public class VariantToSenseTests
         await s.Devices.Sync(false);
 
         (await Setup.Shown(s.Devices.First)).Should().ContainSingle().Which.Should().Contain(s.Types[0].ToString()).And.Contain("main2");
+    }
+
+    /// <summary>When a merge in FieldWorks moves the senses to another entry and deletes the old one, only a link made offline to something that is gone is lost</summary>
+    [Theory]
+    [InlineData("link, move, delete", true)]
+    [InlineData("move, link, delete", true)]
+    [InlineData("move, delete, link", true)]
+    [InlineData("move, delete, link to the entry", false)]
+    [InlineData("link to the entry, move, delete", false)]
+    [InlineData("move, delete, delete sense, link", false)]
+    [InlineData("link, move, delete, delete sense", false)]
+    public async Task ALinkMadeOfflineDuringAMerge_IsLostOnlyWithWhatItLinks(string history, bool kept)
+    {
+        await using var s = await Setup.Create();
+        var time = DateTimeOffset.UtcNow;
+        var commits = history.Split(", ").Select((step, i) => SyncedCommit.Create(time.AddMinutes(i + 1), step switch
+        {
+            "link" => new IChange[] { new AddVariantChange(Guid.NewGuid(), s.Variant.Id, s.Mains[0].Id, s.Senses[0]),
+                new AddEntryComponentChange(Guid.NewGuid(), 1, s.Variant.Id, s.Mains[0].Id, s.Senses[0]) },
+            "link to the entry" => [new AddVariantChange(Guid.NewGuid(), s.Variant.Id, s.Mains[0].Id),
+                new AddEntryComponentChange(Guid.NewGuid(), 1, s.Variant.Id, s.Mains[0].Id)],
+            "move" => [new MoveSenseToEntryChange(s.Senses[0], s.Mains[1].Id, 2)],
+            "delete" => [new DeleteChange<Entry>(s.Mains[0].Id)],
+            _ => [new DeleteChange<Sense>(s.Senses[0])],
+        })).ToArray();
+        foreach (var commit in commits)
+            foreach (var change in commit.ChangeEntities) change.AuthoredModelVersion = LcmCrdtKernel.LinksModelVersion;
+        // the offline link arrives last
+        foreach (var commit in commits.OrderBy(c => c.ChangeEntities[0].Change is AddVariantChange))
+            await ((ISyncable)s.Devices.First.DataModel).AddRangeFromSync([commit]);
+        await s.Devices.Sync();
+
+        await s.Devices.ShouldBothHave(async d =>
+        {
+            var entry = (await d.Api.GetEntry(s.Variant.Id))!;
+            return entry.VariantOf.Select(v => v.MainEntryId).Concat(entry.Components.Select(c => c.ComponentEntryId)).ToArray();
+        }, kept ? [s.Mains[1].Id, s.Mains[1].Id] : []);
     }
 
     /// <summary>FieldWorks can hold a loop through a sense</summary>

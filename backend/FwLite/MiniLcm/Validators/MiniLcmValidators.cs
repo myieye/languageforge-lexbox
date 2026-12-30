@@ -151,6 +151,7 @@ public static class MiniLcmValidatorsExtensions
         services.AddTransient<IValidator<LcmFileMetadata>, LcmFileMetadataValidator>();
         services.AddTransient<MiniLcmApiQueryNormalizationWrapperFactory>();
         services.AddTransient<MiniLcmApiWriteNormalizationWrapperFactory>();
+        services.AddTransient<MiniLcmApiVariantDefaultsWrapperFactory>();
         services.AddTransient<MiniLcmApiUserFacingWrappers>();
         return services;
     }

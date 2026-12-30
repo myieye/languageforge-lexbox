@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -10,6 +11,7 @@ using SIL.Harmony.Resource;
 using SIL.Harmony.Sample;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
+using SIL.Harmony.Tests.DynamicChanges;
 
 namespace SIL.Harmony.Tests;
 
@@ -24,8 +26,16 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
     /// <summary>knows <see cref="SetWordNoteChange"/>, but applies it the old way</summary>
     private static void OldApp(IServiceCollection services)
     {
-        services.Configure<HarmonyConfig>(config => config.UnknownChangeHandling = UnknownChangeHandling.Fallback);
+        services.Configure<HarmonyConfig>(config =>
+        {
+            config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+            //the sample has moved on since; these tests start from the app as it was at version 0
+            config.SampleAtVersionZero();
+        });
     }
+
+    private static readonly IReadOnlyList<RegisteredChangeType> VersionZeroChangeTypes =
+        new ModelVersionBuilder().Add(0, "Before model versions", CrdtSampleKernel.VersionZero).ChangeTypes;
 
     /// <summary>
     /// replaces the sample's versions with a version 0 that runs <paramref name="first"/> (by default the sample's
@@ -38,7 +48,7 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         config.ModelVersionBuilder.Add(0, "Before model versions", v =>
         {
             first(v);
-            var others = SampleConfig.ChangeTypes.Where(ct =>
+            var others = VersionZeroChangeTypes.Where(ct =>
                 !v.Changes.ContainsKey(ct.Discriminator) // skip what first listed
                 && ct.Discriminator != without);
             foreach (var changeType in others) v.Change(changeType);
@@ -219,6 +229,70 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         result.Should().Be(new ModelVersionReconcileResult(0, 1, false, result.OldestInvalidatedCommit));
         result.OldestInvalidatedCommit!.Id.Should().Be(noteCommit.Id);
         (await NoteOf(newApp, wordId)).Should().Be("a note");
+    }
+
+    /// <summary>like an old enum converter that doesn't have a member a newer app added</summary>
+    private sealed class RejectsVerifiedConverter : JsonConverter<string>
+    {
+        public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var value = reader.GetString()!;
+            return value == "verified" ? throw new JsonException($"Unknown value '{value}'") : value;
+        }
+
+        public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value);
+    }
+
+    /// <summary>knows <see cref="SetWordNoteChange"/>, but can't read a note of "verified"</summary>
+    private static void OldAppThatCantReadVerified(IServiceCollection services)
+    {
+        OldApp(services);
+        services.Configure<HarmonyConfig>(config =>
+            config.ConfigureJsonOptions(options => options.Converters.Add(new RejectsVerifiedConverter())));
+    }
+
+    private static IChange UnreadableNote(DataModelTestBase oldApp, Guid wordId)
+    {
+        var json = JsonSerializer.Serialize<IChange>(new SetWordNoteChange(wordId, "verified"), NewAppJsonOptions);
+        var change = JsonSerializer.Deserialize<IChange>(json, oldApp.CrdtConfig.JsonSerializerOptions);
+        return change.Should().BeOfType<OpaqueChange>().Subject;
+    }
+
+    [Fact]
+    public async Task UnreadableKnownTypeIsAppliedAfterUpgrade()
+    {
+        await using var oldApp = ForkDatabase(OldAppThatCantReadVerified);
+        await oldApp.ModelVersionService.ReconcileModelVersions();
+        var wordId = Guid.NewGuid();
+        await oldApp.WriteNextChange(new NewWordChange(wordId, "hello"));
+        var noteCommit = await SyncFromOtherClient(oldApp, UnreadableNote(oldApp, wordId), version: 1);
+        (await NoteOf(oldApp, wordId)).Should().BeNull("the old app can't read the note change");
+        await using (var reopened = oldApp.ForkDatabase())
+        {
+            //reads the stored change back from the database
+            await reopened.DataModel.RegenerateSnapshots();
+            (await NoteOf(reopened, wordId)).Should().BeNull();
+        }
+
+        await using var newApp = oldApp.ForkDatabase(NewApp);
+        var result = await newApp.ModelVersionService.ReconcileModelVersions();
+
+        result.OldestInvalidatedCommit!.Id.Should().Be(noteCommit.Id);
+        (await NoteOf(newApp, wordId)).Should().Be("verified");
+    }
+
+    [Fact]
+    public async Task UnreadableKnownTypeFromThisModelVersionThrows()
+    {
+        await using var oldApp = ForkDatabase(OldAppThatCantReadVerified);
+        await oldApp.ModelVersionService.ReconcileModelVersions();
+        var wordId = Guid.NewGuid();
+        await oldApp.WriteNextChange(new NewWordChange(wordId, "hello"));
+
+        var act = () => SyncFromOtherClient(oldApp, UnreadableNote(oldApp, wordId), version: 0);
+
+        (await act.Should().ThrowAsync<UnreadableChangeException>()).WithInnerException<JsonException>();
     }
 
     [Fact]
@@ -454,6 +528,31 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         await ShouldBeRegenerated(newApp, snapshotIds);
     }
 
+    /// <summary>an app isn't always updated to every version</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task AnyMajorVersionAmongTheNewOnesRegeneratesAllSnapshots(int major)
+    {
+        await DataModel.ReconcileModelVersions();
+        await WriteNextChange(new NewWordChange(Guid.NewGuid(), "hello"));
+
+        await using var newApp = ForkDatabase(AppWith(versions =>
+        {
+            for (var number = 1; number <= 3; number++)
+            {
+                if (number == major) versions.AddMajor(number, "Rewrite");
+                else versions.Add(number, "Other", _ => { });
+            }
+        }));
+        var snapshotIds = await SnapshotIds(newApp);
+        var result = await newApp.ModelVersionService.ReconcileModelVersions();
+
+        result.FullRegeneration.Should().BeTrue();
+        await ShouldBeRegenerated(newApp, snapshotIds);
+    }
+
     [Fact]
     public async Task SameVersionDoesNothing()
     {
@@ -665,6 +764,14 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
                 "B's apps authored tags with version 2, tags from earlier apps still apply the way they did");
         ModelVersionService.ModelVersionsToInvalidate(3, versions)
             .Should().BeEquivalentTo([(nameof(SetTagChange), 4)], "the fix was already applied");
+
+        var fixedLater = new ModelVersionBuilder()
+            .Add(0, "Before", v => v.Change<SetTagChange>())
+            .Add(1, "A", v => v.Change<SetTagChange>())
+            .Add(2, "B", v => v.Change<SetTagChange>(invalidateFrom: 0))
+            .Versions;
+        ModelVersionService.ModelVersionsToInvalidate(0, fixedLater)
+            .Should().BeEquivalentTo([(nameof(SetTagChange), 0)], "the lowest counts, not the first");
     }
 
     [Fact]
@@ -746,6 +853,33 @@ public class ModelVersionTests() : DataModelTestBase(configure: OldApp)
         (await repo.FindOldestCommitWithModelVersions([(nameof(SetTagChange), 2), (NoteChangeType, 1)]))!.Id.Should().Be(earlierNote.Id);
         (await repo.FindOldestCommitWithModelVersions([(nameof(EditExampleChange), 1)])).Should().BeNull();
         (await repo.FindOldestCommitWithModelVersions([])).Should().BeNull();
+    }
+
+    /// <summary>changes made at the same time replay in the order of their counter</summary>
+    [Fact]
+    public async Task FindOldestCommitLooksAtTheCounterToo()
+    {
+        var time = NextDate();
+        Commit[] commits = [.. Enumerable.Range(1, 5).Select(counter => new Commit
+        {
+            ClientId = _localClientId,
+            HybridDateTime = new HybridDateTime(time, counter)
+        })];
+        //ids that sort the other way
+        commits = [.. commits.Zip(commits.Select(c => c.Id).OrderDescending(), (commit, id) => new Commit(id) { ClientId = commit.ClientId, HybridDateTime = commit.HybridDateTime })];
+        foreach (var commit in commits)
+        {
+            var change = new NewWordChange(Guid.NewGuid(), "hello");
+            commit.ChangeEntities.Add(new ChangeEntity<IChange> { Change = change, CommitId = commit.Id, EntityId = change.EntityId, Index = 0, AuthoredModelVersion = 1 });
+        }
+        await AddCommitsViaSync(commits);
+        //the counter only counts for the same time
+        commits[0].HybridDateTime.Counter.Should().Be(1);
+        await SyncFromOtherClient(this, new NewWordChange(Guid.NewGuid(), "later"), version: 1);
+        await using var repo = CreateRepository();
+
+        (await repo.FindOldestCommitWithModelVersions([(nameof(NewWordChange), 1)]))!.Id.Should().Be(commits[0].Id);
+        (await repo.FindOldestCommitThatMayBeSkipped(CrdtConfig))!.Id.Should().Be(commits[0].Id);
     }
 
     [Fact]

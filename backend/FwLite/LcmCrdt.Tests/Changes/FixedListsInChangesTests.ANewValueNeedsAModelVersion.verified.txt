@@ -1,0 +1,43 @@
+﻿{
+  Lists: {
+    MorphTypeKind: Unknown, BoundRoot, BoundStem, Circumfix, Clitic, Enclitic, Infix, Particle, Prefix, Proclitic, Root, Simulfix, Stem, Suffix, Suprafix, InfixingInterfix, PrefixingInterfix, SuffixingInterfix, Phrase, DiscontiguousPhrase,
+    RichTextAlign: Leading, Left, Center, Right, Trailing, Justify,
+    RichTextEditable: NotEditable, IsEditable, SemiEditable,
+    RichTextObjectDataType: Unknown, PictureEven, PictureOdd, NameGuid, ExternalPathName, OwnNameGuid, EmbeddedObjectData, ContextString, GuidMoveableObjDisp,
+    RichTextSizeUnit: MilliPoint, Relative,
+    RichTextSpellingMode: Normal, DoNotCheck, ForceCheck,
+    RichTextSuperscript: None, Superscript, Subscript,
+    RichTextToggle: Off, On, Invert,
+    RichTextUnderline: None, Dotted, Dashed, Strikethrough, Single, Double, Squiggle,
+    SubjectType: Unknown, Entry, Sense, ExampleSentence,
+    ThreadStatus: Open, Closed,
+    ViewBase: FwLite, FieldWorks,
+    WritingSystemType: Vernacular, Analysis
+  },
+  ChangeTypes: {
+    AddSemanticDomainChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    AddTranslationChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    AddVariantChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    CreateCommentThreadChange: SubjectType, ThreadStatus,
+    CreateCustomViewChange: ViewBase,
+    CreateEntryChange: MorphTypeKind, RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    CreateExampleSentenceChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    CreateMorphTypeChange: MorphTypeKind, RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    CreateSemanticDomainChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    CreateSenseChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    CreateSensePictureChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    CreateWritingSystemChange: WritingSystemType,
+    EditCustomViewChange: ViewBase,
+    jsonPatch:Entry: MorphTypeKind, RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    jsonPatch:ExampleSentence: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    jsonPatch:MorphType: MorphTypeKind, RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    jsonPatch:SemanticDomain: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    jsonPatch:Sense: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    jsonPatch:Variant: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    jsonPatch:WritingSystem: WritingSystemType,
+    ReplaceSemanticDomainChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    SetCommentThreadStatusChange: ThreadStatus,
+    UpdateSensePictureChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    UpdateTranslationChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline
+  }
+}

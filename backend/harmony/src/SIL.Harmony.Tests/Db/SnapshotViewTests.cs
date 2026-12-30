@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
 using SIL.Harmony.Db;
 using SIL.Harmony.Sample.Changes;
 using SIL.Harmony.Sample.Models;
@@ -47,6 +49,70 @@ public class SnapshotViewTests : DataModelTestBase
             .Should().BeEmpty();
         (await view.WhereReferences(wordId, includeDeleted: true).ToArrayAsync(TestContext.Current.CancellationToken))
             .Select(s => s.EntityId).Should().Equal(definitionId);
+    }
+
+    /// <summary>a view that is asked often makes an index, also of snapshots that a later one superseded or that are after the view's commit</summary>
+    [Fact]
+    public async Task ManyLookupsFindWhatTheFirstOneDid()
+    {
+        Guid hot = Guid.NewGuid(), warm = Guid.NewGuid(), cold = Guid.NewGuid(), cool = Guid.NewGuid();
+        await WriteNextChange([SetWord(hot, "hot"), SetWord(warm, "warm"), SetWord(cold, "cold"), SetWord(cool, "cool")]);
+        await WriteNextChange([new SetAntonymReferenceChange(cold, hot), new SetAntonymReferenceChange(cool, hot)]);
+        await WriteNextChange(new SetAntonymReferenceChange(cold, warm));
+        var viewedAt = await WriteNextChange(DeleteWord(cool));
+        await WriteNextChange(new SetAntonymReferenceChange(cold, hot));
+
+        var view = new DbSnapshotView(DbContext, viewedAt);
+        for (var i = 0; i < DbSnapshotView.LookupsBeforeIndexing + 5; i++)
+        {
+            (await Ids(view.WhereReferences(hot, includeDeleted: false))).Should().BeEmpty();
+            (await Ids(view.WhereReferences(hot, includeDeleted: true))).Should().Equal(cool);
+            (await Ids(view.WhereReferences(warm, includeDeleted: false))).Should().Equal(cold);
+            (await Ids(view.WhereReferences(cold, includeDeleted: true))).Should().BeEmpty();
+            (await Ids(view.WhereTypeName(nameof(Word), includeDeleted: false))).Should().BeEquivalentTo([hot, warm, cold]);
+        }
+
+        static async Task<Guid[]> Ids(IAsyncEnumerable<ObjectSnapshot> snapshots) =>
+            await snapshots.Select(s => s.EntityId).ToArrayAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>by time, then counter, then id, like everywhere else</summary>
+    [Fact]
+    public async Task AView_HasWhatIsBeforeItsCommitInCommitOrder()
+    {
+        await using var client = new DataModelTestBase(configure: services =>
+            services.Configure<HarmonyConfig>(config => config.MaxChangesBetweenSnapshotCheckpoints = 1));
+        var editedByAll = Guid.NewGuid();
+        var time = NextDate();
+        (DateTimeOffset Time, long Counter)[] times =
+        [
+            (time, 0), (time, 0), (time, 0), (time, 2), (time, 9), (time, 10), (time, 10), (time, 10), (time, 100),
+            (time.AddMilliseconds(500), 0), (time.AddSeconds(1), 0), (time.AddSeconds(1), 1)
+        ];
+        Commit[] commits = [.. times.Select((t, i) =>
+        {
+            var commit = CommitAt(t.Time, SetWord(editedByAll, $"{i}"), SetWord(Guid.NewGuid(), "only in this commit"));
+            return new Commit(commit.Id) { ClientId = commit.ClientId, HybridDateTime = new HybridDateTime(t.Time, t.Counter), ChangeEntities = commit.ChangeEntities };
+        }).Order()];
+        await client.AddCommitsViaSync(commits);
+
+        await using var repo = client.CreateRepository();
+        foreach (var commit in commits)
+        {
+            var checkpoint = await repo.FindCheckpointAtOrBefore(commit);
+            checkpoint!.Commit.Id.Should().Be(commit.Id);
+            var commitsUpToHere = commits.TakeWhile(c => c != commit).Append(commit).ToArray();
+            var view = repo.SnapshotViewAsOf(checkpoint);
+
+            //one by one, then all at once
+            (await view.GetAsync(editedByAll))!.CommitId.Should().Be(commit.Id);
+            var all = await view.All().ToArrayAsync(TestContext.Current.CancellationToken);
+            all.Single(s => s.EntityId == editedByAll).CommitId.Should().Be(commit.Id);
+            all.Where(s => s.EntityId != editedByAll).Select(s => s.CommitId).Should().BeEquivalentTo(commitsUpToHere.Select(c => c.Id));
+        }
+
+        (await repo.CurrentSnapshotView().All().SingleAsync(s => s.EntityId == editedByAll, TestContext.Current.CancellationToken))
+            .CommitId.Should().Be(commits[^1].Id);
     }
 
     [Fact]
