@@ -43,6 +43,20 @@ describe('reading a word list', () => {
     expect(prompts('water;1')).toEqual([['water;1']]);
   });
 
+  it.each([';', ','])('offers whole lines first when each has a %j that can also be between two meanings', (separator) => {
+    expect(prompts(`big${separator}large\nsmall${separator}little`)).toEqual([
+      [`big${separator}large`, `small${separator}little`], ['big', 'small'], ['large', 'little']]);
+  });
+
+  it('splits a pasted list only at the separator that looks copied', () => {
+    expect(prompts('to cut; to slice,1\nto run; to jog,2')).toEqual([['to cut; to slice', 'to run; to jog']]);
+    expect(prompts('to cut, to slice;1\nto run, to jog;2')).toEqual([['to cut, to slice', 'to run, to jog']]);
+  });
+
+  it('keeps numbers with a comma whole', () => {
+    expect(prompts('10,000\n20,000')[0]).toEqual(['10,000', '20,000']);
+  });
+
   it('reads quoted cells, also with line breaks', () => {
     expect(prompts('"mother, older",mère\n"the ""real"" one",vrai\n"two\nlines",deux', true))
       .toEqual([['mother, older', 'the "real" one', 'two lines'], ['mère', 'vrai', 'deux']]);
