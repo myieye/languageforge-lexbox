@@ -70,7 +70,10 @@ internal static class ReadOnlyFields
     public static string[]? IdsIfChanged(ViewField[] fields, ViewField[]? before)
     {
         var ids = Ids(fields);
-        return before is not null && ids.ToHashSet().SetEquals(Ids(before)) ? null : ids;
+        if (before is null) return ids;
+        // Hiding a marked field drops its mark by itself. Sending the list for that would undo marks made on another device
+        var stillShown = Ids(before).Where(id => fields.Any(f => f.FieldId == id));
+        return ids.ToHashSet().SetEquals(stillShown) ? null : ids;
     }
 
     public static ViewField[] Without(ViewField[] fields) => With(fields, null);

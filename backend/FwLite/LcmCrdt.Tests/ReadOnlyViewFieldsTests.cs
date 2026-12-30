@@ -198,6 +198,54 @@ public class ReadOnlyViewFieldsTests : IAsyncLifetime
         Task Mark() => Edit(_first, id, v => v with { EntryFields = Fields("lexemeForm!", "note!") });
     }
 
+    /// <summary>Hiding or showing a field isn't a change of the marks, although fewer fields have one afterwards</summary>
+    [Fact]
+    public async Task HidingAMarkedField_KeepsWhatAnotherManagerMarked()
+    {
+        var id = (await _first.Api.CreateCustomView(NewView())).Id;
+        await Sync();
+        await Edit(_first, id, v => v with { EntryFields = Fields("lexemeForm!", "note!") });
+        await Edit(_second, id, v => v with { EntryFields = Fields("note", "citationForm") });
+        await Sync();
+        await BothShouldHave(id, "note! citationForm | gloss! definition | sentence!");
+    }
+
+    /// <summary>The form was open while the marks of another manager arrived</summary>
+    [Fact]
+    public async Task ARenameInAFormOpenedBeforeASync_KeepsTheMarksThatArrived()
+    {
+        var id = (await _first.Api.CreateCustomView(NewView())).Id;
+        await Sync();
+        var opened = (await _second.Api.GetCustomView(id))!;
+        await Edit(_first, id, v => v with { EntryFields = Fields("lexemeForm", "note!") });
+        await Sync();
+        await _second.Api.UpdateCustomView(opened with { Name = "renamed" }, opened);
+        await Sync();
+        await BothShouldHave(id, "lexemeForm note! | gloss! definition | sentence!");
+    }
+
+    /// <summary>What else can be in the stored lists: ids that the view doesn't show, ids nobody knows, one twice, and null for a missing list</summary>
+    [Fact]
+    public async Task MarksOfFieldsThatAreNotShown_AreIgnored_AndNullMeansLeftOut()
+    {
+        var options = TestJsonOptions.Harmony();
+        var id = new Guid(Id);
+        await Add(OldCreate.Replace("\"EntityId\"", """
+            "ReadOnlyEntryFields":["note","note","citationForm","custom-5f0c1f0e-7f39-4d5e-8a55-0d3f5a0c9b11"],"ReadOnlySenseFields":null,"EntityId"
+            """));
+        (await Get(_first, id)).Should().Be("lexemeForm note! | gloss | ");
+        await Add(OldEdit.Replace("\"EntityId\"", "\"ReadOnlyEntryFields\":null,\"EntityId\"").Replace("citationForm", "note"));
+        (await Get(_first, id)).Should().Be("lexemeForm note! | gloss | ");
+        // A field that was hidden comes back without a mark, also when the old list had its id
+        await Add(OldEdit);
+        (await Get(_first, id)).Should().Be("lexemeForm citationForm | gloss | ");
+        await Add(OldEdit.Replace("citationForm", "note"));
+        await Sync();
+        await BothShouldHave(id, "lexemeForm note | gloss | ");
+
+        Task Add(string json) => _first.DataModel.AddChange(Guid.NewGuid(), JsonSerializer.Deserialize<IChange>(json, options)!);
+    }
+
     /// <summary>Hands the marks over under a name that the receiving device doesn't know, and gives them their own name back on the way out</summary>
     private class WithoutReadOnlyFields(ISyncable oldApp, JsonSerializerOptions options) : ISyncable
     {

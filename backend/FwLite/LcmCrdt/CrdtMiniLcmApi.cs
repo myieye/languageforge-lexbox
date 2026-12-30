@@ -616,9 +616,9 @@ public class CrdtMiniLcmApi(
         return await customViewApi.CreateCustomView(customView);
     }
 
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
-        return await customViewApi.UpdateCustomView(customView);
+        return await customViewApi.UpdateCustomView(customView, before);
     }
 
     public async Task DeleteCustomView(Guid id)

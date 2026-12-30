@@ -66,7 +66,7 @@ export interface IMiniLcmJsInvokable
 	updateComplexFormType(before: IComplexFormType, after: IComplexFormType) : Promise<IComplexFormType>;
 	deleteComplexFormType(id: string) : Promise<void>;
 	createCustomView(customView: ICustomView) : Promise<ICustomView>;
-	updateCustomView(customView: ICustomView) : Promise<ICustomView>;
+	updateCustomView(customView: ICustomView, before?: ICustomView) : Promise<ICustomView>;
 	deleteCustomView(id: string) : Promise<void>;
 	setDefaultView(viewId?: string) : Promise<void>;
 	getPlugins() : Promise<IPlugin[]>;

@@ -35,13 +35,13 @@ public class CrdtCustomViewApi(
         return await GetCustomView(customView.Id) ?? throw NotFoundException.ForType<CustomView>(customView.Id);
     }
 
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
         AssertManagerRoleForCustomViewWrite();
         await using var repo = await repoFactory.CreateRepoAsync();
         var id = customView.Id;
-        var before = await repo.GetCustomView(id) ?? throw NotFoundException.ForType<CustomView>(id);
-        await harmonyChangeWriter.AddChange(new EditCustomViewChange(id, customView, before));
+        var current = await repo.GetCustomView(id) ?? throw NotFoundException.ForType<CustomView>(id);
+        await harmonyChangeWriter.AddChange(new EditCustomViewChange(id, customView, before ?? current));
         return await repo.GetCustomView(id) ?? throw NotFoundException.ForType<CustomView>(id);
     }
 
