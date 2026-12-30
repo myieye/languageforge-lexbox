@@ -767,6 +767,24 @@ public class FwDataMiniLcmApi(
         }
     }
 
+    /// <summary>Only for the sync, when it creates a deleted sense again</summary>
+    /// <param name="senseIds">All senses in order, to know where the added ones go</param>
+    public void AddReversalLinks(Guid reversalEntryId, IReadOnlyList<Guid> senseIds, IReadOnlyCollection<Guid> added)
+    {
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Reversal Links",
+            "Remove reversal links",
+            Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var links = ReversalIndexEntryRepository.GetObject(reversalEntryId).SensesRS;
+                foreach (var (i, senseId) in senseIds.Index().Where(s => added.Contains(s.Item)))
+                {
+                    var previous = i == 0 ? -1 : links.IndexOf(SenseRepository.GetObject(senseIds[i - 1]));
+                    links.Insert(previous + 1, SenseRepository.GetObject(senseId));
+                }
+            });
+    }
+
     public Task<ReversalEntry?> GetReversalEntry(Guid id)
     {
         return Task.FromResult(ReversalIndexEntryRepository.TryGetObject(id, out var entry)
