@@ -128,6 +128,8 @@ public class RestoreLatePartsTests : IAsyncLifetime
         OnTheServer,
         /// <summary>it reaches the server after the restore</summary>
         ArrivesLater,
+        /// <summary>the same, and only the restorer's app knows how to bring it back</summary>
+        ArrivesLaterFromAnOldApp,
         /// <summary>it was done before the delete, and reaches the server after the restore</summary>
         DoneBeforeTheDelete,
         /// <summary>somebody who has it restores the word too</summary>
@@ -140,6 +142,7 @@ public class RestoreLatePartsTests : IAsyncLifetime
     [InlineData(Order.Received)]
     [InlineData(Order.OnTheServer)]
     [InlineData(Order.ArrivesLater)]
+    [InlineData(Order.ArrivesLaterFromAnOldApp)]
     [InlineData(Order.DoneBeforeTheDelete)]
     [InlineData(Order.BothRestore)]
     [InlineData(Order.RestoredThereFirst)]
@@ -176,12 +179,17 @@ public class RestoreLatePartsTests : IAsyncLifetime
         }
         if (order is not Order.DoneBeforeTheDelete) await DoWork();
         await Sync(restorer, server);
-        if (order is not (Order.DoneBeforeTheDelete or Order.ArrivesLater)) await Sync(other, server);
+        if (order is not (Order.DoneBeforeTheDelete or Order.ArrivesLater or Order.ArrivesLaterFromAnOldApp)) await Sync(other, server);
         if (order is Order.Received) await Sync(restorer, server);
         if (order is Order.RestoredThereFirst) await Restore(other);
         await Restore(restorer);
         if (order is Order.BothRestore) await Restore(other);
         await Sync(restorer, server);
+        if (order is Order.ArrivesLaterFromAnOldApp)
+        {
+            await other.DataModel.SyncWith(server.DataModel);
+            await Sync(restorer, server);
+        }
         await Sync(other, server);
         await Sync(restorer, server);
 
