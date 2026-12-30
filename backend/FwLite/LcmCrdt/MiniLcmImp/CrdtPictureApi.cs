@@ -38,7 +38,8 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
     {
         var create = new CreateSensePictureChange(picture, senseId, between);
         yield return create;
-        if (sense is null) yield break;
+        // One that is there already isn't created again, so it stays where it is
+        if (sense is null || sense.Pictures.Exists(p => p.Id == create.PictureId)) yield break;
         var order = OrderPicker.PickFreeOrder(sense.Pictures, between);
         if (order != OrderPicker.PickOrder(sense.Pictures, create.Between)) yield return new ReorderSensePictureChange(create.PictureId, senseId, order);
     }
