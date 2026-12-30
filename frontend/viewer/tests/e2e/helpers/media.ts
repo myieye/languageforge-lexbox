@@ -50,7 +50,7 @@ function pictures(page: Page) {
 export async function addPicture(page: Page, content: Buffer): Promise<void> {
   await pictures(page).locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: content});
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', {name: 'Submit'}).click();
+  await dialog.getByRole('button', {name: 'Add picture'}).click();
   await expect(dialog).toHaveCount(0);
 }
 

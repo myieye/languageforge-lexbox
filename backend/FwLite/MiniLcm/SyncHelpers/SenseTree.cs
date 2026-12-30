@@ -32,6 +32,8 @@ public class SenseTree(IEnumerable<Entry> fieldWorksEntries)
         }
     }
 
+    public HashSet<Guid> Subsenses(Entry entry) => [.. Parents(entry).Keys];
+
     /// <summary>The parents of the entry's subsenses in FieldWorks, once it has FW Lite's changes. A new sense has none.</summary>
     private Dictionary<Guid, Guid> Parents(Entry entry)
     {

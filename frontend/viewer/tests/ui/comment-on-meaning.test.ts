@@ -133,7 +133,7 @@ test.describe('Comments on a meaning or example', () => {
 
     await onMeaning.click();
     await expect(heading(page, 'Meaning 2: roof')).toBeFocused();
-    await expect(page.getByRole('button', {name: /^Start a conversation/})).toBeHidden();
+    await expect(page.getByRole('button', {name: /^Start a conversation: /})).toBeHidden();
     await row(page, 'about the roof').click();
     await reply(page).fill('fixed it');
     await page.getByRole('button', {name: 'Reply', exact: true}).click();

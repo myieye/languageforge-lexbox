@@ -287,7 +287,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         {
             var arranged = senseTree.Arrange(entry);
             // a merge that FieldWorks refused leaves senses that only FieldWorks has
-            crdtChanges += await EntrySync.ReorderSenses(entry with { Senses = [.. entry.Senses.Where(IsInCrdt)] }, [.. arranged.Where(IsInCrdt)], crdtApi);
+            crdtChanges += await EntrySync.ReorderSenses(entry with { Senses = [.. entry.Senses.Where(IsInCrdt)] }, [.. arranged.Where(IsInCrdt)], senseTree.Subsenses(entry), crdtApi);
             entry.Senses = arranged;
         }
         if (!dryRun) fwdata.PrepareSenseTree(senseTree.LeavingSenses(merged.Crdt), senseTree.RestoredSubsenses(merged.Crdt));
