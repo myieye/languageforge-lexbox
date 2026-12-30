@@ -912,8 +912,13 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(_after);
   }
 
-  addSemanticDomainToSense(_senseId: string, _semanticDomain: ISemanticDomain): Promise<void> {
-    throw new Error('Method not implemented.');
+  addSemanticDomainToSense(senseId: string, semanticDomain: ISemanticDomain): Promise<void> {
+    const entry = this._entries.find(e => e.senses.some(s => s.id === senseId));
+    const sense = entry?.senses.find(s => s.id === senseId);
+    if (!entry || !sense) throw new Error(`Sense ${senseId} not found`);
+    sense.semanticDomains = [...(sense.semanticDomains ?? []), semanticDomain];
+    this.#projectEventBus.notifyEntryUpdated(entry);
+    return Promise.resolve();
   }
 
   removeSemanticDomainFromSense(_senseId: string, _semanticDomainId: string): Promise<void> {
