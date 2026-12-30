@@ -1,0 +1,304 @@
+// Throwaway harness: one version's libraries as a process that takes commands, one JSON object a line. Driven by drive.py
+using System.Text;
+using System.Text.Json;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.LcmUtils;
+using FwDataMiniLcmBridge.Media;
+using FwLiteProjectSync;
+using LcmCrdt;
+using LcmCrdt.RemoteSync;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using MiniLcm;
+using MiniLcm.Media;
+using MiniLcm.Models;
+using MiniLcm.Project;
+using SIL.Harmony;
+using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.KernelInterfaces;
+using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
+using SIL.LCModel.Infrastructure;
+
+var stdout = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true };
+Console.SetOut(Console.Error);
+var devices = new Dictionary<string, ServiceProvider>();
+var logs = new List<string>();
+while (Console.ReadLine() is { } line)
+{
+    logs.Clear();
+    object? result = null; string? error = null;
+    try { result = await Run(JsonDocument.Parse(line).RootElement); }
+    catch (Exception e) { error = e.ToString(); }
+    string[] seen; lock (logs) seen = [.. logs.Distinct().Take(40)];
+    stdout.WriteLine(JsonSerializer.Serialize(new { result, error, logs = seen }));
+}
+
+ServiceProvider Device(string dir)
+{
+    if (devices.TryGetValue(dir, out var known)) return known;
+    Directory.CreateDirectory(dir); Directory.CreateDirectory(Path.Combine(dir, "fw"));
+    var s = new ServiceCollection();
+    s.AddLogging(b => b.AddProvider(new Lines(logs)).SetMinimumLevel(LogLevel.Warning));
+    s.AddMemoryCache();
+    s.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+    s.AddSingleton<IHostApplicationLifetime, NoLifetime>();
+    s.AddFwDataBridge();
+    s.AddLcmCrdtClient();
+    s.AddFwLiteProjectSync();
+    s.AddScoped<IServerHttpClientProvider, NoServer>();
+    s.AddSingleton<IMediaAdapter, NoMedia>();
+    s.Configure<FwDataBridgeConfig>(c => { c.ProjectsFolder = Path.Combine(dir, "fw"); c.TemplatesFolder = "/tmp/run/obn/templates"; });
+    s.Configure<LcmCrdtConfig>(c => c.ProjectPath = dir);
+    return devices[dir] = s.BuildServiceProvider();
+}
+
+async Task Close(string dir)
+{
+    if (devices.Remove(dir, out var sp)) await sp.DisposeAsync();
+    SqliteConnection.ClearAllPools();
+}
+
+HttpClient Http(JsonElement c)
+{
+    var client = new HttpClient(new Wire(c.TryGetProperty("wire", out var w) ? w.GetString() : null) { InnerHandler = new HttpClientHandler { UseCookies = false } })
+    { BaseAddress = new Uri(c.GetProperty("server").GetString()!), Timeout = TimeSpan.FromMinutes(3) };
+    client.DefaultRequestHeaders.Add("Cookie", c.GetProperty("cookie").GetString());
+    return client;
+}
+
+async Task<object> Sync(IServiceProvider s, JsonElement c)
+{
+    using var http = Http(c);
+    var project = await s.GetRequiredService<CurrentProjectService>().GetProjectData();
+    var remote = await s.GetRequiredService<CrdtHttpSyncService>().CreateProjectSyncable(project, http);
+    if (!await remote.ShouldSync()) throw new Exception("ShouldSync: no");
+    var r = await s.GetRequiredService<DataModel>().SyncWith(remote);
+    return new { r.IsSynced, down = r.MissingFromLocal.Length, up = r.MissingFromRemote.Length };
+}
+
+async Task<object?> Run(JsonElement c)
+{
+    var op = c.GetProperty("op").GetString();
+    var dir = c.TryGetProperty("dev", out var d) ? d.GetString()! : "";
+    switch (op)
+    {
+        case "seedfw": SeedFw(dir); return null;
+        case "close": await Close(dir); return null;
+        case "exit": Environment.Exit(0); return null;
+    }
+    var sp = Device(dir);
+    await using var scope = sp.CreateAsyncScope();
+    var s = scope.ServiceProvider;
+    var projects = sp.GetRequiredService<CrdtProjectsService>();
+    if (op == "download")
+    {
+        var id = c.GetProperty("project").GetGuid();
+        await projects.CreateProject(new("Shared", "shared", id, new Uri(c.GetProperty("server").GetString()!), AfterCreate: async (p, _) => await Sync(p, c), AuthenticatedUser: "Example User", AuthenticatedUserId: Path.GetFileName(dir), Role: UserProjectRole.Manager));
+        return null;
+    }
+    if (op == "headless") return await Headless(s, projects, dir, c);
+    var project = projects.GetProject("shared") ?? throw new Exception("no project in " + dir);
+    var api = (CrdtMiniLcmApi)await s.OpenCrdtProject(project);
+    switch (op)
+    {
+        case "open": return null;
+        case "sync": return await Sync(s, c);
+        case "edit": await new Edits(sp.GetRequiredService<MiniLcm.Wrappers.MiniLcmApiUserFacingWrappers>().Apply(api, project), s, c.GetProperty("ids").Deserialize<Dictionary<string, Guid>>()!, c.GetProperty("tag").GetString()!).Do(c.GetProperty("name").GetString()!); return null;
+        case "regen": await projects.RegenerateHarmonySnapshotsAsync("shared"); return null;
+        case "map": return await Map(api);
+        case "read": return JsonSerializer.SerializeToElement(await ReadAll(api), Json);
+        case "history":
+            var acts = await s.GetRequiredService<HistoryService>().ProjectActivity(0, 60);
+            foreach (var a in acts) for (var i = 0; i < Math.Min(a.Changes.Count, 3); i++) await s.GetRequiredService<HistoryService>().LoadChangeContext(a.CommitId, i);
+            return acts.Select(a => a.ChangeName).ToArray();
+        case "skipped":
+#if MIDUP
+            return (await api.FindSkippedChange())?.ChangeType;
+#else
+            return "this version can't say";
+#endif
+        default: throw new ArgumentException(op);
+    }
+}
+
+async Task<Dictionary<string, Guid>> Map(CrdtMiniLcmApi api)
+{
+    var ids = new Dictionary<string, Guid>();
+    await foreach (var e in api.GetEntries())
+    {
+        ids[e.LexemeForm["seh"]] = e.Id;
+        foreach (var x in e.Senses) { ids[x.Gloss["en"]] = x.Id; foreach (var ex in x.ExampleSentences) ids[ex.Sentence["seh"].GetPlainText()] = ex.Id; }
+        foreach (var l in e.Components) ids[$"{l.ComplexFormHeadword}>{l.ComponentHeadword}"] = l.Id;
+    }
+    await foreach (var p in api.GetPartsOfSpeech()) ids["pos:" + p.Name["en"]] = p.Id;
+    foreach (var (dom, i) in (await api.GetSemanticDomains().Take(5).ToArrayAsync()).Select((x, i) => (x, i))) ids["dom:" + i] = dom.Id;
+#if NEW
+    foreach (var (t, i) in (await api.GetVariantTypes().ToArrayAsync()).OrderBy(t => t.Name["en"]).Select((x, i) => (x, i))) ids["vt:" + i] = t.Id;
+    await foreach (var f in api.GetCustomFieldDefinitions()) ids["cf:" + f.Label] = f.Id;
+    await foreach (var r in api.GetReversalEntries()) ids["rev:" + r.Form["en"]] = r.Id;
+#endif
+    return ids;
+}
+
+// what a user of this version can see
+async Task<object> ReadAll(CrdtMiniLcmApi api) => new
+{
+    entries = await api.GetEntries().ToArrayAsync(),
+    threads = await Threads(api),
+    views = await api.GetCustomViews().ToArrayAsync(),
+    pos = await api.GetPartsOfSpeech().ToArrayAsync(),
+};
+async Task<List<object>> Threads(CrdtMiniLcmApi api)
+{
+    var all = new List<object>();
+    await foreach (var e in api.GetEntries())
+    {
+        all.AddRange(await api.GetCommentThreads(SubjectType.Entry, e.Id, true).ToArrayAsync());
+        foreach (var x in e.Senses) all.AddRange(await api.GetCommentThreads(SubjectType.Sense, x.Id, true).ToArrayAsync());
+    }
+    return all;
+}
+
+// what SyncWorker does, without Mercurial, media and the copy of the database that the merge runs in
+async Task<object> Headless(IServiceProvider s, CrdtProjectsService projects, string dir, JsonElement c)
+{
+    var fwProject = new FwDataProject("shared", Path.Combine(dir, "fw"));
+    var factory = s.GetRequiredService<FwDataFactory>();
+    var fw = factory.GetFwDataMiniLcmApi(fwProject, false);
+    try
+    {
+        var project = projects.GetProject("shared") ?? await projects.CreateProject(new("Shared", "shared", c.GetProperty("project").GetGuid(), new Uri(c.GetProperty("server").GetString()!), FwProjectId: fw.ProjectId));
+        var crdt = (CrdtMiniLcmApi)await s.OpenCrdtProject(project);
+        var snaps = s.GetRequiredService<ProjectSnapshotService>();
+        var snapshot = await snaps.GetProjectSnapshot(fwProject);
+        object? first = snapshot is null ? null : await Sync(s, c);
+        using var stamp = s.GetRequiredService<CommitMetadataInterceptor>().Intercept(m => m.AuthorName = "FieldWorks");
+        var sync = s.GetRequiredService<CrdtFwdataProjectSyncService>();
+#if NEW
+        if (snapshot is not null && await crdt.FindSkippedChange() is { } skipped) return new { refused = skipped.ChangeType };
+        LexemeFormRecord? forms = null;
+        var result = snapshot is null ? await sync.Import(crdt, fw) : await sync.Sync(crdt, fw, snapshot, beforeSave: f => { forms = f; return Task.CompletedTask; });
+        forms ??= new LexemeFormRecord(fw.GetLexemeFormIds(), fw.GetAllomorphIds(), []);
+        await snaps.RegenerateProjectSnapshot(crdt, fwProject, false, forms);
+#else
+#if MIDUP
+        if (snapshot is not null && await crdt.FindSkippedChange() is { } skipped)
+        {
+            try { await sync.Sync(crdt, fw, snapshot); }
+            catch (ServerNeedsUpdateException e) { return new { refused = e.Change.ChangeType }; }
+            throw new Exception("not refused: " + skipped.ChangeType);
+        }
+#endif
+        var result = snapshot is null ? await sync.Import(crdt, fw) : await sync.Sync(crdt, fw, snapshot);
+        await snaps.RegenerateProjectSnapshot(crdt, fwProject, false);
+#endif
+        fw.Save();
+        return new { crdt = result.CrdtChanges, fwdata = result.FwdataChanges, first, second = await Sync(s, c) };
+    }
+    finally { fw.Dispose(); await factory.CloseProjectAsync(fwProject); }
+}
+
+void SeedFw(string dir)
+{
+    using var sp = Device(dir + "-seed");
+    var p = new FwDataProject("shared", Path.Combine(dir, "fw"));
+    Directory.CreateDirectory(p.ProjectsPath);
+    using (var c = sp.GetRequiredService<IProjectLoader>().NewProject(p, ["en", "fr"], ["seh"]))
+    {
+        NonUndoableUnitOfWorkHelper.Do(c.ActionHandlerAccessor, () => Fill(c));
+        c.ActionHandlerAccessor.Commit();
+    }
+    devices.Remove(dir + "-seed");
+}
+
+void Fill(LcmCache c)
+{
+    var (en, seh, sl) = (c.DefaultAnalWs, c.DefaultVernWs, c.ServiceLocator);
+    ITsString T(string t, int ws) => TsStringUtils.MakeString(t, ws);
+    void Field(int cls, string label, CellarPropertyType type, int ws)
+    { new FieldDescription(c) { Class = cls, Name = label, Userlabel = label, HelpString = "", Type = type, WsSelector = ws }.UpdateCustomField(); }
+    Field(LexEntryTags.kClassId, "Elder", CellarPropertyType.String, WritingSystemServices.kwsAnal);
+    Field(LexSenseTags.kClassId, "Usage tips", CellarPropertyType.MultiUnicode, WritingSystemServices.kwsAnals);
+    Field(LexExampleSentenceTags.kClassId, "Checked by", CellarPropertyType.String, WritingSystemServices.kwsAnal);
+    var (mdc, da) = ((IFwMetaDataCacheManaged)c.MetaDataCacheAccessor, c.DomainDataByFlid);
+    var stem = sl.GetInstance<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphStem);
+    var pos = c.LangProject.PartsOfSpeechOA.PossibilitiesOS;
+    var noun = sl.GetInstance<IPartOfSpeechFactory>().Create(); pos.Add(noun); noun.Name.set_String(en, T("ObnNoun", en)); noun.Abbreviation.set_String(en, T("on", en));
+    var verb = sl.GetInstance<IPartOfSpeechFactory>().Create(); pos.Add(verb); verb.Name.set_String(en, T("ObnVerb", en)); verb.Abbreviation.set_String(en, T("ov", en));
+    var entries = new List<ILexEntry>();
+    for (var i = 0; i < 14; i++)
+    {
+        var e = sl.GetInstance<ILexEntryFactory>().Create(stem, T("w" + i, seh), $"g{i}a", new SandboxGenericMSA { MsaType = MsaType.kStem, MainPOS = i % 2 == 0 ? noun : verb });
+        entries.Add(e);
+        e.Comment.set_String(en, T($"note {i}", en));
+        da.SetString(e.Hvo, mdc.GetFieldId2(LexEntryTags.kClassId, "Elder", true), T($"elder {i}", en));
+        var b = sl.GetInstance<ILexSenseFactory>().Create(); e.SensesOS.Add(b); b.Gloss.set_String(en, T($"g{i}b", en));
+        foreach (var (s, k) in e.SensesOS.Select((s, k) => (s, k)))
+        {
+            s.Definition.set_String(en, T($"definition {i}{k}", en));
+            da.SetMultiStringAlt(s.Hvo, mdc.GetFieldId2(LexSenseTags.kClassId, "Usage tips", true), en, T($"tip {i}{k}", en));
+            var ex = sl.GetInstance<ILexExampleSentenceFactory>().Create(Guid.NewGuid(), s);
+            ex.Example.set_String(seh, T($"x{i}{"ab"[k]}", seh));
+            da.SetString(ex.Hvo, mdc.GetFieldId2(LexExampleSentenceTags.kClassId, "Checked by", true), T($"checker {i}{k}", en));
+            var tr = sl.GetInstance<ICmTranslationFactory>().Create(ex, sl.GetInstance<ICmPossibilityRepository>().GetObject(CmPossibilityTags.kguidTranFreeTranslation));
+            tr.Translation.set_String(en, T($"translation {i}{k}", en));
+        }
+    }
+    void Component(ILexEntry form, ICmObject part)
+    { var r = sl.GetInstance<ILexEntryRefFactory>().Create(); form.EntryRefsOS.Add(r); r.RefType = LexEntryRefTags.krtComplexForm; r.ComponentLexemesRS.Add(part); r.PrimaryLexemesRS.Add(part); }
+    Component(entries[4], entries[1]); Component(entries[4], entries[2].SensesOS[0]); Component(entries[5], entries[7]);
+    // only a newer version reads these
+    var v = sl.GetInstance<ILexEntryRefFactory>().Create(); entries[8].EntryRefsOS.Add(v); v.RefType = LexEntryRefTags.krtVariant; v.ComponentLexemesRS.Add(entries[7]);
+    v.VariantEntryTypesRS.Add((ILexEntryType)c.LangProject.LexDbOA.VariantEntryTypesOA.PossibilitiesOS[0]);
+    var sub = sl.GetInstance<ILexSenseFactory>().Create(); entries[9].SensesOS[0].SensesOS.Add(sub); sub.Gloss.set_String(en, T("g9sub", en));
+    var idx = sl.GetInstance<IReversalIndexRepository>().FindOrCreateIndexForWs(en);
+    foreach (var i in new[] { 1, 2, 7 })
+    { var r = sl.GetInstance<IReversalIndexEntryFactory>().Create(); idx.EntriesOC.Add(r); r.ReversalForm.set_String(en, T("rev" + i, en)); r.SensesRS.Add(entries[i].SensesOS[0]); }
+}
+
+partial class Program
+{
+    public static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+}
+/// Keeps every body as it goes over the wire
+class Wire(string? file) : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        var sent = request.Content is null ? "" : await request.Content.ReadAsStringAsync(token);
+        var response = await base.SendAsync(request, token);
+        if (file is null) return response;
+        await response.Content.LoadIntoBufferAsync(token);
+        await File.AppendAllTextAsync(file, JsonSerializer.Serialize(new { url = request.RequestUri!.AbsolutePath, status = (int)response.StatusCode, sent, got = await response.Content.ReadAsStringAsync(token) }) + "\n", token);
+        return response;
+    }
+}
+class Lines(List<string> to) : ILoggerProvider, ILogger
+{
+    public ILogger CreateLogger(string name) => this;
+    public void Dispose() { }
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel level) => level >= LogLevel.Warning;
+    public void Log<TState>(LogLevel level, EventId id, TState state, Exception? e, Func<TState, Exception?, string> f)
+    { lock (to) if (to.Count < 200) to.Add($"{level}: {f(state, e)}{(e is null ? "" : " | " + e.GetType().Name + ": " + e.Message)}"); }
+}
+class NoMedia : IMediaAdapter
+{
+    public MediaUri MediaUriFromPath(string path, LcmCache cache) => MediaUri.NotFound;
+    public string? PathFromMediaUri(MediaUri uri, LcmCache cache) => null;
+}
+class NoServer : IServerHttpClientProvider
+{
+    public ValueTask<HttpClient> GetHttpClient() => throw new InvalidOperationException("no server");
+    public ValueTask<ConnectionStatus> ConnectionStatus(bool forceRefresh = false) => new(MiniLcm.Project.ConnectionStatus.NoServer);
+}
+class NoLifetime : IHostApplicationLifetime
+{
+    public CancellationToken ApplicationStarted => default; public CancellationToken ApplicationStopping => default; public CancellationToken ApplicationStopped => default;
+    public void StopApplication() { }
+}
