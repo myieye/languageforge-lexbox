@@ -12,6 +12,10 @@ public class SenseNumbersTests
     [InlineData("b<a c<b a d<a", "1 1.1 2 2.1")]
     // another sense stands between the parent and its subsense
     [InlineData("a b<a x c<a", "1 1.1 2 3")]
+    // the parent was deleted, and FieldWorks will give its subsenses to the one above
+    [InlineData("a b<x c<a d", "1 1.1 1.2 2")]
+    [InlineData("a b<x c<b d<x e<a f", "1 1.1 1.1.1 1.2 1.3 2")]
+    [InlineData("a b<a c<x d<b e<y f<a", "1 1.1 1.1.1 1.1.2 1.2 1.3")]
     // loops
     [InlineData("a<a b<c c<b", "1 2 2.1")]
     public void NumbersFollowTheTree(string senses, string expected)
