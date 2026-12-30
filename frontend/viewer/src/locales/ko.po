@@ -4356,6 +4356,10 @@ msgstr ""
 msgid "Manager"
 msgstr "관리자"
 
+#: src/lib/whats-new/entries.ts
+msgid "Managers: choose the view that your whole team starts with"
+msgstr ""
+
 #. Info message when manual update is required
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Manual update is required. Please follow the instructions provided."
@@ -6747,14 +6751,14 @@ msgstr ""
 msgid "Search definitions and examples"
 msgstr ""
 
+#: src/lib/whats-new/entries.ts
+msgid "Search definitions, examples and translations too, with matches highlighted"
+msgstr ""
+
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte
 msgid "Search Dictionaries"
 msgstr "사전 검색"
-
-#: src/lib/whats-new/entries.ts
-msgid "Search in definitions, example sentences and their translations too"
-msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
@@ -6786,10 +6790,6 @@ msgstr ""
 
 #: src/lib/whats-new/entries.ts
 msgid "See if your changes were sent, and if FieldWorks Classic has them"
-msgstr ""
-
-#: src/lib/whats-new/entries.ts
-msgid "See the text you searched for highlighted in the word list"
 msgstr ""
 
 #. List item under the heading "A plugin can't"; it completes that sentence.

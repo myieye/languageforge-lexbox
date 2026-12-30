@@ -93,7 +93,7 @@
         <BrowseView/>
       </Route>
       <Route path="/reversal">
-        <ReversalView/>
+        {#if viewService.ready}<ReversalView/>{/if}
       </Route>
       <Route path="/tasks">
         {#if features.write}

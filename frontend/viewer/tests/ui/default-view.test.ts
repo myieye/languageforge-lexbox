@@ -110,6 +110,92 @@ test('no other view flashes, and no word can be added, until the default is know
   expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([]);
 });
 
+test('the meaning index waits for the view too, and opens words in it', async ({page}) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, {seen});
+    new MutationObserver(() => {
+      if (document.body?.innerText.includes('Meaning index')) seen.push(document.body.innerText);
+    }).observe(document, {subtree: true, childList: true, characterData: true});
+  });
+  await openWithDefault(page, ViewBase.FieldWorks);
+  const {id, senseId} = await page.evaluate(async () => {
+    const entry = (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntries()).find(e => e.senses.length)!;
+    return {id: entry.id, senseId: entry.senses[0].id};
+  });
+  await page.evaluate(() => sessionStorage.setItem('demo-default-view-held', 'true'));
+  await page.goto(`/testing/project-view/reversal?entryId=${id}&entryOpen=true`);
+  await page.waitForFunction(() => !!window.__PLAYWRIGHT_UTILS__?.demoApi);
+  await page.evaluate((sense) => window.__PLAYWRIGHT_UTILS__.demoApi.setReversalIndexes({en: [{id: 'stone', text: 'stone', senseIds: [sense]}]}), senseId);
+  await expect(page.getByRole('button', {name: 'Tasks'})).toBeVisible();
+  await page.waitForTimeout(1000); // everything but the default has arrived
+  await expect(page.locator('[data-field-id]')).toHaveCount(0);
+
+  await page.evaluate(() => sessionStorage.removeItem('demo-default-view-held'));
+  await expect(page.getByRole('heading', {name: 'Reversal index'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Reversal index', exact: true})).toBeVisible();
+  await expect(page.locator('[data-reversal-id="stone"]').getByRole('link')).toBeVisible();
+  await expect(page.locator('[data-field-id="literalMeaning"]')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([]);
+});
+
+test('subsenses and the reviewed mark show in a custom view that is the default', async ({page}) => {
+  await openWithDefault(page, CUSTOM.id);
+  const entryId = await page.evaluate(async () => {
+    const {demoApi, setHistoryService} = window.__PLAYWRIGHT_UTILS__;
+    setHistoryService(demoApi.reviews.history);
+    const id = crypto.randomUUID();
+    const [parent, child] = [crypto.randomUUID(), crypto.randomUUID()];
+    function sense(senseId: string, parentSenseId?: string) {
+      return {
+        id: senseId, entryId: id, parentSenseId, gloss: {en: 'g', pt: 'g'}, definition: {}, partOfSpeechId: undefined,
+        semanticDomains: [], exampleSentences: [], pictures: [],
+      };
+    }
+    const [other] = await demoApi.getEntries();
+    await demoApi.createEntry({
+      ...other, id, lexemeForm: {seh: 'inteamview'}, citationForm: {}, components: [], complexForms: [], variants: [], variantOf: [],
+      senses: [sense(parent), sense(child, parent)],
+    }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    demoApi.receiveMarks([id], 'Ana', new Date('2026-05-04T12:00:00'));
+    return id;
+  });
+  await page.evaluate((id) => {
+    const url = new URL(location.href);
+    url.searchParams.set('entryId', id);
+    url.searchParams.set('entryOpen', 'true');
+    history.pushState(null, '', url);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, entryId);
+  await expect(page.getByRole('heading', {level: 2, name: /^Meaning \d/})).toHaveText(['Meaning 1', 'Meaning 1.1'], {useInnerText: true});
+  await expect(page.getByTestId('review-state')).toContainText('Ana');
+  await expect(page.locator('[data-field-id="gloss"]').filter({visible: true})).toHaveCount(2);
+  await expect(page.locator('[data-field-id="definition"]').filter({visible: true})).toHaveCount(0);
+  await expect(page.locator('[data-field-id="note"]').filter({visible: true})).toHaveCount(0);
+});
+
+test.describe('on a French device', () => {
+  test.use({locale: 'fr-CA'});
+
+  test('the project opens in the default view and in French, with nothing else first', async ({page}) => {
+    await page.route('**/@id/__x00__virtual:translated-locales*', (route) => route.fulfill({
+      contentType: 'text/javascript', body: 'export default {"fr": 1}',
+    }));
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, {seen});
+      new MutationObserver(() => {
+        const text = document.body?.innerText ?? '';
+        if (/New (Word|Entry)|Nouveau mot|Browse/i.test(text)) seen.push(text);
+      }).observe(document, {subtree: true, childList: true, characterData: true});
+    });
+    await page.addInitScript((id) => sessionStorage.setItem('demo-default-view', id), ViewBase.FieldWorks);
+    await page.goto('/testing/project-view');
+    await expect(page.getByRole('button', {name: 'Nouvelle entrée'})).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([]);
+  });
+});
+
 test('a link to the tasks still opens them when the default takes a while', async ({page}) => {
   await openWithDefault(page, ViewBase.FieldWorks);
   await page.evaluate(() => sessionStorage.setItem('demo-default-view-held', 'true'));

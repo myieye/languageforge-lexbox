@@ -115,7 +115,7 @@
     ...(features.write ? ['add-words'] as const : []),
     'dashboard',
     'browse',
-    ...(reversalIndexes.current.length ? ['reversal'] as const : []),
+    ...(viewService.ready && reversalIndexes.current.length ? ['reversal'] as const : []),
     ...(!projectContext.featuresLoaded || features.write ? ['tasks'] as const : []),
     ...(features.mergeEntries ? ['duplicates'] as const : []),
     ...(features.history ? ['activity'] as const : []),
