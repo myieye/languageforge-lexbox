@@ -2116,9 +2116,10 @@ public partial class FwDataMiniLcmApi(
             lexComponent = entry;
         }
 
-        foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
+        foreach (var entryRef in lexEntry.ComplexFormEntryRefs.Where(r => r.ComponentLexemesRS.Contains(lexComponent)).ToArray())
         {
             RemoveAll(entryRef.ComponentLexemesRS, lexComponent);
+            DeleteIfNothingIsLeft(entryRef);
         }
         //not throwing to match CRDT behavior
     }
@@ -2160,15 +2161,29 @@ public partial class FwDataMiniLcmApi(
         if (VariantRefFor(variantEntry, target) is not null) return;
         ThrowIfFieldWorksRefuses(variantEntry, target);
         // Not MakeVariantOf: it adds the type "Unspecified Variant" when there is none
-        var entryRef = CreateVariantRef(variantEntry, variantEntry.EntryRefsOS.Count);
-        entryRef.HideMinorEntry = variant.HideMinorEntry ? 1 : 0;
+        var entryRef = EmptyVariantRefFor(variantEntry, variant) ?? CreateVariantRef(variantEntry, variantEntry.EntryRefsOS.Count);
+        if (entryRef.HideMinorEntry != 0 != variant.HideMinorEntry) entryRef.HideMinorEntry = variant.HideMinorEntry ? 1 : 0;
         UpdateLcmMultiString(entryRef.Summary, variant.Comment);
         foreach (var typeRef in variant.Types)
         {
             // The type may have been deleted
-            if (FindVariantType(typeRef.Id) is { } type) entryRef.VariantEntryTypesRS.Add(type);
+            if (FindVariantType(typeRef.Id) is { } type && !entryRef.VariantEntryTypesRS.Contains(type)) entryRef.VariantEntryTypesRS.Add(type);
         }
         entryRef.ComponentLexemesRS.Add(target);
+    }
+
+    /// <summary>
+    /// A ref that lost its main entry, see <see cref="DeleteWithEmptiedVariantRefs"/>. Without this, a restored main entry would leave it beside the new ref.
+    /// It must say nothing that the link doesn't say too: Lite doesn't show it, so nobody would notice what it loses.
+    /// </summary>
+    private ILexEntryRef? EmptyVariantRefFor(ILexEntry variantEntry, Variant variant)
+    {
+        return variantEntry.VariantEntryRefs
+            .Where(r => r.ComponentLexemesRS.Count == 0
+                && r.HideMinorEntry != 0 == variant.HideMinorEntry
+                && r.VariantEntryTypesRS.All(t => variant.Types.Any(v => v.Id == t.Guid))
+                && FromLcmMultiString(r.Summary).All(c => variant.Comment.TryGetValue(c.Key, out var comment) && comment.Equals(c.Value)))
+            .MaxBy(r => r.VariantEntryTypesRS.Count + r.Summary.StringCount);
     }
 
     private ILexEntryRef CreateVariantRef(ILexEntry variantEntry, int index)
@@ -2218,6 +2233,14 @@ public partial class FwDataMiniLcmApi(
     internal static void DeleteIfEmpty(ILexEntryRef entryRef)
     {
         if (entryRef.IsValidObject && entryRef.ComponentLexemesRS.Count == 0) entryRef.Delete();
+    }
+
+    /// <summary>FLEx deletes a ref without a target and a type too, as soon as the user goes to another word</summary>
+    private static void DeleteIfNothingIsLeft(ILexEntryRef entryRef)
+    {
+        if (!entryRef.IsValidObject || entryRef.VariantEntryTypesRS.Count > 0 || entryRef.ComplexEntryTypesRS.Count > 0) return;
+        if (entryRef.HideMinorEntry != 0 || entryRef.Summary.StringCount > 0) return;
+        DeleteIfEmpty(entryRef);
     }
 
     /// <summary>
@@ -2301,11 +2324,12 @@ public partial class FwDataMiniLcmApi(
 
     internal void RemoveComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)
     {
-        foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
+        foreach (var entryRef in lexEntry.ComplexFormEntryRefs.ToArray())
         {
             var lexEntryType = entryRef.ComplexEntryTypesRS.SingleOrDefault(c => c.Guid == complexFormTypeId);
             if (lexEntryType is null) continue;
             entryRef.ComplexEntryTypesRS.Remove(lexEntryType);
+            DeleteIfNothingIsLeft(entryRef);
         }
     }
 
@@ -2459,12 +2483,14 @@ public partial class FwDataMiniLcmApi(
         return Task.CompletedTask;
     }
 
-    /// <summary>liblcm takes a deleted object out of the variant refs that point to it, but leaves a ref without any target</summary>
+    /// <summary>
+    /// liblcm takes a deleted object out of the variant refs that point to it. Like FLEx, this keeps a ref without a target for its types and comment.
+    /// </summary>
     private static void DeleteWithEmptiedVariantRefs(ICmObject lexObject, IEnumerable<ILexSense> senses)
     {
         var variantRefs = senses.Prepend(lexObject).SelectMany(VariantBackRefs).ToHashSet();
         lexObject.Delete();
-        foreach (var variantRef in variantRefs) DeleteIfEmpty(variantRef);
+        foreach (var variantRef in variantRefs) DeleteIfNothingIsLeft(variantRef);
     }
 
     public Guid? GetMergedInto(Guid entryId)
