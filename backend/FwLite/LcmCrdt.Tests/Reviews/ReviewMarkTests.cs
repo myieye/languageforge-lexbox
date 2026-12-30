@@ -13,6 +13,7 @@ using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
+using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests.Reviews;
 
@@ -28,8 +29,8 @@ public class ReviewMarkTests
         var options = TestJsonOptions.Harmony();
         JsonSerializer.Serialize<IChange>(new SetReviewMarkChange(ReviewMark.IdFor(id), id, [new("aaaaaaaa-0000-0000-0000-000000000001")]), options)
             .Should().Be($$"""{"$type":"SetReviewMarkChange","EntryId":"{{id}}","Seen":["aaaaaaaa-0000-0000-0000-000000000001"],"EntityId":"{{storedId}}"}""");
-        JsonSerializer.Serialize<IChange>(new SetReviewMarkChange(ReviewMark.IdFor(id), id, null), options)
-            .Should().Be($$"""{"$type":"SetReviewMarkChange","EntryId":"{{id}}","Seen":null,"EntityId":"{{storedId}}"}""");
+        JsonSerializer.Serialize<IChange>(new SetReviewMarkChange(ReviewMark.IdFor(id), id, null, removed: true), options)
+            .Should().Be($$"""{"$type":"SetReviewMarkChange","EntryId":"{{id}}","Removed":true,"EntityId":"{{storedId}}"}""");
     }
 
     [Fact]
@@ -207,6 +208,108 @@ public class ReviewMarkTests
         await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
     }
 
+    private static IChange FromJson(Guid entryId, string members) => JsonSerializer.Deserialize<IChange>(
+        $$"""{"$type":"SetReviewMarkChange","EntryId":"{{entryId}}",{{members}}"EntityId":"{{ReviewMark.IdFor(entryId)}}"}""", TestJsonOptions.Harmony())!;
+
+    /// <summary>A later app may write what was seen in another member. An app that can't read that knows only that somebody marked the word</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"Seen\":null,")]
+    [InlineData("\"SeenUntil\":{\"Commit\":\"x\"},")]
+    public async Task AMarkWhoseSeenThisAppCantRead_AsksForAnotherCheck(string members)
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var mark = FromJson(entry.Id, members);
+        foreach (var options in new[] { TestJsonOptions.Harmony(), TestJsonOptions.Sync() })
+        {
+            var sentOn = JsonSerializer.Serialize(mark, options);
+            sentOn.Should().NotContainEquivalentOf("\"Removed\"");
+            sentOn.Contains("SeenUntil").Should().Be(members.Contains("SeenUntil"), "it isn't ours to drop");
+        }
+
+        HistoryService.ChangeNameHelper(mark).Should().Be("Mark as reviewed");
+        await devices.First.Add(mark);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+        (await devices.Second.Review(entry.Id)).AuthorName.Should().Be("First");
+
+        await devices.Second.Mark(entry.Id);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        // This one can be read and saw everything this app knows of, so it still counts
+        await devices.First.Add(mark);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        await devices.Second.Add(entry.Gloss("later"));
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+
+        await devices.First.Api.RemoveReviewMark(entry.Id);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.NotReviewed);
+        await devices.First.Add(mark);
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+    }
+
+    /// <summary>Two people edit, mark and take marks away, partly offline, and one of them has a later app whose marks can't be read here</summary>
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public async Task MarksThatThisAppCantRead_GiveOneAnswer_InAnyOrderOfArrival(int seed)
+    {
+        var random = new Random(seed);
+        var (devices, first) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        Entry[] words = [first, await devices.First.SeedEntry("second"), await devices.First.SeedEntry("third")];
+        await devices.Sync();
+        var before = (await Commits(devices.First)).Select(c => c.Id).ToHashSet();
+        for (var i = 0; i < 40; i++)
+        {
+            var (device, word) = (random.Next(2) == 0 ? devices.First : devices.Second, random.GetItems(words, 1)[0]);
+            switch (random.Next(6))
+            {
+                case 0: await device.Add(word.Gloss($"edit {i}")); break;
+                case 1: await device.Api.RemoveReviewMark(word.Id); break;
+                case 2: await devices.Sync(random.Next(2) == 0); break;
+                case 3: await device.Add(FromJson(word.Id, "\"SeenUntil\":1,")); break;
+                default: await device.Mark(word.Id); break;
+            }
+        }
+        await devices.Sync();
+        Task<EntryReview[]> Answer(MiniLcmApiFixture device) => device.Api.GetEntryReviews([.. words.Select(w => w.Id)]);
+        var expected = await Answer(devices.First);
+        (await Answer(devices.Second)).Should().BeEquivalentTo(expected);
+
+        await using var late = MiniLcmApiFixture.Create(seedWs: false, projectId: devices.First.Api.ProjectData.Id);
+        await late.InitializeAsync();
+        var commits = await Commits(devices.First);
+        await ((ISyncable)late.DataModel).AddRangeFromSync(commits.Where(c => before.Contains(c.Id)));
+        var arriving = commits.Where(c => !before.Contains(c.Id)).ToArray();
+        random.Shuffle(arriving);
+        foreach (var batch in arriving.Chunk(random.Next(1, 6))) await ((ISyncable)late.DataModel).AddRangeFromSync(batch);
+        (await Answer(late)).Should().BeEquivalentTo(expected);
+        await late.DataModel.RegenerateSnapshots();
+        (await Answer(late)).Should().BeEquivalentTo(expected);
+
+        // Read again for each device, because a device attaches its snapshots to them
+        static async Task<Commit[]> Commits(MiniLcmApiFixture device) =>
+            [.. (await device.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient.DefaultOrder()];
+    }
+
+    [Fact]
+    public async Task TakingAMarkAway_SaysSo_WhateverElseItHas()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        foreach (var members in new[] { "", "\"Seen\":null,", "\"Seen\":[],", "\"AddedByALaterApp\":1," })
+        {
+            await devices.First.Mark(entry.Id);
+            await devices.First.Add(FromJson(entry.Id, members + "\"Removed\":true,"));
+            await devices.Sync();
+            await devices.BothShouldSay(entry.Id, ReviewState.NotReviewed);
+        }
+    }
+
     /// <summary>One takes the mark away because something is wrong. The other marks the word later without knowing that</summary>
     [Theory, InlineData(true), InlineData(false)]
     public async Task AMarkByAPersonWhoDidNotKnowThatOneWasTakenAway(bool order)
@@ -288,7 +391,7 @@ public class ReviewMarkTests
         told.Should().HaveCount(2, "nothing came");
     }
 
-    /// <summary>A null list is stored as taking the mark away</summary>
+    /// <summary>Such a mark would only say that somebody marked the word</summary>
     [Fact]
     public async Task MarkingWithoutWhatWasSeen_IsRefused()
     {
@@ -307,6 +410,95 @@ public class ReviewMarkTests
     {
         FilterQueryOptions[] queries = [new(NeedsReview: true), new GlossRowOptions { NeedsReview = true }, new QueryOptions(NeedsReview: true), new IndexQueryOptions(NeedsReview: true)];
         queries.Select(q => q.Normalized(NormalizationForm.FormD)).Should().OnlyContain(q => q.NeedsReview).And.OnlyContain(q => q.HasFilter);
+    }
+
+    /// <summary>The edit doesn't say which word it is in, and the sense is no longer there to tell</summary>
+    [Fact]
+    public async Task ALateEditOfADeletedSense_AlsoReachesTheList()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        await devices.First.Mark(entry.Id);
+        (await devices.First.ToReview()).Should().BeEmpty();
+        await devices.Second.Add(entry.Gloss("offline"));
+        await devices.Sync();
+        (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+    }
+
+    /// <summary>A patch can also restore a sense, and put it into another word. The word it was in then has nothing left that wasn't seen</summary>
+    [Fact]
+    public async Task ASenseThatIsRestoredInAnotherWord_ReachesTheListForBoth()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var other = await devices.First.SeedEntry("other");
+        await devices.First.Mark(entry.Id, other.Id);
+        await devices.First.Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        (await devices.First.ToReview()).Should().Equal(entry.Id);
+
+        await devices.First.Add(new JsonPatchChange<Sense>(entry.Senses[0].Id, new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null).Replace(s => s.EntryId, other.Id)));
+
+        (await devices.First.Api.GetEntry(other.Id))!.Senses.Should().HaveCount(2);
+        var reviews = await devices.First.Api.GetEntryReviews([entry.Id, other.Id]);
+        (await devices.First.ToReview()).Should().BeEquivalentTo(reviews.Where(r => r.State != ReviewState.Reviewed).Select(r => r.EntryId));
+    }
+
+    [Fact]
+    public async Task MoreEditsAtOnceThanAreLookedAtOneByOne_AllReachTheList()
+    {
+        await using var device = MiniLcmApiFixture.Create();
+        await device.InitializeAsync();
+        await device.GetService<CurrentProjectService>().UpdateLastUser("somebody", "somebody");
+        var (first, second) = (await device.SeedEntry("first"), await device.SeedEntry("second"));
+        await device.Mark(first.Id, second.Id);
+        (await device.ToReview()).Should().BeEmpty();
+        await device.Add([.. Enumerable.Range(0, 600).Select(i => first.Gloss($"{i}"))]);
+        await device.Add(second.Gloss("last"));
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+    }
+
+    /// <summary>As VACUUM may do. The list is kept with the number of the last commit it knows</summary>
+    [Fact]
+    public async Task CommitsThatAreNumberedAnew_DoNotHideAnEdit()
+    {
+        await using var device = MiniLcmApiFixture.Create();
+        await device.InitializeAsync();
+        await device.GetService<CurrentProjectService>().UpdateLastUser("somebody", "somebody");
+        var (first, second) = (await device.SeedEntry("first"), await device.SeedEntry("second"));
+        await device.Mark(first.Id, second.Id);
+        (await device.ToReview()).Should().BeEmpty();
+        await device.DbContext.Database.ExecuteSqlRawAsync("UPDATE Commits SET rowid = rowid - 1000; UPDATE Commits SET rowid = rowid + 998");
+        await device.Add(first.Gloss("1"));
+        for (var i = 0; i < 3; i++) await device.Add(second.Gloss($"{i}"));
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+    }
+
+    /// <summary>With every word of a large project marked, reading it all took seconds after each edit, because the screen shows how many are left</summary>
+    [Fact]
+    public async Task AnEditOrMarkOfOneWord_DoesNotLookAtTheWholeProjectAgain()
+    {
+        await using var device = MiniLcmApiFixture.Create();
+        await device.InitializeAsync();
+        await device.GetService<CurrentProjectService>().UpdateLastUser("somebody", "somebody");
+        var (first, second) = (await device.SeedEntry("first"), await device.SeedEntry("second"));
+        await device.Mark(first.Id, second.Id);
+        (await device.ToReview()).Should().BeEmpty();
+        var queries = device.GetService<ReviewQueries>();
+        var reads = queries.WholeProjectReads;
+        reads.Should().BePositive();
+
+        await device.Add(first.Gloss("later"));
+        (await device.ToReview()).Should().Equal(first.Id);
+        await device.Api.UpdateEntry(second.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "renamed"));
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+        await device.Mark(first.Id);
+        (await device.ToReview()).Should().Equal(second.Id);
+        queries.WholeProjectReads.Should().Be(reads);
+
+        await device.Api.DeleteSense(first.Id, first.Senses[0].Id);
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+        queries.WholeProjectReads.Should().Be(reads + 1, "the sense is gone, so nothing says which word it was in");
     }
 
     /// <summary>The list scrolls to the selected word with this</summary>
@@ -391,14 +583,16 @@ public class ReviewMarkTests
         await using var app = MiniLcmApiFixture.Create();
         await app.InitializeAsync();
         var (reviewed, unmarked, unseenUnmark) = (await app.SeedEntry("reviewed"), await app.SeedEntry("unmarked"), await app.SeedEntry("unseen"));
+        var unreadable = await app.SeedEntry("unreadable");
         await app.Mark(reviewed.Id, unmarked.Id, unseenUnmark.Id);
         var seen = (await app.Review(unseenUnmark.Id)).Seen;
         await app.Api.RemoveReviewMark(unmarked.Id);
         await app.Api.RemoveReviewMark(unseenUnmark.Id);
         await app.Api.MarkReviewed([new(unseenUnmark.Id, seen)]);
-        var ids = new[] { reviewed.Id, unmarked.Id, unseenUnmark.Id };
+        await app.Add(FromJson(unreadable.Id, "\"SeenUntil\":1,"));
+        var ids = new[] { reviewed.Id, unmarked.Id, unseenUnmark.Id, unreadable.Id };
         var expected = await app.Api.GetEntryReviews(ids);
-        expected.Select(r => r.State).Should().Equal(ReviewState.Reviewed, ReviewState.NotReviewed, ReviewState.ChangedSince);
+        expected.Select(r => r.State).Should().Equal(ReviewState.Reviewed, ReviewState.NotReviewed, ReviewState.ChangedSince, ReviewState.ChangedSince);
 
         await app.DbContext.Database.ExecuteSqlAsync($"DELETE FROM ReviewMark");
         await app.DbContext.Database.ExecuteSqlAsync($"DELETE FROM Snapshots WHERE TypeName = 'ReviewMark'");

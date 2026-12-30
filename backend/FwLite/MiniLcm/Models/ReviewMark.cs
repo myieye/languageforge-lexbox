@@ -13,7 +13,8 @@ public record ReviewMark : IObjectWithId<ReviewMark>
     public Guid Id { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
     public Guid EntryId { get; set; }
-    /// <summary>The commits that had touched the word when it was checked. Null when the mark was taken away</summary>
+    /// <summary>The commits that had touched the word when it was checked. Null when the mark was taken away,
+    /// empty when this app can't read what was seen</summary>
     public Guid[]? Seen { get; set; }
     /// <summary>The commit that set the mark. It counts as seen, because a mark can be in one commit with an edit</summary>
     public Guid CommitId { get; set; }

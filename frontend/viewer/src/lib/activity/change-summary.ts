@@ -299,7 +299,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateUserCommentChange: (c) => [{kind: 'comment', action: 'add', text: displayValue(prop(c, 'text'))}],
   EditUserCommentChange: (c) => [{kind: 'comment', action: 'edit', text: displayValue(prop(c, 'text'))}],
   SetCommentThreadStatusChange: (c) => [{kind: 'commentThread', action: isClosingThread(c) ? 'close' : 'reopen'}],
-  SetReviewMarkChange: (c) => [{kind: 'reviewMark', action: prop(c, 'seen') ? 'set' : 'remove'}],
+  SetReviewMarkChange: (c) => [{kind: 'reviewMark', action: prop(c, 'removed') ? 'remove' : 'set'}],
 
   CreatePartOfSpeechChange: (c) => [{kind: 'createObject', object: 'partOfSpeech', label: labelOf(prop(c, 'name'))}],
   CreateSemanticDomainChange: (c) => [{kind: 'createObject', object: 'semanticDomain', label: semanticDomainLabel(c)}],
