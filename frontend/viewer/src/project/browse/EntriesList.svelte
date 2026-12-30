@@ -735,7 +735,14 @@
     const top = tableElem?.getBoundingClientRect().top ?? 0;
     const row = rows.find(row => row.ariaSelected === 'true') ?? rows.find(row => row.getBoundingClientRect().top >= top);
     row?.focus();
-    return !!row;
+    return !!row && row === document.activeElement;
+  }
+
+  // The list hides new rows until it has measured them, and a hidden row can't take the focus.
+  function enterFirstRow(from: Element, framesLeft = 30) {
+    if (enterFrom !== from) return;
+    if (document.activeElement !== from || focusRow()) enterFrom = undefined;
+    else if (framesLeft) requestAnimationFrame(() => enterFirstRow(from, framesLeft - 1));
   }
 
   // Down in the search box, perhaps before the results are in
@@ -747,9 +754,7 @@
   const upToDate = $derived(!!entryLoader && !entryLoader.querying && results?.query.search === (search ?? ''));
   watch(() => [enterFrom, upToDate, results] as const, ([from]) => {
     if (!from || !upToDate) return;
-    void tick().then(() => {
-      if (document.activeElement !== from || focusRow()) enterFrom = undefined;
-    });
+    void tick().then(() => enterFirstRow(from));
   });
 
   export async function selectNextEntry(): Promise<IEntry | undefined> {
