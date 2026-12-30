@@ -32,8 +32,6 @@ public static class FootprintKnownFailures
         .. Bug(KnownFailure.NoIssueFound, "An edit in FwLite after sync read the entries and before it saved the synced state. The next sync takes it for undone in FLEx.",
             "InterruptedSyncTests.EditBetweenTheSyncAndSavingItsState",
             [new(NotApplied, "LexSense.Gloss"), new(Damaged, "FwLite Sense.Gloss")]),
-        .. Bug(KnownFailure.NoIssueFound, "Sync refuses to move a translation to another example sentence, and stops without syncing anything.",
-            "ExampleTests.Translation_MovedToAnotherExampleInFlex", [new(Crash, "Sync: MoveNotSupportedException in SyncContext")]),
     ];
 
     private static Finding[] DeletedWritingSystemIsBack =>

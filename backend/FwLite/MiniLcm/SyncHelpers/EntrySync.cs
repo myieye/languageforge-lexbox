@@ -129,8 +129,7 @@ public static class EntrySync
         (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
 
     /// <summary>
-    /// The viewer's updateEntry path. Re-parenting a translation between this entry's own example sentences
-    /// is refused with <see cref="MoveNotSupportedException"/> and nothing is written.
+    /// The viewer's updateEntry path.
     /// </summary>
     public static async Task<int> SyncFull(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api)
     {

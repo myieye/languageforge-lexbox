@@ -1,9 +1,12 @@
 // SyncChecks holds a copy of this class
 extern alias FwHeadlessProject;
 using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwHeadless.Services;
 using L10NSharp;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
 using SIL.LCModel;
 using SIL.LCModel.Infrastructure;
 using SIL.Progress;
@@ -30,6 +33,40 @@ public class FlexUser(string name, string folder, HgHub hub, IProjectLoader load
         using var cache = loader.LoadCache(_project);
         UndoableUnitOfWorkHelper.Do("Undo", "Redo", cache.ActionHandlerAccessor, () => edit(cache));
         cache.ActionHandlerAccessor.Commit();
+    }
+
+    /// <summary>For what liblcm makes an undo step of its own for</summary>
+    public void EditWithoutTask(Action<LcmCache> edit)
+    {
+        using var cache = loader.LoadCache(_project);
+        edit(cache);
+        cache.ActionHandlerAccessor.Commit();
+    }
+
+    /// <summary>Does something with our own API that would be tedious with liblcm, such as making many words.</summary>
+    public async Task EditWithApi(Func<FwDataMiniLcmApi, Task> edit)
+    {
+        await using var services = FlexServices.Create();
+        await using var scope = services.CreateAsyncScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FwDataFactory>();
+        using (var api = factory.GetFwDataMiniLcmApi(_project, saveOnDispose: false))
+        {
+            await edit(api);
+            api.Save();
+        }
+        await factory.CloseProjectAsync(_project);
+    }
+
+    /// <summary>Everything in the project that FwLite knows of</summary>
+    public async Task<ProjectSnapshot> ReadAll()
+    {
+        ProjectSnapshot? contents = null;
+        await using var services = FlexServices.Create();
+        await using var scope = services.CreateAsyncScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FwDataFactory>();
+        using (var api = factory.GetFwDataMiniLcmApi(_project, saveOnDispose: false)) contents = await api.TakeProjectSnapshot();
+        await factory.CloseProjectAsync(_project);
+        return contents;
     }
 
     /// <summary>The project's files, without what Mercurial keeps beside them.</summary>
