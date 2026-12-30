@@ -208,6 +208,16 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain(`Couldn't get the FieldWorks Classic status from Lexbox.`));
   }, 60_000);
 
+  it('explains missing access in the FieldWorks Classic view too, without its Sync button', async () => {
+    const syncService = fakeSyncService();
+    syncService.getSyncStatus.mockImplementation(() => Promise.reject(new Error('Refused')));
+    await openDialog(syncService, true, {syncStatus: SyncStatus.NoAccess});
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`You don't have access to this project`));
+    expect(document.body.textContent).not.toContain(`Couldn't get the FieldWorks Classic status`);
+    expect([...document.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Sync')).toHaveLength(0);
+  }, 60_000);
+
   it('keeps the FieldWorks Classic status when going back and forth', async () => {
     const syncService = fakeSyncService();
     syncService.getSyncStatus.mockImplementation(() => Promise.resolve({

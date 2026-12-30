@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -12,6 +13,14 @@ using Microsoft.Extensions.Options;
 using SIL.Harmony.Core;
 
 namespace FwLiteShared.Projects;
+
+public enum ProjectAccess
+{
+    /// <summary>Lexbox couldn't be asked, or its answers don't fit together</summary>
+    Unknown,
+    Allowed,
+    None
+}
 
 public class LexboxProjectService : IDisposable
 {
@@ -106,6 +115,34 @@ public class LexboxProjectService : IDisposable
         {
             logger.LogError(e, "Error getting lexbox projects");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Asks Lexbox whether the user can open the project. An error, a rejected login or an outdated one never counts as no access.
+    /// Lexbox doesn't say whether the user was removed or the project was deleted.
+    /// </summary>
+    public async Task<ProjectAccess> CheckProjectAccess(LexboxServer server, Guid projectId)
+    {
+        try
+        {
+            var client = clientFactory.GetClient(server);
+            if (!await client.RefreshToken()) return ProjectAccess.Unknown;
+            var httpClient = await client.CreateHttpClient();
+            if (httpClient is null) return ProjectAccess.Unknown;
+
+            using var response = await httpClient.GetAsync($"api/crdt/{projectId}/get");
+            if (response.IsSuccessStatusCode) return ProjectAccess.Allowed;
+            if (response.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)) return ProjectAccess.Unknown;
+
+            // Getting the list shows that it's the project that Lexbox refuses, not the login
+            var projects = await httpClient.GetFromJsonAsync<ListProjectsResult>("api/crdt/listProjectsV2", ListProjectsJsonOptions);
+            return projects?.Projects.All(p => p.Id != projectId) == true ? ProjectAccess.None : ProjectAccess.Unknown;
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Failed to check the access to project {ProjectId}", projectId);
+            return ProjectAccess.Unknown;
         }
     }
 

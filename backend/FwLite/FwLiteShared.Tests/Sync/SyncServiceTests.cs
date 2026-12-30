@@ -143,6 +143,146 @@ public class SyncServiceTests : IAsyncLifetime
         (await _device.Sync.CountUnsentChanges()).Should().Be(1);
     }
 
+    // Somebody who was removed, or whose project was deleted: Lexbox gives the same answers for both
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task WithoutAccess_TheAppSaysSo_AndKeepsEverything(HttpStatusCode refusal)
+    {
+        await _device.Edit();
+        _lexbox.LoseAccess(refusal);
+        var statuses = new List<SyncStatus>();
+        using var _ = _device.OnSyncStatus(statuses.Add);
+
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeFalse();
+        await _device.Edit();
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeFalse();
+
+        statuses.Should().Equal([SyncStatus.NoAccess, SyncStatus.NoAccess], "nothing else may flash up in between");
+        (await _device.Sync.CountUnsentChanges()).Should().Be(2);
+        (await _device.CountCommits()).Should().Be(2);
+        _device.Role.Should().Be(UserProjectRole.Editor, "the project stays editable");
+    }
+
+    // Not every user who has access is listed, e.g. because of a role in the project's organization
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddedAgain_TheNextSyncSendsEverything_EvenWithAnOldLogin(bool listed)
+    {
+        await _otherDevice.Edit();
+        await _otherDevice.Sync.ExecuteSync();
+        await _device.Edit();
+        _lexbox.LoseAccess();
+        await _device.Sync.ExecuteSync();
+        _device.LastStatus.Should().Be(SyncStatus.NoAccess);
+
+        if (listed) _lexbox.Role = ProjectRole.Editor;
+        _lexbox.DownloadResponse = _lexbox.StateResponse = _lexbox.UploadResponse = HttpStatusCode.OK;
+        _lexbox.RefusedTokens.Add(_login.CurrentToken);
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeTrue("the refused sync is repeated with a new login");
+
+        _device.LastStatus.Should().Be(SyncStatus.Success);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(0);
+        (await _device.CountCommits()).Should().Be(2);
+        _lexbox.Commits.Should().HaveCount(2);
+    }
+
+    public enum Unclear { ServerError, Offline, ListFails, StillListed, LoginNotRenewed }
+
+    [Theory]
+    [InlineData(Unclear.ServerError)]
+    [InlineData(Unclear.Offline)]
+    [InlineData(Unclear.ListFails)]
+    [InlineData(Unclear.StillListed)]
+    [InlineData(Unclear.LoginNotRenewed)]
+    public async Task ARefusedDownload_IsOnlyAFailedSync_WhenLostAccessIsntCertain(Unclear unclear)
+    {
+        await _device.Edit();
+        _lexbox.LoseAccess();
+        switch (unclear)
+        {
+            case Unclear.ServerError: _lexbox.StateResponse = HttpStatusCode.InternalServerError; break;
+            case Unclear.Offline: _lexbox.LoseConnectionOn = "get"; break;
+            case Unclear.ListFails: _lexbox.ListResponse = HttpStatusCode.Unauthorized; break;
+            case Unclear.StillListed: _lexbox.Role = ProjectRole.Editor; break;
+            case Unclear.LoginNotRenewed: _login.RenewalFailure = new MsalServiceException("service_error", "502"); break;
+        }
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<CrdtSyncException>();
+
+        _device.LastStatus.Should().Be(SyncStatus.UnknownError);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task AServerError_IsNeverLostAccess(HttpStatusCode error)
+    {
+        await _device.Edit();
+        _lexbox.LoseAccess();
+        _lexbox.DownloadResponse = error;
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<CrdtSyncException>();
+
+        _device.LastStatus.Should().Be(SyncStatus.UnknownError);
+        _lexbox.Requests.Should().NotContain("get", "there is nothing to check");
+    }
+
+    [Fact]
+    public async Task ALoginThatCantBeRenewed_IsNotLoggedIn()
+    {
+        await _device.Edit();
+        _lexbox.LoseAccess();
+        _login.RenewalFailure = new MsalUiRequiredException("invalid_grant", "expired");
+
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeFalse();
+
+        _device.LastStatus.Should().Be(SyncStatus.NotLoggedIn);
+        (await _device.Sync.CountUnsentChanges()).Should().Be(1);
+    }
+
+    // The check says the user has access, yet the download keeps being refused
+    [Fact]
+    public async Task ARefusedSync_IsRepeatedOnlyOnce()
+    {
+        _lexbox.Role = ProjectRole.Editor;
+        _lexbox.DownloadResponse = HttpStatusCode.Unauthorized;
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<CrdtSyncException>();
+
+        _lexbox.Requests.Count(r => r == "changes").Should().Be(2);
+        _device.LastStatus.Should().Be(SyncStatus.UnknownError);
+    }
+
+    [Fact]
+    public async Task ARefusedDownloadOfANewProject_LeavesNoEmptyProject()
+    {
+        _lexbox.LoseAccess();
+        var projects = _services.GetRequiredService<CombinedProjectsService>();
+
+        await projects.Invoking(p => p.DownloadProject(new ProjectModel("new", "new", Crdt: true, Fwdata: false, Lexbox: true, Role: ProjectRole.Editor, Server: Server, Id: Guid.NewGuid())))
+            .Should().ThrowAsync<InvalidOperationException>();
+
+        _services.GetRequiredService<CrdtProjectsService>().GetProject("new").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ARefusedFirstUpload_OfARemovedUser_LeavesTheProjectLocal()
+    {
+        var local = await CreateDevice("local-only", server: null);
+        await using var _ = local.Scope;
+        await local.Edit();
+        _lexbox.LoseAccess();
+
+        await local.Sync.Invoking(s => s.UploadProject(ProjectId, Server)).Should().ThrowAsync<CrdtSyncException>();
+
+        local.LastStatus.Should().Be(SyncStatus.UnknownError);
+        (await local.Sync.CountUnsentChanges()).Should().BeNull("there is still no server");
+    }
+
     [Fact]
     public async Task ARefusedUpload_KeepsTheRole_WhenTheProjectListCantBeLoaded()
     {
@@ -513,22 +653,34 @@ public class SyncServiceTests : IAsyncLifetime
             Mock.Of<IAccount>(a => a.Username == "Test User" && a.HomeAccountId == new AccountId("uid.tid", "uid", "tid"));
         private OAuthClient? _client;
         public bool LoggedIn { get; set; } = true;
+        /// <summary>Thrown when the app asks for a new token although it still has one</summary>
+        public Exception? RenewalFailure { get; set; }
+        private int _tokenCount;
+        public string CurrentToken => $"token{_tokenCount}";
 
-        public override OAuthClient GetClient(LexboxServer server) => _client ??= new SignedInClient(Application(), eventBus, handlerFactory);
+        public override OAuthClient GetClient(LexboxServer server) => _client ??= new SignedInClient(this, Application(), eventBus, handlerFactory);
+
+        public string NextToken(bool renewal)
+        {
+            if (renewal && RenewalFailure is not null) throw RenewalFailure;
+            _tokenCount++;
+            return CurrentToken;
+        }
 
         private IPublicClientApplication Application()
         {
             var application = new Mock<IPublicClientApplication>();
             application.Setup(a => a.GetAccountsAsync()).ReturnsAsync(() => LoggedIn ? [Account] : []);
+            application.Setup(a => a.RemoveAsync(It.IsAny<IAccount>())).Callback(() => LoggedIn = false).Returns(Task.CompletedTask);
             return application.Object;
         }
     }
 
-    private class SignedInClient(IPublicClientApplication application, GlobalEventBus eventBus, IHttpMessageHandlerFactory handlerFactory)
+    private class SignedInClient(SignedInClientFactory login, IPublicClientApplication application, GlobalEventBus eventBus, IHttpMessageHandlerFactory handlerFactory)
         : OAuthClient(application, Server, NullLogger<OAuthClient>.Instance, eventBus, handlerFactory)
     {
         internal override Task<AuthenticationResult> AcquireTokenSilentAsync(IAccount account, bool forceRefresh) =>
-            Task.FromResult(new AuthenticationResult("token", false, null, DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow.AddHours(1),
+            Task.FromResult(new AuthenticationResult(login.NextToken(forceRefresh), false, null, DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow.AddHours(1),
                 null, account, null, DefaultScopes, Guid.Empty));
     }
 
@@ -538,6 +690,10 @@ public class SyncServiceTests : IAsyncLifetime
         public List<string> Requests { get; } = [];
         public HttpStatusCode UploadResponse { get; set; } = HttpStatusCode.OK;
         public HttpStatusCode DownloadResponse { get; set; } = HttpStatusCode.OK;
+        /// <summary>The answer to a request for the project's sync state</summary>
+        public HttpStatusCode StateResponse { get; set; } = HttpStatusCode.OK;
+        public HttpStatusCode ListResponse { get; set; } = HttpStatusCode.OK;
+        public HashSet<string> RefusedTokens { get; } = [];
         /// <summary>The user's role in the project. Null if the project isn't listed.</summary>
         public ProjectRole? Role { get; set; }
         public HttpStatusCode MediaResponse { get; set; } = HttpStatusCode.OK;
@@ -547,6 +703,13 @@ public class SyncServiceTests : IAsyncLifetime
         public Func<Task>? BeforeUploadResponse { get; set; }
         public JsonSerializerOptions JsonOptions { get; set; } = null!;
 
+        /// <summary>Like Lexbox after the user was removed from the project, or after it was deleted</summary>
+        public void LoseAccess(HttpStatusCode refusal = HttpStatusCode.Unauthorized)
+        {
+            Role = null;
+            DownloadResponse = StateResponse = UploadResponse = refusal;
+        }
+
         public HttpMessageHandler CreateHandler(string name) => this;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -554,6 +717,8 @@ public class SyncServiceTests : IAsyncLifetime
             var endpoint = request.RequestUri!.Segments[^1];
             Requests.Add(endpoint);
             if (endpoint == LoseConnectionOn) throw new HttpRequestException("The connection was lost");
+            if (endpoint != "checkConnection" && RefusedTokens.Contains(request.Headers.Authorization?.Parameter ?? ""))
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
             switch (endpoint)
             {
                 case "checkConnection":
@@ -565,6 +730,7 @@ public class SyncServiceTests : IAsyncLifetime
                         [.. Commits.Where(c => !known.TryGetValue(c.ClientId, out var head) || c.DateTime.ToUnixTimeMilliseconds() > head)],
                         await State()));
                 case "get":
+                    if (StateResponse != HttpStatusCode.OK) return new HttpResponseMessage(StateResponse) { RequestMessage = request };
                     return Json(await State());
                 case "add":
                     var commits = await Read<Commit[]>(request);
@@ -578,6 +744,7 @@ public class SyncServiceTests : IAsyncLifetime
                         ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{{\"guid\":\"{Guid.NewGuid()}\"}}", Encoding.UTF8, "application/json") }
                         : new HttpResponseMessage(MediaResponse);
                 case "listProjectsV2":
+                    if (ListResponse != HttpStatusCode.OK) return new HttpResponseMessage(ListResponse) { RequestMessage = request };
                     return Json(new ListProjectsResult(
                         Role is { } role ? [new FieldWorksLiteProject(ProjectId, "device", "device", true, true, role)] : [], false));
                 default:
