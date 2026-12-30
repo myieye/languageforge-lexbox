@@ -41,6 +41,18 @@ public static class MorphoSyntaxExtensions
     }
 
     /// <summary>
+    /// Gives a new sense what FLEx's "&lt;Not Sure&gt;" stands for. FLEx's parser only knows entries with an MSA.
+    /// Not for old senses without one: the next sync would then change all of them.
+    /// </summary>
+    public static void AddEmptyGrammaticalInfo(this ILexSense sense)
+    {
+        // SandboxMSA throws for these (LIFT imports can create them)
+        if (sense.Entry.MorphoSyntaxAnalysesOC.Any(msa => msa is IMoDerivStepMsa)) return;
+        var isAffix = sense.Entry.PrimaryMorphType?.IsAffixType == true;
+        sense.SandboxMSA = new SandboxGenericMSA { MsaType = isAffix ? MsaType.kUnclassified : MsaType.kStem };
+    }
+
+    /// <summary>
     /// Moves the sense to another entry and gives it and its subsenses MSAs there.
     /// liblcm only does that when a top level sense stays one, and then a subsense that shares the MSA loses it.
     /// </summary>
