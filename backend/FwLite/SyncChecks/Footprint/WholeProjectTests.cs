@@ -821,9 +821,9 @@ public class WholeProjectSubsenseTests(ITestOutputHelper output) : WholeProjectT
         }) with { ControlInFlex = flex => flex.Get<ILexEntry>(target.Id).MergeObject(flex.Get<ILexEntry>(word.Id), true), Differences = _ => [.. ChosenTexts(word, target), .. CustomTexts(word, target)] };
     });
 
-    private static RawObject[] WithSubsenses(RawProject files) => [.. files.All("LexEntry").Where(e => files.Senses(e).Any(s => files.Senses(s).Length > 0))];
+    internal static RawObject[] WithSubsenses(RawProject files) => [.. files.All("LexEntry").Where(e => files.Senses(e).Any(s => files.Senses(s).Length > 0))];
 
-    private static RawObject WithSubsense(RawProject files, RawObject entry) => files.Senses(entry).First(s => files.Senses(s).Length > 0);
+    internal static RawObject WithSubsense(RawProject files, RawObject entry) => files.Senses(entry).First(s => files.Senses(s).Length > 0);
 }
 
 /// <summary>Edits in FLEx and FwLite before the same sync</summary>
