@@ -155,6 +155,7 @@ public class CustomFieldValueChangeTests
         await Do(source, new CreateSenseChange(entry.Senses[0], entry.Id));
         await source.DataModel.RegenerateSnapshots();
         var expected = await Read(source, sense);
+        Console.WriteLine($"CFV {seed}: {expected}");
 
         await using var device = MiniLcmApiFixture.Create(seedWs: false, projectId: source.GetService<CurrentProjectService>().ProjectData.Id);
         await device.InitializeAsync();
@@ -197,6 +198,20 @@ public class CustomFieldValueChangeTests
         (await Read(fixture, sense)).Should().Be("195002032 [child] [a+b]");
         (await fixture.Api.GetAllEntries().SingleAsync()).Senses[0].Gloss["en"].Should().Be("edited");
         (await fixture.Api.GetListItems().SingleAsync(i => i.Id == _a)).Name["en"].Should().Be("renamed");
+    }
+
+    /// <summary>
+    /// The sync leaves out what FW Lite has as objects of its own. If a later version makes another kind of object with the id of a list item, this is what happens
+    /// </summary>
+    [Fact]
+    public async Task AnIdThatAnotherKindOfObjectHas()
+    {
+        await using var fixture = MiniLcmApiFixture.Create();
+        await fixture.InitializeAsync();
+        var noun = await fixture.Api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "noun" } });
+        var create = await Record.ExceptionAsync(() => Do(fixture, new CreateListItemChange(noun.Id, List, null, new() { ["en"] = "item" }, [])));
+        var edit = await Record.ExceptionAsync(() => Do(fixture, new EditListItemChange(noun.Id, List, null, new() { ["en"] = "item" }, [])));
+        Console.WriteLine($"CFV create: {create?.GetType().Name} {create?.Message}; edit: {edit?.GetType().Name} {edit?.Message}; {(await fixture.Api.GetPartOfSpeech(noun.Id))?.Name["en"]}, {await fixture.Api.GetListItems().CountAsync()} items");
     }
 
     /// <summary>Stored for good if this is released</summary>

@@ -119,6 +119,31 @@ public class CustomFieldValueFacts(ITestOutputHelper output) : IAsyncLifetime
         try { return f(); } catch (Exception e) { return typeof(T) == typeof(string) ? (T)(object)$"!{e.GetType().Name}" : default; }
     }
 
+    /// <summary>Every number that liblcm takes for a date is one for us, with the same parts, and no other</summary>
+    [Fact]
+    public void OurReadingOfADate_IsThatOfLiblcm()
+    {
+        var random = new Random(1);
+        var numbers = new List<int> { 0, 1, 2, 3, 9, -1, int.MaxValue, int.MinValue, 7041, 2291, 2301, 190002291, 200002291, 195000051, -4400001, -4400000, -4407041 };
+        for (var i = 0; i < 200_000; i++) numbers.Add((random.Next(4) == 0 ? -1 : 1) * (random.Next(0, 2100) * 100000 + random.Next(0, 14) * 1000 + random.Next(0, 33) * 10 + random.Next(0, 5)));
+        var differences = new List<string>();
+        foreach (var number in numbers)
+        {
+            GenDateNumber? theirs = null;
+            try
+            {
+                var parts = new GenDate(number);
+                // The constructor from a number checks nothing, this one does, and so does reading a value of a field
+                var date = new GenDate(parts.Precision, parts.Month, parts.Day, parts.Year, parts.IsAD);
+                if (parts.Precision is >= GenDate.PrecisionType.Before and <= GenDate.PrecisionType.After && !date.IsEmpty) theirs = new(date.Year, date.Month, date.Day, (GenDatePrecision)(int)date.Precision, !date.IsAD);
+            }
+            catch (ArgumentOutOfRangeException) { }
+            if (GenDateNumber.Read(number) != theirs) differences.Add($"{number}: ours {GenDateNumber.Read(number)}, theirs {theirs}");
+        }
+        output.WriteLine($"CFV {differences.Count} of {numbers.Count}: {string.Join("; ", differences.Take(12))}");
+        differences.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Numbers()
     {

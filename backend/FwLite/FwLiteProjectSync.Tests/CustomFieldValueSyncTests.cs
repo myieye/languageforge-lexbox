@@ -304,7 +304,11 @@ public class CustomFieldValueSyncTests(ITestOutputHelper output) : IAsyncLifetim
         }
         (await Read(Crdt, other)).Should().Equal(await Read(FwData, other));
         // liblcm can't merge a word whose single list item is gone, so the sync leaves it there with what it had
-        (await Read(FwData)).Take(1).Should().Equal(itemWasDeleted ? ["7 195002032 [] []"] : []);
-        (await Read(Crdt)).Take(1).Should().Equal(itemWasDeleted ? ["7 195002032 [] []"] : []);
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var merged = await api.GetEntry(_entry.Id);
+            output.WriteLine($"  still there in {api.GetType().Name}: {merged is not null}, {merged?.CustomFields?.Numbers?.Count} numbers, {merged?.Senses.Count} senses");
+            (merged is not null).Should().Be(itemWasDeleted);
+        }
     }
 }

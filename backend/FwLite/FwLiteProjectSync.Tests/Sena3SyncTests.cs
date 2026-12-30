@@ -1,3 +1,5 @@
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -259,6 +261,66 @@ public class Sena3SyncTests : IAsyncLifetime
             [entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)];
         static async Task<string[]> CustomTexts(IMiniLcmReadApi api) => await api.GetAllEntries().SelectMany(WithCustomFields)
             .SelectMany(o => o.CustomFields!.Texts.SelectMany(f => f.Value.Select(t => $"{((IObjectWithId)o).Id} {f.Key} {t.Key} {t.Value.GetPlainText()}"))).ToArrayAsync();
+    }
+
+    /// <summary>Numbers, dates and list items on every sense, in fields added to the real project after its first sync</summary>
+    [Fact]
+    public async Task ValuesOfNewFieldsOnEverySense_ArriveOnce_AndLeaveFieldWorksAlone()
+    {
+        await _syncService.Import(_crdtApi, _fwDataApi);
+        await _snapshotService.RegenerateProjectSnapshot(_crdtApi, _fwDataApi.Project, keepBackup: false);
+        var cache = _fwDataApi.Cache;
+        var data = (SIL.LCModel.Application.ISilDataAccessManaged)cache.DomainDataByFlid;
+        var domains = cache.LangProject.LexDbOA.DomainTypesOA;
+        var items = domains.ReallyReallyAllPossibilities.ToArray();
+        SIL.LCModel.Infrastructure.NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            int Add(string name, CellarPropertyType type, bool list)
+            {
+                var field = new FieldDescription(cache)
+                {
+                    Class = LexSenseTags.kClassId, Name = name, Userlabel = name, HelpString = "", Type = type,
+                    DstCls = list ? CmPossibilityTags.kClassId : 0, ListRootId = list ? domains.Guid : default
+                };
+                field.UpdateCustomField();
+                return field.Id;
+            }
+            var (number, date, one, many) = (Add("n", CellarPropertyType.Integer, false), Add("d", CellarPropertyType.GenDate, false), Add("i", CellarPropertyType.ReferenceAtomic, true), Add("s", CellarPropertyType.ReferenceCollection, true));
+            foreach (var (sense, i) in cache.ServiceLocator.GetInstance<ILexSenseRepository>().AllInstances().ToArray().Select((s, i) => (s, i)))
+            {
+                data.SetInt(sense.Hvo, number, i + 1);
+                data.SetGenDate(sense.Hvo, date, new GenDate(195002032));
+                data.SetObjProp(sense.Hvo, one, items[i % items.Length].Hvo);
+                data.Replace(sense.Hvo, many, 0, 0, [items[i % items.Length].Hvo, items[(i + 1) % items.Length].Hvo], 2);
+            }
+        });
+        _fwDataApi.Save();
+        // liblcm writes the file on another thread
+        for (var i = 0; i < 100 && !(await File.ReadAllTextAsync(_fwDataApi.Project.FilePath)).Contains("name=\"d\" type=\"GenDate\""); i++) await Task.Delay(100);
+        var fileBefore = await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath);
+        long Size() => new FileInfo(_project.CrdtProject.DbPath).Length + (File.Exists(_project.CrdtProject.DbPath + "-wal") ? new FileInfo(_project.CrdtProject.DbPath + "-wal").Length : 0);
+        var size = Size();
+
+        async Task<(int CrdtChanges, int FwdataChanges)> Sync()
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var result = await _syncService.Sync(_crdtApi, _fwDataApi, (await _snapshotService.GetProjectSnapshot(_fwDataApi.Project))!);
+            Console.WriteLine($"CFV sync {watch.Elapsed.TotalSeconds:F1}s crdt={result.CrdtChanges} fwdata={result.FwdataChanges} db {size / 1024} KB to {Size() / 1024} KB");
+            await _snapshotService.RegenerateProjectSnapshot(_crdtApi, _fwDataApi.Project, keepBackup: false);
+            return (result.CrdtChanges, result.FwdataChanges);
+        }
+        var senses = cache.ServiceLocator.GetInstance<ILexSenseRepository>().Count;
+        Console.WriteLine($"CFV {senses} senses, {items.Length} items, {(await _crdtApi.GetAllEntries().CountAsync())} entries");
+        var first = await Sync();
+        // four fields, the items and four values for each sense
+        (first.CrdtChanges, first.FwdataChanges).Should().Be((4 + items.Length + 4 * senses, 0));
+        var second = await Sync();
+        (second.CrdtChanges, second.FwdataChanges).Should().Be((0, 0));
+        (await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath)).AsSpan().SequenceEqual(fileBefore).Should().BeTrue("the FieldWorks file is the same");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await _fwDataApi.GetListItems();
+        _fwDataApi.GetCustomFieldNumbersAndItems().Count.Should().Be(senses);
+        Console.WriteLine($"CFV reading FieldWorks {watch.ElapsedMilliseconds} ms");
     }
 
     /// <summary>
