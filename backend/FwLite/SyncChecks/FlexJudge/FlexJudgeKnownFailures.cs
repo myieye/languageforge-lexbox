@@ -13,12 +13,6 @@ public static class FlexJudgeKnownFailures
 
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
-        .. Bug("#3224", "FLEx also stores the two parts of a circumfix as allomorphs, and marks the whole as abstract.", "SameEditTests.Circumfix_Created",
-        [
-            new(DiffersFromFlex, "MoForm(not the lexeme form).(missing)", 2),
-            new(DiffersFromFlex, "MoAffixAllomorph.IsAbstract"),
-            new(DiffersFromFlex, "LexEntry.AlternateForms"),
-        ]),
         .. Bug("#111 on the fork",
             "Changing the part of speech removes the inflection features of the old one. FLEx leaves the emptied feature structure behind, and sync removes that too, on purpose. Nothing is lost.",
             "SameEditTests.AnalysedSenses_Edited",
