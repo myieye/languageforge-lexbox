@@ -14,6 +14,7 @@ export class App {
     Object.assign(this, {port, dir, url: `http://localhost:${port}`});
   }
   async start({fresh = false} = {}) {
+    if (fresh && await fetch(this.url, {signal: AbortSignal.timeout(2000)}).then(() => true, () => false)) throw new Error('port ' + this.port + ' is in use');
     if (fresh) rmSync(this.dir, {recursive: true, force: true});
     mkdirSync(this.dir + '/projects', {recursive: true});
     mkdirSync(this.dir + '/fw', {recursive: true});

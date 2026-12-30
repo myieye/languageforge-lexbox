@@ -3,6 +3,9 @@
 export const tidy = (text) => text.normalize().replace(/[\s\u2028\u200b\ufeff]+/g, ' ').trim();
 const plain = (v) => (typeof v === 'string' ? v : (v?.spans ?? []).map((s) => s.text).join(''));
 export const TOKEN = /z\d+z/g;
+/** Stands for any recording */
+export const RECORDING = '(a recording)';
+const fits = (expected, found) => expected === found || expected === RECORDING && /^sil-media:/.test(found ?? '');
 export const tokens = (text) => text?.match(TOKEN) ?? [];
 
 /** Entries as JSON to `object id/field/writing system` -> text. */
@@ -16,10 +19,18 @@ export function flatten(entries) {
     put(e.id + '/@in', 'word');
     for (const f of ['lexemeForm', 'citationForm', 'literalMeaning', 'note']) multi(e.id, f, e[f]);
     custom(e);
+    for (const c of e.components ?? []) put(`${e.id}/component/${c.componentEntryId}${c.componentSenseId ? '.' + c.componentSenseId : ''}`, 'part');
     for (const s of e.senses ?? []) {
       put(s.id + '/@in', e.id);
       for (const f of ['gloss', 'definition']) multi(s.id, f, s[f]);
       custom(s);
+      put(`${s.id}/partOfSpeech/-`, s.partOfSpeech?.id ?? s.partOfSpeechId);
+      for (const d of s.semanticDomains ?? []) put(`${s.id}/domain/${d.id}`, 'yes');
+      for (const p of s.pictures ?? []) {
+        put(p.id + '/@in', s.id);
+        put(p.id + '/file', p.mediaUri);
+        multi(p.id, 'caption', p.caption);
+      }
       for (const x of s.exampleSentences ?? []) {
         put(x.id + '/@in', s.id);
         multi(x.id, 'sentence', x.sentence);
@@ -45,6 +56,9 @@ export class Model {
   /** Every text that was ever expected in a place */
   past = new Map();
 
+  /** What is chosen, by id, as the app calls it in messages */
+  labels = new Map();
+
   constructor(flat) {
     this.adopt(flat);
   }
@@ -59,9 +73,24 @@ export class Model {
     texts.map(tidy).forEach((text) => this.loose.has(key.split('/')[0]) && tokens(text).forEach((t) => this.somewhere.add(t)));
     this.places.set(key, new Set(texts.map(tidy)));
   }
+  /** Somebody typed over it, so it needn't be anywhere any more */
+  replaced(before, after) {
+    for (const t of tokens(before)) if (!tokens(after).includes(t)) this.somewhere.delete(t);
+  }
   /** Either what was expected so far, or this */
   allow(key, ...texts) {
     this.places.set(key, new Set([...this.allowed(key), ...texts.map(tidy)]));
+  }
+  /** Nobody knows whether this recording was saved */
+  allowRecording(key) {
+    this.places.set(key, new Set([...this.allowed(key), RECORDING]));
+  }
+  isAllowed(key, found) {
+    return [...this.allowed(key)].some((v) => fits(v, found));
+  }
+  /** Links with something, which go when it goes */
+  linksTo(id) {
+    return [...this.places.keys()].filter((k) => k.includes('/component/') && k.split('/')[2].includes(id));
   }
   children(id) {
     const ids = [id];
@@ -79,10 +108,11 @@ export class Model {
       kept.push([k, v]);
       this.places.set(k, sure ? new Set(['']) : new Set([...v, '']));
     }
+    for (const k of this.linksTo(id)) this.allow(k, '');
     this.removed.set(id, kept);
   }
   restore(id) {
-    for (const [k, v] of this.removed.get(id) ?? []) this.places.set(k, new Set([...v, ...(this.places.get(k)?.size > 1 ? this.places.get(k) : [])]));
+    for (const [k, v] of this.removed.get(id) ?? []) if (k.includes('/component/')) this.allow(k, ...v); else this.places.set(k, new Set([...v, ...(this.places.get(k)?.size > 1 ? this.places.get(k) : [])]));
     this.removed.delete(id);
   }
   /** From now on it only matters that every text is still somewhere */
@@ -109,7 +139,8 @@ export class Model {
     const findings = [], notes = [];
     const report = (kind, place, expected, found) => {
       const lost = [...new Set(tokens([expected].flat().join(' ')))].filter((t) => !tokens(found).includes(t));
-      const covered = (text) => lost.length > 0 && lost.every((t) => text.includes(t));
+      const label = !lost.length && this.labels.get(place?.match(/domain\/(.*)/)?.[1] ?? [expected].flat()[0]);
+      const covered = (text) => (lost.length > 0 || !!label) && [...lost, ...(label ? [label] : [])].every((t) => text.includes(t));
       const row = {kind, place, expected, found, lost};
       if (covered(said)) notes.push({...row, why: 'said'});
       else if (covered(drafts)) notes.push({...row, why: 'draft'});
@@ -140,7 +171,8 @@ export class Model {
       const found = actual.get(key) ?? '';
       if (this.loose.has(key.split('/')[0])) continue;
       const allowed = this.allowed(key);
-      if (!allowed.has(found)) report('changed', key, [...allowed], found);
+      if (key.includes('/component/') && [...this.loose].some((id) => key.includes(id))) continue;
+      if (!this.isAllowed(key, found)) report('changed', key, [...allowed], found);
     }
     const everything = [...actual.values()].join(' ') + comments.join(' ');
     for (const t of this.somewhere) if (!everything.includes(t)) report('gone after a merge', '', t, '');
@@ -155,6 +187,11 @@ export class Model {
         for (const [id, places] of added) if (places.get(place) === v) seen.add(id); // an example for its translation
         continue;
       }
+      if (item.kind === 'caption') { // of a picture that is there; once saved it is in its place
+        const at = this.places.get(item.target + '/@in');
+        if (['kept', 'open'].includes(item.status) && at && !at.has('') && !tokens(all).every((t) => [...actual.values()].some((v) => v.includes(t)))) report('unfinished caption', item.target, all, '');
+        continue;
+      }
       if (item.kind === 'comment') {
         const n = comments.filter((c) => tokens(c).some((t) => tokens(all).includes(t)));
         if (n.length > 1) findings.push({kind: 'doubled comment', expected: all, found: n});
@@ -166,7 +203,7 @@ export class Model {
       const mine = [...added].filter(([id, places]) => places.get('@in') && (item.ids?.has(id) || [...places.values()].some((v) => tokens(v).some((t) => tokens(all).includes(t)))));
       for (const m of mine) for (const a of added) if (a[1].get('@in') === m[0] && !mine.includes(a)) mine.push(a); // its empty first meaning
       mine.forEach(([id]) => seen.add(id));
-      const own = mine.filter(([, places]) => (item.kind === 'word') === (places.get('@in') === 'word') && (item.kind === 'word' || !mine.some(([id]) => id === places.get('@in'))));
+      const own = mine.filter(([, places]) => (item.kind === 'word') === (places.get('@in') === 'word') && (item.kind === 'picture') === places.has('file') && (item.kind === 'word' || !mine.some(([id]) => id === places.get('@in'))));
       if (own.length > 1) findings.push({kind: 'doubled ' + item.kind, expected: Object.fromEntries(values), found: own.map(([id, v]) => [id, Object.fromEntries(v)])});
       if (['dropped', 'kept', 'open'].includes(item.status)) {
         if (mine.length) findings.push({kind: `${item.status} ${item.kind} is there`, expected: Object.fromEntries(values), found: mine.map(([, v]) => Object.fromEntries(v))});
@@ -179,12 +216,12 @@ export class Model {
       }
       // a word and its first meaning are typed in one dialog
       const later = (id, place) => this.places.get(`${id}/${place}`);
-      for (const [id] of mine) for (const [k, texts] of this.places) if (k.startsWith(id + '/') && !texts.has(actual.get(k) ?? '')) report('changed', k, [...texts], actual.get(k) ?? '');
-      for (const [place, v] of values) if (!mine.some(([id]) => later(id, place)) && !mine.some(([, places]) => places.get(place) === v)) {
+      for (const [id] of mine) for (const [k, texts] of this.places) if (k.startsWith(id + '/') && !this.isAllowed(k, actual.get(k) ?? '')) report('changed', k, [...texts], actual.get(k) ?? '');
+      for (const [place, v] of values) if (!mine.some(([id]) => later(id, place)) && !mine.some(([, places]) => fits(v, places.get(place)))) {
         const at = mine.flatMap(([, places]) => [...places].filter(([p]) => p === place).map(([, x]) => x)).join(' ');
         report(`text of new ${item.kind}`, place, v, at);
       }
-      for (const [id, places] of mine) for (const [place, v] of places) if (!place.startsWith('@') && !later(id, place) && !this.loose.size && !this.items.some((i) => [...i.values].some(([p, x]) => p === place && tidy(x) === v)))
+      for (const [id, places] of mine) for (const [place, v] of places) if (!place.startsWith('@') && !later(id, place) && !this.loose.size && !this.items.some((i) => [...i.values].some(([p, x]) => p === place && fits(tidy(x), v))) && !(item.kind === 'picture' && place === 'file') && !(item.topic && place.startsWith('domain/')) && !(item.maybeRecording && /^sil-media:/.test(v)))
         findings.push({kind: 'unexpected text in new ' + item.kind, place: id + '/' + place, expected: '', found: v});
       if (item.parent && item.kind !== 'word' && !mine.some(([, places]) => places.get('@in') === item.parent) && !this.removed.has(item.parent))
         findings.push({kind: item.kind + ' in the wrong place', expected: item.parent, found: mine.map(([, v]) => v.get('@in'))});

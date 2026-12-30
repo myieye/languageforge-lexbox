@@ -11,7 +11,8 @@ export const wide = {
   },
   async confirmDelete(id) {
     const {json} = await this.shownIds() ?? {};
-    const object = !json || json.id === id ? json : json.senses.find((s) => s.id === id) ?? json.senses.flatMap((s) => s.exampleSentences).find((x) => x.id === id);
+    const object = !json || json.id === id ? json : json.senses.find((s) => s.id === id) ?? json.senses.flatMap((s) => s.exampleSentences)
+      .concat(json.senses.flatMap((s) => s.pictures ?? [])).find((x) => x.id === id);
     await wait(250);
     const dialog = this.p.getByRole('alertdialog').or(this.p.getByRole('dialog')).last();
     if (!(await dialog.count())) return 'no question';
@@ -132,6 +133,7 @@ export const wide = {
     const text = how < 0.3 || !before ? t : `${before} ${t}`;
     o[f][ws] = rich ? {spans: [{text, ws}]} : text;
     await this.app.api(this.code, 'PUT', 'entry/' + e.id, {before: e, after});
+    this.model.replaced(before, text);
     const typing = this.pages.some((p) => p.robot.pending?.key === key);
     // the last one wins; the screen shows it a moment later
     if (typing) this.contended.add(key);
@@ -163,6 +165,23 @@ export const wide = {
     else await this.app.api(this.code, 'PUT', 'entry/' + e.id, {before: e, after: {...e, senses: e.senses.filter((s) => s.id !== id)}});
     this.model.remove(id, id === e.id ? e : e.senses.find((s) => s.id === id));
     return id;
+  },
+
+  /** Somebody else chooses: a part of speech, or a domain */
+  async otherPicks([which, kind, option]) {
+    const e = await this.someEntry(which, this.openEntry()), s = e && pick(e.senses, option);
+    if (!s) return 'no word';
+    const after = structuredClone(e), o = after.senses.find((x) => x.id === s.id);
+    this.options_ ??= {pos: await this.app.api(this.code, 'GET', 'parts-of-speech'), domains: (await this.app.api(this.code, 'GET', 'semantic-domains')).slice(0, 40)};
+    const x = pick(kind < 0.5 ? this.options_.pos : this.options_.domains, option), label = Object.values(x.name)[0];
+    const key = kind < 0.5 ? `${s.id}/partOfSpeech/-` : `${s.id}/domain/${x.id}`;
+    if (kind < 0.5) { o.partOfSpeech = x; o.partOfSpeechId = x.id; }
+    else if (o.semanticDomains.some((d) => d.id === x.id)) return 'nothing to do';
+    else o.semanticDomains.push(x);
+    await this.app.api(this.code, 'PUT', 'entry/' + e.id, {before: e, after});
+    if (this.contended.has(key)) this.model.allow(key, kind < 0.5 ? x.id : 'yes');
+    else this.model.expect(key, kind < 0.5 ? x.id : 'yes');
+    return `${key} ${label}`;
   },
 
   // ---- windows
@@ -236,6 +255,7 @@ export const wide = {
   typedInTask(place, before, after) {
     const {robot} = this.p;
     let item = robot.task;
+    if (item?.values.has(place) && item.values.get(place) !== before) { this.taskLeft('submitted'); item = undefined; } // another task came meanwhile
     if (!item) this.model.items.push(item = robot.task = {kind: 'task', page: this.p, status: 'open', values: new Map()});
     const old = this.model.items.find((i) => i.kind === 'task' && i !== item && i.values.get(place) === before && before);
     if (old) old.values.delete(place);
@@ -267,6 +287,7 @@ export const wide = {
     }
     const word = this.token(), gloss = this.token(), {keyboard} = this.p, delay = Math.floor(speed * 25);
     const item = {kind: 'word', page: this.p, status: 'maybe', values: new Map([['lexemeForm/seh', word]])};
+    item.topic = true; // it may give the words a domain
     this.model.items.push(item);
     await keyboard.type(word, {delay});
     if (which < 0.2) return `"${word}", half typed`;

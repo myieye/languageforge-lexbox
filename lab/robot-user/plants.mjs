@@ -15,4 +15,22 @@ export const plants = {
     find: 'this.#drafts.delete(id);\n\t\tthis.#drafts.set(id, draft);',
     replace: 'this.#drafts.delete(id);\n\t\tif (!this.storageKey.startsWith("draft-new-entry")) this.#drafts.set(id, draft);',
   },
+  /** The caption of a new picture isn't sent. */
+  picture: {find: 'const created = await send(() => createPicture({\n\t\t\t\t...after,', replace: 'const created = await send(() => createPicture({\n\t\t\t\t...after, caption: {},'},
+  /** A changed caption is only shown. */
+  caption: {find: 'const newPicture = await send(() => api.updatePicture($$props.entryId, $$props.senseId, before, after));', replace: 'const newPicture = after;'},
+  /** A recording is shown and not saved. */
+  recording: {find: 'value(value()[wsId] = audioId, true);\n\t\t\tget$4(onchange)?.(wsId, audioId, value());', replace: 'value(value()[wsId] = audioId, true);'},
+  /** A part of speech is saved one second late, and not at all if the word was left. */
+  pos: {find: 'onFieldChanged("partOfSpeechId");', replace: '{ const s = sense(), at = location.href; setTimeout(() => location.href === at && s === sense() && onFieldChanged("partOfSpeechId"), 1000); }'},
+  /** Of several domains only the first is kept. */
+  domains: {find: 'get$4(onchange)?.(values());\n\t\t}\n\t}\n\tuseIdleService().onLeaving(commitAnyChanges);', replace: 'values(values().slice(0, 1)); get$4(onchange)?.(values());\n\t\t}\n\t}\n\tuseIdleService().onLeaving(commitAnyChanges);'},
+  /** The word is linked instead of the meaning. */
+  link: {find: 'componentSenseId: selection.sense?.id,', replace: 'componentSenseId: undefined,'},
+  /** A link that is taken away is still there after a reload. */
+  unlink: {find: 'items(items().filter((_item) => _item !== item));\n\t\t$$props.onchange?.(items());', replace: 'items(items().filter((_item) => _item !== item));'},
+  /** Kept, but not shown again */
+  hiddenMeaning: {find: 'takeDraft(entry().id, entry().senses) ??', replace: ''},
+  hiddenWord: {find: 'if (wanted) continueDraft(wanted);\n\t\t\telse startNew(unfinished[0]);', replace: 'startNew();'},
+  hiddenCaption: {find: 'const draft = drafts.get($$props.draftId);\n\t\tconst { merged', replace: 'const draft = undefined;\n\t\tconst { merged'},
 };

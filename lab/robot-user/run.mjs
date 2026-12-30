@@ -7,7 +7,7 @@ import {history, plan} from './robot.mjs';
 
 const {values: o, positionals: [first = '1', count = '1']} = parseArgs({allowPositionals: true, options: {
   actions: {type: 'string', default: '25'}, profile: {type: 'string', default: 'wide'}, plant: {type: 'string'}, verbose: {type: 'boolean'},
-  replay: {type: 'string'}, shrink: {type: 'boolean'}, port: {type: 'string', default: '5931'}, dir: {type: 'string', default: '/tmp/robot-user'}, tries: {type: 'string', default: '1'}, watch: {type: 'boolean'},
+  replay: {type: 'string'}, shrink: {type: 'boolean'}, port: {type: 'string', default: '5931'}, dir: {type: 'string', default: '/tmp/robot-user'}, only: {type: 'string'}, tries: {type: 'string', default: '1'}, watch: {type: 'boolean'},
 }});
 const template = o.dir + '/template.sqlite', out = o.dir + '/found';
 mkdirSync(out, {recursive: true});
@@ -38,7 +38,7 @@ try {
     }
     if (last && !o.verbose) console.log(last.log.join('\n'));
   } else for (let seed = +first; seed < +first + +count; seed++) {
-    const actions = plan(seed, +o.actions, o.profile), started = Date.now();
+    const actions = plan(seed, +o.actions, o.only ? Object.fromEntries(o.only.split(',').map((a) => [a, 1])) : o.profile), started = Date.now();
     const r = await once(actions, {shot: `${out}/${seed}.png`});
     total.histories++; total.actions += r.done; total.found += r.findings.length ? 1 : 0; total.explained += r.notes.length;
     writeFileSync(`${out}/${seed}.json`, JSON.stringify({seed, profile: o.profile, actions, findings: r.findings, notes: r.notes, log: r.log}, null, 1));

@@ -2,6 +2,9 @@
 import {copyFileSync} from 'node:fs';
 import {chromium, wait} from './app.mjs';
 import {wide} from './wide.mjs';
+import {lists} from './lists.mjs';
+import {media} from './media.mjs';
+import {shownDrafts} from './drafts.mjs';
 import {flatten, Model, tidy, tokens} from './model.mjs';
 import {plants} from './plants.mjs';
 
@@ -19,17 +22,22 @@ export function random(seed) {
 export const profiles = {
   basic: {type: 14, leave: 3, openWord: 6, step: 2, addMeaning: 2, addExample: 2, newWord: 3, submit: 4, cancel: 1, escape: 3, enter: 1,
     back: 3, forward: 1, reload: 2, page: 2, comment: 2, size: 1, filter: 1, view: 1},
+  /** Mostly pictures, recordings, lists and links, some of it while the backend is slow or gone */
+  media: {type: 8, leave: 2, openWord: 6, step: 3, addMeaning: 2, addExample: 2, newWord: 2, submit: 4, cancel: 0.7, escape: 3, enter: 0.7, back: 3, forward: 1, reload: 2, comment: 2, size: 1.5,
+    picture: 4, caption: 3, deletePicture: 0.7, record: 4, partOfSpeech: 5, domains: 5, link: 5, unlink: 1.5, addToExisting: 3,
+    deleteMeaning: 0.7, deleteWord: 0.7, restore: 1, otherText: 2, otherPicks: 2.5, otherDeletes: 0.7, window: 2.5, freeze: 3, lock: 0.7, killApp: 1, closeTab: 0.5, task: 1},
   /** Mostly typing and moving on while the backend is slow or gone */
   rough: {type: 18, leave: 1, openWord: 6, step: 4, back: 4, forward: 2, reload: 3, freeze: 5, killApp: 1.5, window: 2, closeTab: 0.7, otherText: 3, otherDeletes: 0.7,
-    addMeaning: 3, addExample: 2, newWord: 3, submit: 3, escape: 2, size: 2, comment: 2, task: 3, addWords: 2, deleteWord: 0.7, restore: 1.5, page: 1},
+    addMeaning: 3, addExample: 2, newWord: 3, submit: 3, escape: 2, size: 2, comment: 2, task: 3, addWords: 2, deleteWord: 0.7, restore: 1.5, page: 1, picture: 1.5, caption: 1, record: 1.5, partOfSpeech: 2, domains: 2, link: 1.5, addToExisting: 1.5, otherPicks: 1},
   wide: {type: 16, leave: 3, openWord: 6, step: 2, addMeaning: 3, addExample: 2, newWord: 3, submit: 5, cancel: 1, escape: 3, enter: 2,
     back: 3, forward: 1, reload: 2, page: 1, comment: 2, size: 2, filter: 0.5, view: 0.7, deleteMeaning: 1, deleteExample: 1, deleteWord: 1, restore: 2,
-    otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 0.7, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3, version: 1.5, merge: 1.5, undoMerge: 0.8},
+    otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 0.7, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3, version: 1.5, merge: 1.5, undoMerge: 0.8,
+    picture: 1.5, caption: 1.2, deletePicture: 0.4, record: 1.5, partOfSpeech: 2, domains: 2, link: 2, unlink: 0.7, addToExisting: 1.5, otherPicks: 1},
 };
 
 /** The same seed always gives the same list. `r` says which field, word etc., as a share of what there is then. */
 export function plan(seed, count, profile = 'wide') {
-  const next = random(seed), weights = Object.entries(profiles[profile]);
+  const next = random(seed), weights = Object.entries(profiles[profile] ?? profile);
   const total = weights.reduce((sum, [, w]) => sum + w, 0);
   return Array.from({length: count}, () => {
     let x = next() * total;
@@ -55,8 +63,10 @@ export class Robot {
   async start() {
     this.note('start');
     copyFileSync(this.template, `${this.app.dir}/projects/${this.code}.sqlite`);
-    this.model = new Model(await this.stored());
-    this.browser = await chromium.launch({executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium'});
+    const stored = await this.stored();
+    this.model = new Model(stored);
+    this.initialMedia = new Set([...stored.values()].filter((v) => /^sil-media:/.test(v)));
+    this.browser = await chromium.launch({executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']});
     await this.newContext();
     await this.newPage();
   }
@@ -76,7 +86,7 @@ export class Robot {
     if (plant) {
       this.planted = 0;
       await this.context.route('**/viewer/*.js*', async (route) => {
-        const response = await route.fetch(), body = await response.text(), changed = body.replace(plant.find, plant.replace);
+        const response = await route.fetch(), body = await response.text(), changed = body.replace(plant.find, () => plant.replace);
         if (changed !== body) this.planted++;
         await route.fulfill({response, body: changed});
       });
@@ -135,10 +145,11 @@ export class Robot {
       const json = [...document.querySelectorAll('details code')].map((c) => { try { return JSON.parse(c.textContent); } catch { return undefined; } }).find((e) => e?.senses);
       const anchors = [...document.querySelectorAll('[id^=sense],[id^=example]')].filter((e) => /^(sense\d+|example\d+-\d+)$/.test(e.id));
       document.querySelectorAll('[data-robot]').forEach((e) => e.removeAttribute('data-robot'));
-      return [...root.querySelectorAll('[data-field-id] input:not([type=file]), [data-field-id] [contenteditable=true]')]
+      const loose = dialogs.length ? ', [contenteditable=true]' : ''; // the caption of a picture has no id
+      return [...root.querySelectorAll('[data-field-id] input:not([type=file]), [data-field-id] [contenteditable=true]' + loose)]
         .filter((e) => e.checkVisibility() && !e.readOnly && !e.disabled).map((e, i) => {
           e.setAttribute('data-robot', i);
-          const field = e.closest('[data-field-id]').dataset.fieldId;
+          const field = e.closest('[data-field-id]')?.dataset.fieldId ?? 'caption';
           const own = {lexemeForm: 0, citationForm: 0, literalMeaning: 0, note: 0, gloss: 1, definition: 1, sentence: 2, translations: 2, reference: 2}[field];
           const above = anchors.filter((a) => a.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.id.match(/\d+/g)?.map((n) => n - 1);
           const object = !json ? undefined : !above || own === 0 ? json : above.length === 1 ? json.senses[above[0]] : json.senses[above[0]]?.exampleSentences[above[1]];
@@ -207,14 +218,17 @@ export class Robot {
   async sync() {
     const {robot} = this.p;
     const title = await this.dialogTitle();
-    const kind = !title ? undefined : /^(new|add) (word|entry)$/i.test(title) ? 'word' : /^add (meaning|sense)$/i.test(title) ? 'meaning' : /^add example$/i.test(title) ? 'example' : undefined;
+    const kind = !title ? undefined : /^(new|add) (word|entry)$/i.test(title) ? 'word' : /^add (meaning|sense)$/i.test(title) ? 'meaning' : /^add example$/i.test(title) ? 'example' : /^add picture$/i.test(title) ? 'picture' : /^edit picture$/i.test(title) ? 'caption' : undefined;
     if (robot.task && !(title === undefined ? await this.dialog().count() : true)) this.taskLeft('submitted');
     if (robot.item && kind !== robot.item.kind) {
-      robot.item.status = robot.item.dropping ? 'dropped' : robot.item.trying ? 'submitted' : 'kept';
+      const {item} = robot;
+      item.status = item.dropping ? (item.unanswered ? 'maybe' : 'dropped') : item.trying ? 'submitted' : 'kept';
+      if (item.becomes && item.status === 'submitted') { Object.assign(item, item.becomes); item.values.delete('lexemeForm/seh'); }
+      if (item.kind === 'caption' && item.status === 'submitted') this.captionSaved(item);
       this.note('  dialog closed:', robot.item.kind, robot.item.status, Object.fromEntries(robot.item.values));
       robot.item = undefined;
     }
-    if (robot.item?.trying && await this.dialog().locator('[role=alert]').filter({hasText: /\w/}).count()) robot.item.trying = false;
+    if (robot.item?.trying && await this.dialog().locator('[role=alert]').filter({hasText: /\w/}).count()) { robot.item.trying = false; robot.item.becomes = undefined; robot.item.unanswered ||= /may not have/.test(await this.dialog().locator('[role=alert]').first().innerText().catch(() => '')); }
     if (kind) {
       const values = new Map((await this.fields()).filter((f) => f.dialog).map((f) => [`${f.field}/${f.ws}`, tidy(f.text)]));
       const shown = tokens([...values.values()].join(' '));
@@ -239,11 +253,11 @@ export class Robot {
   async do({a, r, ms}) {
     if (this.healthy) await this.p.waitForFunction(() => !/Opening project|Loading/.test(document.body.innerText), undefined, {timeout: 12000}).catch(() => {});
     const entry = this.openEntry();
-    if (!['type', 'crashTab', 'freeze', 'lock', 'longLock', 'otherText', 'otherAdds', 'otherDeletes', 'killApp', 'window'].includes(a)) this.left();
+    if (!['type', 'crashTab', 'freeze', 'lock', 'longLock', 'otherText', 'otherAdds', 'otherDeletes', 'killApp', 'window', 'otherPicks'].includes(a)) this.left();
     const act = async () => {
       let done = await this[a](r);
-      if (/^(no|nothing)\b/.test(done ?? '') && a !== 'type' && (await this.dialogTitle() || /submit|cancel|escape/.test(a))) return this.type(r).then((typed) => 'instead type ' + typed);
-      if (!/^no\w* ?(where|button|filter|list|focus)/.test(done ?? '') || !['type', 'addMeaning', 'addExample', 'comment', 'filter', 'openWord', 'step', 'deleteMeaning', 'deleteExample', 'deleteWord', 'move'].includes(a)) return done;
+      if (/^(no|nothing)\b/.test(done ?? '') && a !== 'type' && (await this.dialogTitle() || /submit|cancel|escape/.test(a)) && !/Link|audio/i.test(await this.dialogTitle() ?? '')) return this.type(r).then((typed) => 'instead type ' + typed);
+      if (!/^no\w* ?(where|button|filter|list|focus)/.test(done ?? '') || !['type', 'addMeaning', 'addExample', 'comment', 'filter', 'openWord', 'step', 'deleteMeaning', 'deleteExample', 'deleteWord', 'move', 'picture', 'caption', 'deletePicture', 'record', 'partOfSpeech', 'domains', 'link', 'unlink'].includes(a)) return done;
       if (await this.dialogTitle()) return done;
       if (a !== 'type' || !this.openEntry()) await this.toWord(r);
       else await wait(400);
@@ -292,6 +306,7 @@ export class Robot {
       robot.item.values.set(`${field.field}/${field.ws}`, after);
       return `${robot.item.kind}: ${field.field}/${field.ws} "${after}"`;
     }
+    this.model.replaced(before, after);
     const old = robot.pending?.key === key ? robot.pending.before : before;
     // the screen was behind, or somebody else is writing there: which text wins isn't sure
     if (this.model.places.has(field.id + '/@in') && !this.model.allowed(key).has(before) && robot.pending?.key !== key) {
@@ -324,7 +339,7 @@ export class Robot {
   async escape() { await this.p.keyboard.press('Escape'); }
   async enter() {
     const {item} = this.p.robot, on = await this.p.evaluate(() => document.activeElement?.innerText ?? '').catch(() => ''), id = this.openEntry();
-    if (item) item.trying = true;
+    if (item && !/picture|caption/.test(item.kind)) item.trying = true;
     const title = await this.p.evaluate(() => document.activeElement?.title ?? '').catch(() => '');
     if (/^\W*Delete/.test(on) || /^Delete/.test(title)) return 'not on ' + (on || title);
     this.taskLeft('submitted'); // goes to the next one
@@ -333,10 +348,11 @@ export class Robot {
   async submit() {
     const title = await this.dialogTitle();
     if (!title) return this.sendComment();
-    const button = this.dialog().getByRole('button', {name: /^(add|new|create) (word|entry|meaning|sense|example)$/i}).last();
+    const button = this.dialog().getByRole('button', {name: /^((add|new|create) (word|entry|meaning|sense|example|picture)|save)$/i}).last();
     if (this.p.robot.item) this.p.robot.item.trying = true;
     if (!(await this.click(button))) { if (this.p.robot.item) this.p.robot.item.trying = false; return 'no button'; }
     if (this.healthy) for (let i = 0; i < 40 && (await this.dialogTitle()) === title; i++) await wait(50);
+    if (await this.dialogTitle() === title && this.p.robot.item) this.p.robot.item.unanswered = true;
   }
   async cancel() {
     if (!(await this.dialogTitle())) return 'no dialog';
@@ -437,6 +453,7 @@ export class Robot {
     const shown = tidy(await box.inputValue({timeout: 500}).catch(() => ''));
     if (shown !== item.values.get('text')) this.note('  typed', t, 'but the box shows', shown);
     item.status = 'kept';
+    item.entry = this.openEntry();
     this.p.robot.comment = item;
     return `"${item.values.get('text')}"`;
   }
@@ -450,7 +467,7 @@ export class Robot {
     return 'comment';
   }
 }
-Object.assign(Robot.prototype, wide);
+Object.assign(Robot.prototype, wide, lists, media);
 
 /** Does the actions, leaves the last field, and compares: at once, and again after a reload. */
 export async function history(app, template, actions, options = {}) {
@@ -469,6 +486,7 @@ export async function history(app, template, actions, options = {}) {
       ({findings, notes} = await settle(robot, 'after a reload'));
     }
     if (!findings.length) findings = await screens(robot);
+    if (!findings.length) { const files = robot.files(await robot.stored()); findings.push(...files, ...await shownDrafts(robot)); }
     findings.push(...robot.problems);
   } catch (e) {
     robot.note('BROKE', e.stack);
