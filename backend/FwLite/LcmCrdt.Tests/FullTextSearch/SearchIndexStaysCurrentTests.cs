@@ -170,6 +170,8 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
             return _indexUpdate.Statements.Count(sql => sql.Contains(nameof(EntrySearchRecord))
                 // A new connection reads the settings of the full-text table when it first opens that, not the index
                 && !sql.Contains($"{nameof(EntrySearchRecord)}_config")
+                // Asks which columns the table has, which reads no rows
+                && !sql.Contains($"pragma_table_info('{nameof(EntrySearchRecord)}')")
                 && !sql.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase));
         }
     }
