@@ -201,21 +201,14 @@ describe('ViewService', () => {
     expect(service.currentView.id).toBe(BUILT_IN_VIEWS[0].id);
   });
 
+  // How a project opens with it is in opening-view.svelte.test.ts
   describe('with the view that somebody chose to start with', () => {
     function openWith(ownChoice: string): ViewService {
       vi.spyOn(startView, 'view', 'get').mockReturnValue(ViewBase.FieldWorks);
       const storage = {currentView: {current: ownChoice, set: vi.fn()}} as unknown as ProjectStorage;
-      return new ViewService(new MockCustomViewService() as unknown as CustomViewService, storage);
+      return new ViewService({current: [], newest: () => Promise.resolve({customViews: []})} as unknown as CustomViewService, {current: []} as unknown as CustomFieldService, storage);
     }
     afterEach(() => void vi.restoreAllMocks());
-
-    it('opens a project where nothing was chosen in it', () => {
-      expect(openWith('').currentView.id).toBe(ViewBase.FieldWorks);
-    });
-
-    it('opens a project in the view that was chosen there', () => {
-      expect(openWith(ViewBase.FwLite).currentView.id).toBe(ViewBase.FwLite);
-    });
 
     it('takes a view that is picked anywhere as the answer, but not one that isn\'t kept', () => {
       const answer = vi.spyOn(startView, 'answer').mockResolvedValue();
