@@ -52,7 +52,7 @@ public class RawComparison
 
     private readonly List<string> _details = [];
 
-    /// <summary>For each finding the object it is about, and the ids that the property refers to before, in the target and in the result. No text.</summary>
+    /// <summary>For each finding the object it is about, and the ids or the number in the property before, in the target and in the result. No text.</summary>
     public IReadOnlyList<string> Details => _details;
 
     /// <summary>Whether FLEx changed anything that FwLite should sync.</summary>
@@ -60,8 +60,13 @@ public class RawComparison
         Compare(before, target, target).Applied.Keys.Any(subject => FwLiteSupport.Of(subject) == Support.Supported);
 
     /// <summary>Everything that differs between two versions of a project that should be the same.</summary>
-    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result) =>
-        ReferenceEquals(before, result) ? [] : Compare(before, before, result).Findings;
+    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result, List<string>? details = null)
+    {
+        if (ReferenceEquals(before, result)) return [];
+        var comparison = Compare(before, before, result);
+        details?.AddRange(comparison.Details);
+        return comparison.Findings;
+    }
 
     public static RawComparison Compare(RawProject before, RawProject target, RawProject result)
     {
@@ -195,6 +200,8 @@ public class RawComparison
     {
         null => "none",
         { HasElements: true } when value.Elements("objsur").Any() => string.Join(' ', value.Elements("objsur").Select(o => o.Attribute("guid")!.Value)),
+        // A number, a date or yes and no
+        { HasElements: false } when value.Attribute("val") is { } plain => plain.Value,
         _ => "a value",
     };
 

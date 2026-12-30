@@ -24,6 +24,7 @@ public static class ReplayScenario
         var before = await workspace.AddFlexProject("before", project => history.CheckOut(pair.Before, project));
         var after = await workspace.AddFlexProject("after", project => history.CheckOut(pair.After, project));
         var findings = new List<Finding>();
+        var details = new List<string>();
         if (!RawComparison.HasSupportedChange(before.ReadFiles(), after.ReadFiles()))
             findings.Add(new(FindingKind.NothingToActOn, "No change that FwLite supports"));
 
@@ -40,7 +41,7 @@ public static class ReplayScenario
             findings.AddRange(forward.Findings);
             findings.AddRange(SnapshotComparison.Compare(FindingKind.DiffersFromImport, await freshImport.Read(), await fwLite.Read()));
             if (forward.ChangedFlex) findings.Add(new(FindingKind.Echo, "Forward, FLEx files"));
-            findings.AddRange(RawComparison.FindDamage(forward.FlexBefore, forward.FlexAfter));
+            findings.AddRange(RawComparison.FindDamage(forward.FlexBefore, forward.FlexAfter, details));
 
             step = "Forward again";
             await SyncAgain(fwLite, after);
@@ -54,11 +55,11 @@ public static class ReplayScenario
 
             step = "Backward again";
             await SyncAgain(fwLite, before);
-            return new(Finding.Sum(findings), comparison.Applied, comparison.LeftBehind, comparison.Details);
+            return new(Finding.Sum(findings), comparison.Applied, comparison.LeftBehind, [.. details, .. comparison.Details]);
         }
         catch (Exception e)
         {
-            return new(Finding.Sum([.. findings, CrashFinding.From(step, e)]), new Dictionary<string, int>(), new Dictionary<string, int>(), []);
+            return new(Finding.Sum([.. findings, CrashFinding.From(step, e)]), new Dictionary<string, int>(), new Dictionary<string, int>(), details);
         }
 
         async Task SyncAgain(FwLiteProject fwLite, FlexProject flex)
@@ -67,7 +68,7 @@ public static class ReplayScenario
             findings.AddRange(again.Findings);
             findings.AddRange(again.StoredChanges.Select(c => new Finding(FindingKind.SecondSyncNotEmpty, $"{step}, {c.Key}", c.Value)));
             if (again.ChangedFlex) findings.Add(new(FindingKind.SecondSyncNotEmpty, $"{step}, FLEx files"));
-            findings.AddRange(RawComparison.FindDamage(again.FlexBefore, again.FlexAfter));
+            findings.AddRange(RawComparison.FindDamage(again.FlexBefore, again.FlexAfter, details));
         }
     }
 }
