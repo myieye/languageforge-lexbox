@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
 const entryId = 'c0000000-0000-4000-8000-000000000001';
@@ -310,6 +311,24 @@ test.describe('Comments on a meaning or example', () => {
     await projectPage.selectEntryByFilter(headword);
     await expect(page.getByText('Loading comments...')).toBeVisible();
     await expect(page.getByText('about the house')).toBeHidden();
+  });
+
+  test('are found and read in a view that hides meanings', async ({page}) => {
+    await arrive(page, 'Sense', ids.house, 'about the house');
+    await page.evaluate((base) => window.__PLAYWRIGHT_UTILS__.addCustomView({
+      id: crypto.randomUUID(), name: 'Words only', base, entryFields: [{fieldId: 'lexemeForm'}], senseFields: [], exampleFields: [],
+    }), ViewBase.FwLite);
+    await open();
+    await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
+    await page.getByRole('radio', {name: 'Words only (Lite)'}).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', {name: /^Comments on meaning/})).toBeHidden();
+
+    await page.getByRole('button', {name: 'Comments, 1 unread'}).click();
+    await expect(heading(page, 'Meaning 1: house')).toBeVisible();
+    await expect(heading(page, 'Meaning 1: house').getByRole('button')).toBeHidden(); // nowhere to go
+    await row(page, 'about the house').click();
+    await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
   });
 
   test('are those of the open word, although an answer about the word before comes later', async ({page}) => {
