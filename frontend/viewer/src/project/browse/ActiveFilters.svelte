@@ -70,7 +70,7 @@
     if (comments) list.push({label: $t(comments.label), remove: () => filters.comments = undefined});
     const op = ops.find(({value}) => value === filters.fieldOp);
     if (fieldLabel && isEmptyOp(filters.fieldOp)) {
-      list.push({label: `${fieldLabel}: ${op ? $t(op.label) : ''}`, remove: () => filters.fieldOp = 'contains'});
+      list.push({label: `${fieldLabel}: ${op ? $t(op.label) : ''}`, remove: () => Object.assign(filters, {fieldOp: 'contains', fieldText: ''})});
     } else if (fieldLabel && filters.fieldText) {
       list.push({label: `${fieldLabel}: ${op ? $t(op.label) : ''} “${filters.fieldText}”`, remove: () => filters.fieldText = ''});
     }

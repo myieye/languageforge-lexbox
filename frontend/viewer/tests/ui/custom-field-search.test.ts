@@ -79,6 +79,17 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
       await expect(page.getByPlaceholder('Filter for...')).toBeVisible();
     });
 
+    test('removing an emptiness filter does not bring back the text typed before', async ({page}) => {
+      await openFilters(page);
+      await pick(page, FIELD, 'Region');
+      await page.getByPlaceholder('Filter for...').fill('river');
+      await pick(page, ANY_OP, 'Is not empty');
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', {name: 'Remove filter: Region: Is not empty'}).click();
+      await expect(page.getByTestId('active-filters')).toHaveCount(0);
+      await expect(headwords().nth(3)).toBeVisible();
+    });
+
     test('the filter comes back after a reload', async ({page}) => {
       await openFilters(page);
       await pick(page, FIELD, 'Region');
