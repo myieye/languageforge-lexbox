@@ -28,6 +28,16 @@ public record CustomFieldDefinition : IObjectWithId<CustomFieldDefinition>
     /// <summary>FieldWorks's number for the choice of writing systems, for example -1 for the first analysis one</summary>
     public int WsSelector { get; set; }
     /// <summary>
+    /// FieldWorks's name of the class that the values are, for example CmPossibility for list items or StText for paragraphs.
+    /// Null for values that aren't objects, or that can be objects of any class
+    /// </summary>
+    public string? DestinationClass { get; set; }
+    /// <summary>
+    /// FieldWorks's id of the list that the values are from. The list isn't stored here, and may be gone in FieldWorks.
+    /// It can change: a field remade with another list is still the same field, see <see cref="MakeId"/>
+    /// </summary>
+    public Guid? ListId { get; set; }
+    /// <summary>
     /// False: the values are only in FieldWorks. True only once a sync has brought them here,
     /// so an empty value is really empty.
     /// </summary>
@@ -39,6 +49,7 @@ public record CustomFieldDefinition : IObjectWithId<CustomFieldDefinition>
     /// <summary>
     /// The same on every device and in FieldWorks projects opened directly. A field deleted and remade with the same name
     /// and type has the same id, one of another type or class doesn't.
+    /// The name is normalized to NFC. UUIDNext does that too, but the ids may not depend on what a library happens to do
     /// </summary>
     public static Guid MakeId(string @class, string type, string name) =>
         Uuid.NewNameBased(IdNamespace, $"{@class}/{type}/{name.Normalize(NormalizationForm.FormC)}");
