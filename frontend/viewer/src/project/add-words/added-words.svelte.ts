@@ -644,7 +644,7 @@ export class AddedWords {
   #replaceMovedSense(data: StoredWord, entry: IEntry): void {
     const own = entry.senses.find(({id}) => id === data.senseId);
     // Somebody else wrote another meaning there, so this one comes beside it
-    if (own && this.#gotAnother(data, 'gloss', own.gloss[data.glossLanguage ?? this.#options.languages().gloss!])) {
+    if (own && this.#gotAnother(data, 'gloss', own.gloss[this.#options.languages().gloss!])) {
       data.senseId = randomId();
       return;
     }
