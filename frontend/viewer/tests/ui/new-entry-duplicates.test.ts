@@ -30,6 +30,19 @@ function glossInput(dialog: Locator): Locator {
 const duplicatesSummary = /already exist/i;
 const newWordIndicator = /no similar (entries|words) found/i;
 
+/**
+ * The answer has no height until it has slid in, which takes a few drawn frames. WebKit on CI can need seconds for each,
+ * so only the answer itself has to come within the usual time.
+ */
+async function expectAnswer(dialog: Locator, answer: RegExp) {
+  const line = dialog.getByText(answer);
+  await expect(line).toBeAttached();
+  await line.evaluate(async element => {
+    while (element.getAnimations().length) await new Promise(requestAnimationFrame);
+  });
+  await expect(line).toBeVisible();
+}
+
 /** The duplicate strip's header — .first() because the jump pill repeats the message when the strip is out of view. */
 function stripSummary(dialog: Locator): Locator {
   return dialog.getByText(duplicatesSummary).first();
@@ -69,7 +82,7 @@ test.describe('New entry possible duplicates', () => {
 
     const dialog = await openNewEntryDialog(page);
     await lexemeInput(dialog).fill('zyzzyvazz');
-    await expect(dialog.getByText(newWordIndicator)).toBeVisible();
+    await expectAnswer(dialog, newWordIndicator);
     await expect(stripSummary(dialog)).toBeHidden();
   });
 
