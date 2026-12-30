@@ -30,19 +30,24 @@
    */
   const APPROVE_DELAY_MS = 500;
   let canApprove = $state(false);
+  let approveFrame = 0;
   let approveTimer: ReturnType<typeof setTimeout> | undefined;
-  function holdApproval() {
+  function blockApproval() {
     canApprove = false;
+    cancelAnimationFrame(approveFrame);
     clearTimeout(approveTimer);
-    approveTimer = setTimeout(() => canApprove = true, APPROVE_DELAY_MS);
+  }
+  function holdApproval() {
+    blockApproval();
+    // Browsers draw no frames in a hidden tab or a minimized window, so the wait starts once someone can see it.
+    approveFrame = requestAnimationFrame(() => {
+      approveTimer = setTimeout(() => canApprove = true, APPROVE_DELAY_MS);
+    });
   }
   $effect(() => {
     if (!operation) return;
     holdApproval();
-    return () => {
-      clearTimeout(approveTimer);
-      canApprove = false;
-    };
+    return blockApproval;
   });
 
   function approve(result: 'once' | 'always') {
