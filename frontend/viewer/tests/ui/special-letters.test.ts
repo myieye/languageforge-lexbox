@@ -305,17 +305,34 @@ test.describe('Special letters', () => {
         .toBeGreaterThanOrEqual(0);
     });
 
+    async function coverPageLikeAnIphoneKeyboard(page: Page) {
+      // Only visualViewport tells
+      await page.evaluate(() => {
+        Object.defineProperty(window.visualViewport, 'height', {value: 300, configurable: true});
+        window.visualViewport!.dispatchEvent(new Event('resize'));
+      });
+    }
+
+    test('is above the keyboard when picking an entry', async ({page}) => {
+      await openEntry();
+      await page.getByRole('button', {name: 'Component', exact: true}).click();
+      const search = page.getByRole('dialog').getByRole('textbox').first();
+      await search.click();
+      await search.fill('z');
+      await expect(letter(page, 'ŋ')).toBeVisible();
+      await coverPageLikeAnIphoneKeyboard(page);
+      await expect.poll(async () => (await row(page).boundingBox())!.y).toBeLessThan(300);
+      await letter(page, 'ŋ').click({position: {x: 5, y: 5}}); // fails if something covers or clips it
+      await expect(search).toHaveValue('zŋ');
+    });
+
     test('has buttons for fingers, above the keyboard, and keeps the field in sight', async ({page}) => {
       const input = await openEntry();
       const box = (await letter(page, 'ŋ').boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
 
-      // An iPhone keyboard covers the page: only visualViewport tells.
-      await page.evaluate(() => {
-        Object.defineProperty(window.visualViewport, 'height', {value: 300, configurable: true});
-        window.visualViewport!.dispatchEvent(new Event('resize'));
-      });
+      await coverPageLikeAnIphoneKeyboard(page);
       await expect.poll(async () => (await row(page).boundingBox())!.y + (await row(page).boundingBox())!.height).toBe(300);
 
       await letter(page, 'ŋ').tap();

@@ -89,11 +89,11 @@ export class SpecialLettersService {
   }
 
   /**
-   * Someone who types these letters without the buttons has a keyboard for them, and doesn't need the row.
+   * Someone who types half of the project's special letters without the buttons has a keyboard for them, and doesn't need the row.
    * Until they move to another field it stays, so that nothing moves while they type: see {@link hideIfNotNeeded}.
    */
-  onTyped(wsId: string, before: string, after: string): void {
-    const letters = this.lettersFor(wsId);
+  onTyped(before: string, after: string): void {
+    const letters = this.lettersFor(ALL_VERNACULAR);
     const added = lettersAdded(before, after, letters);
     if (!added.length) return;
     this.#timesTyped++;

@@ -5,6 +5,6 @@ namespace MiniLcm.Models;
 /// <param name="Letters">The most used first.</param>
 public record WordLetters(WritingSystemId WsId, int WordCount, LetterUse[] Letters);
 
-/// <param name="Letter">In lower case and decomposed: a letter alone, or with one of its marks. "ɔ̃́" counts for ɔ, ɔ̃ and ɔ́.</param>
+/// <param name="Letter">In lower case and decomposed, with or without marks. "ấ" counts for a, â and ấ.</param>
 /// <param name="WordCount">How many words it occurs in.</param>
 public record LetterUse(string Letter, int WordCount);

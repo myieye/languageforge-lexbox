@@ -10,9 +10,8 @@ export function countLetters(entries: Pick<IEntry, 'lexemeForm' | 'citationForm'
       if (!word.trim()) continue;
       const inWord = new Set<string>();
       for (const [cluster] of word.matchAll(/[\p{L}\u2018\u2019]\p{M}*/gu)) {
-        const [letter, ...marks] = cluster;
-        inWord.add(letter);
-        for (const mark of marks) inWord.add(letter + mark);
+        let letter = '';
+        for (const char of cluster) inWord.add((letter += char));
       }
       const counts = byWs.get(wsId) ?? {wordCount: 0, letters: new Map<string, number>()};
       byWs.set(wsId, counts);
