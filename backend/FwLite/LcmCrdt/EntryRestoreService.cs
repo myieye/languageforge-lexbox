@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
@@ -124,7 +125,6 @@ public class EntryRestoreService(
         }
 
         var entryIds = syncedCommits.Select(c => c.RestoredEntryId()).OfType<Guid>().ToHashSet();
-        var lateParts = new HashSet<(Guid EntryId, Guid PartId)>();
         var additions = syncedCommits.SelectMany(c => c.ChangeEntities, (_, c) => c.Change)
             .Where(c => c is CreateSenseChange or MoveSenseToEntryChange or CreateExampleSentenceChange or MoveExampleSentenceToSenseChange or AddEntryComponentChange)
             .ToArray();
@@ -135,22 +135,20 @@ public class EntryRestoreService(
             .ToHashSetAsync();
         foreach (var change in additions.Where(c => !existingIds.Contains(c.EntityId)))
         {
-            await foreach (var parentId in GetNewParentEntryIds(change).Where(restoredIds.Contains)) lateParts.Add((parentId, change.EntityId));
+            entryIds.UnionWith(await GetNewParentEntryIds(change).Where(restoredIds.Contains).ToArrayAsync());
         }
-        entryIds.UnionWith(lateParts.Select(p => p.EntryId));
 
         var changed = new List<Guid>();
         foreach (var entryId in entryIds.Order())
         {
-            var partIds = lateParts.Where(p => p.EntryId == entryId).Select(p => p.PartId);
-            if (await db.Entries.AnyAsync(e => e.Id == entryId) && await RestoreLateParts(db, entryId, partIds)) changed.Add(entryId);
+            if (await db.Entries.AnyAsync(e => e.Id == entryId) && await RestoreLateParts(db, entryId)) changed.Add(entryId);
         }
         return [.. changed];
     }
 
-    private async Task<bool> RestoreLateParts(LcmCrdtDbContext db, Guid entryId, IEnumerable<Guid> latePartIds)
+    private async Task<bool> RestoreLateParts(LcmCrdtDbContext db, Guid entryId)
     {
-        await using var history = await PartsHistory.Load(dataModel, db, entryId, latePartIds);
+        await using var history = await PartsHistory.Load(dataModel, db, entryId);
         var clientId = changeWriter.ProjectData.ClientId;
 
         var senses = new List<Sense>();
@@ -280,19 +278,14 @@ public class EntryRestoreService(
     private class PartsHistory(DataModel dataModel, ModelAtCommit? beforeDelete, Commit deletion, Commit? restore,
         ILookup<Type, Guid> partIds, ILookup<Guid, (Commit Commit, IChange Change)> changes) : IAsyncDisposable
     {
-        /// <param name="knownPartIds">parts that the history of the entry may not show, because they went through it within one sync</param>
-        public static async Task<PartsHistory> Load(DataModel dataModel, ICrdtDbContext db, Guid entryId, IEnumerable<Guid>? knownPartIds = null)
+        public static async Task<PartsHistory> Load(DataModel dataModel, LcmCrdtDbContext db, Guid entryId)
         {
             var (deletion, restore) = LastDelete((await GetChanges(db, [entryId]))[entryId]);
             if (deletion is null) throw new InvalidOperationException($"No change deleted entry {entryId}");
             var beforeDelete = await dataModel.OpenBeforeCommit(deletion);
-            var parts = await GetReferencing(db, beforeDelete, [entryId]);
-            foreach (var id in knownPartIds ?? [])
-            {
-                if (await dataModel.GetLatest<IObjectWithId>(id) is { } part) parts.Add((part.GetType().Name, id));
-            }
+            var parts = await GetParts(dataModel, db, beforeDelete, [entryId]);
             var senseIds = parts.Where(p => p.TypeName == nameof(Sense)).Select(p => p.EntityId).ToArray();
-            if (senseIds.Length > 0) parts.UnionWith(await GetReferencing(db, beforeDelete, senseIds));
+            if (senseIds.Length > 0) parts.UnionWith(await GetParts(dataModel, db, beforeDelete, senseIds));
 
             var linkEnds = new List<Guid>();
             foreach (var part in parts.Where(p => p.TypeName == nameof(ComplexFormComponent)))
@@ -310,6 +303,20 @@ public class EntryRestoreService(
                 _ => typeof(object),
             }, p => p.EntityId);
             return new PartsHistory(dataModel, beforeDelete, deletion, restore, partTypes, changes);
+        }
+
+        private static async Task<HashSet<(string TypeName, Guid EntityId)>> GetParts(DataModel dataModel, LcmCrdtDbContext db, ModelAtCommit? beforeDelete, Guid[] ids)
+        {
+            var parts = await GetReferencing(db, beforeDelete, ids);
+            // No stored state shows a part that was moved in and away again within one sync, but its changes name the parent
+            var json = JsonSerializer.Serialize(ids);
+            var named = await db.Database.SqlQuery<Guid>(
+                $"SELECT DISTINCT EntityId AS Value FROM ChangeEntities WHERE EXISTS (SELECT 1 FROM json_each({json}) WHERE instr(ChangeEntities.Change, json_each.value) > 0)").ToArrayAsync();
+            foreach (var id in named.Except(parts.Select(p => p.EntityId)).Except(ids).ToArray())
+            {
+                if (await dataModel.GetLatest<IObjectWithId>(id) is { } part) parts.Add((part.GetType().Name, id));
+            }
+            return parts;
         }
 
         private static async Task<HashSet<(string TypeName, Guid EntityId)>> GetReferencing(ICrdtDbContext db, ModelAtCommit? beforeDelete, Guid[] ids)
