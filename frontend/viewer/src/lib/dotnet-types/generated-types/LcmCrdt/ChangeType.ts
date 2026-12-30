@@ -62,9 +62,9 @@ export type ChangeType =
   | 'SetOrderChange:WritingSystem'
   | 'SetParentChange:ReversalEntry'
   | 'SetPartOfSpeechChange'
+  | 'SetViewAssignmentChange'
   | 'UndoMerge:Entry'
   | 'UndoMerge:Sense'
-  | 'SetViewAssignmentChange'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
@@ -161,9 +161,9 @@ export const knownChangeTypes = [
   'SetOrderChange:WritingSystem',
   'SetParentChange:ReversalEntry',
   'SetPartOfSpeechChange',
+  'SetViewAssignmentChange',
   'UndoMerge:Entry',
   'UndoMerge:Sense',
-  'SetViewAssignmentChange',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
   'create:pendingUpload',

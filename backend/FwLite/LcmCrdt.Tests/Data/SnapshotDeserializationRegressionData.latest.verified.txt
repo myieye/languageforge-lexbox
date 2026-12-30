@@ -1741,6 +1741,11 @@
       "Help": "Synchronised",
       "WsSelector": -860838932,
       "ValuesAreSynced": false
+    }
+  },
+  {
+    "$type": "MiniLcmCrdtAdapter",
+    "Obj": {
       "$type": "ViewAssignment",
       "Id": "f84a6315-6422-c091-c776-240a43938df5",
       "DeletedAt": null,
