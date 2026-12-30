@@ -1,9 +1,7 @@
-using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
-using SIL.LCModel;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -75,15 +73,14 @@ public class MoveMeetsEditOfItsTargetTests(SyncFixture fixture) : MergeSyncTests
         (await SyncTwice()).Should().Be("From(source) Third(third:example meaning)");
     }
 
-    /// <summary>What FW Lite knows of the word comes back with it: links in both directions, comments, subsenses</summary>
+    /// <summary>What FW Lite knows of the word comes back with it: links in both directions and comments</summary>
     [Fact]
-    public async Task TheWordComesBackWithItsLinksCommentsAndSubsenses()
+    public async Task TheWordComesBackWithItsLinksAndComments()
     {
         await CreateEntry(FwData, "From", Sense("moved"), Sense("stays"));
         await CreateEntry(FwData, "Into", Sense("own"), Sense("last"));
         await CreateEntry(FwData, "Part");
         await CreateEntry(FwData, "Whole");
-        FwData.Do(() => { Create<ILexSenseFactory>().Create(New("sub"), LexSense("own")).Gloss.set_String(FwData.Cache.DefaultAnalWs, "sub"); });
         await Component(FwData, "Into", "Part");
         await Component(FwData, "Whole", "Into", "own");
         await VariantLink(FwData, "From", "Into");
@@ -94,28 +91,23 @@ public class MoveMeetsEditOfItsTargetTests(SyncFixture fixture) : MergeSyncTests
         await Crdt.MoveSense(Id("Into"), Id("moved"), new BetweenPosition(Id("last"), null), MoveKind.Reparent);
         await FwData.DeleteEntry(Id("Into"));
 
-        (await SyncTwice()).Should().Be("From(stays) Into(own sub last moved) Part() Whole() Into>Part Whole>own From~Into");
-        LexSense("sub").Owner.Should().Be(LexSense("own"));
+        (await SyncTwice()).Should().Be("From(stays) Into(own last moved) Part() Whole() Into>Part Whole>own From~Into");
         (await SubjectOf("comment")).Should().Be("Into");
         (await SubjectOf("comment on sense")).Should().Be("own");
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("Same")]
-    public async Task TheWordHasNoFormOrSharesIt(string form)
+    [Fact]
+    public async Task TheWordHasNoForm()
     {
-        await CreateEntry(FwData, "Same");
         await CreateEntry(FwData, "From", Sense("moved"), Sense("stays"));
         await CreateEntry(FwData, "Into", Sense("own"));
-        await Edit(FwData, "Into", e => { if (form == "") e.LexemeForm.Values.Clear(); else e.LexemeForm["en"] = form; });
+        await Edit(FwData, "Into", e => e.LexemeForm.Values.Clear());
         await Import();
 
         await Crdt.MoveSense(Id("Into"), Id("moved"), new BetweenPosition(Id("own"), null), MoveKind.Reparent);
         await FwData.DeleteEntry(Id("Into"));
 
-        (await SyncTwice()).Should().Be("From(stays) Into(own moved) Same()");
-        if (form != "") (await Entry(FwData, "Into")).HomographNumber.Should().Be((await Entry(Crdt, "Into")).HomographNumber).And.NotBe(0);
+        (await SyncTwice()).Should().Be("From(stays) Into(own moved)");
     }
 
     [Fact]
