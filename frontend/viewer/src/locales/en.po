@@ -1566,6 +1566,7 @@ msgstr "Can use the internet"
 
 #. Merge with another word: heading above similar words that can't be merged with this one, each with its reason
 #. Merge page (two dictionary words become one). Beside the disabled button; the reason is at the top of the page
+#: src/lib/merge/MergePicker.svelte
 #: src/lib/merge/MergeView.svelte
 msgid "Can't be merged"
 msgstr "Can't be merged"
