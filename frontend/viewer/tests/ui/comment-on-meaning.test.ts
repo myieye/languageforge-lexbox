@@ -390,15 +390,16 @@ test.describe('Comments on a meaning or example', () => {
     const other = await projectPage.api.getEntryAtIndex(15);
     await arrive(page, 'Entry', other.entryId, 'about the other');
     await page.evaluate((late) => {
-      const w = window as unknown as {lateAnswers: number};
+      const w = window as unknown as {lateAnswers: number, answerLate: () => void};
       w.lateAnswers = 0;
+      const released = new Promise<void>(resolve => { w.answerLate = resolve; });
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
       for (const method of ['getEntryComments', 'getUnreadCommentsForEntry'] as const) {
         const original = api[method].bind(api) as (id: string) => Promise<never>;
         api[method] = async (id: string) => {
           const answer = await original(id);
           if (id !== late) return answer;
-          await new Promise(resolve => setTimeout(resolve, 3000));
+          await released;
           setTimeout(() => w.lateAnswers++, 100);
           return answer;
         };
@@ -412,6 +413,7 @@ test.describe('Comments on a meaning or example', () => {
     await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.markAllCommentsRead());
     await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
 
+    await page.evaluate(() => (window as unknown as {answerLate: () => void}).answerLate());
     await expect.poll(() => page.evaluate(() => (window as unknown as {lateAnswers: number}).lateAnswers)).toBeGreaterThanOrEqual(3);
     await expect(row(page, 'about the other')).toBeVisible();
     await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
