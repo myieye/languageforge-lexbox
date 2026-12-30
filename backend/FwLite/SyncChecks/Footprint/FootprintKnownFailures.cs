@@ -12,9 +12,6 @@ public static class FootprintKnownFailures
 
     private const string DeletedWritingSystem = "Sync doesn't delete writing systems in FwLite, so it takes one that FLEx deleted for new and adds it to FLEx again.";
 
-    private const string DefaultWritingSystem =
-        "The headwords in links between entries come from the default vernacular writing system, and FwLite's differ from FLEx's when that isn't the first one any more.";
-
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
         .. Bug(KnownFailure.NoIssueFound, DeletedListItem, "ReplacedListItemTests.SemanticDomain", [new(StoredChangesDiffer, "RemoveSemanticDomainChange, expected 0")]),
@@ -28,12 +25,10 @@ public static class FootprintKnownFailures
         .. Bug("#3204", "A hidden writing system that FLEx shows again must not become its default, so it goes behind the first shown one in FwLite too.",
             "WritingSystemTests.DefaultWritingSystem_HiddenInFlex",
             [new(Damaged, "FwLite WritingSystems.Vernacular"), new(StoredChangesDiffer, "SetOrderChange:WritingSystem, expected 0")]),
-        .. Bug(KnownFailure.NoIssueFound, DefaultWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", HeadwordsDiffer),
         .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenTwiceInFlex", [new(Damaged, "LangProject.CurVernWss")]),
         .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlex", DeletedWritingSystemIsBack),
         .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlexWhileTextInItIsEditedInFwLite",
             [.. DeletedWritingSystemIsBack, new(Damaged, "MoStemAllomorph.Form")]),
-        .. Bug(KnownFailure.NoIssueFound, DefaultWritingSystem, "WritingSystemTests.DefaultWritingSystem_MovedToTheEndInFlex", HeadwordsDiffer),
         .. Bug(KnownFailure.NoIssueFound, "An edit in FwLite after sync read the entries and before it saved the synced state. The next sync takes it for undone in FLEx.",
             "InterruptedSyncTests.EditBetweenTheSyncAndSavingItsState",
             [new(NotApplied, "LexSense.Gloss"), new(Damaged, "FwLite Sense.Gloss")]),
@@ -47,14 +42,6 @@ public static class FootprintKnownFailures
         new(Damaged, "LangProject.VernWss"),
         new(Damaged, "(writing system file).(created)"),
         new(Damaged, "(shared settings).(created)"),
-    ];
-
-    private static Finding[] HeadwordsDiffer =>
-    [
-        new(SidesDiffer, "Entries.ComplexForms.ComplexFormHeadword", 4),
-        new(SidesDiffer, "Entries.ComplexForms.ComponentHeadword", 4),
-        new(SidesDiffer, "Entries.Components.ComplexFormHeadword", 4),
-        new(SidesDiffer, "Entries.Components.ComponentHeadword", 4),
     ];
 
     /// <summary>All that one bug leads to in one scenario.</summary>
