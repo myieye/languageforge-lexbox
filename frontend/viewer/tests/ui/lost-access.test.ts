@@ -29,6 +29,7 @@ for (const {name, viewport} of [
       for (const status of [SyncStatus.Success, SyncStatus.Offline, SyncStatus.NotLoggedIn, SyncStatus.UnknownError]) {
         await setSyncState(page, {status: SyncStatus.NoAccess, unsent: 2});
         await expect(chip(page)).toBeVisible();
+        await expect(page.getByRole('status').filter({hasText: 'Not syncing'})).toBeAttached();
         await setSyncState(page, {status, unsent: 2});
         await expect(chip(page)).toBeHidden();
       }
@@ -42,6 +43,8 @@ for (const {name, viewport} of [
       await expect(popover).toContainText(nothingLost);
       await expect(popover).toContainText('ask a project manager to add you');
       await expect(popover).toContainText(twoUnsent);
+      await setSyncState(page, {status: SyncStatus.NoAccess, unsent: 3}); // an edit, and the sync after it
+      await expect(popover).toContainText(`3 changes on this device haven't been sent yet.`);
       await page.keyboard.press('Escape');
       await expect(popover).toBeHidden();
       await expect(chip(page)).toBeFocused();

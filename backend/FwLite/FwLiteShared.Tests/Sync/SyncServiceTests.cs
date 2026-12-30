@@ -110,12 +110,14 @@ public class SyncServiceTests : IAsyncLifetime
         await _device.Edit();
         _lexbox.Role = ProjectRole.Observer;
         _lexbox.UploadResponse = refusal;
+        _lexbox.Requests.Clear();
 
         // the background sync, which otherwise uses a cached project list
         await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<Exception>();
 
         _device.Role.Should().Be(UserProjectRole.Observer);
         _device.LastStatus.Should().Be(SyncStatus.UnknownError);
+        _lexbox.Requests.Should().NotContain("get", "the download worked, so there is access").And.ContainSingle(r => r == "add");
         await _device.Invoking(d => d.Edit()).Should().ThrowAsync<ReadOnlyException>("more edits couldn't be sent either");
         (await _device.Sync.CountUnsentChanges()).Should().Be(1);
 
@@ -188,12 +190,28 @@ public class SyncServiceTests : IAsyncLifetime
         _lexbox.Commits.Should().HaveCount(2);
     }
 
-    public enum Unclear { ServerError, Offline, ListFails, StillListed, LoginNotRenewed }
+    [Fact]
+    public async Task AddedAgainWithAnotherRole_TheRoleIsRightAtOnce()
+    {
+        _lexbox.Role = ProjectRole.Editor;
+        await _device.Sync.ExecuteSync();
+        _device.Role.Should().Be(UserProjectRole.Editor);
+
+        // removed and added again as an observer, while the app still has the old project list
+        _lexbox.Role = ProjectRole.Observer;
+        _lexbox.RefusedTokens.Add(_login.CurrentToken);
+        (await _device.Sync.ExecuteSync()).IsSynced.Should().BeTrue();
+
+        _device.Role.Should().Be(UserProjectRole.Observer);
+    }
+
+    public enum Unclear { ServerError, Offline, ListFails, ListIsAWebPage, StillListed, LoginNotRenewed }
 
     [Theory]
     [InlineData(Unclear.ServerError)]
     [InlineData(Unclear.Offline)]
     [InlineData(Unclear.ListFails)]
+    [InlineData(Unclear.ListIsAWebPage)]
     [InlineData(Unclear.StillListed)]
     [InlineData(Unclear.LoginNotRenewed)]
     public async Task ARefusedDownload_IsOnlyAFailedSync_WhenLostAccessIsntCertain(Unclear unclear)
@@ -205,6 +223,7 @@ public class SyncServiceTests : IAsyncLifetime
             case Unclear.ServerError: _lexbox.StateResponse = HttpStatusCode.InternalServerError; break;
             case Unclear.Offline: _lexbox.LoseConnectionOn = "get"; break;
             case Unclear.ListFails: _lexbox.ListResponse = HttpStatusCode.Unauthorized; break;
+            case Unclear.ListIsAWebPage: _lexbox.WebPageOn = "listProjectsV2"; break;
             case Unclear.StillListed: _lexbox.Role = ProjectRole.Editor; break;
             case Unclear.LoginNotRenewed: _login.RenewalFailure = new MsalServiceException("service_error", "502"); break;
         }
@@ -212,6 +231,7 @@ public class SyncServiceTests : IAsyncLifetime
         await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<CrdtSyncException>();
 
         _device.LastStatus.Should().Be(SyncStatus.UnknownError);
+        _lexbox.Requests.Should().ContainSingle(r => r == "changes", "only a renewed login is worth another try");
         (await _device.Sync.CountUnsentChanges()).Should().Be(1);
     }
 
@@ -671,6 +691,8 @@ public class SyncServiceTests : IAsyncLifetime
         public HttpStatusCode StateResponse { get; set; } = HttpStatusCode.OK;
         public HttpStatusCode ListResponse { get; set; } = HttpStatusCode.OK;
         public HashSet<string> RefusedTokens { get; } = [];
+        /// <summary>The request that something in between, e.g. a proxy, answers with a page of its own</summary>
+        public string? WebPageOn { get; set; }
         /// <summary>The user's role in the project. Null if the project isn't listed.</summary>
         public ProjectRole? Role { get; set; }
         public HttpStatusCode MediaResponse { get; set; } = HttpStatusCode.OK;
@@ -694,6 +716,7 @@ public class SyncServiceTests : IAsyncLifetime
             var endpoint = request.RequestUri!.Segments[^1];
             Requests.Add(endpoint);
             if (endpoint == LoseConnectionOn) throw new HttpRequestException("The connection was lost");
+            if (endpoint == WebPageOn) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html></html>", Encoding.UTF8, "text/html"), RequestMessage = request };
             if (endpoint != "checkConnection" && RefusedTokens.Contains(request.Headers.Authorization?.Parameter ?? ""))
                 return new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
             switch (endpoint)
