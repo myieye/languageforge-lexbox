@@ -129,6 +129,30 @@ public class VariantReferenceHistoriesTests(SyncFixture fixture, ITestOutputHelp
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMeaningThatMovedIntoAWordThatWasDeletedAndRestored_FillsItsReferenceAgain(bool syncTheMoveFirst)
+    {
+        await FwData.CreateVariant(Link(_a, "comment", Free) with { MainSenseId = _a.Senses[0].Id });
+        await Import();
+        var reference = References.Single();
+        Described().Should().Equal("[a's sense] F comment");
+
+        await Crdt.MoveSense(_b.Id, _a.Senses[0].Id, new BetweenPosition(_b.Senses[0].Id, null), MoveKind.Reparent);
+        if (syncTheMoveFirst) await Sync();
+        await Crdt.DeleteEntry(_b.Id);
+        await Sync();
+        References.Should().Equal(reference);
+        Described().Should().Equal("[] F comment");
+        await Restore(_b);
+        await Sync();
+
+        References.Should().Equal(reference);
+        Described().Should().Equal("[b's sense] F comment");
+        await ShouldBeInSync();
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
