@@ -72,7 +72,7 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     });
 
     test('the filter finds empty fields', async ({page}) => {
-      const all = await projectPage.api.countEntries();
+      const all = await projectPage.api.countListedEntries();
       await openFilters(page);
       await pick(page, FIELD, 'Region');
       await pick(page, ANY_OP, 'Is empty');
