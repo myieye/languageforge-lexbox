@@ -28,3 +28,13 @@ TRAPS: restart vite after swapping sources with git checkout, it served stale mo
 
 ## Not run
 WebKit locally (run 52712094735 does), phone, native camera, FieldWorks sync. Launcher test fails locally: needs a published binary.
+
+# WebKit, December 30, after run 52712094735 was red (heads: #355 aa2a89b5b, #349 bdb1c6b15, batch 25 d40a82c42)
+Trace of history 7: "UnknownError: Error preparing Blob/File data to be stored in object store" at every put with a recording, then the reload.
+Probe with real WebKit 2405: private (ephemeral) context refuses Blob and File, keeps ArrayBuffer; persistent profile keeps all three, also through a restart. So a person loses it in a private window of Safari, not in a normal one. Not tried: a real iPhone, the MAUI web view (normally persistent).
+- LOSS, history 7 (traced): an unsaved sound (or photo, or text typed onto such a word) gone after reload/close. No list needed, so fixed in #355: word-store.ts stores bytes, one write after the other; test in add-words-windows (stub in Chromium, native in WebKit), red before in both. Histories 2 and 8: the same error in the trace of 8; 2 has text on a photo's word.
+- TEST, add-words-windows:60: find() ran in the page that was reloading. Waits for `load` now. The text itself survives.
+- TEST, histories (seen after the fix): reload within ms of an answer; the last answer checked before it was stored. Now wait until it is stored (max 3 s; measured 7 to 280 ms), then close. With the old word-store and this wait, 3 of 8 still fail in WebKit, so it isn't looser.
+Limit: a photo or sound is lost if the window dies within that quarter of a second. Text isn't.
+WebKit runs here: PLAYWRIGHT_BROWSERS_PATH=$S/pwb (install webkit, then install-deps webkit, both worked).
+Worktrees left: /home/user/wt/word-list, add-words-two-windows, batch25.
