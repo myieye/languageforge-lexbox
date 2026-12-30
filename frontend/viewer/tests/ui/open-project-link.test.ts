@@ -14,7 +14,7 @@ type Found = {state: string, project?: typeof PROJECT, loggedInAs?: string};
 const CAN_DOWNLOAD: Found = {state: 'CanDownload', project: PROJECT, loggedInAs: 'Test user'};
 const ON_THIS_DEVICE: Found = {state: 'OnThisDevice', project: PROJECT};
 
-type Pending = {link: string};
+type Pending = {link: string, server: typeof SERVER, projectId: string};
 type Fake = {found: Found, login: string, pending?: Pending, calls: string[], answerSlowly?: boolean, answers: (() => void)[], finishDownload?: () => void, finishLogin?: () => void};
 // eslint-disable-next-line @typescript-eslint/naming-convention
 type FakeWindow = {fake: Fake, lexbox: {SvelteNavigate: (url: string) => void, ServiceProvider: {setService: (key: string, service: unknown) => void}, EventBus: {notifyEvent: (event: unknown) => void}}};
