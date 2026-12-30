@@ -19,6 +19,7 @@ export interface WhatsNewEntry {
  */
 export const whatsNewEntries: readonly WhatsNewEntry[] = [
   {id: 'add-words', headline: msg`Add many words quickly: say them, take photos or type`, showMe: 'add-words', docs: 'fw-lite/add-words'},
+  {id: 'photo-and-sound-in-list', headline: msg`Find a word by its photo or its sound, right in the word list`, docs: 'fw-lite/add-words#find-a-word-again'},
   {id: 'special-letters', headline: msg`Type letters that your keyboard doesn't have, like ŋ or ɓ, with a tap`, docs: 'fw-lite/special-letters'},
   {id: 'review-words', headline: msg`Mark the words you have checked, and see which ones still need checking`, docs: 'fw-lite/review-words'},
   {id: 'meaning-index', headline: msg`Find a word through its meaning in English or another language`, showMe: 'reversal', docs: 'fw-lite/meaning-index'},
