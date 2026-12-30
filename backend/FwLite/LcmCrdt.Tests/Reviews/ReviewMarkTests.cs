@@ -247,9 +247,12 @@ public class ReviewMarkTests
     [Fact]
     public async Task AChangeThatTheMarkersAppWasTooOldToRead()
     {
-        const int nextVersion = LcmCrdtKernel.ViewAssignmentsModelVersion + 1;
-        var (devices, entry) = await TwoDevices.CreateWithEntry(services => services.Configure<HarmonyConfig>(
-            config => config.ModelVersionBuilder.Add(nextVersion, "A new field in senses", v => v.Change<JsonPatchChange<Sense>>())));
+        var nextVersion = 0;
+        var (devices, entry) = await TwoDevices.CreateWithEntry(services => services.Configure<HarmonyConfig>(config =>
+        {
+            nextVersion = config.CurrentModelVersion + 1;
+            config.ModelVersionBuilder.Add(nextVersion, "A new field in senses", v => v.Change<JsonPatchChange<Sense>>());
+        }));
         await using var _ = devices;
         var (newer, older) = (devices.First, devices.Second);
         newer.HarmonyConfig.CurrentModelVersion.Should().Be(nextVersion);
