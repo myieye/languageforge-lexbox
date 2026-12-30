@@ -3,8 +3,7 @@ title: Discuss words with comments
 sidebar_position: 4
 ---
 
-Use comments to ask your team about a word, one of its meanings or an example, or to leave a
-note for later. Everyone who has
+Use comments to ask your team about a word, or to leave a note for later. Everyone who has
 the project in FieldWorks Lite can read them. They don't go to FieldWorks Classic.
 
 ## Write a comment
@@ -14,12 +13,16 @@ An Editor or Manager can choose **Resolve** when the question is settled.
 
 If you are only a **Viewer** on the project, you can read comments but not write them.
 
-## Comment on one meaning or example
+## Comments on one meaning or example
 
-Choose the comment button next to **Meaning 2**, **Example 1** and so on. Above the box you see
-what your comment is about, for example **About: Meaning 2: house**. When there are open
-conversations about that meaning already, the button shows their number and takes you to them.
-Choose **+** next to their heading to start another one.
+A comment can also be about one meaning or example. Then there is a comment button next to
+**Meaning 2**, **Example 1** and so on, with the number of open conversations. Choose it to go
+to them. You can reply and resolve as usual.
+
+:::info[Starting one is in beta]
+For now only people in the FieldWorks Lite beta can start a comment on a meaning or example.
+They see the button on every meaning and example. Everyone else can start one about the whole word.
+:::
 
 **Comments** above the word shows everything together: what is about the whole word, then
 what is about each meaning and example. Select a heading to jump to that meaning. **Start a conversation**

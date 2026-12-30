@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 
+import {STORAGE_KEY as RELEASE_CHANNEL_KEY} from '../../src/lib/feature-flags/feature-flags';
 import {DemoProjectPage} from './demo-project.page';
 
 test('the focus goes to the comments when they open, and back when they close', async ({page}) => {
@@ -23,6 +24,7 @@ test('the focus goes to the comments when they open, and back when they close', 
 });
 
 test('the focus goes back to the meaning whose comments were opened', async ({page}) => {
+  await page.addInitScript((key) => localStorage.setItem(key, 'comment-on-meaning'), RELEASE_CHANNEL_KEY);
   await new DemoProjectPage(page).goto();
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
   await page.getByRole('row').filter({hasNotText: 'Add to dictionary'}).first().click();

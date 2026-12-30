@@ -13,6 +13,7 @@
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import type {IEntryComments} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IEntryComments';
   import type {IEntry} from '$lib/dotnet-types';
+  import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
   import {ThreadStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ThreadStatus';
   import type {ClassValue} from 'clsx';
   import {resource, watch} from 'runed';
@@ -20,7 +21,7 @@
   import {same} from '../merge-edit';
   import {useCommentDrafts} from './comment-drafts.svelte';
   import CommentPanel from './CommentPanel.svelte';
-  import {commentSubjects, deletedSubject, type CommentSubject} from './comment-subjects';
+  import {canStartAbout, commentSubjects, deletedSubject, type CommentSubject} from './comment-subjects';
   import type {ThreadView} from './types';
   import {tick} from 'svelte';
   import {SvelteSet} from 'svelte/reactivity';
@@ -38,7 +39,7 @@
   }: {
     open: boolean;
     entry: IEntry;
-    /** A meaning or example whose conversations to show, or start if none is open or unread. Handled once. */
+    /** A meaning or example whose conversations to show, or start (with the flag) if none is open or unread. Handled once. */
     requestedSubjectId?: string;
     /** When null, unread comments are fetched for the entry. When set, used as-is (no fetch). */
     unreadComments?: IUserComment[] | null;
@@ -156,7 +157,7 @@
     mobileThreadId = null;
     const isAboutIt = ({id, subjectId, status}: ICommentThread) =>
       subjectId === requested && (status === ThreadStatus.Open || unreadThreadIds.has(id));
-    if (canComment && !threads.some(isAboutIt)) void startAdding(requested);
+    if (canComment && canStartAbout(SubjectType.Sense) && !threads.some(isAboutIt)) void startAdding(requested);
     else void tick().then(() => panel?.showSubject(requested));
   });
 
