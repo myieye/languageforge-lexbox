@@ -30,7 +30,7 @@ public partial class FwDataMiniLcmApi
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                allomorph = LcmHelpers.IsAffixMorphType(morphType)
+                allomorph = morphType.IsAffix()
                     ? Cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create(id)
                     : Cache.ServiceLocator.GetInstance<IMoStemAllomorphFactory>().Create(id);
                 entry.AlternateFormsOS.Add(allomorph);
@@ -53,7 +53,7 @@ public partial class FwDataMiniLcmApi
     {
         if (entry.LexemeFormOA is not { } lexemeForm) return new(null, NewAllomorphProblem.NoLexemeForm);
         var morphType = LcmHelpers.FromLcmMorphType(lexemeForm.MorphTypeRA);
-        if (!NeedsOnlyAText(morphType) || LcmHelpers.IsAffixMorphType(morphType) != lexemeForm is IMoAffixForm)
+        if (!NeedsOnlyAText(morphType) || morphType.IsAffix() != lexemeForm is IMoAffixForm)
             return new(null, NewAllomorphProblem.MorphType);
         if (HasConditions(lexemeForm)) return new(null, NewAllomorphProblem.LexemeFormHasConditions);
         return new(morphType, null);
