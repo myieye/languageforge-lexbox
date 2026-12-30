@@ -75,6 +75,10 @@ public partial interface IMiniLcmReadApi
     Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null);
     /// <summary>The letters the glosses start with. Rows without a gloss belong to none.</summary>
     Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null);
+    /// <summary>
+    /// The letters in the lexeme and citation forms of all entries, for each writing system that has any.
+    /// </summary>
+    Task<WordLetters[]> GetWordLetters();
 
     Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {

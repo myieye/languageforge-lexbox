@@ -28,6 +28,7 @@
   import {isGivingFocusBack} from '$lib/utils/keep-focus';
   import {findNextTabbable} from '$lib/utils/tabbable';
   import {inputVariants} from '../ui/input/input.svelte';
+  import {INSERT_TEXT_EVENT} from '$lib/special-letters/insert-text';
 
   let {
     value = $bindable(),
@@ -135,6 +136,10 @@
         // {#if}/{#each} update that removed it. Svelte forbids writing state there unless untracked.
         blur: (view) => untrack(() => onblur(view)),
         compositionstart: (view) => putCaretInSpan(view),
+        [INSERT_TEXT_EVENT](view: EditorView, event: Event) {
+          view.dispatch(view.state.tr.insertText((event as CustomEvent<string>).detail).scrollIntoView());
+          event.preventDefault();
+        },
         keydown(_view, event) {
           if (event.key === 'Enter') {
             onEnterKey();

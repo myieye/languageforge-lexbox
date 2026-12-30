@@ -4,6 +4,7 @@
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
   import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
   import {Label} from '../ui/label';
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import {useFieldAudio} from '$lib/components/audio/field-audio.svelte';
@@ -89,6 +90,7 @@
           id={inputId}
           aria-labelledby="{labelledBy ?? ''} {labelId}"
           {readonly}
+          {...lettersAttribute(ws, readonly)}
           autofocus={autofocus && i === 0}
           autocorrect={autocorrectFor(ws)}
           onchange={() => onRichTextChange(ws.wsId)}

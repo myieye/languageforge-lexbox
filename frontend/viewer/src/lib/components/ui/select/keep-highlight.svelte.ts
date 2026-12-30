@@ -39,19 +39,24 @@ export function useKeepHighlight(
 /**
  * Calls onKeep when results are added to an unchanged filter, if the option someone moved to is still among them.
  * The first result was highlighted by itself, so there a better one may take over.
+ * Reads the results only while there is a filter: a picker that is still closed mustn't load its options.
  */
 export function watchLateResults<T>(
-  getResults: () => {filter: string; options: readonly T[]},
+  getFilter: () => string,
+  getOptions: () => readonly T[],
   getHighlighted: () => string,
   itemValue: (option: T) => string,
   onKeep: (index: number) => void,
 ): void {
   // Before the new options register, which is what resets the highlight
-  watch.pre(getResults, ({filter, options}, before) => {
-    if (!filter || filter !== before?.filter || !before.options.length) return;
-    const highlighted = getHighlighted();
-    if (highlighted === itemValue(before.options[0])) return;
-    const index = options.findIndex((option) => itemValue(option) === highlighted);
-    if (index >= 0) onKeep(index);
-  });
+  watch.pre(
+    [getFilter, () => (getFilter() ? getOptions() : [])],
+    ([filter, options], [filterBefore, optionsBefore]) => {
+      if (!filter || filter !== filterBefore || !optionsBefore?.length) return;
+      const highlighted = getHighlighted();
+      if (highlighted === itemValue(optionsBefore[0])) return;
+      const index = options.findIndex((option) => itemValue(option) === highlighted);
+      if (index >= 0) onKeep(index);
+    },
+  );
 }

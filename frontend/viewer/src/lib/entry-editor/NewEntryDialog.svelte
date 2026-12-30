@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import type {IEntry, ISense, MorphTypeKind} from '$lib/dotnet-types';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {tick, untrack} from 'svelte';
@@ -524,6 +525,7 @@
         onNavigateToEntry={close}
         onAddMeaning={features.write && fields.some(id => id === 'gloss' || id === 'definition') ? addMeaningTo : undefined} busy={loading} />
     </div>
+    <SpecialLetterRow />
     {#if errors.length}
       <div class="text-end space-y-2" role="alert">
         {#each errors as error (error)}

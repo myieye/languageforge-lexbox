@@ -5,6 +5,7 @@
   import {resource, watch} from 'runed';
   import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
@@ -566,7 +567,8 @@
             {@render preview(entry)}
           </div>
         {/if}
-        <ScrollArea bind:viewportRef={entryScrollViewportRef} class={cn('min-w-0 grow md:pr-2')}>
+        <!-- scroll-pb: the browser keeps the field that someone types in above the add button -->
+        <ScrollArea bind:viewportRef={entryScrollViewportRef} viewportClass="max-md:scroll-pb-24" class={cn('min-w-0 grow md:pr-2')}>
           {#if dictionaryPreview === 'show'}
             <div class="md:pl-2">
               {@render preview(entry)}
@@ -586,6 +588,7 @@
             {/key}
           </div>
         </ScrollArea>
+        <SpecialLetterRow />
       </ResizablePane>
       {#if showCommentDialog}
         <ResizableHandle

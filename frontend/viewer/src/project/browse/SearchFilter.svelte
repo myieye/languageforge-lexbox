@@ -9,6 +9,7 @@
 
 <script lang="ts">
   import * as Sidebar from '$lib/components/ui/sidebar';
+  import {ALL_VERNACULAR, LETTERS_ATTRIBUTE} from '$lib/special-letters/special-letters-service.svelte';
   import {ComposableInput} from '$lib/components/ui/input';
   import {t} from 'svelte-i18n-lingui';
   import {useProjectStats} from '$project/data';
@@ -115,7 +116,7 @@
 
 <div class="flex items-center gap-0.5">
   <Sidebar.Trigger icon="i-mdi-menu" class="aspect-square p-0" />
-  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter` }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
+  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter`, [LETTERS_ATTRIBUTE]: ALL_VERNACULAR }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
     {#snippet after()}
       {#if query.search}
         <XButton onclick={() => query.search = ''} class="bg-transparent"/>

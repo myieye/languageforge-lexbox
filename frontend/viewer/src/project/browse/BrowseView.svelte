@@ -5,6 +5,7 @@
   import EntryView from './EntryView.svelte';
   import ActiveFilters from './ActiveFilters.svelte';
   import SearchFilter, {type SearchMoreFieldsMode} from './SearchFilter.svelte';
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import EntriesList from './EntriesList.svelte';
   import {t} from 'svelte-i18n-lingui';
   import SidebarPrimaryAction from '../SidebarPrimaryAction.svelte';
@@ -200,55 +201,59 @@
   >
     {#snippet master({selectedId: masterSelectedId, select})}
       {@const selected = parseRowId(masterSelectedId)}
-      <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
-        <div class="md:mr-3" bind:this={listHeader}>
-          <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
-          <div class="my-2 flex flex-wrap items-center gap-2">
-            <SortMenu bind:choice={query.sort} autoField={autoSortField} />
-            {#if glossOrder}
-              <SortWritingSystemMenu writingSystems={glossWritingSystems} bind:value={() => effectiveGlossWs, (v) => query.glossWs = v} />
-            {:else}
-              <SortWritingSystemMenu writingSystems={writingSystemService.viewVernacularNoAudio(viewService.currentView)} bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
-            {/if}
-            {#if features.comments}
-              <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
-            {/if}
-            {#if features.reviews && (reviewsInUse.current || needsReview)}
-              <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
-                search={query.search} {gridifyFilter} {matchDiacritics} />
-            {/if}
-            <div class="ms-auto">
-              <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
+      <div class="flex flex-col h-full">
+        <!-- relative: the button for a new word stays above the row of letters -->
+        <div class="relative flex min-h-0 flex-1 flex-col p-2 md:p-4 md:pr-0">
+          <div class="md:mr-3" bind:this={listHeader}>
+            <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
+            <div class="my-2 flex flex-wrap items-center gap-2">
+              <SortMenu bind:choice={query.sort} autoField={autoSortField} />
+              {#if glossOrder}
+                <SortWritingSystemMenu writingSystems={glossWritingSystems} bind:value={() => effectiveGlossWs, (v) => query.glossWs = v} />
+              {:else}
+                <SortWritingSystemMenu writingSystems={writingSystemService.viewVernacularNoAudio(viewService.currentView)} bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
+              {/if}
+              {#if features.comments}
+                <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
+              {/if}
+              {#if features.reviews && (reviewsInUse.current || needsReview)}
+                <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
+                  search={query.search} {gridifyFilter} {matchDiacritics} />
+              {/if}
+              <div class="ms-auto">
+                <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
+              </div>
             </div>
+            {#if features.comments}
+              <UnreadCommentBar count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments} onMarkedRead={focusSearch} />
+            {/if}
+            {#if browseState.filtersReady}
+              <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
+            {/if}
           </div>
-          {#if features.comments}
-            <UnreadCommentBar count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments} onMarkedRead={focusSearch} />
-          {/if}
           {#if browseState.filtersReady}
-            <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
+            <EntriesList bind:this={entriesList}
+                         search={query.search}
+                         selectedEntryId={selected.entryId}
+                         selectedSenseId={selected.senseId}
+                         {sort}
+                         {gridifyFilter}
+                         {needsReview}
+                         bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
+                         bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
+                         publication={query.filters.publication}
+                         partOfSpeech={query.filters.partOfSpeech}
+                         semanticDomain={query.filters.semanticDomain}
+                         {filtersActive}
+                         {clearedGridifyFilter}
+                         onClearFilters={() => query.filters = clearedFilters(query.filters)}
+                         onShowAll={showAll}
+                         letterFinder
+                         onSelectEntry={(e, senseId) => select(e ? rowIdOf(e.id, senseId) : '')}
+                         previewDictionary={entryMode === 'preview'}/>
           {/if}
         </div>
-        {#if browseState.filtersReady}
-          <EntriesList bind:this={entriesList}
-                       search={query.search}
-                       selectedEntryId={selected.entryId}
-                       selectedSenseId={selected.senseId}
-                       {sort}
-                       {gridifyFilter}
-                       {needsReview}
-                       bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
-                       bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
-                       publication={query.filters.publication}
-                       partOfSpeech={query.filters.partOfSpeech}
-                       semanticDomain={query.filters.semanticDomain}
-                       {filtersActive}
-                       {clearedGridifyFilter}
-                       onClearFilters={() => query.filters = clearedFilters(query.filters)}
-                       onShowAll={showAll}
-                       letterFinder
-                       onSelectEntry={(e, senseId) => select(e ? rowIdOf(e.id, senseId) : '')}
-                       previewDictionary={entryMode === 'preview'}/>
-        {/if}
+        <SpecialLetterRow class="mx-2 md:mr-3 md:ml-4" />
       </div>
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}

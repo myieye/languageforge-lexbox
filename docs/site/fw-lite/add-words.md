@@ -33,6 +33,9 @@ press the keyboard button first.
 If the word is already in the dictionary with the same meaning, it isn't added again. A word with
 another meaning is added as a word of its own.
 
+Letters that your keyboard doesn't have are on buttons above it. See
+[Type special letters](./special-letters.md).
+
 ## Choose a topic
 
 You don't have to. Press the pictures at the top to choose a topic, like animals or food. The words you

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {SidebarTrigger} from '$lib/components/ui/sidebar';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
@@ -144,6 +145,7 @@
     </div>
   </div>
 
+  <SpecialLetterRow class="px-4" />
   <footer class="flex flex-col items-center gap-2 border-t p-3 pb-5">
     <div class="flex items-center justify-center gap-8">
       <Button variant="secondary" size="icon" class={cn('max-h-none max-w-none size-16 rounded-full', platform.features.hasHardwareKeyboard && 'invisible')}

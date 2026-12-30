@@ -34,13 +34,12 @@
   projectContext.projectCode = code;
   projectContext.projectType = untrack(() => projectType);
   projectContext.inParatext = untrack(() => paratext);
-  // Before openCrdtProject (in onMount): opening triggers a sync that can change the role.
+  // Before openCrdtProject (below): opening triggers a sync that can change the role.
   projectContext.watchProjectRole(useEventBus());
 
   initProjectStorage(code);
 
 
-  let projectName = $state<string>(code);
   let projectScope: IProjectScope;
   let serviceLoaded = $state(false);
   // e.g. the saved last page points at a project that was deleted, or another window deletes it while it's open here
@@ -53,6 +52,10 @@
     notFound = true;
   }));
   let endOpeningNotice: (() => void) | undefined;
+  // Not in onMount: rendering the project view first keeps a slow device busy, and .NET can open the project meanwhile
+  const opening = untrack(() => projectType) === 'crdt'
+    ? projectServicesProvider.openCrdtProject(code)
+    : projectServicesProvider.openFwDataProject(code);
   onMount(async () => {
     console.debug('ProjectView mounted');
     //the project view has its own loading UI
@@ -61,15 +64,12 @@
     if (projectType === 'crdt') {
       endOpeningNotice = showOpeningNotice();
       try {
-        const maybeProjectName = await projectServicesProvider.tryGetCrdtProjectName(code);
-        projectName = maybeProjectName ? maybeProjectName : code;
-        openedScope = await projectServicesProvider.openCrdtProject(code);
+        openedScope = await opening;
       } finally {
         endOpeningNotice();
       }
     } else {
-      projectName = code;
-      openedScope = await projectServicesProvider.openFwDataProject(code);
+      openedScope = await opening;
     }
     if (!openedScope) {
       notFound = true;
@@ -98,7 +98,7 @@
       historyService,
       syncService,
       mediaFilesService,
-      projectName,
+      projectName: projectScope.projectName || code,
       projectCode: code,
       projectType,
       server: projectScope.server,

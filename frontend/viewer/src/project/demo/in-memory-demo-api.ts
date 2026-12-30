@@ -36,6 +36,7 @@ import {
   type IServerProjects,
   type IVariant,
   type IVariantType,
+  type IWordLetters,
   type IWritingSystem,
   type IWritingSystems,
   type WritingSystemType,
@@ -57,6 +58,7 @@ import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/Extra
 import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
 import {copy} from '$lib/entry-editor/copy';
 import {mergeDemoEntries, type DemoMerge} from './demo-merge';
+import {countLetters} from './count-letters';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -834,6 +836,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       order: {field: SortField.Headword, writingSystem: options.headwordWritingSystem, ascending: true},
     }, rows).map(({id, senses: [sense]}) => ({entry: entries.find(e => e.id === id)!, senseId: sense?.id, gloss: sense?.gloss[ws] ?? ''}))
       .sort((a, b) => Number(!a.gloss) - Number(!b.gloss) || a.gloss.localeCompare(b.gloss, ws));
+  }
+
+  getWordLetters(): Promise<IWordLetters[]> {
+    return Promise.resolve(countLetters(this._entries));
   }
 
   getWritingSystems(): Promise<IWritingSystems> {
