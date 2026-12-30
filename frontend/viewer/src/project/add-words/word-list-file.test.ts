@@ -7,7 +7,11 @@ const bytes = (...values: number[]) => new Uint8Array(values);
 
 describe('reading a word list', () => {
   it('takes one prompt a line, without empty and repeated ones', () => {
-    expect(prompts('water\r\n\r\n  father  \rWATER\n\t\nmoon')).toEqual([['water', 'father', 'moon']]);
+    expect(prompts('water\r\n\r\n  father  \rwater \n\t\nmoon')).toEqual([['water', 'father', 'moon']]);
+  });
+
+  it('keeps meanings that differ only in upper and lower case', () => {
+    expect(prompts('Arm\narm\nArm')).toEqual([['Arm', 'arm']]);
   });
 
   it('keeps commas and quotation marks of plain text', () => {

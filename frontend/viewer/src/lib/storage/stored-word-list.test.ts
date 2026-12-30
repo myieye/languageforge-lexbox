@@ -43,7 +43,7 @@ it('begins a new list at its start, and leaves nothing of the old one', async ()
   await stored.setPlace({index: 7, open: true});
   await stored.replace({language: 'fr', prompts: ['eau']});
   expect(await open().load()).toEqual({language: 'fr', prompts: ['eau'], index: 0, open: false});
-  expect(values.size).toBe(3);
+  expect(values.size).toBe(2);
 });
 
 it('keeps the old list when there is no room for the new one', async () => {
@@ -57,4 +57,24 @@ it('keeps the old list when there is no room for the new one', async () => {
   setsUntilFull = Infinity;
   await stored.setPlace({index: 0, open: true});
   expect(await open().load()).toEqual({language: 'en', prompts: ['water'], index: 0, open: true});
+});
+
+it('keeps the place in a new list while another window goes through the old one', async () => {
+  const first = open();
+  await first.replace({language: 'en', prompts: ['water', 'moon']});
+  const second = open();
+  await second.load();
+  await second.replace({language: 'fr', prompts: ['eau', 'lune', 'soleil']});
+  await second.setPlace({index: 2, open: true});
+  await first.setPlace({index: 1, open: true});
+  expect(await open().load()).toEqual({language: 'fr', prompts: ['eau', 'lune', 'soleil'], index: 2, open: true});
+});
+
+it('removes the list of another window when it is replaced', async () => {
+  const first = open();
+  await first.replace({language: 'en', prompts: ['water']});
+  await open().replace({language: 'fr', prompts: ['eau']});
+  await first.replace({language: 'pt', prompts: ['lua']});
+  expect(values.size).toBe(2);
+  expect(await open().load()).toMatchObject({language: 'pt', prompts: ['lua']});
 });

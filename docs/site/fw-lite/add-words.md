@@ -41,19 +41,23 @@ You say or type your word for each.
 1. Press the list button at the top right.
 2. Paste the list, one meaning per line, or press **Choose a file**. Text and CSV files work. An Excel list
    does too if you copy its cells and paste them.
+   If letters look wrong in the box, open the file in the program it comes from, copy the meanings and paste them.
 3. If the list has several columns, choose the **Column** to show. Check the **Language of the list**.
 4. Press **Start**.
 
-FieldWorks Lite brings no list of its own. Before you use somebody's list, check that you may.
+Before you use somebody's list, check that you may. This page brings no list of its own. If you see
+**Plugins** in the side menu, the **Wordlist** example there has the two Swadesh lists, but with it you can only type.
 
 **For each meaning:** press the microphone and say the word, or type it and press Enter. Then press the arrow for
 the next one. If there is a second word for the same meaning, add it before you press the arrow.
 The meaning is saved with each word.
 
 - **No word for it, or not now:** press the arrow. Nothing is saved. At the end of the list, the round arrow
-  goes through all meanings that have no word yet.
+  goes through all meanings that have no word yet. A meaning with only a photo is one of them.
 - **The dictionary already has a word with exactly this meaning:** the meaning is passed over. Go back with the
-  left arrow to see the word, or to add another one.
+  left arrow to see the word, or to add another one. If one of its meanings is *water; river*, that isn't exactly
+  *water*, so you are asked for it. Upper and lower case don't matter, unless the list has both, like *Arm* and *arm*
+  in German.
 - **Stop and go on tomorrow:** just close the app. It opens at the same meaning. The cross at the top closes the list,
   and the list button opens it again.
 - **Another list:** press the numbers at the top, like *12 / 300*. Words you already added stay.
@@ -62,6 +66,7 @@ The meaning is saved with each word.
 to the project first. Don't choose another one, or the meanings end up in the wrong language.
 
 **Working as a team:** the list and your place in it stay on your device. Others don't see them and need the list too.
+If you open the list in two windows, both go through it from there on their own.
 Words that others added for a meaning count for you once they are synced. If two people are offline with the same
 list, both add a word for the same meaning, so give each person a part of the list. **Possible duplicates** in the side
 menu helps to find what was added twice.

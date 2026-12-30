@@ -10,6 +10,7 @@ async function openList(page: Page, text: string, hasKeyboard = false) {
   await page.getByRole('button', {name: 'Word list'}).click();
   await page.getByLabel('One meaning per line').fill(text);
   await page.getByRole('button', {name: /^Start with/}).click();
+  await expect(page.getByRole('dialog')).toBeHidden(); // the fields behind it can be filled, but not by a person
   return {
     ...ui,
     prompt: page.getByTestId('prompt'),
@@ -66,10 +67,87 @@ test.describe('on a small phone', () => {
   });
 });
 
+test.describe('an answer stays with the meaning it was given for', () => {
+  test('typed text, when the keyboard was hidden before the arrow', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon');
+    const keyboard = page.getByRole('button', {name: 'Type a word'});
+    await keyboard.click();
+    await expect(ui.word).toBeFocused();
+    await ui.word.fill('zza');
+    await keyboard.click();
+    await expect(ui.word).toBeHidden();
+    await ui.next.click();
+    await expect(ui.prompt).toHaveText('zzmoon');
+    await keyboard.click();
+    await expect(ui.word).toBeFocused();
+    await expect(ui.word).toHaveValue('');
+    await expect.poll(() => collected(page, ['zzwater', 'zzmoon'])).toEqual([['zza', {en: 'zzwater'}]]);
+  });
+
+  test('typed text, when another window has moved on in the list', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon', true);
+    await ui.word.fill('zza');
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(name => name.endsWith(':place'))!;
+      localStorage.setItem(key, JSON.stringify({...JSON.parse(localStorage.getItem(key)!), index: 1}));
+    });
+    await page.reload();
+    await expect(ui.prompt).toHaveText('zzmoon');
+    await expect(ui.word).toHaveValue('');
+    await ui.back.click();
+    await expect(ui.word).toHaveValue('zza');
+  });
+
+  test('typed text, when another window types at the same time', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon', true);
+    await ui.word.fill('zza');
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(name => name.startsWith('word-list-draft') && localStorage.getItem(name)!.includes('zza'))!;
+      localStorage.setItem(key, localStorage.getItem(key)!.replace('zza', 'zzb'));
+    });
+    await ui.next.click();
+    await expect.poll(() => collected(page, ['zzwater', 'zzmoon'])).toEqual([['zza', {en: 'zzwater'}]]);
+  });
+
+  test('a photo that takes long to prepare', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon');
+    await page.evaluate(() => {
+      window.createImageBitmap = async () => {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        const canvas = new OffscreenCanvas(20, 20);
+        canvas.getContext('2d')!.fillRect(0, 0, 20, 20);
+        return canvas.transferToImageBitmap();
+      };
+    });
+    // Not a type that can be saved as it is
+    await page.getByTestId('photo-file').setInputFiles({name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('photo')});
+    await ui.next.click();
+    await expect(ui.prompt).toHaveText('zzmoon');
+    await expect.poll(() => collected(page, ['zzwater', 'zzmoon'])).toEqual([[undefined, {en: 'zzwater'}]]);
+  });
+
+  test('a list that takes long to start stays in front', async ({page}) => {
+    await openPage(page);
+    await page.evaluate(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const outlines = demoApi.getEntryOutlines.bind(demoApi);
+      demoApi.getEntryOutlines = async (...args) => { await new Promise(resolve => setTimeout(resolve, 2000)); return outlines(...args); };
+    });
+    await page.getByRole('button', {name: 'Word list'}).click();
+    await page.getByLabel('One meaning per line').fill('father\nzzmoon');
+    await page.getByRole('button', {name: 'Start with 2 meanings'}).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('prompt')).toHaveText('father');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByTestId('prompt')).toHaveText('zzmoon');
+  });
+});
+
 test.describe('on a computer', () => {
   test('word, Enter, Enter', async ({page}) => {
     const ui = await openList(page, 'zzwater\nzzmoon\nzzsun', true);
-    await ui.word.click();
+    await expect(ui.word).toBeFocused();
     await page.keyboard.press('Enter'); // nothing to go on from
     await expect(ui.prompt).toHaveText('zzwater');
     for (const [word, next] of [['zza', 'zzmoon'], ['zzb', 'zzsun']]) {
@@ -159,6 +237,7 @@ test.describe('on a computer', () => {
     await expect(page.getByLabel('Column')).toContainText('zzágua; doce · zzlua');
     await expect(page.getByLabel('Language of the list')).toContainText(other.name);
     await page.getByRole('button', {name: 'Start with 2 meanings'}).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await ui.word.fill('zza');
     await ui.word.press('Enter');
     await expect.poll(() => collected(page, ['zzágua; doce'])).toEqual([['zza', {[other.wsId]: 'zzágua; doce'}]]);

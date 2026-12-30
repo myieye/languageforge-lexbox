@@ -14,11 +14,6 @@ interface Language {
   name: string;
 }
 
-/** Meanings that differ only in upper and lower case are the same */
-export function meaningKey(meaning: string): string {
-  return normalizeForExactCompare(meaning).toLowerCase();
-}
-
 /** Undefined if it isn't text, such as an Excel or Word file. */
 export async function readTextFile(file: File): Promise<string | undefined> {
   if (file.size > MAX_FILE_BYTES) return undefined;
@@ -52,7 +47,11 @@ export function readColumns(text: string, isCsv: boolean, languages: Language[])
   const width = rows.reduce((max, {length}) => Math.max(max, length), 0);
   const columns = Array.from({length: width}, (_, i): ListColumn => {
     const prompts = new Map<string, string>();
-    for (const row of rows) if (row[i] && !prompts.has(meaningKey(row[i]))) prompts.set(meaningKey(row[i]), row[i]);
+    // Upper and lower case can be two meanings, such as German "Arm" and "arm"
+    for (const row of rows) {
+      const key = normalizeForExactCompare(row[i]);
+      if (key && !prompts.has(key)) prompts.set(key, row[i]);
+    }
     return {prompts: [...prompts.values()], language: headings[i]};
   }).filter(({prompts}) => prompts.length);
   // Not the numbers of the lines

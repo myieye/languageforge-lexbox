@@ -10,8 +10,6 @@
   import {useWritingSystemService} from '$project/data';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
-  import {PersistedState} from 'runed';
-  import {onMount, untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {unlessConnectionLost} from '$lib/services/backend-connection';
   import type {AddedWord, AddedWords, ListPrompt} from './added-words.svelte';
@@ -35,13 +33,38 @@
   const wordWs = $derived(writingSystems.vernacularNoAudio[0]);
   const glossWs = $derived(writingSystems.analysisNoAudio[0]);
 
-  // Not a session draft: half-typed text also survives closing the app
-  const draft = new PersistedState<{word: string; gloss: string; added?: StoredWord}>(
-    `${untrack(() => prompt) ? 'word-list-draft' : 'add-words-draft'}:${project.projectType}:${project.projectCode}`, {word: '', gloss: ''}, {syncTabs: false});
+  interface Draft {word: string; gloss: string; added?: StoredWord}
+  const EMPTY: Draft = {word: '', gloss: ''};
+  // Not a session draft: half-typed text also survives closing the app. In a list it waits with its meaning,
+  // because the place can move without this field knowing, in another window for example.
+  const draftKey = $derived([prompt ? 'word-list-draft' : 'add-words-draft', project.projectType, project.projectCode,
+    ...(prompt ? [prompt.language, prompt.gloss] : [])].join(':'));
+  // Only read at the start: another window writes there too
+  let draft = $derived(readDraft(draftKey));
+
+  function readDraft(key: string): Draft {
+    try {
+      return {...EMPTY, ...JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Draft>};
+    } catch (error) {
+      logError(error);
+      return EMPTY;
+    }
+  }
+
+  function setDraft(changes: Partial<Draft>) {
+    draft = {...draft, ...changes};
+    try {
+      if (draft.word || draft.gloss || draft.added) localStorage.setItem(draftKey, JSON.stringify(draft));
+      else localStorage.removeItem(draftKey);
+    } catch (error) {
+      logError(error); // full or blocked: it can still be added
+    }
+  }
+
   let wordInput = $state<HTMLElement | null>(null);
   let glossInput = $state<HTMLElement | null>(null);
   let known = $state.raw<{word: string; gloss: string; meanings: string; prompt?: ListPrompt}>();
-  onMount(() => {
+  $effect(() => {
     if (!wordInput || !(focusAtOnce || matchMedia('(pointer: fine)').matches)) return;
     // Hidden while the project loads, and then it can't take the focus
     const observer = new ResizeObserver(() => {
@@ -61,9 +84,9 @@
   resumeDraft();
 
   function resumeDraft() {
-    if (!draft.current.added) return;
-    const typed = lookedFor = draft.current.added.marked ?? draft.current.added.word ?? '';
-    looked = words.resume($state.snapshot(draft.current.added)).catch(logError)
+    if (!draft.added) return;
+    const typed = lookedFor = draft.added.marked ?? draft.added.word ?? '';
+    looked = words.resume(draft.added).catch(logError)
       .then(added => ({typed, existing: [], added: added ?? undefined}));
     const mine = looked;
     void mine.then(({added}) => {
@@ -101,7 +124,7 @@
   }
 
   function enterWord() {
-    const typed = draft.current.word.trim();
+    const typed = draft.word.trim();
     if (!typed) return;
     if (lookedFor !== typed) {
       known = undefined;
@@ -113,7 +136,7 @@
       void mine.then(({added}) => {
         if (looked !== mine) return;
         answered = true;
-        draft.current.added = added && textsOf(added);
+        setDraft({added: added && textsOf(added)});
       });
     }
     glossInput?.focus();
@@ -124,14 +147,15 @@
   }
 
   /** An emptied field starts another word. Otherwise the next text would replace the one that is saved already. */
-  function forgetWhenEmptied() {
-    if (!draft.current.word) forgetAdded();
+  function setWord(word: string) {
+    setDraft({word});
+    if (!word) forgetAdded();
   }
 
   function forgetAdded() {
     looked = undefined;
     lookedFor = '';
-    draft.current.added = undefined;
+    setDraft({added: undefined});
   }
 
   /** The word was changed before its meaning was entered */
@@ -149,14 +173,14 @@
 
   function enterGloss() {
     const about = prompt;
-    const gloss = about?.gloss ?? draft.current.gloss.trim();
-    if (!draft.current.word.trim()) return wordInput?.focus();
+    const gloss = about?.gloss ?? draft.gloss.trim();
+    if (!draft.word.trim()) return wordInput?.focus();
     enterWord();
     const result = looked!;
-    const letGo = answered ? undefined : words.hold(gloss, ...parts(lookedFor));
+    const letGo = answered ? undefined : words.hold(about, gloss, ...parts(lookedFor));
     looked = undefined;
     lookedFor = '';
-    draft.current = {word: '', gloss: ''};
+    setDraft({...EMPTY, added: undefined});
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
     finishing = result.then((answer) => finish(answer, gloss, about)).catch(logError).finally(letGo);
   }
@@ -186,7 +210,11 @@
 
   /** Call before the prompt changes: text without an Enter would get the next one's meaning. */
   export function enter() {
-    if (draft.current.word.trim()) enterGloss();
+    if (draft.word.trim()) enterGloss();
+  }
+
+  export function focus() {
+    wordInput?.focus();
   }
 
   function addAnyway() {
@@ -199,7 +227,7 @@
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    if (prompt && !draft.current.word.trim()) onEmptyEnter?.();
+    if (prompt && !draft.word.trim()) onEmptyEnter?.();
     else if (event.currentTarget === wordInput && !prompt) enterWord();
     else enterGloss();
   }
@@ -209,13 +237,13 @@
   <div class={['grid gap-3 items-end', prompt ? 'grid-cols-[1fr_auto]' : 'sm:grid-cols-[1fr_1fr_auto]']}>
     <div class="flex flex-col gap-1">
       <Label for="add-word">{$t`Word`} <span class="text-muted-foreground font-normal">{wordWs.name}</span></Label>
-      <Input id="add-word" bind:ref={wordInput} bind:value={draft.current.word} {onkeydown} oninput={forgetWhenEmptied} enterkeyhint={prompt ? 'done' : 'next'} dir="auto" lang={wordWs.wsId}
+      <Input id="add-word" bind:ref={wordInput} bind:value={() => draft.word, setWord} {onkeydown} enterkeyhint={prompt ? 'done' : 'next'} dir="auto" lang={wordWs.wsId}
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck={false} class="h-12 text-lg md:text-lg" />
     </div>
     {#if !prompt}
       <div class="flex flex-col gap-1">
         <Label for="add-gloss">{$t`Meaning`} <span class="text-muted-foreground font-normal">{glossWs.name}</span></Label>
-        <Input id="add-gloss" bind:ref={glossInput} bind:value={draft.current.gloss} {onkeydown} enterkeyhint="done" dir="auto" lang={glossWs.wsId}
+        <Input id="add-gloss" bind:ref={glossInput} bind:value={() => draft.gloss, gloss => setDraft({gloss})} {onkeydown} enterkeyhint="done" dir="auto" lang={glossWs.wsId}
           autocapitalize="off" autocomplete="off" class="h-12 text-lg md:text-lg" />
       </div>
     {/if}

@@ -62,8 +62,8 @@ export class ProjectStorage {
     return this.#duplicateDecisions ??= new StoredList(`project:${this.projectCode}:duplicateDecisions`, this.backend);
   }
 
-  /** Only read on the page for adding words */
-  get wordList(): StoredWordList {
-    return this.#wordList ??= new StoredWordList(`project:${this.projectCode}:wordList`, this.backend);
+  /** Only read on the page for adding words. A FieldWorks project and its copy share their code, but not their words. */
+  wordListFor(projectType: string | undefined): StoredWordList {
+    return this.#wordList ??= new StoredWordList(`project:${this.projectCode}:${projectType}:wordList`, this.backend);
   }
 }

@@ -51,7 +51,9 @@
     play(word);
     announcement = $t`Recording saved`;
   });
-  const busy = $derived(recorder.state !== 'idle');
+  let preparingPhoto = $state(false);
+  // What is being recorded or photographed belongs to what is on the screen now
+  const busy = $derived(recorder.state !== 'idle' || preparingPhoto);
   // A recording that starts a new word isn't on the card yet
   const cardWord = $derived(busy && words.current?.soundUrl ? undefined : words.current);
   const needsSound = $derived(canRecord && !busy && !!words.current?.photoUrl && !words.current.soundUrl);
@@ -95,11 +97,14 @@
 
   async function addPhoto(file: File) {
     let photo: File;
+    preparingPhoto = true;
     try {
       photo = await prepareWordPhoto(file);
     } catch {
       AppNotification.display($t`This file can't be used as a photo`, {type: 'error'});
       return;
+    } finally {
+      preparingPhoto = false;
     }
     words.addPhoto(photo);
     announcement = $t`Photo saved`;
@@ -126,7 +131,7 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-  <!-- While recording there is only one thing to press -->
+  <!-- While recording there is only one thing to press, and nothing while a photo is being prepared -->
   <header class="flex items-center gap-2 p-2" inert={busy}>
     <SidebarTrigger icon="i-mdi-menu" class="aspect-square shrink-0 p-0" />
     <h1 class="sr-only">{$t`Add words`}</h1>
@@ -150,10 +155,13 @@
       {#if list.open}
         <ExistingWords entries={list.existing} />
       {/if}
-      {#if showsTyping && !list.open}
+      {#if showsTyping && list.loaded && !list.open}
         <TypedWord {words} focusAtOnce={typing} />
-      {:else if showsTyping && words.prompt}
-        <TypedWord bind:this={typedWord} {words} prompt={words.prompt} focusAtOnce={typing} onEmptyEnter={() => list.answered && list.next()} />
+      {:else if words.prompt}
+        <!-- Also while it is hidden: the arrow saves what was typed before -->
+        <div class={cn(!showsTyping && 'hidden')}>
+          <TypedWord bind:this={typedWord} {words} prompt={words.prompt} focusAtOnce={typing} onEmptyEnter={() => list.answered && list.next()} />
+        </div>
       {/if}
 
       {#if cardWord}
@@ -180,7 +188,7 @@
     </div>
   </div>
 
-  <footer class={cn('flex flex-col items-center gap-2 border-t p-3 pb-5', list.open && list.atEnd && 'hidden')}>
+  <footer inert={preparingPhoto || !list.loaded} class={cn('flex flex-col items-center gap-2 border-t p-3 pb-5', list.open && list.atEnd && 'hidden')}>
     <div class="flex items-center justify-center gap-8">
       <Button variant="secondary" size="icon" class={cn('max-h-none max-w-none size-16 rounded-full', platform.features.hasHardwareKeyboard && 'invisible')}
         icon="i-mdi-keyboard" iconProps={{class: 'size-8'}} title={$t`Type a word`} aria-pressed={typing}
@@ -220,5 +228,5 @@
 </div>
 
 {#if choosingList}
-  <WordListDialog {list} bind:open={choosingList} />
+  <WordListDialog {list} bind:open={choosingList} onClosed={() => typedWord?.focus()} />
 {/if}

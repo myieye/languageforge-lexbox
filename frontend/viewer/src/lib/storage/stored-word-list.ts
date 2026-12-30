@@ -1,4 +1,6 @@
 import type {IPreferencesService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
+import {logError} from '$lib/errors/global-errors';
+import {unlessConnectionLost} from '$lib/services/backend-connection';
 import {randomId} from '$lib/utils';
 
 /** Below what a setting of the installed Windows app can hold: 8 KB, at two bytes a character */
@@ -31,42 +33,59 @@ export class StoredWordList {
   constructor(private readonly key: string, private readonly backend: IPreferencesService) {}
 
   async load(): Promise<(WordListContent & WordListPlace) | undefined> {
-    const header = this.#header = parse<Header>(await this.backend.get(this.key));
+    const header = await this.#readHeader();
     if (!header) return undefined;
-    const parts: string[] = [];
-    for (let i = 0; i < header.parts; i++) parts.push((await this.backend.get(this.#partKey(header, i))) ?? '');
+    const parts = await Promise.all(Array.from({length: header.parts}, (_, i) => this.#get(this.#partKey(header, i))));
     const prompts = parts.join('').split('\n').filter(line => line);
-    const place = parse<WordListPlace & {id: string}>(await this.backend.get(`${this.key}:place`));
-    const isPlaceInThis = place?.id === header.id;
-    return {language: header.language, prompts, index: isPlaceInThis ? place.index : 0, open: isPlaceInThis && place.open};
+    const place = parse<WordListPlace>(await this.#get(this.#placeKey(header)));
+    this.#header = header;
+    return {language: header.language, prompts, index: place?.index ?? 0, open: place?.open ?? false};
   }
 
   /** The old list counts until the new one is there as a whole */
   async replace({language, prompts}: WordListContent): Promise<void> {
-    const old = this.#header;
+    const old = await this.#readHeader(); // another window may have replaced it
     const parts = splitText(prompts.join('\n'));
     const header: Header = {id: randomId(), language, parts: parts.length};
     try {
-      for (const [i, part] of parts.entries()) await this.backend.set(this.#partKey(header, i), part);
-      await this.backend.set(this.key, JSON.stringify(header));
+      for (const [i, part] of parts.entries()) await this.#set(this.#partKey(header, i), part);
+      await this.#set(this.key, JSON.stringify(header));
     } catch (error) {
-      await this.#removeParts(header).catch(() => undefined);
+      await this.#remove(header).catch(() => undefined);
       throw error;
     }
     this.#header = header;
-    if (old) await this.#removeParts(old);
+    if (old) await this.#remove(old).catch(logError);
   }
 
   async setPlace({index, open}: WordListPlace): Promise<void> {
-    if (this.#header) await this.backend.set(`${this.key}:place`, JSON.stringify({id: this.#header.id, index, open}));
+    if (this.#header) await this.#set(this.#placeKey(this.#header), JSON.stringify({index, open}));
   }
 
   #partKey({id}: Header, i: number): string {
     return `${this.key}:${id}:${i}`;
   }
 
-  async #removeParts(header: Header): Promise<void> {
-    for (let i = 0; i < header.parts; i++) await this.backend.remove(this.#partKey(header, i));
+  /** Of each list its own: a window that still goes through an older one would lose the place in this one */
+  #placeKey({id}: Header): string {
+    return `${this.key}:${id}:place`;
+  }
+
+  async #readHeader(): Promise<Header | undefined> {
+    return parse<Header>(await this.#get(this.key));
+  }
+
+  async #remove(header: Header): Promise<void> {
+    const keys = [...Array.from({length: header.parts}, (_, i) => this.#partKey(header, i)), this.#placeKey(header)];
+    for (const key of keys) await unlessConnectionLost(() => this.backend.remove(key));
+  }
+
+  #get(key: string): Promise<string | undefined> {
+    return unlessConnectionLost(async () => (await this.backend.get(key)) ?? undefined);
+  }
+
+  #set(key: string, value: string): Promise<void> {
+    return unlessConnectionLost(() => this.backend.set(key, value));
   }
 }
 

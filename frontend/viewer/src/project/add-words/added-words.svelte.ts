@@ -216,13 +216,13 @@ export class AddedWords {
     this.commitRemoval();
     const open = this.#open(isFree);
     if (open) return open;
-    const word = this.#new();
+    const word = this.#new(this.prompt);
     this.current = word;
     this.words = [word, ...this.words];
     return word;
   }
 
-  #new(prompt = this.prompt): AddedWord {
+  #new(prompt: ListPrompt | undefined): AddedWord {
     return new AddedWord({
       id: randomId(),
       senseId: randomId(),
@@ -249,8 +249,8 @@ export class AddedWords {
   }
 
   /** Keeps a typed word on the device while nobody knows yet whether it is new. Call what it returns when that is known. */
-  hold(gloss: string, word: string, morphType?: MorphTypeKind, marked?: string): () => void {
-    const held = this.#new();
+  hold(prompt: ListPrompt | undefined, gloss: string, word: string, morphType?: MorphTypeKind, marked?: string): () => void {
+    const held = this.#new(prompt);
     void this.#store({...held.data, gloss: gloss || undefined, word, morphType, marked});
     return () => void this.#forget(held);
   }
@@ -271,7 +271,7 @@ export class AddedWords {
   beginRecording(type: string): {add: (piece: Blob) => void; end: (milliseconds: number) => AddedWord | undefined} {
     this.commitRemoval();
     const known = this.#open(data => !data.recording);
-    const word = known ?? this.#new();
+    const word = known ?? this.#new(this.prompt);
     const extension = /audio\/(\w+)/.exec(type)?.[1] ?? 'webm';
     const name = generatedMediaFilename({field: 'lexemeForm', ws: this.#options.languages().recording}, extension);
     const recording: StoredFile = {pieces: [], type, name};

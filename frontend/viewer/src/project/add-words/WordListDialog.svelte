@@ -11,7 +11,7 @@
   import {MAX_PROMPTS, readColumns, readTextFile} from './word-list-file';
   import type {WordList} from './word-list.svelte';
 
-  let {list, open = $bindable()}: {list: WordList; open: boolean} = $props();
+  let {list, open = $bindable(), onClosed}: {list: WordList; open: boolean; onClosed: () => void} = $props();
   const writingSystems = useWritingSystemService();
   const languages = $derived(writingSystems.analysisNoAudio);
 
@@ -19,6 +19,7 @@
   let isCsv = $state(false);
   let unreadable = $state(false);
   let starting = $state(false);
+  const close = () => starting || (open = false);
   let fileInput = $state<HTMLInputElement>();
 
   const columns = $derived(readColumns(text, isCsv, languages));
@@ -53,11 +54,15 @@
     }
   }
 
-  useBackHandler({addToStack: () => open, onBack: () => (open = false), key: 'word-list'});
+  useBackHandler({addToStack: () => open, onBack: close, key: 'word-list'});
 </script>
 
-<Dialog.Root bind:open>
-  <Dialog.DialogContent class="sm:max-w-xl">
+<Dialog.Root bind:open={() => open, (value) => value ? (open = true) : close()}>
+  <Dialog.DialogContent class="sm:max-w-xl" onCloseAutoFocus={(event) => {
+    if (!list.open) return;
+    event.preventDefault(); // the button that opened it may be gone
+    onClosed();
+  }}>
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{list.open ? $t`Another word list` : $t`Word list`}</Dialog.DialogTitle>
       <Dialog.DialogDescription>{$t`FieldWorks Lite shows the meanings one by one, and you add your words for them.`}</Dialog.DialogDescription>

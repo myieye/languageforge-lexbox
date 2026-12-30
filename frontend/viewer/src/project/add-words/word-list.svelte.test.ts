@@ -67,8 +67,8 @@ async function start(prompts: string[], language = 'en') {
   return opened;
 }
 
-function has(gloss: string, id = `old-${gloss}`, language = 'en') {
-  entries.set(id, {id, lexemeForm: {seh: 'zz'}, citationForm: {}, morphType: MorphTypeKind.Stem,
+function has(gloss: string, id = `old-${gloss}`, language = 'en', lexemeForm: Record<string, string> = {seh: 'zz'}) {
+  entries.set(id, {id, lexemeForm, citationForm: {}, morphType: MorphTypeKind.Stem,
     senses: [{id: `sense-${id}`, gloss: {[language]: gloss}}]} as unknown as IEntry & IEntryOutline);
 }
 
@@ -279,6 +279,117 @@ it('forgets no change that could not be read', async () => {
   failing = undefined;
   await list.visit();
   expect(list.unanswered).toBe(1);
+});
+
+it('tells apart what the list writes in upper and in lower case', async () => {
+  has('Arm');
+  const {words, list} = await start(['arm', 'Arm', 'moon'], 'en');
+  expect(at(list)).toBe('arm');
+  expect(list.existing).toEqual([]);
+  list.next();
+  expect(at(list)).toBe('moon');
+  list.startAgain();
+  type(words, 'wosauka');
+  expect(list.unanswered).toBe(1);
+});
+
+it('asks again for a meaning that has only a photo', async () => {
+  has('water', 'old-water', 'en', {});
+  const {words, list} = await start(['water', 'moon']);
+  expect(at(list)).toBe('water');
+  expect(list.existing).toHaveLength(1);
+  list.next();
+  const word = words.addPhoto(new File(['photo'], 'photo.jpg', {type: 'image/jpeg'}));
+  expect(list.answered).toBe(false);
+  expect(list.unanswered).toBe(2);
+  say(words);
+  expect(words.current).toBe(word);
+  expect(list.answered).toBe(true);
+  await settled(words);
+});
+
+it('gives no meaning to a word that was typed before the list was opened', async () => {
+  const {words, list} = await start(['water', 'moon']);
+  list.close();
+  const {prompt} = words;
+  const letGo = words.hold(prompt, '', 'a');
+  expect([...stored.values()].map(({gloss}) => gloss)).toEqual([undefined]);
+  letGo();
+  list.resume();
+  words.addText(prompt, 'a');
+  await settled(words);
+  expect(saved()).toEqual([['a', []]]);
+});
+
+it('belongs to the new list at once, also while the dictionary is still read', async () => {
+  has('water');
+  const {words, list} = await start(['sun']);
+  let goOn!: () => void;
+  const read = vi.spyOn(api, 'countEntries').mockImplementation(() => new Promise(resolve => (goOn = () => resolve(1))));
+  const replaced = list.replace({prompts: ['water', 'moon'], language: 'en'});
+  await vi.waitFor(() => expect(at(list)).toBe('water'));
+  const word = say(words);
+  expect(word.data.gloss).toBe('water');
+  goOn();
+  await replaced;
+  read.mockRestore();
+  expect(at(list)).toBe('water'); // not taken away under the person's hands
+  await settled(words);
+});
+
+it('looks for the words of the new list also when it is chosen while the dictionary is read', async () => {
+  const {list} = await start(['sun']);
+  list.leave();
+  let goOn!: () => void;
+  const outlines = api.getEntriesByIds.bind(api);
+  const read = vi.spyOn(api, 'getEntriesByIds').mockImplementationOnce(async ids => {
+    await new Promise<void>(resolve => (goOn = resolve));
+    return outlines(ids);
+  });
+  has('water');
+  list.entriesChanged(['old-water']);
+  void list.visit();
+  await vi.waitFor(() => expect(goOn).toBeDefined());
+  const replaced = list.replace({prompts: ['water', 'moon'], language: 'en'});
+  await new Promise(resolve => setTimeout(resolve, 20));
+  goOn();
+  await replaced;
+  read.mockRestore();
+  expect(at(list)).toBe('moon');
+});
+
+it('gives a sound to no word with the same meaning in another language', async () => {
+  const {words, list} = await start(['sol'], 'es');
+  const word = words.addPhoto(new File(['photo'], 'photo.jpg', {type: 'image/jpeg'}));
+  await list.replace({prompts: ['sol'], language: 'pt'});
+  words.current = word;
+  expect(say(words)).not.toBe(word);
+  await settled(words);
+});
+
+it('reads the dictionary at the next arrow when that failed before', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  has('sun');
+  failing = 'getEntryOutlines';
+  const {list} = await start(['water', 'moon', 'sun', 'star']);
+  failing = undefined;
+  list.next();
+  await vi.waitFor(() => expect(list.unanswered).toBe(3));
+  list.next();
+  expect(at(list)).toBe('star');
+});
+
+it('loads the list at the next visit when that failed before', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await start(['water', 'moon']);
+  const get = vi.spyOn(preferences, 'get').mockRejectedValueOnce(new Error('refused'));
+  const {list} = open();
+  await list.visit();
+  expect(list.loaded).toBe(true);
+  expect(list.prompts).toEqual([]);
+  await list.visit();
+  expect(at(list)).toBe('water');
+  get.mockRestore();
 });
 
 it('is quick with 10,000 prompts and 20,000 words', async () => {

@@ -1,5 +1,6 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- replaced as a whole */
 import type {IEntryOutline, IMiniLcmJsInvokable} from '$lib/dotnet-types';
+import {normalizeForExactCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
 import {logError} from '$lib/errors/global-errors';
 import {unlessConnectionLost} from '$lib/services/backend-connection';
 import {useEventBus} from '$lib/services/event-bus';
@@ -8,7 +9,6 @@ import type {StoredWordList, WordListContent} from '$lib/storage/stored-word-lis
 import {readEntryOutlines} from '$project/data/entry-outlines';
 import {useProjectContext} from '$project/project-context.svelte';
 import {useAddedWords, type AddedWord, type AddedWords} from './added-words.svelte';
-import {meaningKey} from './word-list-file';
 
 type Api = Pick<IMiniLcmJsInvokable, 'countEntries' | 'getEntryOutlines' | 'getEntriesByIds'>;
 
@@ -20,11 +20,16 @@ export function useWordList(): WordList {
   const storage = useProjectStorage();
   const eventBus = useEventBus();
   return project.getOrAdd(symbol, () => {
-    const list = new WordList(() => project.api, words, storage.wordList);
+    const list = new WordList(() => project.api, words, storage.wordListFor(project.projectType));
     $effect(() => eventBus.onProjectEntriesChanged(project.projectCode,
       ({changedEntryIds, deletedEntryIds}) => list.entriesChanged([...changedEntryIds, ...deletedEntryIds])));
     return list;
   });
+}
+
+/** Written or recorded */
+function hasForm({lexemeForm, citationForm}: Pick<IEntryOutline, 'lexemeForm' | 'citationForm'>): boolean {
+  return [lexemeForm, citationForm].some(form => Object.values(form).some(text => text?.trim()));
 }
 
 /** With more changes than this at once, reading everything again is quicker */
@@ -57,7 +62,12 @@ export class WordList {
   ) {}
 
   readonly atEnd = $derived(this.index >= this.prompts.length);
-  readonly #keys = $derived(new Set(this.prompts.map(meaningKey)));
+  readonly #exact = $derived(new Set(this.prompts.map(normalizeForExactCompare)));
+  readonly #byLowerCase = $derived.by(() => {
+    const result = new Map<string, string[]>();
+    for (const meaning of this.#exact) result.set(meaning.toLowerCase(), [...result.get(meaning.toLowerCase()) ?? [], meaning]);
+    return result;
+  });
 
   /** A word that was taken off the list is still in the dictionary for a while */
   readonly #byMeaning = $derived.by(() => {
@@ -70,11 +80,15 @@ export class WordList {
     return result;
   });
 
-  readonly #addedHere = $derived.by(() => new Set(this.words.words
-    .filter(({data, gloss}) => gloss && data.glossLanguage === this.language).map(({gloss}) => meaningKey(gloss!))));
+  /** Of these, a meaning with only a photo still lacks its word */
+  readonly #answered = $derived.by(() => new Set([
+    ...this.words.words.filter(({data, gloss, word, soundUrl}) => gloss && data.glossLanguage === this.language && (word || soundUrl))
+      .flatMap(({gloss}) => this.#promptsFor(gloss)),
+    ...[...this.#byMeaning].filter(([, outlines]) => outlines.some(hasForm)).map(([key]) => key),
+  ]));
 
   /** The words for the current prompt that weren't added in this visit */
-  readonly existing = $derived(this.open && !this.atEnd ? this.#byMeaning.get(meaningKey(this.prompts[this.index])) ?? [] : []);
+  readonly existing = $derived(this.open && !this.atEnd ? this.#byMeaning.get(normalizeForExactCompare(this.prompts[this.index])) ?? [] : []);
   readonly answered = $derived(!this.atEnd && this.#isAnswered(this.prompts[this.index]));
 
   get unanswered(): number {
@@ -82,12 +96,17 @@ export class WordList {
   }
 
   #isAnswered(prompt: string): boolean {
-    const key = meaningKey(prompt);
-    return this.#addedHere.has(key) || this.#byMeaning.has(key);
+    return this.#answered.has(normalizeForExactCompare(prompt));
+  }
+
+  /** Upper and lower case count only where the list itself has both, such as German "Arm" and "arm" */
+  #promptsFor(meaning: string | undefined): string[] {
+    const exact = normalizeForExactCompare(meaning);
+    return this.#exact.has(exact) ? [exact] : this.#byLowerCase.get(exact.toLowerCase()) ?? [];
   }
 
   #meanings({senses}: Pick<IEntryOutline, 'senses'>): string[] {
-    return senses.map(({gloss}) => meaningKey(gloss[this.language!] ?? '')).filter(key => this.#keys.has(key));
+    return senses.flatMap(({gloss}) => this.#promptsFor(gloss[this.language!]));
   }
 
   /** Call when the page opens. It shows where the person was, whether that has a word by now or not. */
@@ -105,6 +124,7 @@ export class WordList {
       if (stored && !this.prompts.length) Object.assign(this, stored, {index: Math.min(stored.index, stored.prompts.length)});
     } catch (error) {
       logError(error);
+      this.#loading = undefined; // the next visit tries again
     } finally {
       this.loaded = true;
     }
@@ -117,12 +137,13 @@ export class WordList {
 
   async replace(content: WordListContent): Promise<void> {
     await this.storage.replace(content);
-    while (this.#reading) await this.#reading; // that is for the list before this one
     this.#known = new Map();
     this.#complete = false;
-    Object.assign(this, {...content, index: 0, open: true});
+    Object.assign(this, {...content, open: true});
+    this.#go(0); // what is added while the dictionary is read belongs to the new list
+    const shown = this.words.prompt;
     await this.#read();
-    this.startAgain();
+    if (this.words.prompt === shown && !this.words.current) this.startAgain();
   }
 
   /** At the first one without a word */
@@ -132,6 +153,7 @@ export class WordList {
 
   next(): void {
     // Before the dictionary is read, nothing says what to pass over
+    if (!this.#complete) void this.#read(); // it failed, or isn't done
     this.#go(this.#complete ? this.#nextAfter(this.index) : this.index + 1);
   }
 
