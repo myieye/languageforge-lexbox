@@ -2387,4 +2387,37 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         secondSync.FwdataChanges.Should().Be(0);
         environments.Should().ContainSingle();
     }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task CircumfixesNewInCrdtGetTheirParts()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        string?[] PartsOf(Guid id) => [.. fwdataApi.EntriesRepository.GetObject(id).AlternateFormsOS.Select(f => f.Form.VernacularDefaultWritingSystem.Text)];
+        var old = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "old- -one" } }, MorphType = MorphTypeKind.Circumfix });
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor, () =>
+        {
+            var entry = fwdataApi.EntriesRepository.GetObject(old.Id);
+            entry.AlternateFormsOS.Clear();
+            entry.LexemeFormOA.IsAbstract = false;
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var changed = old.Copy();
+        changed.LexemeForm["en"] = "older- -one";
+        await crdtApi.UpdateEntry(old, changed);
+        var added = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "a- -b" } }, MorphType = MorphTypeKind.Circumfix });
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        PartsOf(added.Id).Should().Equal("a", "b");
+        PartsOf(old.Id).Should().BeEmpty("only new words get them");
+        fwdataApi.EntriesRepository.GetObject(old.Id).LexemeFormOA.IsAbstract.Should().BeFalse();
+
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+        (await crdtApi.GetEntry(added.Id))!.MorphType.Should().Be(MorphTypeKind.Circumfix);
+    }
 }
