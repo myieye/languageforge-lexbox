@@ -224,6 +224,7 @@ public class ReviewMarkTests
             sentOn.Contains("SeenUntil").Should().Be(members.Contains("SeenUntil"), "it isn't ours to drop");
         }
 
+        HistoryService.ChangeNameHelper(mark).Should().Be("Mark as reviewed");
         await devices.First.Add(mark);
         await devices.Sync();
         await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
@@ -246,6 +247,49 @@ public class ReviewMarkTests
         await devices.First.Add(mark);
         await devices.Sync();
         await devices.BothShouldSay(entry.Id, ReviewState.ChangedSince);
+    }
+
+    /// <summary>Two people edit, mark and take marks away, partly offline, and one of them has a later app whose marks can't be read here</summary>
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public async Task MarksThatThisAppCantRead_GiveOneAnswer_InAnyOrderOfArrival(int seed)
+    {
+        var random = new Random(seed);
+        var (devices, first) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        Entry[] words = [first, await devices.First.SeedEntry("second"), await devices.First.SeedEntry("third")];
+        await devices.Sync();
+        var before = (await Commits(devices.First)).Select(c => c.Id).ToHashSet();
+        for (var i = 0; i < 40; i++)
+        {
+            var (device, word) = (random.Next(2) == 0 ? devices.First : devices.Second, random.GetItems(words, 1)[0]);
+            switch (random.Next(6))
+            {
+                case 0: await device.Add(word.Gloss($"edit {i}")); break;
+                case 1: await device.Api.RemoveReviewMark(word.Id); break;
+                case 2: await devices.Sync(random.Next(2) == 0); break;
+                case 3: await device.Add(FromJson(word.Id, "\"SeenUntil\":1,")); break;
+                default: await device.Mark(word.Id); break;
+            }
+        }
+        await devices.Sync();
+        Task<EntryReview[]> Answer(MiniLcmApiFixture device) => device.Api.GetEntryReviews([.. words.Select(w => w.Id)]);
+        var expected = await Answer(devices.First);
+        (await Answer(devices.Second)).Should().BeEquivalentTo(expected);
+
+        await using var late = MiniLcmApiFixture.Create(seedWs: false, projectId: devices.First.Api.ProjectData.Id);
+        await late.InitializeAsync();
+        var commits = await Commits(devices.First);
+        await ((ISyncable)late.DataModel).AddRangeFromSync(commits.Where(c => before.Contains(c.Id)));
+        var arriving = commits.Where(c => !before.Contains(c.Id)).ToArray();
+        random.Shuffle(arriving);
+        foreach (var batch in arriving.Chunk(random.Next(1, 6))) await ((ISyncable)late.DataModel).AddRangeFromSync(batch);
+        (await Answer(late)).Should().BeEquivalentTo(expected);
+        await late.DataModel.RegenerateSnapshots();
+        (await Answer(late)).Should().BeEquivalentTo(expected);
+
+        // Read again for each device, because a device attaches its snapshots to them
+        static async Task<Commit[]> Commits(MiniLcmApiFixture device) =>
+            [.. (await device.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient.DefaultOrder()];
     }
 
     [Fact]
