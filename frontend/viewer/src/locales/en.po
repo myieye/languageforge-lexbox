@@ -370,6 +370,11 @@ msgstr "{num, plural, one {# new FieldWorks Classic commit} other {# new FieldWo
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 
+#. Small label beside "What's new": how many new features there are.
+#: src/lib/whats-new/WhatsNewBadge.svelte
+msgid "{num, plural, one {# new} other {# new}}"
+msgstr "{num, plural, one {# new} other {# new}}"
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "{num, plural, one {# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.} other {# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.}}"
 msgstr "{num, plural, one {# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.} other {# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.}}"
@@ -796,6 +801,10 @@ msgstr "Add example"
 msgid "Add Example"
 msgstr "Add Example"
 
+#: src/lib/whats-new/entries.ts
+msgid "Add many words quickly: say them, take photos or type"
+msgstr "Add many words quickly: say them, take photos or type"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Add meaning"
@@ -855,6 +864,10 @@ msgstr "Add picture"
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Add Picture"
 msgstr "Add Picture"
+
+#: src/lib/whats-new/entries.ts
+msgid "Add pictures to a meaning"
+msgstr "Add pictures to a meaning"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2693,6 +2706,11 @@ msgstr "e.g. Dictionary stats"
 msgid "e.g. th, sw"
 msgstr "e.g. th, sw"
 
+#. Heading over older headlines in the "What's new" list, below the heading "New for you".
+#: src/lib/whats-new/WhatsNewDialog.svelte
+msgid "Earlier"
+msgstr "Earlier"
+
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
@@ -3355,6 +3373,10 @@ msgstr "Fill in the lexeme form in this writing system first."
 msgid "Fill in the lexeme form to add allomorphs."
 msgstr "Fill in the lexeme form to add allomorphs."
 
+#: src/lib/whats-new/entries.ts
+msgid "Fill in what is missing, one word after another"
+msgstr "Fill in what is missing, one word after another"
+
 #. Intro line of the help card at the top of the Tasks list.
 #: src/project/tasks/TaskList.svelte
 msgid "Fill in what's missing, a few at a time."
@@ -3431,6 +3453,10 @@ msgstr "Filters"
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Filters are on."
 msgstr "Filters are on."
+
+#: src/lib/whats-new/entries.ts
+msgid "Find a semantic domain by typing an ordinary word"
+msgstr "Find a semantic domain by typing an ordinary word"
 
 #: src/project/add-words/TopicBar.svelte
 #: src/project/add-words/TopicBar.svelte
@@ -3542,6 +3568,10 @@ msgstr "From active filter"
 msgid "Fullscreen"
 msgstr "Fullscreen"
 
+#: src/lib/whats-new/entries.ts
+msgid "Get back a word you deleted, or an older version of a text"
+msgstr "Get back a word you deleted, or an older version of a text"
+
 #: src/home/OpenFromFolderItem.svelte
 msgid "Get project from folder..."
 msgstr "Get project from folder..."
@@ -3593,6 +3623,10 @@ msgstr "Go to \"To check\""
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Go to {0}"
 msgstr "Go to {0}"
+
+#: src/lib/whats-new/entries.ts
+msgid "Go to a letter in the word list, or sort the words by meaning"
+msgstr "Go to a letter in the word list, or sort the words by meaning"
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
@@ -3752,6 +3786,10 @@ msgstr "Hide player"
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
 msgid "Hide unchanged fields"
 msgstr "Hide unchanged fields"
+
+#: src/lib/whats-new/WhatsNewHomeRow.svelte
+msgid "Hide what's new"
+msgstr "Hide what's new"
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "history"
@@ -4710,6 +4748,11 @@ msgstr "New data"
 #: src/project/PrimaryNewEntryButton.svelte
 msgid "New Entry"
 msgstr "New Entry"
+
+#. Heading over the headlines that the user has not seen yet, in the "What's new" list.
+#: src/lib/whats-new/WhatsNewDialog.svelte
+msgid "New for you"
+msgstr "New for you"
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
@@ -5885,6 +5928,10 @@ msgstr "Publish Word in"
 msgid "Put the word back"
 msgstr "Put the word back"
 
+#: src/lib/whats-new/WhatsNewDialog.svelte
+msgid "Read more"
+msgstr "Read more"
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Read this project's dictionary"
@@ -5990,6 +6037,10 @@ msgstr "Record an Example sentence"
 msgid "Record Display as"
 msgstr "Record Display as"
 
+#: src/lib/whats-new/entries.ts
+msgid "Record how words sound. A project manager can now turn this on in the app"
+msgstr "Record how words sound. A project manager can now turn this on in the app"
+
 #: src/project/tasks/tasks-service.ts
 msgid "Record Word or Display as"
 msgstr "Record Word or Display as"
@@ -6052,6 +6103,7 @@ msgstr "Release channel or feature flags"
 
 #. Link label to open release notes
 #: src/lib/updates/UpdateDialog.svelte
+#: src/lib/whats-new/WhatsNewDialog.svelte
 msgid "Release notes"
 msgstr "Release notes"
 
@@ -6648,6 +6700,10 @@ msgstr "Search definitions and examples"
 msgid "Search Dictionaries"
 msgstr "Search Dictionaries"
 
+#: src/lib/whats-new/entries.ts
+msgid "Search in definitions, example sentences and their translations too"
+msgstr "Search in definitions, example sentences and their translations too"
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
 msgstr "Search index rebuilt"
@@ -6667,6 +6723,22 @@ msgstr "Searching..."
 #: src/lib/plugins/PluginsView.svelte
 msgid "See all {0} examples"
 msgstr "See all {0} examples"
+
+#: src/lib/whats-new/entries.ts
+msgid "See and change the text fields that your team added in FieldWorks Classic"
+msgstr "See and change the text fields that your team added in FieldWorks Classic"
+
+#: src/lib/whats-new/entries.ts
+msgid "See how complete your dictionary is, and what is still missing"
+msgstr "See how complete your dictionary is, and what is still missing"
+
+#: src/lib/whats-new/entries.ts
+msgid "See if your changes were sent, and if FieldWorks Classic has them"
+msgstr "See if your changes were sent, and if FieldWorks Classic has them"
+
+#: src/lib/whats-new/entries.ts
+msgid "See the text you searched for highlighted in the word list"
+msgstr "See the text you searched for highlighted in the word list"
 
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
@@ -6951,6 +7023,11 @@ msgstr "Show fewer examples"
 #: src/lib/components/ui/select/tree-expander.svelte
 msgid "Show items below {0}"
 msgstr "Show items below {0}"
+
+#. Link under a headline. It opens the part of the app that the headline is about.
+#: src/lib/whats-new/WhatsNewDialog.svelte
+msgid "Show me"
+msgstr "Show me"
 
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Show or hide captions"
@@ -7895,6 +7972,15 @@ msgstr "Toggle filters"
 msgid "Toggle pinned"
 msgstr "Toggle pinned"
 
+#: src/lib/components/ui/sidebar/sidebar-trigger.svelte
+msgid "Toggle Sidebar"
+msgstr "Toggle Sidebar"
+
+#. Read aloud by screen readers instead of "Toggle Sidebar" while the hidden sidebar has something new in it.
+#: src/lib/components/ui/sidebar/sidebar-trigger.svelte
+msgid "Toggle Sidebar, what's new"
+msgstr "Toggle Sidebar, what's new"
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Topics the sense belongs to"
 #. Short description under the field name in the Tasks list.
@@ -8528,6 +8614,14 @@ msgstr "What will you record?"
 msgid "What would you like to see here?"
 msgstr "What would you like to see here?"
 
+#: src/home/HomeView.svelte
+#: src/lib/whats-new/WhatsNewDialog.svelte
+#: src/lib/whats-new/WhatsNewHomeRow.svelte
+#: src/project/ProjectSidebar.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "What's new"
+msgstr "What's new"
+
 #. Help text under the "Match diacritics exactly" switch. You may replace the example letters with ones that fit your language.
 #: src/project/browse/SearchFilter.svelte
 #: src/project/reversal/ReversalView.svelte
@@ -8681,6 +8775,10 @@ msgstr "Words you added"
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"
 msgstr "Works on phones"
+
+#: src/lib/whats-new/entries.ts
+msgid "Write comments and questions about a word for your team"
+msgstr "Write comments and questions about a word for your team"
 
 #. Standalone singular noun used as {0} in "Reordered {0}" when naming one item, e.g. "Reordered writing system" plus a chip with its name. Paired with plural "writing systems".
 #: src/lib/activity/ChangeSummary.svelte

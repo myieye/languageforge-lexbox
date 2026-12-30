@@ -148,6 +148,21 @@ ships, delete the flag — production has none. The `dev` channel is special:
 `DevContent` shows and `hasFlag` is always true. Do not list `dev` or
 `production` in `CHANNEL_FLAGS`.
 
+## What's new
+
+`src/lib/whats-new/entries.ts` holds the headlines that people see after an update. When you finish a feature that many
+people will want to know about, add one line there in the same PR and run `pnpm run i18n:extract`:
+
+```ts
+{id: 'tasks', headline: msg`Fill in what is missing, one word after another`, showMe: 'tasks'},
+```
+
+- Say what people can do now, in under 75 characters and without technical words. Fixes and small changes don't belong here.
+- `showMe` (a view in the sidebar) and `docs` (a page in `docs/site`) are optional. Leave `showMe` out if the user has to do more than open the view.
+- Nothing behind a feature flag: add the line when the flag goes.
+- Devices remember ids, so never change or reuse one. To fix a headline, change only its text.
+- There is nothing to bump, and a release without a new line shows nothing.
+
 ## Services
 
 - `useXService()` / `useService(key)` throw when the service isn't registered, and each host registers a different set (the demo only what `in-memory-demo-api.ts` and `browser-app-services.ts` set). In an always-mounted component resolve lazily, at use time, or with `tryUseService`; a top-level call once took down the viewer and 62 Playwright tests.
