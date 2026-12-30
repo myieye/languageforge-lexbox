@@ -94,6 +94,9 @@ choice and comment. So:
 - Editing one link of a shared reference first gives it a reference of its own. The other links don't change.
 - When several references name the same main entry, only the first of them is read and edited. All of them go when the link is
   deleted.
+- When the main entry or sense of a link is deleted, FieldWorks keeps the reference with its types and comment, whichever side
+  deleted it. FieldWorks Lite doesn't show it. A new link that has all of its types and comments fills it again, for example
+  when the deleted entry is restored. Otherwise the new link gets a reference of its own beside it.
 - When both sides added the same link, it keeps the types and comments of both. FieldWorks wins where they differ.
 - When FieldWorks refuses a link because it would make a loop, the merge leaves it out and the next merge removes it from
   FieldWorks Lite too.

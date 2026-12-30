@@ -487,7 +487,8 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
             if (deleted == "variant") variant.Should().BeNull();
             else variant!.VariantOf.Should().HaveCount(deleted == "main" ? 0 : 1);
         }
-        if (deleted != "variant") LexVariant.EntryRefsOS.Should().HaveCount(deleted == "main" ? 0 : 1, "no empty ref is left");
+        // Like FLEx, it keeps the types and comment of a link whose main entry or sense is gone
+        if (deleted != "variant") LexVariant.EntryRefsOS.Should().HaveCount(deleted == "link" ? 1 : 2);
         await ShouldBeInSync();
     }
 
@@ -503,7 +504,8 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await Sync();
 
         (await VariantOf(Crdt, _variant)).Should().BeEmpty();
-        LexVariant.EntryRefsOS.Should().BeEmpty();
+        // The link made in FieldWorks keeps its type there, the one made in Lite never gets there
+        LexVariant.EntryRefsOS.Should().HaveCount(deletingSide == Side.Crdt ? 1 : 0).And.OnlyContain(r => r.ComponentLexemesRS.Count == 0);
         await ShouldBeInSync();
     }
 
