@@ -2683,7 +2683,6 @@ msgstr "Direction"
 #. Button to discard audio changes
 #: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
-#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
