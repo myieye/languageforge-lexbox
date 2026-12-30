@@ -67,6 +67,13 @@ Tell us right away at [lexbox_support@groups.sil.org](mailto:lexbox_support@grou
 with the project name and what looks wrong. Until we reply, avoid editing the entries
 that look wrong.
 
+## My language is written from right to left. Does that work?
+
+Yes. FieldWorks Lite writes Arabic, Hebrew and other right-to-left scripts from right to
+left. It takes the direction from the code of the writing system, not from the
+right-to-left setting in FieldWorks Classic. If the code doesn't name a script, the first
+letter you type decides. The menus and buttons stay as they are.
+
 ## How do I remove a project from my device?
 
 In the project list, right-click the project (on a phone or tablet, press and hold it) and

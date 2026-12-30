@@ -225,7 +225,7 @@
             <Collapsible.Trigger class={cn(buttonVariants({variant: 'ghost', size: 'sm'}), 'w-full justify-between text-muted-foreground')}>
               <span class="flex items-center gap-1.5 truncate">
                 <span>{pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}</span>
-                <span class="text-foreground truncate">
+                <span class="text-foreground truncate" dir="auto">
                   {collapsedSelectionPreview}
                 </span>
               </span>

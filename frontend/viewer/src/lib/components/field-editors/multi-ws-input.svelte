@@ -11,6 +11,7 @@
   import AudioInput from './audio-input.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
   import {cn} from '$lib/utils';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   const projectContext = useProjectContext();
   const supportsAudio = $derived(projectContext?.features.audio);
@@ -50,6 +51,7 @@
         <StompSafeInput
           bind:value={value[ws.wsId]}
           id={inputId}
+          dir={directionFor(ws)}
           aria-labelledby="{labeledBy ?? ''} {labelId}"
           aria-describedby={note ? noteId : undefined}
           aria-invalid={note?.severity === 'error' || undefined}

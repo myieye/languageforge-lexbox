@@ -261,6 +261,7 @@
                 <Input
                   bind:value={fieldFilterValue}
                   placeholder={$t`Filter for...`}
+                  dir="auto"
                   class="flex-1"
                 />
               </div>

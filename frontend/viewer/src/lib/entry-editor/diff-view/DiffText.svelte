@@ -2,8 +2,9 @@
   import {computeDiff, hasChanges} from './inline-diff';
   import {diffAdded, diffEmpty, diffRemoved} from './diff-classes';
   import DiffMarker from './DiffMarker.svelte';
+  import type {TextDirection} from '$lib/writing-system/text-direction';
 
-  let {before, after}: {before?: string; after?: string} = $props();
+  let {before, after, dir = 'auto'}: {before?: string; after?: string; dir?: TextDirection} = $props();
 
   const segments = $derived(computeDiff(before ?? '', after ?? ''));
 </script>
@@ -11,9 +12,9 @@
 {#if !before && !after}
   <span class={diffEmpty}>&nbsp;</span>
 {:else if !hasChanges(segments)}
-  <span class="whitespace-pre-wrap break-words text-foreground">{after}</span>
+  <span {dir} class="whitespace-pre-wrap break-words text-foreground">{after}</span>
 {:else}
-  <span class="whitespace-pre-wrap break-words">
+  <span {dir} class="whitespace-pre-wrap break-words">
     {#each segments as {type, value}, i (i)}
       {#if type === 'equal'}
         <span>{value}</span>

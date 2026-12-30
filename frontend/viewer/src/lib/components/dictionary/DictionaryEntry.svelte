@@ -6,6 +6,7 @@
   import {cn} from '$lib/utils';
   import type {Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import {useViewService} from '$lib/views/view-service.svelte';
   let {
     entry,
@@ -64,6 +65,7 @@
         .map((ws) => ({
           wsId: ws.wsId,
           wsAbbr: ws.abbreviation,
+          dir: directionFor(ws),
           gloss: sense.gloss[ws.wsId],
           definition: asString(sense.definition[ws.wsId]),
           color: wsService.wsColor(ws.wsId, 'analysis'),
@@ -73,10 +75,12 @@
         id: example.id,
         sentences: [
           ...vernacularWs.map((ws) => ({
+            dir: directionFor(ws),
             text: asString(example.sentence[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'vernacular'),
           })),
           ...analysisWs.map((ws) => ({
+            dir: directionFor(ws),
             text: asString(example.translations[0]?.text?.[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'analysis'),
           })),
@@ -127,16 +131,17 @@
         {@render senseNumber(i)}
       {/if}
       {#if sense.partOfSpeech}
-        <i data-no-search-highlight>{sense.partOfSpeech}</i>
+        <i data-no-search-highlight dir="auto">{sense.partOfSpeech}</i>
       {/if}
       <span>
         {#each sense.glossesAndDefs as glossAndDef (glossAndDef.wsId)}
           <sub class="-mr-0.5" data-no-search-highlight>{glossAndDef.wsAbbr}</sub>
           {#if glossAndDef.gloss}
-            <span class={glossAndDef.color}>{glossAndDef.gloss}</span>{#if glossAndDef.definition};{/if}
+            <span class={glossAndDef.color} dir={glossAndDef.dir}>{glossAndDef.gloss}</span
+            >{#if glossAndDef.definition};{/if}
           {/if}
           {#if glossAndDef.definition}
-            <span class={glossAndDef.color}>{glossAndDef.definition}</span>
+            <span class={glossAndDef.color} dir={glossAndDef.dir}>{glossAndDef.definition}</span>
           {/if}
           <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it is deliberately an empty string with no whitespace -->
           {''}
@@ -149,7 +154,7 @@
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
               {#if j > 0};{/if}
-              {#if first}[{/if}<span class={sentence.color}>{sentence.text}</span>{#if last}]{/if}
+              {#if first}[{/if}<span class={sentence.color} dir={sentence.dir}>{sentence.text}</span>{#if last}]{/if}
             {/each}
           </span>
         {/each}

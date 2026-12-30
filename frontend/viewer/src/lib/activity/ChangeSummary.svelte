@@ -140,16 +140,16 @@
   already supplies a literal space (the " to " in a `<T msg="Set # to #">` slot) — that keeps every data chip
   on the same one-margin rhythm. Whitespace at a {#if}/{:else}/snippet boundary is trimmed, so these margins
   — never literal spaces — carry the gaps across branch edges. -->
-{#snippet entryName(name: IActivityEntryName)}{name.headword}<HomographNumber homographNumber={name.homographNumber} />{/snippet}
-{#snippet senseName(name: IActivitySenseName)}{senseText(name)}{/snippet}
-{#snippet nameToken(name: string, homographNumber = 0, leadingMargin = false)}<span class="me-1 font-semibold text-foreground {leadingMargin ? 'ms-1' : ''}">{name}<HomographNumber {homographNumber} /></span>{/snippet}
+{#snippet entryName(name: IActivityEntryName)}<bdi>{name.headword}<HomographNumber homographNumber={name.homographNumber} /></bdi>{/snippet}
+{#snippet senseName(name: IActivitySenseName)}<bdi>{senseText(name)}</bdi>{/snippet}
+{#snippet nameToken(name: string, homographNumber = 0, leadingMargin = false)}<span class="me-1 font-semibold text-foreground {leadingMargin ? 'ms-1' : ''}"><bdi>{name}<HomographNumber {homographNumber} /></bdi></span>{/snippet}
 {#snippet entryToken(name: IActivityEntryName, leadingMargin = false)}<span class="me-1 font-semibold text-foreground {leadingMargin ? 'ms-1' : ''}">{@render entryName(name)}</span>{/snippet}
 <!-- "headword › sense", degrading to whichever part exists; the connector stays muted, like in the preview's crumbs -->
 {#snippet qualifiedToken(child: IActivitySenseName | undefined)}<span class="me-1 ms-1 font-semibold text-foreground">{#if entry}{@render entryName(entry)}{/if}{#if child?.label || child?.number}{#if entry}<span class="mx-1 font-normal text-foreground/60">›</span>{/if}{@render senseName(child)}{/if}</span>{/snippet}
 {#snippet contextToken(name: IActivitySenseName)}<span class="me-1 font-semibold text-foreground"><span class="me-1 font-normal text-foreground/60">›</span>{#if !name.label && !name.number}<span class="font-normal italic text-foreground/60">{$t`Untitled`}</span>{:else}{@render senseName(name)}{/if}</span>{/snippet}
-{#snippet chip(text: string, noLeadingMargin = false)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground {noLeadingMargin ? '' : 'ms-1'}">{text}</span>{/snippet}
+{#snippet chip(text: string, noLeadingMargin = false)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground {noLeadingMargin ? '' : 'ms-1'}"><bdi>{text}</bdi></span>{/snippet}
 <!-- Names the change refers to (a part of speech, a linked component), which can carry a homograph number; user values stay plain text -->
-{#snippet labelChip(text: string, homographNumber = 0)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground ms-1">{text}<HomographNumber {homographNumber} /></span>{/snippet}
+{#snippet labelChip(text: string, homographNumber = 0)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground ms-1"><bdi>{text}<HomographNumber {homographNumber} /></bdi></span>{/snippet}
 <!-- foreground/60, not text-muted-foreground, which misses WCAG AA on (selected) list rows. Muted and in parentheses so the abbreviation reads as part of the field label, not as data (chips) or a homograph number (subscript) -->
 {#snippet wsAbbr(wsId: string)}{@const ws = writingSystemService.getWritingSystem(wsId) ?? {wsId, name: wsId, abbreviation: wsId}}<span class="ms-1 whitespace-nowrap text-foreground/60" title={ws.name === ws.wsId ? ws.wsId : `${ws.name} (${ws.wsId})`}>(<bdi>{ws.abbreviation}</bdi>)</span>{/snippet}
 {#snippet noHeadword()}<span class="ms-1 italic text-foreground/60">{$t`(no headword)`}</span>{/snippet}

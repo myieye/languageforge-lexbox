@@ -4,6 +4,7 @@
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   const fieldBodyProps = tryUseFieldBody();
   const labelledBy = fieldBodyProps?.labelId;
@@ -30,6 +31,7 @@
 <StompSafeLcmRichTextEditor
   bind:value
   normalWs={ws.wsId}
+  dir={directionFor(ws)}
   onchange={onRichTextChange}
   {readonly}
   title={`${ws.name} (${ws.wsId})`}
