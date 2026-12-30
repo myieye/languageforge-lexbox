@@ -23,6 +23,8 @@ export interface StoredWord {
   /** The word with the markers of its morph type, for when the entry can't get that type any more */
   marked?: string;
   gloss?: string;
+  /** When it isn't the project's first one, as for a word list in another language */
+  glossLanguage?: string;
   topic?: ISemanticDomain;
   recording?: StoredFile;
   photo?: StoredFile;

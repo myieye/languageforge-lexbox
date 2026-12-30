@@ -6,12 +6,12 @@
   import {topicPicture} from './topics';
 
   /** The word that the next sound, photo or text belongs to. */
-  const {word, words, playing, onPlay}: {word: AddedWord; words: AddedWords; playing: boolean; onPlay: () => void} = $props();
+  const {word, words, playing, onPlay, canEnd = true}: {word: AddedWord; words: AddedWords; playing: boolean; onPlay: () => void; canEnd?: boolean} = $props();
   const complete = $derived(!!word.photoUrl && !!word.soundUrl);
 </script>
 
 <section class="bg-card flex flex-col items-center gap-3 rounded-xl border-2 p-4 shadow-sm" aria-label={$t`Current word`} data-testid="word-card" data-status={word.status}>
-  {#if word.photoUrl}<img src={word.photoUrl} alt={$t`Photo of the word`} class="max-h-56 rounded-lg object-contain" />{/if}
+  {#if word.photoUrl}<img src={word.photoUrl} alt={$t`Photo of the word`} class="max-h-56 rounded-lg [@media(max-height:620px)]:max-h-28 object-contain" />{/if}
   {#if word.soundUrl}
     <Button size="icon" class="max-h-none max-w-none size-20 rounded-full" icon={playing ? 'i-mdi-pause' : 'i-mdi-volume-high'} iconProps={{class: 'size-10'}}
       title={playing ? $t`Pause` : $t`Play`} onclick={onPlay} />
@@ -33,7 +33,7 @@
       {/if}
     </span>
     <!-- Only needed when the next sound or photo is another word -->
-    <Button size="icon" class={['max-h-none max-w-none size-12 bg-green-700 text-white hover:bg-green-800', complete && 'invisible']} icon="i-mdi-check" iconProps={{class: 'size-7'}}
+    <Button size="icon" class={['max-h-none max-w-none size-12 bg-green-700 text-white hover:bg-green-800', (complete || !canEnd) && 'invisible']} icon="i-mdi-check" iconProps={{class: 'size-7'}}
       title={$t`This word is done`} onclick={() => (words.current = undefined)} />
   </div>
 </section>

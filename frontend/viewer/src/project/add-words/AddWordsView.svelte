@@ -12,14 +12,20 @@
   import {cn} from '$lib/utils';
   import {t} from 'svelte-i18n-lingui';
   import {onDestroy} from 'svelte';
-  import {useAddedWords, type AddedWord} from './added-words.svelte';
+  import {useAddedWords, type AddedWord, type ListPrompt} from './added-words.svelte';
   import {MAX_SECONDS, VoiceRecorder} from './voice-recorder.svelte';
   import {prepareWordPhoto} from './word-photo';
   import TopicBar from './TopicBar.svelte';
   import TypedWord from './TypedWord.svelte';
   import WordCard from './WordCard.svelte';
+  import {useWordList} from './word-list.svelte';
+  import ExistingWords from './ExistingWords.svelte';
+  import WordListBar from './WordListBar.svelte';
+  import WordListDialog from './WordListDialog.svelte';
+  import WordListPrompt from './WordListPrompt.svelte';
 
   const words = useAddedWords();
+  const list = useWordList();
   const features = useFeatures();
   const platform = usePlatformFeaturesService();
   const writingSystems = useWritingSystemService();
@@ -45,7 +51,9 @@
     play(word);
     announcement = $t`Recording saved`;
   });
-  const busy = $derived(recorder.state !== 'idle');
+  let preparingPhoto = $state(false);
+  // What is being recorded or photographed belongs to what is on the screen now
+  const busy = $derived(recorder.state !== 'idle' || preparingPhoto);
   // A recording that starts a new word isn't on the card yet
   const cardWord = $derived(busy && words.current?.soundUrl ? undefined : words.current);
   const needsSound = $derived(canRecord && !busy && !!words.current?.photoUrl && !words.current.soundUrl);
@@ -79,56 +87,93 @@
   async function takePhoto() {
     if (!platform.features.supportsImageCapture) return fileInput?.click();
     openingCamera = true;
+    const {prompt} = words; // the arrow can be pressed until the camera covers it
     try {
       const result = await platform.service.captureImage();
-      if (result) await addPhoto(new File([await result.image.arrayBuffer()], result.fileName ?? 'photo.jpg', {type: result.contentType}));
+      if (result) await addPhoto(new File([await result.image.arrayBuffer()], result.fileName ?? 'photo.jpg', {type: result.contentType}), prompt);
     } finally {
       openingCamera = false;
     }
   }
 
-  async function addPhoto(file: File) {
+  async function addPhoto(file: File, prompt: ListPrompt | undefined) {
     let photo: File;
+    preparingPhoto = true;
     try {
       photo = await prepareWordPhoto(file);
     } catch {
       AppNotification.display($t`This file can't be used as a photo`, {type: 'error'});
       return;
+    } finally {
+      preparingPhoto = false;
     }
-    words.addPhoto(photo);
+    words.addPhoto(photo, prompt);
     announcement = $t`Photo saved`;
+  }
+
+  let choosingList = $state(false);
+  // Its language may have been taken out of the project
+  const canResume = $derived(!!list.prompts.length && writingSystems.analysisNoAudio.some(({wsId}) => wsId === list.language));
+  let typedWord = $state<TypedWord>();
+  void list.visit();
+
+  function leavePrompt(go: () => void) {
+    typedWord?.enter();
+    player.pause();
+    go();
   }
 
   onDestroy(() => {
     left = true;
+    list.leave();
     player.pause();
     words.commitRemoval();
   });
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-  <!-- While recording there is only one thing to press -->
+  <!-- While recording there is only one thing to press, and nothing while a photo is being prepared -->
   <header class="flex items-center gap-2 p-2" inert={busy}>
     <SidebarTrigger icon="i-mdi-menu" class="aspect-square shrink-0 p-0" />
     <h1 class="sr-only">{$t`Add words`}</h1>
-    <TopicBar {words} />
+    {#if list.open}
+      <WordListBar {list} onOptions={() => leavePrompt(() => (choosingList = true))} onClose={() => leavePrompt(() => list.close())} />
+    {:else}
+      <TopicBar {words} />
+      {#if list.loaded && !words.topic && writingSystems.analysisNoAudio.length}
+        <Button variant="ghost" size="icon" class="ms-auto max-h-none max-w-none size-14 shrink-0" icon="i-mdi-format-list-numbered" iconProps={{class: 'size-8'}}
+          title={$t`Word list`} onclick={() => canResume ? list.resume() : (choosingList = true)} />
+      {/if}
+    {/if}
   </header>
 
+  {#if list.open}
+    <WordListPrompt {list} inert={busy} onNext={() => leavePrompt(() => list.next())} onBack={() => leavePrompt(() => list.back())} />
+  {/if}
+
   <div class="min-h-0 grow overflow-y-auto px-4" inert={busy}>
-    <div class="mx-auto flex max-w-xl flex-col gap-4 pb-4">
-      {#if showsTyping}
+    <div class={cn('mx-auto flex max-w-xl flex-col gap-4 pb-4', list.open && 'pt-3')}>
+      {#if list.open}
+        <ExistingWords entries={list.existing} />
+      {/if}
+      {#if showsTyping && list.loaded && !list.open}
         <TypedWord {words} focusAtOnce={typing} />
+      {:else if words.prompt}
+        <!-- Also while it is hidden: the arrow saves what was typed before -->
+        <div class={cn(!showsTyping && 'hidden')}>
+          <TypedWord bind:this={typedWord} {words} prompt={words.prompt} focusAtOnce={typing} onEmptyEnter={() => list.answered && list.next()} />
+        </div>
       {/if}
 
       {#if cardWord}
-        <WordCard word={cardWord} {words} {playing} onPlay={() => playing ? player.pause() : play(cardWord)} />
+        <WordCard word={cardWord} {words} {playing} canEnd={!list.open} onPlay={() => playing ? player.pause() : play(cardWord)} />
       {:else if words.removed}
         <Button variant="secondary" size="icon" class="mx-auto max-h-none max-w-none size-20 rounded-full" icon="i-mdi-undo" iconProps={{class: 'size-10'}}
           title={$t`Put the word back`} onclick={() => words.putBack()} />
       {/if}
 
       <ul class="flex flex-wrap gap-2" aria-label={$t`Words you added`} data-testid="added-words">
-        {#each words.words.filter(word => word !== cardWord) as word (word.id)}
+        {#each words.words.filter(word => word !== cardWord && list.shows(word)) as word (word.id)}
           <li>
             <button type="button" class="bg-card flex h-16 min-w-16 items-center gap-2 rounded-lg border p-1 pe-3" data-status={word.status}
               aria-label={word.word || (word.soundUrl ? $t`Recorded word` : $t`Photo without a word`)}
@@ -144,7 +189,7 @@
     </div>
   </div>
 
-  <footer class="flex flex-col items-center gap-2 border-t p-3 pb-5">
+  <footer inert={preparingPhoto || !list.loaded} class={cn('flex flex-col items-center gap-2 border-t p-3 pb-5', list.open && list.atEnd && 'hidden')}>
     <div class="flex items-center justify-center gap-8">
       <Button variant="secondary" size="icon" class={cn('max-h-none max-w-none size-16 rounded-full', platform.features.hasHardwareKeyboard && 'invisible')}
         icon="i-mdi-keyboard" iconProps={{class: 'size-8'}} title={$t`Type a word`} aria-pressed={typing}
@@ -180,5 +225,9 @@
     <p class="sr-only" role="status">{announcement}</p>
   </footer>
   <input bind:this={fileInput} type="file" accept={ACCEPTED_PICTURE_TYPES} capture="environment" class="hidden" data-testid="photo-file"
-    onchange={({currentTarget}) => { const file = currentTarget.files?.[0]; currentTarget.value = ''; if (file) void addPhoto(file); }} />
+    onchange={({currentTarget}) => { const file = currentTarget.files?.[0]; currentTarget.value = ''; if (file) void addPhoto(file, words.prompt); }} />
 </div>
+
+{#if choosingList}
+  <WordListDialog {list} bind:open={choosingList} onClosed={() => typedWord?.focus()} />
+{/if}
