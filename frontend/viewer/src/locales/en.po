@@ -619,6 +619,11 @@ msgstr "All activity types"
 msgid "All authors"
 msgstr "All authors"
 
+#. Third line of the FieldWorks Classic choice in the card that asks new users for a view: this view shows every field of an entry.
+#: src/project/browse/StartViewCard.svelte
+msgid "All fields"
+msgstr "All fields"
+
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -2082,6 +2087,11 @@ msgstr "Failed to upload files"
 msgid "Feedback & Support"
 msgstr "Feedback & Support"
 
+#. Third line of the FieldWorks Lite choice in the card that asks new users for a view: this view shows only the common fields of a word.
+#: src/project/browse/StartViewCard.svelte
+msgid "Fewer fields"
+msgstr "Fewer fields"
+
 #. Column header in filters
 #. Dropdown showing available fields to filter by (Word, Definition, Example, etc.)
 #: src/project/browse/filter/FieldSelect.svelte
@@ -2467,6 +2477,12 @@ msgstr "Hold to record or#press and release to start recording."
 msgid "Homograph number"
 msgstr "Homograph number"
 
+#. Heading of a small card above the word list that new users see. Below it are two choices: FieldWorks Lite and FieldWorks Classic.
+#. It is about names and fields on the screen, not about a printed dictionary.
+#: src/project/browse/StartViewCard.svelte
+msgid "How should your dictionary look?"
+msgstr "How should your dictionary look?"
+
 #. Title of a collapsible help card at the top of the Tasks list.
 #: src/project/tasks/TaskList.svelte
 msgid "How tasks work"
@@ -2557,6 +2573,12 @@ msgstr "Installing Update..."
 msgid "Internet"
 msgstr "Internet"
 
+#. Shown at the top of the home screen while there is no dictionary on the device.
+#. "the example project" is made with the button "Create Example Project", which is right below.
+#: src/home/HomeView.svelte
+msgid "Is your dictionary on Lexbox? You can download it below. To look around first, create the example project."
+msgstr "Is your dictionary on Lexbox? You can download it below. To look around first, create the example project."
+
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
 #: src/DotnetProjectView.svelte
 msgid "It may have been deleted from this device."
@@ -2643,6 +2665,7 @@ msgstr "Let this version use the internet?"
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
 #: src/lib/views/entity-config.ts
+#: src/project/browse/StartViewCard.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Lexeme form"
@@ -2841,6 +2864,7 @@ msgstr "meaning"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/views/entity-config.ts
+#: src/project/browse/StartViewCard.svelte
 msgid "Meaning"
 msgstr "Meaning"
 
@@ -4351,6 +4375,7 @@ msgstr "sense"
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/StartViewCard.svelte
 msgid "Sense"
 msgstr "Sense"
 
@@ -5480,6 +5505,9 @@ msgstr "View not available"
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
+#: src/project/browse/EntryListViewOptions.svelte
+#: src/project/browse/EntryListViewOptions.svelte
+#: src/project/browse/StartViewCard.svelte
 msgid "View options"
 msgstr "View options"
 
@@ -5589,6 +5617,7 @@ msgstr "word"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
+#: src/project/browse/StartViewCard.svelte
 msgid "Word"
 msgstr "Word"
 
@@ -5686,6 +5715,11 @@ msgstr "You appear to be offline. Can you connect to {0}?"
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "You are running the latest version."
 msgstr "You are running the latest version."
+
+#. Short notification after a new user chose a view. {0} = the name of a button, "View options"
+#: src/project/browse/StartViewCard.svelte
+msgid "You can change this with {0}, above the list."
+msgstr "You can change this with {0}, above the list."
 
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."

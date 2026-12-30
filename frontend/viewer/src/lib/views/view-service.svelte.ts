@@ -4,6 +4,7 @@ import {useCustomViewService, type CustomViewService} from '$project/data/custom
 import {BUILT_IN_VIEWS, FW_CLASSIC_VIEW, FW_LITE_VIEW, type CustomView, type RootView, type TypedViewField, type View} from './view-data';
 import type {FieldId} from './entity-config';
 import {choiceToKeepAtOpening, choiceToStore, projectDefaultView, viewAtOpening, type DefaultViewId} from './default-view';
+import {startView} from '$lib/first-start/start-view.svelte';
 import {type ProjectStorage, useProjectStorage} from '$lib/storage/project-storage.svelte';
 
 const [getViewService, setViewService] = createContext<ViewService>();
@@ -41,7 +42,7 @@ export class ViewService {
   currentView: View = $derived.by(() => {
     if (this.#override) return this.#override;
     const found = this.views.find(v => v.id === this.#selectedId);
-    return found ?? projectDefaultView(this.views, this.#defaultAtOpening);
+    return found ?? projectDefaultView(this.views, this.#defaultAtOpening ?? startView.view);
   });
 
   rootView: RootView = $derived(
@@ -72,26 +73,28 @@ export class ViewService {
   /** Chooses the view once. A default that arrives or changes later waits until the project is opened again: no field may disappear while somebody types */
   openWhenLoaded(): void {
     // `settled` first: reading it starts loading the views, without waiting for the choice
-    if (this.ready || !this.#customViewService.settled || this.#projectStorage.currentView.loading) return;
+    if (this.ready || !this.#customViewService.settled || this.#projectStorage.currentView.loading || startView.loading) return;
     untrack(() => {
       const ownChoice = this.#projectStorage.currentView.current;
       this.#defaultAtOpening = this.#customViewService.defaultViewId;
-      const choice = choiceToKeepAtOpening(ownChoice, this.#defaultAtOpening);
+      const choice = choiceToKeepAtOpening(ownChoice, comparableDefault(this.#defaultAtOpening));
       if (choice !== ownChoice) void this.#projectStorage.currentView.set(choice);
-      this.#selectedId = viewAtOpening(this.views, choice, this.#defaultAtOpening).id;
+      this.#selectedId = viewAtOpening(this.views, choice, this.#defaultAtOpening ?? startView.view).id;
       this.#ready = true;
     });
   }
 
   /** Select a view from the known views list by ID. */
   selectView(viewId: string): void {
-    if (!this.views.some(v => v.id === viewId)) {
+    const view = this.views.find(v => v.id === viewId);
+    if (!view) {
       throw new Error(`Cannot select view with id ${viewId} - not found in views list.`);
     }
 
     this.#override = null;
     this.#selectedId = viewId;
     if (this.#persist) {
+      void startView.answer(view);
       void this.#storeChoice(viewId);
     }
   }
@@ -103,7 +106,7 @@ export class ViewService {
     await currentView.set(viewId);
     const {customViews, defaultViewId} = await this.#customViewService.newest();
     if (pick !== this.#picks) return;
-    const choice = choiceToStore([...BUILT_IN_VIEWS, ...customViews.map(fromApiCustomView)], viewId, defaultViewId);
+    const choice = choiceToStore([...BUILT_IN_VIEWS, ...customViews.map(fromApiCustomView)], viewId, comparableDefault(defaultViewId));
     if (choice !== viewId) await currentView.set(choice);
   }
 
@@ -111,6 +114,11 @@ export class ViewService {
   overrideView(view: View): void {
     this.#override = view;
   }
+}
+
+/** Somebody who starts in Classic has to be able to keep Lite in one project, so there no default isn't the same as Lite */
+function comparableDefault(defaultViewId: DefaultViewId): DefaultViewId {
+  return defaultViewId === null && startView.view === ViewBase.FieldWorks ? undefined : defaultViewId;
 }
 
 /** A sense's complex forms aren't a view field: they show with the entry's */
