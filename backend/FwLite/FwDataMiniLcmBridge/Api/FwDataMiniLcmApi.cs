@@ -1553,6 +1553,10 @@ public partial class FwDataMiniLcmApi(
                 e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))));
     }
 
+    /// <summary>All senses below this one, at any depth</summary>
+    public IReadOnlySet<Guid> GetSubsenseIds(Guid senseId) =>
+        SenseRepository.TryGetObject(senseId, out var sense) ? sense.AllSenses.Where(s => s != sense).Select(s => s.Guid).ToHashSet() : new HashSet<Guid>();
+
     /// <summary>The headword form and all allomorphs of an entry</summary>
     public MultiString[] GetForms(Guid entryId)
     {
@@ -1689,6 +1693,14 @@ public partial class FwDataMiniLcmApi(
         return string.IsNullOrEmpty(gloss) ? null : gloss;
     }
 
+    public Task<WordLetters[]> GetWordLetters()
+    {
+        var counter = new LetterCounter();
+        foreach (var entry in EntriesRepository.AllInstances())
+            counter.AddWord(FromLcmMultiString(entry.LexemeFormOA?.Form), FromLcmMultiString(entry.CitationForm));
+        return Task.FromResult(counter.GetResult());
+    }
+
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;
@@ -1716,6 +1728,7 @@ public partial class FwDataMiniLcmApi(
                     }
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
                     UpdateLcmMultiString(lexEntry.LexemeFormOA.Form, entry.LexemeForm);
+                    if (entry.MorphType == MorphTypeKind.Circumfix) LcmHelpers.AddCircumfixParts(lexEntry, Cache);
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);

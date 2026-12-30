@@ -5,7 +5,6 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Harmony;
-using LexCore.Sync;
 using LcmCrdt.Tests;
 using LexCore.Sync;
 using Microsoft.EntityFrameworkCore;
@@ -2386,5 +2385,78 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         secondSync.CrdtChanges.Should().Be(0);
         secondSync.FwdataChanges.Should().Be(0);
         environments.Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task CircumfixesNewInCrdtGetTheirParts()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        string?[] PartsOf(Guid id) => [.. fwdataApi.EntriesRepository.GetObject(id).AlternateFormsOS.Select(f => f.Form.VernacularDefaultWritingSystem.Text)];
+        var old = await fwdataApi.CreateEntry(new Entry { LexemeForm = { { "en", "old- -one" } }, MorphType = MorphTypeKind.Circumfix });
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor, () =>
+        {
+            var entry = fwdataApi.EntriesRepository.GetObject(old.Id);
+            entry.AlternateFormsOS.Clear();
+            entry.LexemeFormOA.IsAbstract = false;
+        });
+        await _syncService.Import(crdtApi, fwdataApi);
+        var projectSnapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        var changed = old.Copy();
+        changed.LexemeForm["en"] = "older- -one";
+        await crdtApi.UpdateEntry(old, changed);
+        var added = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "a- -b" } }, MorphType = MorphTypeKind.Circumfix });
+        await _syncService.Sync(crdtApi, fwdataApi, projectSnapshot);
+
+        PartsOf(added.Id).Should().Equal("a", "b");
+        PartsOf(old.Id).Should().BeEmpty("only new words get them");
+        fwdataApi.EntriesRepository.GetObject(old.Id).LexemeFormOA.IsAbstract.Should().BeFalse();
+
+        var secondSync = await _syncService.Sync(crdtApi, fwdataApi, await _fixture.RegenerateAndGetSnapshot());
+        secondSync.CrdtChanges.Should().Be(0);
+        secondSync.FwdataChanges.Should().Be(0);
+        (await crdtApi.GetEntry(added.Id))!.MorphType.Should().Be(MorphTypeKind.Circumfix);
+    }
+
+    /// <summary>Lite doesn't know the parts, so nothing it or FieldWorks does with the word may touch them or look like a difference</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task PartsOfACircumfix_StayAsTheyAreInLaterSyncs()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        await _syncService.Import(crdtApi, fwdataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var added = await crdtApi.CreateEntry(new Entry { LexemeForm = { { "en", "ke\u0301- -b" } }, MorphType = MorphTypeKind.Circumfix });
+        await Sync();
+        var lexEntry = fwdataApi.EntriesRepository.GetObject(added.Id);
+        var parts = lexEntry.AlternateFormsOS.ToArray();
+        parts.Should().HaveCount(2);
+
+        var before = (await crdtApi.GetEntry(added.Id))!;
+        var after = before.Copy();
+        after.LexemeForm["en"] = "c- -d";
+        after.CitationForm["en"] = "shown";
+        await crdtApi.UpdateEntry(before, after);
+        (await Sync()).CrdtChanges.Should().Be(0);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("test", "undo test", fwdataApi.Cache.ActionHandlerAccessor, () =>
+            parts[0].Form.SetVernacularDefaultWritingSystem("in FieldWorks"));
+
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+        lexEntry.AlternateFormsOS.Should().Equal(parts);
+        lexEntry.LexemeFormOA.Form.VernacularDefaultWritingSystem.Text.Should().Be("c- -d");
+        lexEntry.LexemeFormOA.IsAbstract.Should().BeTrue();
+        await crdtApi.DeleteEntry(added.Id);
+        await Sync();
+        parts.Should().AllSatisfy(p => p.IsValidObject.Should().BeFalse());
+
+        async Task<SyncResult> Sync()
+        {
+            var result = await _syncService.Sync(crdtApi, fwdataApi, snapshot);
+            snapshot = await _fixture.RegenerateAndGetSnapshot();
+            return result;
+        }
     }
 }

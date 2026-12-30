@@ -751,6 +751,17 @@ public class MiniLcmRepository(
         return new(fieldIds, beforeDelete);
     }
 
+    public async Task<WordLetters[]> GetWordLetters()
+    {
+        var counter = new LetterCounter();
+        var words = AsyncExtensions.AsAsyncEnumerable(Entries.Select(e => new { e.LexemeForm, e.CitationForm }));
+        await foreach (var word in words)
+        {
+            counter.AddWord(word.LexemeForm, word.CitationForm);
+        }
+        return counter.GetResult();
+    }
+
     public Task<Publication?> GetMainPublication()
     {
         // Exactly one main publication is the only valid state; SingleOrDefault surfaces a >1 corruption rather than masking it.

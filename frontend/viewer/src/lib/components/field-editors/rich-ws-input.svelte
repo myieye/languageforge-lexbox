@@ -3,6 +3,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
   import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
@@ -35,6 +36,7 @@
   normalWs={ws.wsId}
   onchange={onRichTextChange}
   {readonly}
+  {...lettersAttribute(ws, readonly)}
   title={`${ws.name} (${ws.wsId})`}
   {autofocus}
   autocorrect={autocorrectFor(ws)}

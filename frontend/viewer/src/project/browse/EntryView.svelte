@@ -5,6 +5,7 @@
   import {resource, watch} from 'runed';
   import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
@@ -586,6 +587,7 @@
             {/key}
           </div>
         </ScrollArea>
+        <SpecialLetterRow />
       </ResizablePane>
       {#if showCommentDialog}
         <ResizableHandle

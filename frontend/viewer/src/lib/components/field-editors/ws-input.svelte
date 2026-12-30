@@ -2,6 +2,7 @@
   import type {IWritingSystem} from '$lib/dotnet-types';
   import type {ReadonlyDeep} from 'type-fest';
   import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import {autocorrectFor} from '$lib/writing-system/autocorrect';
 
@@ -27,6 +28,7 @@
 
 <StompSafeInput
   {readonly}
+  {...lettersAttribute(ws, readonly)}
   bind:value
   lang={ws.wsId}
   data-ws={ws.wsId}

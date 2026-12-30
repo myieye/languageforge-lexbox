@@ -135,6 +135,67 @@ public class SameEditTests(ITestOutputHelper output) : SameEditComparison(output
         };
     });
 
+    /// <summary>"Merge with entry" and then "Merge sense into". People in FwLite choose the texts, here the ones that FLEx makes of both.</summary>
+    [Fact]
+    [Compares(nameof(IMiniLcmApi.MergeEntries))]
+    public Task EntriesWithCombinedSenses_Merged()
+    {
+        Guid[] ids = [];
+        return Check(SyncedProject.Untidy, (flex, files) =>
+        {
+            var entries = ids.Select(id => flex.Get<ILexEntry>($"{id}")).ToArray();
+            return MergeAndCombine(flex, files, entries[0].SensesOS[0], entries[1].SensesOS[0]);
+        }, first: flex =>
+        {
+            var (project, factory) = (flex.Cache.LangProject, flex.Cache.ServiceLocator.GetInstance<ILexSenseFactory>());
+            var (vernacular, analysis) = (project.DefaultVernacularWritingSystem.Id, project.DefaultAnalysisWritingSystem.Id);
+            var entries = project.LexDbOA.Entries.Where(e => e.SensesOS.Count > 0 && e.EntryRefsOS.Count == 0 && !e.ReferringObjects.OfType<ILexEntryRef>().Any()
+                && e.LexemeFormOA is IMoStemAllomorph).OrderBy(e => e.Guid).Take(2).ToArray();
+            ids = [.. entries.Select(e => e.Guid)];
+            var domains = project.SemanticDomainListOA.ReallyReallyAllPossibilities.Cast<ICmSemanticDomain>().OrderBy(d => d.Guid).Take(3).ToArray();
+            var partsOfSpeech = project.AllPartsOfSpeech.OrderBy(p => p.Guid).Take(2).ToArray();
+            foreach (var (i, entry) in entries.Index())
+            {
+                var sense = factory.Create(entry, SandboxGenericMSA.Create(MsaType.kStem, partsOfSpeech[i]), flex.Text($"gloss {i}", analysis));
+                entry.SensesOS.Insert(0, sense);
+                flex.Set(sense, "Definition", (analysis, $"definition {i}"));
+                flex.Set(sense, "GeneralNote", (analysis, $"note {i}"));
+                if (i == 0) flex.Set(sense, "Bibliography", (analysis, "only in one"));
+                foreach (var domain in new[] { domains[0], domains[i + 1] }) sense.SemanticDomainsRC.Add(domain);
+                var example = flex.Create<ILexExampleSentence>(sense, "Examples");
+                flex.Set(example, "Example", (vernacular, $"example {i}"));
+                var below = flex.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create();
+                sense.SensesOS.Add(below);
+                flex.Set(below, "Gloss", (analysis, $"below {i}"));
+            }
+        });
+    }
+
+    [Fact]
+    public Task AnalysedSenses_MergedAndCombined() => Check(SyncedProject.Sena3, (flex, files) =>
+    {
+        var senses = AnalysedSenses(files).Where(s => files.PlainEntries().Any(e => e.Id == s.OwnerId) && files.Senses(files.Objects[s.OwnerId!]).Length == 1).DistinctBy(s => s.OwnerId).Take(2).ToArray();
+        return MergeAndCombine(flex, files, flex.Get<ILexSense>(senses[0].Id), flex.Get<ILexSense>(senses[1].Id));
+    });
+
+    private static Func<IMiniLcmApi, Task> MergeAndCombine(ProjectEditor flex, RawProject files, ILexSense sense, ILexSense into)
+    {
+        var (sourceId, targetId, senseId, intoId) = (sense.Entry.Guid, into.Entry.Guid, sense.Guid, into.Guid);
+        into.Entry.MergeObject(sense.Entry, true);
+        into.MergeObject(sense, true);
+        var gloss = files.Analysis.Select(ws => (ws, text: into.Gloss.get_String(flex.Ws(ws)).Text)).Where(t => t.text is not null).ToArray();
+        var definition = files.Analysis.Select(ws => (ws, text: into.Definition.get_String(flex.Ws(ws)).Text)).Where(t => t.text is not null).ToArray();
+        return async api =>
+        {
+            var (source, target) = ((await api.GetEntry(sourceId))!, (await api.GetEntry(targetId))!);
+            var result = target.Copy();
+            var chosen = result.Senses.Single(s => s.Id == intoId);
+            foreach (var (ws, text) in gloss) chosen.Gloss[ws] = text;
+            foreach (var (ws, text) in definition) chosen.Definition[ws] = new RichString(text, ws);
+            await api.MergeEntries(source, target, result, new Dictionary<Guid, Guid> { [senseId] = intoId });
+        };
+    }
+
     [Fact]
     [Compares(nameof(IMiniLcmApi.CreateComplexFormComponent))]
     public Task Components_Added() => Check(SyncedProject.Untidy, (flex, files) =>

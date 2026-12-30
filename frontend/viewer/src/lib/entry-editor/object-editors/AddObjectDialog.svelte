@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import type {Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {Button} from '$lib/components/ui/button';
@@ -87,6 +88,7 @@
       <Editor.Grid>
         {@render children()}
       </Editor.Grid>
+      <SpecialLetterRow class="sticky -bottom-6 mt-2" />
     </Editor.Root>
     {#if errors.length}
       <div class="text-end space-y-2" role="alert">
