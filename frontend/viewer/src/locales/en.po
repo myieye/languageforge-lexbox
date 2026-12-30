@@ -5385,6 +5385,8 @@ msgstr "Unless internet access was turned on for it"
 msgid "Unless you choose to always allow its changes"
 msgstr "Unless you choose to always allow its changes"
 
+#: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "Unread"

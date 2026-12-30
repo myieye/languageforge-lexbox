@@ -8,7 +8,11 @@ export function useUnreadCommentCount(): {readonly current: number} {
   const projectContext = useProjectContext();
   const count = resource(
     () => (projectContext.features.comments ? projectContext.maybeApi : undefined),
-    async (api) => await api?.countUnreadComments(undefined) ?? 0,
+    async (api, _previous, {signal}) => {
+      const unread = await api?.countUnreadComments(undefined) ?? 0;
+      signal.throwIfAborted();
+      return unread;
+    },
     {initialValue: 0, debounce: 500},
   );
   useProjectEventBus().onCommentsChanged(() => void count.refetch());
