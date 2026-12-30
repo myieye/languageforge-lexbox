@@ -33,6 +33,18 @@ export const plants = {
   hiddenMeaning: {find: 'takeDraft(entry().id, entry().senses) ??', replace: ''},
   hiddenWord: {find: 'if (wanted) continueDraft(wanted);\n\t\t\telse startNew(unfinished[0]);', replace: 'startNew();'},
   hiddenCaption: {find: 'const draft = drafts.get($$props.draftId);\n\t\tconst { merged', replace: 'const draft = undefined;\n\t\tconst { merged'},
+  /** A moved meaning, or example, is only shown in its new place. */
+  move: {find: 'entry(entry().senses = moveSenseTo(entry().senses, sense, siblingIndex), true);\n\t\tonSenseChange(sense);', replace: 'entry(entry().senses = moveSenseTo(entry().senses, sense, siblingIndex), true);'},
+  moveExample: {find: 'sense.exampleSentences.splice(i, 0, example);\n\t\tonExampleChange(sense, example);', replace: 'sense.exampleSentences.splice(i, 0, example);'},
+  /** With a meaning, those below it are deleted too. */
+  subsense: {find: 'entry(entry().senses = entry().senses.filter((s) => s.id !== sense.id), true);', replace: 'entry(entry().senses = entry().senses.filter((s) => s.id !== sense.id && s.parentSenseId !== sense.id), true);'},
+  /** The word is linked as the main word instead of its meaning. */
+  variant: {find: 'mainSenseId: sense?.id,', replace: 'mainSenseId: undefined,'},
+  /** What was typed before Skip is kept, but not shown again. */
+  hiddenTask: {find: 'const draft = skipped.get(key);', replace: 'const draft = undefined;'},
+  hiddenAddWord: {find: 'return read(keyOf$1(session, place));', replace: 'return { word: "", gloss: "" };'},
+  /** All projects share the drafts. */
+  project: {find: '`draft-${kind}:${project.projectType}:${project.projectCode}:${userId}`', replace: '`draft-${kind}:${userId}`'},
   /** The second try writes the whole meaning, over what somebody else changed since the first. */
   overwrite: {find: 'if (sameMeaning(sense, after)) return {', replace: 'if (!sameMeaning(stored, after)) { await this.getApi().updateSense(entry.id, { ...stored, entryId: entry.id }, after); return { entry: await this.#entryWith(sense.id, entry.id), sense: after }; } if (sameMeaning(sense, after)) return {'},
 };

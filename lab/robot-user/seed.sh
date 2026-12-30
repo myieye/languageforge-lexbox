@@ -16,7 +16,7 @@ export TRYOUT_ROOT=$dir/seed
 cd "$repo/backend/FwLite/Tryout"; $DN build Tryout.csproj -v q >"$dir/seed/build.log" 2>&1 || { tail -5 "$dir/seed/build.log"; exit 1; }
 dll=$(find bin -name Tryout.dll | head -1)
 mkdir -p "$TRYOUT_ROOT/templates"; cp "$(ls -td ~/.nuget/packages/sil.lcmodel/*/contentFiles/Templates | head -1)"/* "$TRYOUT_ROOT/templates/"
-mkdir -p "$dir/seed/crdt"; $DN "$dll" seed lab; $DN "$dll" sync "$dir/seed/crdt" lab lab
+mkdir -p "$dir/seed/crdt"; $DN "$dll" seed lab; python3 "$here/subsenses.py" "$(find "$TRYOUT_ROOT" -name lab.fwdata | head -1)"; $DN "$dll" sync "$dir/seed/crdt" lab lab
 cp "$dir/seed/crdt/lab.sqlite" "$dir/template.sqlite"
 python3 - "$dir/template.sqlite" <<'P'
 import sqlite3,sys

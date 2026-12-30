@@ -8,7 +8,7 @@ export async function shownDrafts(robot) {
   for (const p of robot.pages) {
     robot.p = p;
     const kept = tokens(await robot.drafts(p));
-    const mine = robot.model.items.filter((i) => i.page === p && i.status === 'kept' && /word|meaning|example|picture|caption|comment/.test(i.kind)
+    const mine = robot.model.items.filter((i) => i.page === p && (i.status === 'kept' && /word|meaning|example|picture|caption|comment/.test(i.kind) || i.status === 'maybe' && (i.kind === 'task' || i.topic))
       && tokens([...i.values.values()].join(' ')).some((t) => kept.includes(t) && !actual.includes(t) && !robot.said.includes(t)));
     if (!mine.length) continue;
     await p.setViewportSize({width: 1280, height: 800});
@@ -37,6 +37,39 @@ async function look(robot, item) {
     await wait(400);
   };
   const press = async (locator) => { if (!(await robot.click(locator))) throw new Error('no button'); await wait(500); };
+  const marks = tokens([...item.values.values()].join(' '));
+  if (item.topic) { // of "Add words": half typed, or not saved yet
+    await robot.goto(`/project/${robot.code}/add-words`);
+    let seen = '';
+    for (let i = 0; i < 15 && !marks.every((t) => seen.includes(t)); i++) {
+      await wait(200);
+      seen = await p.evaluate(() => [...document.querySelectorAll('main input,main textarea')].map((e) => e.value).join(' ') + ' ' + document.querySelector('main').innerText);
+      const stored = [...(await robot.stored()).values()].join(' ');
+      if (marks.every((t) => stored.includes(t))) return stored; // it went on saving
+    }
+    return tidy(seen) || ' ';
+  }
+  if (item.kind === 'task') { // skipped: it waits with the meaning or example that it was typed for
+    const draft = await p.evaluate((marks) => {
+      for (const [k, v] of Object.entries(sessionStorage)) if (k.startsWith('draft-task:'))
+        for (const [key, value] of JSON.parse(v)) if (marks.some((t) => JSON.stringify(value.after).includes(t))) return key;
+    }, marks);
+    if (!draft) return undefined;
+    const at = draft.lastIndexOf(':'), task = draft.slice(0, at), id = draft.slice(at + 1);
+    const entry = (await robot.app.api(robot.code, 'GET', 'entries?count=100000')).find((e) => JSON.stringify(e).includes(id));
+    if (!entry) return undefined;
+    await robot.goto(`/project/${robot.code}/tasks?taskId=${encodeURIComponent(task)}`);
+    const row = p.locator('[role=table] [role=row]').filter({hasText: Object.values(entry.lexemeForm)[0]}).first();
+    await row.waitFor({timeout: 5000}).catch(() => {});
+    if (!(await robot.click(row))) return undefined; // somebody else filled it in, so it isn't in the list any more
+    let all = '';
+    for (let i = 0; i < 6; i++) { // a word can have several
+      await wait(500);
+      all += ' ' + await texts();
+      if (marks.every((t) => all.includes(t)) || !(await robot.click(robot.dialog().getByRole('button', {name: 'Skip', exact: true})))) break;
+    }
+    return all || ' ';
+  }
   if (item.kind === 'word') {
     let all = '';
     for (let i = 0; i < 6; i++) { // the latest first; the next one when that is gone

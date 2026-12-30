@@ -4,6 +4,7 @@ import {chromium, wait} from './app.mjs';
 import {wide} from './wide.mjs';
 import {lists} from './lists.mjs';
 import {media} from './media.mjs';
+import {moves} from './moves.mjs';
 import {shownDrafts} from './drafts.mjs';
 import {flatten, Model, tidy, tokens} from './model.mjs';
 import {plants} from './plants.mjs';
@@ -24,15 +25,18 @@ export const profiles = {
     back: 3, forward: 1, reload: 2, page: 2, comment: 2, size: 1, filter: 1, view: 1},
   /** Mostly pictures, recordings, lists and links, some of it while the backend is slow or gone */
   media: {type: 8, leave: 2, openWord: 6, step: 3, addMeaning: 2, addExample: 2, newWord: 2, submit: 4, cancel: 0.7, escape: 3, enter: 0.7, back: 3, forward: 1, reload: 2, comment: 2, size: 1.5,
-    picture: 4, caption: 3, deletePicture: 0.7, record: 4, partOfSpeech: 5, domains: 5, link: 5, unlink: 1.5, addToExisting: 3, lostAnswer: 1.2,
+    picture: 4, caption: 3, deletePicture: 0.7, record: 4, partOfSpeech: 5, domains: 5, link: 5, unlink: 1.5, addToExisting: 3, lostAnswer: 1.2, variant: 3, move: 3,
     deleteMeaning: 0.7, deleteWord: 0.7, restore: 1, otherText: 2, otherPicks: 2.5, otherDeletes: 0.7, window: 2.5, freeze: 3, lock: 0.7, killApp: 1, closeTab: 0.5, task: 1},
   /** Mostly typing and moving on while the backend is slow or gone */
   rough: {type: 18, leave: 1, openWord: 6, step: 4, back: 4, forward: 2, reload: 3, freeze: 5, killApp: 1.5, window: 2, closeTab: 0.7, otherText: 3, otherDeletes: 0.7,
-    addMeaning: 3, addExample: 2, newWord: 3, submit: 3, escape: 2, size: 2, comment: 2, task: 3, addWords: 2, deleteWord: 0.7, restore: 1.5, page: 1, picture: 1.5, caption: 1, record: 1.5, partOfSpeech: 2, domains: 2, link: 1.5, addToExisting: 1.5, otherPicks: 1, lostAnswer: 0.5},
+    addMeaning: 3, addExample: 2, newWord: 3, submit: 3, escape: 2, size: 2, comment: 2, task: 3, addWords: 2, deleteWord: 0.7, restore: 1.5, page: 1, picture: 1.5, caption: 1, record: 1.5, partOfSpeech: 2, domains: 2, link: 1.5, addToExisting: 1.5, otherPicks: 1, lostAnswer: 0.5, move: 2, variant: 1, otherProject: 1.5},
   wide: {type: 16, leave: 3, openWord: 6, step: 2, addMeaning: 3, addExample: 2, newWord: 3, submit: 5, cancel: 1, escape: 3, enter: 2,
     back: 3, forward: 1, reload: 2, page: 1, comment: 2, size: 2, filter: 0.5, view: 0.7, deleteMeaning: 1, deleteExample: 1, deleteWord: 1, restore: 2,
     otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 0.7, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3, version: 1.5, merge: 1.5, undoMerge: 0.8,
-    picture: 1.5, caption: 1.2, deletePicture: 0.4, record: 1.5, partOfSpeech: 2, domains: 2, link: 2, unlink: 0.7, addToExisting: 1.5, otherPicks: 1, lostAnswer: 0.5},
+    picture: 1.5, caption: 1.2, deletePicture: 0.4, record: 1.5, partOfSpeech: 2, domains: 2, link: 2, unlink: 0.7, addToExisting: 1.5, otherPicks: 1, lostAnswer: 0.5, move: 2, variant: 1.5, otherProject: 1, typeOver: 1.5},
+  /** Mostly what was added last */
+  moves: {type: 12, leave: 2, openWord: 6, step: 2, addMeaning: 3, addExample: 4, submit: 3, escape: 2, back: 2, reload: 2, newWord: 2, typeOver: 4, window: 2, closeTab: 0.5, freeze: 2.5, killApp: 1, lock: 0.5, otherText: 2, otherAdds: 1.5,
+    deleteMeaning: 1.5, deleteExample: 1, restore: 1, version: 0.7, merge: 0.4, undoMerge: 0.3, move: 9, variant: 4, unlink: 1.5, otherProject: 3, task: 4, addWords: 3, partOfSpeech: 1, size: 1},
 };
 
 /** The same seed always gives the same list. `r` says which field, word etc., as a share of what there is then. */
@@ -138,11 +142,11 @@ export class Robot {
           catch { q.result.close(); done([]); }
         };
       });
-      return JSON.stringify([Object.entries(sessionStorage).filter(([k]) => /^(draft|unsaved)-/.test(k)), words]);
+      return JSON.stringify([Object.entries(sessionStorage).filter(([k]) => /^(draft|unsaved)-/.test(k)), words, Object.entries(localStorage).filter(([k]) => k.startsWith('add-words-draft:'))]);
     }).catch(() => '');
   }
-  async unsaved(p = this.p) {
-    return p.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('unsaved-')).length).catch(() => 0);
+  async unsaved(p = this.p, code = this.code) {
+    return p.evaluate((code) => Object.keys(sessionStorage).filter((k) => k.startsWith('unsaved-') && (k + ':').includes(code + ':')).length, code).catch(() => 0);
   }
   /** All text fields that can be typed in, with the id of what they belong to. Those of a dialog, if one is open. */
   async fields() {
@@ -220,7 +224,7 @@ export class Robot {
     const x = p.robot.pending;
     p.robot.pending = undefined;
     if (x) this.model.allow(x.key, x.after);
-    if (all) for (const {key, before} of p.robot.edits) this.model.allow(key, before);
+    if (all) for (const {key, before, order} of p.robot.edits) order ? this.model.order.delete(order) : this.model.allow(key, before);
     const kept = tokens(this.keptAtEnd); // its save hasn't been answered
     for (const item of this.model.items) if (item.page === p && item.status !== 'dropped' && (item.status !== 'submitted' || all || tokens([...item.values.values()].join(' ')).some((t) => kept.includes(t)))) item.status = 'maybe';
   }
@@ -248,7 +252,7 @@ export class Robot {
     if (kind) {
       const values = new Map((await this.fields()).filter((f) => f.dialog).map((f) => [`${f.field}/${f.ws}`, tidy(f.text)]));
       const shown = tokens([...values.values()].join(' '));
-      if (robot.item?.trying && ![...robot.item.values.values()].some((v) => tokens(v).some((t) => shown.includes(t))) && tokens([...robot.item.values.values()].join(' ')).length) {
+      if (kind === 'word' && robot.item?.trying && ![...robot.item.values.values()].some((v) => tokens(v).some((t) => shown.includes(t))) && tokens([...robot.item.values.values()].join(' ')).length) {
         this.become(Object.assign(robot.item, {status: 'submitted'})); // "Add another word" empties the form
         robot.item = undefined;
       }
@@ -273,7 +277,7 @@ export class Robot {
     const act = async () => {
       let done = await this[a](r);
       if (/^(no|nothing)\b/.test(done ?? '') && a !== 'type' && (await this.dialogTitle() || /submit|cancel|escape/.test(a)) && !/Link|audio/i.test(await this.dialogTitle() ?? '')) return this.type(r).then((typed) => 'instead type ' + typed);
-      if (!/^no\w* ?(where|button|filter|list|focus)/.test(done ?? '') || !['type', 'addMeaning', 'addExample', 'comment', 'filter', 'openWord', 'step', 'deleteMeaning', 'deleteExample', 'deleteWord', 'move', 'picture', 'caption', 'deletePicture', 'record', 'partOfSpeech', 'domains', 'link', 'unlink'].includes(a)) return done;
+      if (!/^no\w* ?(where|button|filter|list|focus)/.test(done ?? '') || !['type', 'addMeaning', 'addExample', 'comment', 'filter', 'openWord', 'step', 'deleteMeaning', 'deleteExample', 'deleteWord', 'move', 'picture', 'caption', 'deletePicture', 'record', 'partOfSpeech', 'domains', 'link', 'unlink', 'variant'].includes(a)) return done;
       if (await this.dialogTitle()) return done;
       if (a !== 'type' || !this.openEntry()) await this.toWord(r);
       else await wait(400);
@@ -487,7 +491,7 @@ export class Robot {
     return 'comment';
   }
 }
-Object.assign(Robot.prototype, wide, lists, media);
+Object.assign(Robot.prototype, wide, lists, media, moves);
 
 /** Does the actions, leaves the last field, and compares: at once, and again after a reload. */
 export async function history(app, template, actions, options = {}) {
@@ -509,6 +513,7 @@ export async function history(app, template, actions, options = {}) {
     }
     if (!findings.length) findings = await screens(robot);
     if (!findings.length) { const files = robot.files(await robot.stored()); findings.push(...files, ...await shownDrafts(robot)); }
+    if (!findings.length) findings.push(...await robot.judgeSecond());
     findings.push(...robot.problems);
   } catch (e) {
     robot.note('BROKE', e.stack);

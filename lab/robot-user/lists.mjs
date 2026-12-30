@@ -17,7 +17,7 @@ export const lists = {
         e.setAttribute('data-robot-spot', i);
         const field = e.closest('[data-field-id]')?.dataset.fieldId;
         const above = anchors.filter((a) => a.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.id.match(/\d+/g)?.map((n) => n - 1);
-        const ofWord = !above || /^(lexemeForm|citationForm|components)$/.test(field);
+        const ofWord = !above || /^(lexemeForm|citationForm|components|variants|variantOf)$/.test(field);
         const object = !json ? undefined : ofWord ? json : above.length === 1 ? json.senses[above[0]] : json.senses[above[0]]?.exampleSentences[above[1]];
         return {i, dialog: !!dialogs.length, field, id: dialogs.length ? undefined : object?.id, ofWord, text: (e.innerText || e.title).trim()};
       });
@@ -97,12 +97,15 @@ export const lists = {
   async links() {
     const {json} = await this.shownIds() ?? {};
     const all = new Set((json?.components ?? []).map((c) => `${json.id}/component/${c.componentEntryId}${c.componentSenseId ? '.' + c.componentSenseId : ''}`));
+    for (const c of json?.variantOf ?? []) all.add(`${json.id}/component/variant of/${c.mainEntryId}${c.mainSenseId ? '.' + c.mainSenseId : ''}`);
+    for (const c of json?.variants ?? []) all.add(`${c.variantEntryId}/component/variant of/${json.id}${c.mainSenseId ? '.' + c.mainSenseId : ''}`);
     for (const c of json?.complexForms ?? []) all.add(`${c.complexFormEntryId}/component/${json.id}${c.componentSenseId ? '.' + c.componentSenseId : ''}`);
     return all;
   },
-  async link([which, word, sense, how]) {
+  async variant(r) { return this.link(r, '[data-field-id="variants"] button,[data-field-id="variantOf"] button'); },
+  async link([which, word, sense, how], where = '[data-field-id="components"] button,[data-field-id="complexForms"] button') {
     if (await this.dialogTitle()) return 'nowhere';
-    const all = (await this.spots('[data-field-id="components"] button,[data-field-id="complexForms"] button')).filter((s) => s.id && /^Link a/.test(s.text));
+    const all = (await this.spots(where)).filter((s) => s.id && /^Link a/.test(s.text));
     const s = pick(all, which);
     if (!s) return 'nowhere';
     const before = await this.links(), here = this.openEntry();
@@ -117,7 +120,8 @@ export const lists = {
     if (!(await this.click(row))) { await this.p.keyboard.press('Escape'); await wait(200); return 'no word ' + text; }
     await wait(300);
     let meaning;
-    if (s.field === 'components' && sense < 0.5) { // a meaning instead of the word
+    const toMeaning = /components|variantOf/.test(s.field);
+    if (toMeaning && sense < 0.5) { // a meaning instead of the word
       const senses = this.dialog().locator('[data-collapsible-content] :is([role=row],button)').filter({hasText: /\w/}), n = await senses.count();
       if (n > 1) {
         const row = senses.nth(1 + Math.floor(sense * 2 * (n - 1))), shown = await row.innerText({timeout: 500}).catch(() => '');
@@ -148,14 +152,14 @@ export const lists = {
       if (other && ![...this.model.allowed(other + '/lexemeForm/seh')].some((v) => v.includes(text)))
         this.problems.push({kind: 'linked with another word', place: key, expected: text, found: [...this.model.allowed(other + '/lexemeForm/seh')].join()});
       const part = key.split('.')[1];
-      if (s.field === 'components' ? !!part !== !!meaning || part && !tidy(meaning).includes([...this.model.allowed(part + '/gloss/en')][0]) : part !== (s.ofWord ? undefined : s.id))
+      if (toMeaning ? !!part !== !!meaning || part && !tidy(meaning).includes([...this.model.allowed(part + '/gloss/en')][0]) : part !== (s.ofWord ? undefined : s.id))
         this.problems.push({kind: 'linked with another meaning', place: key, expected: meaning ?? (s.ofWord ? 'the whole word' : s.id), found: part ?? 'the whole word'});
       this.chosen(key, '', 'part');
     }
     return `${s.field} ${text}${meaning ? ', meaning ' + tidy(meaning) : ''}: ${added}`;
   },
   async unlink([which]) {
-    const s = pick((await this.spots('[data-field-id="components"] [aria-haspopup=menu],[data-field-id="complexForms"] [aria-haspopup=menu]')).filter((s) => s.id), which);
+    const s = pick((await this.spots('[data-field-id="components"] [aria-haspopup=menu],[data-field-id="complexForms"] [aria-haspopup=menu],[data-field-id="variants"] [aria-haspopup=menu],[data-field-id="variantOf"] [aria-haspopup=menu]')).filter((s) => s.id), which);
     if (!s) return 'nowhere';
     const before = await this.links(), here = this.openEntry();
     if (!(await this.click(this.spot(s)))) return 'nowhere';
@@ -170,7 +174,7 @@ export const lists = {
   },
 
   // ---- "Add as new meaning" for a word that exists, in the new word dialog
-  async addToExisting([which, more, , speed]) {
+  async addToExisting([which, more, , speed], meanwhile) {
     await this.escapeAll();
     if (!(await this.click(this.p.getByRole('button', {name: /^New word$/})))) return 'no button';
     await wait(300);
@@ -195,6 +199,7 @@ export const lists = {
     item.becomes = {kind: 'meaning', parent: target};
     if (more < 0.5 && this.healthy) done += ', ' + await this.freeze([0.2]);
     if (!(await this.click(button))) { item.trying = false; item.becomes = undefined; return done + ', no button'; }
+    await meanwhile?.();
     if (more < 0.5) done += ', then ' + await this.type([0, 1, 0, 0], 'gloss'); // goes on typing
     if (this.healthy) for (let i = 0; i < 30 && await this.dialogTitle(); i++) await wait(50);
     return `for ${target}: ${done}`;

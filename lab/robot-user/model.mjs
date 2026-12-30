@@ -1,6 +1,8 @@
 // What a person would expect to find: a text per place, and what was typed into dialogs and comments.
-/** Line breaks and double spaces aside */
-export const tidy = (text) => text.normalize().replace(/[\s\u2028\u200b\ufeff]+/g, ' ').trim();
+/** What is typed while a dialog closes. It may get lost, but must not get into anything else. */
+export const STRAY = '§';
+/** Line breaks, double spaces and those letters aside */
+export const tidy = (text) => text.normalize().replaceAll(STRAY, ' ').replace(/[\s\u2028\u200b\ufeff]+/g, ' ').trim();
 const plain = (v) => (typeof v === 'string' ? v : (v?.spans ?? []).map((s) => s.text).join(''));
 export const TOKEN = /z\d+z/g;
 /** Stands for any recording */
@@ -19,9 +21,12 @@ export function flatten(entries) {
     put(e.id + '/@in', 'word');
     for (const f of ['lexemeForm', 'citationForm', 'literalMeaning', 'note']) multi(e.id, f, e[f]);
     custom(e);
+    // as if it were a component, with a word between
+    for (const c of e.variantOf ?? []) put(`${e.id}/component/variant of/${c.mainEntryId}${c.mainSenseId ? '.' + c.mainSenseId : ''}`, 'part');
     for (const c of e.components ?? []) put(`${e.id}/component/${c.componentEntryId}${c.componentSenseId ? '.' + c.componentSenseId : ''}`, 'part');
     for (const s of e.senses ?? []) {
       put(s.id + '/@in', e.id);
+      put(s.id + '/parent/-', s.parentSenseId);
       for (const f of ['gloss', 'definition']) multi(s.id, f, s[f]);
       custom(s);
       put(`${s.id}/partOfSpeech/-`, s.partOfSpeech?.id ?? s.partOfSpeechId);
@@ -43,6 +48,14 @@ export function flatten(entries) {
   return out;
 }
 
+/** Where the letters are, as id/field */
+export function strays(entries) {
+  const found = [];
+  const walk = (o, id) => { for (const [k, v] of Object.entries(o ?? {})) { if (k === 'headword' || /Headword$|^(components|complexForms|variants|variantOf)$/.test(k)) continue; if (Array.isArray(v)) v.forEach((x) => walk({[k]: x}, id)); else if (v && typeof v === 'object') { if (v.id && k !== 'partOfSpeech') walk(v, v.id); else if (JSON.stringify(v).includes(STRAY)) found.push(`${id}/${k}`); } } };
+  for (const e of entries) walk(e, e.id);
+  return [...new Set(found)];
+}
+
 export class Model {
   /** key -> the texts that may be there; one, unless it isn't known what the app should have done */
   places = new Map();
@@ -55,6 +68,9 @@ export class Model {
   loose = new Set();
   /** Every text that was ever expected in a place */
   past = new Map();
+
+  /** What was moved: the meanings or examples of something, in their order */
+  order = new Map();
 
   /** What is chosen, by id, as the app calls it in messages */
   labels = new Map();
@@ -90,7 +106,7 @@ export class Model {
   }
   /** Links with something, which go when it goes */
   linksTo(id) {
-    return [...this.places.keys()].filter((k) => k.includes('/component/') && k.split('/')[2].includes(id));
+    return [...this.places.keys()].filter((k) => k.includes('/component/') && k.split('/component/')[1].includes(id));
   }
   children(id) {
     const ids = [id];
@@ -110,6 +126,9 @@ export class Model {
       this.places.set(k, sure ? new Set(['']) : new Set([...v, '']));
     }
     for (const k of this.linksTo(id)) this.allow(k, '');
+    // what is below a meaning stays, one level up
+    const up = this.allowed(id + '/parent/-');
+    for (const [k, v] of this.places) if (k.endsWith('/parent/-') && v.has(id)) this.allow(k, '', ...up);
     this.removed.set(id, kept);
   }
   restore(id) {
@@ -119,6 +138,8 @@ export class Model {
   /** From now on it only matters that every text is still somewhere */
   loosen(ids) {
     for (const id of ids.flatMap((i) => this.children(i))) {
+      this.order.delete(id + '/meanings');
+      this.order.delete(id + '/examples');
       this.loose.add(id);
       for (const [k, v] of this.places) if (k.startsWith(id + '/') && v.size === 1) tokens([...v][0]).forEach((t) => this.somewhere.add(t));
     }
@@ -129,6 +150,7 @@ export class Model {
   }
   /** An older version came back: each text of the object is one it had before */
   olderVersion(id) {
+    this.order.clear(); // it may have been elsewhere then
     for (const i of this.children(id)) for (const k of [...this.places.keys()].filter((k) => k.startsWith(i + '/'))) this.places.set(k, new Set([...this.allowed(k), ...(this.past.get(k) ?? []), '']));
   }
 
@@ -229,6 +251,12 @@ export class Model {
         findings.push({kind: item.kind + ' in the wrong place', expected: item.parent, found: mine.map(([, v]) => v.get('@in'))});
     }
     for (const [id, places] of added) if (!seen.has(id) && !this.loose.size && !(places.size === 1 && seen.has(places.get('@in')))) findings.push({kind: 'unexpected object', place: id, expected: '', found: Object.fromEntries(places)});
+    const now = [...actual.keys()].filter((k) => k.endsWith('/@in')).map((k) => k.split('/')[0]);
+    for (const [of, ids] of this.order) {
+      const parent = of.split('/')[0], level = (id) => actual.get(id + '/parent/-') ?? actual.get(id + '/@in');
+      const there = ids.filter((id) => now.includes(id) && level(id) === parent), found = now.filter((id) => there.includes(id));
+      if (there.join() !== found.join()) findings.push({kind: 'in another order', place: of, expected: there, found});
+    }
     // one text in two places
     const where = new Map();
     for (const [k, v] of actual) for (const t of new Set(tokens(v))) where.set(t, [...(where.get(t) ?? []), k]);
