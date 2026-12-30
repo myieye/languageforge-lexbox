@@ -133,6 +133,10 @@ export const wide = {
     const text = how < 0.3 || !before ? t : `${before} ${t}`;
     o[f][ws] = rich ? {spans: [{text, ws}]} : text;
     await this.app.api(this.code, 'PUT', 'entry/' + e.id, {before: e, after});
+    if (!this.model.places.has(e.id + '/@in')) { // new, and perhaps nothing is left of what it was known by
+      const item = this.model.items.find((i) => [...i.values.values()].some((v) => tokens(v).some((t) => tokens(before).includes(t))));
+      if (item) (item.ids ??= new Set()).add(o.id);
+    }
     this.model.replaced(before, text);
     const typing = this.pages.some((p) => p.robot.pending?.key === key);
     // the last one wins; the screen shows it a moment later

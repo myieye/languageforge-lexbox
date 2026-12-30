@@ -273,6 +273,7 @@ export class Robot {
   // ---- actions
   async do({a, r, ms}) {
     if (this.healthy) await this.p.waitForFunction(() => !/Opening project|Loading/.test(document.body.innerText), undefined, {timeout: 12000}).catch(() => {});
+    if (this.second && this.p.url().includes(`/${this.second.code}/`)) { this.note('  Back led to the other project'); await this.goto(`/project/${this.code}/browse`); }
     await this.reloadBlank();
     const entry = this.openEntry();
     if (!['type', 'crashTab', 'freeze', 'lock', 'longLock', 'otherText', 'otherAdds', 'otherDeletes', 'killApp', 'window', 'otherPicks'].includes(a)) this.left();

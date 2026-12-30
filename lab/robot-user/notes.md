@@ -50,23 +50,23 @@ The backend was built once, at 8e90d170f; the small changes to the order of move
 
 ## Seeds
 
-144 histories without a plant, 35 actions each. Every run had a backend and data folder of its own, three at a time. The machine was overloaded for
+202 histories without a plant, 35 actions each. Every run had a backend and data folder of its own, three at a time. The machine was overloaded for
 most of the time, up to a load of 34 on 4 cores, which made everything slower than it is for people. 41000 to 43001, 44000, 44001, 51000 and 51001 used the older project,
 without meanings below others.
 
 | Profile | Seeds | Histories |
 | --- | --- | --- |
-| media | 44000 to 44001, 44100 to 44106, 44200 to 44205, 44300 | 16 |
-| moves | 51000 to 51001, 52000 to 52001, 53000 to 53004, 53100 to 53104, 53200 to 53207 | 22 |
+| media | 44000 to 44001, 44100 to 44106, 44200 to 44205, 44300 to 44321 | 37 |
+| moves | 51000 to 51001, 52000 to 52001, 53000 to 53004, 53100 to 53104, 53200 to 53211, 53300 to 53312 | 39 |
 | rough | 42000 to 42012, 45000 to 45001, 45100 to 45118, 45200 to 45206, 45300 to 45305 | 47 |
-| wide | 41000 to 41011, 43000 to 43001, 43100 to 43105, 43200 to 43202, 43300 to 43304, 43400 to 43411, 43500 to 43507, 43600 to 43604, 43700 to 43705 | 59 |
+| wide | 41000 to 41011, 43000 to 43001, 43100 to 43105, 43200 to 43202, 43300 to 43304, 43400 to 43411, 43500 to 43507, 43600 to 43604, 43700 to 43725 | 79 |
 
 Of 41000 to 41059 only the first twelve count: then the run was stopped, and the rest found no backend.
 
 ## Found in the app
 
 1. **The last letters typed while the new word dialog closes changed the word** (22000, from the evening). Now the word as a whole gets the focus, and Tab
-   goes to its first field: #390, and for "Add as new meaning" #392. The action `typeOver` types across the closing; nothing was changed in any history since.
+   goes to its first field: #390, and for "Add as new meaning" #392. The action `typeOver` types across the closing; it did so 56 times, and nothing else was changed.
 2. **A half-filled new meaning or example was gone when the window got narrow** (43406), if its word was only shown beside the list. #400.
 
 ## Seen, and left alone
@@ -81,7 +81,8 @@ Of 41000 to 41059 only the first twelve count: then the run was stopped, and the
 
 A caption that was saved (42009); a meaning that moved in a merge (43103); a text that was typed over, or deleted with its meaning, in a word that was
 just added (53004, 53104, 43600); typing in the comment box while the last comment is sent, when it takes nothing (45204); what is still being saved in the
-other project (51001, 43507); meanings below others, which can't be made through the API (51000); a word deleted twice (44205); buttons of "Meaning 1.1" taken for those of "Meaning 2".
+other project (51001, 43507); meanings below others, which can't be made through the API (51000); a word deleted twice (44205); a new word of which somebody else replaced every text (53207); Back that led into the other project, where the robot went on
+typing (53309); a move that the app said it couldn't save (43724); buttons of "Meaning 1.1" taken for those of "Meaning 2".
 
 ## Plants
 

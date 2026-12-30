@@ -260,7 +260,8 @@ export class Model {
     for (const [of, ids] of this.order) {
       const parent = of.split('/')[0], level = (id) => actual.get(id + '/parent/-') ?? actual.get(id + '/@in');
       const there = ids.filter((id) => now.includes(id) && level(id) === parent), found = now.filter((id) => there.includes(id));
-      if (there.join() !== found.join()) findings.push({kind: 'in another order', place: of, expected: there, found});
+      // a refused edit is only said to be missing, not that it was a move
+      if (there.join() !== found.join()) (/not saved/.test(said.replaceAll('Not saved yet', '')) ? notes : findings).push({kind: 'in another order', place: of, expected: there, found, why: 'said'});
     }
     // one text in two places
     const where = new Map();
