@@ -82,6 +82,16 @@ git show <PREV_TAG>:frontend/viewer/src/lib/feature-flags/feature-flags.ts   # p
 
 There's also per-project gating (`SupportedFeatures()` in `MiniLcmJsInvokable.cs`), but that's project-type capability (e.g. CRDT-only), not a release channel — it usually doesn't change what gets announced.
 
+### Headlines inside the app
+
+The app shows its own short "What's new" list after an update, from `frontend/viewer/src/lib/whats-new/entries.ts`. Compare it between the two ends of the release:
+
+```bash
+git diff <PREV_TAG> <TAG> -- frontend/viewer/src/lib/whats-new/entries.ts   # pre-release mode: the commit from Step 1 instead of <TAG>
+```
+
+Every added line is a headline the team chose: put it at the top of the forum notes and keep it in the Android notes, if it applies there. If one of your New Features has no line there, say so in one sentence after the blocks, because it is too late for this build but not for the next one. Don't add it yourself, and don't hold up the notes for it.
+
 ## Step 4: Filter ruthlessly
 
 Include only items a typical user would notice, or that fix something a user could plausibly encounter. Target 5–10 forum bullets total — and lean toward the LOW end. Be more ruthless than feels natural. When unsure whether an item earns its own bullet, fold it into "Various other small bug fixes".

@@ -360,6 +360,11 @@ msgstr "{num, plural, other {# 새 FieldWorks Classic 커밋}}"
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, other {# 새 FieldWorks Lite 커밋}}"
 
+#. Small label beside "What's new": how many new features there are.
+#: src/lib/whats-new/WhatsNewBadge.svelte
+msgid "{num, plural, one {# new} other {# new}}"
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "{num, plural, one {# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.} other {# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.}}"
 msgstr ""
@@ -758,6 +763,10 @@ msgstr ""
 msgid "Add Example"
 msgstr "예제 추가"
 
+#: src/lib/whats-new/entries.ts
+msgid "Add many words quickly: say them, take photos or type"
+msgstr ""
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Add meaning"
@@ -817,6 +826,10 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Add Picture"
 msgstr "사진 추가"
+
+#: src/lib/whats-new/entries.ts
+msgid "Add pictures to a meaning"
+msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -2579,6 +2592,11 @@ msgstr ""
 msgid "e.g. th, sw"
 msgstr "예: th, sw"
 
+#. Heading over older headlines in the "What's new" list, below the heading "New for you".
+#: src/lib/whats-new/WhatsNewDialog.svelte
+msgid "Earlier"
+msgstr ""
+
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
@@ -3218,6 +3236,10 @@ msgstr ""
 msgid "Fill in Display as"
 msgstr "‘표시 방식’에 다음을 입력하세요"
 
+#: src/lib/whats-new/entries.ts
+msgid "Fill in what is missing, one word after another"
+msgstr ""
+
 #. Intro line of the help card at the top of the Tasks list.
 #: src/project/tasks/TaskList.svelte
 msgid "Fill in what's missing, a few at a time."
@@ -3317,6 +3339,10 @@ msgstr ""
 msgid "Find or type a new name"
 msgstr ""
 
+#: src/lib/whats-new/entries.ts
+msgid "Find the right topic for a word by its meaning"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Find entry..."
 #. Search field placeholder in picker
@@ -3401,6 +3427,10 @@ msgstr "활성 필터에서"
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
 msgid "Fullscreen"
+msgstr ""
+
+#: src/lib/whats-new/entries.ts
+msgid "Get back a deleted word, or an older version of your text"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -3614,6 +3644,10 @@ msgstr "플레이어 숨기기"
 msgid "Hide unchanged fields"
 msgstr ""
 
+#: src/lib/whats-new/WhatsNewHomeRow.svelte
+msgid "Hide what's new"
+msgstr ""
+
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "history"
 msgstr ""
@@ -3795,6 +3829,10 @@ msgstr ""
 msgid "Joined: {0}"
 msgstr ""
 
+#: src/lib/whats-new/entries.ts
+msgid "Jump to a letter, sort by gloss, or list words that are incomplete"
+msgstr ""
+
 #. Relative timestamp used instead of a duration when the event is less than one unit old, e.g. "Last sync: just now". Lowercase because it is usually substituted into a longer phrase.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "just now"
@@ -3927,6 +3965,10 @@ msgstr "Lexeme 양식 또는 인용 양식이 필요합니다."
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
 msgstr "빛"
+
+#: src/lib/whats-new/entries.ts
+msgid "Link the variants of a word, such as other spellings"
+msgstr ""
 
 #. Activity-log line, followed by the main entry's headword
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
@@ -4545,6 +4587,11 @@ msgstr "새로운 데이터"
 #: src/project/PrimaryNewEntryButton.svelte
 msgid "New Entry"
 msgstr "새 항목"
+
+#. Heading over the headlines that the user has not seen yet, in the "What's new" list.
+#: src/lib/whats-new/WhatsNewDialog.svelte
+msgid "New for you"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
@@ -5666,6 +5713,10 @@ msgstr "단어를 다음 위치에 게시"
 msgid "Put the word back"
 msgstr ""
 
+#: src/lib/whats-new/WhatsNewDialog.svelte
+msgid "Read more"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Read this project's dictionary"
@@ -5771,6 +5822,10 @@ msgstr ""
 msgid "Record Display as"
 msgstr "표시 방식 기록하기"
 
+#: src/lib/whats-new/entries.ts
+msgid "Record how words sound. A manager can now turn this on here"
+msgstr ""
+
 #: src/project/tasks/tasks-service.ts
 msgid "Record Word or Display as"
 msgstr "단어 또는 표시 방식 기록하기"
@@ -5833,6 +5888,7 @@ msgstr ""
 
 #. Link label to open release notes
 #: src/lib/updates/UpdateDialog.svelte
+#: src/lib/whats-new/WhatsNewDialog.svelte
 msgid "Release notes"
 msgstr "릴리스 노트"
 
@@ -6397,12 +6453,32 @@ msgstr "사전 검색"
 msgid "Search index rebuilt"
 msgstr ""
 
+#: src/lib/whats-new/entries.ts
+msgid "Search now looks in definitions, examples and translations too"
+msgstr ""
+
 #: src/project/browse/EntriesList.svelte
 msgid "Searching..."
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "See all {0} examples"
+msgstr ""
+
+#: src/lib/whats-new/entries.ts
+msgid "See and edit the custom fields that your team made in FieldWorks"
+msgstr ""
+
+#: src/lib/whats-new/entries.ts
+msgid "See how complete your dictionary is, and what is still missing"
+msgstr ""
+
+#: src/lib/whats-new/entries.ts
+msgid "See if all your changes were sent, and if FieldWorks has them"
+msgstr ""
+
+#: src/lib/whats-new/entries.ts
+msgid "See the text you searched for highlighted in the word list"
 msgstr ""
 
 #. List item under the heading "A plugin can't"; it completes that sentence.
@@ -6682,6 +6758,11 @@ msgstr ""
 #. Screen reader name of the arrow button beside an item that contains others, in a list shown as a tree. Shows what is under it. {0} = the item, e.g. "4.2 Social activity"
 #: src/lib/components/ui/select/tree-expander.svelte
 msgid "Show items below {0}"
+msgstr ""
+
+#. Link under a headline. It opens the part of the app that the headline is about.
+#: src/lib/whats-new/WhatsNewDialog.svelte
+msgid "Show me"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
@@ -7589,6 +7670,15 @@ msgstr "필터 토글"
 msgid "Toggle pinned"
 msgstr "고정 토글"
 
+#: src/lib/components/ui/sidebar/sidebar-trigger.svelte
+msgid "Toggle Sidebar"
+msgstr ""
+
+#. Read aloud by screen readers instead of "Toggle Sidebar" while the hidden sidebar has something new in it.
+#: src/lib/components/ui/sidebar/sidebar-trigger.svelte
+msgid "Toggle Sidebar, what's new"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Topics the sense belongs to"
 #. Short description under the field name in the Tasks list.
@@ -8210,6 +8300,14 @@ msgstr "무엇을 녹음하시겠습니까?"
 msgid "What would you like to see here?"
 msgstr "이곳에 어떤 내용을 보고 싶으신가요?"
 
+#: src/home/HomeView.svelte
+#: src/lib/whats-new/WhatsNewDialog.svelte
+#: src/lib/whats-new/WhatsNewHomeRow.svelte
+#: src/project/ProjectSidebar.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "What's new"
+msgstr ""
+
 #. Help text under the "Match diacritics exactly" switch. You may replace the example letters with ones that fit your language.
 #: src/project/browse/SearchFilter.svelte
 msgid "When off, a, á, à and ã count as the same letter."
@@ -8356,6 +8454,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"
+msgstr ""
+
+#: src/lib/whats-new/entries.ts
+msgid "Write comments and questions about a word for your team"
 msgstr ""
 
 #. Standalone singular noun used as {0} in "Reordered {0}" when naming one item, e.g. "Reordered writing system" plus a chip with its name. Paired with plural "writing systems".
