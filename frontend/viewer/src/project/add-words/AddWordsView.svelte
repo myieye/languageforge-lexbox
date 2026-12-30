@@ -84,14 +84,23 @@
   }
 
   let fileInput = $state<HTMLInputElement>();
+  let endChoosing = () => {};
+  function chooseFile() {
+    endChoosing(); // an older browser doesn't say that nothing was chosen
+    void words.capture(() => new Promise<void>(resolve => (endChoosing = resolve)));
+    fileInput?.click();
+  }
+
   let openingCamera = $state(false);
   async function takePhoto() {
-    if (!platform.features.supportsImageCapture) return fileInput?.click();
+    if (!platform.features.supportsImageCapture) return chooseFile();
     openingCamera = true;
     const {prompt} = words; // the arrow can be pressed until the camera covers it
     try {
-      const result = await platform.service.captureImage();
-      if (result) await addPhoto(new File([await result.image.arrayBuffer()], result.fileName ?? 'photo.jpg', {type: result.contentType}), prompt);
+      await words.capture(async () => {
+        const result = await platform.service.captureImage();
+        if (result) await addPhoto(new File([await result.image.arrayBuffer()], result.fileName ?? 'photo.jpg', {type: result.contentType}), prompt);
+      });
     } finally {
       openingCamera = false;
     }
@@ -227,7 +236,8 @@
     <p class="sr-only" role="status">{announcement}</p>
   </footer>
   <input bind:this={fileInput} type="file" accept={ACCEPTED_PICTURE_TYPES} capture="environment" class="hidden" data-testid="photo-file"
-    onchange={({currentTarget}) => { const file = currentTarget.files?.[0]; currentTarget.value = ''; if (file) void addPhoto(file, words.prompt); }} />
+    onchange={({currentTarget}) => { const file = currentTarget.files?.[0]; currentTarget.value = ''; if (file) void words.capture(() => addPhoto(file, words.prompt)); endChoosing(); }}
+    oncancel={() => endChoosing()} />
 </div>
 
 {#if choosingList}

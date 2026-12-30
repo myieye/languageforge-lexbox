@@ -1,9 +1,10 @@
 import {FFmpegApi} from '$lib/components/audio/ffmpeg';
 import {createEntryOptions} from '$lib/create-entry-options';
-import type {IEntry, IMiniLcmJsInvokable, ISemanticDomain, MorphTypeKind} from '$lib/dotnet-types';
+import type {IEntry, IMiniLcmJsInvokable, ISemanticDomain, ISense, MorphTypeKind} from '$lib/dotnet-types';
 import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
 import {logError} from '$lib/errors/global-errors';
 import {onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
+import {normalizeForExactCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
 import {useSaveHandler, type SaveHandler} from '$lib/services/save-event-service.svelte';
 import {defaultEntry, defaultSense, randomId} from '$lib/utils';
 import {delay} from '$lib/utils/time';
@@ -53,6 +54,16 @@ export class AddedWord {
   photoUrl = $state<string>();
   /** Changes that arrive while it is saved are saved in another round */
   dirty = false;
+  /** Nobody knows yet whether the dictionary has this text already. It is only saved once that is known, or when it gets a sound or photo. */
+  unconfirmed = false;
+  /** Typed completely, so the device has to keep it although it is unconfirmed */
+  complete = false;
+  /** Settles when that is known */
+  answer: Promise<void> = Promise.resolve();
+  /** Was on the card before this one */
+  before: AddedWord | undefined;
+  /** The words that made this one unnecessary. It isn't in the list any more then. */
+  existing: IEntry[] | undefined;
   running: Promise<void> | undefined;
 
   constructor(data: StoredWord) {
@@ -65,12 +76,17 @@ export class AddedWord {
   }
 
   show() {
-    const {word, marked, gloss, topic, recording, photo} = this.data;
-    this.word = marked ?? word;
+    const {gloss, topic, recording, photo} = this.data;
+    this.word = this.text;
     this.gloss = gloss;
     this.topic = topic;
     this.soundUrl ??= recording && URL.createObjectURL(asFile(recording));
     this.photoUrl ??= photo && URL.createObjectURL(asFile(photo));
+  }
+
+  /** As it was typed */
+  get text(): string | undefined {
+    return this.data.marked ?? this.data.word;
   }
 
   release() {
@@ -149,6 +165,8 @@ export class AddedWords {
   readonly #abort = new AbortController();
   #started: Promise<void> | undefined;
   #converting: Promise<unknown> = Promise.resolve();
+  #asking: Promise<void> = Promise.resolve();
+  #capturing: Promise<unknown> = Promise.resolve();
 
   constructor(options: Options) {
     this.#options = options;
@@ -255,7 +273,7 @@ export class AddedWords {
       project: this.project,
       session: this.session,
       addedAt: Date.now(),
-      // the store cannot clone a proxy
+      // The store cannot clone a proxy
       ...(prompt ? {gloss: prompt.gloss, glossLanguage: prompt.language} : {topic: $state.snapshot(this.topic)}),
     });
   }
@@ -266,21 +284,81 @@ export class AddedWords {
     return target;
   }
 
+  /**
+   * A typed word that may be in the dictionary already. It is the current word at once, because the answer can come late,
+   * and what is recorded or photographed meanwhile belongs to it.
+   */
+  begin(prompt: ListPrompt | undefined, find: () => Promise<IEntry[]>, word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
+    if (this.waitsForText) return this.addText(prompt, word, morphType, marked);
+    const before = this.current;
+    const target = this.#target(() => false, prompt);
+    target.unconfirmed = true;
+    target.before = before;
+    this.change(target, find, word, morphType, marked);
+    return target;
+  }
+
+  /** The text of an unconfirmed word was corrected */
+  change(target: AddedWord, find: () => Promise<IEntry[]>, word: string, morphType?: MorphTypeKind, marked?: string): void {
+    this.setWord(target, word, morphType, marked);
+    const {text} = target;
+    // One after the other, because the same word may just have been typed
+    target.answer = this.#asking = this.#asking.then(() => this.#ask(target, text, find)).catch(logError);
+  }
+
+  async #ask(target: AddedWord, text: string | undefined, find: () => Promise<IEntry[]>): Promise<void> {
+    for (const word of this.words) if (word !== target && word.text === text) await word.running;
+    let existing: IEntry[] = [];
+    try {
+      existing = await find();
+    } catch (error) {
+      logError(error); // better a word twice than not at all
+    }
+    if (existing.length) await this.#capturing;
+    if (!target.unconfirmed || target.text !== text || !this.words.includes(target)) return;
+    const {gloss, glossLanguage} = target.data;
+    if (existing.length && (!gloss || this.sensesWith(existing, gloss, glossLanguage).length)) this.#drop(target, existing);
+    else this.#save(target);
+  }
+
+  sensesWith(entries: IEntry[], gloss: string, language = this.#options.languages().gloss ?? ''): ISense[] {
+    const normalize = (text?: string) => normalizeForExactCompare(text).toLowerCase();
+    return entries.flatMap(({senses}) => senses).filter(sense => normalize(sense.gloss[language]) === normalize(gloss));
+  }
+
+  #drop(word: AddedWord, existing: IEntry[]): void {
+    word.existing = existing;
+    const wasCurrent = this.current === word;
+    this.#dropDeleted(word);
+    let {before} = word;
+    while (before?.existing) before = before.before;
+    if (wasCurrent && before && this.words.includes(before)) this.current = before;
+    void this.#forget(word);
+  }
+
+  /** While a sound or photo is taken, the word that it is for stays */
+  capture<T>(take: () => Promise<T>): Promise<T> {
+    const taking = take();
+    this.#capturing = Promise.allSettled([this.#capturing, taking]);
+    return taking;
+  }
+
   setWord(target: AddedWord, word: string, morphType?: MorphTypeKind, marked?: string): void {
     Object.assign(target.data, {word, morphType, marked});
-    this.#save(target);
+    this.#changed(target);
   }
 
-  /** Keeps a typed word on the device while nobody knows yet whether it is new. Call what it returns when that is known. */
-  hold(prompt: ListPrompt | undefined, gloss: string, word: string, morphType?: MorphTypeKind, marked?: string): () => void {
-    const held = this.#new(prompt);
-    void this.#store({...held.data, gloss: gloss || undefined, word, morphType, marked});
-    return () => void this.#forget(held);
-  }
-
+  /** Without a meaning it only says that the word is complete */
   setGloss(target: AddedWord, gloss: string): void {
-    Object.assign(target.data, {gloss, glossLanguage: undefined});
-    this.#save(target);
+    target.complete = true;
+    if (gloss) Object.assign(target.data, {gloss, glossLanguage: undefined});
+    if (gloss || target.unconfirmed) this.#changed(target);
+  }
+
+  #changed(word: AddedWord): void {
+    if (!word.unconfirmed) return this.#save(word);
+    word.show();
+    if (word.complete) void this.#store({...word.data});
   }
 
   addPhoto(file: File, prompt?: ListPrompt): AddedWord {
@@ -306,12 +384,13 @@ export class AddedWords {
       },
       end: (milliseconds) => {
         if (milliseconds < MIN_RECORDING_MS || !recording.pieces.length) {
-          if (known) this.#save(known);
-          else void this.#forget(word);
+          if (!this.words.includes(word) || word.unconfirmed && !word.complete) void this.#forget(word);
+          else this.#changed(word);
           return undefined;
         }
         word.data.recording = recording;
-        if (!known) this.words = [word, ...this.words];
+        // Not there if it is new, or if somebody deleted it meanwhile
+        if (!this.words.includes(word)) this.words = [word, ...this.words];
         this.current = word;
         this.#save(word);
         return word;
@@ -320,14 +399,33 @@ export class AddedWords {
   }
 
   /** Goes on with a word of which only the texts are known, after the page was left or the app closed */
-  async resume(data: StoredWord): Promise<AddedWord | undefined> {
+  async resume(data: StoredWord): Promise<AddedWord> {
     await this.#started;
     const known = this.words.find(({id}) => id === data.id);
-    if (known || !(await unlessConnectionLost(() => this.#options.api().getEntry(data.id)))) return known;
+    if (known) return known;
     const word = new AddedWord({...data, session: this.session, saved: {word: data.marked ?? data.word}});
+    word.unconfirmed = true;
     this.words = [word, ...this.words];
     this.current = word;
+    word.answer = this.#askIfSaved(word);
     return word;
+  }
+
+  /** It is in the project, or was removed there or never got there */
+  async #askIfSaved(word: AddedWord): Promise<void> {
+    let isSaved = true;
+    try {
+      isSaved = !!(await unlessConnectionLost(() => this.#options.api().getEntry(word.id)));
+    } catch (error) {
+      logError(error); // saving asks again
+    }
+    await this.#capturing;
+    if (!word.unconfirmed || !this.words.includes(word)) return;
+    if (!isSaved && !word.complete) return this.#drop(word, []);
+    if (!isSaved) await this.#becomeNew(word.data);
+    if (word.complete || word.text !== word.data.saved?.word) return this.#save(word);
+    word.unconfirmed = false;
+    word.status = 'saved';
   }
 
   retry(word: AddedWord): void {
@@ -350,6 +448,7 @@ export class AddedWords {
     if (!this.removed) return;
     this.current = this.removed;
     this.words = [this.removed, ...this.words];
+    if (this.removed.unconfirmed) this.#save(this.removed);
     this.removed = undefined;
   }
 
@@ -390,6 +489,7 @@ export class AddedWords {
   }
 
   #save(word: AddedWord): void {
+    word.unconfirmed = false;
     word.show();
     void this.#store({...word.data}); // now, as an earlier part of it can take seconds
     word.dirty = true;
@@ -459,11 +559,16 @@ export class AddedWords {
       if (!this.#isNew(data, 'word') && !this.#isNew(data, 'gloss')) return false;
       if (!(await unlessConnectionLost(() => this.#options.api().getMergedInto(data.id)))) return false;
     }
+    await this.#becomeNew(data);
+    return true;
+  }
+
+  /** The id of a deleted word can't be used again */
+  async #becomeNew(data: StoredWord): Promise<void> {
     const goneId = data.id;
     Object.assign(data, {id: randomId(), senseId: randomId(), pictureId: randomId(), saved: undefined});
     await this.#store({...data});
     await this.#forget({id: goneId});
-    return true;
   }
 
   /** Its meaning is in another word now, or gone. Nothing can be added to it from here, and its id can't be used again. */

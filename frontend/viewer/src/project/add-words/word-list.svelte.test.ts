@@ -322,11 +322,14 @@ it('gives no meaning to a word that was typed before the list was opened', async
   const {words, list} = await start(['water', 'moon']);
   list.close();
   const {prompt} = words;
-  const letGo = words.hold(prompt, '', 'a');
+  let answer!: (found: IEntry[]) => void;
+  const word = words.begin(prompt, () => new Promise(resolve => (answer = resolve)), 'a');
+  words.setGloss(word, '');
+  await Promise.resolve();
   expect([...stored.values()].map(({gloss}) => gloss)).toEqual([undefined]);
-  letGo();
   list.resume();
-  words.addText(prompt, 'a');
+  answer([]);
+  await word.answer;
   await settled(words);
   expect(saved()).toEqual([['a', []]]);
 });
