@@ -16,7 +16,23 @@ Every app shows the same, new devices, a full replay and old apps updated later 
 
 - `results/off.txt`: all 41 cases, at a116a22f0. `off-newest.txt`: the synced ones again, after the last change.
 - `results/released.txt`: the synced cases with the FwHeadless of the December 1 release.
-- `results/random.txt` (1 to 12) and `random-newest.txt` (13 to 22, after the last change): random histories with updates in between and the setting switched before each sync with FieldWorks. All equal. In 1 and 13 the second sync still had 1 and 2 changes and the third was quiet, exactly as in `lab/merges-for-older-apps`. There that was two links that closed a loop; 13 wasn't looked into again.
+- `results/random.txt` (1 to 12) and `random-newest.txt` (13 to 22, after the last change): random histories with updates in between and the setting switched before each sync with FieldWorks. All equal. In 1 and 13 the second sync still had 1 and 2 changes and the third was quiet, exactly as in `lab/merges-for-older-apps`. A second reader ran both again: what the second sync deletes are one and two links, and each of them closes a loop with another link that is still there (`loops.py`). So both are the link loop that `lab/old-beside-new` describes.
 - `olderapps.py` has two cases more than in `lab/merges-for-older-apps`, and also shows typed definitions (d) and examples (e).
 
 **All merge tests with the setting off** (`RepeatFieldWorksMergesInCrdt` off in `MergeSyncTestsBase`): what fails there is comments, types of a repeated variant link, a word that FW Lite deleted, two merges in opposite directions with a text there twice, and undo. All of that comes with #389 being off. It found one real gap in the first version, texts when both sides merge, which is fixed.
+
+## All small cases (second reader, December 30)
+
+`AllSmallCases.cs.txt` goes into `FwLiteProjectSync.Tests`. It puts up to 720 histories into one project, all with their own words, and syncs them together. 15 kinds of merges (M) and 19 of edits that are none (N), each with 18 edits in FW Lite and 4 combinations of old texts: 2,448 histories in about 11 minutes. For the merges, the control is liblcm's merge of the same words with FW Lite's edits already there. `switches.patch` adds the switch for running without the change (`PLANT391=99`), with only its texts (98) and the six planted bugs (1 to 6). `compare.py new plain -l` counts.
+
+| | Without | Only the texts | With it |
+| --- | --- | --- | --- |
+| M: something typed or added is lost, of 1,080 | 282 | 100 | 16 |
+| M: differs from the control in any way | 614 | not counted | 281 |
+| N16: B had A's headword as an allomorph already, one meaning was moved to B and A deleted, of 72 | 0 | not run | 21 differ |
+| N6, N13, N14: merged by hand (all meanings moved, or the example moved and the texts joined), of 216 | 0 | not run | 66 differ, as after a merge |
+| the 15 other N, of 1,080 | 0 | not run | 0 |
+
+- The 1,080 merges with a sync that stopped before it saved its snapshot end the same.
+- The second sync changed homograph numbers only, because all these words share a few citation forms. With and without the change.
+- The random history that lost a meaning (seed 11, history 4, on the branch itself) loses the same one without the change. It needs FieldWorks saved and the snapshot not. Since #180, `MergeInFork` records the merge with its snapshot before the save, and the next sync finishes a recorded merge before it reads the snapshot. Without #180, a failed Send/Receive after the sync is enough.
