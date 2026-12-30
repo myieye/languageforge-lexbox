@@ -278,6 +278,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var reversalLinks = new ReversalLinks(crdt, fwdata, currentFwDataEntries, crdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
         UnresolvedMedia.UseFwDataValues(merged.Crdt, merged.FwData, fwdata);
+        fwdataChanges += merged.Changes;
         // Both sides get the order that fits FieldWorks' tree, so that moving senses in FW Lite never changes the tree
         var senseTree = new SenseTree(merged.FwData);
         var senseIdsInCrdt = crdtEntries.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
