@@ -66,6 +66,8 @@ export class Model {
   somewhere = new Set();
   /** Places of merged words, or of what a version was restored of */
   loose = new Set();
+  /** Marks that somebody replaced with something else */
+  typedOver = new Set();
   /** Every text that was ever expected in a place */
   past = new Map();
 
@@ -91,7 +93,7 @@ export class Model {
   }
   /** Somebody typed over it, so it needn't be anywhere any more */
   replaced(before, after) {
-    for (const t of tokens(before)) if (!tokens(after).includes(t)) this.somewhere.delete(t);
+    for (const t of tokens(before)) if (!tokens(after).includes(t)) { this.somewhere.delete(t); this.typedOver.add(t); }
   }
   /** Either what was expected so far, or this */
   allow(key, ...texts) {
@@ -241,7 +243,7 @@ export class Model {
       // a word and its first meaning are typed in one dialog
       const later = (id, place) => this.places.get(`${id}/${place}`);
       for (const [id] of mine) for (const [k, texts] of this.places) if (k.startsWith(id + '/') && !this.isAllowed(k, actual.get(k) ?? '')) report('changed', k, [...texts], actual.get(k) ?? '');
-      for (const [place, v] of values) if (!mine.some(([id]) => later(id, place)) && !mine.some(([, places]) => fits(v, places.get(place)))) {
+      for (const [place, v] of values) if (!(tokens(v).length && tokens(v).every((t) => this.typedOver.has(t))) && !mine.some(([id]) => later(id, place)) && !mine.some(([, places]) => fits(v, places.get(place)))) {
         const at = mine.flatMap(([, places]) => [...places].filter(([p]) => p === place).map(([, x]) => x)).join(' ');
         report(`text of new ${item.kind}`, place, v, at);
       }

@@ -474,6 +474,7 @@ export class Robot {
     await wait(400);
     const box = this.p.locator('textarea:visible').first();
     if (!(await box.count()) && !(await this.click(this.p.getByRole('button', {name: 'Start a conversation'})))) return 'no box';
+    if (await box.isDisabled({timeout: 500}).catch(() => false)) return 'no box: the last one is being sent';
     if (!(await this.click(box))) return 'no box';
     // it slides open, so a click can miss it
     if (!(await box.evaluate((e) => e === document.activeElement, undefined, {timeout: 500}))) await box.focus({timeout: 500});
