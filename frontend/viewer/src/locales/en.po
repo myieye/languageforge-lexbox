@@ -689,6 +689,7 @@ msgstr "Analysis writing systems"
 msgid "Analytics are turned off."
 msgstr "Analytics are turned off."
 
+#. Activity list, after "Edited custom view NAME": that edit also changed which of the view's fields are read-only.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "and which fields are read-only"
 msgstr "and which fields are read-only"
@@ -904,6 +905,7 @@ msgstr "Camera"
 msgid "Can access the internet (and could send dictionary data there)"
 msgstr "Can access the internet (and could send dictionary data there)"
 
+#. Button behind a field in the form for a custom view. Pressing it changes it to "Read-only".
 #: src/lib/views/custom/CustomViewEntityFields.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
 msgid "Can be edited"
@@ -3885,6 +3887,7 @@ msgstr "Read this project's dictionary"
 msgid "Read-only"
 msgstr "Read-only"
 
+#. Tooltip of the lock behind a field's name in the word editor.
 #: src/lib/components/editor/field/field-title.svelte
 msgid "Read-only in this view"
 msgstr "Read-only in this view"

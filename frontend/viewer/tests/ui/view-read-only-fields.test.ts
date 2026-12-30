@@ -252,7 +252,7 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
       setProjectRole(role);
       return (await addCustomView({
         id: crypto.randomUUID(), name: 'Mine', base,
-        entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'note', isReadOnly: true}, {fieldId: 'fromTheFuture', isReadOnly: true}],
+        entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'complexFormTypes'}, {fieldId: 'note', isReadOnly: true}, {fieldId: 'fromTheFuture', isReadOnly: true}],
         senseFields: [{fieldId: 'gloss'}], exampleFields: [],
       })).id;
     }, {base: ViewBase.FwLite, role: UserProjectRole.Manager});
@@ -263,6 +263,11 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     await edit.getByRole('button', {name: 'Gloss: can be edited'}).click();
     await edit.getByRole('button', {name: 'Note: read-only'}).click();
     await expect(edit.getByRole('button', {name: /^Definition:/})).toHaveCount(0);
+    const [button, box] = await Promise.all([
+      edit.getByRole('button', {name: 'Uses components as: can be edited'}).boundingBox(),
+      edit.locator('.border', {hasText: 'Uses components as'}).first().boundingBox(),
+    ]);
+    expect(button!.x + button!.width, 'the longest name leaves room for the button').toBeLessThan(box!.x + box!.width);
     await testInfo.attach('form', {body: await page.screenshot(), contentType: 'image/png'});
     if (process.env.SHOT) await page.screenshot({path: `${process.env.SHOT}-${viewport.width}.png`});
     await edit.getByRole('button', {name: 'Save View'}).click();

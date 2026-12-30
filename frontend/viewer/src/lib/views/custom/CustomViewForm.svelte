@@ -104,26 +104,28 @@
       <p class="text-sm text-muted-foreground">
         {$t`Select "${canBeEdited}" behind a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there.`}
       </p>
-      <div class="grid gap-3 md:grid-cols-3">
+      <div class="grid items-start gap-3 md:grid-cols-2">
         <CustomViewEntityFields
           entityType="entry"
           baseView={value.base}
           bind:items={value.entryFields}
           onchange={() => (fieldSelectionDirty = true)}
         />
-        <CustomViewEntityFields
-          entityType="sense"
-          baseView={value.base}
-          bind:items={value.senseFields}
-          entryItems={value.entryFields}
-          onchange={() => (fieldSelectionDirty = true)}
-        />
-        <CustomViewEntityFields
-          entityType="example"
-          baseView={value.base}
-          bind:items={value.exampleFields}
-          onchange={() => (fieldSelectionDirty = true)}
-        />
+        <div class="grid gap-3">
+          <CustomViewEntityFields
+            entityType="sense"
+            baseView={value.base}
+            bind:items={value.senseFields}
+            entryItems={value.entryFields}
+            onchange={() => (fieldSelectionDirty = true)}
+          />
+          <CustomViewEntityFields
+            entityType="example"
+            baseView={value.base}
+            bind:items={value.exampleFields}
+            onchange={() => (fieldSelectionDirty = true)}
+          />
+        </div>
       </div>
     </div>
 
