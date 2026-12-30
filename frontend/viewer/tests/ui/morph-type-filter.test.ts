@@ -2,7 +2,7 @@ import {expect, test} from '@playwright/test';
 
 import {DemoProjectPage} from './demo-project.page';
 
-// The demo API ignores the morph type clause, so this covers the filter UI state, not the entry list.
+// The state of the filter. demo-search.test.ts covers what it does to the list.
 test('Lite morph type preset follows the view and Reset', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
