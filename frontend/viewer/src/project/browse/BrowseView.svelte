@@ -79,7 +79,7 @@
     }, {
       semanticDomains: semanticDomain ? [semanticDomain] : undefined,
       partOfSpeech,
-    });
+    }, {opensEntry: true});
     if (!entry) return;
     // Opens it on a phone too when it was the last one: a meaning can be added to an existing word
     masterDetailView?.select(entry.id);

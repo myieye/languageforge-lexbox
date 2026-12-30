@@ -2,6 +2,10 @@
   export type EntryTemplate = Partial<Pick<IEntry, 'publishIn'>>;
   // should not include partOfSpeechId, because the editor doesn't read that it only sets it
   export type SenseTemplate = Partial<Pick<ISense, 'partOfSpeech' | 'semanticDomains'>>;
+  export type NewEntryOptions = {
+    /** The caller opens the new word */
+    opensEntry?: boolean;
+  };
 </script>
 
 <script lang="ts">
@@ -66,6 +70,7 @@
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
+  let opensEntry = false;
   let addMainPublicationPromise: Promise<void> | undefined;
 
   // Watch for changes in the open state to detect when the dialog is closed
@@ -149,6 +154,7 @@
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
       await saveHandler.handleSave(() => api.createEntry(entrySnapshot, createEntryOptions.asIs));
+      if (opensEntry) dialogsService.addedEntryId = entrySnapshot.id;
       requester.resolve(entrySnapshot);
       requester = undefined;
       open = false;
@@ -198,6 +204,7 @@
       offerToUndoMeaning(result.entry, isClosed ? result.sense : saveMeaningTypedSince(typed, result));
       if (isClosed) return;
       addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
+      if (opensEntry) dialogsService.addedEntryId = result.entry.id;
       request.resolve(result.entry);
       requester = undefined;
       open = false;
@@ -279,10 +286,12 @@
     }
   });
 
-  function openWithValue(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>): Promise<IEntry | undefined> {
+  function openWithValue(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>, options?: NewEntryOptions): Promise<IEntry | undefined> {
     return new Promise<IEntry | undefined>((resolve) => {
       if (requester) requester.resolve(undefined);
       requester = { resolve };
+      opensEntry = !!options?.opensEntry;
+      dialogsService.addedEntryId = undefined;
 
       view = viewService.currentView;
       entryTemplate = newEntry;
@@ -353,6 +362,7 @@
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown}
+    onCloseAutoFocus={(event) => { if (dialogsService.addedEntryId) event.preventDefault(); }}
     class="grid-rows-[auto_1fr] sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>

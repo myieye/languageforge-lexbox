@@ -24,6 +24,8 @@
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {keepFocus} from '$lib/utils/keep-focus';
   import {findFirstTabbable} from '$lib/utils/tabbable';
+  import {focusArea} from '$lib/utils/focus-area';
+  import {useDialogsService} from '$lib/services/dialogs-service';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
@@ -34,7 +36,6 @@
   import MergedEntryAlert from '$lib/merge/MergedEntryAlert.svelte';
   import {useMergedInto, useMergeUndo} from '$lib/merge/merge-undo.svelte';
   import {useAddedMeanings} from '$lib/entry-editor/added-meanings.svelte';
-  import {firstTruthy} from '$lib/utils';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -51,6 +52,7 @@
   const miniLcmApi = useMiniLcmApi();
   const features = useFeatures();
   const platform = usePlatformFeaturesService();
+  const dialogsService = useDialogsService();
   const viewService = useViewService();
   const mergeUndo = useMergeUndo();
   const addedMeanings = useAddedMeanings();
@@ -330,14 +332,17 @@
   let editorRef: HTMLElement | null = $state(null);
   watch([() => [loadedEntryId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
+    if (dialogsService.addedEntryId === loadedEntryId) return focusArea(editorRef, headwordTitle);
+    if (loadedEntryId === entryId) dialogsService.addedEntryId = undefined;
     if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
   });
+  onDestroy(() => dialogsService.addedEntryId = undefined);
 
   const senseIdToShow = $derived(addedMeanings.toShow?.entryId === entry?.id ? addedMeanings.toShow?.senseId : undefined);
   function onSenseShown(sense?: Element) {
     addedMeanings.toShow = undefined;
-    if (!sense || !platform.features.hasHardwareKeyboard) return;
-    firstTruthy([...sense.querySelectorAll('[data-field-id]')], field => findFirstTabbable(field))?.focus({preventScroll: true});
+    const field = [...sense?.querySelectorAll<HTMLElement>('[data-field-id]') ?? []].find(field => findFirstTabbable(field));
+    focusArea(field ?? editorRef, field?.querySelector('[id]')?.textContent ?? headwordTitle);
   }
 </script>
 
