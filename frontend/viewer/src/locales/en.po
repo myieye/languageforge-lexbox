@@ -4428,6 +4428,7 @@ msgid "Show {0} more..."
 msgstr "Show {0} more..."
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
+#: src/lib/components/limited-height.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Show all"
 msgstr "Show all"
@@ -4435,6 +4436,11 @@ msgstr "Show all"
 #: src/lib/plugins/PluginsView.svelte
 msgid "Show fewer examples"
 msgstr "Show fewer examples"
+
+#. Button that closes a long preview again, see "Show all"
+#: src/lib/components/limited-height.svelte
+msgid "Show less"
+msgstr "Show less"
 
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Show or hide captions"
