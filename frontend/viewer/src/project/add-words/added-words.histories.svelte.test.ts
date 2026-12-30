@@ -187,7 +187,7 @@ class History {
     },
     word: () => {
       const word = this.#text('word');
-      this.#gets(this.#window.words.addText(word), {word});
+      this.#gets(this.#window.words.addText(undefined, word), {word});
       return word;
     },
     gloss: () => {
