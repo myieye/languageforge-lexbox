@@ -17,7 +17,8 @@ internal static class EntryLinks
     public static LinkGraph.Link ToLink(this Variant v) =>
         new(v.VariantEntryId, v.MainEntryId, v.MainSenseId is not null);
 
-    private static readonly string[] LinkTypes =
+    /// <summary>Every type that links an entry or sense and copies something of it. One that is missing here keeps old copies</summary>
+    internal static readonly string[] LinkTypes =
         [MiniLcmCrdtAdapter.GetObjectTypeName(typeof(ComplexFormComponent)), MiniLcmCrdtAdapter.GetObjectTypeName(typeof(Variant))];
 
     /// <summary>The components and variants that link the entry or sense, from either end</summary>

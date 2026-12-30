@@ -2,7 +2,9 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Tests.Changes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
 using MiniLcm.Validators;
 using SIL.Harmony;
@@ -46,6 +48,24 @@ public class RandomMergeTests(MergeDevices devices, ITestOutputHelper output) : 
     [InlineData(29)]
     public async Task WithUndoAndDeletes_NothingElseIsLost(int seed) =>
         (await Run(seed, Histories, MergeWriter.Merge, withUndo: true, withDeletes: true)).Should().BeEmpty();
+
+    /// <summary>The lookups that name the types find what going through everything does, also of what a merge moved, dropped or brought back</summary>
+    [Fact]
+    public async Task LookingAmongAFewTypesFindsWhatLookingAmongAllDoes()
+    {
+        await using var controlled = new ControlledDevices();
+        await controlled.InitializeAsync();
+        (await new RandomMergeTests(controlled, output).Run(31, histories: 4, MergeWriter.Merge, withUndo: true, withDeletes: true)).Should().BeEmpty();
+        controlled.Control.ShouldHaveComparedLinks();
+        controlled.Control.Homographs.Should().BePositive();
+    }
+
+    private sealed class ControlledDevices : MergeDevices, IAsyncDisposable
+    {
+        public LookupControl Control { get; } = new();
+        protected override void ConfigureServices(IServiceCollection services) => Control.Register(services);
+        async ValueTask IAsyncDisposable.DisposeAsync() => await DisposeAsync();
+    }
 
     private delegate IChange[] MergeChanges(Words words, Guid source, Guid target, IReadOnlyDictionary<Guid, Guid>? combine, params IChange[] chosen);
 
