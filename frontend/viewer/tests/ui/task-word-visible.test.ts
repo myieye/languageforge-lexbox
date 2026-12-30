@@ -11,7 +11,7 @@ for (const keyboard of ['makes the page smaller', 'covers the page']) test(`the 
     await demoApi.updateEntry(entry, {
       ...entry,
       senses: Array.from({length: 8}, (_, i) => ({
-        ...entry.senses[0], id: crypto.randomUUID(), definition: {}, exampleSentences: [], gloss: {en: `meaning ${i}`},
+        ...entry.senses[0], id: crypto.randomUUID(), definition: {}, exampleSentences: [], pictures: [], gloss: {en: `meaning ${i}`},
       })),
     });
   }, entryId);
