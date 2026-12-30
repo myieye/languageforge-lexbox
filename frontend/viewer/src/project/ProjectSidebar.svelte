@@ -73,7 +73,7 @@
     switch (syncStatus) {
       case SyncStatus.Offline: return $t`Offline`;
       case SyncStatus.NotLoggedIn: return $t`Not logged in`;
-      case SyncStatus.NoServer: return $t`No server configured`;
+      case SyncStatus.NoServer: return projectContext.projectData?.serverId ? $t`No server configured` : $t`Only on this device`;
       case SyncStatus.UnknownError: return $t`Sync failed`;
     }
     if (!syncStatus || unsentCount === undefined) return $t`Sync status unknown`;

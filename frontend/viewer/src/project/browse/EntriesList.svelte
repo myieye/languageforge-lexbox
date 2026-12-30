@@ -23,6 +23,7 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import {countRows, EntryLoaderService, type EntryQuery, type EntryResults} from '$lib/services/entry-loader-service.svelte';
   import {onDestroy, tick, untrack} from 'svelte';
+  import {useProjectStats} from '$project/data/project-stats';
   import type {Attachment} from 'svelte/attachments';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
@@ -142,6 +143,8 @@
   /** What the rows need to show, by the order they are in. */
   const rowProps = $derived(glossOrder ? {glossWs: shownSortWs, sortWs: shownSort?.headwordWs} : {sortWs: shownSortWs, previewDictionary});
   const canCreateFromSearch = $derived(shownSearch.trim() && !disableNewEntry && features.write);
+  const stats = useProjectStats();
+  const emptyDictionary = $derived(!shownSearch && stats.current?.totalEntryCount === 0 && !disableNewEntry && features.write);
 
   // "Add to dictionary" is offered only for a word the dictionary doesn't have yet, so the row never sits
   // under the very word it offers to add. Same spelling counts: case is ignored, diacritics are not.
@@ -768,12 +771,17 @@
 {#snippet emptyState(className: string)}
   <EntriesListEmptyState
     class={className}
+    {emptyDictionary}
     showDiacriticsHint={shownMatchDiacritics && !!shownSearch}
     onIgnoreDiacritics={() => matchDiacritics = false}
     filtersActive={filtersActive && !knownHidden?.nothingAtAll}
     {hiddenCount}
     {onClearFilters}
-    {onShowAll} />
+    {onShowAll}>
+    {#if emptyDictionary}
+      <Button class="mt-4" icon="i-mdi-plus" onclick={() => handleNewEntry()}>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Button>
+    {/if}
+  </EntriesListEmptyState>
 {/snippet}
 
 <FabContainer>

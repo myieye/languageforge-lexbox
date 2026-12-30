@@ -25,7 +25,10 @@ touches anyone else's work, and it never syncs, so its sync dot stays grey.
 
 <Screenshot name="home-logged-out" width={688} alt="The FieldWorks Lite home screen, with Create Example Project and Login to see projects" />
 
-To work on a real project, choose **Login to see projects** and log in with your
+To start a dictionary of your own, see
+[Start a new dictionary](/fw-lite/start-a-dictionary).
+
+To work on a project that is on Lexbox, choose **Login to see projects** and log in with your
 [Lexbox account](/lexbox/get-an-account). Your projects then appear under **Lexbox
 Server**.
 

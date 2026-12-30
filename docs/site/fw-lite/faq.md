@@ -16,7 +16,8 @@ app. The [Lexbox website](/lexbox/) is there for things like
 ## Do I need a Lexbox account?
 
 Not to try the app: choose **Create Example Project** to practice on a small dictionary
-that stays on your device. To open a real project you need a
+that stays on your device. You can also
+[start a new dictionary](/fw-lite/start-a-dictionary) without one (beta). To open a project that is on Lexbox you need a
 [Lexbox account](/lexbox/get-an-account), and your project manager has to add you to the
 project.
 
@@ -121,7 +122,10 @@ only partly translated.
 
 ## Is my work safe if my phone or computer breaks?
 
-Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
+A dictionary that you [started in FieldWorks Lite](/fw-lite/start-a-dictionary) is only on your
+device, so it isn't.
+
+For projects on Lexbox, anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
 log in and download the project again. Changes that are still only on a broken device
 can't be recovered, so open the app while you are online now and then: open **Sync Changes**
 and check that it says **All changes on this device have been sent**.
@@ -150,8 +154,8 @@ computer.
 ## How do I remove a project from my device?
 
 In the project list, right-click the project (on a phone or tablet, press and hold it) and
-choose **Delete**. This removes only the copy on this device. The project stays on Lexbox
-and you can download it again. Changes that haven't synced yet are lost, so first open
+choose **Delete**. This removes only the copy on this device. If the project is on Lexbox, it stays
+there and you can download it again. If it isn't, and you have no other copy, its words are lost. Changes that haven't synced yet are lost, so first open
 **Sync Changes** and check that it says **All changes on this device have been sent**.
 
 ## I forgot my password

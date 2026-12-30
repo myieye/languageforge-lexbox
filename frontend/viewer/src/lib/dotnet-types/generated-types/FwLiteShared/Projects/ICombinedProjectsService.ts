@@ -10,6 +10,8 @@ import type {ILexboxServer} from '../Auth/ILexboxServer';
 import type {UserProjectRole} from '../../LcmCrdt/UserProjectRole';
 import type {IOpenFromFolderResult} from '../LocalSync/IOpenFromFolderResult';
 import type {IFolderSyncSummary} from '../LocalSync/IFolderSyncSummary';
+import type {ILanguageSuggestion} from './ILanguageSuggestion';
+import type {INewProjectLanguage} from '../../LcmCrdt/Project/INewProjectLanguage';
 import type {IServerStatus} from '../Auth/IServerStatus';
 
 export interface ICombinedProjectsService
@@ -22,7 +24,8 @@ export interface ICombinedProjectsService
 	downloadProject(project: IProjectModel) : Promise<void>;
 	openFromFolder(path: string) : Promise<IOpenFromFolderResult>;
 	syncProjectWithFolder(projectCode: string, path: string) : Promise<IFolderSyncSummary>;
-	createProject(name: string, code: string, vernacularWs: string, authorServer?: ILexboxServer, analysisWs?: string) : Promise<void>;
+	searchLanguages(query: string) : Promise<ILanguageSuggestion[]>;
+	createProject(name: string, words: INewProjectLanguage, meanings: INewProjectLanguage, authorServer?: ILexboxServer) : Promise<string>;
 	knownLexboxAccount() : Promise<IServerStatus | undefined>;
 	createDemoProject(name: string) : Promise<void>;
 	deleteProject(code: string) : Promise<void>;

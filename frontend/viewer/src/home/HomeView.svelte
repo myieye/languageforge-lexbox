@@ -21,7 +21,8 @@
   import FeedbackDialog from '$lib/about/FeedbackDialog.svelte';
   import PrivacyDialog from '$lib/about/PrivacyDialog.svelte';
   import DeleteDialog from '$lib/entry-editor/DeleteDialog.svelte';
-  import CreateProjectDialog from './CreateProjectDialog.svelte';
+  import NewDictionaryDialog from './new-dictionary/NewDictionaryDialog.svelte';
+  import FlagContent from '$lib/feature-flags/FlagContent.svelte';
   import NameDialog from '$lib/author/NameDialog.svelte';
   import {useLocalAuthorName} from '$lib/author/local-author-name.svelte';
   import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
@@ -53,7 +54,7 @@
     }
   }
 
-  let createProjectDialog = $state<CreateProjectDialog>();
+  let newDictionaryDialog = $state<NewDictionaryDialog>();
   let nameDialog = $state<NameDialog>();
   const authorName = useLocalAuthorName();
 
@@ -64,7 +65,9 @@
     const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
     if (!await deleteDialog.prompt($t`Project`, $t`${project.name}`, {
       isDangerous: true,
-      details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
+      details: project.server
+        ? $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`
+        : $t`This project isn't on Lexbox. If this is the only copy, all its words will be lost.`,
     })) return;
     deleting.add(project.code);
     try {
@@ -120,7 +123,7 @@
 {/snippet}
 
 <DeleteDialog bind:this={deleteDialog}/>
-<CreateProjectDialog bind:this={createProjectDialog} {refreshProjects}/>
+<NewDictionaryDialog bind:this={newDictionaryDialog}/>
 
 <AppBar tabTitle={$t`Dictionaries`}>
   {#snippet title()}
@@ -227,6 +230,12 @@
         <DevContent>
           <HomeRow href="/testing/project-view" icon="i-mdi-test-tube" title="Test Project" action={openArrow}/>
         </DevContent>
+        <FlagContent flag="new-dictionary">
+          <HomeRow icon="i-mdi-book-plus-outline"
+                   title={$t`New dictionary`}
+                   subtitle={$t`Start an empty dictionary on this device`}
+                   onclick={() => newDictionaryDialog?.openDialog()}/>
+        </FlagContent>
         {#if !localProjects.value.some(p => p.name === exampleProjectName)}
           <HomeRow icon="i-mdi-book-plus-outline"
                    title={$t`Create Example Project`}
@@ -234,13 +243,6 @@
                    onclick={() => void createDemoProject()}/>
         {/if}
         <OpenFromFolderItem {refreshProjects}/>
-        <DevContent>
-          <HomeRow icon="i-mdi-book-plus-outline"
-                   class="border-2 border-dashed border-muted-foreground/40 bg-transparent shadow-none"
-                   title={$t`New Project (Local only)`}
-                   subtitle={$t`Create a new FieldWorks Lite project`}
-                   onclick={() => createProjectDialog?.openDialog()}/>
-        </DevContent>
       {:else if localProjects.failed}
         <HomeMessage message={$t`The projects on this device couldn't be loaded.`}>
           <Button variant="secondary" icon="i-mdi-refresh" loading={localProjects.loading} onclick={() => void refreshProjects()}>

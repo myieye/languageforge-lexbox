@@ -13,7 +13,7 @@ rest stays in FieldWorks Classic. FieldWorks Lite users get each other's changes
 automatically, but changes only cross between FieldWorks Lite and FieldWorks Classic when
 someone presses **Sync**. [How sync works](/fw-lite/how-sync-works) explains this.
 
-You log in to FieldWorks Lite with a Lexbox account, but you don't need the Lexbox website
+To work with your team, you log in to FieldWorks Lite with a Lexbox account, but you don't need the Lexbox website
 from day to day: syncing happens inside the app.
 
 ## Get FieldWorks Lite
@@ -27,6 +27,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   make your first edit.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
+- [Start a new dictionary](/fw-lite/start-a-dictionary): begin with an empty dictionary on your
+  own device.
 - [Add and rename parts of speech](/fw-lite/parts-of-speech): when the one you need isn't in
   the list.
 - [Find a semantic domain](/fw-lite/semantic-domains): search by meaning, name or number.

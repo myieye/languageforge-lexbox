@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using SIL.Harmony.Config;
 using System.Diagnostics;
 using System.Text;
@@ -131,12 +132,13 @@ public partial class CrdtProjectsService(
             {
                 var code = Path.GetFileName(dir);
                 var dbPath = LcmCrdtConfig.ProjectFolderDbPath(projectPath, code);
-                if (File.Exists(dbPath) && seenCodes.Add(code)) yield return (code, dbPath);
+                if (File.Exists(dbPath) && !IsUnfinished(dbPath) && seenCodes.Add(code)) yield return (code, dbPath);
             }
         }
 
         foreach (var file in Directory.EnumerateFiles(projectPath, "*.sqlite"))
         {
+            if (IsUnfinished(file)) continue;
             var code = Path.GetFileNameWithoutExtension(file);
             if (seenCodes.Add(code))
                 yield return (code, file);
@@ -209,7 +211,9 @@ public partial class CrdtProjectsService(
         UserProjectRole? Role = null,
         // Exact db path to create the project at, used verbatim instead of computing "{Path}/{Code}.sqlite".
         // May be a sqlite URI (tests use an in-memory shared-cache db). Mutually exclusive with Path.
-        string? DbPath = null);
+        string? DbPath = null,
+        // Not listed until AfterCreate is done. If the app stops before that, the next project with this code replaces it.
+        bool HideUntilFinished = false);
 
     public async Task<CrdtProject> CreateExampleProject(string name)
     {
@@ -223,14 +227,14 @@ public partial class CrdtProjectsService(
     /// <summary>
     /// Creates a CRDT project pre-populated from the embedded template snapshot (a blank
     /// FieldWorks/liblcm project — system data only, no user entries), plus the requested vernacular WS
-    /// and, if <paramref name="analysisWs"/> is a non-English code, that analysis WS too (the template
-    /// always ships English analysis, like FieldWorks). Runs through the normal <see cref="CreateProject"/>
+    /// and, if <paramref name="analysisWs"/> is a non-English code, that analysis WS too, before English (the
+    /// template always ships English analysis, like FieldWorks). Runs through the normal <see cref="CreateProject"/>
     /// path, so identity (ClientId, per-project commit Ids) is minted by ordinary Harmony writes.
     /// </summary>
     public virtual async Task<CrdtProject> CreateProjectFromTemplate(
         CreateProjectRequest request,
-        WritingSystemId vernacularWs,
-        WritingSystemId? analysisWs = null,
+        NewProjectLanguage vernacularWs,
+        NewProjectLanguage? analysisWs = null,
         Func<WritingSystem, WritingSystem>? configureVernacular = null)
     {
         // Templated projects are created locally; this path has no way to associate one with a server
@@ -245,6 +249,8 @@ public partial class CrdtProjectsService(
         var callerAfterCreate = request.AfterCreate;
         return await CreateProject(request with
         {
+            // nothing would ever add the rest of the template
+            HideUntilFinished = request.DbPath is null,
             AfterCreate = async (provider, project) =>
             {
                 var api = provider.GetRequiredService<IMiniLcmApi>();
@@ -289,6 +295,12 @@ public partial class CrdtProjectsService(
         };
         // the default location must also check the other layout, otherwise the same code could exist twice
         var existsInOtherLayout = request is { DbPath: null, Path: null } && ProjectExists(code);
+        var unfinishedMarker = sqliteFile + UnfinishedExtension;
+        if (File.Exists(unfinishedMarker) && !StartsInProgress.ContainsKey(sqliteFile) && !existsInOtherLayout)
+        {
+            await EnsureDeleteProject(sqliteFile);
+            File.Delete(unfinishedMarker);
+        }
         if (File.Exists(sqliteFile) || existsInOtherLayout)
         {
             var alreadyExists = $"Project already exists at '{sqliteFile}'";
@@ -298,6 +310,12 @@ public partial class CrdtProjectsService(
 
         if (request is { DbPath: null, Path: null } && config.Value.UseProjectFolders)
             Directory.CreateDirectory(Path.GetDirectoryName(sqliteFile)!);
+
+        if (request.HideUntilFinished)
+        {
+            StartsInProgress.TryAdd(sqliteFile, default);
+            await File.Create(unfinishedMarker).DisposeAsync();
+        }
 
         var crdtProject = new CrdtProject(code, sqliteFile);
         await using var serviceScope = provider.CreateAsyncScope();
@@ -320,6 +338,7 @@ public partial class CrdtProjectsService(
             await (request.AfterCreate?.Invoke(serviceScope.ServiceProvider, crdtProject) ?? Task.CompletedTask);
             // Run EF migrate + FTS regenerate-if-missing (same path as opening an existing project).
             await currentProjectService.SetupProjectContext(crdtProject);
+            if (request.HideUntilFinished) File.Delete(unfinishedMarker);
         }
         catch (Exception e)
         {
@@ -335,7 +354,12 @@ public partial class CrdtProjectsService(
                 _ = EnsureDeleteProject(sqliteFile, suppressException: true);
             }
 
+            if (request.HideUntilFinished && !File.Exists(sqliteFile)) File.Delete(unfinishedMarker);
             throw;
+        }
+        finally
+        {
+            StartsInProgress.TryRemove(sqliteFile, out _);
         }
 
         return crdtProject;
@@ -532,6 +556,34 @@ public partial class CrdtProjectsService(
     // source of truth — keep these in sync so a code valid here is also valid on the server.
     [GeneratedRegex(@"^[a-z\d][a-z-\d]*$")]
     public static partial Regex ProjectCode();
+
+    internal const string UnfinishedExtension = ".unfinished";
+
+    // Their marker is not left over from a start that was cut off
+    private static readonly ConcurrentDictionary<string, byte> StartsInProgress = new();
+
+    private static bool IsUnfinished(string dbPath) => File.Exists(dbPath + UnfinishedExtension);
+
+    private const int MaxCodeLengthFromName = 40;
+
+    /// <summary>A code for a new project that no project on this device has, e.g. "sena-seh". Users don't see it, but it names the file.</summary>
+    public string UnusedProjectCode(string name, WritingSystemId language)
+    {
+        var letters = new StringBuilder(name.Length);
+        foreach (var c in name.Normalize(NormalizationForm.FormD).ToLowerInvariant())
+        {
+            if (char.IsAsciiLetterOrDigit(c)) letters.Append(c);
+            else if (c is not (>= '\u0300' and <= '\u036F') && letters.Length > 0 && letters[^1] != '-') letters.Append('-');
+            if (letters.Length == MaxCodeLengthFromName) break;
+        }
+        var fromName = letters.ToString().TrimEnd('-');
+        // Names in other scripts leave nothing
+        if (fromName.Length == 0) fromName = "dictionary";
+        var code = $"{fromName}-{language.Code.ToLowerInvariant()}";
+        var unused = code;
+        for (var i = 2; ProjectExists(unused); i++) unused = $"{code}-{i}";
+        return unused;
+    }
 
     // Normalises an arbitrary name into a code satisfying ProjectCode(): lowercase, every other character
     // becomes '-', and leading '-' is trimmed so the first character is alphanumeric. FwData project names

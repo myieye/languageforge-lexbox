@@ -23,6 +23,7 @@ import {
   type ICheckedEntry,
   type IEntryReview,
   type IEntryWithReview,
+  type ILanguageSuggestion,
   type IMiniLcmFeatures,
   type IMiniLcmJsInvokable,
   type IMorphTypeWithEntryCount,
@@ -332,8 +333,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       downloadProjectByCode: function (_code, _server, _userRole): Promise<DownloadProjectByCodeResult> {
         return Promise.resolve(DownloadProjectByCodeResult.Success);
       },
-      createProject: function (): Promise<void> {
-        return Promise.resolve();
+      searchLanguages: function (query: string): Promise<ILanguageSuggestion[]> {
+        return Promise.resolve(searchDemoLanguages(query));
+      },
+      createProject: function (): Promise<string> {
+        return Promise.resolve('demo');
       },
       knownLexboxAccount: function (): Promise<IServerStatus | undefined> {
         return Promise.resolve(undefined);
