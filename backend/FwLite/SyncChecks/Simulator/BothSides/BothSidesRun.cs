@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using SIL.LCModel;
 using SyncChecks.Checks;
@@ -20,6 +21,10 @@ public enum Timing
     AfterTheSync,
     /// <summary>A second FieldWorks user edits the same word and sends first, so Chorus merges those two before the sync.</summary>
     AfterAnotherFlexUser,
+    /// <summary>FieldWorks sent before the sync, but the FwLite edits, made before it too, reach Lexbox when the server has already read FwLite's state.</summary>
+    FwLiteDuringTheSync,
+    /// <summary>The server has merged the FieldWorks edits and can't send that. Then come the FwLite edits, and it restarts before it tries again.</summary>
+    FwLiteWhileAMergeWaits,
     /// <summary>For comparison: two FieldWorks users, one of whom does what the FwLite user does, and is the second to send like the server in <see cref="DuringTheSync"/>.</summary>
     OnlyFlexXFirst,
     /// <summary>The same for <see cref="AfterTheSync"/></summary>
@@ -46,6 +51,8 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         // Whoever comes to Chorus second has the last word, and an edit brings back what was deleted
         Timing.DuringTheSync or Timing.WhileAMergeWaits or Timing.OnlyFlexXFirst => new(FlexWinsTexts: false, DeleteWins: false),
         Timing.AfterTheSync or Timing.OnlyFlexXSecond => new(FlexWinsTexts: true, DeleteWins: false),
+        // The clocks decide, and what the server has merged is older
+        Timing.FwLiteWhileAMergeWaits => new(FlexWinsTexts: false, DeleteWins: true),
         _ => new(FlexWinsTexts: true, DeleteWins: true),
     };
 
@@ -65,37 +72,37 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
 
         var context = await Context(l.Api);
         var before = await ReadFlex(x);
-        var beforeInFwLite = Read(await l.ReadAll());
+        var beforeInFwLite = await ReadFwLite(l);
         foreach (var word in cases)
             foreach (var difference in Differences(before[word.Word.Case], beforeInFwLite[word.Word.Case])) findings.Add((word, $"BEFORE {difference}"));
 
         EditInFlex(x, "x", word => word.InFlex);
         if (y is not null) EditInFlex(y, OnlyFlex ? "l" : "y", word => OnlyFlex ? word.InFwLite : word.ByAnother);
-        foreach (var word in cases)
-        {
-            if (OnlyFlex || word.InFwLite is not { } edit) continue;
-            try { await edit.InFwLite!(l.Api, word.Word, context); }
-            catch (Exception e) { throw new InvalidOperationException($"{word}: {edit.Name} in FwLite", e); }
-        }
         var afterX = await ReadFlex(x);
-        var afterL = OnlyFlex ? await ReadFlex(y!) : Read(await l.ReadAll());
+        var afterL = OnlyFlex ? await ReadFlex(y!) : beforeInFwLite;
+        if (!OnlyFlex && timing != Timing.FwLiteWhileAMergeWaits) await EditInFwLite();
         Log("edited");
 
+        IDisposable? broken = null;
         switch (timing)
         {
             case Timing.BeforeTheSync:
                 await x.SendReceive();
                 await l.Sync();
+                await l.UploadFiles();
                 await Merge();
                 break;
             case Timing.DuringTheSync:
                 await l.Sync();
-                simulation.Server.Steps.At(MergeStep.Synced, x.SendReceive);
+                simulation.Server.Steps.At(MergeStep.Synced, async () =>
+                {
+                    await x.SendReceive();
+                    await l.UploadFiles();
+                });
                 await Merge();
                 break;
             case Timing.WhileAMergeWaits:
                 await l.Sync();
-                IDisposable? broken = null;
                 simulation.Server.Steps.At(MergeStep.Synced, async () =>
                 {
                     await x.SendReceive();
@@ -104,10 +111,42 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 (await simulation.Server.Merge()).Error.Should().NotBeNull("the server can't send");
                 broken!.Dispose();
                 simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
+                await l.UploadFiles();
+                break;
+            case Timing.FwLiteDuringTheSync:
+                await x.SendReceive();
+                simulation.Server.Steps.At(MergeStep.Synced, async () =>
+                {
+                    await l.Sync();
+                    await l.UploadFiles();
+                });
+                await Merge();
+                break;
+            case Timing.FwLiteWhileAMergeWaits:
+                await x.SendReceive();
+                // So that the server has something to send
+                await l.SetGloss(0, 0, "something to send");
+                await l.Sync();
+                simulation.Server.Steps.At(MergeStep.Synced, () =>
+                {
+                    broken = simulation.Server.SendReceives.DisconnectHub();
+                    return Task.CompletedTask;
+                });
+                (await simulation.Server.Merge()).Error.Should().NotBeNull("the server can't send");
+                broken!.Dispose();
+                simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
+                await EditInFwLite();
+                await l.Sync();
+                // Its scheduler does this without waiting for the merge
+                await simulation.Server.SyncWithLexboxOnly();
+                await l.UploadFiles();
+                await simulation.RestartServer();
+                await Merge();
                 break;
             case Timing.AfterTheSync:
                 await l.Sync();
                 await Merge();
+                await l.UploadFiles();
                 await x.CommitBeforePulling();
                 await x.SendReceive();
                 break;
@@ -118,6 +157,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 // How Chorus merges two FieldWorks users isn't up to us, so for the sync they are one
                 afterX = await ReadFlex(x);
                 await l.Sync();
+                await l.UploadFiles();
                 await Merge();
                 break;
             case Timing.OnlyFlexXFirst:
@@ -155,11 +195,11 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         foreach (var damage in RawComparison.FindDamage(simulation.ReadHub().Files, x.ReadFiles())) findings.Add((null, $"FLEX USER DIFFERS {damage}"));
         findings.AddRange(simulation.Server.TakeLoggedErrors().Select(error => ((WordCase?)null, $"LOGGED {error}")));
         var flex = await ReadFlex(x);
-        var fwLite = Read(await l.ReadAll());
+        var fwLite = await ReadFwLite(l);
         var onNewDevice = await simulation.AddFwLiteUser("new device");
-        var newDevice = Read(await onNewDevice.ReadAll());
+        var newDevice = await ReadFwLite(onNewDevice);
         await onNewDevice.ReplayHistory();
-        var replayed = Read(await onNewDevice.ReadAll());
+        var replayed = await ReadFwLite(onNewDevice);
         foreach (var word in cases)
         {
             var id = word.Word.Case;
@@ -181,6 +221,17 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         }
         Log("judged");
         return findings;
+
+        async Task EditInFwLite()
+        {
+            foreach (var word in cases)
+            {
+                if (word.InFwLite is not { } edit) continue;
+                try { await edit.InFwLite!(l.Api, word.Word, context); }
+                catch (Exception e) { throw new InvalidOperationException($"{word}: {edit.Name} in FwLite", e); }
+            }
+            afterL = await ReadFwLite(l);
+        }
 
         async Task Merge()
         {
@@ -217,9 +268,35 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
 
     private static WordState State(Dictionary<int, WordState> states, int word) => states.GetValueOrDefault(word) ?? new WordState([], []);
 
-    private Dictionary<int, WordState> Read(ProjectSnapshot project) => WordState.ReadAll(project, _reversalNames);
+    private Task<Dictionary<int, WordState>> ReadFlex(FlexUser user) => user.Read(async api =>
+    {
+        var project = await api.TakeProjectSnapshot();
+        return WordState.ReadAll(project, await ReadFiles(project, uri => api.GetFileStream(uri)), _reversalNames);
+    });
 
-    private async Task<Dictionary<int, WordState>> ReadFlex(FlexUser user) => Read(await user.ReadAll());
+    private async Task<Dictionary<int, WordState>> ReadFwLite(FwLiteUser user)
+    {
+        var project = await user.ReadAll();
+        return WordState.ReadAll(project, await ReadFiles(project, user.OpenFile), _reversalNames);
+    }
+
+    /// <returns>What is in the pictures and recordings of the words, by their uri</returns>
+    private static async Task<Dictionary<string, string>> ReadFiles(ProjectSnapshot project, Func<MediaUri, Task<ReadFileResponse>> open)
+    {
+        var words = project.Entries.Where(entry => entry.LexemeForm["seh"] is [>= '0' and <= '9', ..]).ToArray();
+        var senses = words.SelectMany(word => word.Senses).ToArray();
+        var recordings = words.SelectMany(word => new[] { word.LexemeForm, word.CitationForm }).Select(texts => texts[SharedWord.Audio])
+            .Concat(senses.SelectMany(sense => sense.ExampleSentences).Select(example => example.Sentence[SharedWord.Audio].GetPlainText()));
+        var files = new Dictionary<string, string>();
+        foreach (var uri in recordings.Where(text => !string.IsNullOrEmpty(text)).Concat(senses.SelectMany(sense => sense.Pictures).Select(picture => picture.MediaUri.ToString())).Distinct())
+        {
+            var file = await open(new MediaUri(uri));
+            if (file.Stream is null) continue;
+            using var reader = new StreamReader(file.Stream);
+            files[uri] = await reader.ReadToEndAsync();
+        }
+        return files;
+    }
 
     private static IEnumerable<string> Differences(WordState expected, WordState found)
     {

@@ -44,7 +44,8 @@ public sealed class HeadlessServer : IAsyncDisposable
     public static async Task<HeadlessServer> Start(string storage, HgHub hgHub, LexboxHub lexbox, DeviceClock clock)
     {
         Directory.CreateDirectory(storage);
-        var database = Path.Combine(Path.GetDirectoryName(storage)!, $"lexbox-{Guid.NewGuid():N}.sqlite");
+        // Beside the storage, because it also outlives the server, and a crash of the server doesn't take anything back in it
+        var database = Path.Combine(Path.GetDirectoryName(storage)!, "lexbox.sqlite");
         var databaseOptions = await LexboxDb.Create(database, SimulatedProject.Id, SimulatedProject.Code, hasCommits: lexbox.Commits.Count > 0);
         var services = new ServiceCollection()
             .AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -53,7 +54,7 @@ public sealed class HeadlessServer : IAsyncDisposable
                 ["FwHeadlessConfig:LexboxUsername"] = FlexUser.HubLogin.Username,
                 ["FwHeadlessConfig:LexboxPassword"] = FlexUser.HubLogin.Password,
                 ["FwHeadlessConfig:ProjectStorageRoot"] = storage,
-                ["FwHeadlessConfig:MediaFileAuthority"] = "media.example",
+                ["FwHeadlessConfig:MediaFileAuthority"] = lexbox.Url.Authority,
             }).Build())
             .AddFwHeadless()
             .AddLogging(logging => logging.ClearProviders())
@@ -76,6 +77,7 @@ public sealed class HeadlessServer : IAsyncDisposable
         var server = new HeadlessServer(services);
         // The scheduler for syncs with Lexbox alone isn't started, so that nothing happens unless a test asks for it
         await server._syncs.StartAsync(CancellationToken.None);
+        lexbox.FwHeadless = services;
         return server;
     }
 

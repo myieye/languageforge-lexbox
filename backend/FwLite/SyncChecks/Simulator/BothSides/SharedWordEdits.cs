@@ -1,4 +1,6 @@
+using System.Text;
 using MiniLcm;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.LCModel;
@@ -33,6 +35,7 @@ public static class SharedWordEdits
         "subsense-to-other-sense", "subsense-promoted", "sense-made-subsense", "sense-merged", "subsenses-swapped",
         "example-deleted", "example-to-other-sense", "component-removed", "variant-removed",
         "word-deleted", "other-word-deleted", "component-word-deleted", "word-merged-into-other", "other-merged-into-word", "reversal-deleted",
+        "picture-removed", "picture-removed-with-file", "recording-removed",
     ];
 
     public static readonly WordEdit[] All =
@@ -91,6 +94,53 @@ public static class SharedWordEdits
         new("examples-swapped", "S0.order", (c, w, _, _) => c.SenseOf(w, Part.S0).ExamplesOS.Insert(0, c.Get<ILexExampleSentence>(w, Part.X1)), (a, w, _) => a.MoveExampleSentence(w[Part.M], w[Part.S0], w[Part.X1], new BetweenPosition(null, w[Part.X0]))),
         new("example-to-other-sense", "X0@", (c, w, _, _) => c.SenseOf(w, Part.S1).ExamplesOS.Add(c.Get<ILexExampleSentence>(w, Part.X0)), (a, w, _) => a.MoveExampleSentence(w[Part.M], w[Part.S1], w[Part.X0], new BetweenPosition(null, null), MoveKind.Reparent)),
 
+        // Pictures. When a picture gets another file, FieldWorks changes the path of what all pictures with the old file share.
+        new("picture-added", "P+", (c, w, _, by) => AddPicture(c, w, by), (a, w, _) => AddPicture(a, w, new BetweenPosition(w[Part.P1], null))),
+        new("picture-added-first", "P+", (c, w, _, by) =>
+        {
+            AddPicture(c, w, by);
+            c.SenseOf(w, Part.S0).PicturesOS.Insert(0, c.Get<ICmPicture>(w, NewPicture(by)));
+        }, (a, w, _) => AddPicture(a, w, new BetweenPosition(null, w[Part.P0]))),
+        new("picture-replaced", "P0.file", (c, w, _, by) => c.Get<ICmPicture>(w, Part.P0).UpdatePicture(NewPictureFile(c, w, by), null, CmFolderTags.LocalPictures, 0),
+            (a, w, _) => EditPicture(a, w, Part.P0, async p => p.MediaUri = await SavePicture(a, w))),
+        new("shared-picture-replaced", "P1.file", (c, w, _, by) => c.Get<ICmPicture>(w, Part.P1).UpdatePicture(NewPictureFile(c, w, by), null, CmFolderTags.LocalPictures, 0),
+            (a, w, _) => EditPicture(a, w, Part.P1, async p => p.MediaUri = await SavePicture(a, w))),
+        new("picture-file-used-again", "P+", (c, w, _, by) => c.AddPicture(w, NewPicture(by), Part.S2, c.Get<ICmPicture>(w, Part.P0).PictureFileRA.AbsoluteInternalPath, $"P0 again by {by}"), null),
+        new("picture-caption", "P0.caption", (c, w, _, by) => c.Get<ICmPicture>(w, Part.P0).Caption.set_String(c.Ws("en"), $"caption by {by}"), (a, w, _) => EditPicture(a, w, Part.P0, p =>
+        {
+            p.Caption["en"] = Text($"caption by {L}");
+            return Task.CompletedTask;
+        })),
+        new("picture-removed", "P0-", (c, w, _, _) => c.Get<ICmPicture>(w, Part.P0).Delete(), (a, w, _) => a.DeletePicture(w[Part.M], w[Part.S0], w[Part.P0])),
+        new("picture-removed-with-file", "P0-", (c, w, _, _) =>
+        {
+            File.Delete(c.Get<ICmPicture>(w, Part.P0).PictureFileRA.AbsoluteInternalPath);
+            c.Get<ICmPicture>(w, Part.P0).Delete();
+        }, null),
+        new("pictures-swapped", "S0 pictures", (c, w, _, _) => c.SenseOf(w, Part.S0).PicturesOS.Insert(0, c.Get<ICmPicture>(w, Part.P1)), (a, w, _) => a.MovePicture(w[Part.M], w[Part.S0], w[Part.P1], new BetweenPosition(null, w[Part.P0]))),
+
+        // Recordings. FieldWorks deletes the file of one that is removed or replaced.
+        new("recording-added", "M.citation.audio", (c, w, _, by) => c.WordOf(w, Part.M).CitationForm.set_String(c.Ws(SharedWord.Audio), NewRecording(c, w, by)), (a, w, _) => EditWord(a, w, Part.M, async e => e.CitationForm[SharedWord.Audio] = await SaveRecording(a, w))),
+        new("recording-replaced", "M.lexeme.audio", (c, w, _, by) =>
+        {
+            File.Delete(c.PathOf(SharedWord.Recordings, w.FileName("M.wav")));
+            c.WordOf(w, Part.M).LexemeFormOA.Form.set_String(c.Ws(SharedWord.Audio), NewRecording(c, w, by));
+        }, (a, w, _) => EditWord(a, w, Part.M, async e => e.LexemeForm[SharedWord.Audio] = await SaveRecording(a, w))),
+        new("recording-removed", "M.lexeme.audio", (c, w, _, _) =>
+        {
+            File.Delete(c.PathOf(SharedWord.Recordings, w.FileName("M.wav")));
+            c.WordOf(w, Part.M).LexemeFormOA.Form.set_String(c.Ws(SharedWord.Audio), "");
+        }, (a, w, _) => EditWord(a, w, Part.M, e => e.LexemeForm.Values.Remove(SharedWord.Audio))),
+        new("example-recording", "X0.sentence.audio", (c, w, _, by) =>
+        {
+            File.Delete(c.PathOf(SharedWord.Recordings, w.FileName("X0.wav")));
+            c.Get<ILexExampleSentence>(w, Part.X0).Example.set_String(c.Ws(SharedWord.Audio), TsStringUtils.MakeString(NewRecording(c, w, by), c.Ws(SharedWord.Audio)));
+        }, async (a, w, _) =>
+        {
+            var recording = await SaveRecording(a, w);
+            await EditExample(a, w, x => x.Sentence[SharedWord.Audio] = new RichString(recording, SharedWord.Audio));
+        }),
+
         // Links
         new("component-added", "M<O+", (c, w, _, _) => c.WordOf(w, Part.M).AddComponent(c.WordOf(w, Part.O)), (a, w, _) => a.CreateComplexFormComponent(new() { Id = Guid.NewGuid(), ComplexFormEntryId = w[Part.M], ComponentEntryId = w[Part.O] })),
         new("component-removed", "M<K-", (c, w, _, _) => c.WordOf(w, Part.M).EntryRefsOS.Single().ComponentLexemesRS.Remove(c.WordOf(w, Part.K)), async (a, w, _) => await a.DeleteComplexFormComponent((await Word(a, w, Part.M)).Components.Single())),
@@ -139,6 +189,38 @@ public static class SharedWordEdits
 
     private static Part NewExample(string by) => by switch { "x" => Part.NewExampleX, "y" => Part.NewExampleY, _ => Part.NewExampleL };
 
+    private static Part NewPicture(string by) => by switch { "x" => Part.NewPictureX, "y" => Part.NewPictureY, _ => Part.NewPictureL };
+
+    private static string NewPictureFile(LcmCache cache, SharedWord word, string by) => cache.AddFile(word, CmFolderTags.LocalPictures, $"new by {by}.png", $"picture by {by}");
+
+    private static void AddPicture(LcmCache cache, SharedWord word, string by) =>
+        cache.AddPicture(word, NewPicture(by), Part.S0, NewPictureFile(cache, word, by), $"new caption by {by}");
+
+    private static string NewRecording(LcmCache cache, SharedWord word, string by) =>
+        Path.GetFileName(cache.AddFile(word, SharedWord.Recordings, $"new by {by}.wav", $"recording by {by}"));
+
+    // Its name is that of the FieldWorks user's
+    private static Task<MediaUri> SavePicture(IMiniLcmApi api, SharedWord word) => Save(api, word, "new by x.png", $"picture by {L}", "image/png");
+
+    private static async Task<string> SaveRecording(IMiniLcmApi api, SharedWord word) => (await Save(api, word, "new by x.wav", $"recording by {L}", "audio/wav")).ToString();
+
+    private static async Task<MediaUri> Save(IMiniLcmApi api, SharedWord word, string name, string content, string type)
+    {
+        var saved = await api.SaveFile(new MemoryStream(Encoding.UTF8.GetBytes(content)), new LcmFileMetadata(word.FileName(name), type));
+        return saved.MediaUri ?? throw new InvalidOperationException($"{name} wasn't saved: {saved.ErrorMessage}");
+    }
+
+    private static async Task AddPicture(IMiniLcmApi api, SharedWord word, BetweenPosition between) => await api.CreatePicture(word[Part.M], word[Part.S0],
+        new Picture { Id = word[Part.NewPictureL], MediaUri = await SavePicture(api, word), Caption = { ["en"] = Text($"new caption by {L}") } }, between);
+
+    private static async Task EditPicture(IMiniLcmApi api, SharedWord word, Part part, Func<Picture, Task> edit)
+    {
+        var before = (await Word(api, word, Part.M)).Senses.Single(s => s.Id == word[Part.S0]).Pictures.Single(p => p.Id == word[part]);
+        var after = before.Copy();
+        await edit(after);
+        await api.UpdatePicture(word[Part.M], word[Part.S0], before, after);
+    }
+
     private static void AddSense(LcmCache cache, SharedWord word, Part part, ICmObject owner, string gloss)
     {
         var factory = cache.ServiceLocator.GetInstance<ILexSenseFactory>();
@@ -150,11 +232,17 @@ public static class SharedWordEdits
 
     private static async Task<Entry> Word(IMiniLcmApi api, SharedWord word, Part part) => (await api.GetEntry(word[part]))!;
 
-    private static async Task EditWord(IMiniLcmApi api, SharedWord word, Part part, Action<Entry> edit)
+    private static Task EditWord(IMiniLcmApi api, SharedWord word, Part part, Action<Entry> edit) => EditWord(api, word, part, entry =>
+    {
+        edit(entry);
+        return Task.CompletedTask;
+    });
+
+    private static async Task EditWord(IMiniLcmApi api, SharedWord word, Part part, Func<Entry, Task> edit)
     {
         var before = await Word(api, word, part);
         var after = before.Copy();
-        edit(after);
+        await edit(after);
         await api.UpdateEntry(before, after);
     }
 
