@@ -1021,6 +1021,91 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
         string.Join(",", result).Should().Be(expectedOrder);
     }
 
+    // "word:gloss|word:gloss/another gloss", listed in the wanted order. The words are named so that ordering them by length or alphabet fails.
+    [Theory]
+    [InlineData("house", "bbbb:house|aa:big house")]
+    [InlineData("HOUSE", "bbb:House|aa:houses")]
+    [InlineData("ete", "bbb:\u00E9t\u00E9|aa:eter")]
+    [InlineData("\u00E9t\u00E9", "bbb:ete|aa:\u00E9t\u00E9s")]
+    [InlineData("big house", "bbb:big house|aa:a big house")]
+    [InlineData("house", "longhouse|longhouses:shed|aa:house")] // matches in the word stay first
+    // the best gloss of a word counts
+    [InlineData("house", "bbb:a very long gloss with house/house|aa:houses")]
+    [InlineData("house", "bbb:fr=house|aa:en=houses")]
+    // a gloss can be a list; one that is exactly the search goes before that
+    [InlineData("house", "ccc:house|bbb:house; hut|bbbb:hut, house|bbbbb:hut\u060C house|aa:houses")]
+    [InlineData("hut, house", "bbb:hut, house|aa:a hut, house")]
+    // then the less there is besides the search
+    [InlineData("berr", "bbb:berry|aa:cranberry")]
+    [InlineData("house", "ccc:houses|bbb:hut, warehouse|aa:a house that belongs to the chief")]
+    // the same gloss: shorter words, then alphabetical
+    [InlineData("house", "a:house|ab:house|ac:House|bbb:house")]
+    // too short for the full text search
+    [InlineData("ox", "bbb:ox|cccc:cow, ox|aa:foxes")]
+    [InlineData("x", "bbb:x|aa:ox")]
+    public async Task RankedOrder_Glosses(string searchTerm, string wordsAndGlosses)
+    {
+        if (wordsAndGlosses.Contains("fr="))
+            await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Analysis });
+        var entries = wordsAndGlosses.Split('|').Select(w => w.Split(':')).Select(w => new Entry
+        {
+            Id = Guid.NewGuid(),
+            LexemeForm = { ["en"] = w[0] },
+            Senses = [.. w.Skip(1).SelectMany(glosses => glosses.Split('/')).Select(g => g.Split('=')).Select(g => new Sense { Gloss = { [g.Length > 1 ? g[0] : "en"] = g[^1] } })],
+        }).ToArray();
+        foreach (var entry in Faker.Faker.Random.Shuffle(entries)) await Api.CreateEntry(entry);
+
+        var options = new QueryOptions(new(SortField.SearchRelevance));
+        var expected = entries.Select(e => e.LexemeForm["en"]).ToArray();
+        (await Api.SearchEntries(searchTerm, options).Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().Equal(expected);
+        for (var i = 0; i < expected.Length; i++)
+        {
+            (await Api.SearchEntries(searchTerm, options with { Offset = i, Count = 1 }).Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().Equal(expected[i]);
+            (await Api.GetEntryIndex(entries[i].Id, searchTerm, new IndexQueryOptions(options.Order))).Should().Be(i);
+        }
+    }
+
+    [Theory]
+    [InlineData("house")]
+    [InlineData("ho")] // too short for the full text search
+    public async Task RankedOrder_OtherFormsOfTheWordComeBeforeGlosses(string searchTerm)
+    {
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Senses = [new Sense { Gloss = { ["en"] = searchTerm } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "a housing, not a houseboat" }, CitationForm = { ["en"] = "ccc" } });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "house" }, CitationForm = { ["en"] = "bbbb" }, Senses = [new Sense { Gloss = { ["en"] = "a house" } }] });
+
+        var results = await Api.SearchEntries(searchTerm, new(new(SortField.SearchRelevance))).Select(e => e.CitationForm["en"] ?? "").ToArrayAsync();
+        results.Should().Equal("ccc", "bbbb", "");
+    }
+
+    [Fact]
+    public async Task RankedOrder_MatchDiacritics_AppliesToGlosses()
+    {
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Senses = [new Sense { Gloss = { ["en"] = "ete" } }, new Sense { Gloss = { ["en"] = "un \u00E9t\u00E9" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new Sense { Gloss = { ["en"] = "\u00E9t\u00E9" } }] });
+
+        var results = await Api.SearchEntries("\u00E9t\u00E9", new(new(SortField.SearchRelevance), MatchDiacritics: true)).Select(e => e.LexemeForm["en"]).ToArrayAsync();
+        results.Should().Equal("bbb", "aa");
+    }
+
+    [Fact]
+    public async Task RankedOrder_OtherFieldsDoNotMoveGlosses()
+    {
+        var text = new RichString(string.Join(" ", Enumerable.Repeat("a long text about something else", 20)), "en");
+        await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "aa" },
+            Senses = [new Sense { Gloss = { ["en"] = "house" }, Definition = { ["en"] = text }, ExampleSentences = [new ExampleSentence { Sentence = { ["en"] = text } }] }]
+        });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new Sense { Gloss = { ["en"] = "house" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "a" }, Senses = [new Sense { Definition = { ["en"] = new RichString("house", "en") } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "cccc" }, Senses = [new Sense { Gloss = { ["en"] = "a house of many words" } }] });
+
+        var options = new QueryOptions(new(SortField.SearchRelevance)) { SearchFields = ExtraSearchFields.All };
+        var results = await Api.SearchEntries("house", options).Select(e => e.LexemeForm["en"]).ToArrayAsync();
+        results.Should().Equal("aa", "bbb", "cccc", "a");
+    }
+
     [Theory]
     [InlineData("word1", "word1", "word1")]
     [InlineData("app", "app,apple,banana", "app,apple")]

@@ -51,6 +51,47 @@ public static class StringExtensions
         return NoHeadwordMatch;
     }
 
+    // For entries whose word and glosses don't match; above any GlossMatchRank
+    public const int DefinitionMatchRank = int.MaxValue - 1;
+    public const int OtherFieldMatchRank = int.MaxValue;
+
+    private const string GlossSeparators = ",;\u060C\u061B\u3001\uFF0C\uFF1B"; // Latin, Arabic and Chinese/Japanese
+
+    /// <summary>
+    /// Search relevance of a gloss, lower is better, null without a match. An exact gloss is 1, an exact one in a list ("hut, house") is 2,
+    /// and others follow by how much longer than the search they are.
+    /// </summary>
+    public static int? GlossMatchRank(ReadOnlySpan<char> gloss, ReadOnlySpan<char> search, bool matchDiacritics)
+    {
+        var options = DiacriticMatchOptions(matchDiacritics);
+        if (LettersBesidesMatch(gloss, search, options) is not { } fewest) return null;
+        if (fewest == 0) return 1;
+        foreach (var part in gloss.SplitAny(GlossSeparators))
+        {
+            if (LettersBesidesMatch(gloss[part], search, options) is { } letters && letters < fewest) fewest = letters;
+        }
+        return fewest + 2;
+    }
+
+    private static int? LettersBesidesMatch(ReadOnlySpan<char> text, ReadOnlySpan<char> search, CompareOptions options)
+    {
+        text = text.Trim();
+        var start = CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, search, options, out var length);
+        if (start < 0) return null;
+        return CountLetters(text[..start]) + CountLetters(text[(start + length)..]);
+    }
+
+    // The same for composed and decomposed text: FieldWorks stores accents as separate characters
+    private static int CountLetters(ReadOnlySpan<char> text)
+    {
+        var count = 0;
+        foreach (var c in text)
+        {
+            if (char.GetUnicodeCategory(c) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.Format)) count++;
+        }
+        return count;
+    }
+
     public static CompareOptions DiacriticMatchOptions(bool matchDiacritics)
     {
         return matchDiacritics
