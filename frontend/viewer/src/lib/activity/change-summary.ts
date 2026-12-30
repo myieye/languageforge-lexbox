@@ -66,6 +66,7 @@ export type ChangeFact =
   // accompanies its first comment, whose fact carries the line.
   | {kind: 'comment'; action: 'add' | 'edit' | 'delete'; text?: string}
   | {kind: 'commentThread'; action: 'close' | 'reopen' | 'delete'}
+  | {kind: 'reviewMark'; action: 'set' | 'remove'}
   | {kind: 'generic'; text: string};
 
 function mainEntity(suffix: string): SummaryEntity | undefined {
@@ -291,6 +292,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
     const closed = status === 'Closed' || status === 1;
     return [{kind: 'commentThread', action: closed ? 'close' : 'reopen'}];
   },
+  SetReviewMarkChange: (c) => [{kind: 'reviewMark', action: prop(c, 'removed') ? 'remove' : 'set'}],
 
   CreatePartOfSpeechChange: (c) => [{kind: 'createObject', object: 'partOfSpeech', label: labelOf(prop(c, 'name'))}],
   CreateSemanticDomainChange: (c) => [{kind: 'createObject', object: 'semanticDomain', label: semanticDomainLabel(c)}],
@@ -482,6 +484,8 @@ export function factCategory(fact: ChangeFact): FactCategory {
       return fact.action === 'add' ? 'added' : fact.action === 'delete' ? 'removed' : 'changed';
     case 'commentThread':
       return fact.action === 'delete' ? 'removed' : 'changed';
+    case 'reviewMark':
+      return fact.action === 'remove' ? 'removed' : 'added';
     case 'sensePicture':
       return fact.action === 'add' ? 'added' : fact.action === 'remove' ? 'removed' : fact.action === 'reorder' ? 'reordered' : 'changed';
     case 'mediaResource':

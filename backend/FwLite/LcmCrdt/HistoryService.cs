@@ -11,6 +11,8 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using MiniLcm.Exceptions;
 using LinqToDB.Async;
+using LcmCrdt.Changes;
+using LcmCrdt.Data;
 using SIL.Harmony.Entities;
 
 namespace LcmCrdt;
@@ -128,7 +130,7 @@ public record HistoryLineItem(
     }
 }
 
-public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.IDbContextFactory<LcmCrdtDbContext> dbContextFactory, IMiniLcmApi miniLcmApi, IOptions<HarmonyConfig> harmonyConfig)
+public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.IDbContextFactory<LcmCrdtDbContext> dbContextFactory, IMiniLcmApi miniLcmApi, IOptions<HarmonyConfig> harmonyConfig, ReviewQueries reviewQueries)
 {
 
     public async Task<ActivityAuthor[]> ListActivityAuthors()
@@ -186,6 +188,23 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         var activities = await queryable.ToLinqToDB().ToArrayAsyncLinqToDB();
         var writingSystems = await miniLcmApi.GetWritingSystems();
         return await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems);
+    }
+
+    /// <summary>
+    /// What makes a reviewed word need another check, newest first: the changes the reviewer hadn't seen, without the other changes in
+    /// the same commits. Empty when the word isn't marked, or still counts as reviewed.
+    /// </summary>
+    public async Task<ProjectActivity[]> ChangesSinceReview(Guid entryId)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        var unseen = await reviewQueries.GetUnseenChanges(dbContext, entryId);
+        var commitIds = unseen.Select(c => c.Key).ToArray();
+        var activities = await ((ICrdtDbContext)dbContext).Commits.Where(c => commitIds.Contains(c.Id)).DefaultOrderDescending()
+            .Select(c => new UnresolvedActivity(c.Id, c.HybridDateTime.DateTime, c.ChangeEntities.ToList(), c.Metadata))
+            .ToLinqToDB().ToArrayAsyncLinqToDB();
+        return await ActivityChangeInfoResolver.ResolveAsync(dbContext,
+            [.. activities.Select(a => a with { Changes = [.. a.Changes.Where(c => unseen[a.CommitId].Contains(c.Index))] })],
+            await miniLcmApi.GetWritingSystems());
     }
 
     private static IQueryable<Commit> ApplyActivityFilters(IQueryable<Commit> commits, ActivityQuery query)
@@ -267,6 +286,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             return $"Delete{changeType.GetGenericArguments()[0].Name}".Humanize();
         if (changeType.IsGenericType && changeType.Name.StartsWith("SetOrderChange", StringComparison.Ordinal))
             return $"Reorder{changeType.GetGenericArguments()[0].Name}".Humanize();
+        if (changeType == typeof(SetReviewMarkChange)) return "Mark or unmark as reviewed";
         var changeName = changeType.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);
     }
@@ -430,6 +450,11 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             var comment = await dataModel.GetLatest<UserComment>(entityId) ?? throw NotFoundException.ForType<UserComment>(entityId);
             return await OwningEntryId(typeof(CommentThread), comment.CommentThreadId);
         }
+        if (entityType == typeof(ReviewMark))
+        {
+            var mark = await dataModel.GetLatest<ReviewMark>(entityId) ?? throw NotFoundException.ForType<ReviewMark>(entityId);
+            return mark.EntryId;
+        }
         return null;
     }
 
@@ -448,6 +473,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
     {
         // OpaqueChange is an unregistered change type (its EntityType is null), so we can't name it meaningfully.
         if (change is OpaqueChange) return "Unknown";
+        if (change is SetReviewMarkChange mark) return mark.Removed ? "Remove reviewed mark" : "Mark as reviewed";
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();

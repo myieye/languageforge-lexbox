@@ -404,5 +404,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         var closeCommentThreadChange = new SetCommentThreadStatusChange(commentThread.Id, ThreadStatus.Closed, DateTimeOffset.UtcNow);
         yield return new ChangeWithDependencies(closeCommentThreadChange, [createCommentThreadChange]);
+
+        yield return new ChangeWithDependencies(new SetReviewMarkChange(ReviewMark.IdFor(entry.Id), entry.Id, [Guid.NewGuid()]), [createEntryChange]);
     }
 }

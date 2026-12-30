@@ -267,6 +267,19 @@ public partial class MiniLcmApiNotifyWrapper(
     Task IMiniLcmWriteApi.MarkCommentThreadRead(Guid threadId) => _api.MarkCommentThreadRead(threadId);
     Task IMiniLcmWriteApi.MarkAllCommentsRead() => _api.MarkAllCommentsRead();
 
+    async Task<int> IMiniLcmWriteApi.MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        var marked = await _api.MarkReviewed(entries);
+        NotifyEntriesChanged([.. entries.Select(e => e.EntryId)]);
+        return marked;
+    }
+
+    async Task IMiniLcmWriteApi.RemoveReviewMark(Guid entryId)
+    {
+        await _api.RemoveReviewMark(entryId);
+        NotifyEntryChanged(entryId);
+    }
+
     void IDisposable.Dispose()
     {
     }

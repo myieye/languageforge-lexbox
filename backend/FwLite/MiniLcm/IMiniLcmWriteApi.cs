@@ -251,6 +251,19 @@ public interface IMiniLcmWriteApi
     }
     #endregion
 
+    #region Review
+    /// <summary>Marks the words as checked, in the state in which they were loaded. Skips words that are reviewed already.</summary>
+    /// <returns>how many were marked</returns>
+    Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        throw new NotSupportedException("Reviews are only supported by CRDT projects");
+    }
+    Task RemoveReviewMark(Guid entryId)
+    {
+        throw new NotSupportedException("Reviews are only supported by CRDT projects");
+    }
+    #endregion
+
 
     /// <summary>
     /// Imports the provided semantic domains in bulk.

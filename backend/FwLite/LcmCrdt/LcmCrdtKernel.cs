@@ -47,6 +47,8 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    public const int ReviewedMarkModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -106,6 +108,8 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCustomViewApi>();
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
+        services.AddScoped<CrdtReviewApi>();
+        services.AddScoped<ReviewQueries>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -368,6 +372,16 @@ public static class LcmCrdtKernel
                 builder.HasIndex(c => c.CommentThreadId);
                 builder.HasIndex(c => c.CreatedAt);
             })
+            .Add<ReviewMark>(builder =>
+            {
+                builder.HasIndex(m => m.EntryId);
+                builder.Property(m => m.Seen)
+                    .IsRequired(false) // required on Android
+                    .HasColumnType("jsonb")
+                    .HasConversion(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Guid[]?, string?>(
+                        list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => json == null ? null : JsonSerializer.Deserialize<Guid[]>(json, (JsonSerializerOptions?)null)));
+            })
             .Add<MorphType>()
             .Add<ComplexFormComponent>(builder =>
             {
@@ -468,7 +482,9 @@ public static class LcmCrdtKernel
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
             // no new changes: repairs projects that lost edits an older app stored without being able to read them
-            .AddMajor(3, "Rebuild");
+            .AddMajor(3, "Rebuild")
+            .Add(ReviewedMarkModelVersion, "Reviewed mark", v => v
+                .Change<SetReviewMarkChange>());
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

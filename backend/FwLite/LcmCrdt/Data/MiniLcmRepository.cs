@@ -46,6 +46,7 @@ public class MiniLcmRepository(
     IWritingSystemCollatorProvider collatorProvider,
     IOptions<LcmCrdtConfig> config,
     SetupCollationInterceptor collationSetup,
+    ReviewQueries reviewQueries,
     EntrySearchService? entrySearchService = null
 ) : IAsyncDisposable, IDisposable
 {
@@ -226,6 +227,12 @@ public class MiniLcmRepository(
             queryable = queryable.ApplyFiltering(options.Filter.GridifyFilter, config.Value.Mapper);
         }
 
+        if (options.NeedsReview)
+        {
+            var reviewed = await reviewQueries.GetReviewedEntryIds(dbContext);
+            queryable = queryable.Where(e => Sql.Expr<bool>("{0} NOT IN (SELECT value FROM json_each({1}))", e.Id, reviewed));
+        }
+
         bool sortingHandled = false;
         if (!string.IsNullOrEmpty(query))
         {
@@ -363,7 +370,8 @@ public class MiniLcmRepository(
             QueryOptions.QueryAll,
             0,
             options?.Filter,
-            options?.MatchDiacritics ?? false
+            options?.MatchDiacritics ?? false,
+            options?.NeedsReview ?? false
         );
 
         IQueryable<Entry> queryable;

@@ -44,6 +44,7 @@ export type ChangeType =
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
   | 'SetPartOfSpeechChange'
+  | 'SetReviewMarkChange'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
@@ -115,6 +116,7 @@ export const knownChangeTypes = [
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
   'SetPartOfSpeechChange',
+  'SetReviewMarkChange',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
   'create:pendingUpload',

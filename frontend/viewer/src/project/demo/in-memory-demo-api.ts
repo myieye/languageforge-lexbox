@@ -9,6 +9,8 @@ import {
   type IExampleSentence,
   type IFilterQueryOptions,
   type IIndexQueryOptions,
+  type IEntryReview,
+  type IEntryWithReview,
   type IMiniLcmFeatures,
   type IMiniLcmJsInvokable,
   type IMorphTypeWithEntryCount,
@@ -426,6 +428,23 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   markAllCommentsRead(): Promise<void> {
     return Promise.resolve();
+  }
+
+  // The demo doesn't offer reviews yet (see supportedFeatures)
+  getEntryWithReview(): Promise<IEntryWithReview | undefined> {
+    throw new Error('Method not implemented.');
+  }
+
+  getEntryReviews(): Promise<IEntryReview[]> {
+    throw new Error('Method not implemented.');
+  }
+
+  markReviewed(): Promise<number> {
+    throw new Error('Method not implemented.');
+  }
+
+  removeReviewMark(): Promise<void> {
+    throw new Error('Method not implemented.');
   }
 
   private touchCommentThread(threadId: string, updatedAt: string): void {

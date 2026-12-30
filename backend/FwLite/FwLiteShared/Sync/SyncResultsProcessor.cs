@@ -156,6 +156,9 @@ public class SyncResultsProcessor(
                 yield return complexFormComponent.ComplexFormEntryId;
                 yield return complexFormComponent.ComponentEntryId;
                 break;
+            case ReviewMark mark:
+                yield return mark.EntryId;
+                break;
             default:
                 break;
         }

@@ -40,6 +40,10 @@
     TypeDiscriminator: Publication
   },
   {
+    DerivedType: ReviewMark,
+    TypeDiscriminator: ReviewMark
+  },
+  {
     DerivedType: SemanticDomain,
     TypeDiscriminator: SemanticDomain
   },

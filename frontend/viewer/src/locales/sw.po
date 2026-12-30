@@ -2798,6 +2798,10 @@ msgstr "Msimamizi"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Sasisho la mwongozo linahitajika. Tafadhali fuata maelekezo yaliyotolewa."
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Marked as reviewed"
+msgstr ""
+
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
 msgid "Match diacritics exactly"
@@ -4009,6 +4013,10 @@ msgstr ""
 #. Activity-log line for a sense-picture change. A leading chip shows the sense (subject). Paired with "Added picture", "Updated picture", "Reordered pictures".
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Removed picture"
+msgstr ""
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Removed the reviewed mark"
 msgstr ""
 
 #. Button to reopen in FieldWorks
