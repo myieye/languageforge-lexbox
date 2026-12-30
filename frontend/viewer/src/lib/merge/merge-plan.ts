@@ -394,7 +394,8 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
   const notChosen = merger.conflicts.filter(({keep, target: own, source: other}) => (keep === 'target' && other) || (keep === 'source' && own));
   // FieldWorks keeps the one form object as it is, and writes all that was chosen into the other
   const headword = merger.conflicts.find(({field, wsId}) => field === 'lexemeForm' && wsId === headwordWsId);
-  const staysAsAllomorph = ({field, keep}: MergeConflict) => field === 'lexemeForm' && keep === headword?.keep;
+  // Not said of a recording: it goes if the word has the same allomorph already, with a recording of its own
+  const staysAsAllomorph = ({field, keep, wsId}: MergeConflict) => field === 'lexemeForm' && keep === headword?.keep && !(wsId && isAudioWs(wsId));
 
   return {
     result,

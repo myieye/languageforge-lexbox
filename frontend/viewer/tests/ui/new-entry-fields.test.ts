@@ -203,6 +203,6 @@ test.describe('New entry fields', () => {
       await expect(create).toBeInViewport({ratio: 1});
     }
     await create.click();
-    await expect(dialog.getByText('Word or Display as is required')).toBeInViewport({ratio: 1});
+    await expect(dialog.getByText('Word is required')).toBeInViewport({ratio: 1});
   });
 });

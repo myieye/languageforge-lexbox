@@ -215,7 +215,7 @@ test.describe('Adding one word after another', () => {
     await page.keyboard.press('ControlOrMeta+e');
     await gloss(page).fill('only a gloss');
     await page.keyboard.press('ControlOrMeta+Enter');
-    await expect(dialog(page).getByText('Word or Display as is required')).toBeVisible();
+    await expect(dialog(page).getByText('Word is required')).toBeVisible();
     await expect(gloss(page)).toHaveValue('only a gloss');
   });
 

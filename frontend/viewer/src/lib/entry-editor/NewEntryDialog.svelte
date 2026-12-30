@@ -518,7 +518,7 @@
   /** The button that was pressed is gone, so the focus needs a new place. */
   async function focusSense(selector: string) {
     await tick();
-    [...dialogContent?.querySelectorAll<HTMLElement>(selector) ?? []].find(element => element.checkVisibility())?.focus();
+    [...dialogContent?.querySelectorAll<HTMLElement>(selector) ?? []].find(element => element.getClientRects().length)?.focus();
   }
 
   function onSenseRemoved() {
