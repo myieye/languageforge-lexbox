@@ -39,6 +39,7 @@ interface Options {
 /** A shorter recording is a slip of the finger */
 const MIN_RECORDING_MS = 400;
 const CLOSING_MS = 1000;
+const ENDING_MS = 3 * CLOSING_MS;
 
 /** A word added on this device in this visit. What isn't saved yet is also in the store. */
 export class AddedWord {
@@ -127,7 +128,8 @@ export function useAddedWords(): AddedWords {
  */
 export class AddedWords {
   readonly #options: Options;
-  readonly #session = randomId();
+  /** Names the lock that this window holds as long as it works on its words and drafts */
+  readonly session = randomId();
   words = $state.raw<AddedWord[]>([]);
   current = $state.raw<AddedWord>();
   /** Taken off the list, but still in the project until something else is done */
@@ -135,7 +137,7 @@ export class AddedWords {
   topic = $state.raw<ISemanticDomain>();
   /** While working through a word list. New words get its meaning, and no topic. */
   prompt = $state.raw<ListPrompt>();
-  readonly #project: string;
+  readonly project: string;
   #release!: () => void;
   readonly #closed = new Promise<void>(resolve => (this.#release = resolve));
   readonly #abort = new AbortController();
@@ -144,7 +146,7 @@ export class AddedWords {
 
   constructor(options: Options) {
     this.#options = options;
-    this.#project = options.project;
+    this.project = options.project;
     onConnectionRestored(() => this.retryAll());
     $effect(() => () => void this.#close());
   }
@@ -155,9 +157,9 @@ export class AddedWords {
   }
 
   async #start(): Promise<void> {
-    if (navigator.locks) void navigator.locks.request(lockName(this.#session), () => this.#closed);
+    if (navigator.locks) void navigator.locks.request(lockName(this.session), () => this.#closed);
     try {
-      const sessions = (await this.#stored()).map(({session}) => session).filter(session => session !== this.#session);
+      const sessions = (await this.#stored()).map(({session}) => session).filter(session => session !== this.session);
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only to have each once
       await Promise.all([...new Set(sessions)].map(session => this.#takeOver(session)));
     } catch (error) {
@@ -170,7 +172,7 @@ export class AddedWords {
     const adopt = async () => {
       for (const data of await this.#stored()) {
         if (data.session !== session || this.words.some(word => word.id === data.id)) continue;
-        const word = new AddedWord({...data, session: this.#session});
+        const word = new AddedWord({...data, session: this.session});
         this.words = [word, ...this.words];
         this.#save(word);
       }
@@ -186,8 +188,15 @@ export class AddedWords {
     }
   }
 
+  /** Does nothing if that window goes on. One that was just reloaded or left ends in a moment. */
+  async whenEnded(session: string, action: () => void): Promise<void> {
+    if (!navigator.locks) return action();
+    const signal = AbortSignal.timeout(ENDING_MS);
+    await navigator.locks.request(lockName(session), {signal}, action).catch(error => signal.aborted || logError(error));
+  }
+
   #stored(): Promise<StoredWord[]> {
-    return this.#options.store.all(this.#project);
+    return this.#options.store.all(this.project);
   }
 
   /** The project closes: what is still being saved is finished or stays in the store, and then somebody else may take it. */
@@ -227,8 +236,8 @@ export class AddedWords {
       id: randomId(),
       senseId: randomId(),
       pictureId: randomId(),
-      project: this.#project,
-      session: this.#session,
+      project: this.project,
+      session: this.session,
       addedAt: Date.now(),
       ...(prompt ? {gloss: prompt.gloss, glossLanguage: prompt.language} : {topic: this.topic}),
     });
@@ -301,7 +310,7 @@ export class AddedWords {
     await this.#started;
     const known = this.words.find(({id}) => id === data.id);
     if (known || !(await unlessConnectionLost(() => this.#options.api().getEntry(data.id)))) return known;
-    const word = new AddedWord({...data, session: this.#session, saved: {word: data.marked ?? data.word}});
+    const word = new AddedWord({...data, session: this.session, saved: {word: data.marked ?? data.word}});
     this.words = [word, ...this.words];
     this.current = word;
     return word;

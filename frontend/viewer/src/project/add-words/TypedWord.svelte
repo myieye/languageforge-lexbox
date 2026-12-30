@@ -6,13 +6,14 @@
   import {classifyDuplicateCheckResults, getDuplicateCheckQueries, normalizeForExactCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
   import {logError} from '$lib/errors/global-errors';
   import {useMiniLcmApi} from '$lib/services/service-provider';
-  import {useProjectContext} from '$project/project-context.svelte';
   import {useWritingSystemService} from '$project/data';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
+  import {untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {unlessConnectionLost} from '$lib/services/backend-connection';
   import type {AddedWord, AddedWords, ListPrompt} from './added-words.svelte';
+  import {EMPTY_DRAFT, readDraft, storeDraft, takeOverDraft, type Draft} from './word-draft';
   import type {StoredWord} from './word-store';
 
   interface Props {
@@ -27,38 +28,19 @@
   /** Word, Enter, meaning, Enter. */
   const {words, focusAtOnce, prompt, onEmptyEnter}: Props = $props();
   const api = useMiniLcmApi();
-  const project = useProjectContext();
   const writingSystems = useWritingSystemService();
   const morphTypes = useMorphTypesService();
   const wordWs = $derived(writingSystems.vernacularNoAudio[0]);
   const glossWs = $derived(writingSystems.analysisNoAudio[0]);
 
-  interface Draft {word: string; gloss: string; added?: StoredWord}
-  const EMPTY: Draft = {word: '', gloss: ''};
-  // Not a session draft: half-typed text also survives closing the app. In a list it waits with its meaning,
-  // because the place can move without this field knowing, in another window for example.
-  const draftKey = $derived([prompt ? 'word-list-draft' : 'add-words-draft', project.projectType, project.projectCode,
-    ...(prompt ? [prompt.language, prompt.gloss] : [])].join(':'));
-  // Only read at the start: another window writes there too
-  let draft = $derived(readDraft(draftKey));
-
-  function readDraft(key: string): Draft {
-    try {
-      return {...EMPTY, ...JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Draft>};
-    } catch (error) {
-      logError(error);
-      return EMPTY;
-    }
-  }
+  // In a list, half-typed text waits with its meaning, because the place can move without this field knowing:
+  // another window moves it too, and it counts after a reload
+  const place = $derived([words.project, ...(prompt ? [prompt.language, prompt.gloss] : [])].join(':'));
+  let draft = $derived(readDraft(words, place));
 
   function setDraft(changes: Partial<Draft>) {
     draft = {...draft, ...changes};
-    try {
-      if (draft.word || draft.gloss || draft.added) localStorage.setItem(draftKey, JSON.stringify(draft));
-      else localStorage.removeItem(draftKey);
-    } catch (error) {
-      logError(error); // full or blocked: it can still be added
-    }
+    storeDraft(words, place, draft);
   }
 
   let wordInput = $state<HTMLElement | null>(null);
@@ -81,7 +63,18 @@
   let lookedFor = '';
   let answered = false;
   let finishing: Promise<void> | undefined;
-  resumeDraft();
+  $effect(() => {
+    const here = place;
+    let left = false;
+    untrack(() => {
+      if (draft.word || draft.gloss) return resumeDraft();
+      void takeOverDraft(words, here, () => !left && !draft.word && !draft.gloss, (found) => {
+        setDraft(found);
+        resumeDraft();
+      }).catch(logError);
+    });
+    return () => (left = true);
+  });
 
   function resumeDraft() {
     if (!draft.added) return;
@@ -180,7 +173,7 @@
     const letGo = answered ? undefined : words.hold(about, gloss, ...parts(lookedFor));
     looked = undefined;
     lookedFor = '';
-    setDraft({...EMPTY, added: undefined});
+    setDraft({...EMPTY_DRAFT, added: undefined});
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
     finishing = result.then((answer) => finish(answer, gloss, about)).catch(logError).finally(letGo);
   }
