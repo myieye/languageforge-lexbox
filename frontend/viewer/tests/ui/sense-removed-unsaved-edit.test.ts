@@ -1,5 +1,4 @@
 import {expect, test, type Page} from '@playwright/test';
-import type {IEntry} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 function collectPageErrors(page: Page): string[] {
