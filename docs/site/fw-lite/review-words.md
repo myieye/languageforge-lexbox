@@ -38,8 +38,8 @@ it has changed since.
 
 ## When a word changes after it was reviewed
 
-The word says **Changed since**, with who reviewed it and when. Press **What changed** to see
-the changes and who made them. When it's fine, press **Mark reviewed** again.
+The word says who reviewed it and when, for example **Changed since Alma reviewed it, May 4,
+2026**. Press **What changed** to see the changes and who made them. When it's fine, press **Mark reviewed** again.
 
 <Screenshot name="word-changed-since" alt="A word that has changed since it was reviewed, with the list of changes open and the Mark reviewed button" />
 
@@ -60,4 +60,4 @@ can't mark words in a FieldWorks project that you open directly on your computer
 ### What if two people review the same word?
 
 The word shows the last mark. If one of them hadn't received a change yet that the other one had
-seen, the word can say **Changed since**, and someone should look once more.
+seen, the word can say that it changed since, and someone should look once more.

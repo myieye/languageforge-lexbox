@@ -3,8 +3,12 @@ title: Add many words
 sidebar_position: 2
 ---
 
+import Screenshot from '@site/src/components/Screenshot';
+
 **Add words** in the side menu is the quickest way to collect words. You can say them, take photos
 or type them. It works without reading, and without internet.
+
+<Screenshot name="add-words" width={320} alt="Add words on a phone: topics and the word list at the top, the last word with the bin and the green check mark, and the keyboard, microphone and camera at the bottom" />
 
 ## Say a word
 

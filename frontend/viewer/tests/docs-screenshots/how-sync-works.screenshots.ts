@@ -17,7 +17,8 @@ test('FieldWorks Classic (in Lexbox) view', async ({page}) => {
   await openStory(page, 'sync-sync-dialog--pending');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', {name: /^FieldWorks Classic \(in Lexbox\)/}).click();
-  await expect(dialog.getByRole('button', {name: 'Sync', exact: true})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Sync', exact: true})).toBeEnabled();
+  await expect(dialog.getByText('New data')).toHaveCount(2);
   await blurFocusedField(page);
   await docsScreenshot(page, 'sync-lexbox-tab', dialog);
 });
