@@ -2,7 +2,7 @@
 
 The sync checks can replay 521 commits of a FieldWorks history. A normal run takes 26. This lists every commit that has been through it, so that the next one can continue. State of December 30, 2026, on `claude/lab-replays-2`.
 
-**272 replayed, 249 never.** No replay crashed. The first 152 have no finding that isn't on the list in `Replay/ReplayKnownFailures.cs`. Of the 120 after them, 37 have findings that are only proposed below, so these replays fail until somebody has judged them. Nobody but Claude has judged the entries under `OutsideTheNormalRun` either.
+**272 replayed, 249 never.** No replay crashed, and none has a finding that isn't on the list in `Replay/ReplayKnownFailures.cs`. No person has approved the entries under `OutsideTheNormalRun`. The findings of the last 120 replays were judged by another Claude than the one that ran them, which read the raw files of each commit again.
 
 ## Normal run
 
@@ -21,15 +21,19 @@ The clean ones of the first round ran on 8fd9eb162, before the date check was co
 Chosen to differ most from the ones before: by what was edited in the same entry, not only by the kinds of change in the list of commits. They ran on 8e90d170f, and the last 32 with the fix below.
 
 - No finding (83): cd0b380fb1c5 3842ebc7bbe4 478635e7715d 1e1042a495a2 e00d942cea8f b1ab13ea8986 444c8e2e0c08 8871d7bf0eed c9e0854e77c7 1ce34210bf1b 8343d46b3677 fda4e6a4e81c ce3058eac3ca 87ffb42ab919 5e9c16211ec0 2e298f2fffd1 5f747bac4f06 358eaf67b52b e2b10163e842 8182fb8e1ab9 5b8e6a37abe6 878ff1b86329 ff83af02bdd4 a1539ca3af4d f2a34c8dc5a1 c6a70489dced f093ea81cc6c 5127c386208d 6bc43ecbec13 f202b32d61fd 7150efa3e4cb 403c292341ce 349ae038ae77 70a6dde7fc76 a6b60226f33e 202da8ef023f a8ceae351f3f bf4aab5cc8d2 d613dc02aa4e 62757e6c2d8d 2fb48b53935f fd9a618b3479 9afb7f33647c ee55e219402c 654fb820cdbb a9a8cfed4a1b d4de0461491a 5d2fb30f6dae 49d743f557a6 ab85333286ac a84da360551e 002bd52b2cdf b5231312a863 1989e31e8ae3 443c2e9546ea 3e957847b6d4 33a5d2a869eb fc2da7ec3853 76d363288bb4 5ac65581e50c d61d6b13ef91 8378d593f361 eee8eecc8e35 89db66291520 69befaad39f5 f5b6d8d0b2a1 d15c3751bfec ac16f41060ce 8081d9c7aae1 adc5a8e016cc 9af4fbd436e2 939815dde184 b843e657b3e1 041173b9130f 2a364021c112 77a17159a673 686a8e40c845 cc67aa0f1a6a ba47ec458edf 38128a5f440a 11b0064004db 4a1467eaaa5f 473173ea31b6
-- Findings, proposed below (37): 6354686c9540 9dec9a02bbf2 6f4141322c40 fe23cf6a2f66 d4153ca52d8c d95016652f26 2307f8a179d1 7eea47ad5759 4d36319f4875 83bdb60fecde ae793e352171 0b15943683bb 2498af3dd670 47542ec72d84 7e78a0808756 a6f833f33eaf 09c281204449 2fb7b6a884e0 15f75eb9af03 c1cef53a7d2c 5975b832b000 9965b4c413fd 7e32ea336740 134fa9724b30 49fdc9c54ffd ac128ab2114a 1d22f42b6e7c 5ef6d26db592 120da58da810 cf69f3796da5 30495e3ce79c 4460401389a8 0230b8719be1 6192daed173e e617dd76a474 46431225888f 3d3d6492102c
+- Findings, see below (37, one of them clean since the check was corrected): 6354686c9540 9dec9a02bbf2 6f4141322c40 fe23cf6a2f66 d4153ca52d8c d95016652f26 2307f8a179d1 7eea47ad5759 4d36319f4875 83bdb60fecde ae793e352171 0b15943683bb 2498af3dd670 47542ec72d84 7e78a0808756 a6f833f33eaf 09c281204449 2fb7b6a884e0 15f75eb9af03 c1cef53a7d2c 5975b832b000 9965b4c413fd 7e32ea336740 134fa9724b30 49fdc9c54ffd ac128ab2114a 1d22f42b6e7c 5ef6d26db592 120da58da810 cf69f3796da5 30495e3ce79c 4460401389a8 0230b8719be1 6192daed173e e617dd76a474 46431225888f 3d3d6492102c
 
 ### Fixed
 
 In bf4aab5cc8d2 and 478635e7715d, words without a headword still had homograph numbers, and FLEx set them to 0. Sync wrote the old numbers to FLEx again and liblcm took them out, so only the dates of these words changed. Fixed in #293 with a test that failed first. Both replays are clean now.
 
-### Proposed for the list, not approved
+### Corrected in the check
 
-Each was traced in the raw files of the two commits. The number is the count. None of them loses data that a user entered.
+In 7eea47ad5759 a word got a new date, and nothing in it had changed. Its meaning was in a lexical relation of two, and the other word was deleted. liblcm deletes such a relation and dates the word that is left, as FLEx did in this commit too. `RawComparison` now accepts a new date on the words of a relation that is gone together with one of its words. A word without such a relation, or in one that is still there, is still a finding. Also in #132.
+
+### On the list, not approved by a person
+
+Each was traced in the raw files of the two commits, twice and independently. The number is the count. In the direction from FLEx to FwLite none of them loses anything. In the other one, only the new kind loses something that a user entered.
 
 - **FLEx deleted a complex form reference that had a type and no components.** Sync takes the type out and leaves an empty reference, as liblcm does. Known kind. The reference in the older commit has a type and no component.
   - `NotApplied`, `LexEntryRef.(deleted)`: 0b15943683bb (1), c1cef53a7d2c (1), 7e32ea336740 (1)
@@ -40,7 +44,9 @@ Each was traced in the raw files of the two commits. The number is the count. No
 - **FLEx deleted or added a variant reference without a main entry.** It has a type and no main entry in the files. FwLite doesn't show it. Known kind.
   - `NotApplied`, `LexEntryRef(variant).(deleted)`: 120da58da810 (1)
   - `NotApplied`, `LexEntryRef(variant).(created)`: 9dec9a02bbf2 (1)
-- **New kind: FLEx deleted the main entry of a variant and changed the type of the reference that was left.** Both in one commit, the same edit in both commits. A reference without a main entry isn't in FwLite, so its new type can't come back from there. In the direction that users have, FLEx to FwLite, FLEx's files stay as they were.
+- **New kind: FLEx deleted the main entry of a variant and changed the type of the reference that was left.** The same edit in both commits. A reference without a main entry isn't in FwLite.
+  - From FLEx to FwLite nothing is lost: FLEx's files stay as they were, with the new type. The link is gone in FwLite, and the word itself stays.
+  - From FwLite to FLEx, a user who changes the type (or the comment) of a link and deletes its main entry before the next sync loses that change: FLEx keeps the reference with the old type. FwLite shows neither. `DeletedMainEntryTests` expects this already ("without the edits that Lite made to its links since the last sync"). The user has deleted the link, so it is small, but a FLEx user sees the old type on the word.
   - `NotApplied`, `LexEntryRef(variant).VariantEntryTypes`: 6f4141322c40 (1), fe23cf6a2f66 (1)
 - **FLEx added a pronunciation, which FwLite doesn't support, to an entry with an empty list of them.** The older commit has the empty list. liblcm leaves it out when it saves the entry. Known kind.
   - `WrongValue`, `LexEntry.Pronunciations`: 7e78a0808756 (1), a6f833f33eaf (5), 2fb7b6a884e0 (1), 15f75eb9af03 (1), 5975b832b000 (1), 9965b4c413fd (1), 134fa9724b30 (2), 49fdc9c54ffd (1), ac128ab2114a (1)
@@ -52,7 +58,7 @@ Each was traced in the raw files of the two commits. The number is the count. No
   - `WrongValue`, `(writing system file).special/external-resources`: cf69f3796da5 (1), 30495e3ce79c (1), 4460401389a8 (1)
 - **FLEx gave two senses the same new part of speech and one new grammatical info object.** Sync changes the object of one of them and uses it for both. The part of speech is right, or it would be a finding too. Known kind.
   - `WrongValue`, `LexSense.MorphoSyntaxAnalysis`: ae793e352171 (1)
-- **FLEx left an old homograph number on a word without a headword.** The word has no text in the writing system that FLEx numbers by, and no homograph. Such a word has the number 0, and sync corrects it in FLEx. Known kind.
+- **FLEx left a homograph number on a word without a headword.** In four of the commits the word had the number 0 before, or is new, so somebody typed one and took it out again. The word has no text in the writing system that FLEx numbers by, and no homograph. Such a word has the number 0, and sync corrects it in FLEx. Known kind.
   - `DiffersFromImport`, `Entries.HomographNumber`: 6354686c9540 (1), d4153ca52d8c (1), 09c281204449 (1), 9965b4c413fd (1), 1d22f42b6e7c (1)
   - `Echo`, `Forward, FLEx files`: 6354686c9540 (1), d4153ca52d8c (1), 09c281204449 (1), 9965b4c413fd (1), 1d22f42b6e7c (1)
   - `Damaged`, `LexEntry.HomographNumber`: 6354686c9540 (1), d4153ca52d8c (1), 09c281204449 (1), 9965b4c413fd (1), 1d22f42b6e7c (1)
@@ -66,9 +72,7 @@ Each was traced in the raw files of the two commits. The number is the count. No
   - `Echo`, `Backward, delete:ReversalEntry`: 5ef6d26db592 (1)
 - **FLEx had an example sentence that is only a space.** The merge turned `xml:space` into `space` in the newer commit, so FLEx reads it as empty. Sync takes the empty text out. Known kind.
   - `WrongValue`, `LexExampleSentence.Example (EmptyVsMissing)`: 3d3d6492102c (1)
-- **Error in the check: a word lost a lexical relation because the other word was deleted.** liblcm deletes a relation that has one word left, and dates that word. FLEx dated it in this commit too, with no other change in it. The check looks only at the word and what it owns, and a relation is owned by its type. Instead of an entry in the list, `RawComparison` could count the words that a deleted `LexReference` still pointed to as changed.
-  - `Damaged`, `LexEntry.DateModified (nothing else changed)`: 7eea47ad5759 (1)
-- **FLEx deleted a word and added another with the same headword.** A third word with that headword has the number 2 in both commits. Sync numbers homographs one after the other, so liblcm dated it on the way. FLEx dated it in this commit too. Known kind.
+- **FLEx deleted a word and gave another word its headword.** A third word with that headword has the number 2 in both commits. Sync numbers homographs one after the other, so liblcm dated it on the way. FLEx dated it in this commit too. Known kind.
   - `Damaged`, `LexEntry.DateModified (nothing else changed)`: d95016652f26 (1)
 
 ## Never replayed
