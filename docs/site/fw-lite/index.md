@@ -29,6 +29,7 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   reach the rest of your team.
 - [Record audio](/fw-lite/record-audio): turn on recording for a project, and add sound to
   words.
+- [Find a semantic domain](/fw-lite/semantic-domains): search by meaning, name or number.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)
