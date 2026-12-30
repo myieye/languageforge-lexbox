@@ -382,6 +382,7 @@ test('task drawer: says which language to fill in, by name', async ({page}) => {
   await expect(page.getByRole('heading', {level: 1, name: 'Word or Display as'})).toBeVisible();
   await page.getByRole('row').first().click();
   await expect(page.getByRole('dialog').getByText('Sena seh', {exact: true})).toBeVisible();
+});
 
 test('leaving a task on a phone while its list still scrolls to the picked word shows no error', async ({page}) => {
   const errors: string[] = [];
