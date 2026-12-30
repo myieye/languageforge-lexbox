@@ -177,4 +177,30 @@ public class UnreadableObjectTests : IAsyncLifetime
 
         (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain("Deleted field").And.Contain(">text</AUni>");
     }
+
+    /// <summary>For example not enough memory. The error belongs to the loaded project, so it must be gone with it, without a restart.</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AFailureThatPasses_DoesNotOutliveTheLoadedProject(bool asTheAppCloses)
+    {
+        // Its own, because the app only closes a project that nobody else has open, and this class never disposes its apis
+        await using var app = new ServiceCollection().AddTestFwDataBridge(mockProjectLoader: false).BuildServiceProvider();
+        var factory = app.GetRequiredService<FwDataFactory>();
+        var api = factory.GetFwDataMiniLcmApi(_project, true);
+        var lcmUi = api.Cache.ServiceLocator.GetInstance<ILcmUI>();
+        var fail = () => lcmUi.ReportException(new Exception($"""<rt class="LexEntry" guid="{_entry.Id}">""", new OutOfMemoryException()), true);
+        fail.Should().Throw<UnreadableFwDataException>();
+        var read = () => api.ReadWholeLexicon();
+        read.Should().Throw<UnreadableFwDataException>();
+        api.Dispose();
+
+        if (asTheAppCloses) (await factory.CloseProjectIfUnusedAsync(_project, TimeSpan.Zero)).Should().BeTrue();
+        else await factory.CloseProjectAsync(_project);
+
+        var reopened = factory.GetFwDataMiniLcmApi(_project, true);
+        reopened.ReadWholeLexicon();
+        await reopened.UpdateEntry(_entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LiteralMeaning["en"], new RichString("new", "en")));
+        reopened.Save();
+        await factory.CloseProjectAsync(_project);
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(">new</");
+    }
 }
