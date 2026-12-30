@@ -70,7 +70,7 @@ public static class OrderPicker
             (null, _) => next.Order - 1,
             // If the next item has been shifted previous the previous item, then between is likely not the actual intent,
             // so we revert to only using previous
-            _ => previous.Order < next.Order ? ((previous.Order * (between!.MoreToCome + 1)) + next.Order) / (between.MoreToCome + 2) : previous.Order + 1,
+            _ => previous.Order < next.Order ? Between(previous.Order, next.Order) : previous.Order + 1,
         };
         var taken = items.Where(item => getId(item) != movedId).Select(item => item.Order).ToList();
         // With only one of its neighbours to go by, because the other one is gone or was moved to its other side,
@@ -80,18 +80,24 @@ public static class OrderPicker
             : next is not null && previousId is not null && taken.Exists(o => o < next.Order && o > order);
         if (!jumpsOver && !taken.Contains(order)) return order;
 
-        // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
+        // Nothing could be placed between two siblings with the same order, so go between it and the nearest sibling instead, with room for those that come next.
         // An item without a next id was put last, and one without a previous id first. They go to that end of the list,
         // because just past the sibling that has the order can be between a sense and its subsense, and FieldWorks would nest it there.
         if (previous is not null)
         {
-            return nextId is null ? taken.Max() + 1 : (previous.Order + taken.Where(o => o > previous.Order).DefaultIfEmpty(order).Min()) / 2;
+            return nextId is null ? taken.Max() + 1 : Between(previous.Order, taken.Where(o => o > previous.Order).DefaultIfEmpty(order).Min());
         }
         if (next is not null)
         {
-            return previousId is null ? taken.Min() - 1 : (taken.Where(o => o < next.Order).DefaultIfEmpty(order).Max() + next.Order) / 2;
+            return previousId is null ? taken.Min() - 1 : Between(taken.Where(o => o < next.Order).DefaultIfEmpty(order).Max(), next.Order);
         }
         return order;
+
+        double Between(double low, double high)
+        {
+            var more = between?.MoreToCome ?? 0;
+            return ((low * (more + 1)) + high) / (more + 2);
+        }
     }
 
     // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
