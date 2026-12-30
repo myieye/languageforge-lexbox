@@ -540,7 +540,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         // OpaqueChange is an unregistered change type (its EntityType is null), so we can't name it meaningfully.
         if (change is OpaqueChange) return "Unknown";
         if (isRestore && change.Undeletes()) return $"Restore{change.EntityType?.Name}".Humanize();
-        if (change is SetReviewMarkChange mark) return mark.Seen is null ? "Remove reviewed mark" : "Mark as reviewed";
+        if (change is SetReviewMarkChange mark) return mark.Removed ? "Remove reviewed mark" : "Mark as reviewed";
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();
