@@ -42,8 +42,17 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
         yield return create;
         // One that is there already isn't created again, so it stays where it is
         if (sense is null || sense.Pictures.Exists(p => p.Id == create.PictureId)) yield break;
-        var order = OrderPicker.PickFreeOrder(sense.Pictures, between);
+        var (room, order) = PickPlace(sense, between);
+        foreach (var change in room) yield return change;
         if (order != OrderPicker.PickOrder(sense.Pictures, create.Between)) yield return new ReorderSensePictureChange(create.PictureId, senseId, order);
+    }
+
+    /// <returns>the changes that make room for it, and its order after those</returns>
+    private static (IChange[] Room, double Order) PickPlace(Sense sense, BetweenPosition? between, Guid? movedId = null)
+    {
+        var moved = OrderPicker.MakeRoom(sense.Pictures, between, movedId);
+        List<Picture> pictures = [.. sense.Pictures.Select(p => moved.Find(m => m.Id == p.Id) ?? p)];
+        return ([.. moved.Select(p => new ReorderSensePictureChange(p.Id, sense.Id, p.Order))], OrderPicker.PickFreeOrder(pictures, between, movedId));
     }
 
     private async Task VerifySenseBelongsToEntry(Guid entryId, Guid senseId)
@@ -135,7 +144,8 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
 
     private async Task Reorder(Sense sense, Guid pictureId, BetweenPosition between)
     {
-        await harmonyChangeWriter.AddChange(new ReorderSensePictureChange(pictureId, sense.Id, OrderPicker.PickFreeOrder(sense.Pictures, between, pictureId)));
+        var (room, order) = PickPlace(sense, between, pictureId);
+        await harmonyChangeWriter.AddChanges([.. room, new ReorderSensePictureChange(pictureId, sense.Id, order)]);
     }
 
     /// <summary>

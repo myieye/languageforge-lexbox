@@ -49,6 +49,34 @@ public static class OrderPicker
             ? items.Select(s => s.Order).DefaultIfEmpty().Max() + 1
             : PickFreeOrder(items, item => item.Id, between, movedId);
 
+    /// <summary>
+    /// Pictures got the same position when two devices each added one, and nothing fits between those. The later ones have to move up first.
+    /// </summary>
+    /// <param name="movedId">The picture that is moved, if it is in the list already</param>
+    /// <returns>copies of the pictures that move up, with their new order</returns>
+    public static List<Picture> MakeRoom(List<Picture> pictures, BetweenPosition? between, Guid? movedId = null)
+    {
+        if (between is null or { Previous: null } or { Next: null }) return []; // there is always room at the ends
+        var others = pictures.Where(p => p.Id != movedId).ToList();
+        others.Sort(Picture.ComparePictures);
+        var previous = others.FindIndex(p => p.Id == between.Previous);
+        var next = others.FindIndex(p => p.Id == between.Next);
+        // One of the two can be gone
+        if (previous < 0) previous = next - 1;
+        if (next < 0) next = previous + 1;
+        if (previous < 0 || next >= others.Count || previous >= next || others[previous].Order != others[next].Order) return [];
+
+        var order = others[next].Order;
+        var later = others.Skip(next).TakeWhile(p => p.Order == order).ToList();
+        var end = others.Skip(next + later.Count).FirstOrDefault()?.Order ?? order + later.Count + 1;
+        return [.. later.Select((picture, i) =>
+        {
+            var copy = picture.Copy();
+            copy.Order = order + (end - order) * (i + 1) / (later.Count + 1);
+            return copy;
+        })];
+    }
+
     private static double PickFreeOrder<T>(List<T> items, Func<T, Guid> getId, BetweenPosition? between, Guid? movedId) where T : class, IOrderableNoId
     {
         var previousId = between?.Previous;

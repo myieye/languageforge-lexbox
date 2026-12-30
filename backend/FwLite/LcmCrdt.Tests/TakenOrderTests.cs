@@ -131,6 +131,28 @@ public class TakenOrderTests : IAsyncLifetime
             .Equal(atTheStart ? [.. added, pictures[4], pictures[1], pictures[2], pictures[3]] : [pictures[0], .. added, pictures[4], pictures[2], pictures[3]]);
     }
 
+    /// <summary>Data can have such pictures already. The later ones move up, and the order stays.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PictureBetweenOnesThatShareAPosition_GoesThere(bool isNew)
+    {
+        await AddSenses(1);
+        var pictures = await AddPictures(5);
+        foreach (var id in pictures[1..4]) await _fixture.DataModel.AddChange(Guid.NewGuid(), new ReorderSensePictureChange(id, _senseIds[0], 2));
+        pictures = [.. (await GetPictures()).Select(p => p.Id)];
+        var placed = isNew ? Guid.NewGuid() : pictures[4];
+        var between = new BetweenPosition(pictures[1], pictures[2]);
+
+        if (isNew) await _fixture.Api.CreatePicture(_entryId, _senseIds[0], new Picture { Id = placed }, between);
+        else await _fixture.Api.MovePicture(_entryId, _senseIds[0], placed, between);
+
+        Guid[] expected = isNew ? [pictures[0], pictures[1], placed, .. pictures[2..]] : [pictures[0], pictures[1], placed, pictures[2], pictures[3]];
+        (await GetPictures()).Select(p => p.Id).Should().Equal(expected);
+        await _fixture.DataModel.RegenerateSnapshots();
+        (await GetPictures()).Select(p => p.Id).Should().Equal(expected);
+    }
+
     private async Task<Guid[]> AddPictures(int count)
     {
         var ids = new Guid[count];

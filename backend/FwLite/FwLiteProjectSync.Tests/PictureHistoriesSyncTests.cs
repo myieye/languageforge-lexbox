@@ -16,7 +16,6 @@ namespace FwLiteProjectSync.Tests;
 /// <summary>
 /// Every pair of one step in FW Lite and one in FieldWorks on three pictures, from several positions, each in an entry of its own.
 /// After the sync a second pair follows, on what the first one left.
-/// Nothing fits between two pictures that share a position, so one that is put there can end up behind them. All others have to stay.
 /// </summary>
 public class PictureHistoriesSyncTests : IAsyncLifetime
 {
@@ -36,8 +35,6 @@ public class PictureHistoriesSyncTests : IAsyncLifetime
     /// <param name="To">where it is afterwards</param>
     private record Step(StepKind Kind, int From = 0, int To = 0)
     {
-        /// <summary>When two neighbours change places, the sync can't know which of them was moved</summary>
-        public bool Moves(int index) => Kind is StepKind.Move && (From == index || (To == index && Math.Abs(To - From) == 1));
         public bool KeepsOrder => Kind is StepKind.None or StepKind.Delete;
         public override string ToString() => Kind switch { StepKind.None => "nothing", StepKind.Delete => $"delete {From}", StepKind.Add => $"add at {To}", _ => $"move {From} to {To}" };
     }
@@ -51,7 +48,6 @@ public class PictureHistoriesSyncTests : IAsyncLifetime
         public double[] Positions => positions;
         public Step CrdtStep { get; set; } = new(StepKind.None);
         public Step FwDataStep { get; set; } = new(StepKind.None);
-        public bool SharesPositions { get; set; }
         public List<Guid> CrdtOrder { get; set; } = [];
         public List<Guid> FwDataOrder { get; set; } = [];
         public string Log { get; set; } = $"[{string.Join(" ", positions)}]";
@@ -110,11 +106,10 @@ public class PictureHistoriesSyncTests : IAsyncLifetime
     {
         foreach (var history in histories)
         {
-            history.SharesPositions = (await Crdt.GetSense(history.EntryId, history.SenseId))!.Pictures.GroupBy(p => p.Order).Any(g => g.Count() > 1);
             history.CrdtOrder = await Do(Crdt, history, history.CrdtStep);
             history.FwDataOrder = await Do(FwData, history, history.FwDataStep);
             history.Log += $", FW Lite: {history.CrdtStep}, FieldWorks: {history.FwDataStep}";
-            if (!history.SharesPositions && !(await Order(Crdt, history)).SequenceEqual(history.CrdtOrder)) faults.Add($"{history.Log}: not where FW Lite put it, before the sync");
+            if (!(await Order(Crdt, history)).SequenceEqual(history.CrdtOrder)) faults.Add($"{history.Log}: not where FW Lite put it, before the sync");
         }
 
         await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
@@ -130,12 +125,6 @@ public class PictureHistoriesSyncTests : IAsyncLifetime
             var deleted = before.Where(id => !crdt.Contains(id) || !fwData.Contains(id)).ToList();
             if (!(await Order(Crdt, history)).SequenceEqual(order)) faults.Add($"{result}: another order in FW Lite");
             if (!order.ToHashSet().SetEquals(crdt.Union(fwData).Except(deleted))) faults.Add($"{result}: not the right pictures");
-            if (history.SharesPositions)
-            {
-                List<Guid> untouched = [.. before.Where((_, i) => !history.CrdtStep.Moves(i) && !history.FwDataStep.Moves(i)).Except(deleted)];
-                if (!order.Where(untouched.Contains).SequenceEqual(untouched)) faults.Add($"{result}: one that nobody moved is elsewhere");
-                continue;
-            }
             if (history.CrdtStep.KeepsOrder && !order.SequenceEqual(fwData.Except(deleted))) faults.Add($"{result}: not the order of FieldWorks");
             if (history.FwDataStep.KeepsOrder && !order.SequenceEqual(crdt.Except(deleted))) faults.Add($"{result}: not the order of FW Lite");
             var both = crdt.Intersect(fwData).ToList();
