@@ -653,7 +653,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
 
   it('a correction does not replace the one that somebody else made', async () => {
     const words = open();
-    const word = words.addText('nyumb');
+    const word = words.addText(undefined, 'nyumb');
     await settled(words);
     const {id} = only();
     entries.get(id)!.lexemeForm.seh = 'nyumbani';
@@ -665,7 +665,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
   it('a correction replaces the own text, of which the answer got lost', async () => {
     const words = open();
     failNext.createEntry = 'after';
-    const word = words.addText('nyumb');
+    const word = words.addText(undefined, 'nyumb');
     await settled(words);
     words.setWord(word, 'nyumba');
     await settled(words);
@@ -684,7 +684,7 @@ describe('the word on the card was changed by somebody else, and then it gets so
     words.setGloss(words.current!, 'chair');
     await settled(words);
     words.addPhoto(photo());
-    words.addText('benchi');
+    words.addText(undefined, 'benchi');
     await settled(words);
     expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['kiti', 'benchi']);
   });
