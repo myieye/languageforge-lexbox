@@ -29,7 +29,7 @@ public class ReviewMarkAndSenseParentUpgradeTests : IAsyncLifetime
         var markId = ReviewMark.IdFor(entry.Id);
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetReviewMarkChange(markId, entry.Id, seen));
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetSenseParentChange(subsense, parent));
-        await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetReviewMarkChange(markId, entry.Id, null));
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetReviewMarkChange(markId, entry.Id, null, removed: true));
         await _fixture.DataModel.AddChange(Guid.NewGuid(), new SetReviewMarkChange(markId, entry.Id, seen));
         await _fixture.Api.UpdateSense(entry.Id, subsense, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "edited"));
         string[] types = ["Entry", "Sense", "ReviewMark"];
