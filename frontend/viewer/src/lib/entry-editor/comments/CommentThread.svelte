@@ -19,6 +19,7 @@
 
   let {
     threadView,
+    subject,
     canComment,
     canResolve,
     saving,
@@ -35,6 +36,8 @@
     onMarkUnread,
   }: {
     threadView: ThreadView;
+    /** Given where no heading says what it is about. */
+    subject?: string;
     canComment: boolean;
     canResolve: boolean;
     saving: boolean;
@@ -73,6 +76,7 @@
 </script>
 
 <section
+  data-thread-id={threadView.thread.id}
   in:slide={{duration: threadArrived && !prefersReducedMotion.current ? 250 : 0}}
   class={cn(
     'shrink-0 overflow-hidden rounded-lg border border-border',
@@ -92,6 +96,9 @@
         />
       {/if}
       <div class="min-w-0 flex-1">
+        {#if subject}
+          <p dir="auto" class="m-0 truncate text-xs font-medium">{subject}</p>
+        {/if}
         {#if !expanded && firstComment}
           <p class="m-0 truncate text-xs text-muted-foreground">
             {firstComment.text}

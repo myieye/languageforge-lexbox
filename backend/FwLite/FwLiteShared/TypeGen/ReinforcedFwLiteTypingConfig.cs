@@ -117,6 +117,7 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(LcmFileMetadata),
                 typeof(ViewField),
                 typeof(ViewWritingSystem),
+                typeof(EntryComments),
             ],
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(exportBuilder =>
         {

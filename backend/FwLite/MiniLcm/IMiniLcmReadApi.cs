@@ -137,6 +137,11 @@ public partial interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
+    /// <summary>Everything said about an entry, its senses and its examples, also about those that were deleted.</summary>
+    Task<EntryComments> GetEntryComments(Guid entryId)
+    {
+        throw new NotSupportedException("Comments are only supported by CRDT projects");
+    }
     Task<CommentThread?> GetCommentThread(Guid id)
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
@@ -157,6 +162,12 @@ public partial interface IMiniLcmReadApi
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
     }
+    /// <summary>The unread ones of <see cref="GetEntryComments"/>.</summary>
+    IAsyncEnumerable<UserComment> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        throw new NotSupportedException("Comments are only supported by CRDT projects");
+    }
+    /// <summary>Without a thread, those that <see cref="GetUnreadCommentsForEntry"/> finds in some entry: not those of deleted entries.</summary>
     Task<int> CountUnreadComments(Guid? threadId = null)
     {
         throw new NotSupportedException("Comments are only supported by CRDT projects");
