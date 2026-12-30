@@ -28,7 +28,7 @@ test.describe('Comments on a meaning or example', () => {
           {...sense, id: ids.house, gloss: {en: 'house'}, exampleSentences: [example]},
           {...sense, id: ids.roof, gloss: {en: 'roof'}},
         ],
-      } as never, {} as never);
+      }, {} as never);
     }, {entryId, ids});
   });
 
@@ -183,7 +183,7 @@ test.describe('Comments on a meaning or example', () => {
 
   test('can be written with a role that may only comment, and only read without it', async ({page}) => {
     await page.evaluate(async () => {
-      window.__PLAYWRIGHT_UTILS__.setWrite(false);
+      await window.__PLAYWRIGHT_UTILS__.setWrite(false);
       await window.__PLAYWRIGHT_UTILS__.enableComments();
     });
     await open();
