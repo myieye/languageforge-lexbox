@@ -53,9 +53,33 @@ function asPromise<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- never shown
+const contents = new WeakMap<Blob, Promise<ArrayBuffer>>();
+
+/** A recording is stored again with each new piece */
+function contentOf(piece: Blob): Promise<ArrayBuffer> {
+  let content = contents.get(piece);
+  if (!content) contents.set(piece, content = piece.arrayBuffer());
+  return content;
+}
+
+/** Safari refuses files in a private window, and then the whole word with them, but not what is in them. */
+async function withoutBlobs({recording, photo, ...word}: StoredWord) {
+  const [sound, picture] = await Promise.all([recording, photo]
+    .map(async file => file && {...file, pieces: await Promise.all(file.pieces.map(contentOf))}));
+  return {...word, recording: sound, photo: picture};
+}
+
+function withBlobs({recording, photo, ...word}: Awaited<ReturnType<typeof withoutBlobs>>): StoredWord {
+  const [sound, picture] = [recording, photo].map(file => file && {...file, pieces: file.pieces.map(piece => new Blob([piece]))});
+  return {...word, recording: sound, photo: picture};
+}
+
 /** On this device, and unlike the session storage it survives closing the app. */
 export class IndexedDbWordStore implements WordStore {
   #database: Promise<IDBDatabase> | undefined;
+  /** Reading a file takes a moment, and an older state of a word must not come after a newer one or its removal */
+  #written: Promise<unknown> = Promise.resolve();
 
   #open(): Promise<IDBDatabase> {
     if (!this.#database) {
@@ -85,15 +109,25 @@ export class IndexedDbWordStore implements WordStore {
   }
 
   async all(project: string): Promise<StoredWord[]> {
-    const words = await this.#run('readonly', table => table.getAll() as IDBRequest<StoredWord[]>);
-    return words.filter(word => word.project === project).sort((a, b) => a.addedAt - b.addedAt);
+    const words = await this.#run('readonly', table => table.getAll() as IDBRequest<Parameters<typeof withBlobs>[0][]>);
+    return words.filter(word => word.project === project).sort((a, b) => a.addedAt - b.addedAt).map(withBlobs);
   }
 
-  async put(word: StoredWord): Promise<void> {
-    await this.#run('readwrite', table => table.put(word));
+  put(word: StoredWord): Promise<void> {
+    const content = withoutBlobs(word);
+    return this.#write(async () => {
+      const stored = await content;
+      await this.#run('readwrite', table => table.put(stored));
+    });
   }
 
-  async delete(id: string): Promise<void> {
-    await this.#run('readwrite', table => table.delete(id));
+  delete(id: string): Promise<void> {
+    return this.#write(() => this.#run('readwrite', table => table.delete(id)));
+  }
+
+  #write(action: () => Promise<void>): Promise<void> {
+    const result = this.#written.then(action);
+    this.#written = result.catch(() => undefined);
+    return result;
   }
 }
