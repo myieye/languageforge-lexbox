@@ -18,6 +18,7 @@ describe('Autosave', () => {
   const takeBack = vi.fn();
   const onNotSaved = vi.fn(() => takeBack);
   let refuse: (after: Word) => boolean;
+  let refuseUnchanged = false;
   const onSave = vi.fn();
 
   function start() {
@@ -31,6 +32,7 @@ describe('Autosave', () => {
           if (!saved || refuse(after)) return Promise.reject(new Error('Simulated refusal'));
           const changed = Object.entries(after).filter(([key, value]) => before[key as keyof Word] !== value);
           const isNewer = ([key, value]: [string, unknown]) => ![before[key as keyof Word], value].includes(saved![key as keyof Word]);
+          if (onlyIfUnchanged && refuseUnchanged && onSave.mock.calls.length < 50) return Promise.resolve(undefined);
           if (onlyIfUnchanged && changed.some(isNewer)) return Promise.resolve(undefined);
           saved = {...saved, ...Object.fromEntries(changed)};
           return Promise.resolve({...saved});
@@ -47,6 +49,7 @@ describe('Autosave', () => {
     onNotSaved.mockClear();
     takeBack.mockClear();
     refuse = () => false;
+    refuseUnchanged = false;
     onSave.mockReset();
     start();
   });
@@ -96,6 +99,14 @@ describe('Autosave', () => {
       await settled();
       expect(saved?.gloss).toBe('newer elsewhere');
       expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed offline'], undefined);
+    });
+
+    it('gives up, and offers the text, when it is refused although nobody changed it', async () => {
+      refuseUnchanged = true;
+      autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
+      await settled();
+      expect(onSave.mock.calls.length).toBeLessThan(10);
+      expect(onNotSaved.mock.calls.map((call: unknown[]) => call[1])).toEqual([['typed']]);
     });
 
     it('an ordinary edit wins', async () => {
