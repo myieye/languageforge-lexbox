@@ -26,7 +26,8 @@ public static class CustomFieldDefinitionSync
 
         public override async Task<int> Replace(CustomFieldDefinition before, CustomFieldDefinition after)
         {
-            if (before == after) return 0;
+            // The id is the same however the accents in the name are stored, and an update can't change the name
+            if (before == after with { Name = before.Name }) return 0;
             await api.UpdateCustomFieldDefinition(after);
             return 1;
         }
