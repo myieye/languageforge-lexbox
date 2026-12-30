@@ -61,7 +61,7 @@
 </script>
 
 <AlertDialog.Root open={!!operation} onOpenChange={(open) => { if (!open) onResult('deny'); }}>
-  <AlertDialog.Content class="max-w-lg" data-testid={preview ? 'plugin-preview-write-dialog' : 'plugin-write-dialog'}>
+  <AlertDialog.Content class="max-w-lg max-h-[calc(100dvh-1rem)] overflow-y-auto" data-testid={preview ? 'plugin-preview-write-dialog' : 'plugin-write-dialog'}>
     <AlertDialog.Header>
       <AlertDialog.Title class="flex items-center gap-2">
         <Icon icon={preview ? 'i-mdi-eye-outline' : 'i-mdi-puzzle'} class="text-primary" />
