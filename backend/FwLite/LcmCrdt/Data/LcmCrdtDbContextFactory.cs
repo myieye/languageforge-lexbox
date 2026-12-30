@@ -30,16 +30,17 @@ public class LcmCrdtDbContextFactory(DbContextOptions<LcmCrdtDbContext> options,
     }
 
     /// <summary>Rolls everything back when <paramref name="action"/> throws. Not for calls in parallel: they would share a connection.</summary>
-    public async Task InTransaction(Func<Task> action)
+    public async Task<T> InTransaction<T>(Func<Task<T>> action)
     {
         if (IsInTransaction) throw new InvalidOperationException("SQLite can't nest transactions");
         await using var dbContext = CreateDbContext();
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
         var shared = new SharedTransaction(dbContext.Database.GetDbConnection(), transaction.GetDbTransaction());
         _shared.Value = shared;
+        T result;
         try
         {
-            await action();
+            result = await action();
         }
         finally
         {
@@ -47,6 +48,7 @@ public class LcmCrdtDbContextFactory(DbContextOptions<LcmCrdtDbContext> options,
             shared.Ended = true;
         }
         await transaction.CommitAsync();
+        return result;
     }
 
     private class SharedTransaction(DbConnection connection, DbTransaction transaction)

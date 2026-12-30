@@ -15,7 +15,7 @@ public class SaveAtOnceTests : IAsyncLifetime
     /// <summary>The last call that <see cref="Edited(Entry)"/> leads to</summary>
     public const string LastStep = nameof(IMiniLcmApi.AddPublication);
 
-    private static readonly Publication Main = new() { Id = new("0b7a2c55-2f9e-4d0c-8d6c-6f2f0f8c9a01"), Name = { ["en"] = "Main" } };
+    public static readonly Publication Main = new() { Id = new("0b7a2c55-2f9e-4d0c-8d6c-6f2f0f8c9a01"), Name = { ["en"] = "Main" } };
 
     private readonly MiniLcmApiFixture _fixture = MiniLcmApiFixture.Create(fileBacked: true);
     private Entry _entry = null!;
@@ -127,6 +127,22 @@ public class SaveAtOnceTests : IAsyncLifetime
         var sense = _entry.Senses[0];
         var example = sense.ExampleSentences[0];
         await ShouldSaveNothing(() => Api.UpdateExampleSentence(_entry.Id, sense.Id, example, Edited(example), FailingAt(nameof(IMiniLcmApi.AddTranslation))));
+    }
+
+    [Fact]
+    public async Task UpdateOfSomethingThatIsDeletedByNow_SavesNothing()
+    {
+        var sense = _entry.Senses[0];
+        var example = sense.ExampleSentences[0];
+
+        await Api.DeleteExampleSentence(_entry.Id, sense.Id, example.Id);
+        await ShouldSaveNothing(() => Api.UpdateExampleSentence(_entry.Id, sense.Id, example, Edited(example)));
+
+        await Api.DeleteSense(_entry.Id, sense.Id);
+        await ShouldSaveNothing(() => Api.UpdateSense(_entry.Id, sense, Edited(sense)));
+
+        await Api.DeleteEntry(_entry.Id);
+        await ShouldSaveNothing(() => Api.UpdateEntry(_entry, Edited(_entry)));
     }
 
     [Fact]
