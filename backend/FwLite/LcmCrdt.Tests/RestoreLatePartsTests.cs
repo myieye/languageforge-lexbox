@@ -92,6 +92,11 @@ public class RestoreLatePartsTests : IAsyncLifetime
             var sense = await api.CreateSense(w.Word, NewSense("new", "new example"));
             await api.MoveSense(w.Other, sense.Id, new(null, w.OtherSense), MoveKind.Reparent);
         },
+        ["moves a meaning in, then back"] = async (api, w) =>
+        {
+            await api.MoveSense(w.Word, w.OtherSense, new(null, w.Sense), MoveKind.Reparent);
+            await api.MoveSense(w.Other, w.OtherSense, new(null, null), MoveKind.Reparent);
+        },
         ["adds a meaning, then deletes it"] = async (api, w) =>
         {
             var sense = await api.CreateSense(w.Word, NewSense("new", "new example"));
