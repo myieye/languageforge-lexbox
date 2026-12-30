@@ -7,9 +7,11 @@ const pick = (list, r) => list[Math.floor(r * list.length)];
 export const wide = {
   // ---- deleting and restoring
   async shownIds() {
-    return this.p.evaluate(() => { const e = JSON.parse(document.querySelector('details code').textContent); return {id: e.id, senses: e.senses.map((s) => ({id: s.id, examples: s.exampleSentences.map((x) => x.id)}))}; }).catch(() => undefined);
+    return this.p.evaluate(() => { const e = JSON.parse(document.querySelector('details code').textContent); return {id: e.id, json: e, senses: e.senses.map((s) => ({id: s.id, examples: s.exampleSentences.map((x) => x.id)}))}; }).catch(() => undefined);
   },
   async confirmDelete(id) {
+    const {json} = await this.shownIds() ?? {};
+    const object = !json || json.id === id ? json : json.senses.find((s) => s.id === id) ?? json.senses.flatMap((s) => s.exampleSentences).find((x) => x.id === id);
     await wait(250);
     const dialog = this.p.getByRole('alertdialog').or(this.p.getByRole('dialog')).last();
     if (!(await dialog.count())) return 'no question';
@@ -17,7 +19,7 @@ export const wide = {
     for (let i = 0; i < 20 && await dialog.count(); i++) await wait(50);
     if (this.model.children(id).some((c) => this.p.robot.pending?.key.startsWith(c + '/'))) this.p.robot.pending = undefined;
     this.goneFor(id, (p) => p !== this.p);
-    this.model.remove(id, {sure: this.healthy});
+    this.model.remove(id, object, {sure: this.healthy});
     return id;
   },
   /** Text that somebody is typing in what is deleted now: the app has to mention it. */
@@ -60,6 +62,55 @@ export const wide = {
     await wait(this.healthy ? 800 : 100);
     if (this.model.removed.has(id)) this.model.restore(id);
     return id;
+  },
+
+  /** An older version of a meaning, from its history */
+  async version([which, version]) {
+    const ids = await this.shownIds(), n = Math.floor(which * (ids?.senses.length ?? 0));
+    if (!ids?.senses.length || !(await this.click(this.p.getByRole('button', {name: new RegExp(`^History of (Meaning|Sense) ${n + 1}$`)})))) return 'nowhere';
+    await wait(900);
+    const rows = this.dialog().locator('[role=row],[role=option],li button,[data-row]').filter({hasText: /\w/}), count = await rows.count();
+    if (count) await this.click(rows.nth(Math.floor(version * count)));
+    await wait(400);
+    const what = version < 0.5 ? 'Restore this version' : 'Undo this change';
+    if (await this.click(this.dialog().getByRole('button', {name: what}))) {
+      await wait(500);
+      if (await this.click(this.dialog().getByRole('button', {name: /^\W*(Restore|Undo)$/}))) {
+        this.model.olderVersion(ids.senses[n].id);
+        await wait(700);
+        await this.p.keyboard.press('Escape');
+        return `${what}: ${ids.senses[n].id}`;
+      }
+      await this.p.keyboard.press('Escape');
+    }
+    await this.p.keyboard.press('Escape');
+    return `history of ${count} versions`;
+  },
+  async merge([which, , , letter]) {
+    const id = this.openEntry();
+    if (!id || !(await this.click(this.p.getByRole('button', {name: 'More options'})))) return 'nowhere';
+    await wait(250);
+    if (!(await this.click(this.p.getByText(/^\s*Merge with another/)))) { await this.p.keyboard.press('Escape'); return 'no button'; }
+    await wait(500);
+    await this.p.keyboard.type(pick(['m', 'n', 'z'], letter));
+    await wait(900);
+    const rows = this.dialog().locator('section li button, [role=row], [role=option]').filter({hasText: /\w/}), n = await rows.count();
+    if (!n || !(await this.click(rows.nth(Math.floor(which * Math.min(n, 5)))))) { await this.p.keyboard.press('Escape'); await this.p.keyboard.press('Escape'); return 'nothing to merge with'; }
+    await wait(1200);
+    const page = (await this.p.locator('main').last().innerText().catch(() => '')) ?? '', between = this.p.url().match(/[0-9a-f-]{36}/g) ?? [];
+    const button = this.p.getByRole('button', {name: /^\W*Merge (words|entries)$/}).last();
+    if (!(await button.isEnabled({timeout: 500}).catch(() => false))) return 'cannot be merged: ' + page.replace(/\s+/g, ' ').slice(0, 80);
+    this.said += '\n' + page.split(/Will be lost/).slice(1).join(' ');
+    this.model.loosen([...new Set([id, ...between])]);
+    await this.click(button);
+    await wait(1200);
+    return between.join(' + ');
+  },
+  async undoMerge() {
+    const button = this.p.getByRole('button', {name: /^\W*Undo merge$/}).or(this.p.locator('[data-sonner-toast]').getByRole('button', {name: 'Undo'}));
+    if (!(await button.count())) await this.back();
+    if (!(await button.count()) || !(await this.click(button))) return 'nothing to undo';
+    await wait(900);
   },
 
   // ---- another person
@@ -107,7 +158,7 @@ export const wide = {
     this.goneFor(id, () => true);
     if (id === e.id) await this.app.api(this.code, 'DELETE', 'entry/' + id);
     else await this.app.api(this.code, 'PUT', 'entry/' + e.id, {before: e, after: {...e, senses: e.senses.filter((s) => s.id !== id)}});
-    this.model.remove(id);
+    this.model.remove(id, id === e.id ? e : e.senses.find((s) => s.id === id));
     return id;
   },
 
@@ -159,10 +210,18 @@ export const wide = {
       await wait(400);
     }
     if (!(await this.dialog().count())) {
-      const rows = this.p.locator('[data-task-id]'), fields = this.p.locator('[data-field-key]');
-      if (await fields.count()) { await this.click(fields.nth(Math.floor(which * await fields.count()))); await wait(300); }
-      if (await rows.count()) await this.click(rows.nth(Math.floor(speed * await rows.count())));
-      await wait(700);
+      if (!/taskId=/.test(this.p.url()) || await this.p.getByRole('button', {name: 'Back to tasks'}).count()) {
+        await this.click(this.p.getByRole('button', {name: 'Back to tasks'}).last(), {timeout: 200});
+        await wait(300);
+        // something is missing in these
+        const fields = this.p.locator('[data-field-key="sense:definition"],[data-field-key="example-sentence:translations"],[data-field-key="entry:citationForm"]'), n = await fields.count();
+        if (n) { await this.click(fields.nth(Math.floor(which * 10 * n) % n)); await wait(300); }
+        const rows = this.p.locator('[data-task-id]').filter({hasText: /Fre|French/});
+        if (!/taskId=/.test(this.p.url()) && await rows.count()) await this.click(rows.last());
+        await wait(700);
+      }
+      if (!(await this.dialog().count())) await this.openWord([speed]);
+      await wait(500);
     }
     if (!(await this.dialog().count())) return 'no task';
     const typed = await this.type([which, 1, 0, speed]);
@@ -174,7 +233,7 @@ export const wide = {
   typedInTask(place, before, after) {
     const {robot} = this.p;
     let item = robot.task;
-    if (!item) this.model.items.push(item = robot.task = {kind: 'task', page: this.p, status: 'maybe', values: new Map()});
+    if (!item) this.model.items.push(item = robot.task = {kind: 'task', page: this.p, status: 'open', values: new Map()});
     const old = this.model.items.find((i) => i.kind === 'task' && i !== item && i.values.get(place) === before && before);
     if (old) old.values.delete(place);
     item.values.set(place, after);

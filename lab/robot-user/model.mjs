@@ -38,6 +38,12 @@ export class Model {
   /** {kind, parent, values: Map(field/ws -> text), status: open | submitted | kept | dropped | maybe} */
   items = [];
   removed = new Map();
+  /** Marks that have to be somewhere, or in a message: of merged words, whose texts move and are joined */
+  somewhere = new Set();
+  /** Places of merged words, or of what a version was restored of */
+  loose = new Set();
+  /** Every text that was ever expected in a place */
+  past = new Map();
 
   constructor(flat) {
     this.adopt(flat);
@@ -49,6 +55,8 @@ export class Model {
     return this.places.get(key) ?? new Set(['']);
   }
   expect(key, ...texts) {
+    this.past.set(key, new Set([...(this.past.get(key) ?? []), ...this.allowed(key)]));
+    texts.map(tidy).forEach((text) => this.loose.has(key.split('/')[0]) && tokens(text).forEach((t) => this.somewhere.add(t)));
     this.places.set(key, new Set(texts.map(tidy)));
   }
   /** Either what was expected so far, or this */
@@ -60,7 +68,11 @@ export class Model {
     for (const i of ids) for (const [k, v] of this.places) if (k.endsWith('/@in') && v.has(i)) ids.push(k.split('/')[0]);
     return ids;
   }
-  remove(id, {sure = true} = {}) {
+  /** @param object as JSON, to know which of the new objects are in it */
+  remove(id, object, {sure = true} = {}) {
+    const inIt = tokens(JSON.stringify(object ?? ''));
+    for (const item of this.items) if (['submitted', 'open'].includes(item.status) && !/message|comment/.test(item.kind)
+      && (item.parent === id || object && JSON.stringify(object).includes(item.parent ?? '-') || inIt.some((t) => [...item.values.values()].join().includes(t)))) item.status = 'maybe';
     const kept = [];
     for (const i of this.children(id)) for (const [k, v] of this.places) {
       if (!k.startsWith(i + '/')) continue;
@@ -72,6 +84,21 @@ export class Model {
   restore(id) {
     for (const [k, v] of this.removed.get(id) ?? []) this.places.set(k, new Set([...v, ...(this.places.get(k)?.size > 1 ? this.places.get(k) : [])]));
     this.removed.delete(id);
+  }
+  /** From now on it only matters that every text is still somewhere */
+  loosen(ids) {
+    for (const id of ids.flatMap((i) => this.children(i))) {
+      this.loose.add(id);
+      for (const [k, v] of this.places) if (k.startsWith(id + '/') && v.size === 1) tokens([...v][0]).forEach((t) => this.somewhere.add(t));
+    }
+    for (const item of this.items) if (['submitted', 'open'].includes(item.status) && item.kind !== 'comment') {
+      for (const v of item.values.values()) tokens(v).forEach((t) => this.somewhere.add(t));
+      item.status = 'maybe'; // which of them are in the merged words isn't known here
+    }
+  }
+  /** An older version came back: each text of the object is one it had before */
+  olderVersion(id) {
+    for (const i of this.children(id)) for (const k of [...this.places.keys()].filter((k) => k.startsWith(i + '/'))) this.places.set(k, new Set([...this.allowed(k), ...(this.past.get(k) ?? []), '']));
   }
 
   /**
@@ -86,7 +113,7 @@ export class Model {
       const row = {kind, place, expected, found, lost};
       if (covered(said)) notes.push({...row, why: 'said'});
       else if (covered(drafts)) notes.push({...row, why: 'draft'});
-      else findings.push(row);
+      else findings.push({...row, lost: lost.filter((t) => !said.includes(t) && !drafts.includes(t))});
     };
     for (const item of this.items) {
       const all = [...item.values.values()].join(' ');
@@ -96,7 +123,7 @@ export class Model {
       for (const [place, v] of item.values) { // a task doesn't say which object it is about
         const key = [...actual.keys()].find((k) => k.endsWith('/' + place) && actual.get(k) === v);
         if (key && this.places.has(key.split('/')[0] + '/@in')) this.expect(key, v);
-        else if (!key && item.status !== 'maybe') report('text of a task', place, v, '');
+        else if (!key && item.status !== 'maybe' && !(item.status === 'open' && screen.includes(tokens(v)[0]))) report('text of a task', place, v, '');
       }
     }
     // text typed later in what was added since is compared with that object
@@ -111,9 +138,12 @@ export class Model {
     for (const key of new Set([...this.places.keys(), ...actual.keys()])) {
       if (!known.has(key.split('/')[0])) continue;
       const found = actual.get(key) ?? '';
+      if (this.loose.has(key.split('/')[0])) continue;
       const allowed = this.allowed(key);
       if (!allowed.has(found)) report('changed', key, [...allowed], found);
     }
+    const everything = [...actual.values()].join(' ') + comments.join(' ');
+    for (const t of this.somewhere) if (!everything.includes(t)) report('gone after a merge', '', t, '');
     const seen = new Set();
     for (const item of this.items) {
       const values = [...item.values].map(([k, v]) => [k, tidy(v)]).filter(([, v]) => v);
@@ -154,16 +184,16 @@ export class Model {
         const at = mine.flatMap(([, places]) => [...places].filter(([p]) => p === place).map(([, x]) => x)).join(' ');
         report(`text of new ${item.kind}`, place, v, at);
       }
-      for (const [id, places] of mine) for (const [place, v] of places) if (!place.startsWith('@') && !later(id, place) && !values.some(([p, x]) => p === place && x === v))
+      for (const [id, places] of mine) for (const [place, v] of places) if (!place.startsWith('@') && !later(id, place) && !this.loose.size && !this.items.some((i) => [...i.values].some(([p, x]) => p === place && tidy(x) === v)))
         findings.push({kind: 'unexpected text in new ' + item.kind, place: id + '/' + place, expected: '', found: v});
       if (item.parent && item.kind !== 'word' && !mine.some(([, places]) => places.get('@in') === item.parent) && !this.removed.has(item.parent))
         findings.push({kind: item.kind + ' in the wrong place', expected: item.parent, found: mine.map(([, v]) => v.get('@in'))});
     }
-    for (const [id, places] of added) if (!seen.has(id) && !(places.size === 1 && seen.has(places.get('@in')))) findings.push({kind: 'unexpected object', place: id, expected: '', found: Object.fromEntries(places)});
+    for (const [id, places] of added) if (!seen.has(id) && !this.loose.size && !(places.size === 1 && seen.has(places.get('@in')))) findings.push({kind: 'unexpected object', place: id, expected: '', found: Object.fromEntries(places)});
     // one text in two places
     const where = new Map();
     for (const [k, v] of actual) for (const t of new Set(tokens(v))) where.set(t, [...(where.get(t) ?? []), k]);
-    for (const [t, keys] of where) if (keys.length > 1 && !findings.some((f) => JSON.stringify(f).includes(t))) findings.push({kind: 'doubled', expected: t, found: keys});
+    for (const [t, keys] of where) if (keys.length > 1 && !this.loose.size && !findings.some((f) => JSON.stringify(f).includes(t))) findings.push({kind: 'doubled', expected: t, found: keys});
     return {findings, notes};
   }
 }

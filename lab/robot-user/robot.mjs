@@ -21,7 +21,7 @@ export const profiles = {
     back: 3, forward: 1, reload: 2, page: 2, comment: 2, size: 1, filter: 1, view: 1},
   wide: {type: 16, leave: 3, openWord: 6, step: 2, addMeaning: 3, addExample: 2, newWord: 3, submit: 5, cancel: 1, escape: 3, enter: 2,
     back: 3, forward: 1, reload: 2, page: 2, comment: 2, size: 2, filter: 1, view: 1, deleteMeaning: 1, deleteExample: 1, deleteWord: 1, restore: 2,
-    otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 1, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3},
+    otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 1, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3, version: 1.5, merge: 0.8, undoMerge: 0.8},
 };
 
 /** The same seed always gives the same list. `r` says which field, word etc., as a share of what there is then. */
@@ -125,7 +125,8 @@ export class Robot {
   /** All text fields that can be typed in, with the id of what they belong to. Those of a dialog, if one is open. */
   async fields() {
     return this.p.evaluate(() => {
-      const dialogs = [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter((d) => d.checkVisibility());
+      const dialogs = [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter((d) => d.checkVisibility() && d.dataset.state !== 'closed');
+      if (!dialogs.length && document.querySelector('[role=dialog][data-state=closed]')) return []; // it is just closing: nobody types that fast
       const root = dialogs.at(-1) ?? document;
       const json = [...document.querySelectorAll('details code')].map((c) => { try { return JSON.parse(c.textContent); } catch { return undefined; } }).find((e) => e?.senses);
       const anchors = [...document.querySelectorAll('[id^=sense],[id^=example]')].filter((e) => /^(sense\d+|example\d+-\d+)$/.test(e.id));
@@ -158,11 +159,26 @@ export class Robot {
     return this.p.evaluate(() => [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter((d) => d.checkVisibility() && d.dataset.state !== 'closed').at(-1)?.querySelector('h1,h2,[data-dialog-title]')?.innerText).catch(() => undefined);
   }
   openEntry() { const u = new URL(this.p.url()); return u.pathname.endsWith('/browse') ? u.searchParams.get('entryId') ?? undefined : undefined; }
+  /** Like a person: at a place on the screen, whatever happens then. False if something else is there. */
   async click(locator, {timeout = 700} = {}) {
-    const box = await locator.first().evaluate((e) => { e.scrollIntoView({block: 'nearest'}); }, undefined, {timeout}).then(() => locator.first().boundingBox({timeout})).catch(() => undefined);
-    if (!box || !box.width) return false;
-    await this.p.mouse.click(box.x + box.width / 2, box.y + Math.min(box.height / 2, 200));
-    return true;
+    let at;
+    for (let i = 0; i < 4; i++) {
+      at = await locator.first().evaluate((e, i) => {
+        const r = () => e.getBoundingClientRect(), middle = () => ({x: r().x + r().width / 2, y: r().y + Math.min(r().height / 2, 200)});
+        const hit = ({x, y}) => { const top = document.elementFromPoint(x, y); return !!top && (e.contains(top) || top.contains(e) && !top.matches('[data-dialog-overlay],[role=dialog]')); };
+        if (!hit(middle())) e.scrollIntoView({block: i ? 'center' : 'nearest'});
+        return {...middle(), size: r().width, hit: hit(middle())};
+      }, i, {timeout}).catch(() => undefined);
+      if (!at?.size) return false;
+      if (at.hit) break;
+      await wait(120);
+    }
+    await wait(20);
+    const now = await locator.first().boundingBox({timeout}).catch(() => undefined);
+    if (at.hit && (!now || Math.abs(now.x + now.width / 2 - at.x) > 3 || Math.abs(now.y + Math.min(now.height / 2, 200) - at.y) > 3)) return this.moving ? false : ((this.moving = true), wait(200).then(() => this.click(locator, {timeout})).finally(() => (this.moving = false)));
+    // beside an open dialog: that closes it
+    if (at.hit || (await this.dialogTitle())) await this.p.mouse.click(at.x, at.y);
+    return at.hit;
   }
 
   // ---- what the person knows
@@ -454,7 +470,7 @@ async function settle(robot, when) {
   let result;
   for (let i = 0; i < 24; i++) {
     const drafts = (await Promise.all(robot.pages.map((p) => robot.drafts(p)))).join('');
-    result = robot.model.judge(await robot.stored(), robot.comments(), robot.said, drafts, when === 'at the end' ? (await Promise.all(robot.pages.map((p) => p.evaluate(() => [...document.querySelectorAll('[role=dialog] input,[role=dialog] [contenteditable=true]')].map((e) => e.value ?? e.innerText).join(' ')).catch(() => '')))).join(' ') : '');
+    result = robot.model.judge(await robot.stored(), robot.comments(), robot.said, drafts, when === 'at the end' ? (await Promise.all(robot.pages.map((p) => p.evaluate(() => [...document.querySelectorAll('[role=dialog] input,[role=dialog] textarea,[role=dialog] [contenteditable=true]')].map((e) => e.value ?? e.innerText).join(' ')).catch(() => '')))).join(' ') : '');
     const unsaved = (await Promise.all(robot.pages.map((p) => robot.unsaved(p)))).some(Boolean);
     if (!result.findings.length && !unsaved) break;
     if (i === 23 && unsaved) result.findings.push({kind: 'still unsaved', expected: '', found: drafts.slice(0, 600)});

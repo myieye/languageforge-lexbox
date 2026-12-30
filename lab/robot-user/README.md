@@ -25,7 +25,9 @@ Analytics are off. `CHROMIUM` is the path of the browser.
 A text counts as explained if the app named it in a message, or still offers it as a draft. The same seed can end differently, because
 timing isn't repeated; `--tries` helps. Every history is written to `found/<seed>.json`, with a picture if something was found.
 
+After a merge or a restored version it only checks that nothing vanished, not where each text went.
+
 The ids on the screen come from "Entry as JSON", which the release channel `dev` shows.
 
-What it doesn't do: pictures, recordings, links between words, parts of speech and other lists, merging, restoring an older version,
+What it doesn't do: pictures, recordings, links between words, parts of speech and other lists,
 FieldWorks projects, a real Lexbox, Safari, and keyboards that compose letters.
