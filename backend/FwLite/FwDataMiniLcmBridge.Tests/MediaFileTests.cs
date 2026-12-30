@@ -287,6 +287,36 @@ public class MediaFileTests : IAsyncLifetime
         entry.CitationForm[_audioWs].Should().Be(mediaUri.ToString());
     }
 
+    [Fact]
+    public async Task ALinkToAWordWithOnlyARecordedLexemeForm_DoesntShowItsFile()
+    {
+        var fileId = await StoreFileContentsAsync("link-lexeme-form.txt", "test");
+        var component = await _api.CreateEntry(new Entry { LexemeForm = { [_audioWs] = new MediaUri(fileId, "localhost").ToString() } });
+        var complexForm = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+
+        var link = await _api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, component));
+
+        link.ComponentHeadword.Should().Be(Entry.UnknownHeadword);
+    }
+
+    /// <summary>LibLCM takes the first language that has something, and that can be the one of the recordings</summary>
+    [Fact]
+    public async Task ALinkShowsTheTypedForm_WhenRecordingsComeFirst()
+    {
+        await _api.MoveWritingSystem(_audioWs, WritingSystemType.Vernacular, new(null, "en"));
+        var fileId = await StoreFileContentsAsync("link-first.txt", "test");
+        var component = await _api.CreateEntry(new Entry
+        {
+            CitationForm = { ["en"] = "typed", [_audioWs] = new MediaUri(fileId, "localhost").ToString() },
+            LexemeForm = { ["en"] = "lexeme form" },
+        });
+        var complexForm = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+
+        var link = await _api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, component));
+
+        link.ComponentHeadword.Should().Be("typed");
+    }
+
     [Theory]
     [InlineData("test", "test")]
     [InlineData(null, Entry.UnknownHeadword)]
