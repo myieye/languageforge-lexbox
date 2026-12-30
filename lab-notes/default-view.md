@@ -1,6 +1,6 @@
 # A manager sets the default view of a project
 
-Design with a prototype of the storage. Status: not reviewed. No screens are built.
+Design with a prototype of the storage. Status: read by a critic, see [Critic](#critic). To build it, follow the [final specification](#final-specification), which wins over the rest. No screens are built.
 
 ## Is it wanted?
 
@@ -55,7 +55,7 @@ Also rejected:
 
 ### How later features fit
 
-- **A role or person:** the same record with another id, and a new member that says for whom. Needs its own model version. Tested here: this version keeps such a change with its unknown member, and doesn't treat it as the default.
+- **A role or person:** the same record with another id, and a new member that says for whom. Needs its own model version, which must list `SetViewAssignmentChange` again (see Critic). Tested here: this version keeps such a change with its unknown member, and doesn't treat it as the default.
 - **Lock:** its own change type on the same record. `SetViewAssignmentChange` touches only `ViewId`, so an older manager app that picks another default doesn't remove a lock.
 - **Filter:** belongs to the view, not here.
 
@@ -82,7 +82,7 @@ view = find(ownChoice) ?? find(defaultViewId) ?? FW_LITE_VIEW;
 | --- | --- |
 | Never chose a view | Gets the default at the next opening of the project |
 | Chose a view | Keeps it, also when the default changes. A stored "Lite" from before this feature counts as a choice |
-| The default changes while the project is open | Nothing moves until the project is opened again. Fields must not disappear under somebody who is typing, and edits to a custom view arrive the same way today. A manager's own device follows at once |
+| The default changes while the project is open | Nothing moves until the project is opened again. Fields must not disappear under somebody who is typing, and edits to a custom view arrive the same way today. The same goes for the manager who sets it |
 | The default view is edited | As for every custom view today: at the next opening |
 | The default view is deleted | Lite, unless a manager sets another. Somebody who had chosen the deleted view gets the default |
 | New device, or project downloaded again | The default, because it comes with the project. If the device still has a stored choice for that project code, that one |
@@ -126,8 +126,8 @@ The harm is small: anyone can pick another view, a manager can set it back, and 
 > People see this view until they choose another one on their device.
 
 - It offers Lite, Classic and all custom views, and saves at once. A status line says "Default view changed. Others get it when they next open the project." No question first, because choosing again undoes it.
-- The select shows Lite when nothing is set. There is no "none" to choose: for users it is the same as Lite. Choosing Lite stores Lite.
-- If the default view was deleted, the select shows Lite and says "The default view was deleted."
+- When nothing is set, the select shows "Not set (FieldWorks Lite)", which can't be chosen. It must not show Lite as chosen, because then Lite can't be picked. Choosing Lite stores Lite.
+- If the stored view isn't found, the select shows "Not available (FieldWorks Lite)", also not to be chosen. The view was deleted, or comes with a later version, and this app can't tell which.
 - The view's row gets a "Default" badge beside "Current".
 - Rename the button and the dialog to "Manage views", because a manager who only wants Classic for everyone won't look under "custom".
 - "Each person chooses which view they use" becomes "Everyone can choose another view."
@@ -166,7 +166,7 @@ Docs: the user guide has no page about views yet, only mentions on other pages (
 ## 6. Build order
 
 1. **#267 `claude/keep-unreadable-changes`** is the base for the storage. It brings the rebuild (version 3), and keeps and passes on what an app can't read. The prototype is cut from it.
-2. **`claude/default-view`** on #267: this prototype, plus the app layer (`MiniLcmJsInvokable`, generated types, demo API), the activity line, and the missing entry in `diff-entity-coverage.test.ts`. No screens.
+2. **`claude/default-view`** on #267: this prototype, plus the app layer (`MiniLcmJsInvokable`, generated types, demo API), the activity line and preview, until `diff-entity-coverage.test.ts` and `change-summary.test.ts` pass. No screens.
 3. **`claude/default-view-screens`** on 2, with **#135 `claude/field-registry-views`** merged in. Without #135 the new word window ignores the view, and the default fails at the first new word. The two merge without conflicts today.
 4. **#303 (custom fields in views)** isn't needed. It changes the same view service and picker, and existing custom views show no custom fields. Whoever merges second adapts.
 5. **For #149:** a lab branch with the next free model version there, a new migration, and the verified files made again. The conflicts are only in the files that every new type touches.
@@ -177,9 +177,100 @@ Branch `claude/lab-default-view`, cut from #267. It has the record, the change, 
 
 Three faults were put in on purpose, and tests failed for each: a new id for every change, reading any record instead of the one for everyone, and listing the type in version 0 instead of a new version.
 
-Not done or not tested: every screen and the rule in part 2, which is designed and not built; the frontend tests, where `diff-entity-coverage.test.ts` will fail until `ViewAssignment` is added to its list; released older builds; a running server; the whole test suites.
+Not done or not tested: every screen and the rule in part 2, which is designed and not built; the activity, so two frontend tests fail: `diff-entity-coverage.test.ts` and `change-summary.test.ts`; released older builds; a running server; the whole test suites.
 
 ## Open questions for the team
 
 1. Take it up now? It was put off in February 2026.
 2. Is "you can't pin today's default" acceptable, in exchange for a picker without an extra entry?
+
+## Critic
+
+By a second reader, who wrote down an answer of their own before reading this design: a record of its own, one change that creates or edits, a fixed id for everyone, the view as text, null for none, no reference to the view. That is the same format. **Nothing stored was changed.** Two rules for later versions were missing, and four details of who gets the view were wrong.
+
+| Question | Verdict | Why |
+| --- | --- | --- |
+| Fixed id for everyone, `{ ViewId }` | Keep | See the test with a later version below |
+| Room for a role, a person, a lock | Keep, **with two rules added** | A later member needs its type listed again; a lock is a change type of its own |
+| Two devices create the record, null then set, any order, full replay | Keep | The tests in part 5 cover it. One change creates and edits, so there is no "already exists" case |
+| View deleted, set by another, restored | Keep | No reference, so nothing is cleared, and a view that comes back is the default again |
+| Built-in views by name | Keep, **with a rule added** | A name is stored for ever. New test: a name that only a later version has is kept, passed on, and can be replaced here |
+| Foreign key, dynamic change (#109) | Keep: none | Nothing is copied from the view |
+| Model version | Keep | Harmony refuses gaps, so the number is taken when merging |
+| `ViewId` left out | **Rule added** | It reads as null, so "left out" can never mean "unchanged" for it |
+| `ViewId` as a number or an object | **Rule added** | The app stores the change unread, and the server stops the FieldWorks sync |
+| Server without the type (#267) | Keep | Server first. This is needed again for a later lock type, but not for a later member, which the server reads past |
+
+**A later version, tried in throwaway code** (not on the branch). Model version 5 got a member `Role` and a lock change. Its changes went through today's app: that keeps `role` as the server sends it and the lock unread, knows nothing of either, and picks another default for everyone. After the update:
+
+- The role, the lock and the new default are all right, and the same after a full replay. This holds too when the lock came before the record existed.
+- **When version 5 adds the member without listing `SetViewAssignmentChange` again, the role is missing after the update and there after a full replay.** So devices would differ for good. Nothing would warn the developer, so the rule now stands beside the change type.
+
+**Would something more general be better?** Counted at the third setting that a project shares:
+
+| | A record per setting | One record `{ Key, Value }` | Members on `CustomView` |
+| --- | --- | --- | --- |
+| Change types and tables | 3 and 3 | 1 and 1 | 0 and 0 |
+| Model versions | 3 | 1, and one more whenever the meaning of a key changes | 3 |
+| Server first | 3 times | once | 0 times |
+| Who may set it, if the server checks by type | by type | must read the key | by type |
+| Checked when written | yes | text that every reader must check | yes |
+| Built-in view as default | yes | yes | **no** |
+| An older manager app edits the view | nothing happens | nothing happens | **wipes the default** |
+
+The general record is cheaper from the second setting on. But no second one is wanted yet, a role, a person and a lock don't fit a key and a value, and it can be added later without touching this one. A generic record was tried for the reviewed mark (#205) and dropped for the same reason. Nothing in #149 or an open branch can be shared: the reviewed mark, plugins and comments have other keys and other rules. So: keep the record of its own.
+
+**Who gets it.** "Your own choice, else the default, else Lite" and "picking the view you'd get anyway clears your choice" stay. For a hesitant person it is right: they try something, go back, and still follow the manager. The alternative, an extra entry "Follow the project", asks them to understand the difference. The price is known: somebody who likes today's default can lose it once when it changes, and picks it again. Four details change, as tested functions in `default-view.ts`:
+
+1. **A pick is compared with the newest default,** not with the one the project was opened with. Otherwise: opened with Classic, the manager changes the default to X, the person picks Classic, it is stored as "no choice", and the next opening shows X.
+2. **When the default isn't known, a pick is stored as it is.** That is so while loading, after an error, and in a FieldWorks project. A FieldWorks project shares the stored choice with the Lexbox project of the same code, so clearing there would lose a choice made in the other.
+3. **An old stored Lite is forgotten while no default was ever set.** Before this feature, trying Classic and going back stored Lite, and by the new rule it means "no choice". Without this, exactly the people who went back to Lite would never see the first default. Whoever updates after the manager has set one keeps the old Lite: the two can't be told apart then.
+4. **The manager who sets the default isn't an exception.** Their own view would change under them while they set it for others. They get it at the next opening, like everyone.
+
+People who chose another view long ago and forgot keep it. That is right, because nobody can tell them from people who mean it. "Project default" in the picker shows the way.
+
+**Found in passing:** the activity must look at the id. A later role's assignment must not read "Set the default view".
+
+**CI run 52643845686** on the design: the viewer unit tests failed in two tests, `diff-entity-coverage` and `change-summary`, because the activity doesn't know the new type. The note named only the first. They stay red here on purpose, because raw JSON would be shown in the activity until it is built.
+
+## Final specification
+
+### Permanent once a release has written it
+
+```json
+{"$type":"SetViewAssignmentChange","ViewId":"FieldWorks","EntityId":"7a82333b-75cd-41cc-ace5-1a9652551cb8"}
+```
+
+1. The type name `SetViewAssignmentChange` and the members `ViewId` and `EntityId`. The server and older apps hold the same with a small first letter.
+2. `7a82333b-75cd-41cc-ace5-1a9652551cb8` means everyone in the project. No other id ever means that.
+3. `ViewId` is always written, and is text or null: a custom view's id in lower case with dashes, or the name of a view that comes with the app, now `FwLite` and `FieldWorks`. Such a name is never changed, never used for another view, and never looks like an id. If a view is taken out of the app, its name gets a successor in code or falls under rule 5.
+4. The change sets `ViewId`, and creates the record if there is none. The later one wins. The record is never deleted and has no reference to the view.
+5. Null, a deleted view and a view that this version doesn't have all mean: this record says nothing. Use what comes next, for now Lite.
+
+The record type `ViewAssignment` is in the snapshots too. They can be rebuilt, but its name is then fixed as well.
+
+### Rules for later versions
+
+6. A later version that adds a member lists `SetViewAssignmentChange` again in its model version. A missing member means "unchanged". `ViewId` is still written.
+7. A record for a role or a person has an id of its own, the same on every device, and the change says in a member for whom it is. How the id is made is decided then.
+8. A lock is a change type of its own on the same record. A filter belongs to the view.
+9. A person's own choice is never a `ViewAssignment`. Those are made by managers.
+
+### Not permanent
+
+Everything else: the table, the API, the rule who gets the view, where a person's choice is stored, the texts, who may set it.
+
+### To build
+
+10. **Storage:** as on this branch. Take the next free model version when merging, and list the one type in it. Look the record up by its id, never by listing.
+11. **Release:** Lexbox with FwHeadless first, then the apps.
+12. **Opening a project:** load the stored choice, the custom views and the default. Until all three are there, show no fields and hold back "New word". If one fails, go on without it; a default that failed is `undefined`. Then store `choiceToKeepAtOpening` if it differs, and show `viewAtOpening`. The view stays until the person picks another or opens the project again, also when the default arrives or changes.
+13. **Picking a view:** show it, and store `choiceToStore` with the newest default. An empty text removes the stored choice.
+14. **FieldWorks project:** the default is `undefined`. Don't ask for it.
+15. **Setting it:** managers only. It never touches the manager's own stored choice or the view on their screen.
+16. **Activity:** "Set the default view: ‹name›" or "Removed the default view", only for the id of rule 2. Any other id gets the general text. The preview shows no raw JSON.
+17. **Screens:** part 4.
+
+**Ready to be built?** The format is. Whether to take the feature up now is the team's decision (question 1).
+
+Not tested by the critic either: a released older build, a running server, screens.
