@@ -113,8 +113,9 @@ project, open **Help & More** at the bottom of the sidebar; the language is the 
 language is listed under its own name. The app remembers your choice on that device.
 
 If you have never chosen a language, the app starts in the language of your device as soon as
-most of the app is translated into it. Until then it starts in English. You can always choose
-another language, even one that is only partly translated: the rest is shown in English.
+nearly all of the app is translated into it. Until then it starts in English. New texts that are
+not translated yet are shown in English. You can always choose another language, even one that is
+only partly translated.
 
 ## Is my work safe if my phone or computer breaks?
 

@@ -31,7 +31,7 @@ const preview: Preview = {
   ],
   // The app does this in main.ts before mounting; without it the language picker shows "Unknown: default".
   // No translated locales, so stories are in English on every device.
-  loaders: [async () => { await startLanguage([]); return {}; }],
+  loaders: [async () => { await startLanguage({}); return {}; }],
   parameters: {
     controls: {
       matchers: {

@@ -93,7 +93,9 @@ The local API has no login, so FW Lite's web server decides by where a request c
 
 Source strings live in gettext catalogs; Crowdin holds the translations, but only for FW Lite's `en.po` and the Platform.Bible extension description (`crowdin.yml`). The Lexbox web app's JSON strings are not on Crowdin. Inbound, Crowdin opens a PR from `l10n_develop` on each sync. Updated source strings reach Crowdin by a separate upload, not from GitHub. All seven target locales are machine-translation covered, which is why brand names (`Lexbox`, `FieldWorks`, `SIL`) need glossary "Trademark" entries, because MT otherwise translates them literally.
 
-FieldWorks Lite starts in the first of the device's languages (`navigator.languages`) that is at least 90% translated, unless the user chose a language. The build counts this from the `.po` files (`frontend/viewer/vite-plugin-translated-locales.ts`) and prints the percentages, so a language switches itself on when its translations arrive, and off again if too many new strings are untranslated. It counts strings, not their quality.
+FieldWorks Lite starts in the first of the device's languages that is at least 90% translated, unless the user chose a language. Once it has started in a language it stays in it while at least 50% is translated, so a release with many new strings doesn't switch people back to English. The build counts this from the `.po` files (`frontend/viewer/vite-plugin-translated-locales.ts`) and prints the percentages; the limits are in `frontend/viewer/src/lib/i18n/device-locale.ts`. It counts strings, not their quality.
+
+The device's languages are `navigator.languages`. The Windows app puts Windows' display language before them (`FwLiteConfig.UiLanguage`), because WebView2 doesn't reliably follow it.
 
 ## Observability: OpenTelemetry and Honeycomb
 

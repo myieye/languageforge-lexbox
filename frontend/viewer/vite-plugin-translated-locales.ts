@@ -3,9 +3,6 @@ import {getFormat} from '@lingui/cli/api';
 import {locales} from './src/lib/i18n/locales.ts';
 import path from 'node:path';
 
-/** How much of a language must be translated before the app starts in it without being asked. */
-export const minTranslated = 0.9;
-
 type Catalog = Record<string, {translation?: string, obsolete?: boolean}>;
 
 /** The share of the source texts that `catalog` translates. */
@@ -15,8 +12,8 @@ export function translatedShare(source: Catalog, catalog: Catalog): number {
 }
 
 /**
- * Provides `virtual:translated-locales`: the locales that are translated well enough to start in, counted from
- * the .po files on every build. So a language switches itself on (or off) with its translations.
+ * Provides `virtual:translated-locales`: how much of each locale is translated, counted from the .po files on every
+ * build. So a language switches itself on (or off) with its translations; device-locale.ts has the limits.
  */
 export function translatedLocales(): Plugin {
   const name = 'virtual:translated-locales';
@@ -34,10 +31,10 @@ export function translatedLocales(): Plugin {
       };
       const source = await read('en');
       const shares = await Promise.all(Object.keys(locales).map(async (locale) => (
-        {locale, share: translatedShare(source, await read(locale))}
+        [locale, translatedShare(source, await read(locale))] as const
       )));
-      this.info(`needs ${minTranslated * 100}%: ` + shares.map(({locale, share}) => `${locale} ${Math.floor(share * 100)}%`).join(', '));
-      return `export default ${JSON.stringify(shares.filter(({share}) => share >= minTranslated).map(({locale}) => locale))};`;
+      this.info(shares.map(([locale, share]) => `${locale} ${Math.floor(share * 100)}%`).join(', '));
+      return `export default ${JSON.stringify(Object.fromEntries(shares))};`;
     },
   };
 }
