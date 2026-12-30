@@ -61,6 +61,7 @@ public static class LcmCrdtKernel
     public const int ReviewedMarkModelVersion = 7;
     public const int SubsensesModelVersion = 8;
     public const int ViewAssignmentsModelVersion = 9;
+    public const int ReadOnlyViewFieldsModelVersion = 10;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -613,7 +614,11 @@ public static class LcmCrdtKernel
             .Add(SubsensesModelVersion, "Subsenses", v => v
                 .Change<SetSenseParentChange>())
             .Add(ViewAssignmentsModelVersion, "View assignments", v => v
-                .Change<SetViewAssignmentChange>());
+                .Change<SetViewAssignmentChange>())
+            // no new types: these got the read-only fields, which an older app keeps but doesn't apply
+            .Add(ReadOnlyViewFieldsModelVersion, "Read-only fields in views", v => v
+                .Change<CreateCustomViewChange>()
+                .Change<EditCustomViewChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

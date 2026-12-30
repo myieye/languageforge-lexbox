@@ -8,3 +8,4 @@
 7 Reviewed mark: SetReviewMarkChange
 8 Subsenses: SetSenseParentChange
 9 View assignments: SetViewAssignmentChange
+10 Read-only fields in views: CreateCustomViewChange, EditCustomViewChange

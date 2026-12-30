@@ -65,7 +65,7 @@
     senseFields: [{fieldId: 'gloss'}],
     exampleFields: [],
   };
-  const viewAfter: ICustomView = {...viewBefore, entryFields: [{fieldId: 'lexemeForm'}], senseFields: [{fieldId: 'gloss'}, {fieldId: 'definition'}], analysis: []};
+  const viewAfter: ICustomView = {...viewBefore, entryFields: [{fieldId: 'lexemeForm', isReadOnly: true}], senseFields: [{fieldId: 'gloss'}, {fieldId: 'definition'}], analysis: []};
 
   function withTexts(texts: Record<string, [ws: string, text: string]>): ISense {
     const richTexts = Object.entries(texts).map(([id, [ws, text]]) => [id, {[ws]: {spans: [{text, ws}]}}]);

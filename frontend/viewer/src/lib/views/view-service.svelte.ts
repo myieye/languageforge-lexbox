@@ -172,7 +172,11 @@ function resolveCustomFields(entity: EntityType, apiFields: IViewField[] = [], c
   const known = new Map(customFields.filter(f => f.entity === entity).map(f => [f.fieldId, f]));
   const saved = new Set(apiFields.map(f => f.fieldId).filter(isCustomFieldId).filter(id => known.has(id)));
   return [
-    ...[...saved].map(fieldId => ({fieldId, show: !!known.get(fieldId)?.valuesAreSynced})),
+    ...[...saved].map(fieldId => ({
+      fieldId,
+      show: !!known.get(fieldId)?.valuesAreSynced,
+      isReadOnly: apiFields.some(f => f.fieldId === fieldId && f.isReadOnly),
+    })),
     ...[...known.keys()].filter(id => !saved.has(id)).map(fieldId => ({fieldId, show: false})),
   ];
 }
@@ -180,9 +184,12 @@ function resolveCustomFields(entity: EntityType, apiFields: IViewField[] = [], c
 /** Applies API visibility and ordering to the default fields, backfilling any missing fields as hidden. */
 function resolveViewFields<T extends FieldId>(apiFields: IViewField[] | undefined, defaults: TypedViewField<T>[]): TypedViewField<T>[] {
   if (!apiFields) return defaults.map((f) => ({...f}));
-  return defaults.map((f) => ({...f, show: !!apiFields.find(_f => _f.fieldId === f.fieldId)}));
+  return defaults.map((f) => {
+    const apiField = apiFields.find(_f => _f.fieldId === f.fieldId);
+    return {...f, show: !!apiField, isReadOnly: !!apiField?.isReadOnly};
+  });
 }
 
 export function toApiViewFields(fields: TypedViewField<FieldId>[]): IViewField[] {
-  return fields.filter(f => f.show).map(f => ({fieldId: f.fieldId}));
+  return fields.filter(f => f.show).map(f => ({fieldId: f.fieldId, ...(f.isReadOnly && {isReadOnly: true})}));
 }

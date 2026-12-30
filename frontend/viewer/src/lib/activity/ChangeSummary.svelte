@@ -254,7 +254,7 @@
   {$t`Created ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}
 {:else if fact.kind === 'editObject'}
   {@const name = info?.objectName ?? fact.label}
-  {$t`Edited ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}
+  {$t`Edited ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}{#if fact.readOnlyFields}{$t`and which fields are read-only`}{/if}
 {:else if fact.kind === 'editObjectField'}
   {@const objectType = capitalize(objectNoun(fact.object))}
   {@const field = $t(objectFieldLabel(fact.object, fact.field) ?? fact.field)}

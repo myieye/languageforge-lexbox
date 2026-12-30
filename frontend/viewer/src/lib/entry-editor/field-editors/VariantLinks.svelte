@@ -2,6 +2,7 @@
   import EntryOrSensePicker, {type EntrySenseSelection} from '../EntryOrSensePicker.svelte';
   import EntryOrSenseItemList from '../EntryOrSenseItemList.svelte';
   import VariantTypesMenu from './VariantTypesMenu.svelte';
+  import {useFieldReadonly} from '$lib/components/editor/field/field-root.svelte';
   import {onEditorCommit} from '$lib/components/editor/editor-root.svelte';
   import {Button} from '$lib/components/ui/button';
   import {useIdleService} from '$lib/services/idle-service.svelte';
@@ -29,10 +30,13 @@
   let {
     field,
     value = $bindable(),
-    readonly,
+    readonly: ownReadonly,
     entry,
     onchange,
   }: Props = $props();
+
+  const fieldReadonly = useFieldReadonly(() => ownReadonly);
+  const readonly = $derived(fieldReadonly.current);
 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
