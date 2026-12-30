@@ -17,15 +17,17 @@ test.describe('Comments on a meaning or example', () => {
     await projectPage.goto();
     await page.evaluate(async ({entryId, ids}) => {
       await window.__PLAYWRIGHT_UTILS__.enableComments();
-      const sense = (id: string, gloss: string, exampleSentences: object[] = []) =>
-        ({id, entryId, gloss: {en: gloss}, definition: {}, semanticDomains: [], exampleSentences, pictures: []});
-      await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
-        id: entryId, lexemeForm: {seh: 'aaacomments'}, citationForm: {}, literalMeaning: {}, note: {}, morphType: 'Stem', homographNumber: 0,
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      // Of an existing word, for the fields that don't matter here
+      const some = (await api.getEntries({offset: 0, count: 200} as never)).find(e => e.senses[0]?.exampleSentences.length)!;
+      const sense = {...some.senses[0], entryId, definition: {}, exampleSentences: []};
+      const example = {...some.senses[0].exampleSentences[0], id: ids.example, senseId: ids.house, sentence: {seh: {spans: [{ws: 'seh', text: 'I built it'}]}}};
+      await api.createEntry({
+        ...some, id: entryId, lexemeForm: {seh: 'aaacomments'}, citationForm: {}, components: [], complexForms: [],
         senses: [
-          sense(ids.house, 'house', [{id: ids.example, senseId: ids.house, sentence: {seh: {spans: [{ws: 'seh', text: 'I built it'}]}}, translations: []}]),
-          sense(ids.roof, 'roof'),
+          {...sense, id: ids.house, gloss: {en: 'house'}, exampleSentences: [example]},
+          {...sense, id: ids.roof, gloss: {en: 'roof'}},
         ],
-        complexForms: [], complexFormTypes: [], components: [], publishIn: [],
       } as never, {} as never);
     }, {entryId, ids});
   });
@@ -181,7 +183,7 @@ test.describe('Comments on a meaning or example', () => {
 
   test('can be written with a role that may only comment, and only read without it', async ({page}) => {
     await page.evaluate(async () => {
-      window.__PLAYWRIGHT_UTILS__.demoApi.setWrite(false);
+      window.__PLAYWRIGHT_UTILS__.setWrite(false);
       await window.__PLAYWRIGHT_UTILS__.enableComments();
     });
     await open();
@@ -227,7 +229,7 @@ test.describe('Comments on a meaning or example', () => {
     await page.getByRole('button', {name: 'Comments, 1 unread'}).click();
     await page.evaluate(async (entryId) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      const entry = await api.getEntry(entryId);
+      const entry = (await api.getEntry(entryId))!;
       await api.updateEntry(entry, {...entry, senses: [...entry.senses].reverse()});
     }, entryId);
     await expect(heading(page, 'Meaning 2: house')).toBeVisible();
@@ -235,6 +237,18 @@ test.describe('Comments on a meaning or example', () => {
     await expect(target).not.toBeInViewport();
     await heading(page, 'Meaning 2: house').getByRole('button').click();
     await expect(target).toBeInViewport();
+  });
+
+  test('are not shown on the next word while its own are loading', async ({page}) => {
+    await arrive(page, 'Sense', ids.house, 'about the house');
+    await open();
+    await page.getByRole('button', {name: 'Comments, 1 unread'}).click();
+    await expect(heading(page, 'Meaning 1: house')).toBeVisible();
+    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.getEntryComments = () => new Promise(() => {}); });
+    const {headword} = await projectPage.api.getEntryAtIndex(15);
+    await projectPage.selectEntryByFilter(headword);
+    await expect(page.getByText('Loading comments...')).toBeVisible();
+    await expect(page.getByText('about the house')).toBeHidden();
   });
 
   test('need no headings as long as all are about the word', async ({page}) => {

@@ -123,11 +123,13 @@
     if (open) void threadsResource.refetch();
   });
 
-  const threadViews = $derived(threadsResource.current.threads.map((thread): ThreadView => ({thread, comments: thread.comments ?? []})));
+  // Not those of the word before, whose meanings would look deleted here
+  const loaded = $derived(threadsResource.current.entryId === entryId ? threadsResource.current : nothingLoaded);
+  const threadViews = $derived(loaded.threads.map((thread): ThreadView => ({thread, comments: thread.comments ?? []})));
 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
-  const subjects = $derived(commentSubjects(writingSystemService, viewService.currentView, entry, threadsResource.current));
+  const subjects = $derived(commentSubjects(writingSystemService, viewService.currentView, entry, loaded));
   /** Also what was deleted while someone wrote about it: they can still send that. */
   const draftSubjects = $derived.by((): CommentSubject[] => {
     const abouts = drafts.newIn(entryId);
@@ -147,12 +149,12 @@
   });
 
   let panel = $state<CommentPanel>();
-  watch(() => [requestedSubjectId, threadsResource.current.entryId, entryId] as const, ([requested, loadedId]) => {
-    if (!requested || loadedId !== entryId) return;
+  watch(() => [requestedSubjectId, loaded] as const, ([requested, {entryId: loadedId, threads}]) => {
+    if (!requested || !loadedId) return;
     requestedSubjectId = undefined;
     mobileThreadId = null;
     const isAboutIt = ({subjectId, status}: ICommentThread) => subjectId === requested && status === ThreadStatus.Open;
-    if (canComment && !threadsResource.current.threads.some(isAboutIt)) void startAdding(requested);
+    if (canComment && !threads.some(isAboutIt)) void startAdding(requested);
     else void tick().then(() => panel?.showSubject(requested));
   });
 

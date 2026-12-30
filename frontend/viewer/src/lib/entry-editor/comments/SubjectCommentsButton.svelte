@@ -19,7 +19,8 @@
     comments: SubjectComments;
     subjectId: string;
     type: 'sense' | 'example';
-    number: number;
+    /** As shown in the header. */
+    number: number | string;
   } = $props();
 
   const viewService = useViewService();
