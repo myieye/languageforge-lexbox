@@ -27,11 +27,11 @@
 <Dialog.Root bind:open>
   <Dialog.Content class="max-w-5xl" interactOutsideBehavior="ignore" escapeKeydownBehavior="ignore">
     <Dialog.Header>
-      <Dialog.Title>{$t`Edit Custom View`}</Dialog.Title>
+      <Dialog.Title>{$t`Edit custom view`}</Dialog.Title>
     </Dialog.Header>
     <CustomViewForm
       {value}
-      submitLabel={$t`Save View`}
+      submitLabel={$t`Save view`}
       onSubmit={handleSave}
       onCancel={handleCancel}
     />

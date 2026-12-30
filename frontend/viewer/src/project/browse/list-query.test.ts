@@ -2,8 +2,13 @@ import {describe, expect, it} from 'vitest';
 import {ViewBase, type IPartOfSpeech, type IPublication, type ISemanticDomain} from '$lib/dotnet-types';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
 import {clearedFilters, hasUserFilters, morphTypesOf, noFilters, toGridifyFilter, type ListFilters} from './list-query';
+import type {CustomField} from '$lib/views/custom-fields';
 
+function customField(id: string, entity: CustomField['entity']): CustomField {
+  return {fieldId: `custom-${id}`, id, entity, label: id, name: id, single: false, ws: 'analysis', valuesAreSynced: true};
+}
 const context = {
+  customFields: [customField('a1', 'entry'), customField('b2', 'sense'), customField('c3', 'example')],
   base: ViewBase.FieldWorks,
   matchDiacritics: false,
   wsIds: (selection: string) => selection.startsWith('vernacular') ? ['seh', 'pt'] : ['en'],
@@ -35,6 +40,9 @@ describe('toGridifyFilter', () => {
     [{fieldText: 'ab'}, '(lexemeForm[seh]#di*ab|lexemeForm[pt]#di*ab)'],
     [{fieldText: 'ab', fieldWs: ['pt'], fieldOp: 'equals'}, '(lexemeForm[pt]=ab)'],
     [{fieldText: 'ab', field: 'senses.gloss'}, '(senses.gloss[en]#di*ab)'],
+    [{field: 'custom-a1', fieldText: 'a,b'}, '(CustomFields[a1]#di*a\\,b)'],
+    [{field: 'custom-b2', fieldOp: 'empty'}, 'Senses.CustomFields[b2]='],
+    [{field: 'custom-c3', fieldOp: 'not-empty', fieldText: 'left over'}, 'Senses.ExampleSentences.CustomFields[c3]!='],
     [{morphTypes: {base: ViewBase.FieldWorks, filter: [MorphTypeKind.Suffix, MorphTypeKind.Prefix]}}, '(MorphType=Suffix|MorphType=Prefix)'],
   ])('%j', (filters, expected) => {
     expect(toGridifyFilter({...noFilters(), ...filters}, context)).toBe(expected);
@@ -53,6 +61,16 @@ describe('toGridifyFilter', () => {
     const expected = 'Senses.ExampleSentences=null, (lexemeForm[seh]#di*a\\,b|lexemeForm[pt]#di*a\\,b), PublishIn.Id=main';
     expect(toGridifyFilter(filters, context)).toBe(expected);
     expect(toGridifyFilter(JSON.parse(JSON.stringify(filters)) as ListFilters, context)).toBe(expected);
+  });
+
+  it.each<Partial<ListFilters>>([
+    {field: 'custom-deleted', fieldText: 'ab'},
+    {field: 'custom-deleted', fieldOp: 'empty'},
+    {field: 'custom-a1'},
+    {fieldOp: 'empty'},
+  ])('ignores %j', (filters) => {
+    expect(toGridifyFilter({...noFilters(), ...filters}, context)).toBeUndefined();
+    expect(hasUserFilters({...noFilters(), ...filters}, context)).toBe(false);
   });
 
   it('ignores a text filter without a writing system', () => {

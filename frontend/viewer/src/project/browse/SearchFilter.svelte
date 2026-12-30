@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /**
-   * Whether a search also looks in definitions and examples.
+   * Whether a search also looks in definitions, examples and custom fields.
    * 'auto': on for the current search, set by the list's "more results" button, until the search box is emptied.
    * 'on': the user's own choice, for every search.
    */
@@ -11,7 +11,8 @@
   import * as Sidebar from '$lib/components/ui/sidebar';
   import {ComposableInput} from '$lib/components/ui/input';
   import {t} from 'svelte-i18n-lingui';
-  import {useProjectStats} from '$project/data';
+  import {useCustomFieldService, useProjectStats} from '$project/data';
+  import {isCustomFieldId, type CustomFieldId} from '$lib/views/custom-fields';
   import {pt} from '$lib/views/view-text';
   import {ViewBase} from '$lib/dotnet-types';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -19,6 +20,7 @@
   import ViewT from '$lib/views/ViewT.svelte';
   import {Input} from '$lib/components/ui/input';
   import OpFilter from './filter/OpFilter.svelte';
+  import {CUSTOM_FIELD_OPS, isEmptyOp, TEXT_OPS} from './filter/field-filter';
   import WsSelect from './filter/WsSelect.svelte';
   import FieldSelect from './filter/FieldSelect.svelte';
   import MissingSelect from './filter/MissingSelect.svelte';
@@ -46,6 +48,8 @@
   const features = useFeatures();
   const stats = useProjectStats();
   const viewService = useViewService();
+  const customFieldService = useCustomFieldService();
+  const searchesCustomFields = $derived(customFieldService.searchable.length > 0);
 
   let {
     matchDiacritics = $bindable(false),
@@ -84,8 +88,13 @@
 
   const canReset = $derived(filtersActive || !!query.search || filters.fieldText !== '' || !morphTypesAtDefault);
 
-  function setField(field: FilterField) {
-    if (FILTER_FIELDS[field] !== FILTER_FIELDS[filters.field]) filters.fieldWs = undefined;
+  const isCustomField = $derived(isCustomFieldId(filters.field));
+  function wsTypeOf(field: FilterField | CustomFieldId) {
+    return isCustomFieldId(field) ? undefined : FILTER_FIELDS[field];
+  }
+  function setField(field: FilterField | CustomFieldId) {
+    if (wsTypeOf(field) !== wsTypeOf(filters.field)) filters.fieldWs = undefined;
+    if (!(isCustomFieldId(field) ? CUSTOM_FIELD_OPS : TEXT_OPS).includes(filters.fieldOp)) filters.fieldOp = 'contains';
     filters.field = field;
   }
 
@@ -148,12 +157,15 @@
               class="mx-2 md:mx-3 data-[state=indeterminate]:border-primary data-[state=indeterminate]:text-primary"
               bind:checked={() => moreFieldsMode === 'on', (checked) => moreFieldsMode = checked ? 'on' : 'off'}
               bind:indeterminate={() => moreFieldsMode === 'auto', () => {}}
-              label={$t`Also search definitions and examples`}
+              wrap
+              label={searchesCustomFields ? $t`Also search definitions, examples and custom fields` : $t`Also search definitions and examples`}
               aria-describedby="{uid}-more-fields-hint" />
             <!-- A visible line, not a tooltip: it has to be readable on a phone. The box's margins and ps-12 line both up with the switch above. -->
             <p id="{uid}-more-fields-hint" class="ps-12 max-md:-mt-2 text-xs text-muted-foreground">
               {#if moreFieldsMode === 'auto'}
                 {$t`On for this search, from "more results". Turns off when you clear the search.`}
+              {:else if searchesCustomFields}
+                {$t`Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more.`}
               {:else}
                 {$t`Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more.`}
               {/if}
@@ -216,16 +228,20 @@
                 <!-- Field Picker -->
                 <FieldSelect bind:value={() => filters.field, setField} />
                 <!-- Writing System Picker -->
-                <WsSelect bind:value={filters.fieldWs} wsType={FILTER_FIELDS[filters.field]} />
+                {#if !isCustomFieldId(filters.field)}
+                  <WsSelect bind:value={filters.fieldWs} wsType={FILTER_FIELDS[filters.field]} />
+                {/if}
               </div>
               <div class="flex flex-row gap-2 flex-1">
-                <OpFilter bind:value={filters.fieldOp} />
-                <Input
-                  bind:value={filters.fieldText}
-                  placeholder={$t`Filter for...`}
-                  autocorrect="off"
-                  class="flex-1"
-                />
+                <OpFilter bind:value={filters.fieldOp} offered={isCustomField ? CUSTOM_FIELD_OPS : TEXT_OPS} />
+                {#if !isEmptyOp(filters.fieldOp)}
+                  <Input
+                    bind:value={filters.fieldText}
+                    placeholder={$t`Filter for...`}
+                    autocorrect="off"
+                    class="flex-1"
+                  />
+                {/if}
               </div>
             </div>
           </div>

@@ -14,7 +14,7 @@ or merge two of them, so check that yours isn't there under another name first.
 1. Open a word and choose **Part of speech** on one of its meanings. It is also there when you
    add a new word, and in tasks. In the FieldWorks Classic view it is called **Grammatical
    info.**
-2. Choose **Add or rename...** at the end of the list.
+2. Choose **Add or rename** at the end of the list.
 3. Type a name. FieldWorks Lite looks for it **In this project** and in the **Standard list**,
    the parts of speech that FieldWorks Classic suggests.
 4. Choose the one you want. If nothing has that name, choose **Add** with your new name.
@@ -27,7 +27,7 @@ twice.
 
 ## Rename a part of speech
 
-Choose **Add or rename...**, then the pencil next to the name. You can enter a name for each of
+Choose **Add or rename**, then the pencil next to the name. You can enter a name for each of
 the project's analysis languages. The new name shows on every word that uses it.
 
 ## Who can do this?

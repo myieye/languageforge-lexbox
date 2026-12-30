@@ -13,7 +13,7 @@ async function slowFrames(page: Page) {
 }
 
 function field(page: Page, fieldId: string) {
-  return page.getByRole('dialog', {name: 'New Word'}).locator(`[data-field-id="${fieldId}"] input`).first();
+  return page.getByRole('dialog', {name: 'New word'}).locator(`[data-field-id="${fieldId}"] input`).first();
 }
 
 test.beforeEach(async ({page}) => {

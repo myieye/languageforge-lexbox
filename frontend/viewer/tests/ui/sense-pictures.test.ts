@@ -14,7 +14,7 @@ const TEST_PNG = Buffer.from(
 /**
  * Verifies the Sense "Pictures" field:
  * - a sense with pictures renders the image (loaded via getFileStream into a blob url) + caption
- * - a sense without pictures shows the enabled "+ Picture" add button, and uploading a file
+ * - a sense without pictures shows the enabled "+ Add picture" add button, and uploading a file
  *   through it adds a picture that then renders
  *
  * The demo "nyumba" entry (allWsEntry) has two demo pictures on its sense; other demo
@@ -42,7 +42,7 @@ test.describe('Sense pictures', () => {
     await expect(picturesField.getByText(/A traditional house|Uma casa tradicional/)).toBeVisible();
   });
 
-  test('shows an enabled "+ Picture" button for a sense with no pictures', async ({page}) => {
+  test('shows an enabled "+ Add picture" button for a sense with no pictures', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
 
@@ -52,14 +52,14 @@ test.describe('Sense pictures', () => {
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     await expect(picturesField).toBeVisible({timeout: 5000});
 
-    const addButton = picturesField.getByRole('button', {name: 'Picture'});
+    const addButton = picturesField.getByRole('button', {name: 'Add picture'});
     await expect(addButton).toBeVisible();
     await expect(addButton).toBeEnabled();
     // The add button is the empty state, so no image should be present yet.
     await expect(picturesField.locator('img')).toHaveCount(0);
   });
 
-  test('uploading a picture through the "+ Picture" button adds and renders it', async ({page}) => {
+  test('uploading a picture through the "+ Add picture" button adds and renders it', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
 
@@ -76,12 +76,12 @@ test.describe('Sense pictures', () => {
       buffer: TEST_PNG,
     });
 
-    // Adding a picture now opens the "Add Picture" dialog on an in-memory draft; the picture isn't
-    // added to the sense (nor rendered in the field) until Submit.
+    // Adding a picture now opens the "Add picture" dialog on an in-memory draft; the picture isn't
+    // added to the sense (nor rendered in the field) until it is saved.
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', {name: 'Add Picture'})).toBeVisible({timeout: 5000});
+    await expect(dialog.getByRole('heading', {name: 'Add picture'})).toBeVisible({timeout: 5000});
     await expect(picturesField.locator('img')).toHaveCount(0);
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Add picture'}).click();
     await expect(dialog).toHaveCount(0);
 
     // An uploaded picture is available locally, so it loads automatically (no "Load picture"
@@ -102,16 +102,16 @@ test.describe('Sense pictures', () => {
     const fileInput = picturesField.locator('input[type="file"]');
     const dialog = page.getByRole('dialog');
 
-    // First upload opens the "Add Picture" dialog; Submit adds the picture. Uploaded files are local,
+    // First upload opens the "Add picture" dialog; its button adds the picture. Uploaded files are local,
     // so it loads automatically.
     await fileInput.setInputFiles({name: 'shared.png', mimeType: 'image/png', buffer: TEST_PNG});
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Add picture'}).click();
     await expect(picturesField.locator('img').first()).toHaveAttribute('src', /^blob:/, {timeout: 5000});
 
-    // Uploading the same filename again -> Submit -> server reports AlreadyExists with the existing
+    // Uploading the same filename again -> Add picture -> server reports AlreadyExists with the existing
     // mediaUri; it's already cached, so the second picture also renders immediately.
     await fileInput.setInputFiles({name: 'shared.png', mimeType: 'image/png', buffer: TEST_PNG});
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Add picture'}).click();
 
     // Both pictures now render an image.
     await expect(picturesField.locator('img')).toHaveCount(2, {timeout: 5000});
@@ -135,10 +135,10 @@ test.describe('Sense pictures', () => {
     await picturesField.locator('input[type="file"]').setInputFiles({
       name: 'photo.png', mimeType: 'image/png', buffer: TEST_PNG,
     });
-    // Adding a picture now opens the "Add Picture" dialog on an in-memory draft; nothing is uploaded
-    // or added to the sense until Submit.
+    // Adding a picture now opens the "Add picture" dialog on an in-memory draft; nothing is uploaded
+    // or added to the sense until it is saved.
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Add picture'}).click();
     await expect(dialog).toHaveCount(0);
     // Once submitted the uploaded picture is local, so it loads automatically; wait for it.
     await expect(picturesField.locator('img').first()).toHaveAttribute('src', /^blob:/, {timeout: 5000});
@@ -172,10 +172,10 @@ test.describe('Sense pictures', () => {
     const picturesField = await addOnePicture(page);
 
     // The add button is still present even though a picture now exists...
-    await expect(picturesField.getByRole('button', {name: 'Picture', exact: true})).toBeVisible();
+    await expect(picturesField.getByRole('button', {name: 'Add picture', exact: true})).toBeVisible();
     // ...and there are no field-level Replace/Delete buttons (those live inside the edit dialog).
-    await expect(picturesField.getByRole('button', {name: 'Replace Picture'})).toHaveCount(0);
-    await expect(picturesField.getByRole('button', {name: 'Delete Picture'})).toHaveCount(0);
+    await expect(picturesField.getByRole('button', {name: 'Replace picture'})).toHaveCount(0);
+    await expect(picturesField.getByRole('button', {name: 'Delete picture'})).toHaveCount(0);
 
     // The corner three-dots menu exposes the three picture actions.
     await openPictureMenu(page, picturesField);
@@ -187,13 +187,13 @@ test.describe('Sense pictures', () => {
     await page.getByRole('menuitem', {name: 'Edit'}).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Caption')).toBeVisible();
-    await expect(dialog.getByRole('button', {name: 'Replace Picture'})).toBeVisible();
-    await expect(dialog.getByRole('button', {name: 'Delete Picture'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Replace picture'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Delete picture'})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Cancel'})).toBeVisible();
-    await expect(dialog.getByRole('button', {name: 'Submit'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Save'})).toBeVisible();
 
-    // Submit dismisses the dialog (leaving the picture in place).
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    // Save dismisses the dialog (leaving the picture in place).
+    await dialog.getByRole('button', {name: 'Save'}).click();
     await expect(dialog).toHaveCount(0);
     await expect(picturesField.getByRole('button', {name: 'Picture actions'})).toBeVisible();
   });
@@ -201,7 +201,7 @@ test.describe('Sense pictures', () => {
   test('right-clicking a picture opens the actions menu', async ({page}) => {
     const picturesField = await addOnePicture(page);
 
-    await picturesField.getByRole('button', {name: 'View Picture'}).click({button: 'right'});
+    await picturesField.getByRole('button', {name: 'View picture'}).click({button: 'right'});
     await expect(page.getByRole('menuitem', {name: 'Edit'})).toBeVisible({timeout: 5000});
     await expect(page.getByRole('menuitem', {name: 'Download'})).toBeVisible();
     await expect(page.getByRole('menuitem', {name: 'Delete'})).toBeVisible();
@@ -212,42 +212,42 @@ test.describe('Sense pictures', () => {
 
     await openPictureMenu(page, picturesField);
     await page.getByRole('menuitem', {name: 'Delete'}).click();
-    // Confirm in the delete alert dialog (its confirm button is labelled "Delete Picture").
-    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete Picture', exact: true}).click();
+    // Confirm in the delete alert dialog (its confirm button is labelled "Delete picture").
+    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete picture', exact: true}).click();
 
     await expect(picturesField.locator('img')).toHaveCount(0, {timeout: 5000});
-    await expect(picturesField.getByRole('button', {name: 'Picture', exact: true})).toBeVisible();
+    await expect(picturesField.getByRole('button', {name: 'Add picture', exact: true})).toBeVisible();
   });
 
-  test('Delete Picture (in the dialog) removes the picture after confirmation', async ({page}) => {
+  test('Delete picture (in the dialog) removes the picture after confirmation', async ({page}) => {
     const {picturesField, dialog} = await openEditor(page);
 
-    await dialog.getByRole('button', {name: 'Delete Picture'}).click();
-    // Confirm in the delete alert dialog (its confirm button is also labelled "Delete Picture").
-    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete Picture', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Delete picture'}).click();
+    // Confirm in the delete alert dialog (its confirm button is also labelled "Delete picture").
+    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete picture', exact: true}).click();
 
     // Picture is gone and the edit dialog closes; the add button remains.
     await expect(picturesField.locator('img')).toHaveCount(0, {timeout: 5000});
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(picturesField.getByRole('button', {name: 'Picture', exact: true})).toBeVisible();
+    await expect(picturesField.getByRole('button', {name: 'Add picture', exact: true})).toBeVisible();
   });
 
-  test('Replace, buffered until Submit, swaps the picture in place', async ({page}) => {
+  test('Replace, buffered until it is saved, swaps the picture in place', async ({page}) => {
     const {picturesField, dialog} = await openEditor(page);
     const fieldImage = picturesField.locator('img').first();
     const originalSrc = await fieldImage.getAttribute('src');
 
-    await dialog.getByRole('button', {name: 'Replace Picture'}).click();
+    await dialog.getByRole('button', {name: 'Replace picture'}).click();
     await dialog.locator('input[type="file"]').setInputFiles({
       name: 'replacement.png', mimeType: 'image/png', buffer: TEST_PNG,
     });
 
     // The replacement is an uploaded (local) file, so the dialog previews it immediately; the field
-    // picture is unchanged until Submit.
+    // picture is unchanged until it is saved.
     await expect(dialog.locator('img')).toHaveAttribute('src', /^blob:/, {timeout: 5000});
     await expect(fieldImage).toHaveAttribute('src', originalSrc ?? '');
 
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Save'}).click();
 
     // Now committed: still one picture (replaced, not added), re-loaded into a fresh blob url.
     await expect(picturesField.locator('img')).toHaveCount(1);
@@ -255,7 +255,7 @@ test.describe('Sense pictures', () => {
     await expect(fieldImage).not.toHaveAttribute('src', originalSrc ?? '', {timeout: 5000});
   });
 
-  test('editing the caption and pressing Submit shows it under the picture', async ({page}) => {
+  test('editing the caption and pressing Save shows it under the picture', async ({page}) => {
     const {picturesField, dialog} = await openEditor(page);
 
     // Type into the first writing system's caption editor and commit the field value (blur).
@@ -264,10 +264,10 @@ test.describe('Sense pictures', () => {
     await captionEditor.pressSequentially('Riverbank');
     await captionEditor.evaluate((el) => (el as HTMLElement).blur());
 
-    // Buffered: nothing shows under the field picture until Submit.
+    // Buffered: nothing shows under the field picture until it is saved.
     await expect(picturesField.getByText('Riverbank')).toHaveCount(0);
 
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Save'}).click();
     await expect(picturesField.getByText('Riverbank')).toBeVisible({timeout: 5000});
   });
 
@@ -286,7 +286,7 @@ test.describe('Sense pictures', () => {
     await expect(picturesField.getByText('Discarded')).toHaveCount(0);
   });
 
-  test('Download Picture (in the dialog) saves the image under its media-server filename', async ({page}) => {
+  test('Download picture (in the dialog) saves the image under its media-server filename', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
     // "nyumba" has demo pictures whose media-server filename is deterministic (demo-picture.svg).
@@ -301,7 +301,7 @@ test.describe('Sense pictures', () => {
     await expect(dialog).toBeVisible({timeout: 5000});
 
     const downloadPromise = page.waitForEvent('download');
-    await dialog.getByRole('button', {name: 'Download Picture'}).click();
+    await dialog.getByRole('button', {name: 'Download picture'}).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('demo-picture.svg');
   });
@@ -323,7 +323,7 @@ test.describe('Sense pictures', () => {
   test('clicking a picture opens the fullscreen viewer', async ({page}) => {
     const picturesField = await addOnePicture(page);
 
-    await picturesField.getByRole('button', {name: 'View Picture'}).click();
+    await picturesField.getByRole('button', {name: 'View picture'}).click();
     const viewer = page.getByRole('dialog');
     await expect(viewer).toBeVisible({timeout: 5000});
     await expect(viewer.getByRole('heading', {name: 'Picture', exact: true})).toBeVisible();
@@ -349,7 +349,7 @@ test.describe('Sense pictures', () => {
     // Load the first picture (click), then click it again to open the viewer.
     await loadFirstPicture(picturesField);
 
-    await picturesField.getByRole('button', {name: 'View Picture'}).first().click();
+    await picturesField.getByRole('button', {name: 'View picture'}).first().click();
     const viewer = page.getByRole('dialog');
     await expect(viewer).toBeVisible({timeout: 5000});
 
@@ -396,37 +396,37 @@ test.describe('Sense pictures', () => {
     await projectPage.selectEntryByFilter('nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     await loadFirstPicture(picturesField);
-    await picturesField.getByRole('button', {name: 'View Picture'}).first().click();
+    await picturesField.getByRole('button', {name: 'View picture'}).first().click();
     const viewer = page.getByRole('dialog');
     await expect(viewer).toBeVisible({timeout: 5000});
     await expect(viewer.getByText('A traditional house')).toBeVisible();
 
     await viewer.getByRole('button', {name: 'Picture actions'}).click();
     await page.getByRole('menuitem', {name: 'Delete'}).click();
-    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete Picture', exact: true}).click();
+    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete picture', exact: true}).click();
     await expect(viewer.getByText('A modern house')).toBeVisible({timeout: 5000});
     await expect(viewer.getByText('A traditional house')).toHaveCount(0);
 
     // Deleting the last picture closes the viewer.
     await viewer.getByRole('button', {name: 'Picture actions'}).click();
     await page.getByRole('menuitem', {name: 'Delete'}).click();
-    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete Picture', exact: true}).click();
+    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete picture', exact: true}).click();
     await expect(viewer).toHaveCount(0, {timeout: 5000});
   });
 
   test('the fullscreen viewer Edit hands off to the edit dialog', async ({page}) => {
     const picturesField = await addOnePicture(page);
 
-    await picturesField.getByRole('button', {name: 'View Picture'}).click();
+    await picturesField.getByRole('button', {name: 'View picture'}).click();
     const viewer = page.getByRole('dialog');
     await expect(viewer).toBeVisible({timeout: 5000});
 
     await viewer.getByRole('button', {name: 'Picture actions'}).click();
     await page.getByRole('menuitem', {name: 'Edit'}).click();
 
-    // The edit dialog takes over (Replace/Submit live only there).
-    await expect(page.getByRole('button', {name: 'Replace Picture'})).toBeVisible({timeout: 5000});
-    await expect(page.getByRole('button', {name: 'Submit'})).toBeVisible();
+    // The edit dialog takes over (Replace/Save live only there).
+    await expect(page.getByRole('button', {name: 'Replace picture'})).toBeVisible({timeout: 5000});
+    await expect(page.getByRole('button', {name: 'Save'})).toBeVisible();
   });
 
   test('the viewer reuses the thumbnail image from the entry-scoped cache (loaded once)', async ({page}) => {
@@ -438,7 +438,7 @@ test.describe('Sense pictures', () => {
     await loadFirstPicture(picturesField);
     const thumbnailSrc = await picturesField.locator('img').first().getAttribute('src');
 
-    await picturesField.getByRole('button', {name: 'View Picture'}).first().click();
+    await picturesField.getByRole('button', {name: 'View picture'}).first().click();
     const viewer = page.getByRole('dialog');
     await expect(viewer).toBeVisible({timeout: 5000});
 
@@ -500,7 +500,7 @@ test.describe('Sense pictures', () => {
     const caption = dialog.locator('.ProseMirror').first();
     await caption.click();
     await page.keyboard.type('refused caption');
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Save'}).click();
     await expect(page.getByText('Simulated refusal').first()).toBeVisible();
     await page.waitForTimeout(500); // by now a closing dialog would be gone
     await expect(caption).toHaveText('refused caption');
@@ -528,7 +528,7 @@ test.describe('Sense pictures', () => {
     await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('mine');
   });
 
-  test('Submit keeps what changed in another language elsewhere while the dialog was open', async ({page}) => {
+  test('Save keeps what changed in another language elsewhere while the dialog was open', async ({page}) => {
     const {picturesField, dialog} = await openEditor(page);
     await dialog.locator('.ProseMirror').first().click();
     await page.keyboard.type('mine');
@@ -543,7 +543,7 @@ test.describe('Sense pictures', () => {
       await api.updateEntry(entry, after);
     });
     await expect(picturesField).toContainText('theirs');
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Save'}).click();
     await expect(dialog).toHaveCount(0);
     expect(await page.evaluate(() => JSON.stringify({...sessionStorage}))).not.toContain('mine');
     await openPictureMenu(page, picturesField);
@@ -559,14 +559,14 @@ test.describe('Sense pictures', () => {
       await projectPage.selectEntryByFilter('ambuka');
       const picturesField = page.locator('[data-field-id="pictures"]').first();
       const dialog = page.getByRole('dialog');
-      const submit = dialog.getByRole('button', {name: 'Submit'});
+      const submit = dialog.getByRole('button', {name: isNew ? 'Add picture' : 'Save'});
       async function choose() {
         await picturesField.locator('input[type="file"]').setInputFiles({name: 'one.png', mimeType: 'image/png', buffer: TEST_PNG});
         await expect(dialog).toBeVisible();
       }
       await choose();
       if (!isNew) {
-        await submit.click();
+        await dialog.getByRole('button', {name: 'Add picture'}).click();
         await expect(dialog).toHaveCount(0);
         await openPictureMenu(page, picturesField);
         await page.getByRole('menuitem', {name: 'Edit'}).click();
@@ -626,7 +626,7 @@ test.describe('Sense pictures', () => {
         return new Promise(() => {});
       };
     });
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Add picture'}).click();
     await expect(picturesField).toContainText(caption);
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
     await expect(page.getByText('The change may not have been saved.')).toBeVisible();
@@ -649,7 +649,7 @@ test.describe('Sense pictures', () => {
     });
     await choose();
     await expect(dialog.locator('.ProseMirror').first()).toHaveText('mine');
-    await dialog.getByRole('button', {name: 'Submit'}).press('Enter');
+    await dialog.getByRole('button', {name: 'Add picture'}).press('Enter');
     await expect(dialog).toHaveCount(0);
     const captions = await page.evaluate(() => (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]})._entries
       .find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!
@@ -661,7 +661,7 @@ test.describe('Sense pictures', () => {
     const {projectPage, picturesField, dialog, choose} = await addWithoutAnswer(page, 'first');
     await dialog.getByRole('button', {name: 'Cancel'}).press('Enter');
     await expect(dialog).toHaveCount(0);
-    const submit = dialog.getByRole('button', {name: 'Submit'});
+    const submit = dialog.getByRole('button', {name: 'Add picture'});
     function idsOf(word: string) {
       return page.evaluate((text) => (window.__PLAYWRIGHT_UTILS__.demoApi as unknown as {_entries: IEntry[]})._entries
         .find((e) => Object.values(e.lexemeForm).includes(text) || Object.values(e.citationForm).includes(text))!
@@ -682,7 +682,7 @@ test.describe('Sense pictures', () => {
     await expect(picturesField).toContainText('first');
     await openPictureMenu(page, picturesField);
     await page.getByRole('menuitem', {name: 'Delete'}).click();
-    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete Picture', exact: true}).click();
+    await page.getByRole('alertdialog').getByRole('button', {name: 'Delete picture', exact: true}).click();
     await expect(picturesField.locator('figure')).toHaveCount(0);
     await choose();
     await submit.press('Enter');
@@ -700,12 +700,12 @@ test.describe('Sense pictures', () => {
     const caption = dialog.locator('.ProseMirror').first();
     await caption.click();
     await page.keyboard.type('sent');
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Save'}).click();
     await expect(caption).toHaveAttribute('contenteditable', 'false');
     await expect(caption).toHaveText('sent');
   });
 
-  test('Submit says so when the picture was deleted elsewhere, and keeps the caption to copy', async ({page}) => {
+  test('Save says so when the picture was deleted elsewhere, and keeps the caption to copy', async ({page}) => {
     const {picturesField, dialog} = await openEditor(page);
     await dialog.locator('.ProseMirror').first().click();
     await page.keyboard.type('late caption');
@@ -716,7 +716,7 @@ test.describe('Sense pictures', () => {
       await api.deletePicture(entry.id, sense.id, sense.pictures[0].id);
     });
     await expect(picturesField.locator('img')).toHaveCount(0);
-    await dialog.getByRole('button', {name: 'Submit'}).click();
+    await dialog.getByRole('button', {name: 'Save'}).click();
     await expect(page.locator('[data-sonner-toast]').filter({hasText: 'This picture was deleted'})).toBeVisible();
     await expect(dialog.locator('.ProseMirror').first()).toHaveText('late caption');
   });
@@ -777,7 +777,7 @@ test.describe('Sense pictures', () => {
     await projectPage.selectEntryByFilter('nyumba');
     const picturesField = page.locator('[data-field-id="pictures"]').first();
     await loadFirstPicture(picturesField);
-    await picturesField.getByRole('button', {name: 'View Picture'}).first().click();
+    await picturesField.getByRole('button', {name: 'View picture'}).first().click();
     const viewer = page.getByRole('dialog');
     await expect(viewer).toBeVisible({timeout: 5000});
 

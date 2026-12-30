@@ -119,6 +119,34 @@ Add new language: Edit `lingui.config.ts`, then run extract.
 
 Extraction skips `gt` in `<script module>` (those strings never reach `en.po`): call `gt` inside the instance `<script>` or the markup.
 
+## Labels
+
+Buttons, menu items, tabs, dialog titles and field labels. The lint rule `viewer/label-style` checks capitals and dots; the rest is up to you.
+
+- **Verb first, then what it acts on:** `Add meaning`, not `Meaning`. Leave the object out only where the place says it (`Save`, `Remove` in the menu of a link). No verb: places that open (`History`, `Settings`), `New word`, and answers to a question (`Not now`).
+- **Only the first word and names have a capital:** `Delete word`, `Open in FieldWorks`.
+- **No `...` on a button, also when it opens a dialog:** `Merge with another word`. Dots mean that something runs (`Syncing...`) or that text goes there (`Find word...`). Three dots, never `…`.
+- **No half sentences, and no word put into a label:** `Link a main word`, not `{word} is a variant of...`. Only names that people gave may be put in (`Open in {plugin}`). Lite and Classic each get a whole string: ``pt($t`Go to entry`, $t`Go to word`, view)``.
+- **The dialog has the title of the button that opens it.** What needs explaining is a full sentence below the title: "kitcha becomes a variant of the word or meaning you select."
+- **A link button names the word that is picked:** `Link a variant`, `Link a main word`, `Link a component`, `Link a whole word`.
+- **The accessible name contains the visible text:** `Try it: Crossword` for the button `Try it`.
+- **One verb per action:**
+
+| Verb | Use | Not |
+|---|---|---|
+| New | open the empty form: `New word`, `New project` | Create, Add |
+| Add | put something into the dictionary or a word: `Add word`, `Add picture` | Create, Insert |
+| Create | save a new project or view: `Create view` | |
+| Link | connect to a word: `Link a variant` | Add |
+| Remove | take off a link or an unsaved part; the other word stays | Delete |
+| Delete | destroy data: `Delete word` | Remove |
+| Edit, then Save | change what something contains | Update, Submit |
+| Change | swap a choice: `Change the topic` | |
+| Select | pick from a list, or a file: `Select word` | Choose, Pick |
+| Log in, Log out | as on lexbox.org | Login, Logout |
+
+Names of changes in the history (`change-labels.ts`) are not buttons: they follow the capitals only. A reworded label loses its translations, so don't reword for taste.
+
 ## Adding Components
 
 ```bash
@@ -147,6 +175,21 @@ from `CHANNEL_FLAGS`. Map flags onto preview channels only; when a feature
 ships, delete the flag — production has none. The `dev` channel is special:
 `DevContent` shows and `hasFlag` is always true. Do not list `dev` or
 `production` in `CHANNEL_FLAGS`.
+
+## What's new
+
+`src/lib/whats-new/entries.ts` holds the headlines that people see after an update. When you finish a feature that many
+people will want to know about, add one line there in the same PR and run `pnpm run i18n:extract`:
+
+```ts
+{id: 'tasks', headline: msg`Fill in what is missing, one word after another`, showMe: 'tasks'},
+```
+
+- Say what people can do now, in under 75 characters and without technical words. Fixes and small changes don't belong here.
+- `showMe` (a view in the sidebar) and `docs` (a page in `docs/site`) are optional. Leave `showMe` out if the user has to do more than open the view.
+- Nothing behind a feature flag: add the line when the flag goes.
+- Devices remember ids, so never change or reuse one. To fix a headline, change only its text.
+- There is nothing to bump, and a release without a new line shows nothing.
 
 ## Services
 

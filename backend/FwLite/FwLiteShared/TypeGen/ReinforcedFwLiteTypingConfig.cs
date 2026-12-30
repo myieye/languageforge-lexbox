@@ -9,6 +9,7 @@ using FwLiteShared.LocalSync.Hosting;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using LcmCrdt;
+using LcmCrdt.Project;
 using LexCore.Entities;
 using LexCore.Sync;
 using Microsoft.JSInterop;
@@ -109,6 +110,9 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(Picture),
                 typeof(VariantTypeRef),
                 typeof(CustomFieldValues),
+                typeof(Allomorph),
+                typeof(AllomorphEnvironment),
+                typeof(NewAllomorphType),
                 typeof(MediaFile),
                 typeof(LcmFileMetadata),
                 typeof(ViewField),
@@ -186,6 +190,8 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<UserProjectRole>().UseString();
         builder.ExportAsEnum<ProjectRole>().UseString();
         builder.ExportAsEnum<MorphTypeKind>().UseString();
+        builder.ExportAsEnum<AllomorphKind>().UseString();
+        builder.ExportAsEnum<NewAllomorphProblem>().UseString();
         builder.ExportAsEnum<SyncStatus>().UseString();
         builder.ExportAsEnum<LoginResult>().UseString();
         builder.ExportAsEnum<DownloadProjectByCodeResult>().UseString();
@@ -210,6 +216,8 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ServerStatus),
             typeof(ProjectModel),
             typeof(ServerProjects),
+            typeof(LanguageSuggestion),
+            typeof(NewProjectLanguage),
             typeof(SyncJobResult),
             typeof(SyncResult),
             typeof(SyncResults),

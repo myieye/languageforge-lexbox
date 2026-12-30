@@ -977,7 +977,7 @@ function capLines(lines: string[]): string[] {
   const sanitized = lines.map(sanitizeLine);
   if (sanitized.length <= MAX_SUMMARY_LINES) return sanitized;
   const hidden = sanitized.length - MAX_SUMMARY_LINES;
-  return [...sanitized.slice(0, MAX_SUMMARY_LINES), gt`…and ${hidden} more changes`];
+  return [...sanitized.slice(0, MAX_SUMMARY_LINES), gt`...and ${hidden} more changes`];
 }
 
 /** Flattens each batched op's summary under a numbered header, for the single confirmation dialog. */

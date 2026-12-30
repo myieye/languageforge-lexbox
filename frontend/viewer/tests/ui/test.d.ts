@@ -4,6 +4,8 @@ import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLite
 import type {DemoReversalEntry} from '$project/demo/in-memory-demo-api';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {DemoSyncState} from '$project/demo/demo-sync-state';
+import type {IAllomorph} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IAllomorph';
+import type {INewAllomorphType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/INewAllomorphType';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 import type {ICustomFieldDefinition} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomFieldDefinition';
 
@@ -23,6 +25,8 @@ declare global {
       enableComments: (userId?: string) => Promise<void>;
       /** Toggle the demo's "Open in FieldWorks" feature (off by default) and refetch project features. */
       setOpenWithFlex: (openWithFlex: boolean) => Promise<void>;
+      /** Gives the demo the allomorphs of a FieldWorks project (not supported by default) and refetches project features. */
+      setAllomorphs: (allomorphs: IAllomorph[], newType?: INewAllomorphType) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
       setMerging: (offer: boolean, undo?: boolean) => Promise<void>;
       /** Create a custom view and refresh the app's list of views. */

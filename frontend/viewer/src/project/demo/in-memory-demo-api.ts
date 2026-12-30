@@ -2,6 +2,10 @@
 
 import {
   DotnetService,
+  AllomorphKind,
+  type IAllomorph,
+  type IMultiString,
+  type INewAllomorphType,
   type IComplexFormComponent,
   type IComplexFormType,
   type ICreateEntryOptions,
@@ -19,6 +23,7 @@ import {
   type ICheckedEntry,
   type IEntryReview,
   type IEntryWithReview,
+  type ILanguageSuggestion,
   type IMiniLcmFeatures,
   type IMiniLcmJsInvokable,
   type IMorphTypeWithEntryCount,
@@ -44,6 +49,7 @@ import {
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
 import {demoCustomFieldDefinitions, withParts} from './demo-custom-fields';
+import {searchDemoLanguages} from './demo-languages';
 import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
 import {useWritingSystemService, WritingSystemService} from '../data/writing-system-service.svelte';
@@ -113,6 +119,21 @@ export interface DemoReversalEntry {
   text?: string;
   senseIds?: string[];
   subentries?: DemoReversalEntry[];
+}
+
+// The clauses customFieldClause() in field-filter.ts emits, without the escaping of special characters
+function customFieldFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
+  const [, path, id, op, text] = /^\(?([\w.]*CustomFields)\[([^\]]+)\](=|!=|#d?i\*)(.*?)\)?$/.exec(clause) ?? [];
+  if (!path) return undefined;
+  return entry => {
+    const objects = path === 'CustomFields' ? [entry] : path === 'Senses.CustomFields' ? entry.senses : entry.senses.flatMap(s => s.exampleSentences);
+    return objects.some(object => {
+      const texts = Object.values(object.customFields?.texts[id] ?? {}).map(value => value.spans.map(span => span.text).join(''));
+      if (op === '=') return !texts.length;
+      if (op === '!=') return !!texts.length;
+      return texts.some(value => findTextMatches(value, text, {matchDiacritics: op === '#i*'}).length);
+    });
+  };
 }
 
 /** The demo plays the role of the server; it mirrors the backend's 10 MB upload limit. */
@@ -211,6 +232,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       demoApi: inMemoryLexboxApi,
       async setWrite(write: boolean) {
         inMemoryLexboxApi.setWrite(write);
+        await projectContext.refetchFeatures();
+      },
+      async setAllomorphs(allomorphs: IAllomorph[], newType?: INewAllomorphType) {
+        inMemoryLexboxApi.setAllomorphs(allomorphs, newType);
         await projectContext.refetchFeatures();
       },
       async setOpenWithFlex(openWithFlex: boolean) {
@@ -324,8 +349,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       downloadProjectByCode: function (_code, _server, _userRole): Promise<DownloadProjectByCodeResult> {
         return Promise.resolve(DownloadProjectByCodeResult.Success);
       },
-      createProject: function (): Promise<void> {
-        return Promise.resolve();
+      searchLanguages: function (query: string): Promise<ILanguageSuggestion[]> {
+        return Promise.resolve(searchDemoLanguages(query));
+      },
+      createProject: function (): Promise<string> {
+        return Promise.resolve('demo');
       },
       knownLexboxAccount: function (): Promise<IServerStatus | undefined> {
         return Promise.resolve(undefined);
@@ -429,6 +457,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     this.#offerMerging = offer;
     this.#undoMerge = undo;
   }
+  #allomorphs?: IAllomorph[];
+  #newAllomorphType?: INewAllomorphType;
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
@@ -438,6 +468,31 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   /** Test-only: toggle the "Open in FieldWorks" feature exposed by {@link supportedFeatures}. */
   setOpenWithFlex(openWithFlex: boolean) {
     this.#openWithFlex = openWithFlex;
+  }
+
+  /** Test-only: act like a FieldWorks project, where entries can have allomorphs. Set it before opening an entry. */
+  setAllomorphs(allomorphs: IAllomorph[], newType?: INewAllomorphType) {
+    this.#allomorphs = allomorphs;
+    this.#newAllomorphType = newType;
+  }
+
+  getAllomorphs(entryId: string): Promise<IAllomorph[]> {
+    if (!this.#allomorphs) return Promise.reject(new Error('Allomorphs are only supported by FieldWorks projects'));
+    return Promise.resolve(this.#allomorphs.filter(a => a.entryId === entryId));
+  }
+
+  getNewAllomorphType(entryId: string): Promise<INewAllomorphType> {
+    return Promise.resolve(this.#newAllomorphType ?? {morphType: this._entries.find(e => e.id === entryId)?.morphType});
+  }
+
+  addAllomorph(entryId: string, id: string, form: IMultiString, morphType: MorphTypeKind): Promise<IAllomorph> {
+    const entry = this._entries.find(e => e.id === entryId);
+    if (!this.#allomorphs || !entry) return Promise.reject(new Error('Can\'t add an allomorph'));
+    const kind = [MorphTypeKind.Prefix, MorphTypeKind.Suffix].includes(morphType) ? AllomorphKind.Affix : AllomorphKind.Stem;
+    const allomorph: IAllomorph = {id, entryId, isLexemeForm: false, form, morphType, kind, isAbstract: false, environments: []};
+    this.#allomorphs = [...this.#allomorphs, allomorph];
+    this.#projectEventBus.notifyEntryUpdated(entry);
+    return Promise.resolve(allomorph);
   }
 
   supportedFeatures() {
@@ -454,6 +509,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       mergeEntries: this.#write && this.#offerMerging,
       undoMergeEntries: this.#write && this.#offerMerging && this.#undoMerge,
       reviews: true,
+      allomorphs: this.#allomorphs !== undefined,
     } satisfies IMiniLcmFeatures);
   }
 
@@ -828,7 +884,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     function rich(value: Record<string, IRichString> | undefined): string[] {
       return Object.values(value ?? {}).map(v => v.spans.map(span => span.text).join(''));
     }
+    function inCustomFields(entry: IEntry): boolean {
+      return withParts(entry).some(object => Object.values(object.customFields?.texts ?? {}).some(text => rich(text).some(matches)));
+    }
     function extra(entry: IEntry): boolean {
+      if (supportsExtra && searchFields & ExtraSearchFields.CustomFields && inCustomFields(entry)) return true;
       return supportsExtra && entry.senses.some(sense => [
         ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
         ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
@@ -883,7 +943,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     if (gridifyFilter) {
       // Only these clauses are emulated; others are ignored.
       for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = clause === 'UnreadComments!=null' ? (entry: IEntry) => this.#hasUnreadComments(entry) : missingFilters[clause];
+        const matches = clause === 'UnreadComments!=null' ? (entry: IEntry) => this.#hasUnreadComments(entry) : missingFilters[clause] ?? customFieldFilter(clause);
         if (matches) entries = entries.filter(matches);
       }
     }

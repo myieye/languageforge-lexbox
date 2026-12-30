@@ -58,7 +58,7 @@ const menuButton = (page: Page) => page.locator('header button').filter({has: pa
 
 async function openPicker(page: Page) {
   await menuButton(page).click();
-  await page.getByRole('menuitem', {name: 'Merge with...'}).or(page.getByRole('button', {name: 'Merge with...'})).click();
+  await page.getByRole('menuitem', {name: 'Merge with another word'}).or(page.getByRole('button', {name: 'Merge with another word'})).click();
 }
 
 async function openMerge(page: Page) {
@@ -158,7 +158,7 @@ test('works with the keyboard only', async ({page}) => {
   await openEntry(page, GOES);
   await menuButton(page).focus();
   await page.keyboard.press('Enter');
-  const item = page.getByRole('menuitem', {name: 'Merge with...'});
+  const item = page.getByRole('menuitem', {name: 'Merge with another word'});
   await expect(item).toBeVisible();
   // The menu moves the focus a moment after the key
   await expect(async () => {
@@ -495,7 +495,7 @@ test.describe('when something changes meanwhile', () => {
     await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
-  test('the "Update Word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
+  test('the "Edit word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
     await start(page);
     await page.evaluate(async (id) => {
       const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
@@ -515,8 +515,8 @@ test.describe('when something changes meanwhile', () => {
       history.pushState({}, '', '/testing/project-view/activity');
       window.dispatchEvent(new PopStateEvent('popstate'));
     }, GOES);
-    await page.getByRole('button', {name: /^Edit Word/}).click();
-    const dialog = page.getByRole('dialog', {name: 'Update Word'});
+    await page.getByRole('button', {name: /^Edit word/}).click();
+    const dialog = page.getByRole('dialog', {name: 'Edit word'});
     await dialog.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
     await page.keyboard.press('End');
     await page.keyboard.type(' Soon.');
@@ -536,7 +536,7 @@ test.describe('when something changes meanwhile', () => {
     const alert = dialog.getByTestId('merged-entry-alert');
     await expect(alert).toContainText('This word was merged into kalumba₁.');
     await expect(alert).toContainText("Your last edit wasn't saved.");
-    const update = dialog.getByRole('button', {name: 'Update Word'});
+    const update = dialog.getByRole('button', {name: 'Save'});
     await expect(update).toBeDisabled();
     await expect(dialog).toContainText('Ask again. Soon.');
     // The dialog saves then
@@ -600,7 +600,7 @@ test('is not offered when it is switched off or the project is read-only', async
     await page.evaluate(off);
     await menuButton(page).click();
     await expect(page.getByRole('menuitem').first()).toBeVisible();
-    await expect(page.getByRole('menuitem', {name: 'Merge with...'})).toBeHidden();
+    await expect(page.getByRole('menuitem', {name: 'Merge with another word'})).toBeHidden();
     await page.keyboard.press('Escape');
     await goToMerge(page, GOES, STAYS);
     await expect(page.getByText('Unknown route')).toBeVisible();

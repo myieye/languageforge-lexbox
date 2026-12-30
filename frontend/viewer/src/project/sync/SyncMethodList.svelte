@@ -13,6 +13,7 @@
   import UnsentChanges from './UnsentChanges.svelte';
   import {shortFolderPath} from './folder-sync-messages';
   import type {SyncMethod} from './sync-target';
+  import {useProjectContext} from '$project/project-context.svelte';
 
   interface Props {
     /** undefined until the first sync has a result */
@@ -31,6 +32,7 @@
   const {syncStatus, showClassic, showFolder, showNearby, syncCount, titles, focus, onChoose}: Props = $props();
 
   const service = useSyncStatusService();
+  const projectContext = useProjectContext();
   const lastSync = resource(() => syncCount, () => service.getLatestSyncedCommitDate());
   const lastSyncDate = $derived(lastSync.current ? new Date(lastSync.current) : undefined);
   const unsent = resource(() => syncCount, async (_, _prev, {signal}) => {
@@ -78,7 +80,7 @@
         {:else if syncStatus === SyncStatus.NotLoggedIn}
           {$t`Not logged in`}
         {:else if syncStatus === SyncStatus.NoServer}
-          {$t`No server configured`}
+          {projectContext.projectData?.serverId ? $t`No server configured` : $t`Only on this device`}
         {:else}
           {$t`Sync failed`}
         {/if}

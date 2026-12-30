@@ -33,6 +33,10 @@ public class EntryFilter
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.ExampleSentences)}.{nameof(ExampleSentence.Translations)}.{nameof(Translation.Text)}", provider.EntrySensesExampleSentencesTranslationsText!);
         mapper.AddMap($"{nameof(Entry.Senses)}.{nameof(Sense.Pictures)}", provider.EntrySensesPictures, provider.EntrySensesPicturesConverter);
 
+        mapper.AddMap(CustomFieldFilter.EntryPath, provider.EntryCustomFields!);
+        mapper.AddMap(CustomFieldFilter.SensePath, provider.EntrySensesCustomFields!);
+        mapper.AddMap(CustomFieldFilter.ExamplePath, provider.EntrySensesExampleSentencesCustomFields!);
+
         mapper.AddMap(nameof(Entry.Note), provider.EntryNote!);
         mapper.AddMap(nameof(Entry.LexemeForm), provider.EntryLexemeForm!);
         mapper.AddMap(nameof(Entry.CitationForm), provider.EntryCitationForm!);
@@ -83,6 +87,8 @@ public class EntryFilter
             if (node is FieldExpressionSyntax field && string.IsNullOrEmpty(field.Indexer))
             {
                 var name = field.FieldToken.Text;
+                if (IsTextField(mapper, name) && CustomFieldFilter.IsPath(name))
+                    throw new ValidationException($"Filter field '{name}' needs the id of a custom field, like '{name}[{Guid.Empty}]'.");
                 if (IsTextField(mapper, name))
                     throw new ValidationException($"Filter field '{name}' needs a writing system, like '{name}[en]'.");
             }

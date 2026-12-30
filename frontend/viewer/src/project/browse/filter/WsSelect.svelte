@@ -16,7 +16,7 @@
 <Select.Root type="multiple" bind:value={() => selected, select}>
   <Select.Trigger multiple class="flex-1">
     {#if selected.length === 0}
-      <span class="text-muted-foreground">{$t`Writing System`}</span>
+      <span class="text-muted-foreground">{$t`Writing system`}</span>
     {:else if selected.length === writingSystems.length}
       <span class="text-muted-foreground">
         {$t`Any Ws`}
@@ -27,7 +27,7 @@
   </Select.Trigger>
   <Select.Content>
     <Select.Group>
-      <Select.GroupHeading>{$t`Writing Systems`}</Select.GroupHeading>
+      <Select.GroupHeading>{$t`Writing systems`}</Select.GroupHeading>
       {#each writingSystems as ws (ws.wsId + ws.type)}
         <Select.Item value={ws.wsId}>
           {ws.abbreviation} ({ws.wsId})

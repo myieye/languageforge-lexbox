@@ -5,7 +5,7 @@ test('the sidebar stays closed or open after a reload', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   const sidebar = page.locator('[data-slot="sidebar"]');
-  const toggle = page.getByRole('button', {name: 'Toggle Sidebar'}).first();
+  const toggle = page.getByRole('button', {name: 'Toggle sidebar'}).first();
   await expect(sidebar).toHaveAttribute('data-state', 'expanded');
 
   await toggle.click();

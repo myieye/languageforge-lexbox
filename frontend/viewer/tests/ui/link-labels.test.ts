@@ -141,13 +141,13 @@ test.describe('Link labels', () => {
   test('the picker shows the label the link will get', async ({page}) => {
     await seed(page);
     await projectPage.selectEntryByFilter('qother');
-    await page.locator('[data-field-id="components"]').getByRole('button', {name: 'Component'}).click();
+    await page.locator('[data-field-id="components"]').getByRole('button', {name: 'Link a component'}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('Find word...').fill('qbank');
     await dialog.getByText('qbank', {exact: true}).first().click();
     await dialog.getByText('river edge').last().click();
     await expect(dialog.getByRole('button', {name: 'Word or meaning:'})).toContainText('qbank (2 · Noun · river edge)');
-    await dialog.getByRole('button', {name: 'Select Meaning'}).click();
+    await dialog.getByRole('button', {name: 'Select meaning'}).click();
     await expect(badges(page)).toHaveText(['qbank (2 · Noun · river edge)']);
   });
 
@@ -217,4 +217,56 @@ test.describe('Link labels', () => {
     expect(xs).toHaveLength(8);
     expect(xs).toEqual(xs.toSorted((a, b) => a - b));
   });
+
+  // Which of the two words is the variant, or the part, is easy to get wrong: the sentence has to match what is saved
+  for (const {view, links} of [
+    {view: 'FieldWorks Lite', links: [
+      {field: 'variants', title: 'Link a variant', says: 'The word you select becomes a variant of qopen.', saved: {variant: 'qpicked', main: 'qopen'}},
+      {field: 'variantOf', title: 'Link a main word', says: 'qopen becomes a variant of the word or meaning you select.', saved: {variant: 'qopen', main: 'qpicked'}},
+      {field: 'components', title: 'Link a component', says: 'The word or meaning you select becomes part of qopen.', saved: {part: 'qpicked', whole: 'qopen'}},
+      {field: 'complexForms', title: 'Link a whole word', says: 'qopen becomes part of the word you select.', saved: {part: 'qopen', whole: 'qpicked'}},
+    ]},
+    {view: 'FieldWorks Classic', links: [
+      {field: 'variants', title: 'Link a variant', says: 'The entry you select becomes a variant of qopen.', saved: {variant: 'qpicked', main: 'qopen'}},
+      {field: 'variantOf', title: 'Link a main entry', says: 'qopen becomes a variant of the entry or sense you select.', saved: {variant: 'qopen', main: 'qpicked'}},
+      {field: 'components', title: 'Link a component', says: 'The entry or sense you select becomes a component of qopen.', saved: {part: 'qpicked', whole: 'qopen'}},
+      {field: 'complexForms', title: 'Link a complex form', says: 'qopen becomes a component of the entry you select.', saved: {part: 'qopen', whole: 'qpicked'}},
+    ]},
+  ]) {
+    for (const {field, title, says, saved} of links) {
+      test(`${view}: "${title}" says which way the link goes, and saves it that way`, async ({page}) => {
+        const openId = await page.evaluate(async (morphType) => {
+          const blank = {
+            citationForm: {}, note: {}, literalMeaning: {}, morphType, complexFormTypes: [], publishIn: [],
+            components: [], complexForms: [], variantOf: [], variants: [], senses: [], homographNumber: 0,
+          };
+          const id = crypto.randomUUID();
+          for (const entry of [{id, lexemeForm: {seh: 'qopen'}}, {id: crypto.randomUUID(), lexemeForm: {seh: 'qpicked'}}]) {
+            await window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({...blank, ...entry}, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+          }
+          return id;
+        }, MorphTypeKind.Stem);
+        await projectPage.selectEntryByFilter('qopen');
+        await page.locator('button:has(.i-mdi-layers)').filter({visible: true}).first().click();
+        await page.getByRole('radio', {name: view}).click();
+        await page.keyboard.press('Escape');
+
+        await page.locator(`[data-field-id="${field}"]`).getByRole('button', {name: title, exact: true}).click();
+        const dialog = page.getByRole('dialog', {name: title, exact: true});
+        await expect(dialog).toHaveAccessibleDescription(says);
+        await dialog.getByRole('textbox').fill('qpicked');
+        await dialog.getByRole('row', {name: 'qpicked'}).first().click();
+        await dialog.getByRole('button', {name: /^Select/}).click();
+        await expect(dialog).toBeHidden();
+
+        await expect.poll(() => page.evaluate(async (id) => {
+          const entry = (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!;
+          return [
+            ...[...entry.variants, ...entry.variantOf].map(v => ({variant: v.variantHeadword, main: v.mainHeadword})),
+            ...[...entry.components, ...entry.complexForms].map(c => ({part: c.componentHeadword, whole: c.complexFormHeadword})),
+          ];
+        }, openId)).toEqual([saved]);
+      });
+    }
+  }
 });

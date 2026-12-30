@@ -248,8 +248,21 @@ public static class Json
         throw new NotImplementedException("only supported server side");
     }
 
+    [Sql.Expression("exists (select 1 from json_each({0}->'Texts') as cf, json_each(cf.value) as t where " + TextEntryContains + ")", ServerSideOnly = true, IsPredicate = true)]
+    internal static bool AnyCustomTextContains(CustomFieldValues? values, string search, bool matchDiacritics)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
     [Sql.Expression("exists (select 1 from json_each({0}) as tr, json_each(tr.value->'Text') as t where " + TextEntryContains + ")", ServerSideOnly = true, IsPredicate = true)]
     internal static bool AnyTranslationContains(IEnumerable<Translation>? translations, string search, bool matchDiacritics)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    //see EntryFilterMapProvider.EntryCustomFields. A writing system with audio (WritingSystemId.IsAudio) gives only the separator
+    [Sql.Expression("coalesce((select group_concat(t, char(31)) from (select case when cf.key like '%-zxxx%-audio%' then char(31) else (select group_concat(cfs.value->>'Text', '') from json_each(cf.value->'Spans') as cfs) end as t from json_each({0}->'Texts'->{1}) as cf) where t <> ''), '')", ServerSideOnly = true)]
+    public static string CustomFieldPlainText(CustomFieldValues? values, string fieldId)
     {
         throw new NotImplementedException("only supported server side");
     }

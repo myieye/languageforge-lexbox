@@ -14,7 +14,7 @@ test.afterEach(async () => {
 
 const syncDialog = (device: Device) => device.page.getByRole('dialog');
 
-const syncButton = (device: Device) => device.page.getByRole('button', {name: 'Sync Changes'});
+const syncButton = (device: Device) => device.page.getByRole('button', {name: 'Sync changes'});
 
 async function openSyncDialog(device: Device) {
   await syncButton(device).click();

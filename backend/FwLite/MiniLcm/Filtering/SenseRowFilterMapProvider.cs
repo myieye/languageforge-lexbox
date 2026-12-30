@@ -58,6 +58,9 @@ public abstract class SenseRowFilterMapProvider<TEntry, TRow>(
     public override Expression<Func<TRow, string, object>> EntryLexemeForm => ForRow(entries.EntryLexemeForm);
     public override Expression<Func<TRow, string, object>> EntryCitationForm => ForRow(entries.EntryCitationForm);
     public override Expression<Func<TRow, string, object>> EntryLiteralMeaning => ForRow(entries.EntryLiteralMeaning);
+    public override Expression<Func<TRow, string, object>> EntryCustomFields => ForRow(entries.EntryCustomFields);
+    public override Expression<Func<TRow, string, object>> EntrySensesCustomFields => ForRow(entries.EntrySensesCustomFields);
+    public override Expression<Func<TRow, string, object>> EntrySensesExampleSentencesCustomFields => ForRow(entries.EntrySensesExampleSentencesCustomFields);
     public override Expression<Func<TRow, object?>> EntryMorphType => ForRow(entries.EntryMorphType);
     public override Expression<Func<TRow, object?>> EntryComplexFormTypes => ForRow(entries.EntryComplexFormTypes);
     public override Func<string, object>? EntryComplexFormTypesConverter => entries.EntryComplexFormTypesConverter;

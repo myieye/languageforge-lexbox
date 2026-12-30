@@ -148,7 +148,7 @@ test('nobody is asked in a read-only project, or while adding a word', async ({p
 
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setWrite(true));
   await expect(microphone(word)).toHaveCount(1);
-  await page.getByRole('button', {name: 'New Word'}).first().click();
+  await page.getByRole('button', {name: 'New word'}).first().click();
   const newWord = page.getByRole('dialog');
   await expect(newWord.getByRole('textbox').first()).toBeVisible();
   await expect(newWord.getByRole('button', {name: 'Turn on audio'})).toHaveCount(0);

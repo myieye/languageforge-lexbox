@@ -32,6 +32,9 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import DevToolsDialog from '$lib/layout/DevToolsDialog.svelte';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
+  import WhatsNewDialog from '$lib/whats-new/WhatsNewDialog.svelte';
+  import WhatsNewBadge from '$lib/whats-new/WhatsNewBadge.svelte';
+  import {whatsNew} from '$lib/whats-new/whats-new.svelte';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import {cn} from '$lib/utils';
   import {PersistedState, resource} from 'runed';
@@ -70,7 +73,7 @@
     switch (syncStatus) {
       case SyncStatus.Offline: return $t`Offline`;
       case SyncStatus.NotLoggedIn: return $t`Not logged in`;
-      case SyncStatus.NoServer: return $t`No server configured`;
+      case SyncStatus.NoServer: return projectContext.projectData?.serverId ? $t`No server configured` : $t`Only on this device`;
       case SyncStatus.UnknownError: return $t`Sync failed`;
     }
     if (!syncStatus || unsentCount === undefined) return $t`Sync status unknown`;
@@ -103,8 +106,22 @@
   let troubleshootDialog = $state<TroubleshootDialog>();
   let syncDialog = $state<SyncDialog>();
   let updateDialogOpen = $state(false);
+  let whatsNewOpen = $state(false);
+  let helpTrigger = $state<HTMLElement | null>(null);
   let feedbackOpen = $state(false);
   let privacyOpen = $state(false);
+
+  const views = $derived<View[]>([
+    ...(features.write ? ['add-words'] as const : []),
+    'dashboard',
+    'browse',
+    ...(reversalIndexes.current.length ? ['reversal'] as const : []),
+    ...(!projectContext.featuresLoaded || features.write ? ['tasks'] as const : []),
+    ...(features.mergeEntries ? ['duplicates'] as const : []),
+    ...(features.history ? ['activity'] as const : []),
+    ...(features.plugins ? ['plugins'] as const : []),
+    ...(projectContext.mediaFilesService ? ['media-manager'] as const : []),
+  ]);
 
   const helpOpen = new PersistedState('fw-lite-sidebar-help-open', false);
 </script>
@@ -139,29 +156,29 @@
       <Sidebar.GroupLabel>{$t`Dictionary`}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          {#if features.write}
+          {#if views.includes('add-words')}
             {@render ViewButton('add-words', 'i-mdi-microphone-plus', $t`Add words`)}
           {/if}
           {@render ViewButton('dashboard', 'i-mdi-view-dashboard', $t`Dashboard`)}
           {@render ViewButton('browse', 'i-mdi-book-alphabet', $t`Browse`, formatNumber(stats.current?.totalEntryCount))}
-          {#if reversalIndexes.current.length}
+          {#if views.includes('reversal')}
             {@render ViewButton('reversal', 'i-mdi-book-arrow-left-outline', pt($t`Reversal index`, $t`Meaning index`, viewService.currentView))}
           {/if}
-          {#if !projectContext.featuresLoaded || features.write}
+          {#if views.includes('tasks')}
             {@render ViewButton('tasks', 'i-mdi-checkbox-marked', $t`Tasks`)}
           {/if}
-          {#if features.mergeEntries}
+          {#if views.includes('duplicates')}
             {@render ViewButton('duplicates', 'i-mdi-call-merge', $t`Possible duplicates`)}
           {/if}
 
-          {#if features.history}
+          {#if views.includes('activity')}
             {@render ViewButton('activity', 'i-mdi-chart-line', $t`Activity`)}
           {/if}
-          {#if features.plugins}
+          {#if views.includes('plugins')}
             {@render ViewButton('plugins', 'i-mdi-puzzle', $t`Plugins`)}
           {/if}
-          {#if projectContext.mediaFilesService}
-            {@render ViewButton('media-manager', 'i-mdi-image', $t`Media Manager`)}
+          {#if views.includes('media-manager')}
+            {@render ViewButton('media-manager', 'i-mdi-image', $t`Media manager`)}
           {/if}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
@@ -194,7 +211,7 @@
                   <Sidebar.MenuButton onclick={() => syncDialog?.open()} class="justify-between" tooltipContent={syncLabel}>
                     <div class="flex items-center gap-2">
                       <Icon icon="i-mdi-sync"/>
-                      <span>{$t`Sync Changes`}</span>
+                      <span>{$t`Sync changes`}</span>
                     </div>
                     <SyncStatusDot {syncStatus} unsent={unsentCount} label={syncLabel} />
                   </Sidebar.MenuButton>
@@ -223,18 +240,31 @@
         <Sidebar.MenuItem>
           <Sidebar.MenuButton onclick={async () => { if (await confirmLeave()) navigate('/'); }}>
             <Icon icon="i-mdi-close" />
-            <span>{$t`Close Dictionary`}</span>
+            <span>{$t`Close dictionary`}</span>
           </Sidebar.MenuButton>
         </Sidebar.MenuItem>
       </Sidebar.Menu>
     </Sidebar.Group>
 
+    {#if whatsNew.announce}
+      <Sidebar.Group>
+        <Sidebar.Menu>
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton onclick={() => whatsNewOpen = true}>
+              <Icon icon="i-mdi-gift-outline" />
+              <span class="flex grow items-center gap-2">{$t`What's new`} <WhatsNewBadge /></span>
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+        </Sidebar.Menu>
+      </Sidebar.Group>
+    {/if}
+
     <Collapsible.Root bind:open={helpOpen.current} class="group/help">
       <Sidebar.Group>
         <Sidebar.GroupLabel>
           {#snippet child({props})}
-            <Collapsible.Trigger {...props} class={cn(props.class as string, 'w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
-              <span>{$t`Help & More`}</span>
+            <Collapsible.Trigger {...props} bind:ref={helpTrigger} class={cn(props.class as string, 'w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+              <span>{$t`Help & more`}</span>
               <Icon icon="i-mdi-chevron-down" class="ml-auto transition-transform group-data-[state=open]/help:rotate-180" />
             </Collapsible.Trigger>
           {/snippet}
@@ -242,6 +272,14 @@
         <Collapsible.Content class="overflow-hidden">
           <Sidebar.GroupContent>
             <Sidebar.Menu>
+              {#if !whatsNew.announce && !projectContext.inParatext}
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton onclick={() => whatsNewOpen = true}>
+                    <Icon icon="i-mdi-gift-outline" />
+                    <span>{$t`What's new`}</span>
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              {/if}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton onclick={() => updateDialogOpen = true}>
                   <Icon icon="i-mdi-update" />
@@ -251,7 +289,7 @@
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton onclick={() => feedbackOpen = true}>
                   <Icon icon="i-mdi-message" />
-                  <span>{$t`Feedback & Support`}</span>
+                  <span>{$t`Feedback & support`}</span>
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
               <Sidebar.MenuItem>
@@ -288,6 +326,13 @@
 Keep dialogs out of the sidebar so they aren't destroyed
 e.g. when transitioning to mobile
 -->
+<WhatsNewDialog
+  bind:open={whatsNewOpen}
+  {views}
+  showView={(view) => navigate(`${$base.uri}/${view}`)}
+  closeAlso={() => sidebar?.closeOverlay()}
+  returnFocusTo={helpTrigger}
+/>
 <UpdateDialog bind:open={updateDialogOpen}/>
 <TroubleshootDialog bind:this={troubleshootDialog}/>
 {#if features.sync}

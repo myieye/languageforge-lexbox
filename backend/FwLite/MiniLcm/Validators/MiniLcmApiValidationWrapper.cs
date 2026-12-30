@@ -542,6 +542,11 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.RemovePublication(entryId, publicationId);
     }
 
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        return _api.AddAllomorph(entryId, id, form, morphType);
+    }
+
     #endregion
 
     #region Variant

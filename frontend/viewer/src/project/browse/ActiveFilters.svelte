@@ -5,8 +5,9 @@
   import {entityConfig} from '$lib/views/entity-config';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt, tvt} from '$lib/views/view-text';
-  import {useWritingSystemService} from '$project/data';
   import {semanticDomainLabel} from '$project/data/semantic-domains';
+  import {useCustomFieldService, useWritingSystemService} from '$project/data';
+  import {isCustomFieldId} from '$lib/views/custom-fields';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {MORPH_TYPE_GROUPS} from '$project/data/morph-type-groups';
   import {useBrowseState} from './browse-state.svelte';
@@ -14,6 +15,7 @@
   import {missingOptions} from './filter/MissingSelect.svelte';
   import {isNoFilter, offeredMorphTypes, sameFilter, viewDefaultMorphTypeFilter, type MorphTypeFilter} from './filter/morph-type-filter';
   import {ops} from './filter/OpFilter.svelte';
+  import {isEmptyOp} from './filter/field-filter';
   import {morphTypesOf} from './list-query';
 
   const {onAllRemoved}: {onAllRemoved: () => void} = $props();
@@ -22,6 +24,7 @@
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
   const morphTypesService = useMorphTypesService();
+  const customFieldService = useCustomFieldService();
 
   const view = $derived(viewService.currentView);
   const filters = $derived(browseState.query.filters);
@@ -41,7 +44,8 @@
     return $plural(chosen.length || filter.length, {one: '# morph type', other: '# morph types'});
   }
 
-  const fieldLabel = $derived({
+  const customField = $derived(customFieldService.searchable.find(({fieldId}) => fieldId === filters.field));
+  const fieldLabel = $derived(isCustomFieldId(filters.field) ? customField?.label : {
     'lexemeForm': pt($tvt(entityConfig.entry.lexemeForm.label), view),
     'citationForm': pt($tvt(entityConfig.entry.citationForm.label), view),
     'senses.gloss': $t(entityConfig.sense.gloss.label),
@@ -66,8 +70,10 @@
     const comments = commentOptions.find(({id}) => id === filters.comments);
     if (comments) list.push({label: $t(comments.label), remove: () => filters.comments = undefined});
     if (filters.needsReview) list.push({label: $t`To review`, remove: () => filters.needsReview = undefined});
-    if (filters.fieldText) {
-      const op = ops.find(({value}) => value === filters.fieldOp);
+    const op = ops.find(({value}) => value === filters.fieldOp);
+    if (fieldLabel && isEmptyOp(filters.fieldOp)) {
+      list.push({label: `${fieldLabel}: ${op ? $t(op.label) : ''}`, remove: () => Object.assign(filters, {fieldOp: 'contains', fieldText: ''})});
+    } else if (fieldLabel && filters.fieldText) {
       list.push({label: `${fieldLabel}: ${op ? $t(op.label) : ''} “${filters.fieldText}”`, remove: () => filters.fieldText = ''});
     }
     return list;

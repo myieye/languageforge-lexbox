@@ -29,6 +29,14 @@ export class CustomFieldService {
   /** The text fields, by label */
   current: CustomField[] = $derived.by(() => toCustomFields(this.definitions.current));
 
+  /** Those a search and a filter can use: what the others hold is only known in FieldWorks */
+  searchable: CustomField[] = $derived(this.current.filter((field) => field.valuesAreSynced));
+
+  /** False while the fields aren't known yet. True after a failure too, so that nothing waits for ever. */
+  get ready(): boolean {
+    return this.definitions.loaded || !!this.definitions.error;
+  }
+
   find(fieldId: string): CustomField | undefined {
     return this.current.find((field) => field.fieldId === fieldId);
   }

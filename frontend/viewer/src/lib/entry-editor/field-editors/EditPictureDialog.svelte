@@ -155,7 +155,7 @@
 <Dialog.Root bind:open={() => open, (value) => { if (!value) close(); }}>
   <Dialog.DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
     <Dialog.DialogHeader>
-      <Dialog.DialogTitle>{isNew ? $t`Add Picture` : $t`Edit Picture`}</Dialog.DialogTitle>
+      <Dialog.DialogTitle>{isNew ? $t`Add picture` : $t`Edit picture`}</Dialog.DialogTitle>
     </Dialog.DialogHeader>
 
     <!-- Picture at the top, centered in the dialog (shows the buffered replacement if any). -->
@@ -178,22 +178,22 @@
     <Dialog.DialogFooter>
       {#if !isNew}
         <Button icon="i-mdi-download" variant="secondary" loading={downloading} disabled={uploading || downloading} onclick={() => downloadPicture()}>
-          {$t`Download Picture`}
+          {$t`Download picture`}
         </Button>
       {/if}
       <Button icon="i-mdi-image-refresh" variant="secondary" loading={uploading} disabled={uploading || deleting || submitting} onclick={() => fileInputElement?.click()}>
-        {$t`Replace Picture`}
+        {$t`Replace picture`}
       </Button>
       {#if !isNew}
         <Button icon="i-mdi-delete" variant="destructive" loading={deleting} disabled={uploading || deleting} onclick={() => deletePicture()}>
-          {$t`Delete Picture`}
+          {$t`Delete picture`}
         </Button>
       {/if}
       <Button variant="secondary" disabled={submitting} onclick={discard}>
         {$t`Cancel`}
       </Button>
       <Button loading={submitting} disabled={uploading || deleting || submitting} onclick={() => submit()}>
-        {$t`Submit`}
+        {isNew ? $t`Add picture` : $t`Save`}
       </Button>
     </Dialog.DialogFooter>
 

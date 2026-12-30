@@ -3,6 +3,7 @@ using FwLiteShared.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using Moq;
 
 namespace LcmCrdt.Tests.Events;
 
@@ -385,5 +386,17 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         var changes = await PublishedBy(() => _api.MoveSense(entry.Id, entry.Senses[0].Id, new BetweenPosition(null, null)));
 
         changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
+
+    // Only FieldWorks projects support it
+    [Fact]
+    public async Task AddAllomorph_ReportsTheEntry()
+    {
+        var entryId = Guid.NewGuid();
+        var api = new MiniLcmApiNotifyWrapperFactory(_bus).Create(Mock.Of<IMiniLcmApi>(), _project);
+
+        var changes = await PublishedBy(() => api.AddAllomorph(entryId, Guid.NewGuid(), [], MorphTypeKind.Stem));
+
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entryId);
     }
 }

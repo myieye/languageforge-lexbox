@@ -26,7 +26,7 @@ async function start(page: Page) {
 
 const getEntry = (page: Page, id = WORD) => page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id);
 const glosses = async (page: Page, id = WORD) => (await getEntry(page, id))!.senses.map(sense => sense.gloss.en);
-const newWordDialog = (page: Page) => page.getByRole('dialog', {name: 'New Word'});
+const newWordDialog = (page: Page) => page.getByRole('dialog', {name: 'New word'});
 const field = (within: Locator | Page, id: string) => within.locator(`[data-field-id="${id}"] input`).first();
 const addButton = (page: Page) => newWordDialog(page).getByRole('button', {name: /^Add as new meaning of/});
 const notice = (page: Page) => newWordDialog(page).getByTestId('add-meaning-notice');
@@ -159,7 +159,7 @@ for (const merged of [false, true]) {
     await expect(field(dialog, 'lexemeForm')).toHaveValue('kalumba');
     await expect(field(dialog, 'gloss')).toHaveValue('student');
     await expect(addButton(page)).toBeHidden();
-    await dialog.getByRole('button', {name: 'Add Word'}).click();
+    await dialog.getByRole('button', {name: 'Add word'}).click();
     await expect(dialog).toBeHidden();
     await expect(field(page, 'gloss')).toHaveValue('student');
   });
@@ -295,13 +295,13 @@ async function openComponentPicker(page: Page, id: string, form: string): Promis
   await page.getByRole('radio', {name: /FieldWorks Classic/}).click();
   await page.keyboard.press('Escape');
   await openWord(page, id, form);
-  await page.getByRole('button', {name: 'Component', exact: true}).click();
-  return page.getByRole('dialog', {name: 'Add component'});
+  await page.getByRole('button', {name: 'Link a component', exact: true}).click();
+  return page.getByRole('dialog', {name: 'Link a component'});
 }
 
 async function addSenseFromPicker(page: Page, picker: Locator) {
-  await picker.getByRole('button', {name: 'Create entry'}).click();
-  const dialog = page.getByRole('dialog', {name: 'New Entry'});
+  await picker.getByRole('button', {name: 'New entry'}).click();
+  const dialog = page.getByRole('dialog', {name: 'New entry'});
   await field(dialog, 'lexemeForm').fill('kalumba');
   await field(dialog, 'gloss').fill('student');
   await dialog.getByRole('button', {name: /already exist/}).first().click();
@@ -317,7 +317,7 @@ test('in the picker for a component, selects the entry', async ({page}) => {
   await addSenseFromPicker(page, picker);
   await picker.getByRole('button', {name: /^Entry or sense:/}).click();
   await expect(picker.getByRole('row', {name: /student/})).toBeVisible();
-  await expect(picker.getByRole('button', {name: 'Select Entry'})).toBeEnabled();
+  await expect(picker.getByRole('button', {name: 'Select entry'})).toBeEnabled();
 });
 
 test('the picker for a component drops a sense that is removed, e.g. by an undo', async ({page}) => {
@@ -327,21 +327,21 @@ test('the picker for a component drops a sense that is removed, e.g. by an undo'
   await picker.getByText('kalumba').click();
   const last = picker.getByRole('row', {name: /apprentice/});
   await last.click();
-  await expect(picker.getByRole('button', {name: 'Select Sense'})).toBeEnabled();
+  await expect(picker.getByRole('button', {name: 'Select sense'})).toBeEnabled();
   await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteSense(id, `${id}-3`), WORD);
   // Not the whole entry instead
-  await picker.getByRole('button', {name: 'Select Sense'}).click();
+  await picker.getByRole('button', {name: 'Select sense'}).click();
   await expect(picker.getByRole('alert')).toContainText('apprentice), because it was deleted.');
   expect((await getEntry(page, OTHER))!.components).toEqual([]);
-  await picker.getByText('Entry Only').click();
-  await expect(picker.getByRole('button', {name: 'Select Entry'})).toBeEnabled();
+  await picker.getByText('Entry only').click();
+  await expect(picker.getByRole('button', {name: 'Select entry'})).toBeEnabled();
 });
 
 test('in the picker for a component, the entry cannot be linked to itself', async ({page}) => {
   await start(page);
   const picker = await openComponentPicker(page, WORD, 'kalumba');
   await addSenseFromPicker(page, picker);
-  await expect(picker.getByText('Current Entry')).toBeVisible();
+  await expect(picker.getByText('Current entry')).toBeVisible();
   await expect(picker.getByRole('button', {name: /^Entry or sense:/})).toBeHidden();
   await expect(picker.getByRole('button', {name: /^Select/})).toBeDisabled();
 });

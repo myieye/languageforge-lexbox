@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using FwLiteMaui.Services;
 using FwLiteShared;
@@ -46,6 +47,9 @@ public static class WindowsKernel
         services.Configure<FwLiteConfig>(config =>
         {
             config.UseDevAssets = environment.IsDevelopment();
+            // WinUI starts WebView2 in the first language that the app's package declares, and WebView2 keeps the one
+            // its data folder was created with, so navigator.languages can be en-US on any Windows
+            config.UiLanguage ??= CultureInfo.CurrentUICulture.Name;
         });
     }
 }

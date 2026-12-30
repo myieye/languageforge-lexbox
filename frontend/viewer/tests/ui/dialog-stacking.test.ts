@@ -9,7 +9,7 @@ async function openManageCustomViews(page: Page) {
   await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.Manager);
   await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).click();
   await page.getByRole('button', {name: 'Manage custom views'}).click();
-  const manage = page.getByRole('dialog', {name: 'Manage Custom Views'});
+  const manage = page.getByRole('dialog', {name: 'Manage custom views'});
   await expect(manage).toBeVisible();
   const trash = manage.getByRole('button').filter({has: page.locator('.i-mdi-trash-can-outline')}).first();
   return {manage, trash};
@@ -114,7 +114,7 @@ test.describe('Dialog stacking', () => {
       await projectPage.goto();
       const newWord = page.getByRole('button', {name: 'New', exact: true});
       await newWord.tap();
-      const dialog = page.getByRole('dialog', {name: 'New Word'});
+      const dialog = page.getByRole('dialog', {name: 'New word'});
       await dialog.locator('[data-field-id="partOfSpeechId"]').getByRole('combobox').tap();
       await expect(page.getByRole('option').first()).toBeVisible();
       await page.waitForTimeout(600); // drawer slide-in
@@ -164,9 +164,9 @@ test.describe('Dialog stacking', () => {
 
   test('Back closes a dialog that stays open when the window narrows to mobile', async ({page}) => {
     await new DemoProjectPage(page).goto();
-    await page.getByRole('button', {name: 'Help & More'}).click();
-    await page.getByRole('button', {name: 'Feedback & Support'}).click();
-    const feedback = page.getByRole('dialog', {name: 'Feedback & Support'});
+    await page.getByRole('button', {name: 'Help & more'}).click();
+    await page.getByRole('button', {name: 'Feedback & support'}).click();
+    const feedback = page.getByRole('dialog', {name: 'Feedback & support'});
     await expect(feedback).toBeVisible();
 
     const url = page.url();
@@ -183,12 +183,12 @@ test.describe('Dialog stacking', () => {
     test('a dialog opened from the overlay sidebar dims the sidebar as much as the page', async ({page}) => {
       await page.emulateMedia({colorScheme: 'dark'});
       await new DemoProjectPage(page).goto();
-      await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+      await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
       const sidebar = page.locator('[data-slot=sidebar][data-overlay]');
       await expect(sidebar).toBeVisible();
-      await sidebar.getByRole('button', {name: 'Help & More'}).click();
-      await sidebar.getByRole('button', {name: 'Feedback & Support'}).click();
-      await expect(page.getByRole('dialog', {name: 'Feedback & Support'})).toBeVisible();
+      await sidebar.getByRole('button', {name: 'Help & more'}).click();
+      await sidebar.getByRole('button', {name: 'Feedback & support'}).click();
+      await expect(page.getByRole('dialog', {name: 'Feedback & support'})).toBeVisible();
       await expect(sidebar).toBeVisible();
 
       // The sidebar's own overlay dims only the page beside it, so it has to fade like a covered layer's
@@ -205,8 +205,8 @@ test.describe('Dialog stacking', () => {
     const {manage} = await openManageCustomViews(page);
     await page.waitForTimeout(400); // let the overlay finish fading in
     await trackMinDim(page);
-    await manage.getByRole('button', {name: 'New Custom View'}).click();
-    await expect(page.getByRole('dialog', {name: 'Create Custom View'})).toBeVisible();
+    await manage.getByRole('button', {name: 'New custom view'}).click();
+    await expect(page.getByRole('dialog', {name: 'New custom view'})).toBeVisible();
     await page.waitForTimeout(500);
     expect(await minDim(page)).toBeGreaterThan(0.4);
   });
@@ -226,12 +226,12 @@ test.describe('Dialog stacking', () => {
     await page.getByRole('radio', {name: 'Components (Lite)'}).click();
     await page.keyboard.press('Escape');
     await projectPage.entriesList.entryRows.first().click();
-    await page.getByRole('button', {name: 'Component'}).click();
+    await page.getByRole('button', {name: 'Link a component'}).click();
     const picker = page.getByRole('dialog');
     await picker.getByPlaceholder(/Find/).fill('qtxnothing');
-    await picker.getByRole('button', {name: 'Add new word'}).click();
+    await picker.getByRole('button', {name: 'New word'}).click();
     // NewEntryDialog renders inside {#if open}, so closing it unmounts it at once
-    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    const newWord = page.getByRole('dialog', {name: 'New word'});
     await expect(newWord).toBeVisible();
     await page.waitForTimeout(400); // let the overlays settle
 

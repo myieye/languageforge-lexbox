@@ -19,5 +19,6 @@ export interface IMiniLcmFeatures
 	mergeEntries?: boolean;
 	undoMergeEntries?: boolean;
 	reviews?: boolean;
+	allomorphs?: boolean;
 }
 /* eslint-enable */
