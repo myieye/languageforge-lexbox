@@ -11,14 +11,11 @@ public static class FlexJudgeKnownFailures
     private const string FirstLexemeForm =
         "On purpose: FLEx's edit screen makes the first lexeme form of a word a root. FwLite makes it a stem, which is what a new word gets in both.";
 
+    private const string GrammaticalInfoInTexts =
+        "On purpose: when FLEx merges a sense into another one, texts that are analysed with it lose its grammatical info. FwLite gives them that of the other sense.";
+
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
-        .. Bug("#3224", "FLEx also stores the two parts of a circumfix as allomorphs, and marks the whole as abstract.", "SameEditTests.Circumfix_Created",
-        [
-            new(DiffersFromFlex, "MoForm(not the lexeme form).(missing)", 2),
-            new(DiffersFromFlex, "MoAffixAllomorph.IsAbstract"),
-            new(DiffersFromFlex, "LexEntry.AlternateForms"),
-        ]),
         .. Bug("#111 on the fork",
             "Changing the part of speech removes the inflection features of the old one. FLEx leaves the emptied feature structure behind, and sync removes that too, on purpose. Nothing is lost.",
             "SameEditTests.AnalysedSenses_Edited",
@@ -32,6 +29,7 @@ public static class FlexJudgeKnownFailures
             new(DiffersFromFlex, "LexEntry.EntryRefs"),
             new(DiffersFromFlex, "LexEntryRef(variant).(missing)"),
         ]),
+        .. Bug(KnownFailure.NoIssueFound, GrammaticalInfoInTexts, "SameEditTests.AnalysedSenses_MergedAndCombined", [new(DiffersFromFlex, "WfiMorphBundle.Msa")]),
         .. Bug(KnownFailure.NoIssueFound, FirstLexemeForm, "SameTextAndFileEditTests.LexemeForm_Typed",
         [
             new(DiffersFromFlex, "MoStemAllomorph.MorphType", 2),

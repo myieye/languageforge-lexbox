@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {MorphTypeKind} from '$lib/dotnet-types/generated-types/MiniLcm/Models/MorphTypeKind';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
 
 // FieldWorks' tree: move(run(flee),walk),stay
@@ -100,6 +101,23 @@ test.describe('Subsenses', () => {
     await expect.poll(() => glosses(page)).toEqual(['move', 'walk', 'run', 'flee', 'stay']);
     // "flee" is the only subsense of "run": it can only be deleted
     await expect(headings(page).nth(3).locator('..').getByRole('button')).toHaveCount(1);
+  });
+
+  test('keep their numbers, but no buttons, when a view makes every field of a meaning read-only', async ({page}) => {
+    await open(page);
+    await expect(headings(page).nth(2).locator('..').getByRole('button')).not.toHaveCount(0);
+    await page.evaluate(base => window.__PLAYWRIGHT_UTILS__.addCustomView({
+      id: crypto.randomUUID(), name: 'Only the word', base, entryFields: [{fieldId: 'lexemeForm'}],
+      senseFields: [{fieldId: 'gloss', isReadOnly: true}, {fieldId: 'definition', isReadOnly: true}], exampleFields: [],
+    }), ViewBase.FwLite);
+    await page.locator('button:has(.i-mdi-layers)').first().click();
+    await page.getByRole('radio', {name: 'Only the word'}).click();
+    await page.keyboard.press('Escape');
+
+    await expect(page.locator('[data-field-id="gloss"] input[readonly]').first()).toBeVisible();
+    await expect(headings(page)).toHaveText(['Meaning 1', 'Meaning 1.1', 'Meaning 1.1.1', 'Meaning 1.2', 'Meaning 2'], {useInnerText: true});
+    await expect(headings(page).nth(2).locator('..').getByRole('button')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Add Meaning'})).toHaveCount(0);
   });
 
   test('stay when their meaning is deleted', async ({page}) => {

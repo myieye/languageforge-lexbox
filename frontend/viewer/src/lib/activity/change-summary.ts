@@ -5,7 +5,7 @@ import type {IActivityChangeInfo} from '$lib/dotnet-types/generated-types/LcmCrd
 import type {IActivityEntryName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityEntryName';
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
 import {isObjectType, objectDiffRows, type DiffRow, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
-import {changeKind} from './change-header';
+import {changeKind, EVERYONE_VIEW_ASSIGNMENT_ID} from './change-header';
 import type {ICommitMetadata} from '$lib/dotnet-types/generated-types/SIL/Harmony/Core/ICommitMetadata';
 import {RESTORED_ENTRY_KEY} from './utils';
 import type {IActivityChange} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChange';
@@ -71,8 +71,10 @@ export type ChangeFact =
   | {kind: 'sensePicture'; action: 'add' | 'remove' | 'update' | 'reorder'}
   // The publication marked as the project's main one. Subject is the publication.
   | {kind: 'setMainPublication'}
+  // The project's default view. Without a `viewId` it was taken away.
+  | {kind: 'setDefaultView'; viewId?: string}
   | {kind: 'createObject'; object: ObjectKind; label?: string}
-  | {kind: 'editObject'; object: ObjectKind; label?: string}
+  | {kind: 'editObject'; object: ObjectKind; label?: string; readOnlyFields?: boolean}
   // A decoded field edit on a vocab object. `field` is the property name from the patch path.
   | {kind: 'editObjectField'; object: ObjectKind; field: string; ws?: string; value?: string; cleared?: boolean}
   | {kind: 'deleteObject'; object: ObjectKind}
@@ -248,6 +250,8 @@ export function isClosingThread(change: unknown): boolean {
   return status === 'Closed' || status === 1;
 }
 
+const READ_ONLY_LISTS = ['readOnlyEntryFields', 'readOnlySenseFields', 'readOnlyExampleFields'];
+
 /** Handlers for non-prefixed change types, keyed by `$type`. */
 const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   CreateEntryChange: (c) => [{kind: 'create', entity: 'entry', label: firstAlternative(prop(c, 'lexemeForm')) ?? firstAlternative(prop(c, 'citationForm'))}],
@@ -313,12 +317,20 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   RemoveReversalSenseChange: () => [{kind: 'editObject', object: 'reversalEntry'}],
   'SetParentChange:ReversalEntry': () => [{kind: 'editObject', object: 'reversalEntry'}],
   CreateCustomViewChange: (c) => [{kind: 'createObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
-  EditCustomViewChange: (c) => [{kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name'))}],
+  // The marks are left out of an edit that doesn't touch them
+  EditCustomViewChange: (c) => [{
+    kind: 'editObject', object: 'customView', label: labelOf(prop(c, 'name')),
+    ...(READ_ONLY_LISTS.some((list) => prop(c, list)) && {readOnlyFields: true}),
+  }],
   CreateCustomFieldDefinitionChange: (c) => [{kind: 'createObject', object: 'customFieldDefinition', label: displayValue(prop(c, 'label'))}],
   EditCustomFieldDefinitionChange: (c) => [{kind: 'editObject', object: 'customFieldDefinition', label: displayValue(prop(c, 'label'))}],
   'SetCustomFieldText:Entry': customFieldTextFact,
   'SetCustomFieldText:Sense': customFieldTextFact,
   'SetCustomFieldText:ExampleSentence': customFieldTextFact,
+  // An assignment with another id is for somebody that only a later version knows
+  SetViewAssignmentChange: (c) => prop(c, 'entityId') === EVERYONE_VIEW_ASSIGNMENT_ID
+    ? [{kind: 'setDefaultView', viewId: (prop(c, 'viewId') as string | null) ?? undefined}]
+    : [{kind: 'editObject', object: 'viewAssignment'}],
   CreatePluginChange: (c) => [{kind: 'createObject', object: 'plugin', label: labelOf(prop(c, 'name'))}],
   EditPluginChange: (c) => [{kind: 'editObject', object: 'plugin', label: labelOf(prop(c, 'name'))}],
 };
@@ -526,6 +538,8 @@ export function factCategory(fact: ChangeFact): FactCategory {
       return fact.action === 'add' ? 'added' : fact.action === 'delete' ? 'removed' : 'changed';
     case 'customFieldText':
       return fact.action === 'clear' ? 'removed' : 'changed';
+    case 'setDefaultView':
+      return fact.viewId ? 'changed' : 'removed';
     case 'commentThread':
       return fact.action === 'delete' ? 'removed' : 'changed';
     case 'reviewMark':

@@ -8,13 +8,19 @@ public enum ViewBase { FwLite, FieldWorks }
 public class ViewField
 {
     public required string FieldId { get; set; }
-    // Future possibilities: IsReadOnly, HideIfEmpty, custom writing-system selection etc.
+    /// <summary>
+    /// The view shows the field, but it can't be edited there. This guides people, it isn't a permission: they can choose another view.
+    /// The change has it in a member of its own (see EditCustomViewChange), and so must anything else that is added here.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsReadOnly { get; set; }
 
     public ViewField Copy()
     {
         return new ViewField
         {
-            FieldId = FieldId
+            FieldId = FieldId,
+            IsReadOnly = IsReadOnly
         };
     }
 }

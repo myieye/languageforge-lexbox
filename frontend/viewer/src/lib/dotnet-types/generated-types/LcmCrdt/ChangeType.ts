@@ -64,6 +64,7 @@ export type ChangeType =
   | 'SetPartOfSpeechChange'
   | 'SetReviewMarkChange'
   | 'SetSenseParentChange'
+  | 'SetViewAssignmentChange'
   | 'UndoMerge:Entry'
   | 'UndoMerge:Sense'
   | 'UpdateSensePictureChange'
@@ -164,6 +165,7 @@ export const knownChangeTypes = [
   'SetPartOfSpeechChange',
   'SetReviewMarkChange',
   'SetSenseParentChange',
+  'SetViewAssignmentChange',
   'UndoMerge:Entry',
   'UndoMerge:Sense',
   'UpdateSensePictureChange',

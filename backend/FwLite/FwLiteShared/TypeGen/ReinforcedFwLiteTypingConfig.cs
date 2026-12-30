@@ -97,6 +97,8 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(ReversalIndex),
                 typeof(ReversalIndexRow),
                 typeof(ReversalWord),
+                typeof(WordLetters),
+                typeof(LetterUse),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
                 typeof(MiniLcmJsInvokable.CommentAuthor),
                 typeof(IObjectWithId),
@@ -124,6 +126,8 @@ public static class ReinforcedFwLiteTypingConfig
             {
                 exportBuilder.Ignore();
             }
+            //left out when false
+            if (exportBuilder.Member.Name == nameof(ViewField.IsReadOnly)) exportBuilder.ForceNullable();
         }));
         builder.ExportAsInterface<RichSpan>().WithPublicNonStaticProperties().WithPublicFields(exportBuilder => exportBuilder.CamelCase());
         builder.ExportAsEnums([

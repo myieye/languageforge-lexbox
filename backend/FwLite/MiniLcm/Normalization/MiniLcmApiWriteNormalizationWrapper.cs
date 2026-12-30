@@ -708,14 +708,19 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         return await _api.CreateCustomView(customView);
     }
 
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
-        return await _api.UpdateCustomView(customView);
+        return await _api.UpdateCustomView(customView, before);
     }
 
     public Task DeleteCustomView(Guid id)
     {
         return _api.DeleteCustomView(id);
+    }
+
+    public Task SetDefaultView(string? viewId)
+    {
+        return _api.SetDefaultView(viewId);
     }
 
     #endregion

@@ -113,6 +113,7 @@ const CHANGE_LABELS: Record<ChangeType, ViewText> = {
   CreateCustomViewChange: msg`Create custom view`,
   EditCustomViewChange: msg`Edit custom view`,
   'delete:CustomView': msg`Delete custom view`,
+  SetViewAssignmentChange: msg`Set default view`,
   CreatePluginChange: msg`Add plugin`,
   EditPluginChange: msg`Edit plugin`,
   'delete:Plugin': msg`Delete plugin`,

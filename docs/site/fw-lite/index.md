@@ -25,6 +25,9 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 
 - [Getting started](/fw-lite/getting-started): install the app, download a project and
   make your first edit.
+- [Type special letters](/fw-lite/special-letters): the buttons for letters that your
+  keyboard doesn't have.
+- [Work with the keyboard](/fw-lite/keyboard): shortcuts, and adding many words quickly.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
 - [Start a new dictionary](/fw-lite/start-a-dictionary): begin with an empty dictionary on your
@@ -50,6 +53,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   know in English or another language.
 - [See and add allomorphs](/fw-lite/allomorphs): the other forms of a word or affix, in
   FieldWorks projects on your computer.
+- [Choose which fields you see](/fw-lite/views): change your view, or choose one for your
+  whole team.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)

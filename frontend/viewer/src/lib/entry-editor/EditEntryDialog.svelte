@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {resource, watch} from 'runed';
   import type {IEntry} from '$lib/dotnet-types';
   import * as Alert from '$lib/components/ui/alert';
@@ -147,9 +148,12 @@
       RootFields, so that the user is not limited to the fields of a potentially selected custom-view.
       Custom-views should perhaps be scoped to the browse-view. I'm not sure.
       -->
-      <RootFields>
-        <EntryEditor bind:this={editor} autofocus={currentMode === 'edit'} modalMode readonly={currentMode === 'view' || gone} bind:entry canAddSense={false} canAddExample={false}/>
-      </RootFields>
+      <div class="min-w-0">
+        <RootFields>
+          <EntryEditor bind:this={editor} autofocus={currentMode === 'edit'} modalMode readonly={currentMode === 'view' || gone} bind:entry canAddSense={false} canAddExample={false}/>
+        </RootFields>
+        <SpecialLetterRow class="sticky -bottom-6" />
+      </div>
     {/if}
     <Dialog.DialogFooter>
       {#if currentMode === 'view'}

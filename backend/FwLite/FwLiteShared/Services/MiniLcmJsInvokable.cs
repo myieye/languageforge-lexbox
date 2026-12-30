@@ -116,6 +116,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<string?> GetDefaultView()
+    {
+        return _wrappedApi.GetDefaultView();
+    }
+
+    [JSInvokable]
     public Task<ComplexFormType?> GetComplexFormType(Guid id)
     {
         return _wrappedApi.GetComplexFormType(id);
@@ -179,6 +185,12 @@ public class MiniLcmJsInvokable(
     public Task<EntryLetter[]> GetEntryLetters(string? query, IndexQueryOptions? options)
     {
         return Task.Run(() => _wrappedApi.GetEntryLetters(query, options));
+    }
+
+    [JSInvokable]
+    public Task<WordLetters[]> GetWordLetters()
+    {
+        return Task.Run(() => _wrappedApi.GetWordLetters());
     }
 
     [JSInvokable]
@@ -385,9 +397,9 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before)
     {
-        var updatedCustomView = await _wrappedApi.UpdateCustomView(customView);
+        var updatedCustomView = await _wrappedApi.UpdateCustomView(customView, before);
         OnDataChanged();
         return updatedCustomView;
     }
@@ -396,6 +408,13 @@ public class MiniLcmJsInvokable(
     public async Task DeleteCustomView(Guid id)
     {
         await _wrappedApi.DeleteCustomView(id);
+        OnDataChanged();
+    }
+
+    [JSInvokable]
+    public async Task SetDefaultView(string? viewId)
+    {
+        await _wrappedApi.SetDefaultView(viewId);
         OnDataChanged();
     }
 

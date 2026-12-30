@@ -2819,5 +2819,10 @@
     "$type": "SetSenseParentChange",
     "ParentSenseId": "5b729f55-9434-a7d8-303f-de043328de62",
     "EntityId": "0e53a09e-218a-3b62-7295-e35b6e09b6aa"
+  },
+  {
+    "$type": "SetViewAssignmentChange",
+    "ViewId": "invoice",
+    "EntityId": "4d4bda28-bdfd-9cad-5e80-de4ae858280d"
   }
 ]

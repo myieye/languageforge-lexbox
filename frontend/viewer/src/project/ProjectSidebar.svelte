@@ -31,6 +31,8 @@
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
   import DevToolsDialog from '$lib/layout/DevToolsDialog.svelte';
+  import KeyboardShortcutsDialog from '$lib/shortcuts/KeyboardShortcutsDialog.svelte';
+  import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import WhatsNewDialog from '$lib/whats-new/WhatsNewDialog.svelte';
   import WhatsNewBadge from '$lib/whats-new/WhatsNewBadge.svelte';
@@ -43,6 +45,7 @@
   const config = useFwLiteConfig();
   const projectContext = useProjectContext();
   const features = useFeatures();
+  const platform = usePlatformFeaturesService();
   const stats = useProjectStats();
   const projectEventBus = useProjectEventBus();
   let syncStatus = $state<SyncStatus>();
@@ -109,13 +112,14 @@
   let whatsNewOpen = $state(false);
   let helpTrigger = $state<HTMLElement | null>(null);
   let feedbackOpen = $state(false);
+  let shortcutsOpen = $state(false);
   let privacyOpen = $state(false);
 
   const views = $derived<View[]>([
     ...(features.write ? ['add-words'] as const : []),
     'dashboard',
     'browse',
-    ...(reversalIndexes.current.length ? ['reversal'] as const : []),
+    ...(viewService.ready && reversalIndexes.current.length ? ['reversal'] as const : []),
     ...(!projectContext.featuresLoaded || features.write ? ['tasks'] as const : []),
     ...(features.mergeEntries ? ['duplicates'] as const : []),
     ...(features.history ? ['activity'] as const : []),
@@ -298,6 +302,14 @@
                   <span>{$t`Privacy`}</span>
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
+              {#if platform.features.hasHardwareKeyboard}
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton onclick={() => shortcutsOpen = true}>
+                    <Icon icon="i-mdi-keyboard-outline" />
+                    <span>{$t`Keyboard shortcuts`}</span>
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              {/if}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton onclick={() => troubleshootDialog?.open(projectContext.projectCode)}>
                   <Icon icon="i-mdi-help-circle" />
@@ -333,6 +345,7 @@ e.g. when transitioning to mobile
   closeAlso={() => sidebar?.closeOverlay()}
   returnFocusTo={helpTrigger}
 />
+<KeyboardShortcutsDialog bind:open={shortcutsOpen}/>
 <UpdateDialog bind:open={updateDialogOpen}/>
 <TroubleshootDialog bind:this={troubleshootDialog}/>
 {#if features.sync}

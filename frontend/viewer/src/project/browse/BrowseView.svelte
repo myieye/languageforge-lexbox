@@ -5,6 +5,7 @@
   import EntryView from './EntryView.svelte';
   import ActiveFilters from './ActiveFilters.svelte';
   import SearchFilter, {type SearchMoreFieldsMode} from './SearchFilter.svelte';
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import EntriesList from './EntriesList.svelte';
   import {t} from 'svelte-i18n-lingui';
   import SidebarPrimaryAction from '../SidebarPrimaryAction.svelte';
@@ -71,9 +72,9 @@
     wsIds: (selection: WritingSystemSelection) => writingSystemService.pickWritingSystems(selection).map(ws => ws.wsId),
     customFields: customFieldService.searchable,
   });
-  const filtersReady = $derived(browseState.filtersReady && (!isCustomFieldId(query.filters.field) || customFieldService.ready));
+  const filtersReady = $derived(browseState.filtersReady && (!isCustomFieldId(query.filters.field) || customFieldService.settled));
   // Without this, text typed for a field that was deleted in FieldWorks would silently filter nothing
-  const customFieldGone = $derived(isCustomFieldId(query.filters.field) && customFieldService.ready
+  const customFieldGone = $derived(isCustomFieldId(query.filters.field) && customFieldService.settled
     && !customFieldService.searchable.some(({fieldId}) => fieldId === query.filters.field));
   watch(() => customFieldGone, gone => {
     const {field, fieldOp, fieldText} = noFilters();
@@ -133,7 +134,7 @@
     }, {
       semanticDomains: semanticDomain ? [semanticDomain] : undefined,
       partOfSpeech,
-    });
+    }, {allowAnother: true});
     if (!entry) return;
     // Opens it on a phone too when it was the last one: a meaning can be added to an existing word
     masterDetailView?.select(entry.id);
@@ -163,6 +164,8 @@
     });
   });
 
+  /** The word that Next or Previous went to last */
+  let steppedTo = $state<string>();
   const step = {
     to: (direction: 1 | -1) => {
       // On a phone, Back would close the comments and bring back the word they were opened for.
@@ -171,6 +174,7 @@
     },
     can: (direction: 1 | -1) => !!entriesList?.canStep(direction),
     place: () => entriesList?.place(),
+    reached: (id: string) => steppedTo === id,
   };
 
   const reviewsInUse = useReviewsInUse();
@@ -193,7 +197,7 @@
     await entriesList?.showSelected();
   }
 </script>
-<Hotkey key="e" disabled={!features.write} onHotkey={() => void newEntry()} />
+<Hotkey key="e" disabled={!features.write || !viewService.ready} onHotkey={() => void newEntry()} />
 <Hotkey key="PageUp" modifier="alt" onHotkey={() => step.to(-1)} />
 <Hotkey key="PageDown" modifier="alt" onHotkey={() => step.to(1)} />
 <SidebarPrimaryAction>
@@ -211,60 +215,64 @@
   >
     {#snippet master({selectedId: masterSelectedId, select})}
       {@const selected = parseRowId(masterSelectedId)}
-      <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
-        <div class="md:mr-3" bind:this={listHeader}>
-          <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
-          <div class="my-2 flex flex-wrap items-center gap-2">
-            <SortMenu bind:choice={query.sort} autoField={autoSortField} />
-            {#if glossOrder}
-              <SortWritingSystemMenu writingSystems={glossWritingSystems} bind:value={() => effectiveGlossWs, (v) => query.glossWs = v} />
-            {:else}
-              <SortWritingSystemMenu writingSystems={writingSystemService.viewVernacularNoAudio(viewService.currentView)} bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
-            {/if}
-            {#if features.comments}
-              <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
-            {/if}
-            {#if features.reviews && (reviewsInUse.current || needsReview)}
-              <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
-                search={query.search} {gridifyFilter} {matchDiacritics} />
-            {/if}
-            <div class="ms-auto">
-              <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
+      <div class="flex flex-col h-full">
+        <!-- relative: the button for a new word stays above the row of letters -->
+        <div class="relative flex min-h-0 flex-1 flex-col p-2 md:p-4 md:pr-0">
+          <div class="md:mr-3" bind:this={listHeader}>
+            <SearchFilter bind:this={searchFilter} onArrowDown={(from) => entriesList?.enter(from)} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
+            <div class="my-2 flex flex-wrap items-center gap-2">
+              <SortMenu bind:choice={query.sort} autoField={autoSortField} />
+              {#if glossOrder}
+                <SortWritingSystemMenu writingSystems={glossWritingSystems} bind:value={() => effectiveGlossWs, (v) => query.glossWs = v} />
+              {:else}
+                <SortWritingSystemMenu writingSystems={writingSystemService.viewVernacularNoAudio(viewService.currentView)} bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
+              {/if}
+              {#if features.comments}
+                <UnreadCommentBadge count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments}/>
+              {/if}
+              {#if features.reviews && (reviewsInUse.current || needsReview)}
+                <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
+                  search={query.search} {gridifyFilter} {matchDiacritics} />
+              {/if}
+              <div class="ms-auto">
+                <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
+              </div>
             </div>
+            {#if features.comments}
+              <UnreadCommentBar count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments} onMarkedRead={focusSearch} />
+            {/if}
+            {#if filtersReady}
+              <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
+            {/if}
           </div>
-          {#if features.comments}
-            <UnreadCommentBar count={unreadCommentCount.current} bind:unreadComments={() => unreadComments, setUnreadComments} onMarkedRead={focusSearch} />
-          {/if}
           {#if filtersReady}
-            <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
+            <EntriesList bind:this={entriesList}
+                         search={query.search}
+                         selectedEntryId={selected.entryId}
+                         selectedSenseId={selected.senseId}
+                         {sort}
+                         {gridifyFilter}
+                         {needsReview}
+                         bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
+                         bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
+                         publication={query.filters.publication}
+                         partOfSpeech={query.filters.partOfSpeech}
+                         semanticDomain={query.filters.semanticDomain}
+                         {filtersActive}
+                         {clearedGridifyFilter}
+                         onClearFilters={() => query.filters = clearedFilters(query.filters)}
+                         onShowAll={showAll}
+                         letterFinder
+                         onSelectEntry={(e, senseId, stepped) => { steppedTo = stepped ? e?.id : undefined; select(e ? rowIdOf(e.id, senseId) : ''); }}
+                         previewDictionary={entryMode === 'preview'}/>
           {/if}
         </div>
-        {#if filtersReady}
-          <EntriesList bind:this={entriesList}
-                       search={query.search}
-                       selectedEntryId={selected.entryId}
-                       selectedSenseId={selected.senseId}
-                       {sort}
-                       {gridifyFilter}
-                       {needsReview}
-                       bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
-                       bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode}
-                       publication={query.filters.publication}
-                       partOfSpeech={query.filters.partOfSpeech}
-                       semanticDomain={query.filters.semanticDomain}
-                       {filtersActive}
-                       {clearedGridifyFilter}
-                       onClearFilters={() => query.filters = clearedFilters(query.filters)}
-                       onShowAll={showAll}
-                       letterFinder
-                       onSelectEntry={(e, senseId) => select(e ? rowIdOf(e.id, senseId) : '')}
-                       previewDictionary={entryMode === 'preview'}/>
-        {/if}
+        <SpecialLetterRow class="mx-2 md:mr-3 md:ml-4" />
       </div>
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}
       {@const selected = parseRowId(detailSelectedId)}
-      {#if projectContext.maybeApi}
+      {#if projectContext.maybeApi && viewService.ready}
         <div class="md:p-4 md:pl-4 h-full">
           <EntryView
             entryId={selected.entryId}
@@ -280,7 +288,7 @@
     {/snippet}
     {#snippet empty()}
       <div class="flex items-center justify-center h-full text-muted-foreground text-center m-2">
-        <p>{$t`Select ${pt($t`an entry`, $t`a word`, viewService.currentView)} to view details`}</p>
+        {#if viewService.ready}<p>{$t`Select ${pt($t`an entry`, $t`a word`, viewService.currentView)} to view details`}</p>{/if}
       </div>
     {/snippet}
   </MasterDetailView>

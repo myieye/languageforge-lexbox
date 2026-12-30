@@ -300,6 +300,10 @@
     TypeDiscriminator: SetSenseParentChange
   },
   {
+    DerivedType: SetViewAssignmentChange,
+    TypeDiscriminator: SetViewAssignmentChange
+  },
+  {
     DerivedType: UpdateSensePictureChange,
     TypeDiscriminator: UpdateSensePictureChange
   },

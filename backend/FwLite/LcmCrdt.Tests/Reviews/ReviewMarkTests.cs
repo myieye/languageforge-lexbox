@@ -56,6 +56,21 @@ public class ReviewMarkTests
         (await devices.First.Api.GetEntryWithReview(Guid.NewGuid())).Should().BeNull();
     }
 
+    /// <summary>A default view belongs to no word, whichever device it comes from</summary>
+    [Fact]
+    public async Task ADefaultView_LeavesTheMarksAlone()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Mark(entry.Id);
+        await devices.Second.GetService<CurrentProjectService>().UpdateUserRole(UserProjectRole.Manager);
+        await devices.Second.Api.SetDefaultView(nameof(ViewBase.FieldWorks));
+        await devices.Sync();
+        await devices.BothShouldSay(entry.Id, ReviewState.Reviewed);
+        (await devices.First.Api.GetDefaultView()).Should().Be(nameof(ViewBase.FieldWorks));
+        (await devices.First.GetService<HistoryService>().ChangesSinceReview(entry.Id)).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task AnEditThatArrivesBetweenLoadingAndMarking_IsNotSeen()
     {
@@ -232,9 +247,12 @@ public class ReviewMarkTests
     [Fact]
     public async Task AChangeThatTheMarkersAppWasTooOldToRead()
     {
-        const int nextVersion = LcmCrdtKernel.SubsensesModelVersion + 1;
-        var (devices, entry) = await TwoDevices.CreateWithEntry(services => services.Configure<HarmonyConfig>(
-            config => config.ModelVersionBuilder.Add(nextVersion, "A new field in senses", v => v.Change<JsonPatchChange<Sense>>())));
+        var nextVersion = 0;
+        var (devices, entry) = await TwoDevices.CreateWithEntry(services => services.Configure<HarmonyConfig>(config =>
+        {
+            nextVersion = config.CurrentModelVersion + 1;
+            config.ModelVersionBuilder.Add(nextVersion, "A new field in senses", v => v.Change<JsonPatchChange<Sense>>());
+        }));
         await using var _ = devices;
         var (newer, older) = (devices.First, devices.Second);
         newer.HarmonyConfig.CurrentModelVersion.Should().Be(nextVersion);

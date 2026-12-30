@@ -2,6 +2,7 @@
   import {onDestroy, untrack, type ComponentProps} from 'svelte';
   import {Input} from '../ui/input';
   import ReplacedTextNote from './replaced-text-note.svelte';
+  import {onFieldClosedByView} from '../editor/field/field-root.svelte';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import {onEditorCommit} from '../editor/editor-root.svelte';
@@ -26,6 +27,7 @@
 
   useIdleService().onLeaving(commitAnyChanges);
   onEditorCommit(commitAnyChanges);
+  onFieldClosedByView(commitAnyChanges);
 
   let ref = $state<HTMLInputElement | null>(null);
   let destroyed = false;

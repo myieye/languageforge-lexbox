@@ -1,6 +1,7 @@
 <script lang="ts">
   import {onDestroy, onMount, type ComponentProps} from 'svelte';
   import ReplacedTextNote from './replaced-text-note.svelte';
+  import {onFieldClosedByView} from '../editor/field/field-root.svelte';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import {onEditorCommit} from '../editor/editor-root.svelte';
@@ -29,6 +30,7 @@
 
   useIdleService().onLeaving(commitAnyChanges);
   onEditorCommit(commitAnyChanges);
+  onFieldClosedByView(commitAnyChanges);
   // The contenteditable blur event comes too late when navigation removes the editor,
   // so commit when the location changes, while the editor is still mounted.
   // onMount, not $effect: commitAnyChanges reads state, which would re-subscribe on every keystroke.

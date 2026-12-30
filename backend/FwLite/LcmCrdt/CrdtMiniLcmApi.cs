@@ -466,6 +466,11 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.GetEntryLetters(query, options);
     }
 
+    public async Task<WordLetters[]> GetWordLetters()
+    {
+        return await entryApi.GetWordLetters();
+    }
+
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await entryApi.BulkCreateEntries(entries);
@@ -764,14 +769,24 @@ public partial class CrdtMiniLcmApi(
         return await customViewApi.CreateCustomView(customView);
     }
 
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
-        return await customViewApi.UpdateCustomView(customView);
+        return await customViewApi.UpdateCustomView(customView, before);
     }
 
     public async Task DeleteCustomView(Guid id)
     {
         await customViewApi.DeleteCustomView(id);
+    }
+
+    public Task<string?> GetDefaultView()
+    {
+        return customViewApi.GetDefaultView();
+    }
+
+    public async Task SetDefaultView(string? viewId)
+    {
+        await customViewApi.SetDefaultView(viewId);
     }
     #endregion
 

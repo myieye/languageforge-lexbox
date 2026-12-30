@@ -101,6 +101,7 @@ public class MiniLcmRepository(
     public IQueryable<PartOfSpeech> PartsOfSpeech => dbContext.PartsOfSpeech;
     public IQueryable<Publication> Publications => dbContext.Publications;
     public IQueryable<CustomView> CustomViews => dbContext.CustomViews;
+    public IQueryable<ViewAssignment> ViewAssignments => dbContext.ViewAssignments;
     public IQueryable<Plugin> Plugins => dbContext.Plugins;
     public IQueryable<ReversalEntry> ReversalEntries => dbContext.ReversalEntries;
     public IQueryable<ReversalEntrySense> ReversalEntrySenses => dbContext.ReversalEntrySenses;
@@ -762,6 +763,17 @@ public class MiniLcmRepository(
             if (latest is { EntityIsDeleted: true, Entity.DbObject: IHasCustomFields { CustomFields: { } texts } }) beforeDelete[obj.Id] = texts;
         }
         return new(fieldIds, beforeDelete);
+    }
+
+    public async Task<WordLetters[]> GetWordLetters()
+    {
+        var counter = new LetterCounter();
+        var words = AsyncExtensions.AsAsyncEnumerable(Entries.Select(e => new { e.LexemeForm, e.CitationForm }));
+        await foreach (var word in words)
+        {
+            counter.AddWord(word.LexemeForm, word.CitationForm);
+        }
+        return counter.GetResult();
     }
 
     public Task<Publication?> GetMainPublication()

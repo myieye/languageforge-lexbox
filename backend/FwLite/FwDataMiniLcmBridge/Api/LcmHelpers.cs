@@ -7,24 +7,19 @@ using SIL.LCModel;
 using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.Core.WritingSystems;
+using SIL.LCModel.DomainServices;
 
 namespace FwDataMiniLcmBridge.Api;
 
 internal static class LcmHelpers
 {
-    internal static string? LexEntryHeadword(this ILexEntry entry, int? ws = null, bool applyMorphTokens = true)
+    internal static string? LexEntryHeadword(this ILexEntry entry, int ws, bool applyMorphTokens = true)
     {
-        var citationFormTs =
-            ws.HasValue ? entry.CitationForm.get_String(ws.Value)
-            : BestWrittenVernacular(entry.CitationForm, entry.Cache);
-        var citationForm = citationFormTs?.Text?.Trim(WhitespaceChars);
+        var citationForm = entry.CitationForm.get_String(ws)?.Text?.Trim(WhitespaceChars);
 
         if (!string.IsNullOrEmpty(citationForm)) return citationForm;
 
-        var lexemeFormTs =
-            ws.HasValue ? entry.LexemeFormOA?.Form.get_String(ws.Value)
-            : BestWrittenVernacular(entry.LexemeFormOA?.Form, entry.Cache);
-        var lexemeForm = lexemeFormTs?.Text?.Trim(WhitespaceChars);
+        var lexemeForm = entry.LexemeFormOA?.Form.get_String(ws)?.Text?.Trim(WhitespaceChars);
 
         if (string.IsNullOrEmpty(lexemeForm) || !applyMorphTokens) return lexemeForm;
 
@@ -34,22 +29,14 @@ internal static class LcmHelpers
         return (leading + lexemeForm + trailing).Trim(WhitespaceChars);
     }
 
-    //a recording holds the name of its file, which is not a headword
-    private static ITsString? BestWrittenVernacular(IMultiUnicode? form, LcmCache cache)
+    /// <summary>What a link calls an entry: its headword in the first vernacular writing system that has one, like QueryLinkName does for CRDT projects</summary>
+    internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry)
     {
-        if (form is null || form.StringCount == 0) return null;
-        var best = form.BestVernacularAlternative;
-        if (best.Length == 0 || !cache.GetWritingSystemId(best.get_WritingSystemAt(0)).IsAudio) return best;
-        return cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems
-            .Where(ws => !cache.GetWritingSystemId(ws.Handle).IsAudio)
-            .Select(ws => form.get_String(ws.Handle))
-            .FirstOrDefault(text => !string.IsNullOrEmpty(text?.Text));
-    }
-
-    internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry, int? ws = null, bool applyMorphTokens = true)
-    {
-        var headword = entry.LexEntryHeadword(ws, applyMorphTokens);
-        return string.IsNullOrEmpty(headword) ? Entry.UnknownHeadword : headword;
+        var writingSystems = entry.Cache.ServiceLocator.WritingSystems;
+        return writingSystems.CurrentVernacularWritingSystems.Concat(writingSystems.VernacularWritingSystems)
+            .Where(ws => !entry.Cache.GetWritingSystemId(ws.Handle).IsAudio)
+            .Select(ws => entry.LexEntryHeadword(ws.Handle))
+            .FirstOrDefault(headword => !string.IsNullOrEmpty(headword)) ?? Entry.UnknownHeadword;
     }
 
     internal static bool SearchHeadWord(this ILexEntry entry, string value, bool matchDiacritics)
@@ -284,6 +271,39 @@ internal static class LcmHelpers
             environment.Description.set_String(cache.DefaultAnalWs, "Default infix position environment");
         }
         infix.PositionRS.Add(environment);
+    }
+
+    /// <summary>
+    /// The same as liblcm's CreateCircumfix, which needs a sense and replaces the lexeme form. FLEx's parser reads only the two parts.
+    /// A text without two parts, which FLEx refuses, gives none.
+    /// </summary>
+    internal static void AddCircumfixParts(ILexEntry circumfix, LcmCache cache)
+    {
+        circumfix.LexemeFormOA.IsAbstract = true;
+        IMoForm? leftForm = null, rightForm = null;
+        foreach (var ws in cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems)
+        {
+            // a recording holds the name of its file, which has a period too
+            if (cache.GetWritingSystemId(ws.Handle).IsAudio) continue;
+            var text = circumfix.LexemeFormOA.Form.get_String(ws.Handle).Text?.Trim();
+            if (string.IsNullOrEmpty(text) || !StringServices.GetCircumfixLeftAndRightParts(cache,
+                    TsStringUtils.MakeString(text, ws.Handle), out var left, out var right)) continue;
+            leftForm ??= AddCircumfixPart(circumfix, left, MoMorphTypeTags.kguidMorphPrefix, cache);
+            rightForm ??= AddCircumfixPart(circumfix, right, MoMorphTypeTags.kguidMorphSuffix, cache);
+            leftForm.Form.set_String(ws.Handle, MorphServices.EnsureNoMarkers(left, cache));
+            rightForm.Form.set_String(ws.Handle, MorphServices.EnsureNoMarkers(right, cache));
+        }
+    }
+
+    private static IMoForm AddCircumfixPart(ILexEntry circumfix, string text, Guid defaultType, LcmCache cache)
+    {
+        var part = cache.ServiceLocator.GetInstance<IMoAffixAllomorphFactory>().Create();
+        circumfix.AlternateFormsOS.Add(part);
+        var type = MorphServices.FindMorphType(cache, ref text, out _);
+        var isInfix = type.Guid == MoMorphTypeTags.kguidMorphInfix;
+        part.MorphTypeRA = isInfix ? type : cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(defaultType);
+        if (isInfix) AddDefaultPosition(part, cache);
+        return part;
     }
 
     internal static IMoForm SetLexemeForm(ILexEntry lexEntry, MorphTypeKind morphType, LcmCache cache)

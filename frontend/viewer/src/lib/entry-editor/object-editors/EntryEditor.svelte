@@ -39,6 +39,7 @@
   import ObjectHeader from './ObjectHeader.svelte';
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
+  import {isAllReadOnly, withoutReadOnly} from '$lib/views/view-data';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
   import {useDrafts} from '../drafts.svelte';
   import {useNotifyNotSaved} from '../entry-autosave.svelte';
@@ -105,7 +106,7 @@
   }
 
   // Pictures are saved straight to the API against an existing sense, so they can only be added once it exists
-  const draftSenseFields = $derived(viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures'));
+  const draftSenseFields = $derived(withoutReadOnly(viewService.currentView.senseFields).filter(f => f.fieldId !== 'pictures'));
 
   function addSense() {
     // e.g. a pictures-only view: the dialog would be empty
@@ -312,6 +313,13 @@
     return elementRect.top <= viewportHeight;
   }
 
+  // A meaning without fields of its own is only there for its examples and complex forms
+  const sensesReadonly = $derived.by(() => {
+    const {entryFields, senseFields, exampleFields} = viewService.currentView;
+    return readonly || isAllReadOnly(hasVisibleFields(senseFields) ? senseFields
+      : [...exampleFields, ...entryFields.filter(f => f.fieldId === 'complexForms')]);
+  });
+  const examplesReadonly = $derived(readonly || isAllReadOnly(viewService.currentView.exampleFields));
   const showExamples = $derived(hasVisibleFields(viewService.currentView.exampleFields));
   const showSenses = $derived(showExamples || hasVisibleFields(viewService.currentView.senseFields)
     || (!modalMode && showsSenseComplexForms(viewService.currentView)));
@@ -337,7 +345,7 @@
                 items={siblings}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
                 getNumbers={() => siblings.map(s => numbers[entry.senses.indexOf(s)])}
-                {readonly}
+                readonly={sensesReadonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
                 ondelete={() => deleteSense(sense)} id={sense.id} />
           </ObjectHeader>
@@ -351,7 +359,7 @@
                 <Editor.SubGrid class={cn(example.id === highlighted?.entity.id && 'highlight')}>
                   <div id="example{i + 1}-{j + 1}"></div> <!-- shouldn't be in the sticky header -->
                   <ObjectHeader type="example" index={j + 1}>
-                    <EntityListItemActions i={j} {readonly}
+                    <EntityListItemActions i={j} readonly={examplesReadonly}
                                            subject={`${$t`Example ${exampleNumber}`}, ${senseSubject}`}
                                            items={sense.exampleSentences}
                                            getDisplayName={example => writingSystemService.firstSentenceOrTranslationVal(example)}
@@ -369,7 +377,7 @@
               {/each}
             </Editor.SubGrid>
           {/if}
-          {#if showExamples && !readonly && canAddExample}
+          {#if showExamples && !examplesReadonly && canAddExample}
             <div class="col-span-full flex justify-end mt-4">
               <Button onclick={() => addExample(sense)} data-add-example={i + 1} icon="i-mdi-plus" size="xs">
                 {$t`Add example`}
@@ -379,7 +387,7 @@
         </Editor.SubGrid>
       {/each}
     {/if}
-    {#if showSenses && !readonly && canAddSense}
+    {#if showSenses && !sensesReadonly && canAddSense}
       <hr class="col-span-full grow border-t-4">
       {#if IsMobile.value && !modalMode}
         <FabContainer class="sticky col-span-full mt-2">
@@ -433,7 +441,9 @@
     onkeep={() => draftExample && keepDraft(draftExample.senseId, draftExample)}
     ondiscard={() => draftExample && drafts.delete(draftExample.senseId)}>
     {#if draftExample}
-      <ExampleEditorPrimitive bind:example={draftExample} />
+      <OverrideFields overrides={{exampleFields: withoutReadOnly(viewService.currentView.exampleFields)}}>
+        <ExampleEditorPrimitive bind:example={draftExample} />
+      </OverrideFields>
     {/if}
   </AddObjectDialog>
 {/if}

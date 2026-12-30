@@ -5,6 +5,7 @@
   import {resource, watch} from 'runed';
   import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
@@ -23,6 +24,7 @@
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {keepFocus} from '$lib/utils/keep-focus';
   import {findFirstTabbable} from '$lib/utils/tabbable';
+  import {findField, focusedField, type FieldPlace} from '$lib/utils/field-place';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
@@ -77,7 +79,13 @@
     showClose?: boolean;
     showComments?: boolean;
     /** Previous and next in the word list. Left out when there is no list to step through. */
-    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean, place: () => {number: number, count: number} | undefined};
+    step?: {
+      to: (direction: 1 | -1) => void,
+      can: (direction: 1 | -1) => boolean,
+      place: () => {number: number, count: number} | undefined,
+      /** Whether that word was opened this way, and not picked in the list or just added */
+      reached: (entryId: string) => boolean,
+    };
     /** Given while the list shows only words to review: what to do after marking one. */
     reviewing?: {next: () => void, open: (entryId: string) => void, left?: number};
   } = $props();
@@ -398,6 +406,15 @@
     else reviewing?.open(id);
   }
 
+  let commentsButton = $state<HTMLElement | null>(null);
+  let commentsPanel = $state<HTMLElement>();
+  /** With the focus: the panel comes after the whole word in the Tab order, and closing it removes the button that was pressed. */
+  async function toggleComments(show: boolean): Promise<void> {
+    showComments = show;
+    await tick();
+    (show ? commentsPanel?.querySelector('button') : commentsButton)?.focus();
+  }
+
   const entryUnreadResource = resource(
     () => (features.comments ? dedupedEntryId : undefined),
     async (id): Promise<IUserComment[]> => {
@@ -431,6 +448,14 @@
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
   let stepButtons = $state<HTMLElement>();
+  // Whoever goes through the words to fill in one field stays in that field
+  let fieldToKeep: FieldPlace | undefined;
+  watch.pre(() => entryId, (_id, previousId) => {
+    const stepped = step?.reached(entryId);
+    const field = stepped ? focusedField(editorRef) : undefined;
+    // Stepping on before the last word has loaded: no field has the focus then
+    if (!stepped || field || loadedEntryId === previousId) fieldToKeep = field;
+  });
   watch([() => [loadedEntryId, senseId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     // the last entry is still shown; this runs again once the selected one is
     if (entry?.id !== entryId) return;
@@ -440,7 +465,8 @@
     if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement) && !reviewBar?.hasFocus()) {
       // by field, since a sense starts with buttons to move and delete it; the view can hide some fields
       const fields = senseElement ? [...senseElement.querySelectorAll<HTMLElement>('[data-field-id]')] : [editorRef];
-      fields.map(field => findFirstTabbable(field)).find(field => !!field)?.focus({preventScroll: !!senseElement});
+      const kept = fieldToKeep && findField(senseElement ?? editorRef, fieldToKeep);
+      (kept ?? fields.map(field => findFirstTabbable(field)).find(field => !!field))?.focus({preventScroll: !!senseElement});
     }
   });
 
@@ -518,7 +544,8 @@
                 aria-label={entryUnreadCount > 0
                   ? $t`Comments, ${entryUnreadCount} unread`
                   : $t`Comments`}
-                onclick={() => showComments = !showComments}
+                bind:ref={commentsButton}
+                onclick={() => toggleComments(!showComments)}
               />
               {#if entryUnreadCount > 0}
                 <span
@@ -573,7 +600,8 @@
             {@render preview(entry)}
           </div>
         {/if}
-        <ScrollArea bind:viewportRef={entryScrollViewportRef} class={cn('min-w-0 grow md:pr-2')}>
+        <!-- scroll-pb: the browser keeps the field that someone types in above the add button -->
+        <ScrollArea bind:viewportRef={entryScrollViewportRef} viewportClass="max-md:scroll-pb-24" class={cn('min-w-0 grow md:pr-2')}>
           {#if dictionaryPreview === 'show'}
             <div class="md:pl-2">
               {@render preview(entry)}
@@ -593,6 +621,7 @@
             {/key}
           </div>
         </ScrollArea>
+        <SpecialLetterRow />
       </ResizablePane>
       {#if showCommentDialog}
         <ResizableHandle
@@ -609,15 +638,17 @@
           minSize={20}
           class="flex min-h-0 min-w-0 flex-col"
         >
-          <!-- Another word, another panel: a comment started for one word must not end up on the next. -->
-          <CommentDialog
-            bind:open={() => showCommentDialog, (v) => showComments = v}
-            subjectType={SubjectType.Entry}
-            subjectId={entry.id}
-            unreadComments={entryUnreadResource.current}
-            onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
-            class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
-          />
+          <div class="contents" bind:this={commentsPanel}>
+            <!-- Another word, another panel: a comment started for one word must not end up on the next. -->
+            <CommentDialog
+              bind:open={() => showCommentDialog, (v) => void toggleComments(v)}
+              subjectType={SubjectType.Entry}
+              subjectId={entry.id}
+              unreadComments={entryUnreadResource.current}
+              onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+              class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
+            />
+          </div>
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>

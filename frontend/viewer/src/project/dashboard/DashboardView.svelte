@@ -13,7 +13,7 @@
   import {Button} from '$lib/components/ui/button';
   import {dashboardSuggestionUrl} from '$lib/about/community-links';
   import {Link} from 'svelte-routing';
-  import {useTasksService} from '$project/tasks/tasks-service';
+  import {canDoTask, useTasksService, type Task} from '$project/tasks/tasks-service';
   import type {FieldId} from '$lib/views/entity-config';
   import {useFeatures} from '$lib/services/feature-service';
   import {onErrorEvent} from '$lib/errors/global-errors';
@@ -32,6 +32,10 @@
   // Matches the Tasks list: the editors hide audio writing systems when the feature is off.
   function canFill(wsId: string): boolean {
     return !!features.write && (features.audio || !writingSystemService.allWritingSystems().find(ws => ws.wsId === wsId)?.isAudio);
+  }
+  function findTask(field: FieldId, wsId?: string): Task | undefined {
+    const task = tasksService.findTask(field, wsId);
+    return task && canDoTask(task, viewService.currentView) ? task : undefined;
   }
   // Not $derived: the resource's factory always resolves to the same DashboardStats instance,
   // so this reference never changes — reactivity comes from that instance's own $state fields.
@@ -60,7 +64,7 @@
   ws: {wsId: string, abbreviation: string},
   taskField: FieldId,
 )}
-  {@const task = field && field.filled < field.total && canFill(ws.wsId) ? tasksService.findTask(taskField, ws.wsId) : undefined}
+  {@const task = field && field.filled < field.total && canFill(ws.wsId) ? findTask(taskField, ws.wsId) : undefined}
   {#if task}
     <Link
       to="./tasks?taskId={encodeURIComponent(task.id)}"
@@ -104,7 +108,7 @@
 {/snippet}
 
 {#snippet summaryCard(title: string, field: FieldCompletion | undefined, taskField?: FieldId)}
-  {@const task = taskField && field && field.filled < field.total && features.write ? tasksService.findTask(taskField) : undefined}
+  {@const task = taskField && field && field.filled < field.total && features.write ? findTask(taskField) : undefined}
   {#if task}
     <Link to="./tasks?taskId={encodeURIComponent(task.id)}" class="group rounded-xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {@render summaryCardBody(title, field, 'group-hover:bg-accent')}

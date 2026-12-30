@@ -68,11 +68,11 @@ async function open(page: Page, {role, viewFields}: {role?: UserProjectRole; vie
   return {projectPage, seeded};
 }
 
-async function useCustomView(page: Page, entryFields: string[]) {
-  await page.evaluate(({base, entryFields}) => window.__PLAYWRIGHT_UTILS__.addCustomView({
+async function useCustomView(page: Page, entryFields: string[], readOnly: string[] = []) {
+  await page.evaluate(({base, entryFields, readOnly}) => window.__PLAYWRIGHT_UTILS__.addCustomView({
     id: crypto.randomUUID(), name: 'Saved before variants', base,
-    entryFields: entryFields.map(fieldId => ({fieldId})), senseFields: [{fieldId: 'gloss'}], exampleFields: [],
-  }), {base: ViewBase.FwLite, entryFields});
+    entryFields: entryFields.map(fieldId => ({fieldId, ...(readOnly.includes(fieldId) && {isReadOnly: true})})), senseFields: [{fieldId: 'gloss'}], exampleFields: [],
+  }), {base: ViewBase.FwLite, entryFields, readOnly});
   await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
   await page.getByRole('radio', {name: 'Saved before variants (Lite)'}).click();
   await page.keyboard.press('Escape');
@@ -612,5 +612,24 @@ test.describe('Variants', () => {
     await expect(page.getByRole('menuitem', {name: 'Go to word'})).toBeVisible();
     await expect(page.getByRole('menuitem', {name: 'Remove'})).toHaveCount(0);
     await expect(page.getByRole('menuitemcheckbox')).toHaveCount(0);
+  });
+
+  test('a view can show the links without letting them or their types be changed', async ({page}) => {
+    const {projectPage, seeded} = await open(page);
+    await useCustomView(page, ['lexemeForm', 'variantOf', 'variants'], ['variants']);
+    await projectPage.selectEntryByFilter(seeded.main.headword);
+    const variants = field(page, 'variants');
+    await expect(variants.locator('button:has(.i-mdi-lock-outline)')).toBeVisible();
+    await expect(variants.getByRole('button', {name: addVariant})).toHaveCount(0);
+    await variants.getByRole('button', {name: seeded.dialect.headword}).click();
+    await expect(page.getByRole('menuitem', {name: 'Go to Word'})).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: 'Remove'})).toHaveCount(0);
+    await expect(page.getByRole('menuitemcheckbox')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    // The other direction isn't read-only here
+    await projectPage.selectEntryByFilter(seeded.dialect.headword);
+    await field(page, 'variantOf').getByRole('button', {name: seeded.main.headword}).click();
+    await expect(page.getByRole('menuitemcheckbox').first()).toBeVisible();
   });
 });

@@ -23,6 +23,7 @@
   import {AppNotification} from '$lib/notifications/notifications';
   import {randomId} from '$lib/utils';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
+  import {useFieldReadonly} from '$lib/components/editor/field/field-root.svelte';
   import ReadonlyField from '$lib/components/field-editors/readonly-field.svelte';
 
   type Props = {
@@ -31,7 +32,10 @@
     senseId: string;
     readonly?: boolean;
   };
-  let {pictures = $bindable(), entryId, senseId, readonly = false}: Props = $props();
+  let {pictures = $bindable(), entryId, senseId, readonly: ownReadonly = false}: Props = $props();
+
+  const fieldReadonly = useFieldReadonly(() => ownReadonly);
+  const readonly = $derived(fieldReadonly.current);
 
   const api = useMiniLcmApi();
   const dialogsService = useDialogsService();

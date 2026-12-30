@@ -272,6 +272,12 @@ describe('describeChange', () => {
       .toEqual([{kind: 'editObject', object: 'customView', label: 'Example sentences (pt)'}]);
   });
 
+  it.each([['ReadOnlyEntryFields', ['note']], ['readOnlySenseFields', []], ['readOnlyExampleFields', ['sentence']]])(
+    'says that an edit of a custom view changed %s', (list, fieldIds) => {
+      expect(describeChange(changeEntity({'$type': 'EditCustomViewChange', Name: 'Mine', EntityId: 'v', [list]: fieldIds})))
+        .toEqual([{kind: 'editObject', object: 'customView', label: 'Mine', readOnlyFields: true}]);
+    });
+
   // Handlers whose whole job is picking the right payload property — table-pinned so a wrong-property
   // regression (e.g. reading `publication` where the wire has `newPublication`) can't hide behind the
   // routing-only exhaustiveness test below.
@@ -334,6 +340,19 @@ describe('describeChange', () => {
       .toEqual([{kind: 'commentThread', action: 'reopen'}]);
     expect(describeChange(changeEntity({'$type': 'SetCommentThreadStatusChange', Status: 'Open', EntityId: 't'})))
       .toEqual([{kind: 'commentThread', action: 'reopen'}]);
+  });
+
+  it('names the default view, and says when there is none any more', () => {
+    const everyone = '7a82333b-75cd-41cc-ace5-1a9652551cb8';
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', ViewId: 'FieldWorks', EntityId: everyone})))
+      .toEqual([{kind: 'setDefaultView', viewId: 'FieldWorks'}]);
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', viewId: null, entityId: everyone})))
+      .toEqual([{kind: 'setDefaultView', viewId: undefined}]);
+  });
+
+  it('does not call a view for somebody else the default view', () => {
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', ViewId: 'FieldWorks', Role: 'Editor', EntityId: 'someone'})))
+      .toEqual([{kind: 'editObject', object: 'viewAssignment'}]);
   });
 
   it('handles every backend change type (generated list)', () => {

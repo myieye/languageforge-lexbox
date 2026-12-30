@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
+  import {ALL_VERNACULAR, LETTERS_ATTRIBUTE} from '$lib/special-letters/special-letters-service.svelte';
   import Loading from '$lib/components/Loading.svelte';
   import ListItem from '$lib/components/ListItem.svelte';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
@@ -81,12 +83,12 @@
   <Dialog.Content class="sm:min-h-[min(calc(100%-16px),30rem)]" style="grid-template-rows: auto 1fr">
     <Dialog.Header>
       <Dialog.Title class="mb-4 pe-8 text-start wrap-anywhere">{pt($t`Merge ${labels.word(entry)} with another entry`, $t`Merge ${labels.word(entry)} with another word`, view)}</Dialog.Title>
-      <ComposableInput bind:value={search} placeholder={pt($t`Find entry...`, $t`Find word...`, view)} autofocus={platform.features.hasHardwareKeyboard} class="px-1">
+      <ComposableInput bind:value={search} inputProps={{[LETTERS_ATTRIBUTE]: ALL_VERNACULAR}} placeholder={pt($t`Find entry...`, $t`Find word...`, view)} autofocus={platform.features.hasHardwareKeyboard} class="px-1">
         {#snippet before()}<Icon icon="i-mdi-book-search-outline" />{/snippet}
         {#snippet after()}{#if loading}<Loading />{/if}{/snippet}
       </ComposableInput>
     </Dialog.Header>
-    <div class="space-y-4" aria-busy={loading} data-testid="merge-candidates">
+    <div class="flex min-w-0 flex-col gap-4" aria-busy={loading} data-testid="merge-candidates">
       {#each groups as {label, entries} (label)}
         <section aria-label={label || $t`Results`}>
           {#if label}<h3 class="mb-1.5 text-sm font-medium text-muted-foreground">{label}</h3>{/if}
@@ -113,6 +115,7 @@
           {/if}
         </p>
       {/if}
+      <SpecialLetterRow class="sticky -bottom-6 mt-auto" />
     </div>
   </Dialog.Content>
 </Dialog.Root>

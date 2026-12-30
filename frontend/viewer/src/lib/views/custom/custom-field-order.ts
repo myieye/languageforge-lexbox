@@ -11,7 +11,7 @@ export function rowsInOrder(fields: CustomField[], order: string[]): CustomField
 export function tickedInOrder(items: IViewField[], rows: CustomField[], isTicked: (row: CustomField) => boolean): IViewField[] {
   return [
     ...items.filter(({fieldId}) => !rows.some((row) => row.fieldId === fieldId)),
-    ...rows.filter(isTicked).map(({fieldId}) => ({fieldId})),
+    ...rows.filter(isTicked).map(({fieldId}) => items.find((item) => item.fieldId === fieldId) ?? {fieldId}),
   ];
 }
 

@@ -112,6 +112,10 @@ msgstr "(no form)"
 msgid "(no headword)"
 msgstr "(no headword)"
 
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "(unavailable view)"
+msgstr "(unavailable view)"
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(unknown)"
 msgstr "(unknown)"
@@ -145,6 +149,11 @@ msgstr "{0} (FieldWorks Lite)"
 #: src/lib/components/editor/field/field-title.svelte
 msgid "{0} (FieldWorks)"
 msgstr "{0} (FieldWorks)"
+
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+#: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
+msgid "{0} (read-only)"
+msgstr "{0} (read-only)"
 
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "{0} activity types"
@@ -306,6 +315,18 @@ msgstr "{0} was deleted"
 #: src/lib/restore/deleted-notice.ts
 msgid "{0} was restored"
 msgstr "{0} was restored"
+
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "{0}: can be edited"
+msgstr "{0}: can be edited"
+
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "{0}: read-only"
+msgstr "{0}: read-only"
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "{0}: read-only in this view"
+msgstr "{0}: read-only in this view"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
@@ -687,6 +708,11 @@ msgstr "Activity type: {0}"
 msgid "Activity view failed"
 msgstr "Activity view failed"
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌́
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Acute accent"
+msgstr "Acute accent"
+
 #. Button. {0} = the name the user typed for a new part of speech
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "Add \"{0}\""
@@ -711,6 +737,15 @@ msgstr "Add allomorph"
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
 msgstr "Add and change entries"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Add and open it"
+msgstr "Add and open it"
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Add and start another"
+msgstr "Add and start another"
 
 #. After typing a word that is already in the dictionary
 #: src/project/add-words/TypedWord.svelte
@@ -954,6 +989,10 @@ msgstr "added"
 msgid "Added"
 msgstr "Added"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Added \"{0}\""
+msgstr "Added \"{0}\""
+
 #. Message with an Undo button. {0} = the gloss or definition, {1} = the existing word, e.g. "nyumba₂"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Added \"{0}\" as a new meaning of {1}"
@@ -1154,6 +1193,11 @@ msgstr "Also search definitions and examples"
 msgid "Also search definitions, examples and custom fields"
 msgstr "Also search definitions, examples and custom fields"
 
+#. Tooltip on the row of special letters. Alt+↓ is a key combination: the Alt key and the down arrow. After that, the arrow keys choose a letter and Enter types it.
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Alt+↓ to choose with the keyboard"
+msgstr "Alt+↓ to choose with the keyboard"
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Always allow for this plugin"
 msgstr "Always allow for this plugin"
@@ -1181,6 +1225,11 @@ msgstr "Analysis writing systems"
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Analytics are turned off."
 msgstr "Analytics are turned off."
+
+#. Activity list, after "Edited custom view NAME": that edit also changed which of the view's fields are read-only.
+#: src/lib/activity/ChangeSummary.svelte
+msgid "and which fields are read-only"
+msgstr "and which fields are read-only"
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Another FieldWorks Lite window is already sharing a project. Stop sharing it there first."
@@ -1373,6 +1422,7 @@ msgstr "Back to plugins"
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskView.svelte
+#: src/project/tasks/TaskView.svelte
 #: src/project/tasks/TasksView.svelte
 msgid "Back to tasks"
 msgstr "Back to tasks"
@@ -1434,6 +1484,12 @@ msgstr "Camera"
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Can access the internet (and could send dictionary data there)"
 msgstr "Can access the internet (and could send dictionary data there)"
+
+#. Button behind a field in the form for a custom view. Pressing it changes it to "Read-only".
+#: src/lib/views/custom/CustomViewForm.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
+msgid "Can be edited"
+msgstr "Can be edited"
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Can change the dictionary"
@@ -1511,6 +1567,11 @@ msgstr "Can't reach the other device. Check that you're on its Wi-Fi network. Re
 msgid "Cancel"
 msgstr "Cancel"
 
+#. Toggle button beside the special letters, like the Shift key: the next letter is typed as a capital.
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Capital letter"
+msgstr "Capital letter"
+
 #. List of possible duplicates (words that look alike): what differs between the words of a set
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Capital letters and accents differ"
@@ -1525,6 +1586,16 @@ msgstr "Capital letters differ"
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Caption"
 msgstr "Caption"
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̌
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Caron"
+msgstr "Caron"
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̧
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Cedilla"
+msgstr "Cedilla"
 
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/merge/MergeResult.svelte
@@ -1678,10 +1749,23 @@ msgstr "Checking for similar words..."
 msgid "Checking for updates..."
 msgstr "Checking for updates..."
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Choose"
+msgstr "Choose"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Choose and close, where you can choose several"
+msgstr "Choose and close, where you can choose several"
+
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Choose main publication"
 msgstr "Choose main publication"
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̂
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Circumflex"
+msgstr "Circumflex"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Display as"
@@ -1737,11 +1821,16 @@ msgstr "Clitics"
 #: src/lib/components/responsive-popup/responsive-popup.svelte
 #: src/lib/components/ui/button/x-button.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateSummaryPill.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "Close"
 msgstr "Close"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Close a list or dialog"
+msgstr "Close a list or dialog"
 
 #. Menu option to close project
 #: src/lib/layout/ViewErrorBoundary.svelte
@@ -1973,6 +2062,10 @@ msgstr "Couldn't load results for this search. Showing the previous results."
 #: src/lib/entry-editor/field-editors/AlternateForms.svelte
 msgid "Couldn't load the allomorphs."
 msgstr "Couldn't load the allomorphs."
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Couldn't load the default view."
+msgstr "Couldn't load the default view."
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Couldn't load the plugin file."
@@ -2213,8 +2306,12 @@ msgid "custom views"
 msgstr "custom views"
 
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Custom views are shared with everyone in this project. Each person chooses which view they use."
-msgstr "Custom views are shared with everyone in this project. Each person chooses which view they use."
+msgid "Custom views"
+msgstr "Custom views"
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Custom views are shared with everyone in this project. Everyone can choose another view."
+msgstr "Custom views are shared with everyone in this project. Everyone can choose another view."
 
 #. Theme option
 #: src/lib/components/ThemePicker.svelte
@@ -2234,6 +2331,19 @@ msgstr "Dashboard failed to load"
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Decline"
 msgstr "Decline"
+
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "Default"
+msgstr "Default"
+
+#: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Default view"
+msgstr "Default view"
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Default view changed. Others get it when they next open the project."
+msgstr "Default view changed. Others get it when they next open the project."
 
 #. Field label
 #. Definition for a sense/meaning (e.g., "bank" = "financial institution")
@@ -2555,6 +2665,11 @@ msgstr "Don't show this again"
 #: src/project/tasks/TaskView.svelte
 msgid "Done"
 msgstr "Done"
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̣
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Dot below"
+msgstr "Dot below"
 
 #. Notification action button
 #: src/home/Server.svelte
@@ -2900,6 +3015,7 @@ msgstr "entries"
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Entries"
 msgstr "Entries"
 
@@ -3037,6 +3153,10 @@ msgstr "Everything is kept"
 #: src/lib/merge/MergeView.svelte
 msgid "Everything shown here is kept"
 msgstr "Everything shown here is kept"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Everywhere"
+msgstr "Everywhere"
 
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
@@ -3218,6 +3338,10 @@ msgstr "Field"
 msgid "Fields"
 msgstr "Fields"
 
+#: src/project/tasks/TaskList.svelte
+msgid "Fields that are read-only in the view \"{0}\" have no tasks here. To see them, choose another view."
+msgstr "Fields that are read-only in the view \"{0}\" have no tasks here. To see them, choose another view."
+
 #: src/project/SyncDialog.svelte
 msgid "FieldWorks Classic (in Lexbox)"
 msgstr "FieldWorks Classic (in Lexbox)"
@@ -3398,10 +3522,6 @@ msgstr "Filters"
 msgid "Filters are on."
 msgstr "Filters are on."
 
-#: src/lib/whats-new/entries.ts
-msgid "Find a semantic domain by typing an ordinary word"
-msgstr "Find a semantic domain by typing an ordinary word"
-
 #: src/project/add-words/TopicBar.svelte
 #: src/project/add-words/TopicBar.svelte
 msgid "Find a topic"
@@ -3511,6 +3631,10 @@ msgstr "From a USB drive or shared folder"
 msgid "From active filter"
 msgstr "From active filter"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "From the search box to the results, and through them"
+msgstr "From the search box to the results, and through them"
+
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginRunView.svelte
 msgid "Fullscreen"
@@ -3558,6 +3682,10 @@ msgstr "Go back"
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Go back to the previous version"
 msgstr "Go back to the previous version"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Go through the list"
+msgstr "Go through the list"
 
 #. List of possible duplicates (words that look alike): button on an empty tab. The name is the first tab
 #: src/lib/merge/DuplicatesView.svelte
@@ -3623,6 +3751,10 @@ msgstr "Go to main entry"
 msgid "Go to main word"
 msgstr "Go to main word"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Go to the special letters"
+msgstr "Go to the special letters"
+
 #. Link in the activity view: goes to the entry that is a variant of another one
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to variant"
@@ -3655,6 +3787,11 @@ msgstr "Got it"
 #: src/project/browse/SearchFilter.svelte
 msgid "Grammatical info."
 msgstr "Grammatical info."
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̀
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Grave accent"
+msgstr "Grave accent"
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -3720,6 +3857,11 @@ msgstr "Hide items below {0}"
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Hide player"
 msgstr "Hide player"
+
+#. Button that hides the row of special letters. It can be shown again in the view options.
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Hide special letters"
+msgstr "Hide special letters"
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -3987,6 +4129,11 @@ msgstr "Kept as an allomorph: {0}"
 msgid "Kept, but not shown here: {0}"
 msgstr "Kept, but not shown here: {0}"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "Keyboard shortcuts"
+msgstr "Keyboard shortcuts"
+
 #: src/home/new-dictionary/LanguagePicker.svelte
 msgid "Language name"
 msgstr "Language name"
@@ -4069,6 +4216,10 @@ msgstr "Length:"
 msgid "Let this version use the internet?"
 msgstr "Let this version use the internet?"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Letters"
+msgstr "Letters"
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
@@ -4095,6 +4246,11 @@ msgstr "Lexeme form or Citation form is required"
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
 msgstr "Light"
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̱
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Line below"
+msgstr "Line below"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Link a whole word"
@@ -4160,6 +4316,10 @@ msgstr "List mode"
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Lists & settings"
 msgstr "Lists & settings"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Lists to choose from"
+msgstr "Lists to choose from"
 
 #. Field name shown in advanced/classic view
 #. The literal meaning of the vernacular translated into the analysis language
@@ -4237,6 +4397,7 @@ msgid "Loading projects..."
 msgstr "Loading projects..."
 
 #: src/lib/media-manager/MediaManagerView.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/reversal/ReversalList.svelte
 msgid "Loading..."
@@ -4296,6 +4457,11 @@ msgstr "Looks like the same as {0}."
 msgid "Louw-Nida codes"
 msgstr "Louw-Nida codes"
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. A line above the letter: ◌̄
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Macron"
+msgstr "Macron"
+
 #. Footer text in the project sidebar. The emoji flags are the countries of origin of the development team — do not translate.
 #: src/project/ProjectSidebar.svelte
 msgid "Made with ❤️ from 🇦🇹 🇹🇭 🇺🇸"
@@ -4338,16 +4504,18 @@ msgstr "Make sure your [changes are synced]({0}) to Lexbox."
 msgid "Making sure the project is up to date can take a few minutes. Please keep the app open."
 msgstr "Making sure the project is up to date can take a few minutes. Please keep the app open."
 
-#. Button label in view picker; opens the manage custom views dialog.
-#. Only visible to project managers.
 #: src/lib/views/custom/ManageCustomViewsButton.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Manage custom views"
-msgstr "Manage custom views"
+msgid "Manage views"
+msgstr "Manage views"
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Manager"
 msgstr "Manager"
+
+#: src/lib/whats-new/entries.ts
+msgid "Managers: choose the view that your whole team starts with"
+msgstr "Managers: choose the view that your whole team starts with"
 
 #. Info message when manual update is required
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -4806,6 +4974,13 @@ msgstr "New dictionary"
 msgid "New entry"
 msgstr "New entry"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "New Word"
+#. Dialog title for creating new entry
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "New Entry"
+msgstr "New Entry"
+
 #. Heading over the headlines that the user has not seen yet, in the "What's new" list.
 #: src/lib/whats-new/WhatsNewDialog.svelte
 msgid "New for you"
@@ -4831,6 +5006,13 @@ msgstr "New version"
 msgid "New word"
 msgstr "New word"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "New Entry"
+#. Dialog title for creating new word
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "New Word"
+msgstr "New Word"
+
 #. Sort option in activity view — most recent commit first.
 #: src/lib/activity/ActivityFilter.svelte
 msgid "Newest first"
@@ -4848,6 +5030,18 @@ msgstr "Next entry"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
 msgstr "Next milestone: {0}. {1} to go."
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous entry, in the same field"
+msgstr "Next or previous entry, in the same field"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous field"
+msgstr "Next or previous field"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous word, in the same field"
+msgstr "Next or previous word, in the same field"
 
 #. Accessible label for the arrow button that shows the next picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
@@ -5178,6 +5372,10 @@ msgstr "Not saved"
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr "Not saved yet: your last changes will be saved when the connection is back."
 
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "Not set"
+msgstr "Not set"
+
 #: src/lib/merge/MergeResult.svelte
 msgid "Not shown here: {0}. If both have a value, only that of {1} is kept."
 msgstr "Not shown here: {0}. If both have a value, only that of {1} is kept."
@@ -5325,6 +5523,11 @@ msgstr "Offline, unable to open file"
 #: src/project/sync/SyncMethodList.svelte
 msgid "Offline. Your changes are saved on this device."
 msgstr "Offline. Your changes are saved on this device."
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̨
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Ogonek"
+msgstr "Ogonek"
 
 #: src/lib/history/HistoryView.svelte
 #: src/lib/restore/RestoreVersion.svelte
@@ -5501,6 +5704,10 @@ msgstr "Open in new window"
 msgid "Open log file"
 msgstr "Open log file"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Open the list and filter it"
+msgstr "Open the list and filter it"
+
 #: src/home/OpenFromFolderItem.svelte
 msgid "Opened {0} from the folder. You can remove the drive."
 msgstr "Opened {0} from the folder. You can remove the drive."
@@ -5636,6 +5843,10 @@ msgstr "Pause audio ({0})"
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Pending"
 msgstr "Pending"
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "People see {0} until they choose another view on their device."
+msgstr "People see {0} until they choose another view on their device."
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Permissions"
@@ -5890,6 +6101,10 @@ msgstr "Project {0} not found on {1}"
 msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
 msgstr "Project {0} on {1} is not yet set up for FieldWorks Lite"
 
+#: src/project/browse/ViewPicker.svelte
+msgid "Project default"
+msgstr "Project default"
+
 #: src/DotnetProjectView.svelte
 msgid "Project not found"
 msgstr "Project not found"
@@ -5968,13 +6183,20 @@ msgstr "Read more"
 msgid "Read this project's dictionary"
 msgstr "Read this project's dictionary"
 
+#: src/lib/components/editor/field/field-title.svelte
 #: src/lib/plugins/PluginsView.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/browse/ReadonlyChip.svelte
 #: src/project/browse/ReadonlyChip.svelte
 msgid "Read-only"
 msgstr "Read-only"
+
+#. Tooltip of the lock behind a field's name in the word editor.
+#: src/lib/components/editor/field/field-title.svelte
+msgid "Read-only in this view"
+msgstr "Read-only in this view"
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Read-only: cannot change your dictionary"
@@ -6283,6 +6505,10 @@ msgstr "Removed from {0}"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Removed picture"
 msgstr "Removed picture"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Removed the default view"
+msgstr "Removed the default view"
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -6710,6 +6936,10 @@ msgstr "Saving turns off \"Always allow\" on this device, so the new version ask
 msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 msgstr "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Search"
+msgstr "Search"
+
 #. Search placeholder
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Search # or #"
@@ -6733,14 +6963,14 @@ msgstr "Search definitions and examples"
 msgid "Search definitions, examples and custom fields"
 msgstr "Search definitions, examples and custom fields"
 
+#: src/lib/whats-new/entries.ts
+msgid "Search definitions, examples and translations too, with matches highlighted"
+msgstr "Search definitions, examples and translations too, with matches highlighted"
+
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte
 msgid "Search Dictionaries"
 msgstr "Search Dictionaries"
-
-#: src/lib/whats-new/entries.ts
-msgid "Search in definitions, example sentences and their translations too"
-msgstr "Search in definitions, example sentences and their translations too"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
@@ -6775,14 +7005,14 @@ msgstr "See how complete your dictionary is, and what is still missing"
 msgid "See if your changes were sent, and if FieldWorks Classic has them"
 msgstr "See if your changes were sent, and if FieldWorks Classic has them"
 
-#: src/lib/whats-new/entries.ts
-msgid "See the text you searched for highlighted in the word list"
-msgstr "See the text you searched for highlighted in the word list"
-
 #. List item under the heading "A plugin can't"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "See your account, other projects or the rest of the app"
 msgstr "See your account, other projects or the rest of the app"
+
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Select \"{0}\" next to a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
+msgstr "Select \"{0}\" next to a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
 
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
@@ -7048,10 +7278,18 @@ msgstr "Set # to #"
 msgid "Set as the main publication"
 msgstr "Set as the main publication"
 
+#: src/lib/activity/change-labels.ts
+msgid "Set default view"
+msgstr "Set default view"
+
 #. Activity-log line. The FieldWorks homograph number (disambiguates entries with the same headword) was set; a chip with the number follows.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Set homograph number to"
 msgstr "Set homograph number to"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Set the default view"
+msgstr "Set the default view"
 
 #. Sidebar menu item
 #: src/project/ProjectSidebar.svelte
@@ -7147,6 +7385,10 @@ msgstr "Show me"
 msgid "Show or hide captions"
 msgstr "Show or hide captions"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Show or hide the sidebar"
+msgstr "Show or hide the sidebar"
+
 #. Menu item that shows a time slider below the text field, to jump within a recording
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Show player"
@@ -7156,6 +7398,10 @@ msgstr "Show player"
 #: src/project/browse/ShowSelectedButton.svelte
 msgid "Show selected"
 msgstr "Show selected"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Show these shortcuts"
+msgstr "Show these shortcuts"
 
 #. Button in the activity view's change preview. It also shows the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -7286,6 +7532,12 @@ msgstr "Sort writing system"
 #: src/lib/plugins/studio/StudioSidePanel.svelte
 msgid "Source"
 msgstr "Source"
+
+#. Letters of the language that an ordinary keyboard lacks, such as ŋ and ɓ. Name of the row of buttons that types them, and of the switch that shows or hides that row.
+#: src/lib/special-letters/SpecialLetterRow.svelte
+#: src/project/browse/EditorViewOptions.svelte
+msgid "Special letters"
+msgstr "Special letters"
 
 #. Filter option
 #: src/project/browse/SearchFilter.svelte
@@ -7738,6 +7990,14 @@ msgstr "The version before it didn't. If you didn't ask for this, have the AI ta
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
 msgstr "The version before it worked offline. Online, a plugin can send this project's data to any website."
 
+#: src/project/tasks/TaskView.svelte
+msgid "The view \"{0}\" doesn't let you change this field. To do this task, choose another view."
+msgstr "The view \"{0}\" doesn't let you change this field. To do this task, choose another view."
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "The view \"{0}\" shows this field, but doesn't let you change it. To change it, choose another view."
+msgstr "The view \"{0}\" shows this field, but doesn't let you change it. To change it, choose another view."
+
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "The view {0} doesn't show it. Change the view to see it."
 msgstr "The view {0} doesn't show it. Change the view to see it."
@@ -7926,6 +8186,10 @@ msgstr "This folder is empty. To put a project in it, open that project on a dev
 msgid "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to make this change to your dictionary:"
 msgstr "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to make this change to your dictionary:"
 
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
+msgid "This is the default view. People who haven't chosen a view will see {0}."
+msgstr "This is the default view. People who haven't chosen a view will see {0}."
+
 #. Explains why the app asks for the user's name: it is shown on their edits and comments.
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/NameDialog.svelte
@@ -8092,6 +8356,11 @@ msgstr "This word was merged into another word. That one was deleted later."
 msgid "This word was part of the deleted one. The person who deleted that one did not know about the merge, so this word is back."
 msgstr "This word was part of the deleted one. The person who deleted that one did not know about the merge, so this word is back."
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̃
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Tilde"
+msgstr "Tilde"
+
 #. Hint above the button "Add as new meaning"
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 msgid "To add a meaning to this word, fill in a gloss or definition first."
@@ -8205,6 +8474,7 @@ msgstr "Trusted"
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/lib/merge/DuplicatesView.svelte
+#: src/lib/views/custom/DefaultViewSelect.svelte
 #: src/project/add-words/WordCard.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
@@ -8242,6 +8512,11 @@ msgstr "Turn on audio"
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Turn on audio for this project?"
 msgstr "Turn on audio for this project?"
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̈
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Two dots above"
+msgstr "Two dots above"
 
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -8287,6 +8562,11 @@ msgstr "Type an Example sentence"
 #: src/home/new-dictionary/LanguagePicker.svelte
 msgid "Type at least 2 letters."
 msgstr "Type at least 2 letters."
+
+#. Headline in "What's new". ŋ and ɓ are examples: choose letters that readers of your language know from local languages.
+#: src/lib/whats-new/entries.ts
+msgid "Type letters that your keyboard doesn't have, like ŋ or ɓ, with a tap"
+msgstr "Type letters that your keyboard doesn't have, like ŋ or ɓ, with a tap"
 
 #. Heading in a chip's menu, above a list where one or more types can be ticked, e.g. "Plural"
 #: src/lib/entry-editor/field-editors/VariantTypesMenu.svelte
@@ -8477,6 +8757,7 @@ msgstr "Unsaved changes"
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
@@ -8694,6 +8975,7 @@ msgid "Version"
 msgstr "Version"
 
 #. Button label
+#: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
 msgstr "View"
@@ -8701,6 +8983,14 @@ msgstr "View"
 #: src/lib/entry-editor/EditEntryDialog.svelte
 msgid "View {0}"
 msgstr "View {0}"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "view assignment"
+msgstr "view assignment"
+
+#: src/lib/views/custom/DefaultViewSelect.svelte
+msgid "View not available"
+msgstr "View not available"
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
@@ -8781,6 +9071,10 @@ msgstr "When off, a, á, à and ã count as the same letter."
 #: src/home/Server.svelte
 msgid "Where are my projects?"
 msgstr "Where are my projects?"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "While adding"
+msgstr "While adding"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Complex form"
@@ -8904,6 +9198,7 @@ msgstr "words"
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Words"
 msgstr "Words"
 

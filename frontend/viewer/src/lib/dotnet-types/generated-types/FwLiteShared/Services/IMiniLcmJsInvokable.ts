@@ -19,6 +19,7 @@ import type {IGlossRow} from '../../MiniLcm/IGlossRow';
 import type {IGlossRowOptions} from '../../MiniLcm/IGlossRowOptions';
 import type {IGlossRowCount} from '../../MiniLcm/IGlossRowCount';
 import type {IEntryLetter} from '../../MiniLcm/IEntryLetter';
+import type {IWordLetters} from '../../MiniLcm/Models/IWordLetters';
 import type {IEntry} from '../../MiniLcm/Models/IEntry';
 import type {IQueryOptions} from '../../MiniLcm/IQueryOptions';
 import type {IEntryOutline} from '../../MiniLcm/Models/IEntryOutline';
@@ -60,6 +61,7 @@ export interface IMiniLcmJsInvokable
 	getVariantTypes() : Promise<IVariantType[]>;
 	getCustomViews() : Promise<ICustomView[]>;
 	getCustomView(id: string) : Promise<ICustomView | undefined>;
+	getDefaultView() : Promise<string | undefined>;
 	getComplexFormType(id: string) : Promise<IComplexFormType | undefined>;
 	getMorphTypes() : Promise<IMorphTypeWithEntryCount[]>;
 	countEntries(query?: string, options?: IFilterQueryOptions) : Promise<number>;
@@ -69,6 +71,7 @@ export interface IMiniLcmJsInvokable
 	getGlossRowIndex(entryId: string, senseId?: string, query?: string, options?: IGlossRowOptions) : Promise<number>;
 	getGlossLetters(query?: string, options?: IGlossRowOptions) : Promise<IEntryLetter[]>;
 	getEntryLetters(query?: string, options?: IIndexQueryOptions) : Promise<IEntryLetter[]>;
+	getWordLetters() : Promise<IWordLetters[]>;
 	getEntries(options?: IQueryOptions) : Promise<IEntry[]>;
 	searchEntries(query: string, options?: IQueryOptions) : Promise<IEntry[]>;
 	getEntry(id: string) : Promise<IEntry | undefined>;
@@ -98,8 +101,9 @@ export interface IMiniLcmJsInvokable
 	updateComplexFormType(before: IComplexFormType, after: IComplexFormType) : Promise<IComplexFormType>;
 	deleteComplexFormType(id: string) : Promise<void>;
 	createCustomView(customView: ICustomView) : Promise<ICustomView>;
-	updateCustomView(customView: ICustomView) : Promise<ICustomView>;
+	updateCustomView(customView: ICustomView, before?: ICustomView) : Promise<ICustomView>;
 	deleteCustomView(id: string) : Promise<void>;
+	setDefaultView(viewId?: string) : Promise<void>;
 	getPlugins() : Promise<IPlugin[]>;
 	getPlugin(id: string) : Promise<IPlugin | null>;
 	createPlugin(plugin: IPlugin) : Promise<IPlugin>;

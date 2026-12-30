@@ -75,6 +75,10 @@ public partial interface IMiniLcmReadApi
     Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null);
     /// <summary>The letters the glosses start with. Rows without a gloss belong to none.</summary>
     Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null);
+    /// <summary>
+    /// The letters in the lexeme and citation forms of all entries, for each writing system that has any.
+    /// </summary>
+    Task<WordLetters[]> GetWordLetters();
 
     Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {
@@ -122,6 +126,11 @@ public partial interface IMiniLcmReadApi
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
     }
     Task<CustomView?> GetCustomView(Guid id)
+    {
+        throw new NotSupportedException("Custom views are only supported by CRDT projects");
+    }
+    /// <summary>The view for people who haven't chosen one, see <see cref="ViewAssignment.ViewId"/>: it may not exist any more</summary>
+    Task<string?> GetDefaultView()
     {
         throw new NotSupportedException("Custom views are only supported by CRDT projects");
     }

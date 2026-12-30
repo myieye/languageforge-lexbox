@@ -7,7 +7,7 @@ import {type IEntry, type IExampleSentence, type IMultiString, type IRichMultiSt
 import {defaultExampleSentence, defaultSense, defaultTranslation, firstTruthy, isEntry, isSense} from '$lib/utils';
 import {TaskSubject} from './subject.svelte';
 import {subscribeLanguageChange} from '$lib/i18n';
-import type {Overrides} from '$lib/views/view-data';
+import {isReadOnlyIn, type Overrides, type View} from '$lib/views/view-data';
 import type {SortConfig} from '$project/browse/sort/options';
 
 const symbol = Symbol.for('fw-lite-tasks');
@@ -59,6 +59,11 @@ export function taskLabel(task: Task): ViewText {
   if (task.fieldLabel) return task.fieldLabel;
   const entity = task.subjectType === 'example-sentence' ? 'example' : task.subjectType;
   return findField(entity, task.subjectFields[0])!.label;
+}
+
+/** Whether the view lets people change a field that completes the task. One that it hides is no obstacle, a read-only one is */
+export function canDoTask(task: Task, view: View): boolean {
+  return task.subjectFields.some(fieldId => !isReadOnlyIn(view, fieldId));
 }
 
 export class TasksService {

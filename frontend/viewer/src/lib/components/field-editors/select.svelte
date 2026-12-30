@@ -17,10 +17,11 @@
   import OptionPath from '../ui/select/option-path.svelte';
   import {ancestorsOf, type OptionTree} from '../ui/select/option-tree';
   import ReadonlyField from './readonly-field.svelte';
-  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
+  import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
   import {useKeepHighlight, watchLateResults} from '../ui/select/keep-highlight.svelte';
+  import {useTypeToFilter} from '../ui/select/type-to-filter.svelte';
   import {
     LONG_LIST,
     OPEN_CHEVRON,
@@ -67,7 +68,6 @@
     options,
     search,
     tree,
-    readonly = false,
     clearable = false,
     idSelector,
     labelSelector,
@@ -81,6 +81,8 @@
     class: className,
     action,
   } = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const readonly = $derived(fieldReadonly.current);
 
   function getId(value: Value): Primitive {
     if (typeof idSelector === 'function') return idSelector(value);
@@ -97,6 +99,14 @@
   let triggerRef = $state<HTMLButtonElement | null>(null);
   let commandRef = $state<HTMLElement | null>(null);
   let filterInput = $state<HTMLInputElement | null>(null);
+  const typeToFilter = useTypeToFilter({
+    isOpen: () => open,
+    onType: (character) => {
+      filterValue += character;
+      open = true;
+    },
+    filterInput: () => filterInput,
+  });
 
   function clearFilter() {
     filterValue = '';
@@ -104,7 +114,7 @@
   }
   let listRef = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (listRef && (filterInput || !isLong)) return trackActiveDescendant(listRef, filterInput ?? undefined);
+    if (listRef && (filterInput || !showFilter)) return trackActiveDescendant(listRef, filterInput ?? undefined);
   });
 
   let highlighted = $state('');
@@ -117,12 +127,13 @@
   watch(
     () => open,
     () => {
-      filterValue = '';
+      if (!typeToFilter.active) filterValue = '';
       extraPages = 0;
-      if (open && value) {
+      if (open && value && !typeToFilter.active) {
         const current = itemValue(value);
         // After mount: the command list highlights its first item once the items register
         requestAnimationFrame(() => {
+          if (typeToFilter.active) return;
           highlighted = current;
           void tick().then(() =>
             commandRef?.querySelector('[data-command-item][data-selected]')?.scrollIntoView({block: 'nearest'}),
@@ -141,6 +152,7 @@
     () => options.length,
   );
   const isLong = $derived(options.length >= LONG_LIST || openedEmpty.current);
+  const showFilter = $derived(isLong || typeToFilter.active);
   // Going back to a popover would replace the trigger just when it gets the focus back
   const useDrawer = $derived(IsMobile.value && (isLong || openedEmpty.ever));
   const showNoneRow = $derived(clearable === true || clearable === 'row');
@@ -193,7 +205,8 @@
     },
   );
   watchLateResults(
-    () => ({filter: filterValue, options: filteredOptions}),
+    () => filterValue,
+    () => filteredOptions,
     () => highlighted,
     itemValue,
     (index) => {
@@ -247,6 +260,7 @@
       role="combobox"
       aria-labelledby={labelId && `${labelId} ${String(props.id)}`}
       aria-expanded={open}
+      onkeydowncapture={typeToFilter.onkeydown}
       class={cn('w-full h-auto min-h-10 px-3 justify-between active:scale-100', OPEN_TRIGGER, className)}
     >
       {@render valueText()}
@@ -273,9 +287,12 @@
     bind:ref={commandRef}
     bind:value={highlighted}
     class="outline-none"
-    onkeydowncapture={onkeydown}
+    onkeydowncapture={(e) => {
+      onkeydown(e);
+      typeToFilter.onkeydown(e);
+    }}
   >
-    {#if isLong}
+    {#if showFilter}
       <CommandInput
         bind:ref={filterInput}
         bind:value={filterValue}
@@ -388,7 +405,15 @@
 {:else if useDrawer}
   <Drawer bind:open>
     <DrawerTrigger child={trigger} />
-    <DrawerContent handle={true} class="overflow-hidden">
+    <DrawerContent
+      handle={true}
+      class="overflow-hidden"
+      onOpenAutoFocus={(e) => {
+        if (!typeToFilter.active) return;
+        e.preventDefault();
+        typeToFilter.focusFilter();
+      }}
+    >
       <DrawerHeader class="text-left py-2">
         {#if drawerTitle}
           <DrawerTitle class="mb-2">{drawerTitle}</DrawerTitle>
@@ -412,9 +437,10 @@
       side="bottom"
       avoidCollisions
       onOpenAutoFocus={(e) => {
-        if (isLong) return;
+        if (isLong && !typeToFilter.active) return;
         e.preventDefault();
-        listRef?.focus();
+        if (typeToFilter.active) typeToFilter.focusFilter();
+        else listRef?.focus();
       }}
     >
       {@render command()}
