@@ -23,13 +23,6 @@ public static class FootprintKnownFailures
             "ReplacedListItemTests.Publication", [new(StoredChangesDiffer, "RemovePublicationChange, expected 0", 47)]),
         .. Bug(KnownFailure.NoIssueFound, "Homographs that were added in FLEx have numbers with gaps, or the same one twice. The sync numbers them again in FLEx, in their order, as liblcm does when one of them changes.",
             "NoEditTests.Homographs_AddedAfterTheImport", [new(Damaged, "LexEntry.HomographNumber", 4)]),
-        .. Bug("#3224", "FLEx also stores the two parts of a circumfix as allomorphs.", "EntryTests.Entry_CreatedInFwLite(Circumfix)",
-        [
-            new(NotApplied, "LexEntry.AlternateForms"),
-            new(NotApplied, "MoAffixAllomorph.(created)", 2),
-            new(NotApplied, "MoAffixAllomorph.Form", 2),
-            new(NotApplied, "MoAffixAllomorph.MorphType", 2),
-        ]),
         .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenInFlex", [new(Damaged, "LangProject.CurVernWss")]),
         .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", [new(Damaged, "LangProject.CurVernWss")]),
         .. Bug("#3204", "A hidden writing system that FLEx shows again must not become its default, so it goes behind the first shown one in FwLite too.",
