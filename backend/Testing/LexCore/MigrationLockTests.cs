@@ -37,7 +37,7 @@ public class MigrationLockTests : IAsyncLifetime
         //which of them are too late varies
         for (var i = 0; i < 5; i++)
         {
-            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => DbStartupService.Migrate(CreatePod()))).WaitAsync(Timeout);
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => DbStartupService.MigrateOneAtATime(CreatePod()))).WaitAsync(Timeout);
             await AssertMigrated();
             NpgsqlConnection.ClearAllPools();
             await CreatePod().Database.EnsureDeletedAsync();
@@ -49,9 +49,9 @@ public class MigrationLockTests : IAsyncLifetime
     {
         await MigrateTo(TwoMigrationsAgo);
         await SlowDown("CREATE INDEX", 60);
-        var dying = DbStartupService.Migrate(CreatePod());
+        var dying = DbStartupService.MigrateOneAtATime(CreatePod());
         await WaitUntil("SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep')");
-        var next = DbStartupService.Migrate(CreatePod());
+        var next = DbStartupService.MigrateOneAtATime(CreatePod());
         await WaitUntil($"SELECT ({Waiting}) = 1");
 
         await Execute("DROP EVENT TRIGGER slow_down");
@@ -69,11 +69,11 @@ public class MigrationLockTests : IAsyncLifetime
         await Execute("""CREATE TABLE "ProjectLinks" (); """);
         var pod = CreatePod();
 
-        (await FluentActions.Awaiting(() => DbStartupService.Migrate(pod)).Should().ThrowAsync<PostgresException>())
+        (await FluentActions.Awaiting(() => DbStartupService.MigrateOneAtATime(pod)).Should().ThrowAsync<PostgresException>())
             .Which.SqlState.Should().Be(PostgresErrorCodes.DuplicateTable);
 
         await Execute("""DROP TABLE "ProjectLinks"; """);
-        await DbStartupService.Migrate(CreatePod()).WaitAsync(Timeout);
+        await DbStartupService.MigrateOneAtATime(CreatePod()).WaitAsync(Timeout);
         await AssertMigrated();
     }
 

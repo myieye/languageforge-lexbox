@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -68,7 +67,7 @@ public class DbStartupService : IHostedService
         {
 
             // there's a method to check if we can connect, but that won't work when the database is not created yet.
-            await Migrate(dbContext, cancellationToken);
+            await MigrateOneAtATime(dbContext, cancellationToken);
             return true;
         }
         //copied from NpgsqlDatabaseCreator.Exists
@@ -93,31 +92,33 @@ public class DbStartupService : IHostedService
     }
 
     /// <summary>
-    /// EF only holds its own lock for one migration at a time, but lists the pending ones once. So with several of them,
-    /// pods that start together would apply the later ones twice. This lock is held for all of them.
+    /// EF only locks each migration. After every one, another pod can go on with the next, and the first pod would then run that again and fail.
     /// </summary>
-    public static async Task Migrate(DbContext dbContext, CancellationToken cancellationToken = default)
+    public static async Task MigrateOneAtATime(DbContext dbContext, CancellationToken cancellationToken = default)
     {
-        const long migrationLock = 7_276_041_532;
-        var databaseCreator = dbContext.Database.GetService<IRelationalDatabaseCreator>();
+        //any number that nothing else in this database locks
+        const long migrationLock = 7201526118;
         try
         {
-            if (!await databaseCreator.ExistsAsync(cancellationToken)) await databaseCreator.CreateAsync(cancellationToken);
-        }
-        catch (PostgresException e) when (e is { SqlState: PostgresErrorCodes.DuplicateDatabase })
-        {
-            //another pod was faster
-        }
-        await dbContext.Database.OpenConnectionAsync(cancellationToken);
-        try
-        {
+            //the lock belongs to the connection, so it ends with it, also when the pod is killed
+            await dbContext.Database.OpenConnectionAsync(cancellationToken);
             await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_lock({migrationLock})", cancellationToken);
+        }
+        catch (PostgresException e) when (e is { SqlState: "3D000" })
+        {
+            //MigrateAsync creates the database
+            await dbContext.Database.MigrateAsync(cancellationToken);
+            return;
+        }
+
+        try
+        {
             await dbContext.Database.MigrateAsync(cancellationToken);
         }
         finally
         {
-            //a lost connection has no lock any more
-            if (dbContext.Database.GetDbConnection().State == ConnectionState.Open)
+            //pooled connections keep their locks otherwise
+            if (dbContext.Database.GetDbConnection().State is ConnectionState.Open)
                 await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({migrationLock})", CancellationToken.None);
             await dbContext.Database.CloseConnectionAsync();
         }

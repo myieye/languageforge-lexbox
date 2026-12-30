@@ -2544,12 +2544,10 @@ public partial class FwDataMiniLcmApi(
                 async () =>
                 {
                     sense.Entry.KeepMsasWithinTheirEntries();
-                    var restoreInfoOfWords = sense.Entry != into.Entry ? LexEntryMerge.HoldInfoOfWords(sense, into) : null;
                     if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
                     // liblcm only takes it along when neither is a subsense
                     into.Entry.KeepMsasWithinTheirEntries();
                     new LexEntryMerge(this).CombineSenses(sense, into, result);
-                    restoreInfoOfWords?.Invoke();
                     WriteTexts(into, result);
                 });
         }
@@ -2840,17 +2838,14 @@ public partial class FwDataMiniLcmApi(
                     // straight from the top level of one entry to that of another
                     var oldSenses = lexSense.Entry.SensesOS;
                     if (lexSense.Owner is ILexSense) oldSenses.Insert(oldSenses.Count, lexSense);
-                    // It clears the words that use a form of another entry, such as a variant
+                    // It clears the words that use a form of another entry, such as a variant, but not those without a form.
+                    // Clearing one also deletes grammatical info that only words name
                     var wordsWithOtherForms = lexSense.ReferringObjects.OfType<IWfiMorphBundle>()
                         .Where(word => word.MorphRA is { } form && form.Owner != lexSense.Entry)
-                        .Select(word => (Word: word, Form: word.MorphRA, Msa: word.MsaRA)).ToArray();
+                        .Select(word => (Word: word, Form: word.MorphRA)).ToArray();
+                    foreach (var (word, _) in wordsWithOtherForms) word.MorphRA = null;
                     lexEntry.SensesOS.Insert(0, lexSense);
-                    foreach (var (word, form, msa) in wordsWithOtherForms)
-                    {
-                        word.MorphRA = form;
-                        word.SenseRA = lexSense;
-                        word.MsaRA = lexSense.MorphoSyntaxAnalysisRA ?? (msa is { IsValidObject: true } ? msa : null);
-                    }
+                    foreach (var (word, form) in wordsWithOtherForms) word.MorphRA = form;
                     InsertSense(lexEntry, lexSense, between);
                 });
             });
