@@ -1011,6 +1011,11 @@ msgstr "Ongeza ingizo lako la kwanza ili kuanza kujenga kamusi yako."
 msgid "Add your first entry."
 msgstr ""
 
+#. Dashboard of a dictionary without any words. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Add your first word to start building your dictionary."
+msgstr ""
+
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Add your first word."
 msgstr ""
@@ -1833,7 +1838,6 @@ msgstr ""
 #. Field label: form for citing in dictionary
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Citation form"
 msgstr "Fomu ya Manukuu"
 
@@ -3168,10 +3172,6 @@ msgid "Entries that nobody has reviewed, or that changed since."
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
-msgstr ""
-
-#: src/project/dashboard/DashboardView.svelte
 msgid "Entries with examples"
 msgstr "Maingizo yenye mifano"
 
@@ -4404,7 +4404,6 @@ msgstr ""
 #. Field label: the main headword/base form
 #: src/lib/views/entity-config.ts
 #: src/project/browse/StartViewCard.svelte
-#: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Fomu ya Neno"
 
@@ -8682,6 +8681,13 @@ msgstr ""
 msgid "Total entries"
 msgstr "Jumla ya maingizo"
 
+#. Dashboard, below the number of words in the dictionary. Lite view; the Classic view says 'Total entries'
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+msgid "Total words"
+msgstr ""
+
 #. Task instruction. The sentence to translate is highlighted in the entry shown above it.
 #: src/project/tasks/tasks-service.ts
 msgid "Translate the Example sentence"
@@ -9493,6 +9499,26 @@ msgstr ""
 #. Explains the filter "To review", in views with simple terms (Word). "Since" means since they were reviewed
 #: src/project/browse/SearchFilter.svelte
 msgid "Words that nobody has reviewed, or that changed since."
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have a part of speech. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with a part of speech"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one example sentence. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with examples"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one meaning. Lite view; the Classic view says 'Entries with senses'
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with meanings"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one semantic domain. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with semantic domains"
 msgstr ""
 
 #: src/project/add-words/AddWordsView.svelte
