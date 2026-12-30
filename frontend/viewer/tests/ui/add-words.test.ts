@@ -92,7 +92,7 @@ test.describe('on a phone', () => {
 
   test('a topic is chosen by its picture', async ({page}) => {
     const ui = await openPage(page);
-    await page.getByRole('button', {name: 'Choose a topic'}).click();
+    await page.getByRole('button', {name: 'Select a topic'}).click();
     await page.locator('[data-topic]').first().click();
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.getByTestId('photo-file').setInputFiles({name: 'goat.png', mimeType: 'image/png', buffer: redDot});
