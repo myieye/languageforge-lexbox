@@ -2865,12 +2865,9 @@ msgstr "Halaman muat turun"
 
 #. Button in the dialog "Edit picture": saves the picture file on the device
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Download picture"
 msgstr "Muat turun gambar"
-
-#: src/lib/entry-editor/field-editors/picture-actions.ts
-msgid "Download Picture"
-msgstr ""
 
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "Download project"

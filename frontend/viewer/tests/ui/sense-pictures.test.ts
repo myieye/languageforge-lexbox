@@ -743,7 +743,7 @@ test.describe('Sense pictures', () => {
     await expect(toast).toContainText('The picture was not saved, because its meaning was deleted');
     await expect(toast).toContainText('typed caption');
     const downloading = page.waitForEvent('download');
-    await toast.getByRole('button', {name: 'Download Picture'}).click();
+    await toast.getByRole('button', {name: 'Download picture'}).click();
     const download = await downloading;
     expect(download.suggestedFilename()).toBe('photo.png');
     expect(await readFile(await download.path())).toEqual(TEST_PNG);
@@ -753,7 +753,7 @@ test.describe('Sense pictures', () => {
   test('offers the replacement of a picture whose meaning is deleted elsewhere before it is saved', async ({page}) => {
     const {dialog} = await openEditor(page);
     await dialog.locator('input[type="file"]').setInputFiles({name: 'better.png', mimeType: 'image/png', buffer: TEST_PNG});
-    await expect(dialog.getByRole('button', {name: 'Submit'})).toBeEnabled();
+    await expect(dialog.getByRole('button', {name: 'Save'})).toBeEnabled();
 
     await page.evaluate(async () => {
       const {demoApi} = window.__PLAYWRIGHT_UTILS__;
@@ -761,7 +761,7 @@ test.describe('Sense pictures', () => {
       await demoApi.deleteSense(entry.id, entry.senses[0].id);
     });
     const downloading = page.waitForEvent('download');
-    await page.locator('[data-sonner-toast]').getByRole('button', {name: 'Download Picture'}).click();
+    await page.locator('[data-sonner-toast]').getByRole('button', {name: 'Download picture'}).click();
     expect((await downloading).suggestedFilename()).toBe('better.png');
   });
 
