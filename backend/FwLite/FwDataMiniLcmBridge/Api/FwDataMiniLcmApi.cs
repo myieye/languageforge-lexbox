@@ -129,7 +129,7 @@ public partial class FwDataMiniLcmApi(
     public void StopAutoSave() => Cache.ServiceLocator.GetInstance<IUndoStackManager>().StopSaveTimer();
 
     /// <summary>
-    /// liblcm only loads what is asked for. This throws if any of the lexicon can't be read, before a sync has changed something.
+    /// liblcm only loads what is asked for. This throws if any of the lexicon, or a link to it from a text, can't be read, before a sync has changed something.
     /// </summary>
     public void ReadWholeLexicon()
     {
@@ -152,6 +152,9 @@ public partial class FwDataMiniLcmApi(
             CmPossibilityListTags.kClassId,
             CmPossibilityTags.kClassId,
             ReversalIndexEntryTags.kClassId,
+            // Deleting or merging a sense changes the words in texts that link to it
+            WfiAnalysisTags.kClassId,
+            WfiMorphBundleTags.kClassId,
         ];
         var objects = Cache.ServiceLocator.GetInstance<ICmObjectRepository>();
         foreach (var classId in classes)

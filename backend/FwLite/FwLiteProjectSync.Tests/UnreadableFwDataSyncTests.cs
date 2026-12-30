@@ -9,6 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -96,5 +98,46 @@ public sealed class UnreadableFwDataSyncTests : IAsyncLifetime
             entry.Senses.Single().Definition["en"].GetPlainText().Should().Be("the definition");
             entry.LiteralMeaning["en"].GetPlainText().Should().Be("typed in FW Lite");
         }
+    }
+
+    /// <summary>A merge follows the links from words in texts, and nothing else reads those</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AWordInATextThatCannotBeRead_StopsTheSyncBeforeItChangesFwLite(bool deletes)
+    {
+        var other = await FwData.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "other" }, Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "other gloss" } }] });
+        var wordInText = Guid.Empty;
+        NonUndoableUnitOfWorkHelper.Do(FwData.Cache.ActionHandlerAccessor, () =>
+        {
+            var services = FwData.Cache.ServiceLocator;
+            var word = services.GetInstance<IWfiWordformFactory>().Create();
+            var analysis = services.GetInstance<IWfiAnalysisFactory>().Create();
+            word.AnalysesOC.Add(analysis);
+            var bundle = services.GetInstance<IWfiMorphBundleFactory>().Create();
+            analysis.MorphBundlesOS.Add(bundle);
+            bundle.SenseRA = services.GetInstance<ILexSenseRepository>().GetObject(_entry.Senses[0].Id);
+            bundle.MsaRA = bundle.SenseRA.MorphoSyntaxAnalysisRA;
+            wordInText = bundle.Guid;
+        });
+        FwData.Save();
+        await Sync();
+        await Get<ProjectSnapshotService>().RegenerateProjectSnapshot(_crdt, _project, keepBackup: false);
+        var noun = await FwData.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "noun" } });
+        FwData.Save();
+        await Get<FwDataFactory>().CloseProjectAsync(_project);
+        var file = XDocument.Load(_project.FilePath);
+        var record = file.Descendants("rt").Single(rt => rt.Attribute("guid")!.Value == wordInText.ToString());
+        var text = XElement.Parse("""<Form><AStr ws="en"><Run ws="en" bold="yes">text</Run></AStr></Form>""");
+        record.Add(text);
+        file.Save(_project.FilePath);
+        var before = await File.ReadAllTextAsync(_project.FilePath);
+        if (deletes) await _crdt.DeleteEntry(_entry.Id);
+        else await _crdt.MergeEntries((await _crdt.GetEntry(_entry.Id))!, (await _crdt.GetEntry(other.Id))!, (await _crdt.GetEntry(other.Id))!);
+
+        var sync = Sync;
+        await sync.Should().ThrowAsync<UnreadableFwDataException>();
+        await Get<FwDataFactory>().CloseProjectAsync(_project);
+
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Be(before);
+        (await _crdt.GetPartsOfSpeech().ToArrayAsync()).Should().NotContain(p => p.Id == noun.Id, "a sync that stops must not have started");
     }
 }
