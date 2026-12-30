@@ -1,6 +1,3 @@
-import {mkdtemp} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 import {expect, test} from './helpers/fixtures';
 import {ensureProjectCrdtReady, getPendingCrdtChanges} from './helpers/project-operations';
 import {FieldWorksRepo} from './helpers/fieldworks-repo';
@@ -35,9 +32,7 @@ test('Round trip: an edit reaches the FieldWorks file and a FieldWorks edit come
   await expect.poll(() => getPendingCrdtChanges(page, lexboxServer, projectCode)).toBeGreaterThan(0);
   await projectPage.syncWithFieldWorksClassic({fwdataChanges: 1, crdtChanges: 0});
 
-  // Not in the test results: CI uploads those, and a FieldWorks project can name people
-  const cloneDir = join(await mkdtemp(join(tmpdir(), 'fw-lite-e2e-')), projectCode);
-  const fieldWorks = await FieldWorksRepo.clone(lexboxServer, projectCode, testUser, testPassword, cloneDir);
+  const fieldWorks = await FieldWorksRepo.cloneToTemp(lexboxServer, projectCode, testUser, testPassword);
   expect(await fieldWorks.getGloss(entry.id, 'en')).toBe(fwLiteGloss);
 
   const fieldWorksGloss = `from-fieldworks-${Date.now()}`;

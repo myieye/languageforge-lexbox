@@ -46,9 +46,13 @@ export class HomePage {
     if (await this.userIndicator(server).isVisible()) return;
 
     await this.loginButton(server).click();
-    await expect(this.page).toHaveURL(url => url.href.startsWith(`${serverUrl(server)}/login`));
-
+    // A browser that is still logged in to Lexbox comes straight back
     const loginPage = new LoginPage(this.page);
+    await expect(async () => {
+      if (await this.userIndicator(server).isVisible()) return;
+      expect(this.page.url()).toMatch(new RegExp(`^${serverUrl(server)}/login`));
+    }).toPass({timeout: 30_000});
+    if (await this.userIndicator(server).isVisible()) return;
     await loginPage.waitFor();
     await loginPage.fillForm(username, password);
     await loginPage.submit();
