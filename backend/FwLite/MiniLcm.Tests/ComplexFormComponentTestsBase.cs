@@ -140,6 +140,7 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         component.ComponentSenseId.Should().Be(_componentSenseId1);
         component.ComponentHeadword.Should().Be("component");
         (await Api.GetEntry(other.Id))!.ComplexForms.Should().BeEmpty();
+    }
 
     // "aa" comes first in the alphabet, "es" in the list
     [Theory]
