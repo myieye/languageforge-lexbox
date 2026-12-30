@@ -51,6 +51,10 @@ public static class SqlHelpers
     public static int HeadwordMatchRank(string? s, string? search, bool matchDiacritics) =>
         s is null || search is null ? StringExtensions.NoHeadwordMatch : StringExtensions.HeadwordMatchRank(s, search, matchDiacritics);
 
+    /// <summary>The best <see cref="StringExtensions.GlossMatchRank"/> of all writing systems, null without a match</summary>
+    [Sql.Expression(CustomSqliteFunctionInterceptor.GlossMatchRankFunction + "({0}, {1}, {2})", ServerSideOnly = true)]
+    public static int? GlossMatchRank(MultiString gloss, string search, bool matchDiacritics) => throw new NotSupportedException();
+
     [Sql.Expression("({0} || {1} || {2})", PreferServerSide = true)]
     public static string ConcatTokens(string leading, string value, string trailing) => leading + value + trailing;
 }
