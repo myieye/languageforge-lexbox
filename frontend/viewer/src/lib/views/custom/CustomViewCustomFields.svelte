@@ -70,6 +70,7 @@
               disabled={!field.valuesAreSynced}
               onCheckedChange={(checked) => toggle(field, !!checked)}
               label={field.label}
+              wrap
               hint={hint(field)}
             />
           </div>
