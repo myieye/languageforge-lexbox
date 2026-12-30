@@ -74,6 +74,30 @@ public class GrammaticalInfoInMovesTests(ProjectLoaderFixture fixture) : IAsyncL
         }
     }
 
+    /// <summary>LibLCM leaves the info of a subsense that moves in the old word. When it deletes info, it doesn't look for meanings of other words that use it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMeaningOfAnotherWordKeepsItsInfo(bool isOfTheNewWord)
+    {
+        var data = await Data.Create(this, Users.OnlyTheMeaning, Existing.Different, Words.None, false, false, false);
+        IMoMorphSynAnalysis info = null!;
+        Do(() =>
+        {
+            info = Create<IMoStemMsaFactory>().Create();
+            (isOfTheNewWord ? data.Target : data.Source).MorphoSyntaxAnalysesOC.Add(info);
+            ((IMoStemMsa)info).PartOfSpeechRA = Create<IPartOfSpeechRepository>().GetObject(_partsOfSpeech[2].Id);
+            (isOfTheNewWord ? data.Third : data.OfTarget).MorphoSyntaxAnalysisRA = info;
+            data.AddWord(this, (IMoStemMsa)info, data.Moved, true);
+        });
+
+        await _api.MoveSense(data.Target.Guid, data.Moved.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        var other = isOfTheNewWord ? data.Third : data.OfTarget;
+        other.MorphoSyntaxAnalysisRA.Should().BeSameAs(info);
+        info.Owner.Should().BeSameAs(other.Entry);
+    }
+
     private sealed class Data
     {
         public required ILexEntry Source, Target;
@@ -128,7 +152,7 @@ public class GrammaticalInfoInMovesTests(ProjectLoaderFixture fixture) : IAsyncL
             }
         }
 
-        private void AddWord(GrammaticalInfoInMovesTests test, IMoStemMsa info, ILexSense? sense, bool ofSource)
+        public void AddWord(GrammaticalInfoInMovesTests test, IMoStemMsa info, ILexSense? sense, bool ofSource)
         {
             var word = test.Create<IWfiWordformFactory>().Create();
             var analysis = test.Create<IWfiAnalysisFactory>().Create();
