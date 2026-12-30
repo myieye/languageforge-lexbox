@@ -2,6 +2,7 @@ using FluentAssertions.Execution;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using MiniLcm;
+using MiniLcm.SyncHelpers;
 using MiniLcm.Models;
 using SIL.LCModel;
 
@@ -122,6 +123,22 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         await Crdt.UndoMergeEntries(Id("B"));
 
         (await SyncTwice()).Should().Be("B(b1:eb b2) C(c1:ec n1:en:ea a2)");
+    }
+
+    /// <summary>The last snapshot has b1 in B, but the texts must be compared with those that it has now</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task TextsFromFieldWorks_GoWithAMeaningIntoOneThatIsInAnotherWordNow(bool moves)
+    {
+        await FwData.UpdateSense(Id("A"), Id("a1"), new UpdateObjectInput<Sense>().Set(s => s.Definition["en"], new RichString("defined in FieldWorks", "en")));
+        await MergeInLite("A", "B", ("a1", "b1"));
+        if (moves) await Crdt.MoveSense(Id("C"), Id("b1"), new BetweenPosition(null, null), MoveKind.Reparent);
+
+        await SyncTwice();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            (await api.GetSense(Id(moves ? "C" : "B"), Id("b1")))!.Definition["en"].GetPlainText().Should().Be("defined in FieldWorks");
+        }
     }
 
     /// <summary>B went to a word that Lite deleted later</summary>
