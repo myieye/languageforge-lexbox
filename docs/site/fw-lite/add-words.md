@@ -33,10 +33,44 @@ press the keyboard button first.
 If the word is already in the dictionary with the same meaning, it isn't added again. A word with
 another meaning is added as a word of its own.
 
+## Go through a word list
+
+If you have a list of meanings, such as *water, father, moon*, FieldWorks Lite can show them one by one.
+You say or type your word for each.
+
+1. Press the list button at the top right.
+2. Paste the list, one meaning per line, or press **Choose a file**. Text and CSV files work. An Excel list
+   does too if you copy its cells and paste them.
+3. If the list has several columns, choose the **Column** to show. Check the **Language of the list**.
+4. Press **Start**.
+
+FieldWorks Lite brings no list of its own. Before you use somebody's list, check that you may.
+
+**For each meaning:** press the microphone and say the word, or type it and press Enter. Then press the arrow for
+the next one. If there is a second word for the same meaning, add it before you press the arrow.
+The meaning is saved with each word.
+
+- **No word for it, or not now:** press the arrow. Nothing is saved. At the end of the list, the round arrow
+  goes through all meanings that have no word yet.
+- **The dictionary already has a word with exactly this meaning:** the meaning is passed over. Go back with the
+  left arrow to see the word, or to add another one.
+- **Stop and go on tomorrow:** just close the app. It opens at the same meaning. The cross at the top closes the list,
+  and the list button opens it again.
+- **Another list:** press the numbers at the top, like *12 / 300*. Words you already added stay.
+
+**The language isn't there?** Meanings can only be saved in a language that the project has, so it has to be added
+to the project first. Don't choose another one, or the meanings end up in the wrong language.
+
+**Working as a team:** the list and your place in it stay on your device. Others don't see them and need the list too.
+Words that others added for a meaning count for you once they are synced. If two people are offline with the same
+list, both add a word for the same meaning, so give each person a part of the list. **Possible duplicates** in the side
+menu helps to find what was added twice.
+
 ## Choose a topic
 
 You don't have to. Press the pictures at the top to choose a topic, like animals or food. The words you
-add next belong to it. The arrow goes to the next topic, and the cross takes the topic off.
+add next belong to it. The arrow goes to the next topic, and the cross takes the topic off. Words from a word list
+get no topic.
 
 ## Something went wrong
 

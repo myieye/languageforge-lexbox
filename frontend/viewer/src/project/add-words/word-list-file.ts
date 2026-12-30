@@ -1,0 +1,103 @@
+import {normalizeForExactCompare} from '$lib/entry-editor/duplicate-check/duplicate-check';
+
+export const MAX_PROMPTS = 10_000;
+const MAX_FILE_BYTES = 10_000_000;
+
+export interface ListColumn {
+  prompts: string[];
+  /** The project's language that its heading names */
+  language?: string;
+}
+
+interface Language {
+  wsId: string;
+  name: string;
+}
+
+/** Meanings that differ only in upper and lower case are the same */
+export function meaningKey(meaning: string): string {
+  return normalizeForExactCompare(meaning).toLowerCase();
+}
+
+/** Undefined if it isn't text, such as an Excel or Word file. */
+export async function readTextFile(file: File): Promise<string | undefined> {
+  if (file.size > MAX_FILE_BYTES) return undefined;
+  return decodeText(new Uint8Array(await file.arrayBuffer()));
+}
+
+export function decodeText(bytes: Uint8Array): string | undefined {
+  const text = new TextDecoder(encodingOf(bytes)).decode(bytes);
+  // eslint-disable-next-line no-control-regex -- they show that it isn't text
+  return /^PK\x03\x04|[\x00-\x08\x0E-\x1A\x1C-\x1F]/.test(text) ? undefined : text;
+}
+
+function encodingOf(bytes: Uint8Array): string {
+  if (bytes[0] === 0xFF && bytes[1] === 0xFE) return 'utf-16le';
+  if (bytes[0] === 0xFE && bytes[1] === 0xFF) return 'utf-16be';
+  try {
+    new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+    return 'utf-8';
+  } catch {
+    return 'windows-1252'; // what older Windows programs, Excel among them, save
+  }
+}
+
+/** One prompt a line. Tabs separate columns, and so do commas or semicolons in a CSV file. */
+export function readColumns(text: string, isCsv: boolean, languages: Language[]): ListColumn[] {
+  const rows = splitRows(text, isCsv).map(row => row.map(cleanCell)).filter(row => row.some(cell => cell));
+  if (!rows.length) return [];
+  const headings = rows[0].map(heading => languages.find(({name, wsId}) =>
+    [name, wsId].some(value => value.toLowerCase() === heading.toLowerCase()))?.wsId);
+  if (headings.some(heading => heading)) rows.shift();
+  const width = rows.reduce((max, {length}) => Math.max(max, length), 0);
+  const columns = Array.from({length: width}, (_, i): ListColumn => {
+    const prompts = new Map<string, string>();
+    for (const row of rows) if (row[i] && !prompts.has(meaningKey(row[i]))) prompts.set(meaningKey(row[i]), row[i]);
+    return {prompts: [...prompts.values()], language: headings[i]};
+  }).filter(({prompts}) => prompts.length);
+  // Not the numbers of the lines
+  const withWords = columns.filter(({prompts}) => prompts.some(prompt => /\p{L}/u.test(prompt)));
+  return withWords.length ? withWords : columns;
+}
+
+function cleanCell(cell: string): string {
+  return cell.replace(/[\s\p{Cc}\uFEFF]+/gu, ' ').trim();
+}
+
+function splitRows(text: string, isCsv: boolean): string[][] {
+  const lines = text.split(/\r\n|\r|\n/).filter(line => line.trim());
+  const separators = isCsv ? ['\t', ';', ','] : ['\t'];
+  const usedIn = separators.map(separator => lines.filter(line => line.includes(separator)).length);
+  const most = Math.max(...usedIn);
+  // A few commas are part of the text
+  const separator = most * 2 > lines.length ? separators[usedIn.indexOf(most)] : undefined;
+  if (!separator && !isCsv) return lines.map(line => [line]);
+  return splitQuoted(text, separator) ?? lines.map(line => separator ? line.split(separator) : [line]);
+}
+
+/** Undefined when a quotation mark is never closed, and so was just a character. */
+function splitQuoted(text: string, separator: string | undefined): string[][] | undefined {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (char !== '"') cell += char;
+      else if (text[i + 1] === '"') cell += text[++i];
+      else quoted = false;
+    } else if (char === '"' && !cell.trim()) {
+      quoted = true;
+      cell = '';
+    } else if (char === separator) {
+      row.push(cell);
+      cell = '';
+    } else if (char === '\n' || char === '\r') {
+      rows.push([...row, cell]);
+      row = [];
+      cell = '';
+    } else cell += char;
+  }
+  return quoted ? undefined : [...rows, [...row, cell]];
+}

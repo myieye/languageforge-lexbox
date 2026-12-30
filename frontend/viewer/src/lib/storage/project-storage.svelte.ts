@@ -3,6 +3,7 @@ import {getContext, setContext} from 'svelte';
 import type {IPreferencesService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
 import {StorageProp} from './storage-prop.svelte';
 import {StoredList} from './stored-list.svelte';
+import {StoredWordList} from './stored-word-list';
 import {usePreferencesService} from '$lib/services/service-provider';
 
 const projectStorageContextKey = Symbol('project-storage');
@@ -35,6 +36,7 @@ class ProjectStorageProp extends StorageProp {
 
 export class ProjectStorage {
   #duplicateDecisions?: StoredList;
+  #wordList?: StoredWordList;
   readonly currentView: ProjectStorageProp;
   readonly entryListViewMode: ProjectStorageProp;
   readonly dictionaryPreview: ProjectStorageProp;
@@ -58,5 +60,10 @@ export class ProjectStorage {
   /** Only read when somebody looks for duplicates */
   get duplicateDecisions(): StoredList {
     return this.#duplicateDecisions ??= new StoredList(`project:${this.projectCode}:duplicateDecisions`, this.backend);
+  }
+
+  /** Only read on the page for adding words */
+  get wordList(): StoredWordList {
+    return this.#wordList ??= new StoredWordList(`project:${this.projectCode}:wordList`, this.backend);
   }
 }

@@ -1,0 +1,158 @@
+import {expect, test, type Page} from '@playwright/test';
+import {find, openPage, say} from './add-words.page';
+
+const collected = async (page: Page, prompts: string[]) => (await find(page, ({senses}) => senses.some(({gloss}) => Object.values(gloss).some(text => prompts.includes(text)))))
+  .map(({lexemeForm, senses}) => [lexemeForm.seh ?? (lexemeForm['seh-Zxxx-x-audio'] ? 'recording' : undefined), senses[0].gloss] as const)
+  .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+
+async function openList(page: Page, text: string, hasKeyboard = false) {
+  const ui = await openPage(page, hasKeyboard);
+  await page.getByRole('button', {name: 'Word list'}).click();
+  await page.getByLabel('One meaning per line').fill(text);
+  await page.getByRole('button', {name: /^Start with/}).click();
+  return {
+    ...ui,
+    prompt: page.getByTestId('prompt'),
+    next: page.getByRole('button', {name: 'Next', exact: true}),
+    back: page.getByRole('button', {name: 'Back', exact: true}),
+    existing: page.getByTestId('existing-words').getByRole('listitem'),
+  };
+}
+
+test.describe('on a small phone', () => {
+  test.use({viewport: {width: 320, height: 568}});
+
+  test('say a word, press next', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon');
+    await expect(ui.prompt).toHaveText('zzwater');
+    await say(ui, page);
+    await expect(ui.card).toHaveAttribute('data-status', 'saved', {timeout: 30_000});
+    await expect(ui.prompt).toHaveText('zzwater'); // there may be a second word
+    await ui.next.click();
+    await expect(ui.prompt).toHaveText('zzmoon');
+    await expect(ui.card).toBeHidden();
+    await say(ui, page);
+    await expect(ui.card).toHaveAttribute('data-status', 'saved', {timeout: 30_000});
+    await ui.next.click();
+    await expect(page.getByLabel('This is the end of the list')).toBeVisible();
+    await expect(ui.record).toBeHidden(); // it would have no meaning
+    expect(await collected(page, ['zzwater', 'zzmoon'])).toEqual([['recording', {en: 'zzmoon'}], ['recording', {en: 'zzwater'}]]);
+  });
+
+  test('the prompt stays while recording', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon');
+    await ui.record.click();
+    await expect(ui.stop).toBeVisible();
+    await expect(page.locator('[data-testid=prompt-bar][inert]')).toBeVisible();
+    await page.waitForTimeout(700);
+    await ui.stop.click();
+    await expect(page.locator('[data-testid=prompt-bar][inert]')).toBeHidden();
+  });
+
+  test('everything is in reach under a long prompt', async ({page}) => {
+    const ui = await openList(page, `zz${' to carry something heavy'.repeat(8)}`);
+    await say(ui, page);
+    for (const button of [ui.next, ui.back, ui.record, page.getByRole('button', {name: 'Close the word list'})]) await expect(button).toBeInViewport({ratio: 1});
+    await expect(ui.card.getByRole('button', {name: /Play|Pause/})).toBeInViewport({ratio: 1});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+});
+
+test.describe('on a computer', () => {
+  test('word, Enter, Enter', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon\nzzsun', true);
+    await ui.word.click();
+    await page.keyboard.press('Enter'); // nothing to go on from
+    await expect(ui.prompt).toHaveText('zzwater');
+    for (const [word, next] of [['zza', 'zzmoon'], ['zzb', 'zzsun']]) {
+      await page.keyboard.type(word);
+      await page.keyboard.press('Enter');
+      await expect(ui.word).toHaveValue('');
+      await expect(ui.card).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect(ui.prompt).toHaveText(next);
+      await expect(ui.word).toBeFocused();
+    }
+    await expect.poll(() => collected(page, ['zzwater', 'zzmoon', 'zzsun'])).toEqual([['zza', {en: 'zzwater'}], ['zzb', {en: 'zzmoon'}]]);
+  });
+
+  for (const button of ['Next', 'Close the word list']) {
+    test(`text without Enter is saved with its own prompt: ${button}`, async ({page}) => {
+      const ui = await openList(page, 'zzwater\nzzmoon', true);
+      // The answer comes after the prompt has changed
+      await page.evaluate(() => {
+        const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+        const search = demoApi.searchEntries.bind(demoApi);
+        demoApi.searchEntries = async (...args) => { await new Promise(resolve => setTimeout(resolve, 1000)); return search(...args); };
+      });
+      await ui.word.fill('zza');
+      await page.getByRole('button', {name: button, exact: true}).click();
+      if (button === 'Next') await expect(ui.prompt).toHaveText('zzmoon');
+      else await expect(ui.gloss).toBeVisible();
+      await expect(ui.word).toHaveValue('');
+      await expect.poll(() => collected(page, ['zzwater', 'zzmoon'])).toEqual([['zza', {en: 'zzwater'}]]);
+      await expect(ui.card).toBeHidden();
+    });
+  }
+
+  test('the same word for the same prompt is not added twice', async ({page}) => {
+    const ui = await openList(page, 'zzwater', true);
+    for (let i = 0; i < 2; i++) {
+      await ui.word.fill('zza');
+      await ui.word.press('Enter');
+    }
+    await expect(page.getByText('"zza" (zzwater) is already in the dictionary.')).toBeVisible();
+    expect(await collected(page, ['zzwater'])).toHaveLength(1);
+    await page.getByRole('button', {name: 'Add anyway'}).click();
+    await expect.poll(() => collected(page, ['zzwater'])).toEqual([['zza', {en: 'zzwater'}], ['zza', {en: 'zzwater'}]]);
+  });
+
+  test('a prompt that has a word is passed over, and shows it', async ({page}) => {
+    const ui = await openList(page, 'father\nzzmoon', true);
+    await expect(ui.prompt).toHaveText('zzmoon');
+    await expect(ui.existing).toHaveCount(0);
+    await ui.back.click();
+    await expect(ui.prompt).toHaveText('father');
+    await expect(ui.existing.first()).toBeVisible();
+  });
+
+  test('the list and the place in it are there after a restart, also the closed one', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon\nzzsun', true);
+    await ui.next.click();
+    await expect(ui.prompt).toHaveText('zzmoon');
+    await page.reload();
+    await expect(ui.prompt).toHaveText('zzmoon');
+    await page.getByRole('button', {name: 'Close the word list'}).click();
+    await expect(ui.gloss).toBeVisible();
+    await page.reload();
+    await expect(ui.gloss).toBeVisible();
+    await page.getByRole('button', {name: 'Word list'}).click();
+    await expect(ui.prompt).toHaveText('zzmoon');
+  });
+
+  test('skipped prompts come again from the end', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon', true);
+    await ui.next.click();
+    await ui.next.click();
+    await page.getByRole('button', {name: 'Go through the meanings without a word'}).click();
+    await expect(ui.prompt).toHaveText('zzwater');
+  });
+
+  test('a file with several languages', async ({page}) => {
+    const ui = await openPage(page, true);
+    const languages = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getWritingSystems()).analysis.filter(ws => !ws.isAudio).map(({wsId, name}) => ({wsId, name})));
+    const other = languages[1];
+    await page.getByRole('button', {name: 'Word list'}).click();
+    const file = page.getByTestId('word-list-file');
+    await file.setInputFiles({name: 'list.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from([0x50, 0x4B, 3, 4, 0, 0])});
+    await expect(page.getByRole('alert')).toContainText("This file can't be read");
+    await file.setInputFiles({name: 'list.csv', mimeType: 'text/csv', buffer: Buffer.from(`No;Other;${other.name}\r\n1;zzwater;"zzágua; doce"\r\n2;zzmoon;zzlua\r\n`, 'latin1')});
+    await expect(page.getByRole('alert')).toBeHidden();
+    await expect(page.getByLabel('Column')).toContainText('zzágua; doce · zzlua');
+    await expect(page.getByLabel('Language of the list')).toContainText(other.name);
+    await page.getByRole('button', {name: 'Start with 2 meanings'}).click();
+    await ui.word.fill('zza');
+    await ui.word.press('Enter');
+    await expect.poll(() => collected(page, ['zzágua; doce'])).toEqual([['zza', {[other.wsId]: 'zzágua; doce'}]]);
+  });
+});

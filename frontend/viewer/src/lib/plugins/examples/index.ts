@@ -56,6 +56,8 @@ export const examplePlugins: ExamplePlugin[] = [
     name: 'Wordlist',
     description: 'Elicit words for a comparative wordlist (Swadesh or your own), creating an entry for each meaning.',
     functions: ['collect'],
+    // The page for adding words does this now, with recordings too
+    listed: false,
     loadHtml: async () => (await import('./wordlist.html?raw')).default,
   },
 

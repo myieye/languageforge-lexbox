@@ -19,6 +19,12 @@ export interface WordLanguages {
   recording?: string;
 }
 
+/** A line of a word list: what the next word means, and in which language that is */
+export interface ListPrompt {
+  gloss: string;
+  language: string;
+}
+
 interface Options {
   api: () => IMiniLcmJsInvokable;
   project: string;
@@ -127,6 +133,8 @@ export class AddedWords {
   /** Taken off the list, but still in the project until something else is done */
   removed = $state.raw<AddedWord>();
   topic = $state.raw<ISemanticDomain>();
+  /** While working through a word list. New words get its meaning, and no topic. */
+  prompt = $state.raw<ListPrompt>();
   readonly #project: string;
   #release!: () => void;
   readonly #closed = new Promise<void>(resolve => (this.#release = resolve));
@@ -191,16 +199,30 @@ export class AddedWords {
     this.#release();
   }
 
+  /** A word that failed earlier can be opened again under another prompt, but gets nothing from there. */
+  answers(word: AddedWord, prompt = this.prompt): boolean {
+    return !prompt || word.data.gloss === prompt.gloss && word.data.glossLanguage === prompt.language;
+  }
+
+  #open(isFree: (word: StoredWord) => boolean): AddedWord | undefined {
+    return this.current && isFree(this.current.data) && this.answers(this.current) ? this.current : undefined;
+  }
+
+  get waitsForText(): boolean {
+    return !!this.#open(data => !data.word);
+  }
+
   #target(isFree: (word: StoredWord) => boolean): AddedWord {
     this.commitRemoval();
-    if (this.current && isFree(this.current.data)) return this.current;
+    const open = this.#open(isFree);
+    if (open) return open;
     const word = this.#new();
     this.current = word;
     this.words = [word, ...this.words];
     return word;
   }
 
-  #new(): AddedWord {
+  #new(prompt = this.prompt): AddedWord {
     return new AddedWord({
       id: randomId(),
       senseId: randomId(),
@@ -208,12 +230,15 @@ export class AddedWords {
       project: this.#project,
       session: this.#session,
       addedAt: Date.now(),
-      topic: this.topic,
+      ...(prompt ? {gloss: prompt.gloss, glossLanguage: prompt.language} : {topic: this.topic}),
     });
   }
 
-  addText(word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
-    const target = this.#target(data => !data.word);
+  /** The prompt may have changed since the word was typed. Then the word isn't the one to add a sound to. */
+  addText(prompt: ListPrompt | undefined, word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
+    let target: AddedWord;
+    if (prompt === this.prompt) target = this.#target(data => !data.word);
+    else this.words = [target = this.#new(prompt), ...this.words];
     this.setWord(target, word, morphType, marked);
     return target;
   }
@@ -231,7 +256,7 @@ export class AddedWords {
   }
 
   setGloss(target: AddedWord, gloss: string): void {
-    target.data.gloss = gloss;
+    Object.assign(target.data, {gloss, glossLanguage: undefined});
     this.#save(target);
   }
 
@@ -245,7 +270,7 @@ export class AddedWords {
   /** Takes the recording piece by piece. It becomes a word when it ends, or at the next start if the app is killed. */
   beginRecording(type: string): {add: (piece: Blob) => void; end: (milliseconds: number) => AddedWord | undefined} {
     this.commitRemoval();
-    const known = this.current && !this.current.data.recording ? this.current : undefined;
+    const known = this.#open(data => !data.recording);
     const word = known ?? this.#new();
     const extension = /audio\/(\w+)/.exec(type)?.[1] ?? 'webm';
     const name = generatedMediaFilename({field: 'lexemeForm', ws: this.#options.languages().recording}, extension);
@@ -439,7 +464,8 @@ export class AddedWords {
 
   #filled(data: StoredWord, entry: IEntry, isSaved: boolean): IEntry {
     const languages = this.#options.languages();
-    if ((data.word && !languages.word) || (data.gloss && !languages.gloss) || (data.recording && !languages.recording)) {
+    const glossLanguage = data.glossLanguage ?? languages.gloss;
+    if ((data.word && !languages.word) || (data.gloss && !glossLanguage) || (data.recording && !languages.recording)) {
       throw new Error('The project has no language for a part of this word');
     }
     entry.id = data.id;
@@ -456,7 +482,7 @@ export class AddedWords {
       if (this.#isNew(data, 'photo')) sense.pictures = [pictureOf(data)];
       entry.senses.push(sense);
     }
-    if (this.#isNew(data, 'gloss')) sense.gloss[languages.gloss!] = data.gloss!;
+    if (this.#isNew(data, 'gloss')) sense.gloss[glossLanguage!] = data.gloss!;
     return entry;
   }
 

@@ -1,0 +1,85 @@
+import {describe, expect, it} from 'vitest';
+import {decodeText, readColumns} from './word-list-file';
+
+const languages = [{wsId: 'en', name: 'English'}, {wsId: 'fr', name: 'French'}];
+const prompts = (text: string, isCsv = false) => readColumns(text, isCsv, languages).map(column => column.prompts);
+const bytes = (...values: number[]) => new Uint8Array(values);
+
+describe('reading a word list', () => {
+  it('takes one prompt a line, without empty and repeated ones', () => {
+    expect(prompts('water\r\n\r\n  father  \rWATER\n\t\nmoon')).toEqual([['water', 'father', 'moon']]);
+  });
+
+  it('keeps commas and quotation marks of plain text', () => {
+    expect(prompts('mother, older\nmoon\n"thing" (vague)')).toEqual([['mother, older', 'moon', '"thing" (vague)']]);
+  });
+
+  it('keeps prompts that differ in an accent', () => {
+    expect(prompts('péché\npêche')).toEqual([['péché', 'pêche']]);
+  });
+
+  it.each([',', ';', '\t'])('splits a file at %j', (separator) => {
+    const text = ['1', '2'].map((n, i) => [n, ['water', 'moon'][i], ['eau', 'lune'][i]].join(separator)).join('\n');
+    expect(prompts(text, true)).toEqual([['water', 'moon'], ['eau', 'lune']]);
+  });
+
+  it('splits what is copied from a spreadsheet', () => {
+    expect(prompts('water\teau\nmoon\tlune')).toEqual([['water', 'moon'], ['eau', 'lune']]);
+  });
+
+  it('reads quoted cells, also with line breaks', () => {
+    expect(prompts('"mother, older",mère\n"the ""real"" one",vrai\n"two\nlines",deux', true))
+      .toEqual([['mother, older', 'the "real" one', 'two lines'], ['mère', 'vrai', 'deux']]);
+  });
+
+  it('loses nothing after a quotation mark that is never closed', () => {
+    expect(prompts('water,eau\n"moon,lune\nsun,soleil', true)).toEqual([['water', '"moon', 'sun'], ['eau', 'lune', 'soleil']]);
+  });
+
+  it('does not take the commas of a single column for columns', () => {
+    expect(prompts('water\nmother, older\nmoon', true)).toEqual([['water', 'mother, older', 'moon']]);
+  });
+
+  it('knows the language from the heading', () => {
+    expect(readColumns('No,Lingala,FRENCH\n1,mai,eau', true, languages)).toEqual([
+      {prompts: ['mai'], language: undefined}, {prompts: ['eau'], language: 'fr'}]);
+    expect(readColumns('English\nwater', false, languages)).toEqual([{prompts: ['water'], language: 'en'}]);
+  });
+
+  it('keeps columns apart when cells are missing', () => {
+    expect(prompts('water,eau\n,lune\nsun', true)).toEqual([['water', 'sun'], ['eau', 'lune']]);
+  });
+
+  it('replaces control characters, which some devices cannot store', () => {
+    expect(prompts('wa\u000bter\u001b')).toEqual([['wa ter']]);
+  });
+
+  it('has nothing for an empty text', () => {
+    expect(prompts('')).toEqual([]);
+    expect(prompts('\n , \n', true)).toEqual([]);
+  });
+
+  it('reads 10,000 lines quickly', () => {
+    const text = Array.from({length: 10_000}, (_, i) => `${i},meaning ${i},sens ${i}`).join('\n');
+    const start = performance.now();
+    expect(prompts(text, true)[0]).toHaveLength(10_000);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
+describe('the encoding of a file', () => {
+  it.each([
+    ['UTF-8', bytes(0xC3, 0xA9, 0x61)],
+    ['UTF-8 with a mark', bytes(0xEF, 0xBB, 0xBF, 0xC3, 0xA9, 0x61)],
+    ['UTF-16', bytes(0xFF, 0xFE, 0xE9, 0, 0x61, 0)],
+    ['big-endian UTF-16', bytes(0xFE, 0xFF, 0, 0xE9, 0, 0x61)],
+    ['Windows-1252', bytes(0xE9, 0x61)],
+  ])('%s', (_, content) => {
+    expect(decodeText(content)).toBe('éa');
+  });
+
+  it('refuses what is not text', () => {
+    expect(decodeText(bytes(0x50, 0x4B, 3, 4, 20, 0))).toBeUndefined(); // Excel
+    expect(decodeText(bytes(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0))).toBeUndefined(); // old Excel
+  });
+});
