@@ -13,7 +13,8 @@ const FIELDS: Record<string, (entry: IEntry, id: string) => Texts[][]> = {
   'senses.definition': entry => entry.senses.map(sense => [sense.definition]),
   'senses.exampleSentences.sentence': entry => examples(entry).map(example => [example.sentence]),
   'senses.exampleSentences.translations.text': entry => examples(entry).map(example => example.translations.map(({text}) => text)),
-  'CustomFields': (entry, id) => [[entry.customFields?.texts[id]]],
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- a path of the filter
+  CustomFields: (entry, id) => [[entry.customFields?.texts[id]]],
   'Senses.CustomFields': (entry, id) => entry.senses.map(sense => [sense.customFields?.texts[id]]),
   'Senses.ExampleSentences.CustomFields': (entry, id) => examples(entry).map(example => [example.customFields?.texts[id]]),
 };

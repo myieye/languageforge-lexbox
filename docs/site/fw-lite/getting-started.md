@@ -101,7 +101,7 @@ custom fields**. See [Use custom fields](/fw-lite/custom-fields#find-words-by-th
 To list the words with a certain text in one field, select the filter icon in the search box. Under
 **Specific field**, choose the field: the word, its gloss, definition, example sentence, example
 translation or note, or a field your team added. You see only the fields that your
-[view](/fw-lite/views) shows. Beside it, choose the languages to look in.
+view shows. Beside it, choose the languages to look in.
 
 Then choose how to compare, for example **Contains**, **Starts with** or **Ends with**, and type the
 text. A word can have several meanings and examples. It is listed as soon as one of them fits.

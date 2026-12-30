@@ -83,7 +83,9 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     test('offers only what the view shows, and keeps the filter that is on', async ({page}) => {
       await filterBy(page, 'Note', 'Is not empty');
       await page.evaluate(async (base) => {
-        const fields = (...fieldIds: string[]) => fieldIds.map(fieldId => ({fieldId}));
+        function fields(...fieldIds: string[]) {
+          return fieldIds.map(fieldId => ({fieldId}));
+        }
         await window.__PLAYWRIGHT_UTILS__.addCustomView({
           id: crypto.randomUUID(), name: 'Few fields', base,
           entryFields: fields('lexemeForm'), senseFields: fields('gloss', 'definition'), exampleFields: fields('sentence'),
