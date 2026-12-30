@@ -31,7 +31,7 @@ export class SpecialLettersService {
   #loadedAt?: number;
   #loading?: Promise<void>;
   #isSmall = false;
-  #typed = new Set<string>();
+  #typed: string[] = [];
   #timesTyped = 0;
   #hasKeyboard = false;
 
@@ -97,8 +97,8 @@ export class SpecialLettersService {
     const added = lettersAdded(before, after, letters);
     if (!added.length) return;
     this.#timesTyped++;
-    added.forEach((letter) => this.#typed.add(letter));
-    const typed = letters.filter((letter) => this.#typed.has(letter));
+    this.#typed.push(...added);
+    const typed = letters.filter((letter) => this.#typed.includes(letter));
     this.#hasKeyboard = this.#timesTyped >= TIMES_TYPED && typed.length >= letters.length / 2;
   }
 

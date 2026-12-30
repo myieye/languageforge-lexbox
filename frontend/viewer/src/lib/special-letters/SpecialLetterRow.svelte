@@ -2,7 +2,7 @@
   import {Button} from '$lib/components/ui/button';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {cn} from '$lib/utils';
-  import {tick} from 'svelte';
+  import {tick, untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {on} from 'svelte/events';
   import {MARK_BASE, textToInsert, toCapital} from './collect-letters';
@@ -116,7 +116,7 @@
       on(host, 'compositionstart', () => (composing = true)),
       on(host, 'compositionend', () => (composing = false)),
     ];
-    update();
+    untrack(update);
     return () => cleanups.forEach((cleanup) => cleanup());
   });
 

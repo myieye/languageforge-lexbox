@@ -159,6 +159,16 @@ test.describe('Special letters', () => {
     await expect(row(page)).toBeVisible();
   });
 
+  test('stays for people who type other letters in a word that has special ones', async ({page}) => {
+    await projectPage.api.createEntryWithForms({seh: 'zŋɓŋɓ'});
+    const input = await openEntry('zŋɓŋɓ');
+    await input.press('End');
+    await input.pressSequentially('abcdef');
+    await input.press('Tab');
+    await page.waitForTimeout(300);
+    await expect(row(page)).toBeVisible();
+  });
+
   test('works in the middle of a word that a phone keyboard is composing', async ({page, browserName}) => {
     test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose');
     const input = await openEntry();
@@ -230,10 +240,12 @@ test.describe('Special letters', () => {
   });
 
   test('does not move or resize a dialog when the focus goes from field to field', async ({page}) => {
+    await page.setViewportSize({width: 1280, height: 1300}); // so that the dialog isn't as high as the window
     await page.getByRole('button', {name: /new (entry|word)/i}).first().click();
     const dialog = page.getByRole('dialog');
     await expect(letter(page, 'ŋ')).toBeVisible();
     const gloss = dialog.locator('[data-field-id="gloss"] input').first();
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
     const place = await gloss.boundingBox();
     await gloss.click();
     await expect(row(page)).toBeHidden();
@@ -269,27 +281,28 @@ test.describe('Special letters', () => {
   test.describe('on a phone', () => {
     test.use({viewport: {width: 390, height: 520}, hasTouch: true});
 
-    test('covers neither the button for a new word nor a field that Tab reaches', async ({page}) => {
+    test('covers neither the button for a new word nor the field that gets the focus', async ({page}) => {
       await page.getByRole('textbox', {name: 'Filter'}).click();
       await expect(row(page)).toBeVisible();
       await page.getByRole('button', {name: 'New', exact: true}).click();
 
-      const fields = page.getByRole('dialog').locator('input[data-letters-ws]');
-      await expect(fields.first()).toBeFocused();
+      const field = (id: string) => page.getByRole('dialog').locator(`[data-field-id="${id}"] input`).first();
+      await expect(field('lexemeForm')).toBeFocused();
       await expect(row(page)).toBeVisible();
-      const top = (await row(page).boundingBox())!.y;
-      for (let i = 1; i < (await fields.count()); i++) {
-        await expect(async () => {
-          if (!(await fields.nth(i).evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
-          await expect(fields.nth(i)).toBeFocused({timeout: 100});
-        }).toPass();
-        await expect
-          .poll(async () => {
-            const box = (await fields.nth(i).boundingBox())!;
-            return box.y + box.height;
-          })
-          .toBeLessThanOrEqual(top);
-      }
+      const bottomOf = async (locator: Locator) => {
+        const box = (await locator.boundingBox())!;
+        return box.y + box.height;
+      };
+      const distance = (await bottomOf(field('citationForm'))) - (await bottomOf(row(page)));
+      await page.setViewportSize({width: 390, height: Math.round(520 + distance)});
+      await expect
+        .poll(async () => Math.abs((await bottomOf(field('citationForm'))) - (await bottomOf(row(page)))))
+        .toBeLessThan(1);
+
+      await field('citationForm').focus();
+      await expect
+        .poll(async () => (await row(page).boundingBox())!.y - (await bottomOf(field('citationForm'))))
+        .toBeGreaterThanOrEqual(0);
     });
 
     test('has buttons for fingers, above the keyboard, and keeps the field in sight', async ({page}) => {
