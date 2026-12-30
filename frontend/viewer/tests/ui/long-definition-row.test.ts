@@ -37,3 +37,29 @@ test('a long definition leaves room for other words in the list', async ({page})
   await expect(short).toBeInViewport({ratio: 1});
   expect((await long.boundingBox())!.height).toBeLessThan(200);
 });
+
+test('a long definition leaves room for the other meanings when picking one', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  await page.evaluate(async (text) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const [first] = await demoApi.getEntries({offset: 0, count: 1} as never);
+    await demoApi.createEntry({
+      ...first, id: crypto.randomUUID(), lexemeForm: {seh: 'qlongword'}, citationForm: {}, components: [], complexForms: [],
+      senses: [text, 'short'].map((definition, i) => ({
+        ...first.senses[0], id: crypto.randomUUID(), gloss: {en: `gloss${i + 1}`}, exampleSentences: [], semanticDomains: [],
+        definition: {en: {spans: [{text: definition, ws: 'en'}]}},
+      })),
+    } as never, {autoAddMainPublication: false} as never);
+  }, definition);
+  await projectPage.entriesList.selectEntryByIndex(0);
+  await projectPage.entryView.waitForEntryLoaded();
+  await page.locator('[data-field-id="components"]').getByRole('button').last().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('qlongword');
+  await dialog.getByRole('row').filter({hasText: 'qlongword'}).first().click();
+
+  const long = dialog.locator('[data-slot=dialog-footer]').getByRole('row').filter({hasText: 'gloss1'});
+  await expect(long).toContainText('a long text about');
+  expect((await long.boundingBox())!.height).toBeLessThan(150);
+});
