@@ -331,7 +331,10 @@
 
   const childrenByParent = $derived(tree && groupByParent(options, tree.parent));
   // A list without any nesting is no tree. A short list doesn't pin what is picked, so a closed level could hide it.
-  const showTree = $derived(isLong && !filterValue && !!childrenByParent && childrenByParent.size > 1);
+  // Its own length counts, not isLong, which can also mean that a list still has to load.
+  const showTree = $derived(
+    options.length >= LONG_LIST && !filterValue && !!childrenByParent && childrenByParent.size > 1,
+  );
   const expandedIds = new SvelteSet<Primitive>();
   const treeRows = $derived(
     showTree && childrenByParent ? visibleRows(childrenByParent, (option) => expandedIds.has(getId(option))) : [],
@@ -366,7 +369,8 @@
     },
   );
   watchLateResults(
-    () => ({filter: filterValue, options: filteredOptions}),
+    () => filterValue,
+    () => filteredOptions,
     () => highlighted,
     itemValue,
     (index) => {

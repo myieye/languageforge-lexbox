@@ -205,7 +205,8 @@
     },
   );
   watchLateResults(
-    () => ({filter: filterValue, options: filteredOptions}),
+    () => filterValue,
+    () => filteredOptions,
     () => highlighted,
     itemValue,
     (index) => {

@@ -103,4 +103,28 @@ test.describe('Picker opened before its options have loaded', () => {
     await expect(page.getByRole('option', {name: /^9\./})).toHaveCount(3);
     await expect(page.getByPlaceholder('Filter...')).toHaveCount(0);
   });
+
+  test('opening a word loads no semantic domains before their picker is opened', async ({page}) => {
+    await page.evaluate(() => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const getSemanticDomains = demoApi.getSemanticDomains.bind(demoApi);
+      Object.assign(window, {domainLoads: 0});
+      demoApi.getSemanticDomains = () => {
+        (window as unknown as {domainLoads: number}).domainLoads++;
+        return getSemanticDomains();
+      };
+    });
+    function loads() {
+      return page.evaluate(() => (window as unknown as {domainLoads: number}).domainLoads);
+    }
+    await projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'}).first().click();
+    const field = page.locator('[data-field-id="semanticDomains"]').getByRole('combobox');
+    await expect(field).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await loads()).toBe(0);
+
+    await field.click();
+    await expect(page.getByRole('option').first()).toBeVisible();
+    expect(await loads()).toBe(1);
+  });
 });

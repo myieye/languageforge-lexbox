@@ -1,8 +1,12 @@
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt.Tests.Utils;
 using LexCore.Sync;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Core;
 using SIL.LCModel;
 
 namespace FwLiteProjectSync.Tests;
@@ -125,6 +129,29 @@ public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsB
         Senses("C").Should().BeEquivalentTo("x", "y", "z", "q", "b", "c", "d", "r", "e");
     }
 
+    [Theory]
+    [InlineData("d", "z")]
+    [InlineData("d", "q")]
+    [InlineData("y", "e")]
+    [InlineData("z", "p")]
+    [InlineData("r", "z")]
+    public async Task ThreeWordsInAChain_AMoveMovesNothingElse(string moved, string behind)
+    {
+        await CreateEntry(FwData, "C", Sense("x"), Sense("y"), Sense("z"));
+        FwData.Do(() => Nest("y", "x"));
+        await Sync();
+        await MergeInLite("C", "A", ("x", "a"));
+        await MergeInLite("A", "B", ("a", "p"));
+        await MoveInLite("B", moved, behind);
+
+        await SyncTwice();
+
+        Senses("B").Should().BeEquivalentTo("p", "q", "y", "b", "c", "d", "r", "z", "e");
+        LexSense("c").Owner.Should().Be(LexSense("b"));
+        foreach (var sense in new[] { "q", "b", "d", "y" }.Where(s => s != moved)) LexSense(sense).Owner.Should().Be(LexSense("p"), sense);
+        foreach (var sense in new[] { "p", "r", "e", "z" }.Where(s => s != moved)) LexSense(sense).Owner.Should().Be(LexEntry("B"), sense);
+    }
+
     /// <summary>What somebody moved after the merge, or meanwhile on another device, goes where they put it</summary>
     [Theory]
     [InlineData("d", "e", "p(q b(c)) r e d")]
@@ -134,15 +161,87 @@ public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsB
     public async Task MovedInLiteToo(string moved, string? behind, string expected)
     {
         await MergeInLite("A", "B", ("a", "p"));
-        var senses = (await Entry(Crdt, "B")).Senses.Select(s => s.Id).Where(id => id != Id(moved)).ToList();
-        var index = behind is null ? 0 : senses.IndexOf(Id(behind)) + 1;
-        await Crdt.MoveSense(Id("B"), Id(moved), new BetweenPosition(index == 0 ? null : senses[index - 1], index == senses.Count ? null : senses[index]));
+        await MoveInLite("B", moved, behind);
 
         await Sync();
         // A meaning takes its subsenses along, which the next sync copies
         await SyncTwice();
 
         Tree("B").Should().Be(expected);
+    }
+
+    /// <summary>The second diff only sees two lists: it took the smaller part of them for what was moved, and so put what nobody had touched below another meaning</summary>
+    [Theory]
+    [InlineData("a>r", "b", "e", "p(q) r(d) e b(c)")]
+    [InlineData("a>q", "q", "d", "p r q(b(c) d) e")]
+    [InlineData("a>r", "b", "p", "p(b(c) q) r(d) e")]
+    [InlineData("a>p", "b", null, "b(c) p(q d) r e")]
+    [InlineData("a>e", "e", "p", "p(e(b(c) d) q) r")]
+    public async Task MovedInLiteToo_MovesNothingElse(string combined, string moved, string? behind, string expected)
+    {
+        await MergeInLite("A", "B", Combined(combined));
+        await MoveInLite("B", moved, behind);
+
+        await SyncTwice();
+
+        Tree("B").Should().Be(expected);
+    }
+
+    /// <summary>In another order they still belong to the same meaning</summary>
+    [Theory]
+    [InlineData("d", "a", "p(q d b(c)) r e")]
+    [InlineData("c", "a", "p(q b(c) d) r e")]
+    public async Task ReorderedInLiteBeforeTheMerge_StayTogether(string moved, string? behind, string expected)
+    {
+        await MoveInLite("A", moved, behind);
+        await MergeInLite("A", "B", ("a", "p"));
+
+        await SyncTwice();
+
+        Tree("B").Should().Be(expected);
+    }
+
+    /// <summary>
+    /// A move on another device that only knows the old word. One from before the merge comes too late for the subsenses, which the sync has placed since then.
+    /// Either way nothing else moves
+    /// </summary>
+    [Theory]
+    [InlineData("d", "e", true, "p(q b(c) d) r e")]
+    [InlineData("d", "e", false, "p(q b(c)) r d e")]
+    [InlineData("b", "e", true, "p(q b(c) d) r e")]
+    [InlineData("b", "e", false, "p(q d) r b(c) e")]
+    [InlineData("e", null, true, "p(q b(c) d) r e")]
+    [InlineData("e", null, false, "e p(q b(c) d) r")]
+    public async Task MovedOffline_ArrivesAfterTheMergeWasSynced(string moved, string? behind, bool beforeTheMerge, string expected)
+    {
+        var senses = (await Entry(Crdt, "A")).Senses;
+        var order = behind is null ? senses[0].Order - 1 : senses.Single(s => s.Id == Id(behind)).Order + 1;
+        var time = DateTimeOffset.UtcNow;
+        await Task.Delay(20);
+        await MergeInLite("A", "B", ("a", "p"));
+        await SyncTwice();
+        if (!beforeTheMerge) time = DateTimeOffset.UtcNow;
+
+        var dataModel = Fixture.Services.GetRequiredService<DataModel>();
+        await ((ISyncable)dataModel).AddRangeFromSync([SyncedCommit.Create(time, new LcmCrdt.Changes.SetOrderChange<Sense>(Id(moved), order))]);
+        await Sync();
+        await SyncTwice();
+
+        Tree("B").Should().Be(expected);
+    }
+
+    /// <summary>The first diff puts what is new in FieldWorks into the CRDT's list. That is no move</summary>
+    [Fact]
+    public async Task AddedInFieldWorksAndMovedInLite()
+    {
+        await MergeInLite("A", "B", ("a", "p"));
+        await MoveInLite("B", "q", "d");
+        await CreateSenseInFieldWorks("B", "n", below: "p");
+        FwData.Do(() => LexSense("p").SensesOS.Insert(0, LexSense("n")));
+
+        await SyncTwice();
+
+        Tree("B").Should().Be("p(n b(c) d) r q e");
     }
 
     [Fact]
@@ -203,7 +302,8 @@ public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsB
         await Sync();
         await SyncTwice();
 
-        Senses("A").Should().BeEquivalentTo("a", "b", "c", "d", "e");
+        // FW Lite doesn't know the tree of before, so what was below the merged one comes back beside it
+        Tree("A").Should().Be("a b(c) d e");
         Tree("B").Should().Be("p(q) r");
     }
 
@@ -279,6 +379,13 @@ public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsB
     {
         await AddSense(FwData, entry, Sense(name));
         FwData.Do(() => Nest(name, below));
+    }
+
+    private async Task MoveInLite(string entry, string moved, string? behind)
+    {
+        var senses = (await Entry(Crdt, entry)).Senses.Select(s => s.Id).Where(id => id != Id(moved)).ToList();
+        var index = behind is null ? 0 : senses.IndexOf(Id(behind)) + 1;
+        await Crdt.MoveSense(Id(entry), Id(moved), new BetweenPosition(index == 0 ? null : senses[index - 1], index == senses.Count ? null : senses[index]));
     }
 
     private string[] Senses(string entry) => [.. LexEntry(entry).AllSenses.Select(s => Names[s.Guid])];

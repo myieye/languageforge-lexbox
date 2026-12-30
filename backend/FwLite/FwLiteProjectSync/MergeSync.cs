@@ -424,57 +424,109 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     }
 
     /// <summary>
-    /// When a sense becomes part of another one, FieldWorks puts its subsenses below that one. The CRDT is flat and has them behind all other senses of the entry,
-    /// and with that order the second diff would take them out to the top level. So they get FieldWorks' place in the CRDT, unless somebody moved them there.
+    /// When a sense becomes part of another one, FieldWorks puts its subsenses below that one. The CRDT is flat and has them behind all other senses of the entry.
+    /// The second diff only sees two lists, so it would take them out to the top level, or put a sense below another one that nobody moved or merged.
+    /// So only what somebody moved in the CRDT is moved in FieldWorks, and then the CRDT gets the order of FieldWorks.
     /// </summary>
+    /// <param name="snapshot">the last sync</param>
     /// <param name="before">FieldWorks' entries before <see cref="RepeatInFwData"/></param>
-    /// <param name="after">and after it</param>
-    /// <returns>the CRDT's entries with the new order</returns>
-    public async Task<(Entry[] Crdt, int Changes)> PlaceSubsensesOfMerged(Entry[] before, Entry[] after, Entry[] crdtEntries)
+    /// <returns>the entries of both with the new order</returns>
+    public async Task<(Result Merged, int CrdtChanges)> PlaceSubsensesOfMerged(Entry[] snapshot, Entry[] before, Result merged)
     {
-        var subsenses = _subsensesOfMerged;
-        if (subsenses.Count == 0 || _isDryRun) return (crdtEntries, 0);
+        if (_subsensesOfMerged.Count == 0 || _isDryRun) return (merged, 0);
 
-        var entriesAfter = after.ToDictionary(e => e.Id);
-        var changes = 0;
-        Entry[] result = [.. crdtEntries];
-        for (var i = 0; i < result.Length; i++)
+        // The first diff has put those in the CRDT, so nobody moved them there
+        var newInFwData = Ids(before).Except(Ids(snapshot)).ToHashSet();
+        var (fwData, crdtEntries) = (merged.FwData.ToArray(), merged.Crdt.ToArray());
+        var (fwDataChanges, crdtChanges) = (0, 0);
+        for (var i = 0; i < crdtEntries.Length; i++)
         {
-            var entry = result[i];
-            if (!entry.Senses.Any(s => subsenses.Contains(s.Id)) || !entriesAfter.TryGetValue(entry.Id, out var fwEntry)) continue;
-            var order = entry.Senses.Select(s => s.Id).ToList();
-            var moved = MovedInCrdt(entry.Id, order);
-            var fwOrder = fwEntry.Senses.Select(s => s.Id).ToArray();
-            var placed = order.Where(id => !subsenses.Contains(id) || moved.Contains(id) || !fwOrder.Contains(id)).ToList();
-            var movedWithSubsenses = moved.Select(id => (HashSet<Guid>)[id, .. fwdata.GetSubsenseIds(id)]).ToArray();
-            List<(Guid Id, BetweenPosition Position)> moves = [];
-            foreach (var id in fwOrder.Where(id => order.Contains(id) && !placed.Contains(id)).ToArray())
+            var entry = crdtEntries[i];
+            if (!entry.Senses.Any(s => _subsensesOfMerged.Contains(s.Id))) continue;
+            var fwIndex = Array.FindIndex(fwData, e => e.Id == entry.Id);
+            if (fwIndex < 0) continue;
+            Guid[] order = [.. entry.Senses.Select(s => s.Id)];
+            var (moved, reordered) = MovedInCrdt(entry.Id, order);
+            foreach (var id in order.Where(id => moved.Contains(id) || reordered.Contains(id)))
             {
-                // Not behind something that somebody moved elsewhere, unless it goes along as a subsense
-                var previous = fwOrder[..Array.IndexOf(fwOrder, id)].LastOrDefault(p => placed.Contains(p) && movedWithSubsenses.All(m => !m.Contains(p) || m.Contains(id)));
-                var index = placed.IndexOf(previous) + 1;
-                placed.Insert(index, id);
-                moves.Add((id, new(index == 0 ? null : previous, index + 1 == placed.Count ? null : placed[index + 1])));
+                if (GetPosition(entry.Id, id) is not { } position) continue;
+                await fwdataApi.MoveSense(entry.Id, id, position);
+                fwDataChanges++;
             }
-            if (placed.SequenceEqual(order)) continue;
-            foreach (var (id, position) in moves) await crdtApi.SubmitMoveSense(entry.Id, id, position);
-            changes += moves.Count;
-            result[i] = entry with { Senses = [.. entry.Senses.OrderBy(s => placed.IndexOf(s.Id))] };
+            var fwOrder = FwOrder(entry.Id);
+            fwData[fwIndex] = InOrder(fwData[fwIndex], fwOrder);
+
+            // What only the CRDT has stays behind the same sense
+            var newOrder = fwOrder.Where(order.Contains).ToList();
+            foreach (var id in order.Except(fwOrder)) newOrder.Insert(IndexBehind(id, newOrder), id);
+            crdtEntries[i] = InOrder(entry, newOrder);
+            if (newOrder.SequenceEqual(order)) continue;
+            // Rather all subsenses than one other sense, although that can be less: what comes later from an offline device can still move the others
+            var toMove = DiffCollection.FindMoved([.. order.Where(id => !_subsensesOfMerged.Contains(id))], [.. newOrder.Where(id => !_subsensesOfMerged.Contains(id))]);
+            toMove.UnionWith(newOrder.Where(_subsensesOfMerged.Contains));
+            var placed = newOrder.Where(id => !toMove.Contains(id)).ToList();
+            foreach (var id in newOrder.Where(toMove.Contains))
+            {
+                var index = newOrder[..newOrder.IndexOf(id)].FindLastIndex(placed.Contains) is >= 0 and var last ? placed.IndexOf(newOrder[last]) + 1 : 0;
+                await crdtApi.SubmitMoveSense(entry.Id, id, Between(placed, index));
+                placed.Insert(index, id);
+                crdtChanges++;
+            }
+
+            BetweenPosition? GetPosition(Guid entryId, Guid id)
+            {
+                List<Guid> others = [.. FwOrder(entryId).Where(other => other != id)];
+                var position = reordered.Contains(id) ? BesideOtherSubsense(id) : Between(others, IndexBehind(id, others));
+                // It can't go between its own subsenses
+                return (position?.Previous ?? position?.Next) is { } neighbor && others.Contains(neighbor) && !fwdata.GetSubsenseIds(id).Contains(neighbor) ? position : null;
+            }
+
+            BetweenPosition? BesideOtherSubsense(Guid id)
+            {
+                var index = Array.IndexOf(order, id);
+                if (index > 0 && IsBrought(order[index - 1])) return new(order[index - 1], null);
+                return index + 1 < order.Length && IsBrought(order[index + 1]) ? new(null, order[index + 1]) : null;
+            }
+
+            // The CRDT has the subsenses that the merge brought behind everything else. So somebody who put something there didn't put it behind them
+            int IndexBehind(Guid id, List<Guid> placed)
+            {
+                var index = placed.IndexOf(order[..Array.IndexOf(order, id)].LastOrDefault(p => placed.Contains(p) && !IsBrought(p) && !newInFwData.Contains(p))) + 1;
+                while (index > 0 && index < placed.Count && IsBrought(placed[index])) index++;
+                return index;
+            }
+
+            bool IsBrought(Guid id) => _subsensesOfMerged.Contains(id) && !moved.Contains(id);
         }
-        return (result, changes);
+        return (new(fwData, crdtEntries, merged.Changes + fwDataChanges), crdtChanges);
 
         // Compared with each merged entry on its own, because the order in which they were merged isn't known here
-        HashSet<Guid> MovedInCrdt(Guid entryId, List<Guid> order)
+        (HashSet<Guid> Moved, HashSet<Guid> ReorderedSubsenses) MovedInCrdt(Guid entryId, Guid[] order)
         {
             var own = SensesOf(entryId);
-            return [.. before.Where(e => e.Id == entryId || e.Senses.Any(s => order.Contains(s.Id))).SelectMany(source =>
+            HashSet<Guid> moved = [], reordered = [];
+            foreach (var source in before.Where(e => e.Id == entryId || e.Senses.Any(s => order.Contains(s.Id))))
             {
-                Guid[] merged = source.Id == entryId ? own : [.. own, .. SensesOf(source.Id)];
-                return DiffCollection.FindMoved([.. merged.Where(order.Contains)], [.. order.Where(merged.Contains)]);
-            })];
+                Guid[] old = [.. (source.Id == entryId ? own : [.. own, .. SensesOf(source.Id)]).Where(id => order.Contains(id) && !newInFwData.Contains(id))];
+                Guid[] now = [.. order.Where(old.Contains)];
+                var movedHere = DiffCollection.FindMoved(old, now);
+                foreach (var id in movedHere) (IsStillAmongSubsenses(id) ? reordered : moved).Add(id);
+
+                bool IsStillAmongSubsenses(Guid id) => _subsensesOfMerged.Contains(id) && OthersBefore(id, old).SequenceEqual(OthersBefore(id, now));
+                IEnumerable<Guid> OthersBefore(Guid id, Guid[] senses) => senses.TakeWhile(s => s != id).Where(s => !_subsensesOfMerged.Contains(s) && !movedHere.Contains(s));
+            }
+            reordered.ExceptWith(moved);
+            return (moved, reordered);
         }
 
         Guid[] SensesOf(Guid entryId) => before.FirstOrDefault(e => e.Id == entryId)?.Senses.Select(s => s.Id).ToArray() ?? [];
+
+        Guid[] FwOrder(Guid entryId) => fwdata.GetSenseIds(entryId);
+
+        static BetweenPosition Between(List<Guid> placed, int index) =>
+            new(index == 0 ? null : placed[index - 1], index == placed.Count ? null : placed[index]);
+
+        static Entry InOrder(Entry entry, IList<Guid> order) => entry with { Senses = [.. entry.Senses.OrderBy(s => order.IndexOf(s.Id))] };
     }
 
     private static IEnumerable<Guid> Ids(Entry[] entries) => entries.SelectMany(e => e.Senses.Select(s => s.Id).Prepend(e.Id));
