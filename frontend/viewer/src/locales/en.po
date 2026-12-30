@@ -703,6 +703,7 @@ msgstr "Add a photo"
 
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
+#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 msgid "Add allomorph"
 msgstr "Add allomorph"
 
@@ -1097,7 +1098,6 @@ msgstr "All your projects from {0} are on this device."
 
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
-#: src/lib/entry-editor/field-editors/AlternateForms.svelte
 msgid "Allomorph"
 msgstr "Allomorph"
 

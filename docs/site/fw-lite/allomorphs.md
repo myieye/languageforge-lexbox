@@ -41,7 +41,7 @@ has nothing filled in.
 
 ## Add an allomorph
 
-1. Under **Allomorphs**, choose **Allomorph**.
+1. Under **Allomorphs**, choose **Add allomorph**.
 2. Type the form. You can type an affix with or without its hyphen.
 3. Choose **Add allomorph**.
 
