@@ -516,6 +516,22 @@ describe('taking a word off', () => {
       expect(only()).toMatchObject({lexemeForm: {seh: 'nyumba'}, senses: [{gloss: {en: 'house'}}]});
     });
 
+    it('a word that is corrected to its text is not lost', async () => {
+      const words = open();
+      await words.start();
+      const first = words.addText('nyumba');
+      await settled(words);
+      const next = words.begin('nyumb');
+      words.remove(first);
+      words.change(next, 'nyumba');
+      words.setGloss(next, '');
+      await next.answer;
+      await settled(words);
+      words.commitRemoval();
+      await vi.waitFor(() => expect(stored.size).toBe(0));
+      expect(only().lexemeForm.seh).toBe('nyumba');
+    });
+
     it('it stays when trying again was pressed after that failed', async () => {
       const words = await removed();
       failNext.deleteEntry = 'before';
