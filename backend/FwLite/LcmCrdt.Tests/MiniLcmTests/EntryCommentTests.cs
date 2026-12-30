@@ -1,5 +1,6 @@
 using LcmCrdt.Data;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.Tests.MiniLcmTests;
 
@@ -172,6 +173,42 @@ public class EntryCommentTests : IAsyncLifetime
         await Api.DeleteSense(_other.Id, SenseId);
         await ShouldBeOn(_other, onSense, onExample);
         (await Api.GetEntryComments(_entry.Id)).Threads.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CommentsOnADeletedExampleGoWithItsSenseToAnotherEntry()
+    {
+        var thread = await Comment(SubjectType.ExampleSentence, ExampleId);
+        await Api.DeleteExampleSentence(_entry.Id, SenseId, ExampleId);
+        await Api.MoveSense(_other.Id, SenseId, new BetweenPosition(_other.Senses[0].Id, null), MoveKind.Reparent);
+        await ShouldBeOn(_other, thread);
+        (await Api.GetEntryComments(_other.Id)).DeletedExamples.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AMoveAndADeleteAtTheSameTimeCountInTheirOrder()
+    {
+        // As after the clock was set back: all commits have this time, and only their counter tells the order
+        _fixture.GetService<IHybridDateTimeProvider>().TakeLatestTime([new HybridDateTime(DateTimeOffset.UtcNow.AddHours(1), 0)]);
+        List<CommentThread> threads = [];
+        for (var i = 0; i < 10; i++)
+        {
+            var sense = await Api.CreateSense(_entry.Id, new Sense { Gloss = { { "en", $"sense {i}" } } });
+            threads.Add(await Comment(SubjectType.Sense, sense.Id));
+            await Api.MoveSense(_other.Id, sense.Id, new BetweenPosition(_other.Senses[0].Id, null), MoveKind.Reparent);
+            await Api.DeleteSense(_other.Id, sense.Id);
+        }
+        await ShouldBeOn(_other, [.. threads]);
+    }
+
+    [Fact]
+    public async Task ACommentThatArrivesBeforeItsSenseIsFoundOnceThatIsThere()
+    {
+        var senseId = Guid.NewGuid();
+        var thread = await Comment(SubjectType.Sense, senseId);
+        await ShouldBeNowhere();
+        await Api.CreateSense(_entry.Id, new Sense { Id = senseId, Gloss = { { "en", "late" } } });
+        await ShouldBeOn(_entry, thread);
     }
 
     [Fact]
