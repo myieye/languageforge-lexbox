@@ -61,6 +61,8 @@ Without a page, as on develop: Tasks, Dashboard, Media manager and pictures. The
 
 ## Seen in the app, not fixed
 
+**December 30, on claude/lab-small-faults-3: all twelve are fixed there.** 1, 2, 3 (filters), 4 and 9 are #384; 12 is #386; 7 is on #298, 8 on #309, 6 on #198, 11 on #349 and #375. 3 (dashboard) is claude/lite-words-on-dashboard and 10 is claude/add-meaning-in-page. 5 exists only where #332 or #376 meets #351: whoever merges them changes "New Word" in `KeyboardShortcutsDialog.svelte`. In 6, only the history says what was written then; the activity goes on using today's names on purpose.
+
 1. **The example project sorts B before A.** Home, Create example project, open it: Banane, Beere, Apfel. `ExampleProjectData` has that rule on purpose, but it is the first thing a new user sees and looks like a fault.
 2. **Phone, filters:** scroll down in the filters. The text goes through behind **Reset** and can't be read there.
 3. **The FieldWorks Lite view says "entries" and "senses":** Dashboard ("Total entries", "Entries with senses", "Lexeme form", "Vernacular writing systems") and filters ("Incomplete entries", "Entries missing...", "Any Ws"). Everywhere else it is words and meanings.
