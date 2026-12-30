@@ -301,6 +301,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
         var random = new Random(seed);
         var entries = new List<ILexEntry>();
         var order = new Dictionary<Guid, List<Guid>>();
+        var parents = new Dictionary<Guid, Guid>();
         var words = new List<(IWfiMorphBundle Word, ILexSense Sense, IMoForm? Variant)>();
         var grammaticalInfo = new Dictionary<ILexSense, string>();
         // Earlier versions left the grammatical info of a moved subsense in the old entry
@@ -320,6 +321,7 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
                 Senses.GetObject(entry.Senses[0].Id).SensesOS.Add(Senses.GetObject(entry.Senses[3].Id));
             });
             order[entry.Id] = [.. entry.Senses.Select(s => s.Id)];
+            foreach (var (sense, parent) in new[] { (1, 0), (2, 1), (3, 0) }) parents[entry.Senses[sense].Id] = entry.Senses[parent].Id;
             foreach (var sense in entry.Senses.Select(s => Senses.GetObject(s.Id)))
             {
                 if (random.Next(2) == 0) Edit(() => sense.MorphoSyntaxAnalysisRA = CreateGrammaticalInfo(sense.Entry, verb.Id, random));
@@ -353,7 +355,10 @@ public class MoveSenseInTextTests(ProjectLoaderFixture fixture) : MiniLcmTestBas
             // The place among a list without a tree only orders siblings (#308): the moved one goes past the subsenses of the one it is put behind
             var placed = entries.Single(e => e.Guid == target).AllSenses.Select(s => s.Guid).ToList();
             placed.Should().Contain(senseId).And.HaveCount(to.Count);
-            placed.Where(id => id != senseId).Should().Equal(to.Where(id => id != senseId), "the others stay where they are");
+            // Its subsenses that moved here before go back under it
+            var moved = Senses.GetObject(senseId).AllSenses.Select(s => s.Guid).ToHashSet();
+            foreach (var id in moved.Where(id => id != senseId)) Senses.GetObject(id).Owner.Guid.Should().Be(parents[id]);
+            placed.Where(id => !moved.Contains(id)).Should().Equal(to.Where(id => !moved.Contains(id)), "the others stay where they are");
             if (position.Previous is { } previous && Senses.GetObject(senseId).Owner is ILexEntry) placed.IndexOf(previous).Should().BeLessThan(placed.IndexOf(senseId));
             order[target] = placed;
             foreach (var entry in entries) entry.AllSenses.Select(s => s.Guid).Should().Equal(order[entry.Guid]);
