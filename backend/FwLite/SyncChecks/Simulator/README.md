@@ -94,7 +94,7 @@ Chorus merges), or after Chorus has merged it with another FieldWorks user's. Or
 
 A picture or recording counts as what is in its file, on each side. FwLite's files are uploaded through FwHeadless's own code, before, during or after the merge that needs them.
 
-`WordJudge` compares the word before, each person's word and the result, value by value, and doesn't know what the edits were. A normal run takes every 32nd pair of five timings.
+`WordJudge` compares the word before, each person's word and the result, value by value, and doesn't know what the edits were. A normal run takes every 16th pair of five timings.
 It always wants a working sync, the same word everywhere, nothing to do for a second sync, and a history that replays to the same. Nothing may be gone that FwLite only moved. If nobody deleted or moved anything, it also wants every edit in its place.
 
 ```sh
