@@ -4,6 +4,7 @@ import {flushSync, mount, unmount} from 'svelte';
 import type {ISyncServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
 import {DotnetService, SyncJobStatusEnum} from '$lib/dotnet-types';
 import type {IProjectSyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/IProjectSyncStatus';
+import type {ISyncJobResult} from '$lib/dotnet-types/generated-types/LexCore/Sync/ISyncJobResult';
 import {ProjectSyncStatusEnum} from '$lib/dotnet-types/generated-types/LexCore/Sync/ProjectSyncStatusEnum';
 import {FolderSyncStatus} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/FolderSyncStatus';
 
@@ -18,7 +19,7 @@ function fakeSyncService() {
   return {
     // The FieldWorks Classic status is a slow Lexbox request: here it never answers
     getSyncStatus: vi.fn((): Promise<IProjectSyncStatus> => new Promise(() => {})),
-    triggerFwHeadlessSync: vi.fn(() => Promise.resolve({status: SyncJobStatusEnum.Success})),
+    triggerFwHeadlessSync: vi.fn((): Promise<ISyncJobResult> => Promise.resolve({status: SyncJobStatusEnum.Success})),
     countPendingCrdtCommits: vi.fn(() => Promise.resolve({local: 3, remote: 4})),
     getLatestSyncedCommitDate: vi.fn(() => Promise.resolve(undefined)),
     executeSync: vi.fn(() => Promise.resolve({isSynced: true, missingFromLocal: [], missingFromRemote: []})),
@@ -189,6 +190,31 @@ describe('SyncDialog', () => {
     await openDialog(syncService);
     await chooseMethod('FieldWorks Classic (in Lexbox)');
     await vi.waitFor(() => expect(document.body.textContent).toContain(`Couldn't get the FieldWorks Classic status from Lexbox.`));
+  }, 60_000);
+
+  it.each([
+    ['says that FieldWorks refused a merge', {crdtChanges: 0, fwdataChanges: 2, refusedMerges: 1}, /applied to FieldWorks Lite\. 1 merge could not be made in FieldWorks Classic, .*come back/],
+    ['says how many merges FieldWorks refused', {crdtChanges: 0, fwdataChanges: 2, refusedMerges: 3}, /applied to FieldWorks Lite\. 3 merges could not/],
+    ['only says what changed when FieldWorks refused nothing', {crdtChanges: 0, fwdataChanges: 2, refusedMerges: 0}, /applied to FieldWorks Lite\.$/],
+  ])('%s', async (_, syncResult, message) => {
+    const notifications = await import('$lib/notifications/notifications');
+    const notify = vi.spyOn(notifications.AppNotification, 'promise');
+    const syncService = fakeSyncService();
+    const result: ISyncJobResult = {status: SyncJobStatusEnum.Success, syncResult};
+    syncService.triggerFwHeadlessSync.mockResolvedValue(result);
+    syncService.getSyncStatus.mockResolvedValue({status: ProjectSyncStatusEnum.ReadyToSync, pendingCrdtChanges: 1, pendingMercurialChanges: 0});
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    const button = await vi.waitFor(() => {
+      const button = getButton(/^\s*Sync\s*$/);
+      expect(button.disabled).toBe(false);
+      return button;
+    });
+    button.click();
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    const {success} = notify.mock.calls[0][1] as {success: (result: ISyncJobResult) => string};
+    notify.mockRestore();
+    expect(success(result)).toMatch(message);
   }, 60_000);
 
   it('keeps the FieldWorks Classic status when going back and forth', async () => {

@@ -103,7 +103,8 @@ FieldWorks, comments and new senses in FieldWorks Lite.
   the place of the old one in the remaining entry or sense, or comes after its text. A changed headword or citation form isn't carried over.
 - When one side merged into an entry or sense without such a text, and somebody wrote one there on the other side meanwhile, both are kept.
 - When FieldWorks can't make a merge, the senses still move. The rest of the entry stays in FieldWorks and comes back in FieldWorks Lite.
-  Only the log says so. The merge isn't counted among the changes made in FieldWorks.
+  The sync result says how many merges that were, in FieldWorks Lite and on the project page, but not which ones: only the log
+  has their ids. They aren't counted among the changes made in FieldWorks.
 
 ### Variants
 

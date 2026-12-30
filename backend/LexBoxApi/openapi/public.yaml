@@ -1581,6 +1581,12 @@ components:
         componentHeadword:
           type: string
           nullable: true
+        followedSenseFrom:
+          type: string
+          format: uuid
+          nullable: true
+        droppedByMerge:
+          type: boolean
     ComplexFormType:
       required:
         - name
@@ -2144,6 +2150,13 @@ components:
             - type: integer
             - type: string
           format: int32
+        refusedMerges:
+          pattern: '^-?(?:0|[1-9]\d*)$'
+          anyOf:
+            - type: integer
+            - type: string
+          format: int32
+          default: 0
     SyncState:
       required:
         - clientHeads
@@ -2216,6 +2229,8 @@ components:
           type: boolean
         comment:
           $ref: '#/components/schemas/RichMultiString'
+        droppedByMerge:
+          type: boolean
     VariantType:
       required:
         - name
