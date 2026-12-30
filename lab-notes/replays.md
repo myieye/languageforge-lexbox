@@ -33,6 +33,8 @@ In 7eea47ad5759 a word got a new date, and nothing in it had changed. Its meanin
 
 ### On the list, not approved by a person
 
+All 37 ran again with the corrected check and the new lines, on `claude/everything` at 61408af01: green. With the list as it was before, the same findings leave 36 of them red. All 58 new lines (commit, kind and count) are needed. The three listed commits with false dates of homographs (416f0dcfee43, b7dc3f74e90d, a8094c9a0b4c) are still as listed. With two words dated for no reason during 7eea47ad5759, one of them in another relation, the check reports exactly these two.
+
 Each was traced in the raw files of the two commits, twice and independently. The number is the count. In the direction from FLEx to FwLite none of them loses anything. In the other one, only the new kind loses something that a user entered.
 
 - **FLEx deleted a complex form reference that had a type and no components.** Sync takes the type out and leaves an empty reference, as liblcm does. Known kind. The reference in the older commit has a type and no component.
