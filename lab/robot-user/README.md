@@ -25,9 +25,13 @@ Analytics are off. `CHROMIUM` is the path of the browser.
 A text counts as explained if the app named it in a message, or still offers it as a draft. The same seed can end differently, because
 timing isn't repeated; `--tries` helps. Every history is written to `found/<seed>.json`, with a picture if something was found.
 
-After a merge or a restored version it only checks that nothing vanished, not where each text went.
+After a merge or a restored version it only checks that nothing vanished, not where each text went. A text that vanished in a merge
+counts as explained if the merge page named it anywhere below "Will be lost", which is lenient.
 
 The ids on the screen come from "Entry as JSON", which the release channel `dev` shows.
 
 What it doesn't do: pictures, recordings, links between words, parts of speech and other lists,
 FieldWorks projects, a real Lexbox, Safari, and keyboards that compose letters.
+
+Traps met so far, all faults of the robot: clicking while the page scrolls (it hit another button under a sticky header), typing into a
+dialog that is just closing, and reading which word is open while the next one loads.

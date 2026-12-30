@@ -47,12 +47,14 @@ export const wide = {
     if (!(await this.click(this.p.getByRole('button', {name: x.name})))) return 'no button';
     return this.confirmDelete(x.id);
   },
-  async deleteWord() {
+  async deleteWord([, back]) {
     const id = this.openEntry();
     if (!id || !(await this.click(this.p.getByRole('button', {name: 'More options'})))) return 'nowhere';
     await wait(250);
     if (!(await this.click(this.p.getByRole('menuitem', {name: /Delete (word|entry)/}).or(this.p.getByRole('button', {name: /Delete (word|entry)/}))))) { await this.p.keyboard.press('Escape'); return 'no button'; }
-    return this.confirmDelete(id);
+    const done = await this.confirmDelete(id);
+    if (done !== id || back > 0.5) return done;
+    return `${id}, restored: ` + await this.restore();
   },
   async restore() {
     const id = this.openEntry();
@@ -86,7 +88,7 @@ export const wide = {
     await this.p.keyboard.press('Escape');
     return `history of ${count} versions`;
   },
-  async merge([which, , , letter]) {
+  async merge([which, back, , letter]) {
     const id = this.openEntry();
     if (!id || !(await this.click(this.p.getByRole('button', {name: 'More options'})))) return 'nowhere';
     await wait(250);
@@ -104,6 +106,7 @@ export const wide = {
     this.model.loosen([...new Set([id, ...between])]);
     await this.click(button);
     await wait(1200);
+    if (back < 0.4) return between.join(' + ') + ', undone: ' + (await this.undoMerge() ?? 'yes');
     return between.join(' + ');
   },
   async undoMerge() {
