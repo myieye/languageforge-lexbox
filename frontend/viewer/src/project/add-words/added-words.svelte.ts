@@ -9,6 +9,7 @@ import {defaultEntry, defaultSense, randomId} from '$lib/utils';
 import {delay} from '$lib/utils/time';
 import {generatedMediaFilename} from '$lib/utils/media-filename';
 import {useWritingSystemService} from '$project/data';
+import {useEventListener} from 'runed';
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {useProjectContext} from '$project/project-context.svelte';
 import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
@@ -17,6 +18,12 @@ export interface WordLanguages {
   word?: string;
   gloss?: string;
   recording?: string;
+}
+
+/** A line of a word list: what the next word means, and in which language that is */
+export interface ListPrompt {
+  gloss: string;
+  language: string;
 }
 
 interface Options {
@@ -33,6 +40,7 @@ interface Options {
 /** A shorter recording is a slip of the finger */
 const MIN_RECORDING_MS = 400;
 const CLOSING_MS = 1000;
+const ENDING_MS = 3 * CLOSING_MS;
 
 /** A word added on this device in this visit. What isn't saved yet is also in the store. */
 export class AddedWord {
@@ -121,13 +129,21 @@ export function useAddedWords(): AddedWords {
  */
 export class AddedWords {
   readonly #options: Options;
-  readonly #session = randomId();
+  /** Names the lock that this window holds as long as it works on its words and drafts */
+  readonly session = randomId();
+  /** Their words are here, or come when they end */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never shown
+  readonly #knownSessions = new Set([this.session]);
   words = $state.raw<AddedWord[]>([]);
   current = $state.raw<AddedWord>();
   /** Taken off the list, but still in the project until something else is done */
   removed = $state.raw<AddedWord>();
   topic = $state.raw<ISemanticDomain>();
-  readonly #project: string;
+  /** While working through a word list. New words get its meaning, and no topic. */
+  prompt = $state.raw<ListPrompt>();
+  readonly project: string;
+  /** Until then, what was added last isn't safe from closing the app */
+  stored: Promise<void> = Promise.resolve();
   #release!: () => void;
   readonly #closed = new Promise<void>(resolve => (this.#release = resolve));
   readonly #abort = new AbortController();
@@ -136,8 +152,10 @@ export class AddedWords {
 
   constructor(options: Options) {
     this.#options = options;
-    this.#project = options.project;
+    this.project = options.project;
     onConnectionRestored(() => this.retryAll());
+    // A window that was opened later may be closed now
+    useEventListener(() => window, 'focus', () => this.#started && void this.#takeOverAll());
     $effect(() => () => void this.#close());
   }
 
@@ -147,11 +165,16 @@ export class AddedWords {
   }
 
   async #start(): Promise<void> {
-    if (navigator.locks) void navigator.locks.request(lockName(this.#session), () => this.#closed);
+    if (navigator.locks) void navigator.locks.request(lockName(this.session), () => this.#closed);
+    await this.#takeOverAll();
+  }
+
+  async #takeOverAll(): Promise<void> {
     try {
-      const sessions = (await this.#stored()).map(({session}) => session).filter(session => session !== this.#session);
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only to have each once
-      await Promise.all([...new Set(sessions)].map(session => this.#takeOver(session)));
+      const sessions = new Set((await this.#stored()).map(({session}) => session).filter(session => !this.#knownSessions.has(session)));
+      sessions.forEach(session => this.#knownSessions.add(session));
+      await Promise.all([...sessions].map(session => this.#takeOver(session)));
     } catch (error) {
       logError(error);
     }
@@ -162,10 +185,11 @@ export class AddedWords {
     const adopt = async () => {
       for (const data of await this.#stored()) {
         if (data.session !== session || this.words.some(word => word.id === data.id)) continue;
-        const word = new AddedWord({...data, session: this.#session});
+        const word = new AddedWord({...data, session: this.session});
         this.words = [word, ...this.words];
         this.#save(word);
       }
+      await this.stored; // or the next window that waits would find them under the old session
     };
     if (!navigator.locks) return adopt();
     const isFree = await navigator.locks.request(lockName(session), {ifAvailable: true}, async (lock) => {
@@ -178,8 +202,15 @@ export class AddedWords {
     }
   }
 
+  /** Does nothing if that window goes on. One that was just reloaded or left ends in a moment. */
+  async whenEnded(session: string, action: () => void): Promise<void> {
+    if (!navigator.locks) return action();
+    const signal = AbortSignal.timeout(ENDING_MS);
+    await navigator.locks.request(lockName(session), {signal}, action).catch(error => signal.aborted || logError(error));
+  }
+
   #stored(): Promise<StoredWord[]> {
-    return this.#options.store.all(this.#project);
+    return this.#options.store.all(this.project);
   }
 
   /** The project closes: what is still being saved is finished or stays in the store, and then somebody else may take it. */
@@ -191,29 +222,45 @@ export class AddedWords {
     this.#release();
   }
 
-  #target(isFree: (word: StoredWord) => boolean): AddedWord {
+  /** A word that failed earlier can be opened again under another prompt, but gets nothing from there. */
+  answers(word: AddedWord, prompt = this.prompt): boolean {
+    return !prompt || word.data.gloss === prompt.gloss && word.data.glossLanguage === prompt.language;
+  }
+
+  #open(isFree: (word: StoredWord) => boolean): AddedWord | undefined {
+    return this.current && isFree(this.current.data) && this.answers(this.current) ? this.current : undefined;
+  }
+
+  get waitsForText(): boolean {
+    return !!this.#open(data => !data.word);
+  }
+
+  /** The prompt may have changed since the text or photo was begun. Then the word isn't the one to add a sound to. */
+  #target(isFree: (word: StoredWord) => boolean, prompt: ListPrompt | undefined): AddedWord {
     this.commitRemoval();
-    if (this.current && isFree(this.current.data)) return this.current;
-    const word = this.#new();
-    this.current = word;
+    const isCurrent = prompt === this.prompt;
+    const open = isCurrent && this.#open(isFree);
+    if (open) return open;
+    const word = this.#new(prompt);
+    if (isCurrent) this.current = word;
     this.words = [word, ...this.words];
     return word;
   }
 
-  #new(): AddedWord {
+  #new(prompt: ListPrompt | undefined): AddedWord {
     return new AddedWord({
       id: randomId(),
       senseId: randomId(),
       pictureId: randomId(),
-      project: this.#project,
-      session: this.#session,
+      project: this.project,
+      session: this.session,
       addedAt: Date.now(),
-      topic: this.topic,
+      ...(prompt ? {gloss: prompt.gloss, glossLanguage: prompt.language} : {topic: this.topic}),
     });
   }
 
-  addText(word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
-    const target = this.#target(data => !data.word);
+  addText(prompt: ListPrompt | undefined, word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
+    const target = this.#target(data => !data.word, prompt);
     this.setWord(target, word, morphType, marked);
     return target;
   }
@@ -224,19 +271,19 @@ export class AddedWords {
   }
 
   /** Keeps a typed word on the device while nobody knows yet whether it is new. Call what it returns when that is known. */
-  hold(gloss: string, word: string, morphType?: MorphTypeKind, marked?: string): () => void {
-    const held = this.#new();
+  hold(prompt: ListPrompt | undefined, gloss: string, word: string, morphType?: MorphTypeKind, marked?: string): () => void {
+    const held = this.#new(prompt);
     void this.#store({...held.data, gloss: gloss || undefined, word, morphType, marked});
     return () => void this.#forget(held);
   }
 
   setGloss(target: AddedWord, gloss: string): void {
-    target.data.gloss = gloss;
+    Object.assign(target.data, {gloss, glossLanguage: undefined});
     this.#save(target);
   }
 
-  addPhoto(file: File): AddedWord {
-    const target = this.#target(data => !data.photo);
+  addPhoto(file: File, prompt?: ListPrompt): AddedWord {
+    const target = this.#target(data => !data.photo, prompt);
     target.data.photo = {pieces: [file], type: file.type, name: file.name};
     this.#save(target);
     return target;
@@ -245,8 +292,8 @@ export class AddedWords {
   /** Takes the recording piece by piece. It becomes a word when it ends, or at the next start if the app is killed. */
   beginRecording(type: string): {add: (piece: Blob) => void; end: (milliseconds: number) => AddedWord | undefined} {
     this.commitRemoval();
-    const known = this.current && !this.current.data.recording ? this.current : undefined;
-    const word = known ?? this.#new();
+    const known = this.#open(data => !data.recording);
+    const word = known ?? this.#new(this.prompt);
     const extension = /audio\/(\w+)/.exec(type)?.[1] ?? 'webm';
     const name = generatedMediaFilename({field: 'lexemeForm', ws: this.#options.languages().recording}, extension);
     const recording: StoredFile = {pieces: [], type, name};
@@ -276,7 +323,7 @@ export class AddedWords {
     await this.#started;
     const known = this.words.find(({id}) => id === data.id);
     if (known || !(await unlessConnectionLost(() => this.#options.api().getEntry(data.id)))) return known;
-    const word = new AddedWord({...data, session: this.#session, saved: {word: data.marked ?? data.word}});
+    const word = new AddedWord({...data, session: this.session, saved: {word: data.marked ?? data.word}});
     this.words = [word, ...this.words];
     this.current = word;
     return word;
@@ -328,12 +375,9 @@ export class AddedWords {
     }
   }
 
-  async #store(data: StoredWord): Promise<void> {
-    try {
-      await this.#options.store.put(data);
-    } catch (error) {
-      logError(error); // full or blocked: the word is still saved to the project
-    }
+  #store(data: StoredWord): Promise<void> {
+    // full or blocked: the word is still saved to the project
+    return this.stored = this.#options.store.put(data).catch(logError);
   }
 
   async #forget(word: {id: string}): Promise<void> {
@@ -439,7 +483,8 @@ export class AddedWords {
 
   #filled(data: StoredWord, entry: IEntry, isSaved: boolean): IEntry {
     const languages = this.#options.languages();
-    if ((data.word && !languages.word) || (data.gloss && !languages.gloss) || (data.recording && !languages.recording)) {
+    const glossLanguage = data.glossLanguage ?? languages.gloss;
+    if ((data.word && !languages.word) || (data.gloss && !glossLanguage) || (data.recording && !languages.recording)) {
       throw new Error('The project has no language for a part of this word');
     }
     entry.id = data.id;
@@ -456,7 +501,7 @@ export class AddedWords {
       if (this.#isNew(data, 'photo')) sense.pictures = [pictureOf(data)];
       entry.senses.push(sense);
     }
-    if (this.#isNew(data, 'gloss')) sense.gloss[languages.gloss!] = data.gloss!;
+    if (this.#isNew(data, 'gloss')) sense.gloss[glossLanguage!] = data.gloss!;
     return entry;
   }
 

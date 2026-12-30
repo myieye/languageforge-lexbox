@@ -91,6 +91,7 @@
   const unreadCommentCount = useUnreadCommentCount();
   const platform = usePlatformFeaturesService();
   let listHeader = $state<HTMLElement>();
+  let viewOptions = $state<HTMLElement>();
   // Same history strategy as the master-detail open state: on mobile the comments take
   // half the screen, so back should close them rather than leave the view. Nothing else
   // pushes for them now that the panel is a pane rather than a drawer.
@@ -150,7 +151,6 @@
   let masterDetailView: MasterDetailView | undefined = $state();
   let entriesList: EntriesList | undefined = $state();
   let searchFilter = $state<SearchFilter>();
-  let viewOptions = $state<HTMLElement>();
 
   // The word may have been deleted while another page was open. Read before MasterDetailView changes it.
   // One that the URL asks for stays selected: EntryView offers to restore it.

@@ -64,7 +64,7 @@ public sealed record HomographGroup(string Headword, int MorphTypeOrder)
     internal static async ValueTask<Entry[]> GetOthers(Entry entry, IChangeContext context)
     {
         if (await GetLookupKey(entry, context) is not { } key) return [];
-        var others = await context.GetObjectsWithKey(key).OfType<Entry>().Where(e => e.Id != entry.Id).ToArrayAsync();
+        var others = await context.GetObjectsWithKey<Entry>(key).Where(e => e.Id != entry.Id).ToArrayAsync();
         // Rarely needed, and every read goes through all snapshots
         if (others.Any(o => o.MorphType != entry.MorphType))
         {

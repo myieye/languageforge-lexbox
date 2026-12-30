@@ -153,7 +153,8 @@ FieldWorks, comments and new senses in FieldWorks Lite.
   In a field with room for one text (`String`), a text replaces a recording. The recording's file stays.
   A merge made in FieldWorks itself leaves out the merged one's custom texts of the type `MultiString`.
 - When FieldWorks can't make a merge, the senses still move. The rest of the entry stays in FieldWorks and comes back in FieldWorks Lite.
-  Only the log says so. The merge isn't counted among the changes made in FieldWorks.
+  The sync result says how many merges that were, in FieldWorks Lite and on the project page, but not which ones: only the log
+  has their ids. They aren't counted among the changes made in FieldWorks.
 
 ### Homograph numbers
 
