@@ -21,8 +21,12 @@ for (const count of [NAMES.length, 100]) {
       }, {names: NAMES, count});
     });
 
-    const filter = (page: Page) => page.getByPlaceholder('Filter...');
-    const options = (page: Page) => page.getByRole('option');
+    function filter(page: Page) {
+      return page.getByPlaceholder('Filter...');
+    }
+    function options(page: Page) {
+      return page.getByRole('option');
+    }
 
     async function multiSelect(page: Page) {
       await projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'}).first().click();

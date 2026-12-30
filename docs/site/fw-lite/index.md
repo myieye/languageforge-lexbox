@@ -25,6 +25,7 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 
 - [Getting started](/fw-lite/getting-started): install the app, download a project and
   make your first edit.
+- [Work with the keyboard](/fw-lite/keyboard): shortcuts, and adding many words quickly.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.

@@ -26,6 +26,8 @@
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
   import DevToolsDialog from '$lib/layout/DevToolsDialog.svelte';
+  import KeyboardShortcutsDialog from '$lib/shortcuts/KeyboardShortcutsDialog.svelte';
+  import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import {cn} from '$lib/utils';
@@ -35,6 +37,7 @@
   const config = useFwLiteConfig();
   const projectContext = useProjectContext();
   const features = useFeatures();
+  const platform = usePlatformFeaturesService();
   const stats = useProjectStats();
   const projectEventBus = useProjectEventBus();
   let syncStatus = $state<SyncStatus>();
@@ -62,6 +65,7 @@
   let syncDialog = $state<SyncDialog>();
   let updateDialogOpen = $state(false);
   let feedbackOpen = $state(false);
+  let shortcutsOpen = $state(false);
   let privacyOpen = $state(false);
 
   const helpOpen = new PersistedState('fw-lite-sidebar-help-open', false);
@@ -228,6 +232,14 @@
                   <span>{$t`Privacy`}</span>
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
+              {#if platform.features.hasHardwareKeyboard}
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton onclick={() => shortcutsOpen = true}>
+                    <Icon icon="i-mdi-keyboard-outline" />
+                    <span>{$t`Keyboard shortcuts`}</span>
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              {/if}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton onclick={() => troubleshootDialog?.open(projectContext.projectCode)}>
                   <Icon icon="i-mdi-help-circle" />
@@ -256,6 +268,7 @@
 Keep dialogs out of the sidebar so they aren't destroyed
 e.g. when transitioning to mobile
 -->
+<KeyboardShortcutsDialog bind:open={shortcutsOpen}/>
 <UpdateDialog bind:open={updateDialogOpen}/>
 <TroubleshootDialog bind:this={troubleshootDialog}/>
 {#if features.sync}
