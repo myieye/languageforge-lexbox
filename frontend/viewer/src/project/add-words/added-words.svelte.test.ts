@@ -440,6 +440,55 @@ describe('the word on the card was changed by somebody else, and then it gets so
     await vi.waitFor(() => expect(entries.size).toBe(0));
   });
 
+  it('a word for a photo that got one in the dictionary becomes a word of its own', async () => {
+    const words = open();
+    const word = words.addPhoto(photo());
+    await settled(words);
+    const other = only();
+    other.lexemeForm.seh = 'mkono';
+    other.senses[0].gloss.en = 'arm';
+    words.addText('dzanja');
+    words.setGloss(word, 'hand');
+    await settled(words);
+    const all = [...entries.values()];
+    expect(all.map(({lexemeForm, senses}) => [lexemeForm.seh, ...senses.map(({gloss, pictures}) => [gloss.en, pictures.length])]))
+      .toEqual([['mkono', ['arm', 1]], ['dzanja', ['hand', 1]]]);
+    expect(all[1].id).toBe(word.id);
+    expect(words.words).toEqual([word]);
+  });
+
+  it('a recording does not replace the one that somebody else made', async () => {
+    const words = open();
+    words.addText('mkono');
+    await settled(words);
+    only().lexemeForm['seh-Zxxx-x-audio'] = 'media/theirs';
+    record(words);
+    await settled(words);
+    const recordings = [...entries.values()].map(({lexemeForm}) => lexemeForm['seh-Zxxx-x-audio']);
+    expect(recordings).toEqual(['media/theirs', expect.stringMatching(/flac$/)]);
+  });
+
+  it('a meaning comes beside the one that somebody else wrote', async () => {
+    const words = open();
+    const word = words.addText('mkono');
+    words.addPhoto(photo());
+    await settled(words);
+    only().senses[0].gloss.en = 'arm';
+    words.setGloss(word, 'hand');
+    await settled(words);
+    expect(only().senses.map(({gloss}) => gloss.en)).toEqual(['arm', 'hand']);
+  });
+
+  it('the same word from somebody else stays one', async () => {
+    const words = open();
+    words.addPhoto(photo());
+    await settled(words);
+    only().lexemeForm.seh = 'mkono';
+    words.addText('mkono');
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('mkono');
+  });
+
   it('a photo for a meaning that is in another word now comes with a new meaning', async () => {
     const words = open();
     const word = words.addText('mpeni');

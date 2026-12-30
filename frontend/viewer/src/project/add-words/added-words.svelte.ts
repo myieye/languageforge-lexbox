@@ -583,8 +583,12 @@ export class AddedWords {
 
     // More can arrive while this is saved
     await this.#options.languagesReady();
-    const existing = await unlessConnectionLost(() => api.getEntry(data.id));
+    let existing: IEntry | undefined = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? undefined;
     if (!existing && data.saved && !(await this.#startOver(data))) return false;
+    if (existing && this.#wasFilledIn(data, existing)) {
+      await this.#becomeNew(data);
+      existing = undefined;
+    }
     if (existing) this.#replaceMovedSense(data, existing);
     const saving = {...data, recording: data.recording?.mediaUri ? data.recording : undefined, photo: data.photo?.mediaUri ? data.photo : undefined};
     if (existing) {
@@ -614,7 +618,20 @@ export class AddedWords {
     return true;
   }
 
-  /** The id of a deleted word can't be used again */
+  /** Somebody else wrote or recorded the word that was still missing here. Both stay, so this one gets a word of its own. */
+  #wasFilledIn(data: StoredWord, {lexemeForm}: IEntry): boolean {
+    const {word, recording} = this.#options.languages();
+    return this.#gotAnother(data, 'word', lexemeForm[word!]) || this.#gotAnother(data, 'recording', lexemeForm[recording!]);
+  }
+
+  /** Not when this page saved something there before, or when an answer was lost and nobody knows. Then a new text corrects the own one. */
+  #gotAnother(data: StoredWord, part: 'word' | 'gloss' | 'recording', current: string | undefined): boolean {
+    if (!data.saved || data.saved[part] || !current?.trim() || !this.#isNew(data, part)) return false;
+    const own = part === 'word' ? [data.word, data.marked] : [part === 'gloss' ? data.gloss : data.recording?.mediaUri];
+    return !own.some(text => normalizeForExactCompare(text) === normalizeForExactCompare(current));
+  }
+
+  /** The old id can't be used again: that word is deleted, or somebody else's now */
   async #becomeNew(data: StoredWord): Promise<void> {
     const goneId = data.id;
     Object.assign(data, {id: randomId(), senseId: randomId(), pictureId: randomId(), saved: undefined});
@@ -624,8 +641,14 @@ export class AddedWords {
 
   /** Its meaning is in another word now, or gone. Nothing can be added to it from here, and its id can't be used again. */
   #replaceMovedSense(data: StoredWord, entry: IEntry): void {
+    const own = entry.senses.find(({id}) => id === data.senseId);
+    // Somebody else wrote another meaning there, so this one comes beside it
+    if (own && this.#gotAnother(data, 'gloss', own.gloss[data.glossLanguage ?? this.#options.languages().gloss!])) {
+      data.senseId = randomId();
+      return;
+    }
     const wasSaved = data.saved && (data.topic || data.saved.gloss || data.saved.photo);
-    if (!wasSaved || entry.senses.some(({id}) => id === data.senseId)) return;
+    if (!wasSaved || own) return;
     if (!this.#isNew(data, 'gloss') && !this.#isNew(data, 'photo')) return;
     data.senseId = randomId();
     data.saved = {...data.saved, gloss: undefined};
