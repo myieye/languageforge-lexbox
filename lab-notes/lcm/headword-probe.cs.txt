@@ -1,0 +1,83 @@
+using FwDataMiniLcmBridge.Api;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.LCModel;
+using Xunit.Abstractions;
+
+namespace FwLiteProjectSync.Tests;
+
+[Collection(Sena3Collection.Name)]
+public class ZzHeadwordProbe(Sena3Fixture fixture, ITestOutputHelper output)
+{
+    [Fact]
+    public async Task Probe()
+    {
+        using var project = await fixture.SetupProjects();
+        var (crdt, fw) = (project.CrdtApi, project.FwDataApi);
+        var sync = project.Services.GetRequiredService<CrdtFwdataProjectSyncService>();
+        var snapshots = project.Services.GetRequiredService<ProjectSnapshotService>();
+        const string D = "seh", O = "seh-fonipa-x-etic";
+        var names = new Dictionary<Guid, string>();
+        async Task<Entry> Add(IMiniLcmApi api, string name, Entry e) { e.Id = Guid.NewGuid(); names[e.Id] = name; return await api.CreateEntry(e); }
+        async Task AddAll(IMiniLcmApi api, string where)
+        {
+            var zz = await Add(api, where + " other zzz", new() { LexemeForm = { [O] = "zzz" + where } });
+            var a = await Add(api, where + " other aaa", new() { LexemeForm = { [O] = "aaa" + where } });
+            await Add(api, where + " other dup1", new() { LexemeForm = { [O] = "dup" + where } });
+            await Add(api, where + " other dup2", new() { LexemeForm = { [O] = "dup" + where } });
+            await Add(api, where + " default dup", new() { LexemeForm = { [D] = "dup" + where } });
+            await Add(api, where + " other suffix", new() { LexemeForm = { [O] = "suf" + where }, MorphType = MorphTypeKind.Suffix });
+            await Add(api, where + " lexeme default, citation other", new() { LexemeForm = { [D] = "lex" + where }, CitationForm = { [O] = "cit" + where } });
+            await Add(api, where + " lexeme other, citation default", new() { LexemeForm = { [O] = "lex2" + where }, CitationForm = { [D] = "cit2" + where } });
+            await Add(api, where + " default ???", new() { LexemeForm = { [D] = "???" } });
+            var cf = new Entry { Id = Guid.NewGuid(), LexemeForm = { [D] = "complex" + where } };
+            names[cf.Id] = where + " complex";
+            cf.Components = [ComplexFormComponent.FromEntries(cf, zz), ComplexFormComponent.FromEntries(cf, a)];
+            await api.CreateEntry(cf);
+            var cf2 = new Entry { Id = Guid.NewGuid(), LexemeForm = { [O] = "ocomplex" + where } };
+            names[cf2.Id] = where + " other complex"; cf2.Components = [ComplexFormComponent.FromEntries(cf2, a)];
+            await api.CreateEntry(cf2);
+        }
+        async Task Print(string title)
+        {
+            output.WriteLine("=== " + title);
+            var all = await fw.GetEntries(new QueryOptions(Count: 100000)).ToListAsync();
+            var allC = await crdt.GetEntries(new QueryOptions(Count: 100000)).ToListAsync();
+            output.WriteLine($"entries fw {all.Count} crdt {allC.Count}; first 14 fw: {string.Join(", ", all.Take(14).Select(e => names.GetValueOrDefault(e.Id, e.Headword())))}");
+            output.WriteLine($"first 14 crdt: {string.Join(", ", allC.Take(14).Select(e => names.GetValueOrDefault(e.Id, e.Headword())))}");
+            output.WriteLine($"same order: {all.Select(e => e.Id).SequenceEqual(allC.Select(e => e.Id))}");
+            foreach (var (id, name) in names)
+            {
+                var f = all.Find(e => e.Id == id); var c = allC.Find(e => e.Id == id);
+                var l = f is null ? null : fw.EntriesRepository.GetObject(id);
+                output.WriteLine($"{name}: FLEx HeadWord='{l?.HeadWord.Text}' MLHeadWord[def]='{l?.MLHeadWord.VernacularDefaultWritingSystem.Text}' HomographForm='{l?.HomographForm}' key='{l?.HomographFormKey}' no={l?.HomographNumber}"
+                    + $" | fw #{all.IndexOf(f!)} no={f?.HomographNumber} | crdt #{allC.IndexOf(c!)} no={c?.HomographNumber}");
+                foreach (var (side, e) in new[] { ("fw", f), ("crdt", c) }) if (e is not null) foreach (var x in e.Components.Concat(e.ComplexForms))
+                    output.WriteLine($"    {side} link: '{x.ComponentHeadword}' in '{x.ComplexFormHeadword}'");
+            }
+        }
+        async Task Search(string title, string q)
+        {
+            var f = (await fw.SearchEntries(q).ToListAsync()).Select(e => names.GetValueOrDefault(e.Id, "?" + e.Id)).ToArray();
+            var c = (await crdt.SearchEntries(q).ToListAsync()).Select(e => names.GetValueOrDefault(e.Id, "?" + e.Id)).ToArray();
+            output.WriteLine($"{title} '{q}': fw [{string.Join(", ", f)}] crdt [{string.Join(", ", c)}]");
+        }
+        await AddAll(fw, "Fw");
+        await sync.Import(crdt, fw);
+        var snapshot = await Snap();
+        await Print("made in FieldWorks, imported");
+        await Search("search", "zzzFw"); await Search("search", "dupFw"); await Search("search", "sufFw"); await Search("search", "-sufFw");
+        await AddAll(crdt, "Li");
+        await Print("made in FW Lite, before sync");
+        var r = await sync.Sync(crdt, fw, snapshot);
+        output.WriteLine($"sync 1: {r}");
+        snapshot = await Snap();
+        await Print("made in FW Lite, after sync");
+        r = await sync.Sync(crdt, fw, snapshot);
+        output.WriteLine($"sync 2: {r}");
+        async Task<ProjectSnapshot> Snap() { await snapshots.RegenerateProjectSnapshot(crdt, fw.Project, keepBackup: false); return (await snapshots.GetProjectSnapshot(fw.Project))!; }
+    }
+}
