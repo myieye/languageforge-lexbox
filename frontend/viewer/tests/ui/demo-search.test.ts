@@ -9,7 +9,7 @@ test('the demo project filters by morph type and puts the best match first', asy
   await projectPage.api.createEntryWithForms({seh: 'qpatamba'});
   await projectPage.api.createEntryWithForms({seh: 'patqlonger'});
   await projectPage.api.createEntryWithForms({seh: 'patq'});
-  await projectPage.api.createEntryWithForms({seh: 'patqa'}, 'Suffix' as MorphTypeKind);
+  await projectPage.api.createEntryWithForms({seh: 'patqa'}, 'Prefix' as MorphTypeKind);
 
   await projectPage.entriesList.searchInput.fill('patq');
   const rows = projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'});
@@ -21,5 +21,5 @@ test('the demo project filters by morph type and puts the best match first', asy
   await page.locator('p').filter({hasText: 'This view shows only whole words'}).getByRole('button', {name: 'Show all'}).click();
   await page.keyboard.press('Escape');
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(1)).toContainText('patqa');
+  await expect(rows.nth(1)).toContainText('patqa-');
 });
