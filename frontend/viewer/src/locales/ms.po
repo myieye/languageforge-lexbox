@@ -4210,7 +4210,7 @@ msgstr "Entri tidak lengkap"
 #. Filters of the word list: heading above the choice of what a word lacks. Lite view; the Classic view says 'Incomplete entries'
 #: src/project/browse/SearchFilter.svelte
 msgid "Incomplete words"
-msgstr "Perkataan tidak lengkap"
+msgstr ""
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -9564,7 +9564,7 @@ msgstr ""
 #. Filters of the word list: nothing chosen yet; the choices are for example 'Pictures' or 'Meanings'. Lite view; the Classic view says 'Entries missing...'
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Words missing..."
-msgstr "Perkataan yang hilang..."
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entries with the same headword are often different words."
