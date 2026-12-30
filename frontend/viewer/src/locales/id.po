@@ -695,6 +695,11 @@ msgstr ""
 msgid "Activity view failed"
 msgstr ""
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌́
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Acute accent"
+msgstr ""
+
 #. Button. {0} = the name the user typed for a new part of speech
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "Add \"{0}\""
@@ -1193,6 +1198,11 @@ msgstr ""
 msgid "Also search definitions and examples"
 msgstr ""
 
+#. Tooltip on the row of special letters. Alt+↓ is a key combination: the Alt key and the down arrow. After that, the arrow keys choose a letter and Enter types it.
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Alt+↓ to choose with the keyboard"
+msgstr ""
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Always allow for this plugin"
 msgstr ""
@@ -1568,6 +1578,11 @@ msgstr ""
 msgid "Cancel"
 msgstr "Batal"
 
+#. Toggle button beside the special letters, like the Shift key: the next letter is typed as a capital.
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Capital letter"
+msgstr ""
+
 #. List of possible duplicates (words that look alike): what differs between the words of a set
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Capital letters and accents differ"
@@ -1582,6 +1597,16 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Caption"
 msgstr "Keterangan"
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̌
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Caron"
+msgstr ""
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̧
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Cedilla"
+msgstr ""
 
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/AuthorNameLine.svelte
@@ -1750,6 +1775,11 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "Choose theme"
 msgstr "Pilih tema"
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̂
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Circumflex"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Display as"
@@ -2662,6 +2692,11 @@ msgstr "Jangan tampilkan lagi"
 msgid "Done"
 msgstr "Selesai."
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̣
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Dot below"
+msgstr ""
+
 #. Notification action button
 #: src/home/Server.svelte
 #: src/lib/components/audio/audio-editor.svelte
@@ -3517,10 +3552,6 @@ msgstr "Filter"
 msgid "Filters are on."
 msgstr ""
 
-#: src/lib/whats-new/entries.ts
-msgid "Find a semantic domain by typing an ordinary word"
-msgstr ""
-
 #: src/project/add-words/TopicBar.svelte
 #: src/project/add-words/TopicBar.svelte
 msgid "Find a topic"
@@ -3785,6 +3816,11 @@ msgstr ""
 msgid "Grammatical info."
 msgstr "Info tata bahasa."
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̀
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Grave accent"
+msgstr ""
+
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
 msgid "green"
@@ -3848,6 +3884,11 @@ msgstr ""
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Hide player"
 msgstr "Sembunyikan pemutar"
+
+#. Button that hides the row of special letters. It can be shown again in the view options.
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Hide special letters"
+msgstr ""
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -4174,6 +4215,11 @@ msgstr "Bentuk leksem atau bentuk Kutipan diperlukan"
 msgid "Light"
 msgstr "Cahaya"
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̱
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Line below"
+msgstr ""
+
 #. Activity-log line, followed by the main entry's headword
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/activity/ChangeSummary.svelte
@@ -4333,6 +4379,11 @@ msgstr ""
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Louw-Nida codes"
+msgstr ""
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. A line above the letter: ◌̄
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Macron"
 msgstr ""
 
 #. Footer text in the project sidebar. The emoji flags are the countries of origin of the development team — do not translate.
@@ -5346,6 +5397,11 @@ msgstr "Offline, tidak dapat membuka berkas"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Offline. Your changes are saved on this device."
+msgstr ""
+
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̨
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Ogonek"
 msgstr ""
 
 #: src/lib/history/HistoryView.svelte
@@ -7277,6 +7333,12 @@ msgstr "Urutkan sistem penulisan"
 msgid "Source"
 msgstr ""
 
+#. Letters of the language that an ordinary keyboard lacks, such as ŋ and ɓ. Name of the row of buttons that types them, and of the switch that shows or hides that row.
+#: src/lib/special-letters/SpecialLetterRow.svelte
+#: src/project/browse/EditorViewOptions.svelte
+msgid "Special letters"
+msgstr ""
+
 #. Filter option
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
@@ -8052,6 +8114,11 @@ msgstr ""
 msgid "This word was part of the deleted one. The person who deleted that one did not know about the merge, so this word is back."
 msgstr ""
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̃
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Tilde"
+msgstr ""
+
 #. Hint above the button "Add as new meaning"
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 msgid "To add a meaning to this word, fill in a gloss or definition first."
@@ -8203,6 +8270,11 @@ msgstr "Aktifkan audio"
 msgid "Turn on audio for this project?"
 msgstr "Aktifkan audio untuk proyek ini?"
 
+#. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̈
+#: src/lib/special-letters/SpecialLetterRow.svelte
+msgid "Two dots above"
+msgstr ""
+
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's a Vernacular or Analysis writing system.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/lib/media-manager/MediaFileDetail.svelte
@@ -8242,6 +8314,11 @@ msgstr "Ketik sebuah kata"
 #. Task instruction
 #: src/project/tasks/tasks-service.ts
 msgid "Type an Example sentence"
+msgstr ""
+
+#. Headline in "What's new". ŋ and ɓ are examples: choose letters that readers of your language know from local languages.
+#: src/lib/whats-new/entries.ts
+msgid "Type letters that your keyboard doesn't have, like ŋ or ɓ, with a tap"
 msgstr ""
 
 #. Heading in a chip's menu, above a list where one or more types can be ticked, e.g. "Plural"

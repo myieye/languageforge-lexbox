@@ -96,6 +96,8 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(ReversalIndex),
                 typeof(ReversalIndexRow),
                 typeof(ReversalWord),
+                typeof(WordLetters),
+                typeof(LetterUse),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
                 typeof(MiniLcmJsInvokable.CommentAuthor),
                 typeof(IObjectWithId),

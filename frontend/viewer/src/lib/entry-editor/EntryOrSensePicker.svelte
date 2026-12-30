@@ -8,6 +8,8 @@
 </script>
 
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
+  import {ALL_VERNACULAR, LETTERS_ATTRIBUTE} from '$lib/special-letters/special-letters-service.svelte';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {SortField} from '$lib/dotnet-types';
@@ -212,7 +214,7 @@
       {#if description}
         <Dialog.Description class="mb-4">{description}</Dialog.Description>
       {/if}
-      <ComposableInput bind:value={search} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
+      <ComposableInput bind:value={search} inputProps={{[LETTERS_ATTRIBUTE]: ALL_VERNACULAR}} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
         {#snippet before()}
           <Icon icon="i-mdi-book-search-outline"/>
         {/snippet}
@@ -271,7 +273,8 @@
       {/if}
     </div>
 
-    <Dialog.Footer class="sticky bottom-0 -mx-6 gap-0 flex-col! items-stretch! bg-background border-t overflow-x-hidden h-fit">
+    <Dialog.Footer class="sticky bottom-0 -mx-6 gap-0 flex-col! flex-nowrap! items-stretch! bg-background border-t overflow-x-hidden h-fit">
+      <SpecialLetterRow class="border-t-0 border-b px-2" />
       {#if !onlyEntries && selectedEntry}
         {@const disabledEntry = disableEntry?.(selectedEntry)}
         <div class="pointer-events-auto px-6 pt-2 max-w-full max-h-[min(calc(100cqh-13rem),20rem)] overflow-y-auto overscroll-contain">

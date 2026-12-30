@@ -7,6 +7,7 @@
   import type {ReadonlyDeep} from 'type-fest';
   import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
   import {Label} from '../ui/label';
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
   import AudioInput, {rowWithAudioClass} from './audio-input.svelte';
   import OfferAudioButton from '$lib/components/audio/OfferAudioButton.svelte';
@@ -83,6 +84,7 @@
           aria-describedby={note ? noteId : undefined}
           aria-invalid={note?.severity === 'error' || undefined}
           {readonly}
+          {...lettersAttribute(ws, readonly)}
           autofocus={autofocus && i === 0}
           autocorrect={autocorrectFor(ws)}
           onchange={() => onchange?.(ws.wsId, value[ws.wsId], value)}

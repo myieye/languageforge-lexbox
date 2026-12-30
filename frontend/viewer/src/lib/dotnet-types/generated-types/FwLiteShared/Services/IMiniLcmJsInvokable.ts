@@ -19,6 +19,7 @@ import type {IGlossRow} from '../../MiniLcm/IGlossRow';
 import type {IGlossRowOptions} from '../../MiniLcm/IGlossRowOptions';
 import type {IGlossRowCount} from '../../MiniLcm/IGlossRowCount';
 import type {IEntryLetter} from '../../MiniLcm/IEntryLetter';
+import type {IWordLetters} from '../../MiniLcm/Models/IWordLetters';
 import type {IEntry} from '../../MiniLcm/Models/IEntry';
 import type {IQueryOptions} from '../../MiniLcm/IQueryOptions';
 import type {IEntryOutline} from '../../MiniLcm/Models/IEntryOutline';
@@ -70,6 +71,7 @@ export interface IMiniLcmJsInvokable
 	getGlossRowIndex(entryId: string, senseId?: string, query?: string, options?: IGlossRowOptions) : Promise<number>;
 	getGlossLetters(query?: string, options?: IGlossRowOptions) : Promise<IEntryLetter[]>;
 	getEntryLetters(query?: string, options?: IIndexQueryOptions) : Promise<IEntryLetter[]>;
+	getWordLetters() : Promise<IWordLetters[]>;
 	getEntries(options?: IQueryOptions) : Promise<IEntry[]>;
 	searchEntries(query: string, options?: IQueryOptions) : Promise<IEntry[]>;
 	getEntry(id: string) : Promise<IEntry | undefined>;

@@ -1689,6 +1689,14 @@ public partial class FwDataMiniLcmApi(
         return string.IsNullOrEmpty(gloss) ? null : gloss;
     }
 
+    public Task<WordLetters[]> GetWordLetters()
+    {
+        var counter = new LetterCounter();
+        foreach (var entry in EntriesRepository.AllInstances())
+            counter.AddWord(FromLcmMultiString(entry.LexemeFormOA?.Form), FromLcmMultiString(entry.CitationForm));
+        return Task.FromResult(counter.GetResult());
+    }
+
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;

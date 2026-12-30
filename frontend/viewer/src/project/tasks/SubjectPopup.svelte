@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {type IEntry, type IExampleSentence, type ISense, WritingSystemType} from '$lib/dotnet-types';
   import * as Drawer from '$lib/components/ui/drawer';
   import * as Editor from '$lib/components/editor';
@@ -313,6 +314,7 @@
         {/each}
       </div>
     </div>
+    <SpecialLetterRow class="mx-4" />
     <Drawer.Footer>
       <div class="flex flex-row gap-2 justify-end">
         <Drawer.Close>

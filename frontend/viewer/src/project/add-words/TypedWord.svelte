@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import {Button} from '$lib/components/ui/button';
   import {Input} from '$lib/components/ui/input';
   import {Label} from '$lib/components/ui/label';
@@ -184,7 +185,7 @@
   <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
     <div class="flex flex-col gap-1">
       <Label for="add-word">{$t`Word`} <span class="text-muted-foreground font-normal">{wordWs.name}</span></Label>
-      <Input id="add-word" bind:ref={wordInput} bind:value={draft.current.word} {onkeydown} oninput={forgetWhenEmptied} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
+      <Input id="add-word" {...lettersAttribute(wordWs, false)} bind:ref={wordInput} bind:value={draft.current.word} {onkeydown} oninput={forgetWhenEmptied} enterkeyhint="next" dir="auto" lang={wordWs.wsId}
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck={false} class="h-12 text-lg md:text-lg" />
     </div>
     <div class="flex flex-col gap-1">

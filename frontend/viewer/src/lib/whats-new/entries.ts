@@ -19,6 +19,7 @@ export interface WhatsNewEntry {
  */
 export const whatsNewEntries: readonly WhatsNewEntry[] = [
   {id: 'add-words', headline: msg`Add many words quickly: say them, take photos or type`, showMe: 'add-words', docs: 'fw-lite/add-words'},
+  {id: 'special-letters', headline: msg`Type letters that your keyboard doesn't have, like ŋ or ɓ, with a tap`, docs: 'fw-lite/special-letters'},
   {id: 'review-words', headline: msg`Mark the words you have checked, and see which ones still need checking`, docs: 'fw-lite/review-words'},
   {id: 'meaning-index', headline: msg`Find a word through its meaning in English or another language`, showMe: 'reversal', docs: 'fw-lite/meaning-index'},
   {id: 'default-view', headline: msg`Managers: choose the view that your whole team starts with`, docs: 'fw-lite/views#default-view'},
@@ -26,7 +27,6 @@ export const whatsNewEntries: readonly WhatsNewEntry[] = [
   {id: 'turn-on-audio', headline: msg`Record how words sound. A project manager can now turn this on in the app`, docs: 'fw-lite/record-audio'},
   {id: 'search-more', headline: msg`Search definitions, examples and translations too, with matches highlighted`, docs: 'fw-lite/getting-started#search-your-words'},
   {id: 'word-list', headline: msg`Go to a letter in the word list, or sort the words by meaning`, docs: 'fw-lite/getting-started#work-through-the-list'},
-  {id: 'find-topics', headline: msg`Find a semantic domain by typing an ordinary word`, docs: 'fw-lite/semantic-domains'},
   {id: 'sync-status', headline: msg`See if your changes were sent, and if FieldWorks Classic has them`, docs: 'fw-lite/how-sync-works'},
   {id: 'custom-fields', headline: msg`See and change the text fields that your team added in FieldWorks Classic`, docs: 'fw-lite/custom-fields'},
   {id: 'comments', headline: msg`Write comments and questions about a word for your team`},

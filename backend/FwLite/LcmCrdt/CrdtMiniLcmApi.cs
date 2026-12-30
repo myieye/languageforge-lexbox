@@ -466,6 +466,11 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.GetEntryLetters(query, options);
     }
 
+    public async Task<WordLetters[]> GetWordLetters()
+    {
+        return await entryApi.GetWordLetters();
+    }
+
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await entryApi.BulkCreateEntries(entries);
