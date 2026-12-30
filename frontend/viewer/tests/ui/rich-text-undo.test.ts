@@ -1,4 +1,5 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
+import type {IRichMultiString} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 test.describe('Undo in a rich-text field', () => {
@@ -18,14 +19,17 @@ test.describe('Undo in a rich-text field', () => {
     await note.click();
   });
 
-  async function setNote(page: Page, id: string, text: string, ws = 'en'): Promise<void> {
+  type Span = {text: string; ws: string; bold?: string};
+
+  async function setNote(page: Page, id: string, text: string | Span, ws = 'en'): Promise<void> {
+    const span = typeof text === 'string' ? {text, ws} : text;
     await page.evaluate(
-      async ({id, text, ws}) => {
+      async ({id, span}) => {
         const api = window.__PLAYWRIGHT_UTILS__.demoApi;
         const before = (await api.getEntry(id))!;
-        await api.updateEntry(before, {...before, note: {en: {spans: [{text, ws}]}}});
+        await api.updateEntry(before, {...before, note: {en: {spans: [span]}} as IRichMultiString});
       },
-      {id, text, ws},
+      {id, span},
     );
   }
 
@@ -44,7 +48,7 @@ test.describe('Undo in a rich-text field', () => {
     return page.locator('[data-field-id="literalMeaning"] [contenteditable="true"]').first();
   }
 
-  async function expectSaved(page: Page, text: string, ws = 'en'): Promise<void> {
+  async function expectSaved(page: Page, text: string | Span, ws = 'en'): Promise<void> {
     await note.blur();
     await expect
       .poll(() =>
@@ -53,7 +57,7 @@ test.describe('Undo in a rich-text field', () => {
           entryId,
         ),
       )
-      .toEqual([{text, ws}]);
+      .toEqual([typeof text === 'string' ? {text, ws} : text]);
     // the entry is read again after a save
     await projectPage.entryView.waitForEntrySaved();
   }
@@ -161,6 +165,27 @@ test.describe('Undo in a rich-text field', () => {
     await note.click();
     await undo(page);
     await expect(note).toHaveText('theirs');
+  });
+
+  test("someone else's change of only the writing system or style is shown and kept", async ({page}) => {
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('new');
+    await expectSaved(page, 'new');
+
+    for (const span of [
+      {text: 'new', ws: 'de'},
+      {text: 'new', ws: 'en', bold: 'On'},
+    ]) {
+      await setNote(page, entryId, span);
+      await expect(note.locator('.customized')).toHaveAttribute('title', `Writing system: ${span.ws}`);
+      await note.click();
+      await undo(page);
+      await page.keyboard.press('End');
+      await page.keyboard.type('er');
+      await expectSaved(page, {...span, text: 'newer'});
+      await setNote(page, entryId, 'new');
+      await expect(note).toHaveText('new');
+    }
   });
 
   test("undo doesn't bring in the text of another word", async ({page}) => {

@@ -50,6 +50,7 @@ test.describe('Subsenses', () => {
     expect(run).toBeGreaterThan(move);
     expect(flee).toBeGreaterThan(run);
     expect([walk, stay]).toEqual([run, move]);
+    await expect(headings(page).nth(2).locator('..').getByRole('button', {name: 'Delete Meaning 1.1.1'})).toBeVisible();
   });
 
   test('are only numbered on a phone', async ({page}) => {

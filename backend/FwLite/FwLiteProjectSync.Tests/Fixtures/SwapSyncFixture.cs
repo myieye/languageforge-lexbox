@@ -30,7 +30,8 @@ public class SwapSyncFixture : IAsyncLifetime
 
     public FwDataMiniLcmApi FieldWorks => _fixture.FwDataApi;
     public CrdtMiniLcmApi Server => _fixture.CrdtApi;
-    private DataModel ServerModel => _fixture.Services.GetRequiredService<DataModel>();
+    public IServiceProvider Services => _fixture.Services;
+    public DataModel ServerModel => _fixture.Services.GetRequiredService<DataModel>();
     private LcmCache Cache => FieldWorks.Cache;
     private ILexEntryRepository Entries => Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
 
@@ -95,6 +96,8 @@ public class SwapSyncFixture : IAsyncLifetime
     {
         public CrdtMiniLcmApi Api => api;
         public DataModel Model => scope.ServiceProvider.GetRequiredService<DataModel>();
+        public IServiceProvider Services => scope.ServiceProvider;
+        public T Get<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
         public Task Sync() => Model.SyncWith(server);
         public async Task<Entry> Open(Guid entryId) => (await api.GetEntry(entryId))!;
 

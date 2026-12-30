@@ -16,7 +16,7 @@
   import {AllSelection, EditorState, Selection, TextSelection, type Transaction} from 'prosemirror-state';
   import {keymap} from 'prosemirror-keymap';
   import {baseKeymap} from 'prosemirror-commands';
-  import {closeHistory, undo, redo, history} from 'prosemirror-history';
+  import {closeHistory, undo, redo, history, isHistoryTransaction} from 'prosemirror-history';
   import {onDestroy, onMount, untrack} from 'svelte';
   import {watch} from 'runed';
   import type {HTMLAttributes} from 'svelte/elements';
@@ -63,6 +63,8 @@
   const isUsingKeyboard = new IsUsingKeyboard();
   // isUsingKeyboard.current isn't entirely reliable on mobile due to virtual keyboards
   let pointerDown = false;
+  let isTouch = false;
+  let lastMouseDown = 0;
 
   onMount(() => {
     // docs https://prosemirror.net/docs/
@@ -70,7 +72,8 @@
       state: newState(),
       dispatchTransaction: (transaction) => {
         if (!editor) return;
-        if (transaction.docChanged && !editor.composing) {
+        // the next undo or redo only fits the exact doc that this one leads to
+        if (transaction.docChanged && !editor.composing && !isHistoryTransaction(transaction)) {
           removeEmptiedSpans(transaction);
           addMissingBr(transaction);
         }
@@ -103,6 +106,13 @@
       editable() {
         return !readonly;
       },
+      handleTextInput(view, _from, _to, text) {
+        const {doc, tr} = view.state;
+        if (view.composing || !isEmptied(doc)) return false;
+        tr.replaceWith(0, doc.content.size, textSchema.node('span', {}, textSchema.text(text)));
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1 + text.length)));
+        return true;
+      },
       handlePaste(view, event, slice) {
         const lines = textSlice(event.clipboardData, slice);
         if (!lines) return true; // e.g. a picture
@@ -125,10 +135,12 @@
         return true;
       },
       handleDOMEvents: {
-        pointerdown() {
+        pointerdown(_view, event) {
+          isTouch = event.pointerType === 'touch';
           pointerDown = true;
           setTimeout(() => (pointerDown = false), 100); // yes, apparently we need a decently high timeout value
         },
+        mousedown: onMouseDown,
         focus(editor) {
           if (!isGivingFocusBack()) onfocus(editor, !pointerDown);
         },
@@ -153,6 +165,22 @@
       elementRef?.closest('label') ?? (id ? document.querySelector<HTMLLabelElement>(`label[for="${id}"]`) : undefined);
     if (relatedLabel) return on(relatedLabel, 'click', onFocusTargetClick);
   });
+
+  /**
+   * ProseMirror counts clicks itself: it waits 500 ms for the next one, whatever the system is set to, and the
+   * fourth starts over, so it would take the selection away. Three also only select a single span.
+   */
+  function onMouseDown(view: EditorView, event: MouseEvent): boolean {
+    const isSlow = event.timeStamp - lastMouseDown >= 500;
+    lastMouseDown = event.timeStamp;
+    if (isTouch || event.button !== 0 || event.shiftKey || event.detail < 2) return false;
+    if (event.detail === 2) return isSlow; // then the browser selects the word
+    if (readonly) return true; // the browser selects the text
+    view.focus();
+    selectAll(view);
+    event.preventDefault();
+    return true;
+  }
 
   let prevSelection: Selection | undefined;
   function onfocus(editor: EditorView, viaKeyboard: boolean) {
@@ -243,8 +271,13 @@
 
   /** Otherwise the next text typed would take over the writing system and style of the deleted one. */
   function removeEmptiedSpans(tr: Transaction): void {
-    const hasProps = tr.doc.children.some((span) => Object.keys(span.attrs.richSpan as IRichSpan).length > 0);
-    if (hasProps && !tr.doc.textContent) tr.delete(0, tr.doc.content.size);
+    if (isEmptied(tr.doc)) tr.delete(0, tr.doc.content.size);
+  }
+
+  /** Without text, but with the writing system or style of a deleted one. A composition leaves it like that. */
+  function isEmptied(doc: Node): boolean {
+    const hasProps = doc.children.some((span) => Object.keys(span.attrs.richSpan as IRichSpan).length > 0);
+    return hasProps && !doc.textContent;
   }
 
   function asSaved(doc: Node): Node {
@@ -281,7 +314,7 @@
       tr.setSelection(TextSelection.create(tr.doc, tr.selection.from - 1));
     }
 
-    if (selection.empty) {
+    if (selection.empty && !isEmptied(doc)) {
       view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
       return;
     }
