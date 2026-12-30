@@ -42,7 +42,7 @@
     };
   }
 
-  // The words on the button in CustomViewEntityFields
+  // The words on the button in ReadOnlyToggle
   const canBeEdited = $derived($t`Can be edited`);
 
   let saving = $state(false);

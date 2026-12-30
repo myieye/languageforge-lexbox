@@ -193,11 +193,11 @@ msgstr "{0} 해결됨"
 msgid "{0} Server"
 msgstr "{0} 서버"
 
-#: src/lib/views/custom/CustomViewEntityFields.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
 msgid "{0}: can be edited"
 msgstr ""
 
-#: src/lib/views/custom/CustomViewEntityFields.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
 msgid "{0}: read-only"
 msgstr ""
 
@@ -911,8 +911,8 @@ msgid "Can access the internet (and could send dictionary data there)"
 msgstr ""
 
 #. Button behind a field in the form for a custom view. Pressing it changes it to "Read-only".
-#: src/lib/views/custom/CustomViewEntityFields.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
 msgid "Can be edited"
 msgstr ""
 
@@ -3884,7 +3884,7 @@ msgstr ""
 
 #: src/lib/components/editor/field/field-title.svelte
 #: src/lib/plugins/PluginsView.svelte
-#: src/lib/views/custom/CustomViewEntityFields.svelte
+#: src/lib/views/custom/ReadOnlyToggle.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/browse/ReadonlyChip.svelte
