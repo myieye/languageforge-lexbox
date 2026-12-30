@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using LcmCrdt.Changes;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony.Core;
+using SystemTextJsonPatch;
 using Xunit.Abstractions;
 
 namespace LcmCrdt.Tests.Reviews;
@@ -22,7 +24,15 @@ public class RandomHistoryTests(ITestOutputHelper output)
     [Theory, InlineData(1), InlineData(3), InlineData(158), InlineData(1036), InlineData(5119)]
     public Task AReviewedWordLooksAsItWasSeen(int seed) => Run(seed);
 
-    private async Task Run(int seed)
+    /// <summary>Also with what changes a word through something else, and with senses that are restored, some of them in another word</summary>
+    [Theory, InlineData(11), InlineData(12), InlineData(13)]
+    public Task TheListAgreesWithTheWords(int seed) => Run(seed, withMore: true);
+
+    private readonly HashSet<(Guid SenseId, Guid EntryId)> _deletedSenses = [];
+    private Guid[] _partsOfSpeech = [];
+    private Guid[] _domains = [];
+
+    private async Task Run(int seed, bool withMore = false)
     {
         var random = new Random(seed);
         await using var a = MiniLcmApiFixture.Create();
@@ -34,6 +44,11 @@ public class RandomHistoryTests(ITestOutputHelper output)
         MiniLcmApiFixture[] devices = [a, b, c];
         var words = new List<Guid>();
         foreach (var word in new[] { "one", "two", "three", "four" }) words.Add((await a.SeedEntry(word)).Id);
+        if (withMore)
+        {
+            _partsOfSpeech = [(await a.Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { ["en"] = "noun" } })).Id, (await a.Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { ["en"] = "verb" } })).Id];
+            _domains = [(await a.Api.CreateSemanticDomain(new() { Id = Guid.NewGuid(), Code = "1", Name = { ["en"] = "sky" } })).Id];
+        }
         await a.SyncWith(b);
         await a.SyncWith(c);
         var looks = new Dictionary<(int Device, Guid Word), Look>();
@@ -42,16 +57,22 @@ public class RandomHistoryTests(ITestOutputHelper output)
             for (var step = 0; step < 50; step++)
             {
                 var d = random.Next(devices.Length);
-                await Step(random, devices[d], d, words, looks);
+                if (withMore && random.Next(3) == 0) await OtherStep(random, devices[d], d, words);
+                else await Step(random, devices[d], d, words, looks);
                 await ListAgrees(devices[d], words);
                 if (random.Next(4) != 0) continue;
                 var other = (d + random.Next(1, devices.Length)) % devices.Length;
                 _log.Add($"sync {d} {other}");
                 await devices[d].SyncWith(devices[other]);
-                await Check(devices[d], words);
-                await Check(devices[other], words);
+                foreach (var device in new[] { devices[d], devices[other] })
+                {
+                    await ListAgrees(device, words);
+                    if (!withMore) await Check(device, words);
+                }
             }
             foreach (var device in devices.Concat(devices)) await a.SyncWith(device);
+            foreach (var device in devices) await ListAgrees(device, words);
+            if (withMore) return; //the text that Check compares doesn't have what these change
             var answers = new List<ReviewState[]>();
             foreach (var device in devices)
             {
@@ -70,6 +91,52 @@ public class RandomHistoryTests(ITestOutputHelper output)
         {
             output.WriteLine($"{_reviewed} reviewed, {_stale} stale");
             output.WriteLine(string.Join('\n', _log));
+        }
+    }
+
+    private async Task OtherStep(Random random, MiniLcmApiFixture device, int d, List<Guid> words)
+    {
+        T Pick<T>(IReadOnlyList<T> from) => from[random.Next(from.Count)];
+        var api = device.Api;
+        if (await api.GetEntry(Pick(words)) is not { } entry) return;
+        var sense = entry.Senses.Count == 0 ? null : Pick(entry.Senses);
+        var action = random.Next(16);
+        _log.Add($"{d} word {words.IndexOf(entry.Id)} other action {action}");
+        switch (action)
+        {
+            case 0 or 1 when sense is not null:
+                await api.DeleteSense(entry.Id, sense.Id);
+                _deletedSenses.Add((sense.Id, entry.Id));
+                break;
+            case 2 or 3 or 4 when _deletedSenses.Count > 0:
+                var restored = Pick(_deletedSenses.ToArray());
+                await device.Add(new JsonPatchChange<Sense>(restored.SenseId, new JsonPatchDocument<Sense>()
+                    .Replace(s => s.DeletedAt, null).Replace(s => s.EntryId, random.Next(2) == 0 ? restored.EntryId : entry.Id)));
+                break;
+            case 5 or 6 when sense is not null:
+                await api.SetSensePartOfSpeech(sense.Id, Pick(_partsOfSpeech));
+                break;
+            case 7 when sense is not null:
+                await api.AddSemanticDomainToSense(sense.Id, (await api.GetSemanticDomain(_domains[0]))!);
+                break;
+            case 8 when sense is { SemanticDomains.Count: > 0 }:
+                await api.RemoveSemanticDomainFromSense(sense.Id, _domains[0]);
+                break;
+            case 9 when await api.GetPartOfSpeech(_partsOfSpeech[1]) is not null:
+                await api.UpdatePartOfSpeech(_partsOfSpeech[1], new UpdateObjectInput<PartOfSpeech>().Set(p => p.Name["en"], $"verb {_log.Count}"));
+                break;
+            case 10 when random.Next(3) == 0 && await api.GetPartOfSpeech(_partsOfSpeech[0]) is not null:
+                await api.DeletePartOfSpeech(_partsOfSpeech[0]);
+                _partsOfSpeech = [_partsOfSpeech[1], _partsOfSpeech[1]];
+                break;
+            case 11: //one commit that edits a word and marks another one
+                var marked = (await api.GetEntryReviews([Pick(words)])).Single();
+                await device.Add(new JsonPatchChange<Entry>(entry.Id, new JsonPatchDocument<Entry>().Replace(e => e.CitationForm["en"], $"{_log.Count}")),
+                    new SetReviewMarkChange(ReviewMark.IdFor(marked.EntryId), marked.EntryId, marked.Seen));
+                break;
+            case > 11: //or there is hardly ever a mark for the next steps to make stale
+                await device.Mark([.. await api.GetEntries().Select(e => e.Id).ToArrayAsync()]);
+                break;
         }
     }
 

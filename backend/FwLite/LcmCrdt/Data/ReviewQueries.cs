@@ -194,6 +194,12 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
         JsonPatchChange<Entry>.TypeName, JsonPatchChange<Sense>.TypeName, JsonPatchChange<ExampleSentence>.TypeName,
         nameof(SetPartOfSpeechChange), nameof(AddSemanticDomainChange), nameof(RemoveSemanticDomainChange), nameof(SetReviewMarkChange)
     ];
+    /// <summary>A patch that restores something or puts it into another word also touches the word it was in</summary>
+    private const string MovesOrRestores =
+        $"""
+        EXISTS (SELECT 1 FROM json_each(coalesce(json_extract("Change", '$.PatchDocument'), json_extract("Change", '$.patchDocument'))) op
+            WHERE lower(coalesce(json_extract(op.value, '$.path'), json_extract(op.value, '$.Path'))) IN ('/deletedat', '/entryid', '/senseid'))
+        """;
     private const int MaxEdits = 500;
 
     /// <returns>Null when the commits since have more than edits of single words, or edit something that isn't there any more</returns>
@@ -202,7 +208,7 @@ public class ReviewQueries(IOptions<HarmonyConfig> harmonyConfig, IMemoryCache c
         //SQLite may number the rows anew, or use a number again after a commit was removed. Then the kept one isn't in its place
         var edits = await Query(dbContext,
             $"""
-            SELECT coalesce(e.Id, s.EntryId, xs.EntryId, r.EntryId), {ChangeType} IN ({SqlList(EditsOfOneWord)})
+            SELECT coalesce(e.Id, s.EntryId, xs.EntryId, r.EntryId), {ChangeType} IN ({SqlList(EditsOfOneWord)}) AND NOT {MovesOrRestores}
             FROM Commits k CROSS JOIN ChangeEntities c ON c.CommitId = k.Id
                 LEFT JOIN Entry e ON e.Id = c.EntityId
                 LEFT JOIN Sense s ON s.Id = c.EntityId
