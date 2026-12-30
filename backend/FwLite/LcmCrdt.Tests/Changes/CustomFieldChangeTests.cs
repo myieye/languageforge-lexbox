@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using Microsoft.EntityFrameworkCore;
@@ -460,6 +461,66 @@ public class CustomFieldChangeTests
         var read = JsonSerializer.Deserialize<IChange>(json, Options)!;
         read.Should().BeOfType(change.GetType());
         JsonSerializer.Serialize(read, Options).Should().Be(json);
+    }
+
+    private const string EditId = "bce3ca36-fddd-5539-8cd4-5c70ecbbf8fc";
+
+    private static string EditJson(string members) => $$"""{"$type":"EditCustomFieldDefinitionChange",{{members}}"EntityId":"{{EditId}}"}""";
+
+    /// <summary>
+    /// A member that is missing leaves the field as it is, so that an app that doesn't know a later member doesn't empty it.
+    /// Null is something else: no help text. What is read is also sent on, so it must not turn one into the other.
+    /// </summary>
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("\"Label\":\"Who\",", "label")]
+    [InlineData("\"Help\":null,", "help")]
+    [InlineData("\"Help\":\"other\",", "help")]
+    [InlineData("\"WsSelector\":0,", "wsSelector")]
+    [InlineData("\"ValuesAreSynced\":false,", "valuesAreSynced")]
+    [InlineData("\"Label\":\"Who\",\"AddedByALaterApp\":{\"Text\":null},", "label")]
+    public async Task AMemberThatAnEditOfADefinitionLacks_IsUnchanged(string members, string changed)
+    {
+        await using var device = MiniLcmApiFixture.Create();
+        await device.InitializeAsync();
+        var field = Field() with { Label = "Speaker's name", Help = "help" };
+        field.Id.Should().Be(EditId);
+        await device.Api.CreateCustomFieldDefinition(field);
+        var json = EditJson(members);
+        foreach (var options in new[] { Options, TestJsonOptions.Sync() })
+        {
+            var sentOn = JsonNode.Parse(JsonSerializer.Serialize(JsonSerializer.Deserialize<IChange>(json, options), options))!.AsObject();
+            sentOn.Select(m => m.Key.ToLowerInvariant()).Should().BeEquivalentTo(JsonNode.Parse(json)!.AsObject().Select(m => m.Key.ToLowerInvariant()));
+        }
+        JsonNode.DeepEquals(JsonNode.Parse(JsonSerializer.Serialize(JsonSerializer.Deserialize<IChange>(json, Options), Options)), JsonNode.Parse(json)).Should().BeTrue();
+
+        await device.DataModel.AddChange(Guid.NewGuid(), JsonSerializer.Deserialize<IChange>(json, Options)!);
+
+        var expected = field with
+        {
+            Label = changed == "label" ? "Who" : field.Label,
+            Help = changed != "help" ? field.Help : members.Contains("null") ? null : "other",
+            WsSelector = changed == "wsSelector" ? 0 : field.WsSelector,
+            ValuesAreSynced = changed != "valuesAreSynced"
+        };
+        (await device.Api.GetCustomFieldDefinitions().ToArrayAsync()).Should().Equal(expected);
+        await device.DataModel.RegenerateSnapshots();
+        (await device.Api.GetCustomFieldDefinitions().ToArrayAsync()).Should().Equal(expected);
+    }
+
+    /// <summary>Two edits of different members both stay, in any order of arrival</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task EditsOfDifferentMembersOnTwoDevices_BothStay(bool order)
+    {
+        await using var devices = await TwoDevices.Create();
+        var field = Field();
+        await Seed(devices.First, field);
+        await devices.Sync();
+        await devices.First.DataModel.AddChange(Guid.NewGuid(), JsonSerializer.Deserialize<IChange>(EditJson("\"Help\":\"help\","), Options)!);
+        await devices.Second.DataModel.AddChange(Guid.NewGuid(), JsonSerializer.Deserialize<IChange>(EditJson("\"Label\":\"Who\","), Options)!);
+        await devices.Sync(order);
+        await devices.ShouldBothHave(async d => (await d.Api.GetCustomFieldDefinitions().ToArrayAsync()).Select(f => $"{f.Label} {f.Help} {f.WsSelector} {f.ValuesAreSynced}").ToArray(),
+            "Who help -3 True");
     }
 
     [Theory]
