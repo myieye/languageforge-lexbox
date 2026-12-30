@@ -31,6 +31,7 @@ public class LocalSyncService(
         var syncResults = await syncResultsProcessor.SyncWith(remote);
         if (syncResults.IsSynced)
         {
+            syncResults = await syncResultsProcessor.RestoreLateParts(remote, syncResults, [.. syncResults.MissingFromLocal, .. syncResults.MissingFromRemote]);
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await syncResultsProcessor.SendNotifications(syncResults);
         }

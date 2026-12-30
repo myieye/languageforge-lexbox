@@ -115,6 +115,7 @@ public class SyncService(
                 return syncResults;
             }
             logger.LogInformation("Synced project {ProjectName} with server", project.Name);
+            syncResults = await syncResultsProcessor.RestoreLateParts(remoteModel, syncResults, [.. syncResults.MissingFromLocal, .. syncResults.MissingFromRemote]);
             await syncRepository.UpdateSyncDate(syncDate, await CommitsOnServer(remoteModel, unsyncedCommits, syncResults));
             RememberLastSyncDate(project.Id);
             // After the sync date, so listeners that count unsent changes don't count the ones just sent
