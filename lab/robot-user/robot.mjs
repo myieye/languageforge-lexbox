@@ -272,6 +272,7 @@ export class Robot {
   // ---- actions
   async do({a, r, ms}) {
     if (this.healthy) await this.p.waitForFunction(() => !/Opening project|Loading/.test(document.body.innerText), undefined, {timeout: 12000}).catch(() => {});
+    await this.reloadBlank();
     const entry = this.openEntry();
     if (!['type', 'crashTab', 'freeze', 'lock', 'longLock', 'otherText', 'otherAdds', 'otherDeletes', 'killApp', 'window', 'otherPicks'].includes(a)) this.left();
     const act = async () => {
@@ -421,6 +422,15 @@ export class Robot {
     if (this.p.url().startsWith('about:')) await this.goto(`/project/${this.code}/browse`);
   }
   async reload() { await this.p.reload({timeout: 40000}); await this.ready(); }
+  /** When the backend dies while the page loads, the page stays empty: a person loads it again. */
+  async reloadBlank() {
+    const blank = () => this.p.evaluate(() => !document.body.innerText.trim()).catch(() => false);
+    if (!this.healthy || !(await blank())) return;
+    await wait(3000);
+    if (!(await blank())) return;
+    this.note('  an empty page, loaded again');
+    await this.reload();
+  }
   /** Something in the menu at the side, which has to be opened on a phone */
   async menu(name) {
     const link = this.p.locator('[data-sidebar] a, [data-sidebar] button').filter({hasText: name});
@@ -504,6 +514,7 @@ export async function history(app, template, actions, options = {}) {
     robot.left();
     await robot.sync().catch(() => {});
     for (const p of robot.pages) { robot.p = p; await robot.leave([0.9]); robot.left(p); }
+    for (const p of robot.pages) { robot.p = p; await robot.reloadBlank(); }
     // an edit that was under way when the project was left is finished when it opens again
     for (const p of robot.pages) if (!p.url().includes(robot.code)) { robot.p = p; robot.note('  not in the project:', p.url()); await robot.goto(`/project/${robot.code}/browse`); }
     ({findings, notes} = await settle(robot, 'at the end'));

@@ -51,14 +51,14 @@ export const moves = {
     await this.app.api(this.code, 'PUT', 'entry/' + id, {before: e, after});
     this.model.expect(added + '/@in', example ? s.id : id);
     this.model.expect(added + (example ? '/sentence/seh' : '/gloss/en'), t);
-    await wait(700);
+    await this.p.locator('button[title^="Move Meaning"],button[title^="Move Sense"],button[title^="Move Example"]').first().waitFor({timeout: 5000}).catch(() => {});
     return `(somebody else added ${added}) `;
   },
   /** A new word, or a new meaning for one that exists, is saved slowly, and somebody types on until the dialog is gone and a while longer. */
   async typeOver([which, how, slow, speed]) {
     await this.recover();
     await this.escapeAll();
-    const known = new Set([...(await this.stored()).keys()].map((k) => k.split('/')[0]));
+    const known = new Set([...(await this.stored()).keys()].map((k) => k.split('/')[0])), had = strays(await this.app.api(this.code, 'GET', 'entries?count=100000'));
     let done;
     if (how < 0.4) done = await this.addToExisting([which, 0.9, 0, speed], () => this.keepTyping(slow));
     else {
@@ -66,6 +66,13 @@ export const moves = {
       else if (!(await this.click(this.p.getByRole('button', {name: /^New word$/})))) return 'no button';
       await wait(400);
       await this.sync();
+      for (let i = 0; i < 3 && this.p.robot.item?.values.size; i++) { // a draft from before
+        await this.cancel();
+        await this.sync();
+        await this.click(this.p.getByRole('button', {name: /^New word$/}));
+        await wait(400);
+        await this.sync();
+      }
       if (this.p.robot.item?.kind !== 'word' || this.p.robot.item.values.size) return 'instead continued a draft';
       done = await this.type([0, 1, 0, speed], 'lexemeForm') + ', ' + await this.type([0, 1, 0, speed], 'gloss');
       this.p.robot.item.trying = true;
@@ -75,7 +82,7 @@ export const moves = {
     await wait(300);
     await this.p.evaluate(() => document.activeElement?.blur());
     await wait(900);
-    const wrong = strays(await this.app.api(this.code, 'GET', 'entries?count=100000')).filter((k) => known.has(k.split('/')[0]) || !k.endsWith('/gloss'));
+    const wrong = strays(await this.app.api(this.code, 'GET', 'entries?count=100000')).filter((k) => !had.includes(k)).filter((k) => known.has(k.split('/')[0]) || !k.endsWith('/gloss'));
     if (wrong.length) this.problems.push({kind: 'letters typed while the dialog closed', place: wrong.join(), expected: '', found: STRAY});
     return done;
   },

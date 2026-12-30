@@ -247,7 +247,7 @@ export class Model {
       }
       for (const [id, places] of mine) for (const [place, v] of places) if (!place.startsWith('@') && !later(id, place) && !this.loose.size && !this.items.some((i) => [...i.values].some(([p, x]) => p === place && fits(tidy(x), v))) && place !== 'file' && !(item.topic && place.startsWith('domain/')) && !(item.maybeRecording && /^sil-media:/.test(v)))
         findings.push({kind: 'unexpected text in new ' + item.kind, place: id + '/' + place, expected: '', found: v});
-      if (item.parent && item.kind !== 'word' && !mine.some(([, places]) => places.get('@in') === item.parent) && !this.removed.has(item.parent))
+      if (item.parent && item.kind !== 'word' && !mine.some(([, places]) => places.get('@in') === item.parent) && !this.removed.has(item.parent) && !this.loose.has(item.parent))
         findings.push({kind: item.kind + ' in the wrong place', expected: item.parent, found: mine.map(([, v]) => v.get('@in'))});
     }
     for (const [id, places] of added) if (!seen.has(id) && !this.loose.size && !(places.size === 1 && seen.has(places.get('@in')))) findings.push({kind: 'unexpected object', place: id, expected: '', found: Object.fromEntries(places)});

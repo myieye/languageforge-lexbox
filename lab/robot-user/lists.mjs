@@ -19,7 +19,7 @@ export const lists = {
         const above = anchors.filter((a) => a.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.id.match(/\d+/g)?.map((n) => n - 1);
         const ofWord = !above || /^(lexemeForm|citationForm|components|variants|variantOf)$/.test(field);
         const object = !json ? undefined : ofWord ? json : above.length === 1 ? json.senses[above[0]] : json.senses[above[0]]?.exampleSentences[above[1]];
-        return {i, dialog: !!dialogs.length, field, id: dialogs.length ? undefined : object?.id, ofWord, text: (e.innerText || e.title).trim()};
+        return {i, dialog: !!dialogs.length, field, id: dialogs.length ? undefined : object?.id, ofWord, text: e.innerText.trim() || e.title};
       });
     }, selector);
   },

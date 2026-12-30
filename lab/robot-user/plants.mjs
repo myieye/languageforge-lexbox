@@ -33,6 +33,8 @@ export const plants = {
   hiddenMeaning: {find: 'takeDraft(entry().id, entry().senses) ??', replace: ''},
   hiddenWord: {find: 'if (wanted) continueDraft(wanted);\n\t\t\telse startNew(unfinished[0]);', replace: 'startNew();'},
   hiddenCaption: {find: 'const draft = drafts.get($$props.draftId);\n\t\tconst { merged', replace: 'const draft = undefined;\n\t\tconst { merged'},
+  /** An added word opens in its first field, while somebody may still be typing. */
+  stray: {find: 'if (dialogsService.addedEntryId === get(entry).id) return focusArea(get(editorRef), get(headwordTitle));', replace: ''},
   /** A moved meaning, or example, is only shown in its new place. */
   move: {find: 'entry(entry().senses = moveSenseTo(entry().senses, sense, siblingIndex), true);\n\t\tonSenseChange(sense);', replace: 'entry(entry().senses = moveSenseTo(entry().senses, sense, siblingIndex), true);'},
   moveExample: {find: 'sense.exampleSentences.splice(i, 0, example);\n\t\tonExampleChange(sense, example);', replace: 'sense.exampleSentences.splice(i, 0, example);'},

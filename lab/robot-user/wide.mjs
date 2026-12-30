@@ -36,17 +36,15 @@ export const wide = {
   async deleteMeaning([which]) {
     const ids = await this.shownIds();
     if (!ids?.senses.length) return 'nowhere';
-    const n = Math.floor(which * ids.senses.length);
-    if (!(await this.click(this.p.getByRole('button', {name: `Delete Meaning ${n + 1}`, exact: true}).or(this.p.getByRole('button', {name: `Delete Sense ${n + 1}`, exact: true}))))) return 'no button';
-    return this.confirmDelete(ids.senses[n].id);
+    const s = pick((await this.spots('button[title^="Delete Meaning"],button[title^="Delete Sense"]')).filter((s) => s.id), which);
+    if (!s || !(await this.click(this.spot(s)))) return 'no button';
+    return this.confirmDelete(s.id);
   },
   async deleteExample([which]) {
-    const ids = await this.shownIds();
-    const all = ids?.senses.flatMap((s, i) => s.examples.map((id, j) => ({id, name: new RegExp(`^Delete Example ${j + 1}, (Meaning|Sense) ${i + 1}$`)}))) ?? [];
-    if (!all.length) return 'nowhere';
-    const x = pick(all, which);
-    if (!(await this.click(this.p.getByRole('button', {name: x.name})))) return 'no button';
-    return this.confirmDelete(x.id);
+    if (!this.openEntry()) return 'nowhere';
+    const s = pick((await this.spots('button[title^="Delete Example"]')).filter((s) => s.id), which);
+    if (!s || !(await this.click(this.spot(s)))) return 'no button';
+    return this.confirmDelete(s.id);
   },
   async deleteWord([, back]) {
     const id = this.openEntry();
@@ -70,7 +68,7 @@ export const wide = {
   /** An older version of a meaning, from its history */
   async version([which, version]) {
     const ids = await this.shownIds(), n = Math.floor(which * (ids?.senses.length ?? 0));
-    if (!ids?.senses.length || !(await this.click(this.p.getByRole('button', {name: new RegExp(`^History of (Meaning|Sense) ${n + 1}$`)})))) return 'nowhere';
+    if (!ids?.senses.length || !(await this.click(this.spot((await this.spots('button[title^="History of "]')).find((s) => s.id === ids.senses[n].id) ?? {i: 'none'})))) return 'nowhere';
     await wait(900);
     const rows = this.dialog().locator('[role=row],[role=option],li button,[data-row]').filter({hasText: /\w/}), count = await rows.count();
     if (count) await this.click(rows.nth(Math.floor(version * count)));
@@ -199,6 +197,9 @@ export const wide = {
     const p = this.p, unsaved = await this.unsaved(p);
     // unsent edits and drafts are kept per tab: a known limit
     await this.lose(p, {all: !this.healthy || !!unsaved});
+    // the text of the field that has the focus is only sent while the tab closes, and that can be too late: the same limit
+    const last = p.robot.edits.at(-1);
+    if (last?.key && await p.evaluate(() => !!document.activeElement?.closest('input,[contenteditable=true]')).catch(() => true)) this.model.allow(last.key, last.before);
     const closed = new Promise((r) => p.once('close', r));
     await p.close({runBeforeUnload: true});
     await Promise.race([closed, wait(5000)]);
