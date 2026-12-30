@@ -83,8 +83,9 @@ public static class MorphoSyntaxExtensions
     /// </summary>
     private static void KeepMsasThatOnlyTextsName(ILexSense[] senses)
     {
-        var msas = senses.SelectMany(sense => sense.ReferringObjects.OfType<IWfiMorphBundle>()).Select(bundle => bundle.MsaRA).OfType<IMoMorphSynAnalysis>();
-        foreach (var msa in msas.Distinct().Where(msa => msa.Owner is ILexEntry && msa.ReferringObjects.All(user => user is IWfiMorphBundle)).ToArray())
+        var msas = senses.SelectMany(sense => sense.ReferringObjects.OfType<IWfiMorphBundle>()).Select(bundle => bundle.MsaRA).OfType<IMoMorphSynAnalysis>().Distinct().ToArray();
+        foreach (var msa in msas) KeepMsaWithinItsEntry(msa);
+        foreach (var msa in msas.Where(msa => msa.Owner is ILexEntry && msa.ReferringObjects.All(user => user is IWfiMorphBundle)).ToArray())
         {
             var others = msa.ReferringObjects.OfType<IWfiMorphBundle>().Where(bundle => !senses.Contains(bundle.SenseRA)).ToArray();
             if (others.Length == 0) continue;
