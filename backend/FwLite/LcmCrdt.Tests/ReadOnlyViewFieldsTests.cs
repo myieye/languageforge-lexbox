@@ -246,6 +246,24 @@ public class ReadOnlyViewFieldsTests : IAsyncLifetime
         Task Add(string json) => _first.DataModel.AddChange(Guid.NewGuid(), JsonSerializer.Deserialize<IChange>(json, options)!);
     }
 
+    /// <summary>
+    /// The room that is left: a member of its own for each later setting is kept, whatever it holds, and read-only works beside it.
+    /// The lists that exist can never hold anything but ids: then the whole change can't be read
+    /// </summary>
+    [Fact]
+    public void ALaterSettingIsKept_ButTheShapeOfTheListsIsForEver()
+    {
+        var options = TestJsonOptions.Harmony();
+        var later = Read("""
+            "ReadOnlyEntryFields":["note"],"FillableEntryFields":["note"],"EntryFieldSettings":{"note":{"Rows":3}},
+            """);
+        later.Should().BeOfType<EditCustomViewChange>().Which.ReadOnlyEntryFields.Should().Equal("note");
+        JsonSerializer.Serialize(later, options).Should().Contain("\"FillableEntryFields\":[\"note\"]").And.Contain("\"EntryFieldSettings\":{\"note\":{\"Rows\":3}}");
+        Read("\"ReadOnlyEntryFields\":[{\"FieldId\":\"note\"}],").Should().BeOfType<OpaqueChange>();
+
+        IChange Read(string members) => JsonSerializer.Deserialize<IChange>(OldEdit.Replace("\"EntityId\"", members + "\"EntityId\""), options)!;
+    }
+
     /// <summary>Hands the marks over under a name that the receiving device doesn't know, and gives them their own name back on the way out</summary>
     private class WithoutReadOnlyFields(ISyncable oldApp, JsonSerializerOptions options) : ISyncable
     {

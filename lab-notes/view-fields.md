@@ -1,6 +1,6 @@
 # Read-only fields in custom views
 
-Design with a working prototype, on `claude/lab-view-fields`. It also judges two smaller wishes: languages per field, and hiding a language whose box is empty. Status: not read by a critic yet.
+Design with a working prototype, on `claude/lab-view-fields`. It also judges two smaller wishes: languages per field, and hiding a language whose box is empty. Status: read by a critic. **[The specification at the end](#11-specification) wins** over everything above it.
 
 | Wish | Verdict |
 | --- | --- |
@@ -108,7 +108,7 @@ Each new setting of a field gets members of its own beside these, such as `OnlyW
 Every field is wrapped in `Editor.Field.Root` with its id. That component now looks the id up in the current view. **The basic editors ask it** (`useFieldReadonly` in `field-root.svelte`), in addition to the `readonly` that they are told. The word, meaning and example editors know nothing about it, and neither does a new field.
 
 - Asked by: the four text editors, `Select`, `MultiSelect`, `ItemList` (all links between words) and `PicturesEditor`. Recordings are inside the text editors.
-- Custom fields and variants use the same basic editors, so they should obey without a change. That is from the code, not tried.
+- Custom fields use the same basic editors, so they should obey without a change. That is from the code, not tried. Variants need one, see the critic's section.
 - The lock is shown only if an editor was really blocked by the view.
 - **The test finds the fields by itself:** it opens a word in Classic, which shows every field, makes a view with all of them read-only, and looks for anything editable. A new field with an editor that doesn't ask fails there.
 
@@ -162,3 +162,101 @@ The server can be updated before or after the apps.
 1. Is "every shown field can be filled in for something new" right, or should a new word leave out read-only fields that aren't required?
 2. Should the buttons for adding and deleting go away when everything is read-only, although the mark is on fields?
 3. Is a lost mark acceptable when an old app takes a field out and puts it back in two saves?
+
+## 10. Critic
+
+**Verdict: the format is ready to build.** No name or shape in it had to change. Two faults in *when* the marks are written are fixed here, because each of them lost another manager's marks. One hole was found in the "one place".
+
+### What real releases do
+
+A change of each kind was given to the real code of four releases: receive, replay everything, edit the view, pass everything on.
+
+| Release | Member on the change | Mark inside a field | A type it doesn't know |
+| --- | --- | --- | --- |
+| December 1, 2026 | **Kept**, passed on, and still there after an edit of its own | Lost | Kept |
+| November 26, 2026 | **Lost** | Lost | Kept |
+| October 28, 2026 (.NET 10 code, run on .NET 11) | **Lost** | Lost | Stops syncing |
+| August 4, 2026 (the same) | **Lost** | Lost | Stops syncing |
+
+- The first claim is right: a mark inside a field is lost for good, in every release.
+- **The counter-claim, that members survive in every release, is wrong.** Only December 1 and later keep them. Custom views have been in releases since April, so there are eight months of releases that lose them, as section 2 says.
+- That is acceptable. Lexbox keeps the full change, so only the device that hasn't been updated is affected, and what it lacks is guidance. It is put right the next time somebody changes the marks of that part. A type of its own would survive in the November releases, but older ones and FwHeadless stop syncing at it. That is worse.
+- Such a device can hand its shortened copy to others by folder or Wi-Fi once it is updated. That is so for every member that is ever added, and isn't a reason against this one.
+
+### Changed
+
+| Fault | Now | Test, seen failing first |
+| --- | --- | --- |
+| **Hiding a marked field wiped another manager's marks.** Fewer fields had a mark afterwards, so the whole list was sent | The list is left out if the marks of the fields that are still shown are the same. The field that goes loses its mark by itself | `HidingAMarkedField_KeepsWhatAnotherManagerMarked` |
+| **Saving a form that was opened before a sync wiped the marks that had arrived.** They were compared with the view as it is now, not as the manager saw it | `UpdateCustomView(customView, before)`: the form gives the view that it opened | `ARenameInAFormOpenedBeforeASync_KeepsTheMarksThatArrived` |
+| "A new field with an editor that doesn't ask fails" is not true for what is behind a closed menu | A test that opens the menu of a link. With the links left editable it fails, and `every field can be made read-only` still passes | `a link in a read-only field can be followed but not removed` |
+
+The name, base and field lists of an old form still win as a whole, as before this feature.
+
+### Kept, after an attack
+
+- **"Unchanged" and "none".** Left out and `null` are the same: unchanged in an edit, none in a create. `[]` is none. 25 random histories on three devices, with older apps and old forms among them, ended the same everywhere and after a replay (not committed).
+- **Marks for fields that aren't shown** are ignored, and so are unknown ids, `custom-…` ids of a deleted field and double ones. Nothing remembers them: a field that comes back has no mark (`MarksOfFieldsThatAreNotShown_AreIgnored_AndNullMeansLeftOut`). A custom field that only gets a new label keeps its id, and so its mark.
+- **Two managers who mark different fields of one part offline:** the later list wins. The field lists work the same way. A change per field would cure it, but then a view would be stored in two ways.
+- **One map from field to settings instead of lists: no.** An app that knows the map but not a new setting inside it drops the setting when it reads the change (tried). A member of its own is kept (`ALaterSettingIsKept_ButTheShapeOfTheListsIsForEver`). Three more members per setting is the price, and there won't be many.
+- **The default view (#333)** follows the same rule: a member that is left out means unchanged. There, `null` is a value of its own ("no default"), and is always written. Here nothing needs that, because `[]` says it.
+- **ADR 0003, rule 6** is met: both changes have the members, and one model version lists both.
+- **#267 is really needed.** An app without it leaves the marks that an older app stored unread, because of the small first letter. This must not be released before it or without it.
+- **Restoring a view** isn't possible today; restoring from History is for words. If it comes, it must save the older *view* with `UpdateCustomView`, and never send an older *change* again: what that change left out would then mean something else.
+
+### As a user
+
+- **"Read-only only when it is already filled in": nobody was found who asks for it.** The public issue and forum topic want limits by field. It also has a trap: the first letter that is saved locks the box, typing mistake included. Don't build it now. There is room: a later list such as `FillableEntryFields`, for fields that are *also* in the read-only list. An app that doesn't know it then keeps the field read-only, which is the safe side.
+- **By language is the likelier next wish:** somebody who fills in one language of the gloss, but must leave the other one alone. This feature can't do that. There is room for it too, as lists beside `Vernacular` and `Analysis`.
+- **A new word** can be added in a view where everything is read-only (now tested). After that the marks count, so a typing mistake in it can only be corrected in another view. The lock says so. Acceptable.
+- **Tasks** still let people edit a read-only field. Section 3 is right that they must not be offered. That has to be done before a release.
+- **Switching the view** is explained by the lock, and what is being typed is saved.
+
+### As a maintainer: is one place enough?
+
+For the fields, yes. Whole meanings and examples need the second place that they have, in `EntryEditor`.
+
+| | Obeys? |
+| --- | --- |
+| Text, pickers, recordings, pictures with their caption, links between words | Yes |
+| Order, move and delete of a meaning or example | Only when every shown field of it is read-only. As designed |
+| **The types of a variant** (on the combined branch) | **No.** Their menu in `VariantLinks` looks only at its own `readonly`. It has to ask `useFieldReadonly`. Read in the code, not run |
+| Custom fields | Should. Read in the code, not run |
+| The word's own window | Yes, by the code. It opens from the Activity view and a task's list, not from a link |
+| Deleting or merging words, restoring, plugins | No, on purpose |
+
+So the rule for a new editor is: whatever offers a change, also inside a menu, asks `useFieldReadonly`, and its test opens the menu.
+
+### The questions of section 9
+
+1. **Yes, every shown field** can be filled in for something new. Leaving some out would hide the reason.
+2. **Yes, the buttons go** when everything is read-only. While one field can be edited, deleting stays possible, as for a whole word, and still asks first.
+3. **Yes, acceptable.** Remembering marks of hidden fields would need a new column, for a rare case that one press repairs.
+
+### Not tested
+
+The form with a real backend, two real apps, a phone, FwHeadless, and the combined branch. The old releases ran as their real code inside a test, not as installed apps. No CI has run.
+
+## 11. Specification
+
+**Permanent from the first release:**
+
+1. `CreateCustomViewChange` and `EditCustomViewChange` have three optional members: `ReadOnlyEntryFields`, `ReadOnlySenseFields`, `ReadOnlyExampleFields`.
+2. Each is a list of strings: field ids, spelled as `FieldId` is in the list of the same part, `custom-<definition id>` included. The order means nothing. **They never hold anything else:** an app can't read the whole change if they do.
+3. Left out or `null`: in a create none, in an edit unchanged. `[]`: none.
+4. An edit is applied in this order: the new field list replaces the old one; the marks are the list in the change, or without one the marks that the view had; a mark whose field isn't in the new field list is dropped and not remembered.
+5. The mark is never written inside `EntryFields`, `SenseFields` or `ExampleFields`.
+6. Of two edits at the same time the later one counts, for each of the three lists on its own.
+7. One model version lists both changes. The number is given at the merge; once released it stays.
+
+**Rules for writing** (can be changed later, but breaking them loses marks):
+
+8. A create leaves out empty lists.
+9. An edit sends a list only if the manager changed a mark: compare with the view as the form opened it, and only for fields that are still shown.
+10. Only ids of shown fields are written. Ids that the app doesn't know, and their marks, are kept.
+
+**Later settings of a field** get members of their own, with rules 2 to 7 and a model version that lists both changes. A setting that only softens read-only leaves the field in the read-only list as well.
+
+**Not permanent:** `ViewField.IsReadOnly` (it is only in snapshots, which can be rebuilt with a new model version), `UpdateCustomView`, the screens, and everything in section 3.
+
+**Before a release:** #267, tasks, `VariantLinks`, the user guide, and the tests marked "builder" that are still missing.
