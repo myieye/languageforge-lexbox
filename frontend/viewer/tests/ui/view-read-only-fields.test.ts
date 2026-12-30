@@ -112,6 +112,38 @@ test('what is being typed is saved when another view makes its field read-only',
   }
 });
 
+test('a link in a read-only field can be followed but not removed', async ({page}) => {
+  const {entryId} = await openWord(page, id => id !== 'citationForm');
+  await page.evaluate(async entryId => {
+    const {demoApi: api} = window.__PLAYWRIGHT_UTILS__;
+    const entry = (await api.getEntry(entryId))!;
+    const complexForm = {...entry, id: crypto.randomUUID(), lexemeForm: {seh: 'linkedword'}, citationForm: {}, senses: [], components: [], complexForms: []};
+    await api.createEntry(complexForm, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    await api.updateEntry(entry, {...entry, complexForms: [{
+      id: crypto.randomUUID(), complexFormEntryId: complexForm.id, complexFormHeadword: 'linkedword', componentEntryId: entryId, componentHeadword: '0000',
+    }]});
+  }, entryId);
+  const field = page.locator('[data-field-id="complexForms"]:visible').first();
+  await field.getByRole('button', {name: 'linkedword'}).click();
+  const items = page.getByRole('menu').first().getByRole('menuitem');
+  await expect(items.filter({hasText: /Go to/})).toBeVisible();
+  // Closed menus hide what they can do, so each menu in a field has to be opened to be sure
+  await expect(items.filter({hasText: /Remove|Move/})).toHaveCount(0);
+});
+
+test('a new word can be added when its fields are read-only', async ({page}) => {
+  await openWord(page, () => true);
+  await page.getByRole('button', {name: /new (entry|word)/i}).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('[data-field-id="lexemeForm"] input').first().fill('brandnew');
+  await dialog.locator('[data-field-id="gloss"] input').first().fill('its gloss');
+  await expect(dialog.locator('button:has(.i-mdi-lock-outline)')).toHaveCount(0);
+  await dialog.getByRole('button', {name: /Create Entry|Add Word/}).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('brandnew')).map(e => e.senses[0]?.gloss.en)))
+    .toEqual(['its gloss']);
+});
+
 for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
   test(`a manager makes a field read-only (${viewport.width} px)`, async ({page}, testInfo) => {
     await page.setViewportSize(viewport);
