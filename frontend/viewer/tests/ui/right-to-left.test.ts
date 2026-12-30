@@ -4,12 +4,12 @@ import {DemoProjectPage} from './demo-project.page';
 const word = 'كتاب';
 
 /** Gives two of the demo's writing systems right-to-left codes: Arabic (vernacular) and Urdu (analysis) */
-async function openProject(page: Page): Promise<DemoProjectPage> {
+async function openProject(page: Page, codes: Record<string, string> = {ny: 'ar', fr: 'ur'}): Promise<DemoProjectPage> {
   await page.route(/demo-entry-data\.ts/, async (route) => {
     const response = await route.fetch();
     const body = (await response.text()).replace(
-      /(["']?wsId["']?: )["'](ny|fr)["']/g,
-      (_match, start: string, wsId: string) => `${start}"${wsId === 'ny' ? 'ar' : 'ur'}"`,
+      new RegExp(`(["']?wsId["']?: )["'](${Object.keys(codes).join('|')})["']`, 'g'),
+      (_match, start: string, wsId: string) => `${start}"${codes[wsId]}"`,
     );
     await route.fulfill({response, body});
   });
@@ -86,6 +86,27 @@ test.describe('Right-to-left text', () => {
     expect(await direction(english)).toBe('ltr');
     // The app itself stays as it is
     expect(await direction(page.locator('[data-field-id="lexemeForm"] label').first())).toBe('ltr');
+  });
+
+  test('the reference of an example has the direction of its writing system, whatever the text', async ({page}) => {
+    const projectPage = await openProject(page, {en: 'ur'});
+    await page.locator('button:has(.i-mdi-layers)').first().click();
+    await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
+    await page.keyboard.press('Escape');
+    const id = await page.evaluate(async () => {
+      const entries = await window.__PLAYWRIGHT_UTILS__.demoApi.getEntries({offset: 0, count: 1000} as never);
+      return entries.find(e => e.senses.some(s => s.exampleSentences.length))!.id;
+    });
+    await page.evaluate((id) => {
+      history.pushState({}, '', `/testing/project-view/browse?entryId=${id}&entryOpen=true`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, id);
+
+    const reference = page.locator('[data-field-id="reference"] [contenteditable]').first();
+    for (const text of ['(Gen 1)', `${word}.`]) {
+      await reference.fill(text);
+      expect(await direction(reference), text).toBe('rtl');
+    }
   });
 
   test('rich text: the caret, Home and End follow the direction, and only the text is stored', async ({page}) => {
