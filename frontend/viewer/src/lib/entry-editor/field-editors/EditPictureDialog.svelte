@@ -14,8 +14,9 @@
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {useDrafts} from '../drafts.svelte';
-  import {mergeEdit, same, type Edit} from '../merge-edit';
+  import {changedTexts, mergeEdit, same, type Edit} from '../merge-edit';
   import {watch} from 'runed';
+  import {onDestroy} from 'svelte';
 
   type Props = {
     open: boolean;
@@ -34,8 +35,10 @@
     /** Deletes the picture immediately (has its own confirmation); independent of Submit. Returns a
         promise that resolves once the delete — or its cancellation — has settled. */
     onDelete: () => Promise<void>;
+    /** The dialog went away while it was open, with the texts typed in it */
+    onRemoved: (texts: string[]) => void;
   };
-  let {open = $bindable(false), picture, draftId, isNew = false, onUploadReplacement, onSubmit, onDelete}: Props = $props();
+  let {open = $bindable(false), picture, draftId, isNew = false, onUploadReplacement, onSubmit, onDelete, onRemoved}: Props = $props();
 
   useBackHandler({addToStack: () => open, onBack: close, key: 'edit-picture-dialog'});
   const writingSystemService = useWritingSystemService();
@@ -76,6 +79,11 @@
     else drafts.set(draftId, {before: captionAtOpen, after});
   }
   useIdleService().onLeaving(keepCaption);
+  onDestroy(() => {
+    if (!open) return;
+    keepCaption();
+    onRemoved(changedTexts(captionAtOpen, $state.snapshot(caption), true));
+  });
 
   function close() {
     keepCaption();
