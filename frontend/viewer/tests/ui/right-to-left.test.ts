@@ -89,7 +89,7 @@ test.describe('Right-to-left text', () => {
   });
 
   test('the reference of an example has the direction of its writing system, whatever the text', async ({page}) => {
-    const projectPage = await openProject(page, {en: 'ur'});
+    await openProject(page, {en: 'ur'});
     await page.locator('button:has(.i-mdi-layers)').first().click();
     await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
     await page.keyboard.press('Escape');
