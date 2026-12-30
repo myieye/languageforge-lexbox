@@ -143,7 +143,7 @@ public static class EntrySync
     }
 
     /// <summary>
-    /// Two devices can give their senses the same position, and nothing can be put between those. The order would never fit, and every sync would try again.
+    /// Two devices can give their senses the same position, and nothing can be put between those, so the new order needs them apart.
     /// </summary>
     private static async Task<int> SeparateSharedPositions(Entry entry, IMiniLcmApi api)
     {

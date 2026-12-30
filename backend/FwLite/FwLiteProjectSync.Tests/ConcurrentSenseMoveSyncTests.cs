@@ -95,7 +95,7 @@ public class ConcurrentSenseMoveSyncTests : IAsyncLifetime
 
     /// <summary>
     /// Two devices that each add a sense while offline give both the same position. FieldWorks then puts a subsense between the two, where nothing fits,
-    /// so FW Lite never got that order, and every sync wrote one more change.
+    /// so FW Lite could keep another order after the sync.
     /// </summary>
     [Theory]
     [Trait("Category", "Integration")]
