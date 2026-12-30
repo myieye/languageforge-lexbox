@@ -27,6 +27,7 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   make your first edit.
 - [Type special letters](/fw-lite/special-letters): the buttons for letters that your
   keyboard doesn't have.
+- [Work with the keyboard](/fw-lite/keyboard): shortcuts, and adding many words quickly.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
 - [Add and rename parts of speech](/fw-lite/parts-of-speech): when the one you need isn't in

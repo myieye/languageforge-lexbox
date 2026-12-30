@@ -725,6 +725,15 @@ msgstr "Add Allomorph"
 msgid "Add and change entries"
 msgstr "Add and change entries"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Add and open it"
+msgstr "Add and open it"
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Add and start another"
+msgstr "Add and start another"
+
 #. After typing a word that is already in the dictionary
 #: src/project/add-words/TypedWord.svelte
 msgid "Add anyway"
@@ -1000,6 +1009,10 @@ msgstr "added"
 #: src/lib/entry-editor/diff-view/DiffMarker.svelte
 msgid "Added"
 msgstr "Added"
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Added \"{0}\""
+msgstr "Added \"{0}\""
 
 #. Message with an Undo button. {0} = the gloss or definition, {1} = the existing word, e.g. "nyumba₂"
 #: src/lib/entry-editor/NewEntryDialog.svelte
@@ -1752,6 +1765,10 @@ msgstr "Checking for similar words…"
 msgid "Checking for updates..."
 msgstr "Checking for updates..."
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Choose"
+msgstr "Choose"
+
 #: src/project/sync/FolderPicker.svelte
 msgid "Choose a folder"
 msgstr "Choose a folder"
@@ -1760,6 +1777,10 @@ msgstr "Choose a folder"
 #: src/project/add-words/TopicBar.svelte
 msgid "Choose a topic"
 msgstr "Choose a topic"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Choose and close, where you can choose several"
+msgstr "Choose and close, where you can choose several"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -1833,11 +1854,16 @@ msgstr "Clitics"
 #: src/lib/components/responsive-popup/responsive-popup.svelte
 #: src/lib/components/ui/button/x-button.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateSummaryPill.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "Close"
 msgstr "Close"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Close a list or dialog"
+msgstr "Close a list or dialog"
 
 #. Menu option to close project
 #: src/lib/layout/ViewErrorBoundary.svelte
@@ -3052,6 +3078,7 @@ msgstr "entries"
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Entries"
 msgstr "Entries"
 
@@ -3187,6 +3214,10 @@ msgstr "Everything is kept"
 #: src/lib/merge/MergeView.svelte
 msgid "Everything shown here is kept"
 msgstr "Everything shown here is kept"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Everywhere"
+msgstr "Everywhere"
 
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
@@ -3703,6 +3734,10 @@ msgstr "Go back"
 msgid "Go back to the previous version"
 msgstr "Go back to the previous version"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Go through the list"
+msgstr "Go through the list"
+
 #. List of possible duplicates (words that look alike): button on an empty tab. The name is the first tab
 #: src/lib/merge/DuplicatesView.svelte
 msgid "Go to \"To check\""
@@ -4115,6 +4150,11 @@ msgstr "Keep the other word"
 msgid "Kept, but not shown here: {0}"
 msgstr "Kept, but not shown here: {0}"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "Keyboard shortcuts"
+msgstr "Keyboard shortcuts"
+
 #: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/project/reversal/ReversalView.svelte
 msgid "Language: {0}"
@@ -4183,6 +4223,10 @@ msgstr "Length:"
 msgid "Let this version use the internet?"
 msgstr "Let this version use the internet?"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Letters"
+msgstr "Letters"
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
@@ -4240,6 +4284,10 @@ msgstr "List mode"
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Lists & settings"
 msgstr "Lists & settings"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Lists to choose from"
+msgstr "Lists to choose from"
 
 #. Field name shown in advanced/classic view
 #. The literal meaning of the vernacular translated into the analysis language
@@ -4863,6 +4911,7 @@ msgstr "New data"
 #. Lite view equivalent: "New Word"
 #. Dialog title for creating new entry
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 msgid "New Entry"
@@ -4894,6 +4943,7 @@ msgstr "New version"
 #. Classic view equivalent: "New Entry"
 #. Dialog title for creating new word
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 msgid "New Word"
@@ -4916,6 +4966,10 @@ msgstr "Next entry"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
 msgstr "Next milestone: {0}. {1} to go."
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous field"
+msgstr "Next or previous field"
 
 #. Accessible label for the arrow button that shows the next picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
@@ -5568,6 +5622,10 @@ msgstr "Open in new Window"
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open log file"
 msgstr "Open log file"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Open the list and filter it"
+msgstr "Open the list and filter it"
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "Opened {0} from the folder. You can remove the drive."
@@ -6829,6 +6887,10 @@ msgstr "Saving turns off \"Always allow\" on this device, so the new version ask
 msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 msgstr "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Search"
+msgstr "Search"
+
 #. Search placeholder
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Search # or #"
@@ -7188,6 +7250,10 @@ msgstr "Show me"
 msgid "Show or hide captions"
 msgstr "Show or hide captions"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Show or hide the sidebar"
+msgstr "Show or hide the sidebar"
+
 #. Menu item that shows a time slider below the text field, to jump within a recording
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Show player"
@@ -7197,6 +7263,10 @@ msgstr "Show player"
 #: src/project/browse/ShowSelectedButton.svelte
 msgid "Show selected"
 msgstr "Show selected"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Show these shortcuts"
+msgstr "Show these shortcuts"
 
 #. Button in the activity view's change preview. It also shows the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -8509,6 +8579,7 @@ msgstr "Unsaved changes"
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
@@ -8831,6 +8902,10 @@ msgstr "When off, a, á, à and ã count as the same letter."
 msgid "Where are my projects?"
 msgstr "Where are my projects?"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "While adding"
+msgstr "While adding"
+
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -8946,6 +9021,7 @@ msgstr "words"
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Words"
 msgstr "Words"
 

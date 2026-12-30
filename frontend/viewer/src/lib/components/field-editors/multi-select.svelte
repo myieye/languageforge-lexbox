@@ -29,6 +29,7 @@
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
   import {useKeepHighlight, watchLateResults} from '../ui/select/keep-highlight.svelte';
+  import {useTypeToFilter} from '../ui/select/type-to-filter.svelte';
   import {
     DONE_LABEL,
     LONG_LIST,
@@ -146,6 +147,14 @@
   const hintId = $props.id();
   let commandRef = $state<HTMLElement | null>(null);
   let filterInput = $state<HTMLInputElement | null>(null);
+  const typeToFilter = useTypeToFilter({
+    isOpen: () => open,
+    onType: (character) => {
+      filterValue += character;
+      open = true;
+    },
+    filterInput: () => filterInput,
+  });
 
   function clearFilter() {
     filterValue = '';
@@ -153,13 +162,13 @@
   }
   let listRef = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (listRef && (filterInput || !isLong)) return trackActiveDescendant(listRef, filterInput ?? undefined);
+    if (listRef && (filterInput || !showFilter)) return trackActiveDescendant(listRef, filterInput ?? undefined);
   });
 
   watch(
     () => open,
     () => {
-      filterValue = '';
+      if (!typeToFilter.active) filterValue = '';
       renderLimit = PAGE_SIZE;
       expandedIds.clear();
       if (open) selectedGroupSnapshot = decorateAndSort([...guard.value]);
@@ -242,7 +251,7 @@
       return;
     }
     const toggleAndClose = e.key === 'Enter' && (e.ctrlKey || e.metaKey);
-    if (!toggleAndClose && !(e.key === ' ' && !isLong)) return;
+    if (!toggleAndClose && !(e.key === ' ' && !showFilter)) return;
     const value = renderedOptions.find((option, i) => itemValue(option, i < pinnedCount) === highlighted);
     if (!value) return;
     e.preventDefault();
@@ -313,6 +322,7 @@
     () => options.length,
   );
   const isLong = $derived(options.length >= LONG_LIST || openedEmpty.current);
+  const showFilter = $derived(isLong || typeToFilter.active);
   // Phones always get the drawer: its Done button is the one visible way out of a list that stays open.
   const useDrawer = $derived(IsMobile.value);
   // The list stays open after a pick, so the open trigger says how to finish.
@@ -382,6 +392,7 @@
     role="combobox"
     aria-labelledby={labelId && `${labelId} ${String(props.id)}`}
     aria-expanded={open}
+    onkeydowncapture={typeToFilter.onkeydown}
     class={cn(
       'group w-full h-auto min-h-10 px-3 justify-between active:press-wide',
       OPEN_TRIGGER,
@@ -406,9 +417,12 @@
     bind:ref={commandRef}
     bind:value={highlighted}
     class="outline-none"
-    onkeydowncapture={onkeydown}
+    onkeydowncapture={(e) => {
+      onkeydown(e);
+      typeToFilter.onkeydown(e);
+    }}
   >
-    {#if isLong}
+    {#if showFilter}
       <CommandInput
         bind:ref={filterInput}
         bind:value={filterValue}
@@ -514,9 +528,10 @@
       handle={true}
       class="overflow-hidden"
       onOpenAutoFocus={(e) => {
-        if (isLong) return;
+        if (isLong && !typeToFilter.active) return;
         e.preventDefault();
-        listRef?.focus();
+        if (typeToFilter.active) typeToFilter.focusFilter();
+        else listRef?.focus();
       }}
     >
       <DrawerHeader class="text-left py-2">
@@ -543,9 +558,10 @@
       side="bottom"
       avoidCollisions
       onOpenAutoFocus={(e) => {
-        if (isLong) return;
+        if (isLong && !typeToFilter.active) return;
         e.preventDefault();
-        listRef?.focus();
+        if (typeToFilter.active) typeToFilter.focusFilter();
+        else listRef?.focus();
       }}
     >
       {@render command()}

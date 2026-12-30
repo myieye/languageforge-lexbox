@@ -730,6 +730,15 @@ msgstr ""
 msgid "Add and change entries"
 msgstr ""
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Add and open it"
+msgstr ""
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Add and start another"
+msgstr ""
+
 #. After typing a word that is already in the dictionary
 #: src/project/add-words/TypedWord.svelte
 msgid "Add anyway"
@@ -1004,6 +1013,10 @@ msgstr ""
 #: src/lib/activity/ActivityView.svelte
 #: src/lib/entry-editor/diff-view/DiffMarker.svelte
 msgid "Added"
+msgstr ""
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Added \"{0}\""
 msgstr ""
 
 #. Message with an Undo button. {0} = the gloss or definition, {1} = the existing word, e.g. "nyumba₂"
@@ -1757,6 +1770,10 @@ msgstr "Kiểm tra các từ tương tự…"
 msgid "Checking for updates..."
 msgstr "Đang kiểm tra cập nhật..."
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Choose"
+msgstr ""
+
 #: src/project/sync/FolderPicker.svelte
 msgid "Choose a folder"
 msgstr ""
@@ -1764,6 +1781,10 @@ msgstr ""
 #: src/project/add-words/TopicBar.svelte
 #: src/project/add-words/TopicBar.svelte
 msgid "Choose a topic"
+msgstr ""
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Choose and close, where you can choose several"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -1838,11 +1859,16 @@ msgstr ""
 #: src/lib/components/responsive-popup/responsive-popup.svelte
 #: src/lib/components/ui/button/x-button.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateSummaryPill.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "Close"
 msgstr "Đóng"
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Close a list or dialog"
+msgstr ""
 
 #. Menu option to close project
 #: src/lib/layout/ViewErrorBoundary.svelte
@@ -3057,6 +3083,7 @@ msgstr ""
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Entries"
 msgstr ""
 
@@ -3191,6 +3218,10 @@ msgstr ""
 
 #: src/lib/merge/MergeView.svelte
 msgid "Everything shown here is kept"
+msgstr ""
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Everywhere"
 msgstr ""
 
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
@@ -3708,6 +3739,10 @@ msgstr ""
 msgid "Go back to the previous version"
 msgstr ""
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Go through the list"
+msgstr ""
+
 #. List of possible duplicates (words that look alike): button on an empty tab. The name is the first tab
 #: src/lib/merge/DuplicatesView.svelte
 msgid "Go to \"To check\""
@@ -4120,6 +4155,11 @@ msgstr ""
 msgid "Kept, but not shown here: {0}"
 msgstr ""
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "Keyboard shortcuts"
+msgstr ""
+
 #: src/lib/components/audio/OfferAudioDialog.svelte
 #: src/project/reversal/ReversalView.svelte
 msgid "Language: {0}"
@@ -4188,6 +4228,10 @@ msgstr "Độ dài:"
 msgid "Let this version use the internet?"
 msgstr ""
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Letters"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
@@ -4244,6 +4288,10 @@ msgstr "Chế độ danh sách"
 #. Group in the activity filter: parts of speech, semantic domains, writing systems, custom views and so on
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Lists & settings"
+msgstr ""
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Lists to choose from"
 msgstr ""
 
 #. Field name shown in advanced/classic view
@@ -4868,6 +4916,7 @@ msgstr "Dữ liệu mới"
 #. Lite view equivalent: "New Word"
 #. Dialog title for creating new entry
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 msgid "New Entry"
@@ -4899,6 +4948,7 @@ msgstr ""
 #. Classic view equivalent: "New Entry"
 #. Dialog title for creating new word
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 msgid "New Word"
@@ -4921,6 +4971,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
 msgstr "Cột mốc tiếp theo: {0}.  Còn {1} nữa."
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Next or previous field"
+msgstr ""
 
 #. Accessible label for the arrow button that shows the next picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
@@ -5572,6 +5626,10 @@ msgstr "Mở trong cửa sổ mới"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open log file"
+msgstr ""
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Open the list and filter it"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -6834,6 +6892,10 @@ msgstr ""
 msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 msgstr ""
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Search"
+msgstr ""
+
 #. Search placeholder
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Search # or #"
@@ -7193,6 +7255,10 @@ msgstr ""
 msgid "Show or hide captions"
 msgstr "Hiển thị hoặc ẩn chú thích"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Show or hide the sidebar"
+msgstr ""
+
 #. Menu item that shows a time slider below the text field, to jump within a recording
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Show player"
@@ -7201,6 +7267,10 @@ msgstr "Hiện trình phát"
 #. Floating button over the entries list, shown when the selected entry is off screen. Scrolls back to it.
 #: src/project/browse/ShowSelectedButton.svelte
 msgid "Show selected"
+msgstr ""
+
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "Show these shortcuts"
 msgstr ""
 
 #. Button in the activity view's change preview. It also shows the fields that this change did not modify
@@ -8514,6 +8584,7 @@ msgstr ""
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
@@ -8836,6 +8907,10 @@ msgstr ""
 msgid "Where are my projects?"
 msgstr "Dự án của tôi ở đâu?"
 
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+msgid "While adding"
+msgstr ""
+
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -8951,6 +9026,7 @@ msgstr ""
 
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Words"
 msgstr ""
 
