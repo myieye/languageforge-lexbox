@@ -22,7 +22,7 @@ test.describe('The add button on a phone', () => {
       await page.keyboard.type('abc');
       await expect(field).toBeInViewport({ratio: 1});
 
-      const addButton = page.getByRole('button', {name: 'Meaning', exact: true});
+      const addButton = page.getByRole('button', {name: 'Add meaning', exact: true});
       const bottomOfField = await field.evaluate((element) => element.getBoundingClientRect().bottom);
       expect(bottomOfField).toBeLessThanOrEqual((await addButton.boundingBox())!.y);
     }

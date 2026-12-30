@@ -78,7 +78,7 @@ test.describe('Comments on a meaning or example', () => {
       await send(page).click();
       await expect(heading(page, 'Meaning 1, example 1: I built it')).toBeVisible();
 
-      await page.getByRole('button', {name: 'Conversation', exact: true}).click();
+      await page.getByRole('button', {name: 'Start a conversation', exact: true}).first().click();
       await expect(page.getByText('About: Whole word')).toBeVisible();
       await box(page).fill('on the word');
       await send(page).click();
@@ -213,7 +213,7 @@ test.describe('Comments on a meaning or example', () => {
       await page.getByRole('button', {name}).click();
       await box(page).fill(name);
     }
-    await page.getByRole('button', {name: 'Conversation', exact: true}).click();
+    await page.getByRole('button', {name: 'Start a conversation', exact: true}).first().click();
     await box(page).fill('about the word');
     await expect(page.getByRole('button', {name: /^Draft /})).toHaveCount(2);
 

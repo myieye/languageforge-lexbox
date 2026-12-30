@@ -327,7 +327,7 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         string[] changesAWordOrAPartOfItInPlace =
         [
             "jsonPatch:Entry", "jsonPatch:Sense", "jsonPatch:ExampleSentence", "delete:Entry", "delete:Sense", "delete:ExampleSentence", "delete:ComplexFormComponent",
-            nameof(SetSenseParentChange), "SetOrderChange:Sense", "SetOrderChange:ExampleSentence", "SetOrderChange:ComplexFormComponent",
+            SetSenseParentChange.TypeName, "SetOrderChange:Sense", "SetOrderChange:ExampleSentence", "SetOrderChange:ComplexFormComponent",
             nameof(CreateEntryChange), nameof(AddEntryComponentChange),
             nameof(SetPartOfSpeechChange), nameof(AddSemanticDomainChange), nameof(RemoveSemanticDomainChange), nameof(ReplaceSemanticDomainChange),
             nameof(AddTranslationChange), nameof(RemoveTranslationChange), nameof(UpdateTranslationChange), nameof(SetFirstTranslationIdChange),

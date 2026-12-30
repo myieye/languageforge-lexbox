@@ -132,7 +132,7 @@ public class SenseParentTests : IAsyncLifetime
 
         await _fixture.DbContext.Database.ExecuteSqlAsync($"UPDATE Sense SET ParentSenseId = NULL");
         await _fixture.DbContext.Database.ExecuteSqlAsync($"UPDATE Snapshots SET Entity = json_remove(Entity, '$.Obj.ParentSenseId') WHERE TypeName = 'Sense'");
-        (await OlderApp.StoreChanges(_fixture, version)).Should().BeEquivalentTo(nameof(SetSenseParentChange));
+        (await OlderApp.StoreChanges(_fixture, version)).Should().BeEquivalentTo(SetSenseParentChange.TypeName);
         await OlderApp.StoreModelVersion(_fixture.DataModel, version);
         (await _fixture.Api.GetSense(_entryId, _subsense))!.ParentSenseId.Should().BeNull();
 

@@ -22,7 +22,7 @@ conversations about that meaning already, the button shows their number and take
 Choose **+** next to their heading to start another one.
 
 **Comments** above the word shows everything together: what is about the whole word, then
-what is about each meaning and example. Select a heading to jump to that meaning. **Conversation**
+what is about each meaning and example. Select a heading to jump to that meaning. **Start a conversation**
 always starts one about the whole word.
 
 - **If the meaning is deleted,** its comments stay with the word, under **Deleted meaning**. You

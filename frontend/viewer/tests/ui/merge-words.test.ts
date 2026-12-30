@@ -76,7 +76,7 @@ test('numbers the meanings below another one as the word itself does', async ({p
 
   await expect(page.getByTestId('merge-preview')).toContainText('1.1');
   await expect(page.getByRole('heading', {name: /^Meaning /})).toHaveText(['Meaning 1: child', 'Meaning 1.1: beginner', 'Meaning 2: Child; young one']);
-  await page.getByRole('button', {name: 'Same meaning as...'}).last().click();
+  await page.getByRole('button', {name: 'Join with another meaning'}).last().click();
   await expect(page.getByRole('menuitem')).toHaveText(['Meaning 1: child', 'Meaning 1.1: beginner']);
 });
 
