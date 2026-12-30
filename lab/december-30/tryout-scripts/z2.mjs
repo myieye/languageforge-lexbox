@@ -1,0 +1,11 @@
+import {go,step,wait,shot,toasts,find,field,S,dlg,sync,openViews,manage,watch} from './lib.mjs';
+let p=await go(5901,'/fwdata/sena-3/browse',{phone:true});await wait(5000);
+await step(p,'z2 classic',async()=>{await openViews(p);await p.getByRole('radio').nth(1).click();await wait(500);await p.keyboard.press('Escape');await wait(500);const f=p.locator('input.real-input').first();await f.fill('mu-');await wait(1500);await p.locator('[role=table] [role=row]').first().tap();await wait(1500);await field(p,'allomorphs').scrollIntoViewIfNeeded();await wait(400);return await field(p,'allomorphs').innerText()});
+await step(p,'z2 add',async()=>{await p.getByRole('button',{name:/^Allomorph$/}).tap();await wait(1000)});
+await step(p,'z2 type',async()=>{await dlg(p).locator('input').first().tap();await p.keyboard.type('mwaa');await wait(300);await p.setViewportSize({width:390,height:460});await wait(600)});
+await step(p,'z2 back',async()=>{await p.goBack();await wait(800);await p.setViewportSize({width:390,height:800});const o=[p.url(),await p.getByRole('dialog').count()];await p.getByRole('button',{name:/^Allomorph$/}).tap();await wait(900);o.push(await dlg(p).locator('input').first().inputValue());return o});
+await p.b.close();
+p=await go(5904,'/project/sena-3/browse',{phone:true});await wait(4000);
+await step(p,'z2 help',async()=>{await p.locator('button:has(.i-mdi-menu)').first().tap();await wait(600);await p.getByText(/What's new/).first().tap();await wait(900);return p.getByRole('dialog').count()});
+await step(p,'z2 help back',async()=>{await p.goBack();await wait(700);return [p.url(),await p.getByRole('dialog').count()]});
+await p.b.close();

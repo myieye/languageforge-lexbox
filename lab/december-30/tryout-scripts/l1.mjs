@@ -1,0 +1,10 @@
+import {go,step,wait,shot,toasts,find,field,S,dlg,api,openViews} from './lib.mjs';
+const p=await go(5901,'/fwdata/sena-3/browse');await wait(6000);
+await step(p,'l1 classic',async()=>{await openViews(p);await p.getByRole('radio').nth(1).click();await wait(600);await p.keyboard.press('Escape')});
+await step(p,'l1 sub',async()=>{await find(p,'guman');await wait(800)});
+await step(p,'l1 sub2',async()=>{await field(p,'gloss').scrollIntoViewIfNeeded();await wait(500);return (await p.locator('main, body').last().innerText()).slice(500,1800)});
+await step(p,'l1 suffix',async()=>{const f=p.locator('input.real-input').first();await f.fill('-edz');await wait(1500);await p.locator('[role=table] [role=row]').first().click();await wait(1500);await field(p,'allomorphs').scrollIntoViewIfNeeded().catch(()=>{});return await field(p,'allomorphs').innerText()});
+await step(p,'l1 add allo dialog',async()=>{await p.getByRole('button',{name:/^Allomorph$/}).click();await wait(1000);return await dlg(p).innerText()});
+await step(p,'l1 add allo',async()=>{const i=dlg(p).locator('input,[contenteditable=true]').first();await i.click();await p.keyboard.type('odz');await wait(500);await shot(p,'l1_typed');await dlg(p).getByRole('button',{name:/Add Allomorph/i}).click();await wait(2500);return [await toasts(p),await field(p,'allomorphs').innerText()]});
+await step(p,'l1 dup allo',async()=>{await p.getByRole('button',{name:/^Allomorph$/}).click();await wait(1000);const i=dlg(p).locator('input,[contenteditable=true]').first();await i.click();await p.keyboard.type('-idz-');await wait(500);await dlg(p).getByRole('button',{name:/Add Allomorph/i}).click();await wait(1500);return await dlg(p).innerText()});
+await p.b.close();

@@ -1,0 +1,13 @@
+import {go,step,wait,shot,toasts,find,field,S,dlg,sync,openViews,manage} from './lib.mjs';
+const p=await go(5902,'/project/sena-3/browse',{phone:true});await wait(5000);
+const nav=async n=>{await p.locator('button:has(.i-mdi-menu)').first().tap();await wait(600);await p.getByText(n,{exact:true}).last().tap();await wait(1800)};
+await step(p,'q1 view back to default',async()=>{await openViews(p);await p.getByRole('radio').last().tap();await wait(800);const t=await p.getByRole('radio').evaluateAll(r=>r.map(x=>x.getAttribute('data-state')+x.closest('label').innerText));await p.keyboard.press('Escape');return t});
+await step(p,'q1 addwords',async()=>{await nav('Add words');return p.url()});
+await step(p,'q1 addwords type',async()=>{const i=p.locator('input:visible,[contenteditable=true]:visible').first();if(await i.count()){await i.tap();await p.keyboard.type('mang')}await wait(600);return (await p.locator('body').innerText()).slice(0,500)});
+await step(p,'q1 addwords saved',async()=>{await p.locator('[role=toolbar] button').filter({hasText:'á'}).tap().catch(()=>console.log('no letters'));await p.keyboard.press('Enter');await wait(1500);return (await p.locator('body').innerText()).slice(0,500)});
+await step(p,'q1 addwords back',async()=>{await p.goBack();await wait(1200);return p.url()});
+await step(p,'q1 tasks',async()=>{await nav('Tasks');return (await p.locator('body').innerText()).slice(0,900)});
+await step(p,'q1 dashboard',async()=>{await nav('Dashboard')});
+await step(p,'q1 dupes',async()=>{await nav('Possible duplicates');await wait(2000)});
+await step(p,'q1 activity',async()=>{await nav('Activity');await wait(1000)});
+await p.b.close();

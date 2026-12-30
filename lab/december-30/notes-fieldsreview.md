@@ -1,0 +1,13 @@
+# fieldsreview notes, start Wed Dec 30 04:11 UTC 2026 (limit ~05:45)
+## My risk list (before reading code)
+S1 JSON names drift; S2 null vs [] vs absent; S3 two managers; S4 old app save wipes; S5 `before` stale / missing / JS passes undefined; S6 view deleted meanwhile -> edit throws/resurrects; S7 replay order; S8 model version 8->10, 0->10 in batch25; S9 import/export of snapshot (project templates, sena-3 json) with IsReadOnly; S10 delete+reuse of field; S11 validation/normalisation wrapper drops `before`.
+E1 kbd/paste/drag/delete on each editor; E2 rich text Undo/toolbar; E3 audio record/replace/delete, drop file on picture; E4 multi-select remove chips; E5 sense/example move; E6 plugins; E7 dialogs from elsewhere (activity, task, add words, merge); E8 variants types; E9 subsenses; E10 custom fields; E11 morph type (affix characters typed into lexeme form change morph type! -> morph type RO but lexeme editable; and vice versa); E12 "add gloss" etc shortcuts; E13 audio row of a text field; E14 components/complex forms reorder; E15 reviewed mark.
+B1 typed text on view change to RO; B2 new word headword; B3 draft sense/example unfinished; B4 word arriving by sync; B5 new entry dialog w/ template; B6 all RO; B7 tasks; B8 manager's lockout; B9 FieldWorks projects; B10 override of view with parent scope (nested Overrides); B11 lock shown in history/diff previews; B12 readonly projects show double.
+P1 lock understood; P2 wording; P3 set/undo.
+- Real upgrade in batch25 app (lettersreal-lab build, letters + v10): develop sena-3 0->10, batch24 8->10 incl. views stored without marks by v8: marks appear. OK
+- Planted storage bugs M1-M8 caught except before dropped in the two wrappers (M6,M7) -> test extended; frontend: `before` not passed by the form uncaught -> test added
+- Real fault: view with only RO examples still offered delete/add/move meaning. Fixed 689584498 (screens). Wording behind -> next to.
+- keyboard/paste/drop/buttons attack on all RO fields: nothing changes (demo)
+- CI 52672546473 red: WebKit view-read-only-fields:94 text not saved when field turns RO (StompSafeInput on this base needs native change). Fix: field-root onFieldClosedByView -> both StompSafe editors commit when view makes field RO or hides it. Test swallows blur/change in Chromium.
+- Pushed: view-read-only c4982d926, view-read-only-screens b2e6f30b1. CI 52681051617, 52681054062. Batch merge prepared in /home/user/wt/frb (uncommitted, tests running). Devin started on both.
+- done Wed Dec 30 05:02:44 UTC 2026: heads 9d18279b1 / ca00ed2d9 / batch25 d3af3a9ad. CI 52682608875 (#340), 52681054062 (#341, same files). WebKit verdict open.

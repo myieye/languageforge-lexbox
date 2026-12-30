@@ -1,0 +1,14 @@
+import {go,step,wait,shot,toasts,find,field,S,sync,manage,dlg,getProject} from './lib.mjs';
+const p=await go(5901,'/project/kula/browse');p.me='Manager';await wait(5000);
+await step(p,'m4 view',async()=>{await manage(p);await dlg(p).getByRole('button',{name:/New Custom View/i}).click();await wait(800);await dlg(p).getByRole('textbox').first().fill('Contributors');
+ await dlg(p).getByRole('button',{name:'Part of speech: can be edited'}).click();await dlg(p).getByRole('button',{name:'Gloss: can be edited'}).click();
+ await dlg(p).getByRole('button',{name:/Create View/}).click();await wait(1500);await dlg(p).getByRole('combobox').or(dlg(p).locator('[aria-haspopup=listbox]')).first().click();await wait(500);await p.getByRole('option',{name:/Contributors/}).click();await wait(1000)});
+await p.keyboard.press('Escape');
+await step(p,'m4 sync',async()=>sync(p));await p.b.close();
+const q=await go(5902,'/',{phone:true});q.me='Phone';await wait(5000);
+await step(q,'m4 get',async()=>{await getProject(q,S+'/folder/kula');return await toasts(q)});
+await step(q,'m4 get2',async()=>{await q.reload();await wait(3000);await getProject(q,S+'/folder/sena-3');return await toasts(q)});
+await step(q,'m4 open',async()=>{await q.goto('http://localhost:5902/project/kula/browse');await wait(4000)});
+await step(q,'m4 word',async()=>{await q.locator('[role="table"] [role="row"]').nth(3).click();await wait(1500);return q.url()});
+await step(q,'m4 focus',async()=>{await field(q,'lexemeForm').locator('input').first().click();await wait(1500);return await q.locator('[role=toolbar] button').allInnerTexts()});
+await q.b.close();

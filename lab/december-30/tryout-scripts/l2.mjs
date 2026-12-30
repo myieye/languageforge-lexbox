@@ -1,0 +1,8 @@
+import {go,step,wait,shot,toasts,find,field,S,dlg,api,openViews} from './lib.mjs';
+const p=await go(5901,'/fwdata/sena-3/browse');await wait(6000);
+const nw=async(lex,gloss,pick)=>{await p.getByRole('button',{name:/^New Entry$/}).first().click();await wait(1000);const i=dlg(p).locator('[data-field-id=lexemeForm] input').first();await i.click();await p.keyboard.type(lex,{delay:40});await wait(800);const v=await i.inputValue();const t=(await dlg(p).innerText()).replace(/\s*\n\s*/g,' | ').slice(0,500);return [v,t]};
+await step(p,'l2 circ typed',()=>nw('ka-…-ni','circ'));
+await step(p,'l2 circ picker',async()=>{const m=dlg(p).locator('[data-field-id=morphType]');console.log(await m.count());await m.getByRole('button').or(m.getByRole('combobox')).last().click();await wait(600);await shot(p,'l2_mt');const o=await p.getByRole('option').allInnerTexts();await p.getByRole('option',{name:/circumfix/i}).first().click();await wait(600);return [o,await dlg(p).locator('[data-field-id=lexemeForm] input').first().inputValue()]});
+await step(p,'l2 circ create',async()=>{const g=dlg(p).locator('[data-field-id=gloss] input').first();if(await g.count()){await g.click();await p.keyboard.type('circ')}await dlg(p).getByRole('button',{name:/Create Entry/}).click();await wait(2500);return [await toasts(p),p.url(),await p.getByRole('dialog').count()?await dlg(p).innerText():'']});
+await step(p,'l2 circ entry',async()=>{await wait(500);return [await field(p,'lexemeForm').locator('input').first().inputValue(),await field(p,'morphType').innerText(),await field(p,'allomorphs').innerText()]});
+await p.b.close();

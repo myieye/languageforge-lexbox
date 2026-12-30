@@ -1,0 +1,10 @@
+import {go,step,wait,shot,toasts,find,field,S,dlg,sync,openViews,manage} from './lib.mjs';
+const p=await go(5902,'/project/sena-3/browse');await wait(5000);
+await openViews(p);await p.getByRole('radio').nth(1).click();await wait(500);await p.keyboard.press('Escape');
+const mk=async(lex,lex2)=>{await p.getByRole('button',{name:/^New Entry$/}).first().click();await wait(1000);const st=dlg(p).getByRole('button',{name:'Start new'});if(await st.count())await st.click();const L=dlg(p).locator('[data-field-id=lexemeForm] input');await L.first().click();await p.keyboard.type(lex,{delay:40});if(lex2){await L.nth(1).click();await p.keyboard.type(lex2,{delay:40})}await wait(700);await dlg(p).locator('[data-field-id=gloss] input').first().click();await p.keyboard.type('g '+lex);await dlg(p).getByRole('button',{name:/Create Entry/}).click();await wait(2000);const open=await p.getByRole('dialog').count();const r=open?(await dlg(p).innerText()).replace(/\s*\n\s*/g,'|').slice(0,260):[await field(p,'lexemeForm').locator('input').evaluateAll(x=>x.map(i=>i.value)),await field(p,'morphType').innerText()];if(open){await p.keyboard.press('Escape');await wait(500)}return r};
+await step(p,'c5 two spaces',()=>mk('ku-  -anga'));
+await step(p,'c5 both ws',()=>mk("nd'- -é",'ndi- -e'));
+await step(p,'c5 one part second ws',()=>mk('wu- -wu','wu-'));
+await step(p,'c5 prefix',()=>mk('zz-'));
+await step(p,'c5 prefix to circ',async()=>{const m=field(p,'morphType');await m.getByRole('button').or(m.getByRole('combobox')).last().click();await wait(500);const o=await p.getByRole('option').evaluateAll(x=>x.map(e=>e.innerText.trim()+(e.getAttribute('aria-disabled')==='true'?'(dis)':'')));await p.keyboard.press('Escape');return o});
+await p.b.close();

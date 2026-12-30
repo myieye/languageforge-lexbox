@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import {go,step,wait,shot,toasts,find,field,S,dlg,api} from './lib.mjs';
+const pid=()=>{for(const d of fs.readdirSync('/proc'))if(/^\d+$/.test(d))try{const e=fs.readFileSync('/proc/'+d+'/cmdline','utf8');if(e.includes('FwLiteWeb.dll')&&fs.readFileSync('/proc/'+d+'/environ','utf8').includes('localhost:5902'))return +d}catch{}};
+const P=pid();console.log('pid',P);
+const q=await go(5902,'/project/kula/browse',{phone:true});await wait(5000);
+const get=async()=>(await api(5902,'Harmony','kula','entries')).filter(e=>/^(bebátodzi|begafuma|QQ|bebatodzi)/i.test(Object.values(e.lexemeForm)[0]?.normalize('NFC'))).map(e=>[e.lexemeForm.seh.normalize('NFC'),JSON.stringify(e.note)]);
+await step(q,'c1 open',async()=>{await q.locator('[role=table] [role=row]').filter({hasText:'bebátodzi'}).first().tap();await wait(1200)});
+await step(q,'c1 frozen type',async()=>{process.kill(P,'SIGSTOP');const n=field(q,'note').locator('[contenteditable=true]').first();await n.tap();await q.keyboard.type('written while away');await wait(2500);await shot(q,'c1_frozen');await q.locator('button:has(.i-mdi-chevron-down)').first().tap();await wait(3000);return [await toasts(q),await field(q,'lexemeForm').locator('input').first().inputValue().catch(e=>'?')]});
+await step(q,'c1 thaw',async()=>{await wait(8000);await shot(q,'c1_still');process.kill(P,'SIGCONT');await wait(4000);return [await toasts(q),await get(),await field(q,'lexemeForm').locator('input').first().inputValue()]});
+await step(q,'c1 kill',async()=>{const n=field(q,'note').locator('[contenteditable=true]').first();await n.tap();process.kill(P,'SIGKILL');await q.keyboard.type('typed after the crash');await wait(1500);await q.locator('[role=toolbar]').count();await q.locator('button:has(.i-mdi-chevron-down)').first().tap();await wait(3000);return [q.url(),await toasts(q),(await q.locator('body').innerText()).slice(0,400)]});
+console.log('RESTART');await q.waitForTimeout(500);
+fs.writeFileSync(S+'/restart','1');
+await step(q,'c1 after restart',async()=>{await wait(25000);return [q.url(),await toasts(q),await get()]});
+await q.b.close();

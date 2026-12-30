@@ -1,0 +1,11 @@
+import {go,step,wait,shot,toasts,find,field,S,dlg,api,openViews,sync} from './lib.mjs';
+const p=await go(5902,'/project/sena-3/browse');await wait(6000);
+const open=async(w,n=0)=>{const f=p.locator('input.real-input').first();await f.fill(w);await wait(1500);await p.locator('[role=table] [role=row]').nth(n).click();await wait(1500)};
+const act=async re=>{await p.locator('button:has(.i-mdi-dots-vertical)').first().click();await wait(500);await p.getByRole('menuitem',{name:re}).first().click();await wait(1000)};
+await step(p,'f2 mark',async()=>{await open('gumanya');await act(/Mark reviewed/);return await toasts(p)});
+await step(p,'f2 move sense',async()=>{await open('gumana');await p.locator('button:has(.i-mdi-arrow-down-bold)').first().click();await wait(1500);return (await p.locator('body').innerText()).match(/Sense [\d.]+/g)});
+await step(p,'f2 merge',async()=>{await open('pfigu');await act(/Merge/);await dlg(p).getByText('mpfigu').first().click();await wait(2000);return (await p.locator('body').innerText()).slice(0,1500)});
+await step(p,'f2 merge do',async()=>{const b=p.getByRole('button',{name:/^Merge/}).last();const t=await b.innerText();await b.click();await wait(2500);return [t,p.url(),await toasts(p)]});
+await step(p,'f2 sync',()=>sync(p));
+await p.b.close();
+const a=await go(5901,'/project/sena-3/browse');a.me='Manager';await wait(4000);await step(a,'f2 sync a',()=>sync(a));await a.b.close();

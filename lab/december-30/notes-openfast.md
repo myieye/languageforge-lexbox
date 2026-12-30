@@ -1,0 +1,4 @@
+# openfast (project opening speed)
+Bench: /tmp/claude-0/-home-user/91f8fe9b-3cb6-5bca-a69a-5615918290ae/scratchpad/openfast/bench/bench.mjs (node), builds in /tmp/claude-0/-home-user/91f8fe9b-3cb6-5bca-a69a-5615918290ae/scratchpad/openfast/app-*, data in /tmp/claude-0/-home-user/91f8fe9b-3cb6-5bca-a69a-5615918290ae/scratchpad/openfast/data (big = 29,280 words made from sena-3; fw-big). Results /tmp/claude-0/-home-user/91f8fe9b-3cb6-5bca-a69a-5615918290ae/scratchpad/openfast/out/*.jsonl, bench/sum.py, bench/calls.py.
+Fix commits: claude/open-faster (develop), d49a1e7a3 on #274, 790aef988 + bae0b7de6 on #261, 2fff04643 on #334. Lab merge in /home/user/wt/openfast-lab (branch openfast-lab, not pushed yet at 06:00).
+Done 06:35. PR 353; doc lab-notes/open-measurements.md on claude/lab-open-measurements 54af932a7; lab e24b8ec17. CI: 52692181789, 52692181830 (353), 52690833983 (#261), 52693588133 (lab).

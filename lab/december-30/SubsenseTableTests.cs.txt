@@ -1,0 +1,264 @@
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
+using FwLiteProjectSync.Tests.Fixtures;
+using MiniLcm;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+using Xunit.Abstractions;
+
+namespace FwLiteProjectSync.Tests;
+
+public class SubsenseTableTests(SyncFixture fixture, ITestOutputHelper output) : MergeSyncTestsBase(fixture)
+{
+    // Trees: a(b(c)d)e
+    private record Case(int N, string A, string B, string Combine, string LiteBefore, string LiteAfter, string Fw, string Late)
+    {
+        public override string ToString() => $"{A}|{B}|{Combine}|before:{LiteBefore}|after:{LiteAfter}|fw:{Fw}|late:{Late}";
+    }
+
+    [Fact]
+    public async Task Table()
+    {
+        var kind = Environment.GetEnvironmentVariable("SSR_KIND") ?? "lite";
+        var part = int.Parse(Environment.GetEnvironmentVariable("SSR_PART") ?? "0");
+        var parts = int.Parse(Environment.GetEnvironmentVariable("SSR_PARTS") ?? "1");
+        var cases = Cases(kind).Where((_, i) => i % parts == part).Select((c, i) => c with { N = i }).ToArray();
+        var log = new StreamWriter(Environment.GetEnvironmentVariable("SSR_OUT") ?? "/tmp/run/ssr-out.txt") { AutoFlush = true };
+        log.WriteLine($"# {kind} {cases.Length} cases");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        // what FieldWorks alone makes of it: its own edit first, then the merge
+        var flex = new string[cases.Length];
+        var flexB = new string[cases.Length];
+        foreach (var c in cases)
+        {
+            // liblcm hangs when a sense is merged into its own subsense
+            if (c.Combine.Contains("a>b") || (c.Fw.StartsWith("under") && c.Combine.Length > 0) || (c.Fw.StartsWith("del") && c.Combine.Length > 0)) { flex[c.N] = "?"; continue; }
+            await Make(c, "M");
+            FwOps(c, "M");
+            var gone = c.Fw.StartsWith("del");
+            MergeInFieldWorks($"M{c.N}A", $"M{c.N}B", Combine(c, "M"));
+            flex[c.N] = Tree("M", c, "B");
+            foreach (var w in "ABC") if (FwData.EntriesRepository.TryGetObject(Id($"M{c.N}{w}"), out _)) await FwData.DeleteEntry(Id($"M{c.N}{w}"));
+        }
+        foreach (var c in cases) await Make(c, "L");
+        log.WriteLine($"# made {watch.Elapsed}");
+        await Import();
+        log.WriteLine($"# imported {watch.Elapsed}");
+        foreach (var c in cases)
+        {
+            await LiteOps(c, c.LiteBefore);
+            await MergeInLite($"L{c.N}A", $"L{c.N}B", Combine(c, "L"));
+            await LiteOps(c, c.LiteAfter);
+            FwOps(c, "L");
+        }
+        log.WriteLine($"# edited {watch.Elapsed}");
+        var liteWanted = await LiteLists(cases);
+        await Sync();
+        log.WriteLine($"# synced {watch.Elapsed}");
+        var first = cases.Select(c => Trees(c)).ToArray();
+        var firstLite = await LiteLists(cases);
+        foreach (var c in cases) await LiteOps(c, c.Late);
+        var lateWanted = await LiteLists(cases);
+        await Sync();
+        var second = cases.Select(c => Trees(c)).ToArray();
+        var secondLite = await LiteLists(cases);
+        await Sync();
+        var third = cases.Select(c => Trees(c)).ToArray();
+        var thirdLite = await LiteLists(cases);
+        var fourth = await Sync();
+        log.WriteLine($"# done {watch.Elapsed}, fourth sync {fourth}");
+        foreach (var c in cases)
+        {
+            var flags = new List<string>();
+            if (Flat(third[c.N]) != thirdLite[c.N]) flags.Add("DIFFERENT");
+            if (Flat(first[c.N]) != firstLite[c.N]) flags.Add("1stDIFF");
+            if (c.Late == "" && second[c.N] != first[c.N]) flags.Add("2ndFW");
+            if (third[c.N] != second[c.N]) flags.Add("3rdFW");
+            if (c.Late == "" && secondLite[c.N] != firstLite[c.N]) flags.Add("2ndLITE");
+            if (Letters(third[c.N]) != Letters(liteWanted[c.N]) && c.Fw == "" && c.Late == "") flags.Add("LOST/JUMPED");
+            if (c.LiteBefore + c.LiteAfter + c.Late == "" && first[c.N].Split(" | ").First(t => t.StartsWith("B:")) != "B:" + flex[c.N]) flags.Add("NOTFLEX");
+            log.WriteLine($"{c} => {third[c.N]} ;; wanted {liteWanted[c.N]} ;; flex {flex[c.N]} ;; first {(first[c.N] == third[c.N] ? "=" : first[c.N])} {(c.Late != "" ? ";; late " + lateWanted[c.N] : "")} ;; {string.Join(',', flags)}");
+        }
+        log.Close();
+        output.WriteLine("ok");
+    }
+
+    private static string Flat(string trees) => string.Join(" | ", trees.Split(" | ").Select(t => t[..2] + string.Concat(t[2..].Where(char.IsLetter))));
+    private static string Letters(string trees) => string.Join(" | ", trees.Split(" | ").Select(t => t[..2] + string.Concat(t[2..].Where(char.IsLetter).Order())));
+
+    private static IEnumerable<Case> Cases(string kind)
+    {
+        string[] aa = ["a(b)", "a(b)e", "a(bd)e", "a(b(c))e"];
+        string[] bb = ["p", "pr", "p(q)r"];
+        foreach (var a in aa)
+        foreach (var b in bb)
+        {
+            var (la, lb) = (string.Concat(a.Where(char.IsLetter)), string.Concat(b.Where(char.IsLetter)));
+            List<string> combines = ["", "a>p", "b>p", "a>b"];
+            if (b.Contains('r')) combines.AddRange(["a>r", "p>r"]);
+            if (b.Contains('q')) combines.AddRange(["a>q", "a>r p>r"]);
+            if (a.Contains('e')) combines.AddRange(["e>p", "a>e"]);
+            if (b == "p" && a == "a(b)") combines.Add("a>p b>p");
+            foreach (var combine in combines)
+            {
+                var gone = combine.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x[0]).ToHashSet();
+                var merged = string.Concat((lb + la).Where(x => !gone.Contains(x)));
+                Case Make(string before = "", string after = "", string fw = "", string late = "") => new(0, a, b, combine, before, after, fw, late);
+                switch (kind)
+                {
+                    case "none": yield return Make(); break;
+                    case "after": foreach (var m in Moves(merged)) yield return Make(after: m); break;
+                    case "before": foreach (var m in Moves(la).Concat(Moves(lb))) yield return Make(before: m); break;
+                    case "late": foreach (var m in Moves(merged)) yield return Make(late: m); break;
+                    case "other": // deletes, new ones, moves to another word
+                        foreach (var x in merged)
+                        {
+                            yield return Make(after: $"del{x}");
+                            yield return Make(after: $"new{x}");
+                            yield return Make(after: $"out{x}");
+                            yield return Make(late: $"del{x}");
+                            yield return Make(late: $"new{x}");
+                        }
+                        foreach (var x in la + lb)
+                        {
+                            if (!combine.Contains(x)) yield return Make(before: $"del{x}");
+                            if (!combine.Contains(x)) yield return Make(before: $"out{x}");
+                            yield return Make(before: $"new{x}");
+                        }
+                        break;
+                    case "fw": foreach (var o in FwAll(la, a).Concat(FwAll(lb, b))) yield return Make(fw: o); break;
+                    case "both":
+                        if (a is not "a(bd)e" and not "a(b(c))e" || b == "p" || combine is not ("a>p" or "b>p" or "a>r" or "a>e")) break;
+                        foreach (var o in FwAll(la, a).Concat(FwAll(lb, b)).Where((_, i) => i % 2 == 0)) foreach (var m in Moves(merged).Where((_, i) => i % 3 == 0)) yield return Make(after: m, fw: o);
+                        break;
+                }
+            }
+        }
+    }
+
+    /// <summary>x behind y, or first</summary>
+    private static IEnumerable<string> Moves(string list) =>
+        from x in list
+        from y in list + "^"
+        where x != y && (y == '^' ? list[0] != x : list.IndexOf(x) != list.IndexOf(y) + 1)
+        select $"mv{x}{y}";
+
+    private static IEnumerable<string> FwAll(string letters, string tree)
+    {
+        foreach (var x in letters)
+        {
+            yield return $"top{x}";
+            yield return $"new{x}";
+            yield return $"del{x}";
+            foreach (var y in letters) if (x != y && tree.IndexOf(x) != tree.IndexOf(y) - 2 && !(tree.Contains(x) && Below(tree, x).Contains(y))) { yield return $"under{x}{y}"; }
+        }
+    }
+
+    private static string Below(string tree, char x)
+    {
+        var i = tree.IndexOf(x) + 1;
+        if (i >= tree.Length || tree[i] != '(') return "";
+        var depth = 0;
+        for (var j = i; ; j++)
+        {
+            if (tree[j] == '(') depth++;
+            if (tree[j] == ')' && --depth == 0) return tree[i..j];
+        }
+    }
+
+    private (string, string)[] Combine(Case c, string pre) =>
+        [.. c.Combine.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => ($"{pre}{c.N}{x[0]}", $"{pre}{c.N}{x[2]}"))];
+
+    private async Task Make(Case c, string pre)
+    {
+        foreach (var (word, tree) in new[] { ("A", c.A), ("B", c.B), ("C", "x") })
+        {
+            await CreateEntry(FwData, $"{pre}{c.N}{word}", [.. tree.Where(char.IsLetter).Select(s => Sense($"{pre}{c.N}{s}"))]);
+            FwData.Do(() =>
+            {
+                Stack<char> parents = [];
+                var last = ' ';
+                foreach (var s in tree)
+                {
+                    if (s == '(') parents.Push(last);
+                    else if (s == ')') parents.Pop();
+                    else
+                    {
+                        if (parents.Count > 0) LexSense($"{pre}{c.N}{parents.Peek()}").SensesOS.Add(LexSense($"{pre}{c.N}{s}"));
+                        last = s;
+                    }
+                }
+            });
+        }
+    }
+
+    private void FwOps(Case c, string pre)
+    {
+        foreach (var op in c.Fw.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            FwData.Do(() =>
+            {
+                var x = LexSense($"{pre}{c.N}{op[^1]}");
+                if (op.StartsWith("top")) { var os = x.Entry.SensesOS; if (x.Owner is ILexSense) os.Add(x); else if (os.Last() != x) os.Insert(os.Count, x); }
+                else if (op.StartsWith("under")) { var y = LexSense($"{pre}{c.N}{op[^2]}"); if (x.SensesOS.LastOrDefault() != y) x.SensesOS.Add(y); }
+                else if (op.StartsWith("new"))
+                {
+                    var sense = Create<ILexSenseFactory>().Create(New($"{pre}{c.N}n"));
+                    x.SensesOS.Insert(0, sense);
+                    sense.Gloss.SetAnalysisDefaultWritingSystem("n");
+                }
+                else if (op.StartsWith("del")) FwData.Cache.DomainDataByFlid.DeleteObj(x.Hvo);
+            });
+        }
+    }
+
+    private async Task LiteOps(Case c, string ops)
+    {
+        foreach (var op in ops.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pre = $"L{c.N}";
+            if (op == "undo") { await Crdt.UndoMergeEntries(Id(pre + "A")); continue; }
+            var id = op.StartsWith("mv") ? Id(pre + op[2]) : Id(pre + op[3]);
+            var entry = (await Task.WhenAll("ABC".Select(async w => await Crdt.GetEntry(Id(pre + w))))).SingleOrDefault(e => e?.Senses.Any(s => s.Id == id) == true);
+            if (entry is null) throw new InvalidOperationException($"{c} {op}");
+            var list = entry.Senses.Select(s => s.Id).ToList();
+            if (op.StartsWith("mv"))
+            {
+                list.Remove(id);
+                await Crdt.MoveSense(entry.Id, id, Behind(op[3] == '^' ? null : Id(pre + op[3])));
+            }
+            else if (op.StartsWith("del")) await Crdt.DeleteSense(entry.Id, id);
+            else if (op.StartsWith("out")) await Crdt.MoveSense(Id(pre + "C"), id, new BetweenPosition(Id(pre + "x"), null), MoveKind.Reparent);
+            else await Crdt.CreateSense(entry.Id, Sense(pre + "n"), Behind(id));
+
+            BetweenPosition Behind(Guid? y)
+            {
+                var i = y is null ? 0 : list.IndexOf(y.Value) + 1;
+                return new(i == 0 ? null : list[i - 1], i == list.Count ? null : list[i]);
+            }
+        }
+    }
+
+    private async Task<string[]> LiteLists(Case[] cases)
+    {
+        var all = (await Crdt.GetAllEntries().ToArrayAsync()).ToDictionary(e => e.Id);
+        return [.. cases.Select(c => string.Join(" | ", "ABC".Where(w => all.ContainsKey(Id($"L{c.N}{w}"))).Select(w => $"{w}:" + string.Concat(all[Id($"L{c.N}{w}")].Senses.Select(s => Short(s.Id))))))];
+    }
+
+    private readonly Dictionary<string, Guid> _byName = [];
+    private new Guid Id(string name)
+    {
+        if (_byName.TryGetValue(name, out var id)) return id;
+        foreach (var n in Names) _byName[n.Value] = n.Key;
+        return _byName[name];
+    }
+    private new ILexSense LexSense(string name) => FwData.SenseRepository.GetObject(Id(name));
+
+    private string Short(Guid id) => Names.TryGetValue(id, out var n) ? n[^1..] : "?";
+    private string Trees(Case c) => string.Join(" | ", "ABC".Where(w => FwData.EntriesRepository.TryGetObject(Id($"L{c.N}{w}"), out _)).Select(w => $"{w}:{Tree("L", c, w.ToString())}"));
+    private string Tree(string pre, Case c, string word)
+    {
+        return Describe(FwData.EntriesRepository.GetObject(Id($"{pre}{c.N}{word}")).SensesOS);
+        string Describe(IEnumerable<ILexSense> senses) => string.Concat(senses.Select(s => Short(s.Guid) + (s.SensesOS.Count > 0 ? $"({Describe(s.SensesOS)})" : "")));
+    }
+}

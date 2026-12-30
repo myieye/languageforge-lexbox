@@ -1,0 +1,1 @@
+import {go,wait} from './lib.mjs';for(const port of [5902,5901]){const p=await go(port,'/project/sena-3/browse');await wait(5000);const v=await p.getByRole('button',{name:/^New (Entry|Word)$/}).first().count();if(!v){await p.locator('button:has(.i-mdi-menu)').first().click();await wait(1500)}console.log(port,v);await p.b.close()}

@@ -1,0 +1,11 @@
+import {go,step,wait,shot,toasts,find,field,S,dlg,api,sync} from './lib.mjs';
+const all=async()=>Object.fromEntries((await api(5902,'Harmony','kula','entries')).map(e=>[e.id,JSON.stringify([e.lexemeForm,e.citationForm,e.note,e.senses.map(s=>[s.gloss,s.definition,s.exampleSentences])])]));
+const diff=(a,b)=>Object.keys({...a,...b}).filter(k=>a[k]!==b[k]).map(k=>[a[k],b[k]]);
+const p=await go(5902,'/project/kula/browse');await wait(5000);let base=await all();
+const D=async l=>{const n=await all();const d=diff(base,n);base=n;console.log('   DB',l,JSON.stringify(d))};
+const row=i=>p.locator('[role=table] [role=row]').nth(i).click();
+const def=()=>field(p,'definition').locator('[contenteditable=true]').first();const lex=()=>field(p,'lexemeForm').locator('input').first();const note=()=>field(p,'note').locator('[contenteditable=true]').first();
+await step(p,'u2 letters in note? ',async()=>{await row(5);await wait(1200);console.log(await p.getByRole('button',{name:/xample/}).allInnerTexts());await p.getByRole('button',{name:/xample/}).first().click();await wait(1000);const s=p.locator('[data-field-id=sentence]').last().locator('[contenteditable=true]').first();await s.click();await p.keyboard.type('mba');await p.locator('[role=toolbar] button').filter({hasText:'ŋ'}).click();await p.keyboard.type('a kula');await p.keyboard.press('Control+Backspace');await wait(1500);const a=await s.innerText();const o=[a];for(let i=0;i<4;i++){await p.keyboard.press('Control+z');await wait(200);o.push(await s.innerText())}for(let i=0;i<4;i++){await p.keyboard.press('Control+y');await wait(200);o.push(await s.innerText())}await shot(p,'u2_dlg');await dlg(p).getByRole('button',{name:/^(Add|Create)/}).click();await wait(1000);await row(4);await wait(1000);return o});await D('letters');
+await step(p,'u2 rich paste select-all delete undo',async()=>{await row(5);await wait(1200);const s=field(p,'sentence').locator('[contenteditable=true]').first();await s.click();await p.keyboard.press('Control+a');await p.keyboard.press('Delete');await lex().click();await wait(1500);await s.click();await p.keyboard.press('Control+z');await wait(300);const a=await s.innerText();await lex().click();await wait(1000);return a});await D('del, blur, undo');
+await step(p,'u2 readonly rich undo',async()=>{});
+await p.b.close();

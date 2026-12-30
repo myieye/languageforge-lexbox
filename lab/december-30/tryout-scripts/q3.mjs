@@ -1,0 +1,14 @@
+import {go,step,wait,shot,toasts,find,field,S,dlg,sync,openViews,manage} from './lib.mjs';
+let p=await go(5901,'/project/kula/browse',{phone:true});await wait(5000);
+await step(p,'q3 picker',()=>openViews(p));
+await step(p,'q3 manage',async()=>{await p.getByText(/Manage views/i).tap();await wait(1000)});
+await step(p,'q3 form',async()=>{await dlg(p).getByRole('button',{name:/Edit/}).last().tap();await wait(900)});
+await step(p,'q3 back from form',async()=>{await dlg(p).getByRole('textbox').first().fill('Only display XX');await p.goBack();await wait(1000);return [p.url(),await p.getByRole('dialog').count(),(await dlg(p).innerText().catch(()=>'')).slice(0,200)]});
+await step(p,'q3 back again',async()=>{await p.goBack();await wait(1000);return [p.url(),await p.getByRole('dialog').count()]});
+await p.b.close();
+p=await go(5902,'/project/sena-3/browse',{phone:true});await wait(5000);
+await step(p,'q3 locked entry',async()=>{const f=p.locator('input.real-input').first();await f.tap();await f.fill('ambuk');await wait(1500);await shot(p,'q3_search');await p.locator('[role=table] [role=row]').first().tap();await wait(1500)});
+await step(p,'q3 lock tap',async()=>{await p.locator('button:has(.i-mdi-lock-outline)').first().tap();await wait(700)});
+await step(p,'q3 locked field tap',async()=>{await p.keyboard.press('Escape');await field(p,'lexemeForm').locator('input').first().tap();await wait(700);await p.keyboard.type('X');return await field(p,'lexemeForm').locator('input').first().inputValue()});
+await step(p,'q3 ex',async()=>{await field(p,'sentence').first().scrollIntoViewIfNeeded();await field(p,'sentence').locator('[contenteditable=true]').first().tap();await wait(800)});
+await p.b.close();
