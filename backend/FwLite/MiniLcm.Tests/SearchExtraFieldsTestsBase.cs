@@ -1,3 +1,4 @@
+using MiniLcm.Media;
 using System.Text;
 using MiniLcm.Culture;
 using MiniLcm.SyncHelpers;
@@ -113,6 +114,17 @@ public abstract class SearchExtraFieldsTestsBase : MiniLcmTestBase
         (await Search(Query, ExtraSearchFields.Notes, matchDiacritics: true)).Should().Equal(Headword, Gloss);
         (await Search("speakerla", ExtraSearchFields.Notes)).Should().BeEmpty();
         (await Search("ta", ExtraSearchFields.Notes | ExtraSearchFields.ExcludeCoreMatches)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Notes_AreFoundLikeOtherTexts_ButNotByTheAddressOfARecording()
+    {
+        const string audio = "en-Zxxx-x-audio";
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = audio, Name = audio, Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Analysis });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "noted" }, Note = { ["en"] = new RichString("die Straße"), [audio] = new RichString(MediaUri.NotFoundString) } });
+        // the index's own tokenizer keeps these two apart
+        (await Search("strasse", ExtraSearchFields.AllOnly)).Should().Equal("noted");
+        (await Search("sil-media", ExtraSearchFields.AllOnly)).Should().BeEmpty();
     }
 
     [Fact]
