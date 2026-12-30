@@ -190,7 +190,7 @@
       const {lexemeForm, citationForm, morphType} = added;
       Object.assign(typed, {lexemeForm, citationForm, morphType});
     }
-    autosave.save(added, typed);
+    autosave.save(added, typed, {onlyIfUnchanged: true});
     return typed;
   }
 
