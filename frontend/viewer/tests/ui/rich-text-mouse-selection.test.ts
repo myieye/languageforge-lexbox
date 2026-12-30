@@ -1,5 +1,4 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
-import type {IRichMultiString} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 const oneSpan = [{text: 'old text', ws: 'en'}];
