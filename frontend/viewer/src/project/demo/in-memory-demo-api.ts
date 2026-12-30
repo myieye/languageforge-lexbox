@@ -105,6 +105,22 @@ function pickWs(ws: string, defaultWs: string): string {
   return ws === 'default' ? defaultWs : ws;
 }
 
+/** The order of HeadwordMatchRank in the backend's StringExtensions.cs, lowest first. */
+function headwordMatchRank(headword: string, query: string, matchDiacritics = false): number {
+  const [exact, loose] = [true, matchDiacritics].map(matchDiacritics =>
+    foldText(headword, {matchDiacritics}).indexOf(foldText(query, {matchDiacritics})));
+  if (loose < 0) return 5;
+  if (loose > 0) return exact >= 0 ? 3 : 4;
+  return exact === 0 ? 0 : exact > 0 ? 1 : 2;
+}
+
+/** The clause that toGridify() in morph-type-filter.ts emits */
+function morphTypeFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
+  if (!/^\(MorphType=\w+(\|MorphType=\w+)*\)$/.test(clause)) return undefined;
+  const kinds = clause.slice(1, -1).split('|').map(part => part.replace('MorphType=', ''));
+  return entry => kinds.includes(entry.morphType);
+}
+
 // The clauses list-query.ts emits for "Entries missing...", with the backend's
 // semantics: a nested collection clause matches when any sense/example lacks the thing.
 const missingFilters: Record<string, (entry: IEntry) => boolean> = {
@@ -974,6 +990,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const sortWs = pickWs(options?.order?.writingSystem ?? defaultWs, defaultWs);
     const ascending = options?.order?.ascending ?? true;
     const stem = morphTypes.find(m => m.kind === MorphTypeKind.Stem)!;
+    const search = options?.order?.field === SortField.SearchRelevance ? query?.trim() : undefined;
+    const ranks = search && new Map(entries.map(entry =>
+      [entry, headwordMatchRank(this.#writingSystemService.headword(entry, sortWs), search, options?.matchDiacritics)]));
     return entries
       .sort((e1, e2) => {
         // morph-tokens should not be included when sorting
@@ -988,6 +1007,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           compare = m1.secondaryOrder - m2.secondaryOrder;
         }
         if (compare === 0) compare = e1.id.localeCompare(e2.id);
+        if (ranks) compare = ranks.get(e1)! - ranks.get(e2)! || v1.length - v2.length || compare;
         return ascending ? compare : -compare;
       });
   }
@@ -1013,7 +1033,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       // Only these clauses are emulated; others are ignored.
       for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
         const unread = clause === 'UnreadComments!=null' && this.#entryIdsWithUnreadComments();
-        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? customFieldFilter(clause);
+        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? morphTypeFilter(clause) ?? customFieldFilter(clause);
         if (matches) entries = entries.filter(matches);
       }
     }
