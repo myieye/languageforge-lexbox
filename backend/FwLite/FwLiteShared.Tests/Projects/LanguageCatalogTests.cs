@@ -30,6 +30,8 @@ public class LanguageCatalogTests(LanguageCatalogTests.Fixture fixture) : IClass
     [InlineData("Mandarin", "zh")]
     [InlineData("cmn", "zh")]
     [InlineData("中文", "zh")]
+    [InlineData("literary arabic", "ar")]
+    [InlineData("arb", "ar")]
     [InlineData("kiche", "quc")]
     [InlineData("K\u02bciche\u02bc", "quc")]
     [InlineData("sena malawi", "swk")]

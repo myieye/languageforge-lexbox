@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using SIL.Harmony.Config;
 using System.Diagnostics;
 using System.Text;
@@ -294,7 +295,7 @@ public partial class CrdtProjectsService(
         // the default location must also check the other layout, otherwise the same code could exist twice
         var existsInOtherLayout = request is { DbPath: null, Path: null } && ProjectExists(code);
         var unfinishedMarker = sqliteFile + UnfinishedExtension;
-        if (File.Exists(unfinishedMarker) && !existsInOtherLayout)
+        if (File.Exists(unfinishedMarker) && !StartsInProgress.ContainsKey(sqliteFile) && !existsInOtherLayout)
         {
             await EnsureDeleteProject(sqliteFile);
             File.Delete(unfinishedMarker);
@@ -309,7 +310,11 @@ public partial class CrdtProjectsService(
         if (request is { DbPath: null, Path: null } && config.Value.UseProjectFolders)
             Directory.CreateDirectory(Path.GetDirectoryName(sqliteFile)!);
 
-        if (request.HideUntilFinished) await File.Create(unfinishedMarker).DisposeAsync();
+        if (request.HideUntilFinished)
+        {
+            StartsInProgress.TryAdd(sqliteFile, default);
+            await File.Create(unfinishedMarker).DisposeAsync();
+        }
 
         var crdtProject = new CrdtProject(code, sqliteFile);
         await using var serviceScope = provider.CreateAsyncScope();
@@ -349,6 +354,10 @@ public partial class CrdtProjectsService(
 
             if (request.HideUntilFinished && !File.Exists(sqliteFile)) File.Delete(unfinishedMarker);
             throw;
+        }
+        finally
+        {
+            StartsInProgress.TryRemove(sqliteFile, out _);
         }
 
         return crdtProject;
@@ -483,6 +492,9 @@ public partial class CrdtProjectsService(
     public static partial Regex ProjectCode();
 
     internal const string UnfinishedExtension = ".unfinished";
+
+    // Their marker is not left over from a start that was cut off
+    private static readonly ConcurrentDictionary<string, byte> StartsInProgress = new();
 
     private static bool IsUnfinished(string dbPath) => File.Exists(dbPath + UnfinishedExtension);
 

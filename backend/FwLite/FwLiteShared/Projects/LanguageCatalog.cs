@@ -118,11 +118,12 @@ public class LanguageCatalog
         // FieldWorks uses the code of the macrolanguage, e.g. sw and not swh
         if (main.Tag != code && main.Macrolang is not null) return null;
         var name = WithoutKind(main.Name!);
-        string?[] names = [main.Localname, .. main.Localnames ?? [], .. main.Names ?? [], .. main.Latnnames ?? [], .. main.Iana ?? []];
+        // The other entries have names and codes that the main one lacks
+        var names = tags.SelectMany(IEnumerable<string?> (tag) => [tag.Localname, .. tag.Localnames ?? [], .. tag.Names ?? [], .. tag.Latnnames ?? [], .. tag.Iana ?? []]);
         return new Language(code,
             name,
             [.. names.OfType<string>().Select(WithoutKind).Where(n => n != name).Distinct()],
-            [.. new[] { main.Iso639_3 }.Concat(main.Iso639_3extra ?? []).OfType<string>()],
+            [.. tags.SelectMany(IEnumerable<string?> (tag) => [tag.Iso639_3, .. tag.Iso639_3extra ?? []]).OfType<string>().Distinct()],
             string.IsNullOrEmpty(main.Regionname) ? null : main.Regionname,
             main.Regions?.Length ?? 0);
     }

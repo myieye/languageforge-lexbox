@@ -105,6 +105,20 @@ public class NewProjectTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AStartThatIsStillRunningIsNotReplaced()
+    {
+        Exception? second = null;
+        var project = await Projects.CreateProjectFromTemplate(new("Sena", "sena-seh", AfterCreate: async (_, _) =>
+        {
+            second = await Record.ExceptionAsync(() => Projects.CreateProject(new("Other", "sena-seh")));
+        }), "seh");
+
+        second.Should().BeOfType<InvalidOperationException>();
+        await using var scope = _services.CreateAsyncScope();
+        (await (await scope.ServiceProvider.OpenCrdtProject(project)).GetWritingSystems()).Vernacular.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task AStartThatFailsLeavesNothing()
     {
         var create = () => Projects.CreateProjectFromTemplate(new("Sena", "sena-seh", AfterCreate: (_, _) => throw new IOException("disk full")), "seh");

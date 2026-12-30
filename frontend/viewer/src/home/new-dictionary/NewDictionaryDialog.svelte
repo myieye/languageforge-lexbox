@@ -82,8 +82,12 @@
     e.preventDefault();
     if (loading) return;
     submitted = true;
-    await accountsLoaded?.catch(() => {}); // or nobody would be asked for their name
-    if (loading) return;
+    if (askForAuthorName) {
+      // Only then is it known whether to ask for their name
+      loading = true;
+      await accountsLoaded?.catch(() => {});
+      loading = false;
+    }
     if (!words || !meanings || !name.trim() || authorNameMissing) {
       await tick();
       form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
