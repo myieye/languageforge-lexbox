@@ -327,6 +327,15 @@ public class HomographReactionTests(MergeDevices devices) : IClassFixture<MergeD
         await ShouldBe("b2 c2 d1 e1");
     }
 
+    /// <summary>A 0 only leaves it to the replay in a change of a new app. Before, it was the number, also a wrong one that an import took over</summary>
+    [Fact]
+    public async Task ZerosFromBeforeStay()
+    {
+        await WriteWithOldApp(Create("a"), Create("b"));
+        await WriteWithOldApp(Create("c", number: 1));
+        await ShouldBe("a0 b0 c1");
+    }
+
     [Fact]
     public async Task AnotherDefaultVernacularChangesNothingByItself()
     {
