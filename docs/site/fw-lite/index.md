@@ -30,6 +30,10 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 - [Add many words](/fw-lite/add-words): say them, take photos or type them, one after
   another.
 - [Work with the keyboard](/fw-lite/keyboard): shortcuts, and adding words without a mouse.
+- [Fill in what's missing with Tasks](/fw-lite/tasks): add glosses, example sentences and more,
+  ten words at a time.
+- [Filter your words](/fw-lite/filter-words): show only the words you need, for example all birds
+  without an example sentence.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
 - [Add and rename parts of speech](/fw-lite/parts-of-speech): when the one you need isn't in

@@ -9272,6 +9272,12 @@ msgstr "Use this language"
 msgid "Use this version"
 msgstr "Use this version"
 
+#. Menu item: opens the online help for the app
+#: src/home/HomeView.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "User guide"
+msgstr "User guide"
+
 #. Field label
 #: src/lib/views/entity-config.ts
 msgid "Uses components as"

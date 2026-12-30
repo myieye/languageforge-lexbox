@@ -57,7 +57,10 @@ The removed texts are in git: `git show b61387e11:docs/site/fw-lite/<page>`.
 | Merging, possible duplicates, allomorphs (FieldWorks projects on the computer) | merge-words.md, allomorphs.md |
 | Shortcuts, fonts, right-to-left, app language, What's new | keyboard.md, faq.md |
 
-Without a page, as on develop: Tasks, Dashboard, Media manager and pictures. The app explains the first itself.
+Without a page, as on develop: Dashboard, Media manager and pictures.
+
+tasks.md and filter-words.mdx are in #394 as they fit `develop`. The rest came with: #167 (closing a task saves, skipped text is kept),
+#334 (read-only fields have no task), #162 (**Clear filters**, a button for each filter, **Show all**), #309 (**To review**), #376 (**Incomplete words**).
 
 ## Seen in the app, not fixed
 

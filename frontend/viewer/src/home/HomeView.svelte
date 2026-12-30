@@ -32,6 +32,8 @@
   import HomeSectionHeading from './HomeSectionHeading.svelte';
   import {Loader} from './loader.svelte';
   import OpenFromFolderItem from './OpenFromFolderItem.svelte';
+  import {docsUrl} from '$lib/updates/utils';
+  import {guideStartPage} from '$project/guide-pages';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
   import WhatsNewDialog from '$lib/whats-new/WhatsNewDialog.svelte';
   import WhatsNewHomeRow from '$lib/whats-new/WhatsNewHomeRow.svelte';
@@ -154,6 +156,10 @@
               {$t`Your name`}
             </ResponsiveMenu.Item>
           {/if}
+          <ResponsiveMenu.Item href={docsUrl(guideStartPage)} target="_blank" icon="i-mdi-book-open-page-variant">
+            {$t`User guide`}
+            <Icon icon="i-mdi-open-in-new" class="ms-auto size-4" />
+          </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => whatsNewOpen = true} icon="i-mdi-gift-outline">
             {$t`What's new`}
           </ResponsiveMenu.Item>
