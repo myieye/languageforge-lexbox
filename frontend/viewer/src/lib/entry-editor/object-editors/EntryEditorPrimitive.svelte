@@ -19,7 +19,7 @@
   import type {CustomFieldId} from '$lib/views/custom-fields';
   import CustomFieldRows from './CustomFieldRows.svelte';
   import {ShownFields} from './shown-fields.svelte';
-  import {tvt} from '$lib/views/view-text';
+  import {pt, tvt} from '$lib/views/view-text';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import {morphTypeChangeProblem} from '$project/data/morph-type-change';
   import {morphTypeGroup, morphTypeGroupIndex} from '$project/data/morph-type-groups';
@@ -77,6 +77,20 @@
   const showAllomorphs = $derived(!!alternateForms.current.length || alternateForms.failed || (!allomorphsReadonly && !!alternateForms.newType));
   const gridFields = $derived(entryFields.flatMap((field: {fieldId: string; show: boolean}) =>
     field.fieldId === 'variants' ? [field, {fieldId: 'allomorphs', show: showAllomorphs}] : field));
+
+  // Without it, a word that is shown differently elsewhere looks like it has a typo here
+  const citationFormNotes = $derived.by(() => {
+    const notes: Partial<Record<string, WsInputNote>> = {};
+    if (fields.citationForm?.show) return notes;
+    const label = pt($tvt(entityConfig.entry.citationForm.label), viewService.currentView);
+    for (const {wsId, isAudio} of lexemeFormWritingSystems) {
+      const citationForm = entry.citationForm[wsId]?.trim();
+      if (isAudio || !citationForm) continue;
+      if (writingSystemService.headword(entry, wsId) === writingSystemService.headword({...entry, citationForm: {}}, wsId)) continue;
+      notes[wsId] = {message: `${label}:`, value: citationForm, severity: 'info'};
+    }
+    return notes;
+  });
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
@@ -103,7 +117,7 @@
           bind:value={entry.lexemeForm}
           {readonly}
           {autofocus}
-          notes={lexemeFormNotes}
+          notes={{...citationFormNotes, ...lexemeFormNotes}}
           {offerAudio}
           writingSystems={lexemeFormWritingSystems} />
     </Editor.Field.Body>

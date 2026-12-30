@@ -1,5 +1,10 @@
 <script lang="ts" module>
-  export type WsInputNote = {message: string; severity: 'error' | 'warning'};
+  export type WsInputNote = {
+    message: string;
+    /** Text in the writing system, shown after the message */
+    value?: string;
+    severity: 'error' | 'warning' | 'info';
+  };
 </script>
 
 <script lang="ts">
@@ -115,11 +120,16 @@
         <p
           id={noteId}
           class={cn(
-            'text-sm @lg/editor:col-start-2',
-            note.severity === 'error' ? 'text-destructive' : 'text-amber-700 dark:text-amber-300',
+            'text-sm wrap-break-word @lg/editor:col-start-2',
+            {
+              error: 'text-destructive',
+              warning: 'text-amber-700 dark:text-amber-300',
+              info: 'text-muted-foreground',
+            }[note.severity],
           )}
         >
           {note.message}
+          {#if note.value}<bdi lang={ws.wsId}>{note.value}</bdi>{/if}
         </p>
       {/if}
     </div>
