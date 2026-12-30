@@ -79,8 +79,13 @@ public partial interface IMiniLcmWriteApi
     Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null);
     Task<Entry> UpdateEntry(Guid id, UpdateObjectInput<Entry> update);
 
-    Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null);
-    Task DeleteEntry(Guid id);
+    /// <param name="onlyIfUnchanged">
+    /// Saves nothing and throws <see cref="Exceptions.ChangedMeanwhileException"/> if the edit would replace something that isn't as it was
+    /// in <paramref name="before"/> any more. Otherwise the edit wins.
+    /// </param>
+    Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false);
+    /// <param name="onlyIfStill">Deletes nothing and throws <see cref="Exceptions.ChangedMeanwhileException"/> if the entry has something else or more than this</param>
+    Task DeleteEntry(Guid id, Entry? onlyIfStill = null);
     /// <summary>
     /// Merges an entry into another one: its senses, links, comments, publications and complex form types go there, and it is gone.
     /// What both have, or link to, is there once. A link between the two goes.

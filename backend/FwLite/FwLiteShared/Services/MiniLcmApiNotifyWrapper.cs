@@ -119,10 +119,10 @@ public partial class MiniLcmApiNotifyWrapper(
         return result;
     }
 
-    async Task<Entry> IMiniLcmWriteApi.UpdateEntry(Entry before, Entry after, IMiniLcmApi? api)
+    async Task<Entry> IMiniLcmWriteApi.UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
     {
         await using var _ = BeginTrackingChanges();
-        var result = await SavedTogether(_api.UpdateEntry(before, after, api ?? this));
+        var result = await SavedTogether(_api.UpdateEntry(before, after, api ?? this, onlyIfUnchanged));
         NotifyEntriesChanged([result.Id, .. await _api.GetEntriesChangedWith(result.Id)]);
         return result;
     }
@@ -276,11 +276,11 @@ public partial class MiniLcmApiNotifyWrapper(
 
     // Deleting an entry or sense also deletes the complex-form and variant links to it, which changes the entries at their other
     // ends: read those links first, as they are gone afterwards.
-    async Task IMiniLcmWriteApi.DeleteEntry(Guid id)
+    async Task IMiniLcmWriteApi.DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         await using var _ = BeginTrackingChanges();
         var entry = await _api.GetEntry(id);
-        await _api.DeleteEntry(id);
+        await _api.DeleteEntry(id, onlyIfStill);
         if (entry is not null) NotifyEntriesChanged([.. LinkedEntryIds(entry)]);
         NotifyEntriesChanged(await _api.GetEntriesChangedWith(id));
         NotifyEntryDeleted(id);

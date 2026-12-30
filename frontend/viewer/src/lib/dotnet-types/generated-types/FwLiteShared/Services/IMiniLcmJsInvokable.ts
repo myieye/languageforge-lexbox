@@ -138,6 +138,7 @@ export interface IMiniLcmJsInvokable
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	addAllomorph(entryId: string, id: string, form: IMultiString, morphType: MorphTypeKind) : Promise<IAllomorph>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
+	updateEntryIfUnchanged(before: IEntry, after: IEntry) : Promise<IEntry | undefined>;
 	mergeEntries(source: IEntry, target: IEntry, result: IEntry, combinedSenses: { [key:string]: string }) : Promise<IEntry>;
 	undoMergeEntries(mergedEntryId: string) : Promise<IEntry[]>;
 	getMergedInto(entryId: string) : Promise<string | undefined>;
@@ -145,6 +146,7 @@ export interface IMiniLcmJsInvokable
 	isMergeSynced(mergedEntryId: string) : Promise<boolean>;
 	getCustomFieldDefinitions() : Promise<ICustomFieldDefinition[]>;
 	deleteEntry(id: string) : Promise<void>;
+	deleteEntryIfUnchanged(seen: IEntry) : Promise<boolean>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;
 	deleteComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<void>;
 	addComplexFormType(entryId: string, complexFormTypeId: string) : Promise<void>;

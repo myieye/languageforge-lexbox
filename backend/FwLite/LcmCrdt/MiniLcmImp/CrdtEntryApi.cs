@@ -405,11 +405,12 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, bool onlyIfUnchanged = false)
     {
         _shown.Value = before;
         return await harmonyChangeWriter.SaveTogether(async () =>
         {
+            if (onlyIfUnchanged) ReplacedValues.ThrowIfAny(before, after, await GetEntry(after.Id));
             await EntrySync.SyncFull(before, after, api);
             // throws when the entry is deleted by now, and then nothing may be saved
             return await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);

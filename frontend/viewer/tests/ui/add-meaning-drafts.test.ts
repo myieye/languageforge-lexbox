@@ -241,3 +241,26 @@ for (const [change, later, added] of [
     await expect.poll(meanings).toEqual([['child', undefined]]);
   });
 }
+
+test('what is typed while it saves takes nothing away that somebody else added to the meaning', async ({page}) => {
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const createSense = api.createSense.bind(api);
+    api.createSense = async (entryId, sense) => {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const created = await createSense(entryId, sense);
+      const before = (await api.getEntry(entryId))!;
+      const after = structuredClone(before);
+      after.senses[1].definition.en = {spans: [{text: 'theirs', ws: 'en'}]};
+      await api.updateEntry(before, after);
+      return created;
+    };
+  });
+  await typeWord(page, 'student');
+  await addButton(page).click();
+  await expect(addButton(page)).toBeDisabled();
+  await field(dialog(page), 'gloss').fill('student at a school');
+  await expect(dialog(page)).toBeHidden();
+  await expect.poll(() => glosses(page)).toEqual(['child', 'student at a school']);
+  expect(await page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses[1].definition.en?.spans[0].text, WORD)).toBe('theirs');
+});

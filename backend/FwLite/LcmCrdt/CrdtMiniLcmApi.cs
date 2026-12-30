@@ -508,14 +508,14 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.UpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false)
     {
-        return await entryApi.UpdateEntry(before, after, api ?? this);
+        return await entryApi.UpdateEntry(before, after, api ?? this, onlyIfUnchanged);
     }
 
-    public async Task DeleteEntry(Guid id)
+    public async Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
     {
-        await mergeApi.Delete<Entry>(id);
+        await mergeApi.DeleteEntry(id, onlyIfStill);
     }
 
     public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
