@@ -29,11 +29,12 @@ public static class OrderPicker
         var items = await siblings.ToListAsync();
         var previousId = between?.Previous;
         var nextId = between?.Next;
-        if (items.Count == 0 && getDeleted is not null)
+        if (getDeleted is not null)
         {
             foreach (var id in new[] { previousId, nextId })
             {
-                if (id is not null && await getDeleted(id.Value) is { } deleted) items.Add(deleted);
+                if (id is null || items.Exists(i => i.Id == id)) continue;
+                if (await getDeleted(id.Value) is { } deleted) items.Add(deleted);
             }
         }
         var previous = previousId is not null ? items.Find(item => item.Id == previousId) : null;
