@@ -681,7 +681,7 @@ test('texts have the direction of their writing system, whatever they start with
     {...goes, note: mixed('two.'), senses: [{...goes.senses[0], customFields: {texts: {'field-meaning': mixed('three.')}}}]},
   ] as IEntry[]);
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setCustomFields([
-    {id: 'field-meaning', type: 'MultiUnicode', label: 'Remark', name: 'Remark', class: 'LexSense', wsSelector: -1, valuesAreSynced: true} as never]));
+    {id: 'field-meaning', type: 'MultiUnicode', label: 'Remark', name: 'Remark', class: 'LexSense', wsSelector: -1, valuesAreSynced: true}]));
   await openMerge(page);
   const choice = page.locator('[data-merge-choice^="entry|note"]');
   await choice.getByRole('radio', {name: 'كتاب one. kalumba₁'}).click();

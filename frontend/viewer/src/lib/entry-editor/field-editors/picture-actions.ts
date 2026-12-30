@@ -30,5 +30,5 @@ export function notifyMeaningDeleted(typedTexts: string[], file?: File): void {
   const message = gt`The picture was not saved, because its meaning was deleted`;
   const text = typedTexts.join('\n') || undefined;
   if (!file) return void AppNotification.error(message, text, text);
-  AppNotification.displayAction(message, {label: gt`Download Picture`, callback: () => void saveFile(file, file.name)}, {type: 'warning', description: text});
+  AppNotification.displayAction(message, {label: gt`Download picture`, callback: () => void saveFile(file, file.name)}, {type: 'warning', description: text});
 }
