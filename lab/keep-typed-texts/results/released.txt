@@ -1,0 +1,39 @@
+== released | rel | online: types into w2 | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | rel | online: types into w2 | undone | syncs 8/0 0/0 0/0 ['undo refused: MiniLcm.Exceptions.NotFoundException: Not found: b77b7081-cc']
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | rel | online: types every text of w2 | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | rel | online: types the note of both | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | rel | online: moves and adds a meaning | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | mid | online: types into w2 | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | mid | online: types every text of w2 | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | mid | online: types the note of both | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | mid | online: moves and adds a meaning | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | new1 | online: types into w2 | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | new1 | online: types every text of w2 | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | new1 | online: types the note of both | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== released | new1 | online: moves and adds a meaning | syncs 8/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal

@@ -1,0 +1,13 @@
+1 ["(the second sync still changed 1/0)"]
+2 equal
+3 equal
+4 equal
+5 equal
+6 equal
+7 equal
+8 equal
+9 equal
+10 equal
+11 equal
+12 equal
+done
