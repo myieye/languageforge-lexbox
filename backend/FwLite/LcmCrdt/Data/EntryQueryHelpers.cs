@@ -135,6 +135,19 @@ public static class EntryQueryHelpers
 
 
     /// <summary>
+    /// Orders matches outside of the sorted headword, lower is better: another form of the word (e.g. a lexeme form under
+    /// a citation form) is 0, glosses follow by <see cref="MiniLcm.Culture.StringExtensions.GlossMatchRank"/>.
+    /// </summary>
+    [ExpressionMethod(nameof(FormOrGlossMatchRankExpression))]
+    public static int FormOrGlossMatchRank(this Entry e, string query, bool matchDiacritics) => throw new NotSupportedException();
+
+    private static Expression<Func<Entry, string, bool, int>> FormOrGlossMatchRankExpression() =>
+        (e, query, matchDiacritics) =>
+            e.LexemeForm.SearchValue(query, matchDiacritics) || e.CitationForm.SearchValue(query, matchDiacritics)
+                ? 0
+                : e.Senses.Min(s => SqlHelpers.GlossMatchRank(s.Gloss, query, matchDiacritics)) ?? 0; // only a form with its morph markers matches
+
+    /// <summary>
     /// Computes headwords for all writing systems present in CitationForm or LexemeForm,
     /// applying morph tokens when CitationForm is absent.
     /// Used for in-memory population of Entry.Headword after loading from DB.

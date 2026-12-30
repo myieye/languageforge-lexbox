@@ -8,6 +8,7 @@ using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.Core.WritingSystems;
 using SIL.LCModel.DomainServices;
+using StringExtensions = MiniLcm.Culture.StringExtensions;
 
 namespace FwDataMiniLcmBridge.Api;
 
@@ -67,6 +68,19 @@ internal static class LcmHelpers
             }
         }
         return false;
+    }
+
+    /// <inheritdoc cref="StringExtensions.GlossMatchRank"/>
+    internal static int? GlossMatchRank(this ITsMultiString gloss, LcmCache cache, string query, bool matchDiacritics)
+    {
+        int? best = null;
+        for (var i = 0; i < gloss.StringCount; i++)
+        {
+            var text = gloss.GetStringFromIndex(i, out var ws).Text;
+            if (string.IsNullOrEmpty(text) || cache.GetWritingSystemId(ws).IsAudio) continue;
+            if (StringExtensions.GlossMatchRank(text, query, matchDiacritics) is { } rank && !(rank >= best)) best = rank;
+        }
+        return best;
     }
 
     internal static readonly char[] WhitespaceChars =
