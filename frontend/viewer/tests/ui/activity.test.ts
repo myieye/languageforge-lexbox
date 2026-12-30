@@ -219,11 +219,11 @@ test.describe('on a phone', () => {
 test('a text in a custom field is shown with what was written', async ({page}) => {
   await openDemoWithHistory(page);
   await page.evaluate(() => {
-    const commits = (window as unknown as {activityCommits: {change: object, info: object}[]}).activityCommits;
+    const commits = (window as unknown as {activityCommits: {change: {change: object}, info: object}[]}).activityCommits;
     const text = {spans: [{text: 'told by the chief', ws: 'en'}]};
-    Object.assign(commits[0].change, {$type: 'SetCustomFieldText:Entry', fieldId: 'elder', ws: 'en', text});
-    Object.assign(commits[0].info, {target: {text: 'Elder', homographNumber: 0}});
+    Object.assign(commits[0].change.change, {$type: 'SetCustomFieldText:Entry', fieldId: 'elder', ws: 'en', text});
+    commits[0].info = {...commits[0].info, target: {text: 'Elder', homographNumber: 0}};
   });
   await page.getByRole('button', {name: 'Activity', exact: true}).click();
-  await expect(rows(page).first()).toContainText(/Set Elder\s*Eng\s*to\s*told by the chief/);
+  await expect(rows(page).first()).toContainText(/Set Elder\s*\(Eng\)\s*to\s*told by the chief/);
 });

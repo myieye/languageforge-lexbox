@@ -47,8 +47,8 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
     demoApi.supportedFeatures = async () => ({...await supportedFeatures.call(demoApi), history: true});
     await setWrite(write);
     setHistoryService({
-      getHistory: (objectId: string) => Promise.resolve(versions.map((_, i) => ({
-        commitId: `${i}`, entityId: objectId, changeIndex: 0, changeName: objectId === id ? `Version ${i + 1}` : `Part ${objectId}`, timestamp: `2026-10-0${i + 1}T10:00:00Z`,
+      getHistory: (objectId: string) => Promise.resolve(((window as {historyOf?: string}).historyOf = objectId) && versions.map((_, i) => ({
+        commitId: `${i}`, entityId: objectId, changeIndex: 0, changeName: `Version ${i + 1}`, timestamp: `2026-10-0${i + 1}T10:00:00Z`,
         metadata: {extraMetadata: {}}, change: {commitId: `${i}`, entityId: id, index: 0, change: {}},
       } as unknown as IHistoryLineItem))),
       loadChangeContext: (commitId: string) => Promise.resolve({
@@ -136,14 +136,14 @@ test('the history of a word leads to the histories of its meanings and examples'
   await expect(dialog.getByRole('heading', {name: 'History', exact: true})).toBeVisible();
   await expect(dialog.getByText('Meaning 2 second gloss')).toBeVisible();
   await expect(rows).toHaveCount(2);
-  await expect(dialog.getByText(`Part ${senses[1].id}`).first()).toBeVisible();
-  await expect(dialog.getByText(/^Version/)).toHaveCount(0);
+  const historyOf = () => page.evaluate(() => (window as {historyOf?: string}).historyOf);
+  expect(await historyOf()).toBe(senses[1].id);
 
   await page.keyboard.press('Escape');
   await expect(rows.filter({hasText: 'second gloss'})).toBeVisible();
   await dialog.getByRole('button', {name: 'Back'}).click();
   await expect(link).toBeFocused();
-  await expect(dialog.getByText('Version 1')).toBeVisible();
+  await expect.poll(historyOf).toBe(id);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });

@@ -397,6 +397,7 @@ test.describe('in the view form', () => {
     await addView(page, 'Fields', {entryFields: [{fieldId: 'lexemeForm'}, custom(ids.praiseName), {...custom(ids.region), isReadOnly: true}]});
     const form = await openForm(page, 'Fields');
     await form.getByRole('button', {name: 'Praise name: can be edited'}).click();
+    await page.getByRole('option', {name: 'Read-only'}).click();
     await form.getByRole('checkbox', {name: 'Plural'}).click();
     await form.getByRole('button', {name: 'Move Region'}).focus();
     await page.keyboard.press('Enter');
