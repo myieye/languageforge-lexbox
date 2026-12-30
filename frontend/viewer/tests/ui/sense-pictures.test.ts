@@ -566,7 +566,7 @@ test.describe('Sense pictures', () => {
       }
       await choose();
       if (!isNew) {
-        await submit.click();
+        await dialog.getByRole('button', {name: 'Add picture'}).click();
         await expect(dialog).toHaveCount(0);
         await openPictureMenu(page, picturesField);
         await page.getByRole('menuitem', {name: 'Edit'}).click();

@@ -1907,7 +1907,9 @@ msgstr ""
 msgid "Create custom view"
 msgstr ""
 
-#. Button label (view-dependent: "Create entry" in Classic, "Add new word" in Lite)
+#. Relevant view: Classic
+#. Lite view equivalent: "Create word"
+#. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of an entry") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Create entry"
 msgstr "Tạo mục"

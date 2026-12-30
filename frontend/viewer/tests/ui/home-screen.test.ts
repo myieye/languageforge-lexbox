@@ -34,7 +34,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       const placeholder = (await placeholders(page).boundingBox())!;
 
       await release(page, 'servers');
-      await expect(lexboxSection(page).getByRole('heading', {name: 'Lexbox Server'})).toBeVisible();
+      await expect(lexboxSection(page).getByRole('heading', {name: 'Lexbox server'})).toBeVisible();
       expect(await placeholders(page).boundingBox()).toEqual(placeholder);
       await expect(lexboxSection(page).getByRole('status')).toHaveText('Loading projects from Lexbox...');
 
@@ -301,7 +301,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       await expect(localRow(page, 'Sena 3')).toHaveAccessibleName('Sena 3 (sena-3) Syncs with Lexbox');
       await expect(downloadRow(page, 'Example Dictionary')).toHaveAccessibleName('Example Dictionary (example-dictionary) Download');
       await expect(localRow(page, 'Old Lexicon')).toBeVisible();
-      for (const name of ['Local', 'Lexbox Server', 'Classic FieldWorks projects']) {
+      for (const name of ['Local', 'Lexbox server', 'Classic FieldWorks projects']) {
         await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       }
       await localRow(page, 'Sena 3').focus();

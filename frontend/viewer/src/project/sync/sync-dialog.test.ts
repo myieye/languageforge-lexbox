@@ -106,7 +106,7 @@ describe('SyncDialog', () => {
   type SyncMethod = 'Other FieldWorks Lite users' | 'FieldWorks Classic (in Lexbox)' | 'USB drive / folder' | 'Nearby devices';
 
   function methodButtons(): string[] {
-    return [...document.querySelectorAll('button')].map(b => b.textContent?.trim() ?? '').filter(text => /^(Other FieldWorks Lite users|FieldWorks Classic|USB Drive)/.test(text));
+    return [...document.querySelectorAll('button')].map(b => b.textContent?.trim() ?? '').filter(text => /^(Other FieldWorks Lite users|FieldWorks Classic|USB drive)/.test(text));
   }
 
   // The methods show once the project's features have loaded
