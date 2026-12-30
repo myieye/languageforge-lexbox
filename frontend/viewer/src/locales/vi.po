@@ -3489,7 +3489,7 @@ msgid "File name:"
 msgstr "Tên tệp:"
 
 #. Error message when file is missing
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "File not found"
 msgstr "Không tìm thấy tệp"
@@ -5463,7 +5463,7 @@ msgstr ""
 msgid "Not logged in"
 msgstr "Chưa đăng nhập"
 
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Not logged in, unable to download"
 msgstr ""
 
@@ -5645,7 +5645,7 @@ msgid "Offline"
 msgstr "Ngoại tuyến"
 
 #. Error when offline and trying to download audio
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Offline, unable to download"
 msgstr "Ngoại tuyến, không thể tải xuống"
 
@@ -5969,6 +5969,7 @@ msgstr ""
 #. Tooltip and screen-reader name for the button that pauses a field's audio recording.
 #. {0} is the field label and writing system, e.g. "Word: seh"
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/project/browse/row-media/RowPlayButton.svelte
 msgid "Pause audio ({0})"
 msgstr ""
 
@@ -6076,6 +6077,7 @@ msgstr ""
 #. Tooltip and screen-reader name for the button that plays a field's audio recording.
 #. {0} is the field label and writing system, e.g. "Word: seh"
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/project/browse/row-media/RowPlayButton.svelte
 msgid "Play audio ({0})"
 msgstr ""
 
@@ -6435,6 +6437,7 @@ msgstr "Ghi lại từ hoặc hiển thị dưới dạng"
 #. Stands in the word list for a word that has a recording and no text yet
 #: src/lib/components/dictionary/UnwrittenWord.svelte
 #: src/project/add-words/AddWordsView.svelte
+#: src/project/browse/EntryRow.svelte
 msgid "Recorded word"
 msgstr ""
 
@@ -8855,7 +8858,7 @@ msgid "Unknown error"
 msgstr "Lỗi không xác định"
 
 #. Generic error message with error code
-#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/audio/load-recording.ts
 msgid "Unknown error {0}"
 msgstr "Lỗi không xác định {0}"
 

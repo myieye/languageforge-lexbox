@@ -14,3 +14,8 @@ export function unwrittenKind(entry: Word, vernacular: Vernacular): 'recording' 
   if (recordingsOf(entry, vernacular).length) return 'recording';
   return entry.senses.some((sense) => sense.pictures?.length) ? 'photo' : undefined;
 }
+
+/** The photo that a row shows for the word */
+export function photoOf(entry: Word): string | undefined {
+  return entry.senses.flatMap((sense) => sense.pictures ?? []).find((picture) => picture.mediaUri)?.mediaUri;
+}
