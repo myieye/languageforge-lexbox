@@ -82,6 +82,19 @@ test.describe('The word list by keyboard', () => {
     await expect(word(page, 'nyumba')).toBeVisible();
   });
 
+  test('Down goes to the open word when it is among the results', async ({page}) => {
+    await page.keyboard.press('ControlOrMeta+e');
+    await expect(page.getByRole('dialog').locator('[data-field-id="lexemeForm"] input').first()).toBeFocused();
+    await page.keyboard.type('zzopen');
+    await page.keyboard.press('Enter');
+    await expect(word(page, 'zzopen')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+f');
+    await page.keyboard.type('zzo');
+    await page.keyboard.press('ArrowDown');
+    await expect(projectPage.entriesList.selectedEntry).toBeFocused();
+    await expect(projectPage.entriesList.selectedEntry).toContainText('zzopen');
+  });
+
   test('typing on after Down stays in the search box', async ({page}) => {
     const {searchInput, entryRows: rows} = projectPage.entriesList;
     await page.keyboard.press('ControlOrMeta+f');
