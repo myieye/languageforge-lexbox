@@ -9,6 +9,7 @@
   import {t, T} from 'svelte-i18n-lingui';
   import SyncArrow from './SyncArrow.svelte';
   import UnsentChanges from './UnsentChanges.svelte';
+  import NoAccessMessage from './NoAccessMessage.svelte';
   import {cn} from '$lib/utils';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useSyncStatusService} from '$lib/services/sync-status-service';
@@ -90,7 +91,7 @@
       synced = result.isSynced;
       // Couldn't sync (offline, server unreachable, or not logged in): the backend has already published the
       // real sync status, which re-renders this view, so only give gentle feedback.
-      if (!result.isSynced) AppNotification.display($t`Couldn't sync right now — your local changes are safe.`, {type: 'warning', timeout: 'short'});
+      if (!result.isSynced && syncStatus !== SyncStatus.NoAccess) AppNotification.display($t`Couldn't sync right now — your local changes are safe.`, {type: 'warning', timeout: 'short'});
     } finally {
       lastTry = {date: new Date(), synced};
       const remoteReload = remote.refetch();
@@ -113,6 +114,18 @@
   {:else}
     <FormatRelativeDate date={lastLocalSyncDate} showActualDate live />
   {/if}
+{/snippet}
+{#snippet lastTryResult()}
+  <div class="col-span-full text-center text-sm" role="status">
+    {#if lastTry && syncing !== 'lite'}
+      {#if lastTry.synced}
+        {$t`Finished at ${lastTryTime}.`}
+      {:else if syncStatus !== SyncStatus.Success}
+        <!-- not once a later sync in the background has worked -->
+        {$t`Tried at ${lastTryTime}. It did not work.`}
+      {/if}
+    {/if}
+  </div>
 {/snippet}
 {#if explainFieldWorksSync || showHeading}
 <p class="mb-4 max-md:px-10 text-sm text-muted-foreground text-center">
@@ -140,6 +153,22 @@
   </span>
   <UnsentChanges count={localToRemoteCount} class="block" />
 </div>
+{#if syncStatus === SyncStatus.NoAccess}
+<div class="border rounded p-4 flex flex-col gap-4">
+  <NoAccessMessage serverName={server?.displayName} />
+  <p class="text-sm">{$t`If you have more than one Lexbox account, check that you are logged in with the right one.`}</p>
+  <Button
+    variant="outline"
+    class="self-center"
+    loading={syncing === 'lite'}
+    disabled={!!syncing && syncing !== 'lite'}
+    onclick={onSyncClick}
+    icon="i-mdi-sync">
+    {$t`Try again`}
+  </Button>
+  {@render lastTryResult()}
+</div>
+{:else}
 <div in:fade class="grid grid-rows-[auto] grid-cols-[1fr_auto_1fr] gap-y-4 gap-x-8">
   <!-- Status local to remote -->
   <div class="col-span-full text-center border rounded pb-0.5">
@@ -210,16 +239,7 @@
       </div>
   </div>
 
-  <div class="col-span-full text-center text-sm" role="status">
-    {#if lastTry && syncing !== 'lite'}
-      {#if lastTry.synced}
-        {$t`Finished at ${lastTryTime}.`}
-      {:else if syncStatus !== SyncStatus.Success}
-        <!-- not once a later sync in the background has worked -->
-        {$t`Tried at ${lastTryTime}. It did not work.`}
-      {/if}
-    {/if}
-  </div>
+  {@render lastTryResult()}
 
   <!--  local box-->
   <div class="text-center col-span-full border rounded py-2">
@@ -227,3 +247,4 @@
     <p>{$t`Local`}</p>
   </div>
 </div>
+{/if}

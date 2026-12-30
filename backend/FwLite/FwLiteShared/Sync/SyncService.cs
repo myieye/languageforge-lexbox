@@ -48,7 +48,10 @@ public class SyncService(
 
     /// <param name="refreshServerProjects">Bypass the cached server project list, so a sync the user asked for picks up a role change right away.</param>
     /// <param name="isFirstUpload">If it fails, the project goes back to having no server, so it mustn't get the user's role on this one.</param>
-    public async Task<SyncResults> ExecuteSync(bool skipNotifications = false, bool refreshServerProjects = false, bool isFirstUpload = false)
+    public Task<SyncResults> ExecuteSync(bool skipNotifications = false, bool refreshServerProjects = false, bool isFirstUpload = false) =>
+        ExecuteSync(skipNotifications, refreshServerProjects, isFirstUpload, isRetry: false);
+
+    private async Task<SyncResults> ExecuteSync(bool skipNotifications, bool refreshServerProjects, bool isFirstUpload, bool isRetry)
     {
         var project = await currentProjectService.GetProjectData();
         if (string.IsNullOrEmpty(project.OriginDomain))
@@ -140,6 +143,26 @@ public class SyncService(
         // E.g. the server refused our changes. Without this the status of an earlier, successful sync would stay up.
         catch (Exception e) when (!synced)
         {
+            // Everybody in a project may download, so this can mean that the user isn't in it any more
+            if (IsRefusal(e) && e is CrdtSyncException { Step: CrdtSyncException.CrdtSyncStep.Download } && !isFirstUpload)
+            {
+                var access = await lexboxProjectService.CheckProjectAccess(server, project.Id);
+                if (access == ProjectAccess.None)
+                {
+                    logger.LogWarning(e, "The user has no access to project {ProjectName} on the server", project.Name);
+                    UpdateSyncStatus(SyncStatus.NoAccess);
+                    return new SyncResults([], [], false);
+                }
+                if (!await oAuthClient.IsSignedIn())
+                {
+                    logger.LogWarning(e, "The login isn't valid any more, unable to sync project {ProjectName}", project.Name);
+                    UpdateSyncStatus(SyncStatus.NotLoggedIn);
+                    return new SyncResults([], [], false);
+                }
+                // The check renewed the login, e.g. of somebody who was just added again
+                if (access == ProjectAccess.Allowed && !isRetry)
+                    return await ExecuteSync(skipNotifications, refreshServerProjects: true, isFirstUpload, isRetry: true);
+            }
             UpdateSyncStatus(SyncStatus.UnknownError);
             // Most likely the user may no longer edit. Then the app has to stop taking edits that it can't send.
             if (IsRefusal(e) && !isFirstUpload) await TryRefreshUserRole(server, project, refreshServerProjects: true);

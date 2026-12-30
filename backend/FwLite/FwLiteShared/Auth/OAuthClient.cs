@@ -405,16 +405,17 @@ public class OAuthClient
         return client;
     }
 
-    public async Task RefreshToken()
+    /// <returns>Whether there's a new token. After a transient failure the old one stays in use.</returns>
+    public async Task<bool> RefreshToken()
     {
+        var before = _authResult;
         var auth = await GetAuth(true);
-        if (auth is null)
+        if (auth is null || ReferenceEquals(auth, before))
         {
             _logger.LogWarning("Unable to refresh token");
+            return false;
         }
-        else
-        {
-            _logger.LogInformation("Refreshed token");
-        }
+        _logger.LogInformation("Refreshed token");
+        return true;
     }
 }

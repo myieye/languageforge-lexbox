@@ -196,7 +196,10 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 server.Authority,
                 async (provider, project) =>
                 {
-                    await provider.GetRequiredService<SyncService>().ExecuteSync(true);
+                    // a sync that can't reach the server doesn't throw, and would leave an empty project (#2292)
+                    var result = await provider.GetRequiredService<SyncService>().ExecuteSync(true);
+                    if (!result.IsSynced)
+                        throw new InvalidOperationException("Download failed: could not sync with the server");
                 },
                 AuthenticatedUser: currentUser?.Name,
                 AuthenticatedUserId: currentUser?.Id,

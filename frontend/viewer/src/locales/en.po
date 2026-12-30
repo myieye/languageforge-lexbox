@@ -2480,6 +2480,11 @@ msgstr "If there's more than one language, pick one."
 msgid "If you add it"
 msgstr "If you add it"
 
+#. Hint in the Sync Changes dialog, below "You don't have access to this project on {0}"
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "If you have more than one Lexbox account, check that you are logged in with the right one."
+msgstr "If you have more than one Lexbox account, check that you are logged in with the right one."
+
 #. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Ignore diacritics"
@@ -3081,6 +3086,13 @@ msgstr "Next picture"
 msgid "No"
 msgstr "No"
 
+#. Status in the Sync Changes dialog and tooltip of the sync dot in the sidebar. The server refuses the project to this user.
+#. Short form of "You don't have access to this project on {0}". Not the same as "Read-only".
+#: src/project/ProjectSidebar.svelte
+#: src/project/sync/SyncMethodList.svelte
+msgid "No access to this project"
+msgstr "No access to this project"
+
 #. Empty state when activity list filters exclude every commit.
 #: src/lib/activity/ActivityView.svelte
 msgid "No activity matches these filters"
@@ -3274,6 +3286,14 @@ msgstr "Not logged in, unable to open file"
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
 msgstr "Not synced"
+
+#. Small label in the header of an open entry, also read out by screen readers. Tapping it explains why. Must be short.
+#. Only shown when the user has no access to the project on the server, never when the device is offline
+#: src/project/sync/NoAccessChip.svelte
+#: src/project/sync/NoAccessChip.svelte
+#: src/project/sync/NoAccessChip.svelte
+msgid "Not syncing"
+msgstr "Not syncing"
 
 #. Field label
 #. General notes/remarks field in entry editor
@@ -4836,6 +4856,11 @@ msgstr "The other device's copy of this project shares no writing system with yo
 msgid "The plugin “{0}” is asking to make this change to your dictionary:"
 msgstr "The plugin “{0}” is asking to make this change to your dictionary:"
 
+#. Reassures a user who lost access to the project: nothing was deleted
+#: src/project/sync/NoAccessMessage.svelte
+msgid "The project and all your changes are still on this device."
+msgstr "The project and all your changes are still on this device."
+
 #: src/project/sync/folder-sync-messages.ts
 msgid "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
 msgstr "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
@@ -5034,6 +5059,11 @@ msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies 
 msgid "This word may already exist"
 msgstr "This word may already exist"
 
+#. Tells a user who lost access to the project what to do. "Project manager" is a role in Lexbox.
+#: src/project/sync/NoAccessMessage.svelte
+msgid "To sync again, ask a project manager to add you. Syncing then continues when you next open or change the project."
+msgstr "To sync again, ask a project manager to add you. Syncing then continues when you next open or change the project."
+
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
 msgid "Toggle filters"
@@ -5113,6 +5143,7 @@ msgstr "Try {0}"
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
+#: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Try again"
 msgstr "Try again"
@@ -5652,6 +5683,11 @@ msgstr "You can read and comment on this project, but not change it."
 msgid "You can read this project, but not change it."
 msgstr "You can read this project, but not change it."
 
+#. Heading. {0} is the name of the server, e.g. "Lexbox". The user can still open and edit the copy on this device.
+#: src/project/sync/NoAccessMessage.svelte
+msgid "You don't have access to this project on {0}"
+msgstr "You don't have access to this project on {0}"
+
 #. Permission error
 #: src/home/Server.svelte
 msgid "You don't have permission to download project {0} from {1}"
@@ -5662,6 +5698,12 @@ msgstr "You don't have permission to download project {0} from {1}"
 #: src/home/Server.svelte
 msgid "You have already downloaded the {0} project"
 msgstr "You have already downloaded the {0} project"
+
+#. Follows "You don't have access to this project on {0}". The app doesn't know which of the reasons it is, so keep it uncertain.
+#. "Left" and "removed" are about the user's membership in the project; "deleted" is about the project on the server
+#: src/project/sync/NoAccessMessage.svelte
+msgid "You may have left or been removed, or the project may have been deleted. Changes are no longer sent or received."
+msgstr "You may have left or been removed, or the project may have been deleted. Changes are no longer sent or received."
 
 #. Small note under the list item "Open entries and show you short messages": the entry opens in the normal FieldWorks Lite entry view or editor, so the user does the editing, not the plugin.
 #: src/lib/plugins/PluginsView.svelte

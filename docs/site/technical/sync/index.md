@@ -43,7 +43,7 @@ flowchart LR
 - **Transport:** HTTP to `/api/crdt/{projectId}/…`; push notifications over the SignalR hub `/api/hub/crdt/project-changes`.
 - **Code:** [client sync](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteShared/Sync/SyncService.cs), [push listener](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteShared/Projects/LexboxHubConnection.cs), [server endpoints](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/LexBoxApi/Controllers/CrdtController.cs)
 
-Failure modes: not logged in, or offline (server unreachable, or the login can't be refreshed). Both leave the
+Failure modes: not logged in, offline (server unreachable, or the login can't be refreshed), or no access to the project any more. All leave the
 local edits safely queued for the next sync. A push listener that dies and never recovers is worse: edits still
 sync out on the next local edit, but incoming changes stop arriving until something else triggers a sync.
 

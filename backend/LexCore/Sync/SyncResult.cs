@@ -11,5 +11,7 @@ public enum SyncStatus
     NotLoggedIn,
     NoServer,
     Offline,
-    UnknownError
+    UnknownError,
+    /// <summary>Lexbox confirmed that the user can't open the project: they left or were removed, or it was deleted</summary>
+    NoAccess
 }
