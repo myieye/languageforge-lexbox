@@ -117,7 +117,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         }
 
         ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(senseParentChanges.Select(change =>
-            new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopySenseParents), $"Set parent of sense {change.EntityId} to {change.ParentSenseId?.ToString() ?? "none"}")));
+            new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopySenseParents), $"Set parent of sense {change.EntityId} to {change.ParentId?.ToString() ?? "none"}")));
         LogRecordedRun(crdtApi, "crdt");
         LogRecordedRun(fwdataApi, "fwdata");
         return new DryRunSyncResult(syncResult.CrdtChanges, syncResult.FwdataChanges,

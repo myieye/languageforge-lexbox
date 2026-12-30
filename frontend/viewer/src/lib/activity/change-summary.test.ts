@@ -190,9 +190,9 @@ describe('describeChange', () => {
   it('describes moving a sense or example', () => {
     expect(describeChange(changeEntity({'$type': 'MoveSenseToEntryChange', EntryId: 'x', EntityId: 'e'})))
       .toEqual([{kind: 'moveSense'}]);
-    expect(describeChange(changeEntity({'$type': 'SetSenseParentChange', ParentSenseId: 'p', EntityId: 'e'})))
+    expect(describeChange(changeEntity({'$type': 'SetParentChange:Sense', ParentId: 'p', EntityId: 'e'})))
       .toEqual([{kind: 'senseParent', isSubsense: true}]);
-    expect(describeChange(changeEntity({'$type': 'SetSenseParentChange', ParentSenseId: null, EntityId: 'e'})))
+    expect(describeChange(changeEntity({'$type': 'SetParentChange:Sense', ParentId: null, EntityId: 'e'})))
       .toEqual([{kind: 'senseParent', isSubsense: false}]);
     expect(describeChange(changeEntity({'$type': 'MoveExampleSentenceToSenseChange', SenseId: 'x', EntityId: 'e'})))
       .toEqual([{kind: 'moveExample'}]);
