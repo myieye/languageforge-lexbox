@@ -122,7 +122,9 @@
             </div>
           </div>
         </div>
-        <StartViewCard class="mb-3 md:mr-3" returnFocus={() => viewOptions?.querySelector('button')?.focus()} />
+        {#if !search}
+          <StartViewCard class="mb-3 md:mr-3" returnFocus={() => viewOptions?.querySelector('button')?.focus()} />
+        {/if}
         <EntriesList bind:this={entriesList}
                      {search}
                      selectedEntryId={masterSelectedId}

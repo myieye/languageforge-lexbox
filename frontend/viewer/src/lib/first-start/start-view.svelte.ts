@@ -38,7 +38,7 @@ export class StartView {
         return;
       }
       const isNew = await this.#isNew();
-      if (isNew !== undefined) await this.#store(isNew ? 'ask:3' : 'existing');
+      if (isNew !== undefined) this.#stored = await this.#store(isNew ? 'ask:3' : 'existing');
     } catch (error) {
       // Better not to ask somebody new than to ask somebody who has used the app for years
       console.error('Failed to find out whether to ask for a view', error);
@@ -49,35 +49,47 @@ export class StartView {
   async #isNew(): Promise<boolean | undefined> {
     const projects = tryUseService(DotnetService.CombinedProjectsService);
     if (!projects) return undefined;
+    // Where the view was kept until April 2026. Before March there was no last page, and FieldWorks projects leave no other trace
+    if (localStorage.getItem('currentView')) return false;
     if (await tryUseService(DotnetService.PreferencesService)?.get(PreferenceKey.AppLastUrl)) return false;
     return !(await projects.localProjects()).some(project => project.crdt);
   }
 
   /** For each opening of a project. The question can still be answered after the last one that asks. */
-  askOnce(): boolean {
+  async askOnce(): Promise<boolean> {
     const left = this.asking ? Number(this.#stored!.slice('ask:'.length)) : 0;
     if (left <= 0) return false;
-    void this.#store(`ask:${left - 1}`);
-    return true;
+    const stored = await this.#store(`ask:${left - 1}`);
+    // Answered in this window in the meantime
+    if (!this.asking) return false;
+    this.#stored = stored;
+    return this.asking;
   }
 
   /** Any choice of a view answers the question, wherever it is made. A custom view says nothing about other projects. */
-  answer(view: View): Promise<void> {
-    if (!this.asking) return Promise.resolve();
-    return this.#store(view.id === view.base.toString() ? view.base : 'closed');
+  async answer(view: View): Promise<void> {
+    if (!this.asking) return;
+    const answer = view.id === view.base.toString() ? view.base : 'closed';
+    this.#stored = answer;
+    this.#stored = await this.#store(answer);
   }
 
-  close(): Promise<void> {
-    return this.#store('closed');
+  async close(): Promise<void> {
+    this.#stored = 'closed';
+    await this.#store('closed');
   }
 
-  async #store(value: StoredStartView): Promise<void> {
-    this.#stored = value;
+  /** Returns what counts from now on: another window may have ended the question, and the first answer stands. */
+  async #store(value: StoredStartView): Promise<StoredStartView> {
     try {
-      await tryUseService(DotnetService.PreferencesService)?.set(PreferenceKey.StartView, value);
+      const preferences = tryUseService(DotnetService.PreferencesService);
+      const stored = await preferences?.get(PreferenceKey.StartView) as StoredStartView | undefined;
+      if (stored && !stored.startsWith('ask:')) return stored;
+      await preferences?.set(PreferenceKey.StartView, value);
     } catch (error) {
       console.error('Failed to remember the view to start with', error);
     }
+    return value;
   }
 }
 
