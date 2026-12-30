@@ -1,6 +1,7 @@
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {MorphTypeKind, type IEntry, type IMiniLcmJsInvokable, type IPicture, type ISemanticDomain} from '$lib/dotnet-types';
 import {defaultSense} from '$lib/utils';
+import {AppNotification} from '$lib/notifications/notifications';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {ConnectionLostError} from '$lib/services/backend-connection';
 import {flushSync} from 'svelte';
@@ -578,10 +579,12 @@ describe('taking a word off', () => {
     const word = words.addText(undefined, 'nyumba');
     await settled(words);
     entries.clear();
+    const told = vi.spyOn(AppNotification, 'error');
     words.setGloss(word, 'house');
     await settled(words);
     expect(entries.size).toBe(0);
     expect(words.words).toEqual([]);
+    expect(told).toHaveBeenCalledExactlyOnceWith('"nyumba" was deleted while you were changing it', 'house', 'house');
   });
 });
 
@@ -646,6 +649,44 @@ describe('the word on the card was changed by somebody else, and then it gets so
     words.setGloss(word, 'hand');
     await settled(words);
     expect(only().senses.map(({gloss}) => gloss.en)).toEqual(['arm', 'hand']);
+  });
+
+  it('a correction does not replace the one that somebody else made', async () => {
+    const words = open();
+    const word = words.addText('nyumb');
+    await settled(words);
+    const {id} = only();
+    entries.get(id)!.lexemeForm.seh = 'nyumbani';
+    words.setWord(word, 'nyumba');
+    await settled(words);
+    expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['nyumbani', 'nyumba']);
+  });
+
+  it('a correction replaces the own text, of which the answer got lost', async () => {
+    const words = open();
+    failNext.createEntry = 'after';
+    const word = words.addText('nyumb');
+    await settled(words);
+    words.setWord(word, 'nyumba');
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('nyumba');
+  });
+
+  it('a word that somebody else writes while the photo is being saved stays', async () => {
+    const words = open();
+    record(words);
+    await settled(words);
+    vi.spyOn(api, 'createPicture').mockImplementationOnce((id, _, picture) => {
+      entries.get(id)!.senses[0].pictures.push(picture);
+      entries.get(id)!.lexemeForm.seh = 'kiti';
+      return Promise.resolve(picture);
+    });
+    words.setGloss(words.current!, 'chair');
+    await settled(words);
+    words.addPhoto(photo());
+    words.addText('benchi');
+    await settled(words);
+    expect([...entries.values()].map(({lexemeForm}) => lexemeForm.seh)).toEqual(['kiti', 'benchi']);
   });
 
   it('the same word from somebody else stays one', async () => {
