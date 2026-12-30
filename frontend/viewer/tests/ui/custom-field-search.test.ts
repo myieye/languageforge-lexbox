@@ -51,28 +51,39 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
       await expect(row).toContainText('Along the river');
     });
 
-    test('the filter finds text, empty and filled fields, and is named above the list', async ({page}) => {
-      const all = await projectPage.api.countEntries();
+    // One menu or two a test: WebKit on CI needs seconds for each
+    test('the filter finds text, and is named above the list', async ({page}) => {
       await openFilters(page);
       await pick(page, FIELD, 'Region');
       await page.getByPlaceholder('Filter for...').fill('RIVER');
       await page.keyboard.press('Escape');
       await expect(headwords()).toHaveText([/^\s*ambuka\s*$/]);
       await expect(page.getByRole('button', {name: 'Remove filter: Region: Contains “RIVER”'})).toBeVisible();
+    });
 
+    test('the filter finds filled fields', async ({page}) => {
       await openFilters(page);
+      await pick(page, FIELD, 'Region');
       await pick(page, ANY_OP, 'Is not empty');
       await expect(page.getByPlaceholder('Filter for...')).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('button', {name: 'Remove filter: Region: Is not empty'})).toBeVisible();
       await expect(headwords()).toHaveText([/^\s*ambuka\s*$/]);
+    });
 
+    test('the filter finds empty fields', async ({page}) => {
+      const all = await projectPage.api.countEntries();
       await openFilters(page);
+      await pick(page, FIELD, 'Region');
       await pick(page, ANY_OP, 'Is empty');
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('results-line')).toContainText(`${(all - 1).toLocaleString('en')} words`);
+    });
 
+    test('another custom field keeps “Is empty”, an ordinary field does not', async ({page}) => {
       await openFilters(page);
+      await pick(page, FIELD, 'Region');
+      await pick(page, ANY_OP, 'Is empty');
       await pick(page, FIELD, 'Speaker');
       await expect(page.getByLabel(ANY_OP)).toContainText('Is empty');
       await pick(page, FIELD, 'Gloss');
