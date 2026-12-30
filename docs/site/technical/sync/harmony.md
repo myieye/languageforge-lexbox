@@ -44,6 +44,10 @@ A sync that can't run never throws away local work; the commits stay queued for 
 - **Not logged in:** no account for that server. The user can fix this, so it's reported ahead of offline.
 - **Offline:** the server is unreachable, the connection dropped, or the login can't be refreshed.
 - **Unknown error:** the exchange didn't complete, e.g. the server refused the upload. The app shows "Sync failed".
+- **No access:** the user can't open the project on the server: they left or were removed, or it was deleted. The app can't tell
+  which. When a download is refused, it renews the login and asks again. It only reports this if the project is still refused
+  and the server lists the user's projects without it; anything less certain is an unknown error. If the user turns out to have access, e.g. because they
+  were added again, the sync is repeated once.
 
 A commit's sync date marks it as being on the server. Commits downloaded from the server get theirs on arrival, so a sync
 whose upload fails doesn't make them look unsent. The device's own commits get theirs when a sync sends them, or finds that

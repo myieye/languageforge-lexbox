@@ -65,6 +65,7 @@
       case SyncStatus.NotLoggedIn: return $t`Not logged in`;
       case SyncStatus.NoServer: return $t`No server configured`;
       case SyncStatus.UnknownError: return $t`Sync failed`;
+      case SyncStatus.NoAccess: return $t`No access to this project`;
     }
     if (!syncStatus || unsentCount === undefined) return $t`Sync status unknown`;
     return unsentCount
