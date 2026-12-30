@@ -85,3 +85,5 @@ tasks.md and filter-words.mdx are in #394 as they fit `develop`. The rest came w
 - #395 (semantic domains in the preview, on #135): the preview of a merge (#298) shows them too.
 - #396 (larger text): `HomeSectionHeading` wraps here instead of the heading in `Server.svelte`. The test has three more screens.
 - Not solved: under "Specific field" in the filters, the field select gets very narrow at 200%, 360 pixels wide (`SearchFilter.svelte`, changed by claude/lab-field-filter).
+- Second reading (claude/lab-readsteps): #396 now also wraps long semantic domains, keeps dialogs as wide as the screen, and lets a new comment scroll. Only here: **Join with another meaning** wraps; tests for the merge screens, a new comment, **User guide** and holding a project on the home screen, which need this branch.
+- Seen there, not fixed: on a phone, close a task and go to **Browse** right away: two error messages. `getScrollOffset` is in `selected-entry-follower.svelte.ts` on `develop` too (its timer runs after the list is gone); `reading 'id'` is `taskId` in `SubjectPopup.svelte`, from claude/clearer-tasks. **Show selected** loses its left edge in a narrow list at 200%.
