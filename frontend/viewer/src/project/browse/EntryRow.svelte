@@ -72,7 +72,7 @@
         {#if fallbackWs}
           <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={fallbackWs.name}>{fallbackWs.abbreviation || fallbackWs.wsId}</span>
         {/if}
-        {#if best?.value}<span dir="auto">{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
+        {#if best?.value}<span dir={directionFor(best.ws)}>{best.value}<HomographNumber homographNumber={entry.homographNumber} /></span>{:else}<span data-no-search-highlight>{$t`Untitled`}</span>{/if}
       </span>
       {@render badge?.()}
     </h2>
