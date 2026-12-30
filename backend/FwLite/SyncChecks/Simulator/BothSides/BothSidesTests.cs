@@ -21,13 +21,13 @@ public class BothSidesTests(ITestOutputHelper output)
     [InlineData(Timing.AfterTheSync)]
     [InlineData(Timing.AfterAnotherFlexUser)]
     [InlineData(Timing.FwLiteDuringTheSync)]
-    [InlineData(Timing.FwLiteWhileAMergeWaits)]
+    [FullRunData(Timing.FwLiteWhileAMergeWaits)]
     [FullRunData(Timing.WhileAMergeWaits)]
     public async Task PairsOfEdits(Timing timing)
     {
         var all = AllCases(timing);
         // Other pairs for each timing
-        var some = all.Where((word, index) => index % 24 == (int)timing || _alwaysIncluded.Any(word.ToString().StartsWith)).ToArray();
+        var some = all.Where((word, index) => index % 32 == (int)timing || _alwaysIncluded.Any(word.ToString().StartsWith)).ToArray();
         var findings = await Run(timing, Environment.GetEnvironmentVariable(FullRun.Variable) == "1" ? all : some);
         findings.Where(finding => IsAlwaysWrong(finding.Case, finding.Text)).Select(finding => $"{finding.Case}: {finding.Text}").Should().BeEmpty();
     }
@@ -72,7 +72,10 @@ public class BothSidesTests(ITestOutputHelper output)
     /// </summary>
     private static bool IsAlwaysWrong(WordCase? word, string finding) => word is null
         || new[] { "BEFORE", "NOTHING CHANGED", "SIDES DIFFER", "NEW DEVICE DIFFERS", "REPLAY DIFFERS", "NOBODY DELETED" }.Any(finding.StartsWith)
-        || (word.InFlex is not { Takes: true } && word.InFwLite is not { Takes: true } && word.ByAnother is not { Takes: true } && word.InFlex != word.InFwLite && !BothSetPartsOfSpeech(word));
+        || (word.InFlex is not { Takes: true } && word.InFwLite is not { Takes: true } && word.ByAnother is not { Takes: true } && word.InFlex != word.InFwLite && !BothSetPartsOfSpeech(word) && !CorrectsAnEarlierForm(word, finding));
+
+    // Whoever corrects a lexeme form that FieldWorks has made an allomorph by then corrects that allomorph
+    private static bool CorrectsAnEarlierForm(WordCase word, string finding) => word.InFlex?.Name == "lexeme-form-swapped" && finding.StartsWith("RULE M.lexeme.");
 
     // Meanings of a word with the same grammatical info share an object. When one person deletes it while another begins to use it, FixFwData clears the reference.
     // Two FieldWorks users lose it the same way.

@@ -88,12 +88,14 @@ A failed Send/Receive leaves the server's FLEx project in one of two states:
 
 ## Both sides change one word
 
-`BothSidesTests` makes 53 edits in FieldWorks and 43 in FwLite, and combines each with each: texts, grammatical info, meanings, subsenses, examples, links, whole words, merges and reversal entries.
+`BothSidesTests` makes 66 edits in FieldWorks and 54 in FwLite, and combines each with each: texts, grammatical info, meanings, subsenses, examples, pictures, recordings, links, whole words, merges and reversal entries.
 Every pair has a word of its own, so one Send/Receive does hundreds of them. The FieldWorks edit arrives before the sync, during it, while a merge waits, after it (then the FieldWorks user's
-Chorus merges), or after Chorus has merged it with another FieldWorks user's.
+Chorus merges), or after Chorus has merged it with another FieldWorks user's. Or the FwLite edit arrives late: during the sync, or while a merge waits, and then the server restarts too.
 
-`WordJudge` compares the word before, each person's word and the result, value by value, and doesn't know what the edits were. A normal run takes every 16th pair of four timings.
-It always wants a working sync, the same word everywhere, nothing to do for a second sync, and a history that replays to the same. If nobody deleted or moved anything, it also wants every edit in its place.
+A picture or recording counts as what is in its file, on each side. FwLite's files are uploaded through FwHeadless's own code, before, during or after the merge that needs them.
+
+`WordJudge` compares the word before, each person's word and the result, value by value, and doesn't know what the edits were. A normal run takes every 32nd pair of five timings.
+It always wants a working sync, the same word everywhere, nothing to do for a second sync, and a history that replays to the same. Nothing may be gone that FwLite only moved. If nobody deleted or moved anything, it also wants every edit in its place.
 
 ```sh
 SYNC_CHECKS_FULL_SIMULATION=1 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~SurveyOfPairs&DisplayName~DuringTheSync" --logger "console;verbosity=detailed"
@@ -163,5 +165,5 @@ Send/Receive is `FakeHgHub` here, because the real one would take minutes for ea
 - In random merges: crashes, wrong clocks, and everything that the section above leaves out
 - `SendReceiveService` itself. `HubSendReceive` has a copy of how it counts the commits that wait.
 - In random plans: pictures, translations, comments, publications, complex form types, writing systems, formatting, syncing without Lexbox, and an app that is killed while it saves
-- Old versions of the app, media files and comments
+- Old versions of the app, comments, and media files outside `BothSidesTests`
 - Two threads at once: steps run one after another, and overlap only where a test asks for it
