@@ -5,9 +5,6 @@ namespace SyncChecks.FlexJudge;
 
 public static class FlexJudgeKnownFailures
 {
-    private const string VariantOfNothing =
-        "On purpose: FLEx keeps the variant type and comment of a word whose main entry was deleted. FwLite can't show a variant of nothing, so it deletes the link with the entry.";
-
     private const string FirstLexemeForm =
         "On purpose: FLEx's edit screen makes the first lexeme form of a word a root. FwLite makes it a stem, which is what a new word gets in both.";
 
@@ -23,11 +20,6 @@ public static class FlexJudgeKnownFailures
             new(DiffersFromFlex, "LexSense.MorphoSyntaxAnalysis"),
             new(DiffersFromFlex, "LexEntry.MorphoSyntaxAnalyses"),
             new(DiffersFromFlex, "WfiMorphBundle.Msa", 2),
-        ]),
-        .. Bug(KnownFailure.NoIssueFound, VariantOfNothing, "SameEntryEditTests.Senses_Edited",
-        [
-            new(DiffersFromFlex, "LexEntry.EntryRefs"),
-            new(DiffersFromFlex, "LexEntryRef(variant).(missing)"),
         ]),
         .. Bug(KnownFailure.NoIssueFound, GrammaticalInfoInTexts, "SameEditTests.AnalysedSenses_MergedAndCombined", [new(DiffersFromFlex, "WfiMorphBundle.Msa")]),
         .. Bug(KnownFailure.NoIssueFound, FirstLexemeForm, "SameTextAndFileEditTests.LexemeForm_Typed",

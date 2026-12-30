@@ -53,6 +53,14 @@ describe('reading a word list', () => {
     expect(prompts('to cut, to slice;1\nto run, to jog;2')).toEqual([['to cut, to slice', 'to run, to jog']]);
   });
 
+  it.each([['1. water\n2. big, large\n\n3. moon'], [' 9) water\n10) big, large\n11) moon'], ['1.\twater\n2.\tbig, large\n3.\tmoon']])('leaves out the numbers of a numbered list: %j', (text) => {
+    expect(prompts(text)).toEqual([['water', 'big, large', 'moon']]);
+  });
+
+  it.each([['1. water\nmoon'], ['1. water\n3. moon'], ['1. water'], ['2. person\n1. person'], ['1.5 litres\n2.5 litres']])('keeps the numbers when they may belong to the meaning: %j', (text) => {
+    expect(prompts(text)).toEqual([text.split('\n')]);
+  });
+
   it('keeps numbers with a comma whole', () => {
     expect(prompts('10,000\n20,000')[0]).toEqual(['10,000', '20,000']);
   });

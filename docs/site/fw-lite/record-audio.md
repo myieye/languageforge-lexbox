@@ -45,6 +45,10 @@ device. Your team still sees it, and you still find audio in the view options.
 Choose the microphone at the end of a text field, then hold the button to record, or press it once
 to start and again to stop. If your device can't record, choose **Select file** instead.
 
+If FieldWorks Lite stops before the recording is saved, it tells you the next time you open the project.
+Choose the microphone in the same field again, and the recording is still there. It is kept for 30
+days, only on this device.
+
 ## I don't see a microphone
 
 - **You can't edit the project.** Viewers and commenters can listen, but not record.

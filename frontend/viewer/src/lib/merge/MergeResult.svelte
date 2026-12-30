@@ -118,7 +118,7 @@
     <div class="space-y-2 rounded bg-muted/80 p-4 wrap-anywhere dark:bg-muted/50" data-testid="merge-preview">
       <DictionaryEntry entry={plan.result} respectView={false} />
       {#each otherTexts as {field, customFieldId, wsId, text} (`${field}|${customFieldId}|${wsId}`)}
-        <p class="text-sm"><span class="text-muted-foreground">{labels.field({field, customFieldId})}</span> <span lang={wsId} dir="auto" data-ws={wsId}>{text}</span></p>
+        <p class="text-sm"><span class="text-muted-foreground">{labels.field({field, customFieldId})}</span> <span lang={wsId} dir={labels.direction(wsId)} data-ws={wsId}>{text}</span></p>
       {/each}
     </div>
   </section>
@@ -239,7 +239,7 @@
           <li class="flex items-center gap-2 px-3 py-2">
             <span class="min-w-0 grow wrap-anywhere">
               <span class="text-muted-foreground">{[labels.field(conflict), labels.writingSystem(lost.wsId)].filter(Boolean).join(' · ')}</span>
-              <span class="line-through decoration-destructive" lang={lost.wsId} dir="auto" data-ws={lost.wsId}>{lost.text}</span>
+              <span class="line-through decoration-destructive" lang={lost.wsId} dir={labels.direction(lost.wsId)} data-ws={lost.wsId}>{lost.text}</span>
             </span>
             <Button variant="ghost" size="sm" class="max-md:min-h-11" onclick={() => showChoice(conflict.key)} aria-label={$t`Change ${labels.field(conflict)}`}>{$t`Change`}</Button>
           </li>

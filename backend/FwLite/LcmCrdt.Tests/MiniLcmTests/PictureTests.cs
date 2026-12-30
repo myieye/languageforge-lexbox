@@ -40,6 +40,24 @@ public class PictureTests : PictureTestsBase
         sense.Pictures.Select(p => p.Order).Should().Equal(1, 2, 3);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PictureBetweenTwoWithTheSamePosition_GoesThere(bool isNew)
+    {
+        // Lite gives both the same position when they were added on two devices, or here and in FieldWorks
+        await CreatePicture("second", new BetweenPosition(_pictureId, null));
+        await CreatePicture("third", new BetweenPosition(_pictureId, null));
+        if (await GetPictureIds() is not [_, var second, var third]) throw new InvalidOperationException("expected three pictures");
+        var position = new BetweenPosition(second, third);
+
+        var id = _pictureId;
+        if (isNew) id = (await CreatePicture("new", position)).Id;
+        else await Api.MovePicture(_entryId, _senseId, id, position);
+
+        (await GetPictureIds()).Where(p => p == id || p == second || p == third).Should().Equal(second, id, third);
+    }
+
     // FwData's SubmitMovePicture is just MovePicture, so these lenient cases are CRDT-only
 
     [Fact]

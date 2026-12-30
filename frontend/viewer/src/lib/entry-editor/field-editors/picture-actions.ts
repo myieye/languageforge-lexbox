@@ -25,7 +25,10 @@ export async function downloadPictureFile(api: IMiniLcmJsInvokable, mediaUri: st
   return {success: true};
 }
 
-export function notifyMeaningDeleted(typedTexts: string[]): void {
-  const text = typedTexts.join('\n');
-  AppNotification.error(gt`The picture was not saved, because its meaning was deleted`, text, text || undefined);
+/** @param file is only on this device and would be gone with the message */
+export function notifyMeaningDeleted(typedTexts: string[], file?: File): void {
+  const message = gt`The picture was not saved, because its meaning was deleted`;
+  const text = typedTexts.join('\n') || undefined;
+  if (!file) return void AppNotification.error(message, text, text);
+  AppNotification.displayAction(message, {label: gt`Download picture`, callback: () => void saveFile(file, file.name)}, {type: 'warning', description: text});
 }
