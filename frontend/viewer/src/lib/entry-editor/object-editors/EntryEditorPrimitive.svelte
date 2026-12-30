@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
+  import {untrack} from 'svelte';
   import {MorphTypeKind, type IEntry, type IWritingSystem} from '$lib/dotnet-types';
   import {objectTemplateAreas, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
@@ -56,6 +57,14 @@
     onchange?.(entry, field);
   }
 
+  // Read-only protects what is there, and a word that was only recorded or photographed has no text yet. Looked at when
+  // the word is opened: somebody who writes it down can still correct what they typed until they leave it.
+  const entryId = $derived(entry.id);
+  const openedWithoutText = $derived.by(() => {
+    void entryId;
+    return untrack(() => !writingSystemService.vernacularNoAudio.some(({wsId}) => entry.lexemeForm[wsId] || entry.citationForm[wsId]));
+  });
+
   const entryFields = $derived(viewService.currentView.entryFields);
   const fields = $derived(fieldRecord(entryFields));
   const lexemeFormWritingSystems = $derived(lexemeFormWs ?? writingSystemService.viewVernacular(viewService.currentView));
@@ -76,6 +85,7 @@
           {readonly}
           {autofocus}
           notes={lexemeFormNotes}
+          fillable={openedWithoutText}
           writingSystems={lexemeFormWritingSystems} />
     </Editor.Field.Body>
   </Editor.Field.Root>

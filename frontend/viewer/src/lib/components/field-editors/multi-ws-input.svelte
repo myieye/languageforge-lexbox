@@ -27,11 +27,17 @@
     onchange?: (wsId: string, value: string, values: IMultiString) => void;
     autofocus?: boolean;
     notes?: Partial<Record<string, WsInputNote>>;
+    /** The texts can be written although the view makes the field read-only. A recording stays as it is. */
+    fillable?: boolean;
   } = $props();
 
-  const {writingSystems, onchange, autofocus, notes} = $derived(constProps);
-  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const {writingSystems, onchange, autofocus, notes, fillable = false} = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(
+    () => constProps.readonly,
+    () => fillable,
+  );
   const readonly = $derived(fieldReadonly.current);
+  const audioReadonly = $derived(readonly || !!fieldBodyProps?.readonlyInView);
   let visibleWritingSystems = $derived(supportsAudio ? writingSystems : writingSystems.filter((ws) => !ws.isAudio));
 
   const rootId = $props.id();
@@ -65,7 +71,7 @@
           onchange={() => onchange?.(ws.wsId, value[ws.wsId], value)}
           wsId={ws.wsId}
           wsLabel={ws.abbreviation}
-          {readonly}
+          readonly={audioReadonly}
         />
       {/if}
       {#if note}

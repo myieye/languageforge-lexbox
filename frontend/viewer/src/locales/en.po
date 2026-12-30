@@ -906,7 +906,6 @@ msgid "Can access the internet (and could send dictionary data there)"
 msgstr "Can access the internet (and could send dictionary data there)"
 
 #. Button behind a field in the form for a custom view. Pressing it changes it to "Read-only".
-#: src/lib/views/custom/CustomViewForm.svelte
 #: src/lib/views/custom/ReadOnlyToggle.svelte
 msgid "Can be edited"
 msgstr "Can be edited"
@@ -3135,6 +3134,11 @@ msgstr "Next milestone: {0}. {1} to go."
 msgid "Next picture"
 msgstr "Next picture"
 
+#. Form for a custom view, above the list of fields. Each field has a list beside it with "Can be edited" and "Read-only"
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Next to each field, choose if people can edit it in this view. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
+msgstr "Next to each field, choose if people can edit it in this view. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
+
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
 msgstr "No"
@@ -4308,10 +4312,6 @@ msgstr "See all {0} examples"
 #: src/lib/plugins/PluginsView.svelte
 msgid "See your account, other projects or the rest of the app"
 msgstr "See your account, other projects or the rest of the app"
-
-#: src/lib/views/custom/CustomViewForm.svelte
-msgid "Select \"{0}\" next to a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
-msgstr "Select \"{0}\" next to a field to make it read-only. That guides people, but doesn't protect the field: anyone can choose another view and edit it there."
 
 #. Dialog title with field name
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
