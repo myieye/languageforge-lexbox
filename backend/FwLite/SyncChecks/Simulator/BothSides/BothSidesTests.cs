@@ -23,6 +23,9 @@ public class BothSidesTests(ITestOutputHelper output)
     [InlineData(Timing.FwLiteDuringTheSync)]
     [FullRunData(Timing.FwLiteWhileAMergeWaits)]
     [FullRunData(Timing.WhileAMergeWaits)]
+    [FullRunData(Timing.AfterARestart)]
+    [FullRunData(Timing.AfterARolledBackCommit)]
+    [FullRunData(Timing.AfterARolledBackMerge)]
     public async Task PairsOfEdits(Timing timing)
     {
         var all = AllCases(timing);
@@ -41,6 +44,9 @@ public class BothSidesTests(ITestOutputHelper output)
     [InlineData(Timing.AfterAnotherFlexUser)]
     [InlineData(Timing.FwLiteDuringTheSync)]
     [InlineData(Timing.FwLiteWhileAMergeWaits)]
+    [InlineData(Timing.AfterARestart)]
+    [InlineData(Timing.AfterARolledBackCommit)]
+    [InlineData(Timing.AfterARolledBackMerge)]
     [InlineData(Timing.OnlyFlexXFirst)]
     [InlineData(Timing.OnlyFlexXSecond)]
     public async Task SurveyOfPairs(Timing timing)
