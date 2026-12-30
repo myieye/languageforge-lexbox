@@ -71,3 +71,7 @@ Fill in the lexeme form first, in every writing system that you want to use for 
 ## How do I change or remove one?
 
 Do that in FieldWorks Classic, in the entry's **Allomorphs** section.
+
+When you change the morph type of an entry, for example from stem to bound stem, its allomorphs keep
+theirs, as in FieldWorks Classic. Change them there too, or the FieldWorks parser may no longer
+recognize some words.

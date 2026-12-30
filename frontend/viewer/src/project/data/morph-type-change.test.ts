@@ -30,13 +30,4 @@ describe('morphTypeChangeProblem', () => {
     expect(problem(K.Stem, K.Phrase, components)).toBeUndefined();
     expect(problem(K.Suffix, K.Root, components)).toBe('unsupported');
   });
-
-  it('does not switch between bound and unbound beside allomorphs', () => {
-    const withAllomorphs = (from: K, to: K) => morphTypeChangeProblem({morphType: from, components: []}, to, true);
-    expect(withAllomorphs(K.Stem, K.BoundStem)).toBe('hasAllomorphs');
-    expect(withAllomorphs(K.BoundRoot, K.Stem)).toBe('hasAllomorphs');
-    expect(withAllomorphs(K.Stem, K.Root)).toBeUndefined();
-    expect(withAllomorphs(K.BoundStem, K.BoundRoot)).toBeUndefined();
-    expect(problem(K.Stem, K.BoundStem)).toBeUndefined();
-  });
 });

@@ -1569,10 +1569,6 @@ msgstr "Change part of speech"
 msgid "Change semantic domain"
 msgstr "Change semantic domain"
 
-#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
-msgid "Change the allomorphs too, in FieldWorks"
-msgstr "Change the allomorphs too, in FieldWorks"
-
 #: src/project/add-words/TopicBar.svelte
 msgid "Change the topic"
 msgstr "Change the topic"
@@ -3222,9 +3218,11 @@ msgstr "Fields"
 msgid "FieldWorks Classic (in Lexbox)"
 msgstr "FieldWorks Classic (in Lexbox)"
 
+#. Note beside the "Undo merge" button, shown only when FieldWorks Classic can already have the merge.
+#. "Item of a list": the value of a custom field that holds one item, such as a dialect
 #: src/lib/merge/UndoMergeNote.svelte
-msgid "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number or a date in the same field, one of them can't come back."
-msgstr "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number or a date in the same field, one of them can't come back."
+msgid "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number, a date or an item of a list in the same field, one of them can't come back."
+msgstr "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number, a date or an item of a list in the same field, one of them can't come back."
 
 #: src/home/HomeView.svelte
 msgid "FieldWorks Lite collects usage data to help us improve it."
