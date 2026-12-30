@@ -1,6 +1,7 @@
 using SIL.Harmony.Changes;
 using SystemTextJsonPatch;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
@@ -74,12 +75,15 @@ public class CrdtEntryApi(
         //this lets us attempt an import again skipping the entries that were already imported
         var changeList = new List<IChange>(1300);
         var createdEntryIds = await repo.Entries.Select(e => e.Id).ToAsyncEnumerable().ToHashSetAsync();
+        // Entries that are there already are from an import that stopped half-way
+        var toCreate = await entries.ToArrayAsync();
+        var homographs = HomographGroup.WithHomographs([.. toCreate, .. createdEntryIds.Count == 0 ? [] : await repo.Entries.ToArrayAsyncLinqToDB()]);
         int entryCount = 0;
-        await foreach (var entry in entries)
+        foreach (var entry in toCreate)
         {
             entryCount++;
             if (HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
-            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds));
+            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, homographs));
             createdEntryIds.Add(entry.Id);
             if (changeList.Count > BulkCreateBatchSize)
             {
@@ -97,14 +101,26 @@ public class CrdtEntryApi(
         logger.LogInformation("Added {Count} entries", entryCount);
     }
 
+    /// <summary>
+    /// An import takes FieldWorks' numbers as they are. A 0 leaves it to the replay, which is right for an entry without homographs.
+    /// For any other it is wrong in FieldWorks: then the entry is created with a number, so that the replay does nothing, and gets its 0 afterwards.
+    /// </summary>
+    private static IEnumerable<IChange> CreateWithImportedNumber(Entry entry, IReadOnlySet<Guid> homographs) =>
+        entry.HomographNumber > 0 || !homographs.Contains(entry.Id)
+            ? [new CreateEntryChange(entry)]
+            : [new CreateEntryChange(entry) { HomographNumber = 1 }, .. SetHomographNumber(entry.Id, 0)];
+
+    private static IEnumerable<IChange> SetHomographNumber(Guid entryId, int number) =>
+        new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, number).ToChanges(entryId);
+
     private static bool HasVariants(Entry entry) => entry.VariantOf.Count > 0 || entry.Variants.Count > 0;
 
     private IEnumerable<IChange> CreateEntryChanges(Entry entry,
         Dictionary<Guid, SemanticDomain> semanticDomains,
-        HashSet<Guid> createdEntryIds)
+        HashSet<Guid> createdEntryIds,
+        HashSet<Guid> homographs)
     {
-        // An import takes FieldWorks' numbers as they are, 0 too
-        yield return new CreateEntryChange(entry) { HomographNumber = entry.HomographNumber };
+        foreach (var change in CreateWithImportedNumber(entry, homographs)) yield return change;
 
         var componentOrder = 1;
         foreach (var component in entry.Components)
@@ -164,9 +180,9 @@ public class CrdtEntryApi(
         }
         if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
-            new CreateEntryChange(entry) { HomographNumber = null },
+            new CreateEntryChange(entry) { HomographNumber = 0 },
             // The sync has FieldWorks' number. 0 leaves it to the replay
-            ..entry.HomographNumber > 0 ? HomographNumber(entry) : [],
+            ..entry.HomographNumber > 0 ? SetHomographNumber(entry.Id, entry.HomographNumber) : [],
             ..await entry.Senses.ToAsyncEnumerable()
                 .SelectMany((s, i) =>
                 {
@@ -185,9 +201,6 @@ public class CrdtEntryApi(
             ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
-
-        static IEnumerable<IChange> HomographNumber(Entry entry) =>
-            new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, entry.HomographNumber).ToChanges(entry.Id);
 
         async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
         {

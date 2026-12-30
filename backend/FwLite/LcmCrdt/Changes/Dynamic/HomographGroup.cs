@@ -32,6 +32,13 @@ public sealed record HomographGroup(string Headword, int MorphTypeOrder)
         where headword is not null
         select LookupKey(ws, headword);
 
+    /// <summary>The ids of those that can have a homograph among the others. Some may not, because of another morph type or default writing system</summary>
+    internal static HashSet<Guid> WithHomographs(IReadOnlyCollection<Entry> entries)
+    {
+        var shared = entries.SelectMany(LookupKeys).CountBy(key => key).Where(k => k.Value > 1).Select(k => k.Key).ToHashSet();
+        return [.. entries.Where(e => LookupKeys(e).Any(shared.Contains)).Select(e => e.Id)];
+    }
+
     private static string LookupKey(WritingSystemId ws, string headword) => $"headword/{ws.Code}/{headword}";
 
     /// <summary>Cheap, for the many edits that change nothing about homographs</summary>
