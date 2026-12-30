@@ -58,7 +58,7 @@ export type LinkLabelParts = {headword?: string; number?: string; partOfSpeech?:
 export function linkLabelParts(
   writingSystemService: WritingSystemService,
   view: View,
-  entry: IEntry,
+  entry: ReadonlyDeep<IEntry>,
   senseId: string | undefined,
 ): LinkLabelParts {
   const headword = writingSystemService.viewBestHeadwordWithHomograph(entry, view);

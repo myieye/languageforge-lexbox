@@ -154,7 +154,7 @@ test.describe('Adding an allomorph', () => {
   }
 
   function dialog(page: Page) {
-    return page.getByRole('dialog', {name: 'Add Allomorph'});
+    return page.getByRole('dialog', {name: 'Add allomorph'});
   }
 
   function formInput(page: Page, writingSystem = 'Sen') {
@@ -162,7 +162,7 @@ test.describe('Adding an allomorph', () => {
   }
 
   function submit(page: Page) {
-    return dialog(page).getByRole('button', {name: 'Add Allomorph'}).click();
+    return dialog(page).getByRole('button', {name: 'Add allomorph'}).click();
   }
 
   async function saved(page: Page) {
@@ -237,7 +237,7 @@ test.describe('Adding an allomorph', () => {
     await expect(formInput(page)).toHaveValue('im');
     expect(await saved(page)).toEqual([]);
 
-    await dialog(page).getByRole('button', {name: 'Add Allomorph'}).click();
+    await dialog(page).getByRole('button', {name: 'Add allomorph'}).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(field(page).getByRole('listitem')).toHaveCount(1);
     expect(await saved(page)).toHaveLength(1);
@@ -366,7 +366,7 @@ test.describe('Adding an allomorph', () => {
     await page.setViewportSize({width: 390, height: 600});
     await addButton(page).click();
     await formInput(page).fill('im');
-    const button = dialog(page).getByRole('button', {name: 'Add Allomorph'});
+    const button = dialog(page).getByRole('button', {name: 'Add allomorph'});
     await expect(button).toBeInViewport({ratio: 1});
     await button.click();
     await expect(field(page).getByRole('listitem')).toHaveText(/im-/);

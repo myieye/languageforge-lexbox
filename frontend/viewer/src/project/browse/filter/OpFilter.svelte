@@ -31,7 +31,7 @@
   </Select.Trigger>
   <Select.Content>
     <Select.Group>
-      <Select.GroupHeading>{$t`Filter By`}</Select.GroupHeading>
+      <Select.GroupHeading>{$t`Filter by`}</Select.GroupHeading>
       {#each ops.filter(op => offered.includes(op.value)) as op (op.value)}
         <Select.Item value={op.value}>
           <Icon icon={op.icon} class="mr-2"/>

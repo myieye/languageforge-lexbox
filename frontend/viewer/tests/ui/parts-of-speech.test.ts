@@ -22,7 +22,7 @@ async function openFirstEntry(page: Page) {
 async function openList(page: Page, typed = '') {
   await picker(page).click();
   if (typed) await page.getByPlaceholder('Filter...').fill(typed);
-  await page.getByRole('option', {name: 'Add or rename...'}).click();
+  await page.getByRole('option', {name: 'Add or rename'}).click();
   await expect(listDialog(page)).toBeVisible();
   await expect(page.getByRole('listbox')).toHaveCount(0);
 }
@@ -222,7 +222,7 @@ test.describe('Parts of speech', () => {
     await picker(page).click();
     const noun = page.getByRole('option', {name: 'Noun', exact: true});
     await expect(noun).toHaveAttribute('aria-selected', 'true');
-    const action = page.getByRole('option', {name: 'Add or rename...'});
+    const action = page.getByRole('option', {name: 'Add or rename'});
     await expect(async () => {
       const [value, last] = [(await noun.boundingBox())!, (await action.boundingBox())!];
       expect(value.y + value.height).toBeLessThanOrEqual(last.y);
@@ -313,10 +313,10 @@ test.describe('Parts of speech', () => {
 
   test('Escape closes one dialog at a time', async ({page}) => {
     await new DemoProjectPage(page).goto();
-    await page.getByRole('button', {name: 'New Word'}).click();
-    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    await page.getByRole('button', {name: 'New word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New word'});
     await picker(newWord).click();
-    await page.getByRole('option', {name: 'Add or rename...'}).click();
+    await page.getByRole('option', {name: 'Add or rename'}).click();
     await expect(listDialog(page).getByRole('textbox')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(listDialog(page)).toHaveCount(0);
@@ -339,7 +339,7 @@ test.describe('Parts of speech', () => {
     await page.evaluate((role) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role), UserProjectRole.EditorLite);
     await picker(page).click();
     await expect(page.getByRole('option', {name: 'Noun', exact: true})).toBeVisible();
-    await expect(page.getByRole('option', {name: 'Add or rename...'})).toHaveCount(0);
+    await expect(page.getByRole('option', {name: 'Add or rename'})).toHaveCount(0);
   });
 
   test.describe('on a phone', () => {
@@ -348,10 +348,10 @@ test.describe('Parts of speech', () => {
     test('adds one from the new word dialog, which stays open', async ({page}) => {
       await new DemoProjectPage(page).goto();
       await page.getByRole('button', {name: 'New', exact: true}).tap();
-      const newWord = page.getByRole('dialog', {name: 'New Word'});
+      const newWord = page.getByRole('dialog', {name: 'New word'});
       await picker(newWord).tap();
       await page.waitForTimeout(600); // drawer slide-in
-      await page.getByRole('option', {name: 'Add or rename...'}).tap();
+      await page.getByRole('option', {name: 'Add or rename'}).tap();
       const dialog = listDialog(page);
       await dialog.getByRole('textbox').fill('Ideophone');
       await page.waitForTimeout(600); // drawer slide-in

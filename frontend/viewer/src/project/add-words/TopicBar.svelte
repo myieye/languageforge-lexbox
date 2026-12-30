@@ -45,7 +45,7 @@
 </script>
 
 {#if domains.current.length}
-  <Button variant="outline" class="h-14 min-w-14 max-w-full gap-2 px-3" title={words.topic ? $t`Change the topic` : $t`Choose a topic`}
+  <Button variant="outline" class="h-14 min-w-14 max-w-full gap-2 px-3" title={words.topic ? $t`Change the topic` : $t`Select a topic`}
     onclick={() => { parent = undefined; filter = ''; open = true; }}>
     {#if words.topic}
       <span class="text-3xl" aria-hidden="true">{topicPicture(words.topic.code)}</span>
@@ -69,7 +69,7 @@
         {#if parent && !found}
           <Button variant="ghost" size="icon" class="max-h-none max-w-none size-12" icon="i-mdi-arrow-left" iconProps={{class: 'size-7 rtl:rotate-180'}} title={$t`All topics`} onclick={() => (parent = undefined)} />
           <span class="text-3xl" aria-hidden="true">{topicPicture(parent.code)}</span>{name(parent)}
-        {:else}{$t`Choose a topic`}{/if}
+        {:else}{$t`Select a topic`}{/if}
       </Dialog.DialogTitle>
     </Dialog.DialogHeader>
     <Input type="search" bind:value={filter} placeholder={$t`Find a topic`} aria-label={$t`Find a topic`} />

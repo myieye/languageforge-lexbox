@@ -198,7 +198,7 @@ describe('similar forms', () => {
 
 const asEntry = (outline: IEntryOutline) => ({...outline, components: [], complexForms: [], variantOf: [], variants: []}) as unknown as IEntry;
 
-it('the picker of "Merge with..." also knows words by their lexeme form', () => {
+it('the picker of "Merge with another word" also knows words by their lexeme form', () => {
   const kindOf = (lexemeForm: string) => {
     const [own, other] = [word('1', 'talimo', ['x'], {citationForm: {v: 'patalimo'}}), word('2', lexemeForm, ['x'], {citationForm: {v: 'patalima'}})].map(asEntry);
     return rankMergeCandidates(own, [[other]], getMergeQueries(own, writingSystems), writingSystems)[0].kind;
@@ -206,7 +206,7 @@ it('the picker of "Merge with..." also knows words by their lexeme form', () => 
   expect(['talimo', 'Talimo', 'talima'].map(kindOf)).toEqual(['same-word', 'spelling', 'similar-word']);
 });
 
-it('the picker of "Merge with..." says the same about every pair in the list', () => {
+it('the picker of "Merge with another word" says the same about every pair in the list', () => {
   const words = randomWords(150).map(asEntry);
   const order = ['same-word', 'spelling', 'similar-word', 'same-meaning'];
   const labels = {'same-word': 'same-word', 'spelling': 'spelling', 'similar': 'similar-word'};

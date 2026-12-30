@@ -10,12 +10,12 @@ test('filters popover closes when clicking a button whose tooltip is open', asyn
   await filtersToggle.click();
   await expect(filtersToggle).toHaveAttribute('aria-expanded', 'true');
 
-  const newEntryButton = page.getByRole('button', {name: 'New Word'});
+  const newEntryButton = page.getByRole('button', {name: 'New word'});
   await newEntryButton.hover();
   await expect(page.locator('[data-slot="tooltip-content"]')).toBeVisible();
   await newEntryButton.click();
 
-  await expect(page.getByRole('dialog', {name: 'New Word'})).toBeVisible();
+  await expect(page.getByRole('dialog', {name: 'New word'})).toBeVisible();
   // the modal dialog hides the page from the a11y tree, so locate the toggle by attribute
   await expect(page.locator('[aria-label="Toggle filters"]')).toHaveAttribute('aria-expanded', 'false');
 });

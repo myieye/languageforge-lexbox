@@ -120,10 +120,10 @@
   validateCode={validateCodeForDownload}
   />
 <section id={server.id}>
-  <HomeSectionHeading title={$t`${server.displayName} Server`}>
+  <HomeSectionHeading title={$t`${server.displayName} server`}>
     {#if status.loggedIn}
       <Button icon="i-mdi-refresh"
-              title={$t`Refresh Projects`}
+              title={$t`Refresh projects`}
               loading={projects.loading}
               variant="ghost"
               size="icon"

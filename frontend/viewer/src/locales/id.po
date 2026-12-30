@@ -25,8 +25,9 @@ msgstr ""
 msgid "– ({0} changes)"
 msgstr "- ({0} perubahan)"
 
+#. Last line of a list that was cut off
 #: src/lib/plugins/plugin-api-adapter.ts
-msgid "…and {0} more changes"
+msgid "...and {0} more changes"
 msgstr ""
 
 #: src/project/add-words/TypedWord.svelte
@@ -175,6 +176,13 @@ msgid "{0} authors"
 msgstr "{0} penulis"
 
 #. Relevant view: Classic
+#. Lite view equivalent: "{0} becomes part of the word you select."
+#. Under the title "Link a complex form". {0} = headword of the open entry, sometimes with one of its senses
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "{0} becomes a component of the entry you select."
+msgstr ""
+
+#. Relevant view: Classic
 #. Lite view equivalent: "{0} becomes a variant of the word or meaning you select."
 #. Under the title "Add variant of". {0} = headword of the current entry
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
@@ -186,6 +194,13 @@ msgstr ""
 #. Under the title "Add variant of". {0} = headword of the current word
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "{0} becomes a variant of the word or meaning you select."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "{0} becomes a component of the entry you select."
+#. Under the title "Link a whole word". {0} = headword of the open word, sometimes with one of its meanings
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "{0} becomes part of the word you select."
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -277,9 +292,9 @@ msgstr "{0} balasan"
 msgid "{0} resolved"
 msgstr "{0} telah diselesaikan"
 
-#. Display name for server
+#. Heading on the home page. {0} = name of a server, like "Lexbox"
 #: src/home/Server.svelte
-msgid "{0} Server"
+msgid "{0} server"
 msgstr "{0} Server"
 
 #: src/lib/merge/MergeResult.svelte
@@ -497,12 +512,6 @@ msgstr "**Jenis morfem yang lebih sedikit** (hanya *Root*, *Bound Root*, *Stem*,
 msgid "**Simpler terminology** (e.g. *Word* instead of *Lexeme form*, *Meaning* instead of *Sense*)"
 msgstr "**Terminologi yang lebih sederhana** (mis. *Kata* alih-alih *Bentuk leksem*, *Makna* alih-alih *Rasa*)"
 
-#. Button in the field "Variant of": opens a dialog to pick the main entry or word
-#. # is the headword of the open entry, which is the variant
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "# is a variant of…"
-msgstr ""
-
 #. A link between two dictionary entries: first # is the component (a word plus maybe its sense), second # is the complex form it belongs to
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "# part of #"
@@ -697,15 +706,9 @@ msgstr ""
 msgid "Add a photo"
 msgstr ""
 
-#. Button in the field "Variants": opens a dialog to pick the entry or word that is a variant
-#. # is the headword of the open entry, which is the main one
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Add a variant of #…"
-msgstr ""
-
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
 #: src/lib/entry-editor/field-editors/AddAllomorphDialog.svelte
-msgid "Add Allomorph"
+msgid "Add allomorph"
 msgstr ""
 
 #. List item under the heading "A plugin can"; it completes that sentence.
@@ -766,13 +769,6 @@ msgstr "Tambahkan audio untuk teks lain?"
 msgid "Add comment"
 msgstr ""
 
-#. Relevant view: Classic
-#. Lite view equivalent: "Add part of"
-#. Button to add compound entry that this entry is a component of (e.g., "sun" is component of "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Add complex form"
-msgstr "Menambahkan formulir kompleks"
-
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Add complex form type"
@@ -782,10 +778,10 @@ msgstr ""
 #. Adds an existing entry as a component of this compound word
 #. Example: If "sunflower" is a compound, add entries "sun" and "flower" as components
 #: src/lib/activity/change-labels.ts
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 msgid "Add component"
 msgstr "Menambahkan komponen"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Add entry"
@@ -803,16 +799,10 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add example"
-msgstr ""
-
-#. Button to add example sentence
-#. Adds sentence/phrase showing how a word is used in context
-#. Each example can have translation and source reference
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Example"
 msgstr "Tambahkan Contoh"
 
 #: src/lib/whats-new/entries.ts
@@ -821,18 +811,12 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add meaning"
-msgstr ""
-
-#. Button label
-#. Relevant view: Lite
-#. Classic view equivalent: "Add Sense"
-#. Small button to add another sense/meaning to a word
-#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Meaning"
 msgstr "Tambahkan Makna"
 
 #: src/lib/activity/change-labels.ts
@@ -853,30 +837,17 @@ msgstr ""
 msgid "Add my version"
 msgstr ""
 
-#. Button in toolbar
-#: src/lib/entry-editor/NewEntryButton.svelte
-msgid "Add new word"
-msgstr "Tambahkan kata baru"
-
-#. Last row in the list of parts of speech, opens a dialog to add a new one or rename an existing one
+#. Last item in the list of parts of speech: opens the dialog in which the project's parts of speech are added and renamed
 #: src/lib/entry-editor/field-editors/PartOfSpeechPicker.svelte
-msgid "Add or rename..."
+msgid "Add or rename"
 msgstr ""
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Add complex form"
-#. Button to add compound entry that this entry is a component of (e.g. "sun" is a "part of" "sunflower"; "flower" is a "part of" "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-msgid "Add part of"
-msgstr "Tambahkan bagian dari"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Add picture"
-msgstr ""
-
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Add Picture"
+#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "Add picture"
 msgstr "Tambahkan Gambar"
 
 #: src/lib/whats-new/entries.ts
@@ -895,17 +866,12 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
+#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add sense"
-msgstr ""
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Add Meaning"
-#. Small button to add another sense/meaning for a word
-#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/AddSenseButton.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
-msgid "Add Sense"
 msgstr "Tambahkan Pengertian"
 
 #: src/lib/activity/change-labels.ts
@@ -943,23 +909,18 @@ msgstr ""
 #. Title of the dialog that picks an entry to become a variant of the current one
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/activity/change-labels.ts
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
 msgid "Add variant"
-msgstr ""
-
-#. Title of the dialog that picks the main entry; the current entry becomes a variant of it
-#. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Add variant of"
 msgstr ""
 
 #: src/lib/activity/change-labels.ts
 msgid "Add variant type"
 msgstr ""
 
-#. Dialog title
+#. Relevant view: Lite
+#. Classic view equivalent: "Add entry"
+#. Button in the dialog "New word": saves what was typed as a new word
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Add Word"
+msgid "Add word"
 msgstr "Tambahkan Kata"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -1471,7 +1432,6 @@ msgstr "Jelajahi"
 msgid "Browse view failed"
 msgstr "Tampilan penelusuran gagal"
 
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Camera"
 msgstr "Kamera"
@@ -1572,7 +1532,6 @@ msgid "Caption"
 msgstr "Keterangan"
 
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
-#: src/lib/author/AuthorNameLine.svelte
 #: src/lib/merge/MergeResult.svelte
 msgid "Change"
 msgstr ""
@@ -1706,54 +1665,28 @@ msgid "Check the markers in \"{0}\". Did you mean {1}?"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Checking for similar words…"
-#. Status line in the New Entry dialog while searching for possible duplicate entries
+#. Lite view equivalent: "Checking for similar words..."
+#. Status line in the New entry dialog while searching for possible duplicate entries
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
-msgid "Checking for similar entries…"
-msgstr "Memeriksa entri yang serupa…"
+msgid "Checking for similar entries..."
+msgstr "Memeriksa entri yang serupa..."
 
 #. Relevant view: Lite
-#. Classic view equivalent: "Checking for similar entries…"
-#. Status line in the New Word dialog while searching for possible duplicate words
+#. Classic view equivalent: "Checking for similar entries..."
+#. Status line in the New word dialog while searching for possible duplicate words
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
-msgid "Checking for similar words…"
-msgstr "Mencari kata-kata serupa…"
+msgid "Checking for similar words..."
+msgstr "Mencari kata-kata serupa..."
 
 #. Status message while checking for updates
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Checking for updates..."
 msgstr "Memeriksa pembaruan..."
 
-#: src/project/sync/FolderPicker.svelte
-msgid "Choose a folder"
-msgstr ""
-
-#: src/home/new-dictionary/LanguagePicker.svelte
-msgid "Choose a language"
-msgstr ""
-
-#: src/project/add-words/TopicBar.svelte
-#: src/project/add-words/TopicBar.svelte
-msgid "Choose a topic"
-msgstr ""
-
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Choose main publication"
 msgstr ""
-
-#: src/home/new-dictionary/NewDictionaryDialog.svelte
-msgid "Choose the language of the meanings"
-msgstr ""
-
-#: src/home/new-dictionary/NewDictionaryDialog.svelte
-msgid "Choose the language of the words"
-msgstr ""
-
-#. Button label
-#: src/lib/components/ThemePicker.svelte
-msgid "Choose theme"
-msgstr "Pilih tema"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Display as"
@@ -1766,18 +1699,14 @@ msgstr "Formulir kutipan"
 
 #. Section header for projects from FieldWorks
 #: src/home/HomeView.svelte
-msgid "Classic FieldWorks Projects"
+msgid "Classic FieldWorks projects"
 msgstr "Proyek FieldWorks Klasik"
 
-#. Button to clear selection
-#: src/lib/components/field-editors/select.svelte
-msgid "clear"
-msgstr "jelas"
-
 #: src/home/new-dictionary/LanguagePicker.svelte
+#: src/lib/components/field-editors/select.svelte
 #: src/project/reversal/ReversalView.svelte
 msgid "Clear"
-msgstr ""
+msgstr "jelas"
 
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Clear activity type filter"
@@ -1822,7 +1751,7 @@ msgstr "Tutup"
 #. Menu option to close project
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Close Dictionary"
+msgid "Close dictionary"
 msgstr "Tutup Kamus"
 
 #. Field label in the create-project dialog. The project's short machine-readable identifier (slug), e.g. "my-dictionary".
@@ -1889,17 +1818,12 @@ msgstr ""
 msgid "Comparing all words..."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/left-out.ts
 msgid "Complex form"
-msgstr ""
-
-#. Field label
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Complex Form"
 msgstr "Bentuk Kompleks"
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added complex form type"). Refers to a user-defined classification of compound-word relationships (e.g. "compound", "derivative").
@@ -1941,7 +1865,6 @@ msgstr ""
 #. Lite view equivalent: "Part"
 #. Field label in complex forms editor
 #. Entry that is a component/part of a compound word (e.g., "sun" is a component of "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
@@ -1994,7 +1917,6 @@ msgid "Continuing your unfinished word."
 msgstr ""
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Conversation"
 msgstr "Percakapan"
 
@@ -2127,31 +2049,18 @@ msgstr ""
 msgid "Create custom view"
 msgstr ""
 
-#. Dialog title when creating a new custom view.
-#: src/lib/views/custom/CreateCustomViewDialog.svelte
-msgid "Create Custom View"
-msgstr "Membuat Tampilan Khusus"
-
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
 msgid "Create dictionary"
 msgstr ""
 
 #. Button label (view-dependent: "Create entry" in Classic, "Add new word" in Lite)
 #: src/lib/activity/change-labels.ts
-#: src/lib/entry-editor/NewEntryButton.svelte
 msgid "Create entry"
 msgstr "Buat entri"
 
-#. Relevant view: Classic
-#. Lite view equivalent: "Add Word"
-#. Dialog button to create new entry
-#: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Create Entry"
-msgstr "Membuat Entri"
-
 #. Button to create sample project
 #: src/home/HomeView.svelte
-msgid "Create Example Project"
+msgid "Create example project"
 msgstr "Buat Proyek Contoh"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2182,9 +2091,9 @@ msgstr ""
 msgid "Create variant type"
 msgstr ""
 
-#. Submit button in the create custom view dialog.
+#. Button in the dialog "New custom view": creates the view
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
-msgid "Create View"
+msgid "Create view"
 msgstr "Buat Tampilan"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2226,12 +2135,12 @@ msgid "Current"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Current Word"
+#. Lite view equivalent: "Current word"
 #. Label in picker: marks the entry that is currently being edited
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Current Entry"
+msgid "Current entry"
 msgstr "Entri Saat Ini"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
@@ -2239,17 +2148,11 @@ msgid "Current version"
 msgstr ""
 
 #. Screen readers only: the word that the next recording, photo or text belongs to
-#: src/project/add-words/WordCard.svelte
-msgid "Current word"
-msgstr ""
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Current Entry"
-#. Label in picker: marks the word that is currently being edited
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Current Word"
+#: src/project/add-words/WordCard.svelte
+msgid "Current word"
 msgstr "Kata saat ini"
 
 #. Radio option in custom view writing system picker.
@@ -2308,12 +2211,8 @@ msgstr ""
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
-msgid "custom view"
-msgstr ""
-
-#. Label used in delete confirmation prompt for a custom view.
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Custom view"
+msgid "custom view"
 msgstr "Tampilan khusus"
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). User-defined configurations of which dictionary fields and writing systems are visible.
@@ -2398,14 +2297,8 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Delete entry"
-msgstr ""
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Delete Word"
-#. Menu option: opens confirmation dialog to permanently remove entry
 #: src/project/browse/EntryMenu.svelte
-msgid "Delete Entry"
+msgid "Delete entry"
 msgstr "Hapus Entri"
 
 #: src/lib/activity/change-labels.ts
@@ -2436,8 +2329,9 @@ msgstr ""
 msgid "Delete part of speech"
 msgstr ""
 
+#. Button in the dialog "Edit picture": deletes this picture from the meaning
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Delete Picture"
+msgid "Delete picture"
 msgstr "Hapus Gambar"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2474,14 +2368,8 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Delete word"
-msgstr ""
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Delete Entry"
-#. Menu option: opens confirmation dialog to permanently remove word
 #: src/project/browse/EntryMenu.svelte
-msgid "Delete Word"
+msgid "Delete word"
 msgstr "Menghapus kata"
 
 #: src/lib/activity/change-labels.ts
@@ -2589,7 +2477,7 @@ msgstr ""
 
 #. View option
 #: src/project/browse/EditorViewOptions.svelte
-msgid "Dictionary Preview"
+msgid "Dictionary preview"
 msgstr "Pratinjau Kamus"
 
 #: src/project/sync/WifiSyncSection.svelte
@@ -2695,8 +2583,9 @@ msgstr "Unduh {0}"
 msgid "Download page"
 msgstr "Halaman unduhan"
 
+#. Button in the dialog "Edit picture": saves the picture file on the device
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Download Picture"
+msgid "Download picture"
 msgstr "Unduh Gambar"
 
 #. Dialog description
@@ -2720,7 +2609,7 @@ msgstr "Unduh proyek yang tidak terdaftar"
 
 #. Button label to download an update when auto-update is unavailable
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Download Update"
+msgid "Download update"
 msgstr "Unduh Pembaruan"
 
 #. Success notification with project name
@@ -2779,6 +2668,7 @@ msgstr ""
 msgid "Earlier"
 msgstr ""
 
+#: src/lib/author/AuthorNameLine.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
@@ -2836,24 +2726,15 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Edit custom view"
-msgstr ""
-
-#. Dialog title when editing an existing custom view.
 #: src/lib/views/custom/EditCustomViewDialog.svelte
-msgid "Edit Custom View"
+msgid "Edit custom view"
 msgstr "Edit Tampilan Khusus"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
-#: src/lib/activity/change-labels.ts
-msgid "Edit entry"
-msgstr ""
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Edit Word"
-#. Button on a change in the activity view; opens the changed entry in an edit dialog
 #: src/lib/activity/EntryActionsButton.svelte
-msgid "Edit Entry"
+#: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/EditEntryDialog.svelte
+msgid "Edit entry"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2897,11 +2778,8 @@ msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
-msgid "Edit picture"
-msgstr ""
-
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Edit Picture"
+msgid "Edit picture"
 msgstr "Edit Gambar"
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -2948,15 +2826,10 @@ msgid "Edit whole word"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
-#: src/lib/activity/change-labels.ts
-msgid "Edit word"
-msgstr ""
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Edit Entry"
-#. Button on a change in the activity view; opens the changed word in an edit dialog
 #: src/lib/activity/EntryActionsButton.svelte
-msgid "Edit Word"
+#: src/lib/activity/change-labels.ts
+#: src/lib/entry-editor/EditEntryDialog.svelte
+msgid "Edit word"
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -3084,18 +2957,16 @@ msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Classic is shown
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/restore/DeletedEntryAlert.svelte
+#: src/project/browse/EntryMenu.svelte
 msgid "entry"
 msgstr "entri"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Item type label: dictionary entry (word/headword with definitions)
-#: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/views/entity-config.ts
-#: src/project/browse/EntryMenu.svelte
 msgid "Entry"
 msgstr "Entri"
 
@@ -3120,7 +2991,7 @@ msgstr ""
 #. Lite view equivalent: "Word only"
 #. Label for picker when creating relationships: select only the entry itself (not a specific sense/meaning)
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Entry Only"
+msgid "Entry only"
 msgstr "Hanya Entri"
 
 #. Relevant view: Classic
@@ -3178,8 +3049,9 @@ msgstr ""
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "example"
-msgstr ""
+msgstr "Contoh"
 
 #. Section header
 #. Labels example sentence/phrase section in entry editor
@@ -3204,7 +3076,6 @@ msgstr ""
 #. Field label
 #. Sentence/phrase showing usage of a word
 #. Appears under each Sense/Meaning; can have multiple examples per meaning
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/restore/use-restore-entry.ts
 #: src/project/tasks/tasks-service.ts
 msgid "Example sentence"
@@ -3339,7 +3210,7 @@ msgstr "Gagal mengunggah berkas"
 #: src/home/HomeView.svelte
 #: src/lib/about/FeedbackDialog.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Feedback & Support"
+msgid "Feedback & support"
 msgstr "Umpan Balik & Dukungan"
 
 #. Column header in filters
@@ -3488,7 +3359,7 @@ msgstr "Saring # kata"
 
 #. Filter dropdown label
 #: src/project/browse/filter/OpFilter.svelte
-msgid "Filter By"
+msgid "Filter by"
 msgstr "Saring Berdasarkan"
 
 #. Relevant view: Classic
@@ -3653,8 +3524,9 @@ msgstr ""
 msgid "Get back a word you deleted, or an older version of a text"
 msgstr ""
 
+#. Button on the home page: gets a project from a USB drive or a shared folder
 #: src/home/OpenFromFolderItem.svelte
-msgid "Get project from folder..."
+msgid "Get project from folder"
 msgstr ""
 
 #. Button in feedback menu
@@ -3699,7 +3571,6 @@ msgstr ""
 #. Button link to navigate to entry
 #. Clicking jumps to an entry (e.g. from change history or a related entry)
 #. {0} = entry/word name (e.g., "Go to banana")
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Go to {0}"
@@ -3720,16 +3591,11 @@ msgstr ""
 #. Relevant view: Classic
 #. Lite view equivalent: "Go to word"
 #. Tooltip on a possible-duplicate result in the New Entry dialog; clicking closes the dialog and opens that entry
+#: src/lib/activity/EntryActionsButton.svelte
+#: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Go to entry"
 msgstr "Buka entri"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Go to Word"
-#. Menu option on a change in the activity view; leaves the activity view and opens the changed entry in the dictionary
-#: src/lib/activity/EntryActionsButton.svelte
-msgid "Go to Entry"
-msgstr ""
 
 #. Button under "Project not found" that returns to the list of projects.
 #: src/DotnetProjectView.svelte
@@ -3773,16 +3639,11 @@ msgstr ""
 #. Relevant view: Lite
 #. Classic view equivalent: "Go to entry"
 #. Tooltip on a possible-duplicate result in the New Word dialog; clicking closes the dialog and opens that word
+#: src/lib/activity/EntryActionsButton.svelte
+#: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Go to word"
 msgstr "Buka kata"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Go to Entry"
-#. Menu option on a change in the activity view; leaves the activity view and opens the changed word in the dictionary
-#: src/lib/activity/EntryActionsButton.svelte
-msgid "Go to Word"
-msgstr ""
 
 #. Button that closes the "How tasks work" help card in the Tasks list.
 #: src/project/tasks/TaskList.svelte
@@ -3844,8 +3705,9 @@ msgstr "Halo! Tolong aktifkan audio untuk proyek {0}, agar kita dapat merekam bu
 msgid "Help"
 msgstr ""
 
+#. Heading in the side menu that opens a group: updates, feedback, privacy, troubleshooting
 #: src/project/ProjectSidebar.svelte
-msgid "Help & More"
+msgid "Help & more"
 msgstr "Bantuan & Lainnya"
 
 #. Radio button option to hide the Dictionary Preview panel in the entry editor. Paired with "Show" and "Pinned".
@@ -4001,12 +3863,12 @@ msgstr "Entri tidak lengkap"
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Install Update"
+msgid "Install update"
 msgstr "Instal Pembaruan"
 
 #. Button label while installing an update
 #: src/lib/updates/UpdateDialogContent.svelte
-msgid "Installing Update..."
+msgid "Installing update..."
 msgstr "Menginstal Pembaruan..."
 
 #: src/lib/plugins/PluginRunView.svelte
@@ -4062,6 +3924,20 @@ msgstr ""
 
 #: src/lib/merge/MergeResult.svelte
 msgid "Join them"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Join with another sense"
+#. Merge page. Button under a meaning: opens a list of the other meanings, and the selected one becomes one meaning with it
+#: src/lib/merge/MergeResult.svelte
+msgid "Join with another meaning"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Join with another meaning"
+#. Merge page. Button under a sense: opens a list of the other senses, and the selected one becomes one sense with it
+#: src/lib/merge/MergeResult.svelte
+msgid "Join with another sense"
 msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
@@ -4220,6 +4096,45 @@ msgstr "Bentuk leksem atau bentuk Kutipan diperlukan"
 msgid "Light"
 msgstr "Cahaya"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Link a whole word"
+#. Button in the field "Complex forms", and the title of the dialog it opens. "a complex form" is the entry that the user picks: the open entry is a component of it
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Link a complex form"
+msgstr ""
+
+#. Both views. Button in the field "Components", and the title of the dialog it opens. "a component" is the word that the user picks: a part of the open word, like "black" in "blackboard"
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "Link a component"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Link a main word"
+#. Button in the field "Variant of", and the title of the dialog it opens. "a main entry" is the entry that the user picks: the open entry is a variant of it
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Link a main entry"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Link a main entry"
+#. Button in the field "Variant of", and the title of the dialog it opens. "a main word" is the word that the user picks: the open word is a variant of it. Not "noun"
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Link a main word"
+msgstr ""
+
+#. Both views. Button in the field "Variants", and the title of the dialog it opens. Links to a word that is (or will be) in the dictionary
+#. "a variant" is the word that the user picks, not the open one: another spelling, a dialect form or an irregular form
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Link a variant"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Link a complex form"
+#. Button in the field "Part of", and the title of the dialog it opens. "a whole word" is the word that the user picks: the open word is a part of it, like "black" in "blackboard"
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+msgid "Link a whole word"
+msgstr ""
+
 #. Activity-log line, followed by the main entry's headword
 #. A variant is another form of a dictionary word: another spelling, a dialect form, or an irregular form such as a plural. Same term as in FieldWorks.
 #: src/lib/activity/ChangeSummary.svelte
@@ -4343,29 +4258,30 @@ msgstr "Lokal dan jarak jauh"
 msgid "Local only"
 msgstr "Hanya lokal"
 
+#. Button, a verb: starts logging in to Lexbox
+#: src/project/sync/FwClassicSyncView.svelte
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "Log in"
+msgstr ""
+
 #: src/home/Server.svelte
 msgid "Log in to download your projects from {0}."
 msgstr ""
 
-#. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
-#: src/project/sync/FwClassicSyncView.svelte
-#: src/project/sync/FwLiteSyncView.svelte
-msgid "Login"
-msgstr "Masuk"
+#. Button on the home page, under the name of a server
+#: src/lib/auth/LoginButton.svelte
+msgid "Log in to see projects"
+msgstr ""
+
+#. Menu item, a verb
+#: src/lib/auth/LoginButton.svelte
+msgid "Log out"
+msgstr ""
 
 #. Toast shown when the user closes or cancels the login dialog before signing in.
 #: src/lib/auth/LoginButton.svelte
 msgid "Login cancelled."
 msgstr "Masuk dibatalkan."
-
-#. Default button label on the login button when not yet authenticated. Clicking opens the login flow for a server.
-#: src/lib/auth/LoginButton.svelte
-msgid "Login to see projects"
-msgstr "Login untuk melihat proyek"
-
-#: src/lib/auth/LoginButton.svelte
-msgid "Logout"
-msgstr "Keluar"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Logs and settings"
@@ -4425,13 +4341,9 @@ msgstr ""
 #. Button label in view picker; opens the manage custom views dialog.
 #. Only visible to project managers.
 #: src/lib/views/custom/ManageCustomViewsButton.svelte
+#: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Manage custom views"
 msgstr "Mengelola tampilan khusus"
-
-#. Dialog title for managing all custom views (create, edit, delete).
-#: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "Manage Custom Views"
-msgstr "Mengelola Tampilan Khusus"
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Manager"
@@ -4483,16 +4395,14 @@ msgstr ""
 #. Lowercase singular noun interpolated into activity-log lines (e.g. "Added meaning «happy»"). A sense is one meaning of a word.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "meaning"
-msgstr ""
+msgstr "Arti"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Sense"
 #. Field label: one meaning/definition of a word
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
-#: src/lib/entry-editor/NewEntryDialog.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/restore/use-restore-entry.ts
@@ -4544,14 +4454,29 @@ msgstr ""
 msgid "Media file details"
 msgstr "Rincian berkas media"
 
+#. Item in the side menu, and the title of its page: all pictures and recordings of the project
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/ProjectSidebar.svelte
-msgid "Media Manager"
+msgid "Media manager"
 msgstr "Manajer Media"
 
-#. Title of the dialog for choosing the other word. {0} = a word
+#. Button on the page of possible duplicates, under a group of words: opens the page on which they are merged
+#: src/lib/merge/DuplicateSetCard.svelte
+msgid "Merge"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Merge {0} with another word"
+#. Title of the dialog in which the other entry is selected. {0} = headword of the open entry
 #: src/lib/merge/MergePicker.svelte
-msgid "Merge {0} with..."
+msgid "Merge {0} with another entry"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Merge {0} with another entry"
+#. Title of the dialog in which the other word is selected. {0} = headword of the open word
+#: src/lib/merge/MergePicker.svelte
+msgid "Merge {0} with another word"
 msgstr ""
 
 #: src/lib/activity/change-labels.ts
@@ -4573,20 +4498,24 @@ msgstr ""
 msgid "Merge senses"
 msgstr ""
 
-#. In a word's menu: choose another word to make one of the two
+#. Relevant view: Classic
+#. Lite view equivalent: "Merge with another word"
+#. Menu item of an entry: opens a dialog to select the other entry
 #: src/project/browse/EntryMenu.svelte
-msgid "Merge with..."
+msgid "Merge with another entry"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Merge with another entry"
+#. Menu item of a word: opens a dialog to select the other word
+#: src/project/browse/EntryMenu.svelte
+msgid "Merge with another word"
 msgstr ""
 
 #: src/lib/activity/change-labels.ts
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergeView.svelte
 msgid "Merge words"
-msgstr ""
-
-#. List of possible duplicates (words that look alike): button on a set; opens the page for merging two words
-#: src/lib/merge/DuplicateSetCard.svelte
-msgid "Merge..."
 msgstr ""
 
 #: src/lib/activity/ActivityChangeHeader.svelte
@@ -4850,9 +4779,10 @@ msgstr "Tidak pernah."
 msgid "New"
 msgstr "Baru"
 
-#. Button label in the manage custom views dialog; opens the create form.
+#. Button that opens the form for a new custom view, and the title of that dialog
+#: src/lib/views/custom/CreateCustomViewDialog.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
-msgid "New Custom View"
+msgid "New custom view"
 msgstr "Tampilan Khusus Baru"
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are pending changes waiting to be applied. Paired with "No new data".
@@ -4866,13 +4796,14 @@ msgid "New dictionary"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "New Word"
-#. Dialog title for creating new entry
+#. Lite view equivalent: "New word"
+#. Button that opens the form for a new entry, and the title of that dialog
+#: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/browse/EntriesList.svelte
-msgid "New Entry"
+msgid "New entry"
 msgstr "Entri Baru"
 
 #. Heading over the headlines that the user has not seen yet, in the "What's new" list.
@@ -4890,13 +4821,14 @@ msgid "New version"
 msgstr ""
 
 #. Relevant view: Lite
-#. Classic view equivalent: "New Entry"
-#. Dialog title for creating new word
+#. Classic view equivalent: "New entry"
+#. Button that opens the form for a new word, and the title of that dialog
+#: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/browse/EntriesList.svelte
-msgid "New Word"
+msgid "New word"
 msgstr "Kata Baru"
 
 #. Sort option in activity view — most recent commit first.
@@ -5562,7 +5494,7 @@ msgstr ""
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/project/browse/EntryMenu.svelte
-msgid "Open in new Window"
+msgid "Open in new window"
 msgstr "Buka di jendela baru"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -5575,8 +5507,8 @@ msgstr ""
 
 #. Status message shown after the user clicks "Open in FieldWorks" while the handoff is in progress. "FieldWorks" is a product name — do not translate.
 #: src/lib/components/OpenInFieldWorksButton.svelte
-msgid "Opening in FieldWorks…"
-msgstr "Pembukaan di FieldWorks…"
+msgid "Opening in FieldWorks..."
+msgstr "Pembukaan di FieldWorks..."
 
 #. Loading notification shown while a project opens.
 #: src/DotnetProjectView.svelte
@@ -5617,25 +5549,10 @@ msgstr ""
 msgid "Over {0} more results"
 msgstr ""
 
-#. Relevant view: Lite
-#. Classic view equivalent: "Component"
-#. Column header
-#. Entry that is a component/part of a compound word (e.g., "sun" is a part of "sunflower")
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-msgid "Part"
-msgstr "Bagian"
-
 #. Relationship field label
 #. Shows compound entries that this word is a component of (inverse of Components)
 #. Example: "sun" has "Part of": "sunflower"
 #. Related: "Components" (entries that make up this compound)
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
@@ -5742,22 +5659,6 @@ msgstr ""
 msgid "Photo without a word"
 msgstr ""
 
-#: src/project/tasks/tasks-service.ts
-msgid "Pick a Part of speech"
-msgstr "Pilih kelas kata"
-
-#: src/lib/plugins/studio/StudioPreview.svelte
-msgid "Pick an entry"
-msgstr ""
-
-#: src/project/tasks/tasks-service.ts
-msgid "Pick Grammatical info."
-msgstr "Pilih informasi tata bahasa."
-
-#: src/project/tasks/tasks-service.ts
-msgid "Pick one or more Semantic domains"
-msgstr "Pilih satu atau lebih domain semantik"
-
 #. Placeholder beside the Tasks list until the user picks a field. Some fields then show their languages here, others start straight away.
 #: src/project/tasks/TaskList.svelte
 msgid "Pick what's missing to get started."
@@ -5768,11 +5669,14 @@ msgstr ""
 msgid "Pick what's missing, like a Gloss or an Example sentence."
 msgstr ""
 
+#. Standalone noun used as {0} in "Delete {0}"
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "picture"
+msgstr "Gambar"
+
 #. Three uses: (1) alt text for a picture image when no caption is available; (2) label on a currently-disabled "+ Picture" add button in the sense editor; (3) title for fullscreen picture viewer dialog
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
-#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
 msgid "Picture"
@@ -5831,14 +5735,14 @@ msgid "Play audio ({0})"
 msgstr ""
 
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/plugins/PluginsView.svelte
+#: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "plugin"
 msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
-#: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
-#: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Plugin"
 msgstr ""
 
@@ -5973,7 +5877,7 @@ msgstr ""
 
 #. Label in project card
 #: src/home/HomeView.svelte
-msgid "Project"
+msgid "project"
 msgstr "Proyek"
 
 #. Error when project doesn't exist on server
@@ -6033,10 +5937,10 @@ msgid "Publish"
 msgstr ""
 
 #. Relevant view: Classic
-#. Lite view equivalent: "Publish Word in"
+#. Lite view equivalent: "Publish word in"
 #. Field label: selects which publications an entry appears in.
 #: src/lib/views/entity-config.ts
-msgid "Publish Entry in"
+msgid "Publish entry in"
 msgstr "Publikasikan Entri di"
 
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -6044,10 +5948,10 @@ msgid "Publish in"
 msgstr ""
 
 #. Relevant view: Lite
-#. Classic view equivalent: "Publish Entry in"
+#. Classic view equivalent: "Publish entry in"
 #. Field label: selects which publications a word appears in.
 #: src/lib/views/entity-config.ts
-msgid "Publish Word in"
+msgid "Publish word in"
 msgstr "Menerbitkan Kata di"
 
 #. Button that undoes removing the word that was just added
@@ -6220,7 +6124,7 @@ msgstr ""
 
 #. Button to reload project list
 #: src/home/Server.svelte
-msgid "Refresh Projects"
+msgid "Refresh projects"
 msgstr "Menyegarkan Proyek"
 
 #. Field label in Troubleshoot. Takes the names of release channels or feature flags, separated by commas or spaces. Empty means the production channel (no preview flags).
@@ -6486,8 +6390,9 @@ msgstr ""
 msgid "Replace audio"
 msgstr "Mengganti audio"
 
+#. Button in the dialogs "Add picture" and "Edit picture": opens the file picker to choose another file
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
-msgid "Replace Picture"
+msgid "Replace picture"
 msgstr "Ganti Gambar"
 
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
@@ -6495,9 +6400,10 @@ msgstr "Ganti Gambar"
 msgid "Reply"
 msgstr "Balas"
 
+#. Placeholder in the box for an answer to a comment
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
-msgid "Reply…"
-msgstr "Balas…"
+msgid "Reply..."
+msgstr "Balas..."
 
 #. Button text
 #: src/lib/about/FeedbackDialog.svelte
@@ -6741,19 +6647,11 @@ msgstr "Bentuk leksem yang sama"
 msgid "Same meaning"
 msgstr ""
 
-#: src/lib/merge/MergeResult.svelte
-msgid "Same meaning as..."
-msgstr ""
-
 #. Relevant view: Lite
 #. Classic view equivalent: "Same gloss, but different grammatical info"
 #. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Same meaning, but another part of speech"
-msgstr ""
-
-#: src/lib/merge/MergeResult.svelte
-msgid "Same sense as..."
 msgstr ""
 
 #. Relevant view: Lite
@@ -6766,7 +6664,9 @@ msgid "Same word"
 msgstr "Kata yang sama"
 
 #: src/lib/author/NameDialog.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/comments/CommentItem.svelte
+#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "Save"
 msgstr "Simpan"
@@ -6775,14 +6675,10 @@ msgstr "Simpan"
 msgid "Save and apply"
 msgstr "Simpan dan terapkan"
 
+#: src/lib/components/field-editors/audio-input.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Save as"
 msgstr "Simpan sebagai"
-
-#. Dialog button to save audio with new name
-#: src/lib/components/field-editors/audio-input.svelte
-msgid "Save As"
-msgstr "Simpan Sebagai"
 
 #. Button to save audio file
 #: src/lib/components/audio/AudioDialog.svelte
@@ -6793,9 +6689,9 @@ msgstr "Menyimpan audio"
 msgid "Save for the team"
 msgstr ""
 
-#. Submit button in the edit custom view dialog.
+#. Button in the dialog "Edit custom view": saves the view
 #: src/lib/views/custom/EditCustomViewDialog.svelte
-msgid "Save View"
+msgid "Save view"
 msgstr "Simpan Tampilan"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -6888,11 +6784,6 @@ msgstr ""
 msgid "See your account, other projects or the rest of the app"
 msgstr ""
 
-#. Dialog title with field name
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Select {0}"
-msgstr "Pilih {0}"
-
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
 #: src/project/reversal/ReversalView.svelte
@@ -6902,6 +6793,33 @@ msgstr "Pilih {0} untuk melihat detailnya"
 #. Shown in the Activity detail pane when no change (commit) is selected.
 #: src/lib/activity/ActivityView.svelte
 msgid "Select a change to view details"
+msgstr ""
+
+#. Title of a dialog in which the path of a folder is typed
+#: src/project/sync/FolderPicker.svelte
+msgid "Select a folder"
+msgstr ""
+
+#: src/home/new-dictionary/LanguagePicker.svelte
+msgid "Select a language"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select Grammatical info."
+#. Task: what to do for each meaning. "Part of speech" is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select a Part of speech"
+msgstr ""
+
+#. Button and title of the dialog with topics like "Body" or "Animals", for words that are added next
+#: src/project/add-words/TopicBar.svelte
+#: src/project/add-words/TopicBar.svelte
+msgid "Select a topic"
+msgstr ""
+
+#. Button in the plugin preview, while no entry is selected yet
+#: src/lib/plugins/studio/StudioPreview.svelte
+msgid "Select an entry"
 msgstr ""
 
 #. Validation error when no analysis writing systems are selected in custom view form.
@@ -6914,11 +6832,52 @@ msgstr "Pilih setidaknya satu sistem penulisan analisis"
 msgid "Select at least one vernacular writing system"
 msgstr "Pilih setidaknya satu sistem penulisan bahasa daerah"
 
+#. Relevant view: Classic
+#. Lite view equivalent: "Select word"
+#. Button that confirms the entry chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select entry"
+msgstr ""
+
 #. Dialog button
 #: src/lib/components/audio/audio-provider.svelte
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Select file"
 msgstr "Pilih file"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Select a Part of speech"
+#. Task: what to do for each sense. "Grammatical info." is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select Grammatical info."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select sense"
+#. Button that confirms the meaning chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select meaning"
+msgstr ""
+
+#. Task: what to do for each meaning. "Semantic domains" is the name of the field
+#: src/project/tasks/tasks-service.ts
+msgid "Select one or more Semantic domains"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Select meaning"
+#. Button that confirms the sense chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select sense"
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Select the language of the meanings"
+msgstr ""
+
+#: src/home/new-dictionary/NewDictionaryDialog.svelte
+msgid "Select the language of the words"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Select the two that are the same word."
@@ -6932,6 +6891,18 @@ msgstr ""
 #. List of possible duplicates (words that look alike): above the checkboxes of a set of three or more, and an error message when it isn't two. 'Select' means to tick the box. Use another verb than in the tab "To check", where checking means looking at a set
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Select the two that are the same word."
+msgstr ""
+
+#. Button that opens the list of colors and of light, dark and system mode
+#: src/lib/components/ThemePicker.svelte
+msgid "Select theme"
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Select entry"
+#. Button that confirms the word chosen in a dialog
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Select word"
 msgstr ""
 
 #: src/lib/components/field-editors/multi-select.svelte
@@ -6978,16 +6949,14 @@ msgstr ""
 #. Standalone noun (one meaning of a word), interpolated into a reorder activity-log line followed by the sense's gloss, e.g. "Apfel · Reordered sense apple".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "sense"
-msgstr ""
+msgstr "Pengertian"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Meaning"
 #. Field label: one meaning/definition of an entry
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
-#: src/lib/entry-editor/NewEntryDialog.svelte
-#: src/lib/entry-editor/object-editors/AddSenseFab.svelte
-#: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -7133,14 +7102,10 @@ msgstr ""
 msgid "Show"
 msgstr "Tampilkan"
 
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/project/reversal/ReversalItem.svelte
 msgid "Show {0} more"
-msgstr ""
-
-#. Expand button with count
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
-msgid "Show {0} more..."
-msgstr "Tampilkan {0} selengkapnya..."
+msgstr "Tampilkan {0} selengkapnya"
 
 #. Button that opens a group in the activity filter. {0} is the group, e.g. "Examples"
 #: src/lib/activity/ChangeTypeFilter.svelte
@@ -7339,12 +7304,14 @@ msgid "Standard list"
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation"
 msgstr "Mulailah percakapan"
 
+#. Placeholder in the box for the first comment of a new conversation
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation…"
-msgstr "Mulailah percakapan…"
+msgid "Start a conversation..."
+msgstr "Mulailah percakapan..."
 
 #: src/home/HomeView.svelte
 msgid "Start an empty dictionary on this device"
@@ -7407,7 +7374,6 @@ msgstr ""
 
 #. Button to confirm selection
 #: src/lib/components/SubmitOrCancel.svelte
-#: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Submit"
 msgstr "Kirim"
 
@@ -7423,7 +7389,7 @@ msgstr "Sinkronisasi"
 #. Dialog title
 #: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
-msgid "Sync Changes"
+msgid "Sync changes"
 msgstr "Perubahan Sinkronisasi"
 
 #. Success message showing change counts
@@ -7463,16 +7429,18 @@ msgstr ""
 msgid "Sync with {0}"
 msgstr ""
 
+#. Button in the Sync dialog, on a USB drive or shared folder: opens a window to select the folder
 #: src/project/sync/FolderSyncSection.svelte
-msgid "Sync with a folder..."
+msgid "Sync with a folder"
 msgstr ""
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Sync with a USB drive or another folder"
 msgstr ""
 
+#. Button in the Sync dialog, below the folders that were used before: opens a window to select the folder
 #: src/project/sync/FolderSyncSection.svelte
-msgid "Sync with another folder..."
+msgid "Sync with another folder"
 msgstr ""
 
 #. Introductory text for sync status panel
@@ -7533,6 +7501,11 @@ msgstr "Sistem"
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Tailor to this project"
+msgstr ""
+
+#. Button beside "Add picture": opens the camera to add a new picture to a meaning
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "Take photo"
 msgstr ""
 
 #. Error message
@@ -7601,6 +7574,13 @@ msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The entry may not have been added. Try again when the connection is back."
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "The word or meaning you select becomes part of {0}."
+#. Under the title "Link a component". {0} = headword of the open entry
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "The entry or sense you select becomes a component of {0}."
 msgstr ""
 
 #. Relevant view: Classic
@@ -7758,6 +7738,13 @@ msgstr "Tampilan {0} tidak menampilkannya. Ubah tampilan untuk melihatnya."
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The word may not have been added. Try again when the connection is back."
+msgstr ""
+
+#. Relevant view: Lite
+#. Classic view equivalent: "The entry or sense you select becomes a component of {0}."
+#. Under the title "Link a component". {0} = headword of the open word
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+msgid "The word or meaning you select becomes part of {0}."
 msgstr ""
 
 #. Relevant view: Lite
@@ -8136,12 +8123,11 @@ msgid "Toggle pinned"
 msgstr "Beralih disematkan"
 
 #: src/lib/components/ui/sidebar/sidebar-trigger.svelte
-msgid "Toggle Sidebar"
+msgid "Toggle sidebar"
 msgstr ""
 
-#. Read aloud by screen readers instead of "Toggle Sidebar" while the hidden sidebar has something new in it.
 #: src/lib/components/ui/sidebar/sidebar-trigger.svelte
-msgid "Toggle Sidebar, what's new"
+msgid "Toggle sidebar, what's new"
 msgstr ""
 
 #. Relevant view: Lite
@@ -8206,10 +8192,6 @@ msgstr "Memecahkan masalah"
 msgid "Trusted"
 msgstr ""
 
-#: src/lib/plugins/PluginsView.svelte
-msgid "Try {0}"
-msgstr ""
-
 #: src/home/HomeView.svelte
 #: src/home/RetryMessage.svelte
 #: src/home/new-dictionary/LanguagePicker.svelte
@@ -8229,6 +8211,11 @@ msgstr "Coba lagi"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Try it"
+msgstr ""
+
+#. Screen reader text of the button "Try it" on an example plugin. {0} = name of the plugin
+#: src/lib/plugins/PluginsView.svelte
+msgid "Try it: {0}"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
@@ -8489,6 +8476,8 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/link-loops.ts
@@ -8512,12 +8501,6 @@ msgstr "Tanpa judul"
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Up to date"
 msgstr "Terbaru"
-
-#. Dialog button with entry name
-#: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EditEntryDialog.svelte
-msgid "Update {0}"
-msgstr "Perbarui {0}"
 
 #. Status message when an update is available
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -8589,8 +8572,9 @@ msgstr "File yang sedang diunggah"
 msgid "Uploading pictures is not supported here"
 msgstr "Pengunggahan gambar tidak didukung di sini"
 
+#. Title in the Sync dialog, for syncing through a USB drive or a shared folder
 #: src/project/SyncDialog.svelte
-msgid "USB Drive / Folder"
+msgid "USB drive / folder"
 msgstr ""
 
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
@@ -8722,7 +8706,7 @@ msgstr ""
 
 #. Accessible label for a sense picture; activating it opens the picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
-msgid "View Picture"
+msgid "View picture"
 msgstr "Lihat Gambar"
 
 #: src/lib/about/PrivacyDialog.svelte
@@ -8792,6 +8776,15 @@ msgstr ""
 msgid "Where are my projects?"
 msgstr "Di mana proyek saya?"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Complex form"
+#. Badge in the list of words to link: this word can't be picked, because the open word is already a part of it
+#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
+#: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/entry-editor/field-editors/VariantLinks.svelte
+msgid "Whole word"
+msgstr ""
+
 #. Expandable help question
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -8845,20 +8838,18 @@ msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/restore/DeletedEntryAlert.svelte
+#: src/project/browse/EntryMenu.svelte
 msgid "word"
 msgstr "kata"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Lexeme form" (field) / "Entry" (object)
-#: src/lib/entry-editor/EditEntryDialog.svelte
-#: src/lib/entry-editor/EntryOrSenseItemList.svelte
-#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
-#: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Kata"
 
@@ -8947,7 +8938,7 @@ msgstr ""
 
 #. Column header
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Writing System"
+msgid "Writing system"
 msgstr "Sistem Penulisan"
 
 #. Field label in the activity change-preview diff for a writing system. "Writing system code" is the technical identifier (e.g. "en", "fr-Latn"), distinct from its display name.
@@ -8970,13 +8961,9 @@ msgstr ""
 #. Section label in custom view form.
 #. Configures which vernacular and analysis writing systems are shown.
 #: src/lib/views/custom/CustomViewForm.svelte
+#: src/project/browse/filter/WsSelect.svelte
 msgid "Writing systems"
 msgstr "Sistem penulisan"
-
-#. Filter section title
-#: src/project/browse/filter/WsSelect.svelte
-msgid "Writing Systems"
-msgstr "Sistem Penulisan"
 
 #. Group heading in the Tasks list: tasks for typed (text) languages. Opposite of "Audio" (recorded languages).
 #: src/project/tasks/TaskList.svelte
@@ -9007,7 +8994,7 @@ msgid "You can also undo it later in the history of the word that stayed."
 msgstr ""
 
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
-msgid "You can keep a copy on a USB drive: open Sync Changes in the dictionary and choose USB Drive / Folder."
+msgid "You can keep a copy on a USB drive: open Sync changes in the dictionary and choose USB drive / folder."
 msgstr ""
 
 #: src/project/browse/ReadonlyChip.svelte
@@ -9148,11 +9135,11 @@ msgid "Your name"
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Your new entry was already added the first time, so nothing was added to {0}. Choose \"Create Entry\" to open it."
+msgid "Your new entry was already added the first time, so nothing was added to {0}. Choose \"Add entry\" to open it."
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
-msgid "Your new word was already added the first time, so nothing was added to {0}. Choose \"Add Word\" to open it."
+msgid "Your new word was already added the first time, so nothing was added to {0}. Choose \"Add word\" to open it."
 msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte

@@ -785,7 +785,7 @@
     {onClearFilters}
     {onShowAll}>
     {#if emptyDictionary}
-      <Button class="mt-4" icon="i-mdi-plus" onclick={() => handleNewEntry()}>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Button>
+      <Button class="mt-4" icon="i-mdi-plus" onclick={() => handleNewEntry()}>{pt($t`New entry`, $t`New word`, viewService.currentView)}</Button>
     {/if}
   </EntriesListEmptyState>
 {/snippet}

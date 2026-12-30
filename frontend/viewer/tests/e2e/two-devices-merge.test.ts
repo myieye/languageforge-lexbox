@@ -27,7 +27,7 @@ test('Merge and undo: what others edit meanwhile, offline and in FieldWorks, is 
 
   await manager.openEntry(goes.id);
   await manager.page.locator('header button').filter({has: manager.page.locator('.i-mdi-dots-vertical')}).click();
-  await manager.page.getByRole('menuitem', {name: 'Merge with...'}).click();
+  await manager.page.getByRole('menuitem', {name: 'Merge with another word'}).click();
   await manager.page.getByTestId('merge-candidate').filter({hasText: 'stays'}).click();
   await manager.page.getByRole('button', {name: 'Merge words'}).click();
   await expect(manager.page.getByText(/^Merged .* into /)).toBeVisible();

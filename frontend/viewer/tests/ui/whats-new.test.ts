@@ -52,11 +52,11 @@ function row(page: Page) {
 }
 
 function menuButton(page: Page) {
-  return page.getByRole('button', {name: 'Toggle Sidebar'});
+  return page.getByRole('button', {name: 'Toggle sidebar'});
 }
 
 function menuButtonWithDot(page: Page) {
-  return page.getByRole('button', {name: "Toggle Sidebar, what's new"});
+  return page.getByRole('button', {name: "Toggle sidebar, what's new"});
 }
 
 /** The headlines under a heading of the list */
@@ -69,12 +69,12 @@ async function restart(page: Page) {
   await new DemoProjectPage(page).waitFor();
 }
 
-test('a first start says nothing, and the list is under Help & More', async ({page}) => {
+test('a first start says nothing, and the list is under Help & more', async ({page}) => {
   await new DemoProjectPage(page).goto();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('WhatsNewSeen'))).toContain('tasks');
   await expect(row(page)).toHaveCount(0);
 
-  await page.getByRole('button', {name: 'Help & More'}).click();
+  await page.getByRole('button', {name: 'Help & more'}).click();
   await page.getByRole('button', {name: "What's new"}).click();
   await expect(dialog(page).getByRole('listitem').first()).toBeVisible();
   await expect(dialog(page).getByRole('heading', {name: 'New for you'})).toHaveCount(0);
@@ -99,7 +99,7 @@ test('after an update a row waits in the sidebar until it is opened', async ({pa
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   await expect(row(page)).toHaveCount(0);
-  await expect(page.getByRole('button', {name: 'Help & More'})).toBeFocused();
+  await expect(page.getByRole('button', {name: 'Help & more'})).toBeFocused();
 
   // looking again in the same session shows the same
   await page.keyboard.press('Enter');

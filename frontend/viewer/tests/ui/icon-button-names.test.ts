@@ -66,7 +66,7 @@ for (const viewport of [undefined, {width: 360, height: 740}]) {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
 
-    await page.getByRole('button', {name: /^New( Word)?$/}).first().click();
+    await page.getByRole('button', {name: /^New( word)?$/}).first().click();
     await expect(page.getByRole('button', {name: 'Remove meaning'})).toBeVisible();
     await expectNoUnnamedControls(page);
     await page.keyboard.press('Escape');
@@ -75,7 +75,7 @@ for (const viewport of [undefined, {width: 360, height: 740}]) {
     await projectPage.entriesList.entryRows.first().click();
     await expect(page.getByRole('button', {name: 'More options'})).toBeVisible();
     await page.getByRole('button', {name: 'View options'}).last().click();
-    const viewOptions = page.getByRole('heading', {name: 'Dictionary Preview'});
+    const viewOptions = page.getByRole('heading', {name: 'Dictionary preview'});
     await expect(viewOptions).toBeVisible();
     if (viewport) await expect(page.getByRole('dialog').getByRole('button', {name: 'Close', exact: true})).toBeVisible();
     await expectNoUnnamedControls(page);

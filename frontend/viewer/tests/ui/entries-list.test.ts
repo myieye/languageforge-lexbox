@@ -517,7 +517,7 @@ test.describe('EntriesList', () => {
       expect(scrollTop).toBeGreaterThan(3500);
 
       await projectPage.entryView.menuButton.first().click();
-      await page.getByRole('menuitem', {name: /Delete (Word|Entry)/}).click();
+      await page.getByRole('menuitem', {name: /Delete (word|entry)/}).click();
       await page.getByRole('alertdialog').getByRole('button', {name: /Delete/}).click();
       await expect(page.getByText(/This (word|entry) was deleted/)).toBeVisible();
 

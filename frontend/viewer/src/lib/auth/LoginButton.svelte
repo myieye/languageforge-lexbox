@@ -80,12 +80,12 @@
     </ResponsiveMenu.Trigger>
     <ResponsiveMenu.Content>
       <ResponsiveMenu.Item icon="i-mdi-logout" onSelect={() => logout(server)}>
-        {$t`Logout`}
+        {$t`Log out`}
       </ResponsiveMenu.Item>
     </ResponsiveMenu.Content>
   </ResponsiveMenu.Root>
 {:else}
   <Button {loading} variant="secondary" onclick={() => login(server)} icon="i-mdi-login">
-    {text ?? $t`Login to see projects`}
+    {text ?? $t`Log in to see projects`}
   </Button>
 {/if}

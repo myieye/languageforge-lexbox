@@ -147,9 +147,9 @@
 
 <AddObjectDialog
   bind:open
-  title={$t`Add Allomorph`}
+  title={$t`Add allomorph`}
   description={$t`Once added, it can only be changed or removed in FieldWorks Classic. That is also where you set where it is used. Until then, the parser may use it anywhere.`}
-  submitLabel={$t`Add Allomorph`}
+  submitLabel={$t`Add allomorph`}
   {validate}
   onsubmit={submit}
   onkeep={keep}

@@ -234,7 +234,7 @@
   name="Readonly"
   play={async ({canvasElement}) => {
     const canvas = within(canvasElement);
-    await expect(canvas.findByRole('button', {name: 'View Picture'})).resolves.toBeInTheDocument();
+    await expect(canvas.findByRole('button', {name: 'View picture'})).resolves.toBeInTheDocument();
     await userEvent.click(await canvas.findByRole('button', {name: 'Picture actions'}));
     const doc = within(document.documentElement);
     await expect(doc.findByRole('menuitem', {name: 'Download'})).resolves.toBeInTheDocument();

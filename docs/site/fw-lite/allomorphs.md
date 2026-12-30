@@ -43,7 +43,7 @@ has nothing filled in.
 
 1. Under **Allomorphs**, choose **Allomorph**.
 2. Type the form. You can type an affix with or without its hyphen.
-3. Choose **Add Allomorph**.
+3. Choose **Add allomorph**.
 
 The new allomorph goes to the end of the list, with the same morph type as the lexeme form.
 

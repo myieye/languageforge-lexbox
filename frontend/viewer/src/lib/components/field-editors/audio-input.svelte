@@ -375,7 +375,7 @@
     </ResponsiveMenu.Item>
   {/if}
   <ResponsiveMenu.Item icon="i-mdi-download" onSelect={onSaveAs}>
-    {$t`Save As`}
+    {$t`Save as`}
   </ResponsiveMenu.Item>
   {#if compact}
     <ResponsiveMenu.Item icon={showPlayer ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'} onSelect={togglePlayer}>

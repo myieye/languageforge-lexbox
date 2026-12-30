@@ -69,7 +69,7 @@ test('a manager tries an example in one click, and non-managers see no examples'
   const shelf = page.getByRole('region', {name: 'Examples'});
   await expect(shelf).toBeVisible();
 
-  await shelf.getByRole('button', {name: 'Try Sentence Sprint'}).click();
+  await shelf.getByRole('button', {name: 'Try it: Sentence Sprint'}).click();
   await expect(page).toHaveURL(/\/plugins\/examples\/sentence-sprint$/);
   await expect(page.getByText('Example, not in this project')).toBeVisible();
   // Previewing needs no consent card: the example runs straight away, nothing added yet.
@@ -90,11 +90,11 @@ test('the examples shelf filters across categories by function', async ({page}) 
   const shelf = page.getByRole('region', {name: 'Examples'});
 
   await shelf.getByRole('button', {name: 'Play & learn', pressed: false}).click();
-  await expect(shelf.getByRole('button', {name: 'Try Crossword'})).toBeVisible();
+  await expect(shelf.getByRole('button', {name: 'Try it: Crossword'})).toBeVisible();
   // Sentence Sprint's primary function is Enrich, but it also serves Play, so it shows here too.
-  await expect(shelf.getByRole('button', {name: 'Try Sentence Sprint'})).toBeVisible();
+  await expect(shelf.getByRole('button', {name: 'Try it: Sentence Sprint'})).toBeVisible();
   // A pure Explore example is excluded.
-  await expect(shelf.getByRole('button', {name: 'Try Browse Grid'})).toBeHidden();
+  await expect(shelf.getByRole('button', {name: 'Try it: Browse Grid'})).toBeHidden();
 
   await shelf.getByRole('button', {name: 'All', pressed: false}).click();
   await shelf.getByRole('button', {name: `See all ${listedExamplePlugins.length} examples`}).click();
@@ -243,7 +243,7 @@ test('a plugin without the edit permission cannot even ask to write', async ({pa
 
 test('an example changed before adding is saved as its own "(custom)" plugin', async ({page}) => {
   await gotoPlugins(page);
-  await page.getByRole('region', {name: 'Examples'}).getByRole('button', {name: 'Try Rapid Word Collection'}).click();
+  await page.getByRole('region', {name: 'Examples'}).getByRole('button', {name: 'Try it: Rapid Word Collection'}).click();
   await expect(page.getByRole('button', {name: 'Add to project'})).toBeEnabled();
 
   await page.getByRole('tab', {name: 'Ask AI'}).click();

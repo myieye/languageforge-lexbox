@@ -47,6 +47,6 @@ them if it already has a code, and search for that.
 | Use the usual parts of speech and semantic domains. Their names are in English. | Open the dictionary in FieldWorks Classic                                                    |
 | Work without internet                                                           | Record audio, or add another language or writing system                                      |
 
-On a computer, people in the beta can also keep a copy on a USB drive: open **Sync Changes** in the dictionary
-and choose **USB Drive / Folder**. On another computer, choose **Get project from folder...** on the
+On a computer, people in the beta can also keep a copy on a USB drive: open **Sync changes** in the dictionary
+and choose **USB drive / folder**. On another computer, choose **Get project from folder** on the
 home screen to open that copy.

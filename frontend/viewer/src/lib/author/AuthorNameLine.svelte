@@ -7,5 +7,5 @@
 
 <p class="text-sm text-muted-foreground">
   <T msg="Your changes will show the name #." cmt="# is the user's own name"><span class="font-medium text-foreground wrap-break-word">{name}</span></T>
-  <Button variant="link" class="h-auto p-0" onclick={onChange}>{$t`Change`}</Button>
+  <Button variant="link" class="h-auto p-0" onclick={onChange}>{$t`Edit`}</Button>
 </p>

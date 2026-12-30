@@ -44,5 +44,5 @@
   {#if showDot}
     <span class="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" aria-hidden="true"></span>
   {/if}
-  <span class="sr-only">{showDot ? $t`Toggle Sidebar, what's new` : $t`Toggle Sidebar`}</span>
+  <span class="sr-only">{showDot ? $t`Toggle sidebar, what's new` : $t`Toggle sidebar`}</span>
 </Button>

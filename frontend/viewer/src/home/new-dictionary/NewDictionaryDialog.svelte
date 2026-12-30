@@ -42,8 +42,8 @@
   let account = $state<IServerStatus | null>();
   let accountsLoaded: Promise<void> | undefined;
 
-  const wordsError = $derived(submitted && !words ? $t`Choose the language of the words` : undefined);
-  const meaningsError = $derived(submitted && !meanings ? $t`Choose the language of the meanings` : undefined);
+  const wordsError = $derived(submitted && !words ? $t`Select the language of the words` : undefined);
+  const meaningsError = $derived(submitted && !meanings ? $t`Select the language of the meanings` : undefined);
   const nameError = $derived(submitted && !name.trim() ? $t`Enter a name for the dictionary` : undefined);
   const authorNameMissing = $derived(askForAuthorName && account === null && !authorName.trim());
   const authorNameError = $derived(submitted && authorNameMissing ? $t`Enter your name` : undefined);
@@ -195,7 +195,7 @@
           <p class="font-medium">{$t`This dictionary is only on this device`}</p>
           <p>{$t`It isn't backed up: if this device is lost or broken, the dictionary is lost too. You can't share it through Lexbox or open it in FieldWorks Classic yet.`}</p>
           {#if showFolderHint}
-            <p>{$t`You can keep a copy on a USB drive: open Sync Changes in the dictionary and choose USB Drive / Folder.`}</p>
+            <p>{$t`You can keep a copy on a USB drive: open Sync changes in the dictionary and choose USB drive / folder.`}</p>
           {/if}
         </div>
       </div>

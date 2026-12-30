@@ -53,7 +53,7 @@
         {$t`Downloading update...`}
         {formatFileSize(downloadProgress.bytesDownloaded)} ({formatFileSize(downloadProgress.bytesPerSecond)}/s)
       {:else}
-        {$t`Installing Update...`}
+        {$t`Installing update...`}
       {/if}
     </Button>
   {:then updateResult}
@@ -96,7 +96,7 @@
       {#if availableUpdate.supportsAutoUpdate}
         <div class="flex flex-col items-center gap-1">
           <Button onclick={() => installUpdate(availableUpdate)} class="w-full" icon="i-mdi-download">
-            {$t`Install Update`}
+            {$t`Install update`}
           </Button>
         </div>
       {:else}
@@ -104,7 +104,7 @@
           class="w-full"
           icon="i-mdi-download"
           rel="noopener noreferrer">
-          {$t`Download Update`}
+          {$t`Download update`}
         </Button>
       {/if}
     {/if}

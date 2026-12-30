@@ -130,7 +130,7 @@
     {#if value}
       <span class="min-w-0 break-words"><bdi>{value.name}</bdi> <span class="text-muted-foreground font-normal">({value.code})</span></span>
     {:else}
-      <span class="text-muted-foreground">{$t`Choose a language`}</span>
+      <span class="text-muted-foreground">{$t`Select a language`}</span>
     {/if}
     <Icon icon="i-mdi-chevron-down" class={cn('size-5 shrink-0 opacity-50', OPEN_CHEVRON, open && 'rotate-180')} />
   </Button>

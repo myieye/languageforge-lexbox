@@ -28,7 +28,7 @@ test.describe('Reversal index', () => {
   }
   async function open(page: Page, indexes: Record<string, DemoReversalEntry[]>) {
     await setIndexes(page, indexes);
-    if (page.viewportSize()!.width < 768) await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+    if (page.viewportSize()!.width < 768) await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
     await menuItem(page).click();
     await expect(page.getByRole('heading', {name: LITE})).toBeVisible();
   }

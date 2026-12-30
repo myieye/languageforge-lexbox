@@ -406,10 +406,10 @@ test.describe('The list is as it was left', () => {
     await setUp();
     await page.goBack();
     await expect(listSearch()).toBeVisible();
-    await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+    await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
     await page.getByRole('button', {name: 'Dashboard'}).click();
     await expect(projectPage.entriesList.table).toHaveCount(0);
-    await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+    await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
     await page.getByRole('button', {name: 'Browse'}).click();
     await expect(listSearch()).toBeVisible();
     await expect(projectPage.entriesList.selectedEntry).toContainText('qkept2');
@@ -551,7 +551,7 @@ test.describe('Next and previous word', () => {
       const comments = page.locator('header').getByRole('button', {name: 'Comments', exact: true});
       const draft = page.getByPlaceholder('Start a conversation');
       await comments.click();
-      await page.getByRole('button', {name: 'Start a conversation'}).click();
+      await page.getByRole('button', {name: 'Start a conversation'}).first().click();
       await draft.fill('about the first');
 
       await nextWord().click();
@@ -647,7 +647,7 @@ test.describe('Next and previous word', () => {
   test('on a phone, Back after the X goes to the page before the list', async () => {
     await page.setViewportSize(PHONE);
     await page.goto('/testing/project-view/dashboard');
-    await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+    await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
     await page.getByRole('button', {name: 'Browse'}).click();
     await expect(listSearch()).toBeVisible();
     await expect(projectPage.entriesList.skeletons).toHaveCount(0);

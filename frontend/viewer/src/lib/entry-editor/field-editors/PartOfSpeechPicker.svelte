@@ -34,7 +34,7 @@
   {readonly}
   action={partsOfSpeech.canManage
     ? {
-        label: $t`Add or rename...`,
+        label: $t`Add or rename`,
         icon: 'i-mdi-plus',
         onSelect: (filter) => {
           typed = filter;

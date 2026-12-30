@@ -73,7 +73,7 @@
   const showMenu = $derived(showDownload || showEdit || showDelete);
   const loadLabel = $derived($t`Load picture`);
   const retryLabel = $derived($t`Try again`);
-  const clickLabel = $derived(needsDownload ? loadLabel : hasError ? retryLabel : $t`View Picture`);
+  const clickLabel = $derived(needsDownload ? loadLabel : hasError ? retryLabel : $t`View picture`);
 
   function errorText(state: Extract<ImageState, {status: 'error'}>): string {
     switch (state.reason) {

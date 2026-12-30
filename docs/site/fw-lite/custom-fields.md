@@ -31,7 +31,7 @@ Managers can create and change custom views with **Manage custom views** in the 
 In the form, the custom fields are under **Custom fields**, below the other fields. Tick the
 ones you want. To change their order, use the arrow button beside a ticked field.
 
-The **New Word** window shows them too, if the custom view you are using has them ticked.
+The **New word** window shows them too, if the custom view you are using has them ticked.
 
 ## Find words by their custom fields
 
