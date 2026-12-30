@@ -76,6 +76,7 @@
 </script>
 
 <section
+  data-thread-id={threadView.thread.id}
   in:slide={{duration: threadArrived && !prefersReducedMotion.current ? 250 : 0}}
   class={cn(
     'shrink-0 overflow-hidden rounded-lg border border-border',

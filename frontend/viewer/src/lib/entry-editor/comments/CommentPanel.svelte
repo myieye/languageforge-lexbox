@@ -88,6 +88,7 @@
 
   const openThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Open));
   const resolvedThreads = $derived(threadViews.filter((tv) => tv.thread.status === ThreadStatus.Closed));
+  const unreadResolvedThreads = $derived(resolvedThreads.filter((tv) => unreadThreadIds.has(tv.thread.id)));
   const groups = $derived(subjects
     .map((subject) => ({subject, threads: openThreads.filter((tv) => tv.thread.subjectId === subject.id)}))
     .filter(({threads}) => threads.length));
@@ -123,15 +124,23 @@
 
   let panelRef = $state<HTMLElement>();
   let newThreadRef = $state<HTMLTextAreaElement | null>(null);
+  let newThreadBox = $state<HTMLElement>();
   let resolvedOpen = $state(false);
 
   export function focusNewThread(): void {
     newThreadRef?.focus();
   }
 
-  /** Brings the conversations about something into view: the open ones, or else those that were resolved. */
+  /** The box it was written in is gone, and the focus with it. Not if the user is somewhere else already. */
+  export function focusStartedThread(threadId: string): void {
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && !newThreadBox?.contains(focused)) return;
+    panelRef?.querySelector<HTMLElement>(`[data-thread-id="${CSS.escape(threadId)}"] button`)?.focus();
+  }
+
+  /** Brings the conversations about something into view: the open ones, or else those that were resolved. Unread ones are shown either way. */
   export async function showSubject(subjectId: string): Promise<void> {
-    if (!groups.some(({subject}) => subject.id === subjectId)) {
+    if (!groups.some(({subject}) => subject.id === subjectId) || unreadResolvedThreads.some((tv) => tv.thread.subjectId === subjectId)) {
       resolvedOpen = true;
       await tick();
     }
@@ -190,7 +199,7 @@
     </div>
 
     {#if newSubject}
-      <div class="flex shrink-0 flex-col gap-2 border-b border-border px-3.5 py-3" transition:slide>
+      <div bind:this={newThreadBox} class="flex shrink-0 flex-col gap-2 border-b border-border px-3.5 py-3" transition:slide>
         {#if canComment}
           <div class="flex items-start gap-2">
             <CommentAuthorAvatar authorName={commentAuthor.current?.name} authorId={commentAuthor.current?.id} size="md" class="mt-1 shrink-0" />
@@ -359,6 +368,9 @@
                   class="size-3.5 shrink-0 transition-transform"
                 />
                 {$t`${resolvedThreads.length} resolved`}
+                {#if unreadResolvedThreads.length}
+                  <span class="size-2 shrink-0 rounded-full bg-primary" aria-label={$t`Unread`} title={$t`Unread`}></span>
+                {/if}
               </Collapsible.Trigger>
               <Collapsible.Content class="overflow-hidden">
                 <div class="mt-2.5 flex flex-col gap-2.5">

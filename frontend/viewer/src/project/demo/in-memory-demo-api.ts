@@ -544,11 +544,20 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   async countUnreadComments(threadId?: string): Promise<number> {
     const unread = await this.getUnreadComments(threadId);
-    return unread.filter(comment => threadId || this._entries.some(entry => this.#isIn(comment, entry.id))).length;
+    if (threadId) return unread.length;
+    const entryIds = this.#entryIdsOf(unread);
+    return unread.filter(({commentThreadId}) => this._entries.some(({id}) => id === entryIds.get(commentThreadId))).length;
   }
 
-  #hasUnreadComments(entry: IEntry): boolean {
-    return this._userComments.some(comment => !comment.deletedAt && this.#unreadCommentIds.has(comment.id) && this.#isIn(comment, entry.id));
+  /** By thread. Finding one goes through all entries, so once and not for every entry. */
+  #entryIdsOf(comments: IUserComment[]): Map<string, string | undefined> {
+    const threadIds = new Set(comments.map(({commentThreadId}) => commentThreadId));
+    return new Map(this._commentThreads.filter(({id}) => threadIds.has(id)).map(thread => [thread.id, this.#entryIdOf(thread)]));
+  }
+
+  #entryIdsWithUnreadComments(): Set<string | undefined> {
+    const unread = this._userComments.filter(comment => !comment.deletedAt && this.#unreadCommentIds.has(comment.id));
+    return new Set(this.#entryIdsOf(unread).values());
   }
 
   async createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
@@ -923,7 +932,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     if (gridifyFilter) {
       // Only these clauses are emulated; others are ignored.
       for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = clause === 'UnreadComments!=null' ? (entry: IEntry) => this.#hasUnreadComments(entry) : missingFilters[clause];
+        const unread = clause === 'UnreadComments!=null' && this.#entryIdsWithUnreadComments();
+        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause];
         if (matches) entries = entries.filter(matches);
       }
     }

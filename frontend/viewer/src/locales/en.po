@@ -8209,6 +8209,8 @@ msgstr "Unless you choose to always allow its changes"
 msgid "Unlinked as a variant of"
 msgstr "Unlinked as a variant of"
 
+#: src/lib/entry-editor/comments/CommentPanel.svelte
+#: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "Unread"

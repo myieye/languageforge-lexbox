@@ -161,6 +161,29 @@ test.describe('Comments on a meaning or example', () => {
     expect(await subjects(page)).toEqual([['Sense', ids.house, 'half a thought']]);
   });
 
+  for (const [size, viewport] of Object.entries(sizes)) {
+    test(`keep the keyboard focus after sending and cancelling (${size})`, async ({page}) => {
+      await page.setViewportSize(viewport);
+      await open();
+      const onMeaning = page.getByRole('button', {name: 'Comment on meaning 2'});
+      await onMeaning.focus();
+      await page.keyboard.press('Enter');
+      await expect(box(page)).toBeFocused();
+      await page.getByRole('button', {name: 'Cancel', exact: true}).focus();
+      await page.keyboard.press('Enter');
+      await expect(box(page)).toBeHidden();
+      await expect(onMeaning).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await box(page).fill('from the keyboard');
+      await send(page).focus();
+      await page.keyboard.press('Enter');
+      await expect(box(page)).toBeHidden();
+      await expect(page.locator('[data-thread-id] button[aria-expanded]')).toBeFocused();
+      await expect(page.locator('[data-thread-id]')).toContainText('from the keyboard');
+    });
+  }
+
   test('have a draft for each meaning', async ({page}) => {
     await open();
     await page.getByRole('button', {name: 'Comment on meaning 1'}).click();
@@ -222,6 +245,44 @@ test.describe('Comments on a meaning or example', () => {
     await expect(row(page, 'settled')).toHaveAccessibleName(/^\S+ Meaning 2: roof/);
   });
 
+  test('that are unread in a resolved conversation are shown, not hidden behind a new one', async ({page}) => {
+    const threadId = await arrive(page, 'Sense', ids.roof, 'answered after it was resolved');
+    await page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.demoApi.setCommentThreadStatus(id, 'Closed' as never), threadId);
+    await open();
+    await page.getByRole('button', {name: 'Comments, 1 unread'}).click();
+    await expect(page.getByRole('button', {name: '1 resolved'}).getByLabel('Unread')).toBeVisible();
+
+    const onMeaning = page.getByRole('button', {name: /^Comments on meaning 2/});
+    await onMeaning.click();
+    await expect(box(page)).toBeHidden();
+    await row(page, 'answered after').click();
+    await expect(onMeaning).toHaveAccessibleName('Comments on meaning 2');
+    await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
+    await expect(page.getByRole('button', {name: '1 resolved'}).getByLabel('Unread')).toBeHidden();
+
+    // read, so now it is about something new
+    await onMeaning.click();
+    await expect(box(page)).toBeFocused();
+  });
+
+  test('come along unread with a meaning that is moved to the open word', async ({page}) => {
+    await arrive(page, 'Sense', ids.roof, 'about the roof');
+    const other = await projectPage.api.getEntryAtIndex(15);
+    await projectPage.selectEntryByFilter(other.headword);
+    await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
+
+    await page.evaluate(async ({from, to, senseId}) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [source, target] = [(await api.getEntry(from))!, (await api.getEntry(to))!];
+      const sense = source.senses.find(s => s.id === senseId)!;
+      await api.updateEntry(source, {...source, senses: source.senses.filter(s => s !== sense)});
+      await api.updateEntry(target, {...target, senses: [...target.senses, {...sense, entryId: to}]});
+    }, {from: entryId, to: other.entryId, senseId: ids.roof});
+
+    await expect(page.getByRole('button', {name: 'Comments, 1 unread'})).toBeVisible();
+    await expect(page.getByRole('button', {name: /^Comments on meaning \d+, 1 open conversation, 1 unread comment$/})).toBeVisible();
+  });
+
   test('lead back to the meaning, whatever its number is now', async ({page}) => {
     await arrive(page, 'Sense', ids.house, 'about the house');
     await page.setViewportSize({width: 1280, height: 400});
@@ -249,6 +310,38 @@ test.describe('Comments on a meaning or example', () => {
     await projectPage.selectEntryByFilter(headword);
     await expect(page.getByText('Loading comments...')).toBeVisible();
     await expect(page.getByText('about the house')).toBeHidden();
+  });
+
+  test('are those of the open word, although an answer about the word before comes later', async ({page}) => {
+    await arrive(page, 'Sense', ids.house, 'about the house');
+    const other = await projectPage.api.getEntryAtIndex(15);
+    await arrive(page, 'Entry', other.entryId, 'about the other');
+    await page.evaluate((late) => {
+      const w = window as unknown as {lateAnswers: number};
+      w.lateAnswers = 0;
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      for (const method of ['getEntryComments', 'getUnreadCommentsForEntry'] as const) {
+        const original = api[method].bind(api) as (id: string) => Promise<never>;
+        api[method] = async (id: string) => {
+          const answer = await original(id);
+          if (id !== late) return answer;
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          setTimeout(() => w.lateAnswers++, 100);
+          return answer;
+        };
+      }
+    }, entryId);
+    await open();
+    await page.getByRole('button', {name: /^Comments/}).first().click();
+    await projectPage.selectEntryByFilter(other.headword);
+    await expect(row(page, 'about the other')).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as {lateAnswers: number}).lateAnswers)).toBe(0);
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.markAllCommentsRead());
+    await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
+
+    await expect.poll(() => page.evaluate(() => (window as unknown as {lateAnswers: number}).lateAnswers)).toBeGreaterThanOrEqual(3);
+    await expect(row(page, 'about the other')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Comments', exact: true})).toBeVisible();
   });
 
   test('need no headings as long as all are about the word', async ({page}) => {

@@ -38,7 +38,7 @@
   }: {
     open: boolean;
     entry: IEntry;
-    /** A meaning or example whose conversations to show, or start if there are none. Handled once. */
+    /** A meaning or example whose conversations to show, or start if none is open or unread. Handled once. */
     requestedSubjectId?: string;
     /** When null, unread comments are fetched for the entry. When set, used as-is (no fetch). */
     unreadComments?: IUserComment[] | null;
@@ -83,9 +83,10 @@
   const nothingLoaded: LoadedComments = {threads: [], deletedSenses: [], deletedExamples: []};
   const threadsResource = resource(
     [() => open, () => entryId],
-    async ([isOpen, targetEntryId], _prev, {refetching}): Promise<LoadedComments> => {
+    async ([isOpen, targetEntryId], _prev, {refetching, signal}): Promise<LoadedComments> => {
       if (!isOpen) return nothingLoaded;
       const comments = await api.getEntryComments(targetEntryId);
+      signal.throwIfAborted(); // or an answer about the word before could come last and win
       const {threads} = comments;
       const ids = threads.flatMap((t) => [`${t.id}:${t.status}`, ...(t.comments ?? []).map((c) => c.id)]);
       if (refetching) {
@@ -153,23 +154,29 @@
     if (!requested || !loadedId) return;
     requestedSubjectId = undefined;
     mobileThreadId = null;
-    const isAboutIt = ({subjectId, status}: ICommentThread) => subjectId === requested && status === ThreadStatus.Open;
+    const isAboutIt = ({id, subjectId, status}: ICommentThread) =>
+      subjectId === requested && (status === ThreadStatus.Open || unreadThreadIds.has(id));
     if (canComment && !threads.some(isAboutIt)) void startAdding(requested);
     else void tick().then(() => panel?.showSubject(requested));
   });
 
+  let addingOpener: HTMLElement | undefined;
   async function startAdding(subjectId: string): Promise<void> {
+    if (document.activeElement instanceof HTMLElement) addingOpener = document.activeElement;
     addingFor = subjectId;
     await tick();
     panel?.focusNewThread();
   }
-  const loading = $derived(threadsResource.loading);
+  // The load of the word before, which was stopped, says it isn't loading
+  const loading = $derived(threadsResource.loading || (loaded === nothingLoaded && !threadsResource.error));
 
   const unreadResource = resource(
     [() => open, () => entryId, () => unreadComments],
-    async ([isOpen, targetEntryId, externalUnread]): Promise<IUserComment[]> => {
+    async ([isOpen, targetEntryId, externalUnread], _prev, {signal}): Promise<IUserComment[]> => {
       if (!isOpen || externalUnread !== null) return [];
-      return api.getUnreadCommentsForEntry(targetEntryId);
+      const comments = await api.getUnreadCommentsForEntry(targetEntryId);
+      signal.throwIfAborted();
+      return comments;
     },
     {initialValue: [] satisfies IUserComment[]},
   );
@@ -266,6 +273,8 @@
   function cancelAdding(): void {
     if (newSubject) drafts.delete(newSubject.id);
     addingFor = null;
+    // Or the focus goes with the box
+    if (addingOpener?.isConnected) addingOpener.focus({preventScroll: true});
   }
 
   /** Sends a draft, and deletes it once it has arrived. */
@@ -306,12 +315,17 @@
   async function startThread(): Promise<void> {
     if (!newSubject) return;
     const subject = {subjectId: newSubject.id, subjectType: newSubject.type};
+    let startedId: string | undefined;
     await sendNew(subject.subjectId, async (comment, threadId) => {
       const {createdAt, updatedAt} = comment;
       await api.createCommentThread({id: threadId, ...subject, status: ThreadStatus.Open, createdAt, updatedAt}, comment);
-      addingFor = null;
+      if (addingFor === undefined || addingFor === subject.subjectId) addingFor = null;
       expandedThreadIds.add(threadId);
+      startedId = threadId;
     });
+    if (!startedId) return;
+    await tick();
+    panel?.focusStartedThread(startedId);
   }
 
   async function replyToThread(threadView: ThreadView): Promise<void> {
