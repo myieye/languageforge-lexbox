@@ -294,7 +294,7 @@ export const wide = {
     item.topic = true; // it may give the words a domain
     this.model.items.push(item);
     await keyboard.type(word, {delay});
-    if (which < 0.2) return `"${word}", half typed`;
+    if (which < 0.2) { item.status = 'kept'; return `"${word}", half typed`; }
     await keyboard.press('Enter');
     item.status = 'submitted';
     if (which < 0.4) return `"${word}"`;

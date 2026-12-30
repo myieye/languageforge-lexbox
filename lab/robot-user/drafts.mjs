@@ -8,7 +8,7 @@ export async function shownDrafts(robot) {
   for (const p of robot.pages) {
     robot.p = p;
     const kept = tokens(await robot.drafts(p));
-    const mine = robot.model.items.filter((i) => i.page === p && (i.status === 'kept' && /word|meaning|example|picture|caption|comment/.test(i.kind) || i.status === 'maybe' && (i.kind === 'task' || i.topic))
+    const mine = robot.model.items.filter((i) => i.page === p && (i.status === 'kept' && /word|meaning|example|picture|caption|comment/.test(i.kind) || i.status === 'maybe' && i.kind === 'task' || i.topic && /maybe|kept/.test(i.status))
       && tokens([...i.values.values()].join(' ')).some((t) => kept.includes(t) && !actual.includes(t) && !robot.said.includes(t)));
     if (!mine.length) continue;
     await p.setViewportSize({width: 1280, height: 800});
