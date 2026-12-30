@@ -16,7 +16,7 @@ test('a long definition leaves room for other words in the list', async ({page})
           ...first.senses[0], id: crypto.randomUUID(), gloss: {}, exampleSentences: [], semanticDomains: [],
           definition: {en: {spans: [{text: long, ws: 'en'}]}},
         }],
-      } as never, {autoAddMainPublication: false} as never);
+      }, {autoAddMainPublication: false} as never);
     }
   }, definition);
   await projectPage.entriesList.filterByText('qlongword');
@@ -50,7 +50,7 @@ test('a long definition leaves room for the other meanings when picking one', as
         ...first.senses[0], id: crypto.randomUUID(), gloss: {en: `gloss${i + 1}`}, exampleSentences: [], semanticDomains: [],
         definition: {en: {spans: [{text: definition, ws: 'en'}]}},
       })),
-    } as never, {autoAddMainPublication: false} as never);
+    }, {autoAddMainPublication: false} as never);
   }, definition);
   await projectPage.entriesList.selectEntryByIndex(0);
   await projectPage.entryView.waitForEntryLoaded();
