@@ -309,6 +309,20 @@ public class ReviewMarkTests
         queries.Select(q => q.Normalized(NormalizationForm.FormD)).Should().OnlyContain(q => q.NeedsReview).And.OnlyContain(q => q.HasFilter);
     }
 
+    /// <summary>The edit doesn't say which word it is in, and the sense is no longer there to tell</summary>
+    [Fact]
+    public async Task ALateEditOfADeletedSense_AlsoReachesTheList()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        await devices.First.Mark(entry.Id);
+        (await devices.First.ToReview()).Should().BeEmpty();
+        await devices.Second.Add(entry.Gloss("offline"));
+        await devices.Sync();
+        (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+    }
+
     /// <summary>With every word of a large project marked, reading it all took seconds after each edit, because the screen shows how many are left</summary>
     [Fact]
     public async Task AnEditOrMarkOfOneWord_DoesNotLookAtTheWholeProjectAgain()
