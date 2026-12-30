@@ -4869,6 +4869,10 @@ msgstr ""
 msgid "The other device's copy of this project shares no writing system with yours."
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/picture-actions.ts
+msgid "The picture was not saved, because its meaning was deleted"
+msgstr ""
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "The plugin “{0}” is asking to make this change to your dictionary:"
 msgstr ""

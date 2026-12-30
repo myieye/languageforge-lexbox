@@ -1,6 +1,8 @@
 import type {IPicture} from '$lib/dotnet-types';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
+import {AppNotification} from '$lib/notifications/notifications';
 import {saveFile} from '$lib/utils/save-file';
+import {gt} from 'svelte-i18n-lingui';
 import {mergeEdit} from '../merge-edit';
 
 type PictureContent = Pick<IPicture, 'caption' | 'mediaUri'>;
@@ -21,4 +23,9 @@ export async function downloadPictureFile(api: IMiniLcmJsInvokable, mediaUri: st
   const blob = await new Response(await file.stream.stream()).blob();
   await saveFile(blob, file.fileName ?? 'picture');
   return {success: true};
+}
+
+export function notifyMeaningDeleted(typedTexts: string[]): void {
+  const text = typedTexts.join('\n');
+  AppNotification.error(gt`The picture was not saved, because its meaning was deleted`, text, text || undefined);
 }
