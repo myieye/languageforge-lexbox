@@ -180,7 +180,7 @@ test.describe('Comments on a meaning or example', () => {
       await send(page).focus();
       await page.keyboard.press('Enter');
       await expect(box(page)).toBeHidden();
-      await expect(page.locator('[data-thread-id] button[aria-expanded]')).toBeFocused();
+      await expect(page.locator('[data-thread-id] button[aria-expanded]').first()).toBeFocused();
       await expect(page.locator('[data-thread-id]')).toContainText('from the keyboard');
     });
   }
@@ -203,6 +203,25 @@ test.describe('Comments on a meaning or example', () => {
     await page.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(page.getByText('Draft', {exact: true})).toBeHidden();
     expect(await subjects(page)).toEqual([['Sense', ids.house, 'about the house']]);
+  });
+
+  test('can be reached on a small phone with several drafts', async ({page}) => {
+    await page.setViewportSize({width: 320, height: 568});
+    await arrive(page, 'Sense', ids.roof, 'about the roof');
+    await open();
+    for (const name of ['Comment on meaning 1', 'Comment on example 1']) {
+      await page.getByRole('button', {name}).click();
+      await box(page).fill(name);
+    }
+    await page.getByRole('button', {name: 'Conversation', exact: true}).click();
+    await box(page).fill('about the word');
+    await expect(page.getByRole('button', {name: /^Draft /})).toHaveCount(2);
+
+    const {x} = (await box(page).boundingBox())!;
+    const end = async () => (await row(page, 'about the roof').boundingBox())!;
+    await page.mouse.move(x + 20, 565); // where the drafts begin
+    await page.mouse.wheel(0, 2000);
+    await expect.poll(async () => { const {y, height} = await end(); return y + height; }).toBeLessThanOrEqual(568);
   });
 
   test('can be written with a role that may only comment, and only read without it', async ({page}) => {
