@@ -795,6 +795,10 @@ msgstr "렉스박스에 오디오 저장 및 업로드"
 msgid "Audio saved locally"
 msgstr "로컬에 저장된 오디오"
 
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "Audio was not saved: {0}"
+msgstr ""
+
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
@@ -1617,6 +1621,7 @@ msgstr "완료"
 
 #. Notification action button
 #: src/home/Server.svelte
+#: src/lib/components/audio/FieldAudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -5158,6 +5163,10 @@ msgstr "이렇게 하면 렉스박스에서 프로젝트의 FieldWorks Lite 및 
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "이 단어는 이미 존재할 수도 있습니다"
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "To save it, choose the microphone in the same field again."
+msgstr ""
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte

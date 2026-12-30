@@ -795,6 +795,10 @@ msgstr "Âm thanh đã được lưu và tải lên Lexbox"
 msgid "Audio saved locally"
 msgstr "Âm thanh đã được lưu cục bộ"
 
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "Audio was not saved: {0}"
+msgstr ""
+
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
@@ -1617,6 +1621,7 @@ msgstr "Hoàn thành"
 
 #. Notification action button
 #: src/home/Server.svelte
+#: src/lib/components/audio/FieldAudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -5158,6 +5163,10 @@ msgstr "Điều này sẽ đồng bộ các bản sao FieldWorks Lite và FieldW
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Từ này có thể đã tồn tại rồi"
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "To save it, choose the microphone in the same field again."
+msgstr ""
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte

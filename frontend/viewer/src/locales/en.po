@@ -790,6 +790,10 @@ msgstr "Audio saved and uploaded to Lexbox"
 msgid "Audio saved locally"
 msgstr "Audio saved locally"
 
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "Audio was not saved: {0}"
+msgstr "Audio was not saved: {0}"
+
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
@@ -1612,6 +1616,7 @@ msgstr "Done"
 
 #. Notification action button
 #: src/home/Server.svelte
+#: src/lib/components/audio/FieldAudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -5153,6 +5158,10 @@ msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies 
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "This word may already exist"
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "To save it, choose the microphone in the same field again."
+msgstr "To save it, choose the microphone in the same field again."
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte

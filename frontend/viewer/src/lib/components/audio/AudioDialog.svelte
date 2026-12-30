@@ -15,6 +15,7 @@
 
   let {
     open = $bindable(false),
+    selectedFile = $bindable(),
     title = undefined,
     fieldId = undefined,
     wsId = undefined,
@@ -24,6 +25,8 @@
     children = undefined,
   }: {
     open: boolean;
+    /** Set as long as there is audio that isn't saved */
+    selectedFile?: File;
     title?: string;
     fieldId?: string;
     wsId?: string;
@@ -38,7 +41,6 @@
   const api = useMiniLcmApi();
 
   let submitting = $state(false);
-  let selectedFile = $state<File>();
   let finalAudio = $state<File>();
   const tooBig = $derived((finalAudio?.size ?? 0) > 10 * 1024 * 1024);
 

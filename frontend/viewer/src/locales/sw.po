@@ -795,6 +795,10 @@ msgstr "Sauti ilihifadhiwa na kupakilizwa kwenye Lexbox"
 msgid "Audio saved locally"
 msgstr "Sauti ilihifadhiwa mahallini"
 
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "Audio was not saved: {0}"
+msgstr ""
+
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
@@ -1617,6 +1621,7 @@ msgstr "Imekamilika"
 
 #. Notification action button
 #: src/home/Server.svelte
+#: src/lib/components/audio/FieldAudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -5158,6 +5163,10 @@ msgstr "Hii itaoanisha kopia za FieldWorks Lite na FieldWorks Classic za mradi w
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Neno hili linaweza tayari kuwepo"
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "To save it, choose the microphone in the same field again."
+msgstr ""
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
