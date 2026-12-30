@@ -24,6 +24,7 @@
   import * as Editor from '$lib/components/editor';
   import Icon from '$lib/components/ui/icon/icon.svelte';
   import DuplicateCheckSection from './duplicate-check/DuplicateCheckSection.svelte';
+  import CitationFormField from './field-editors/CitationFormField.svelte';
   import EntryEditorPrimitive from './object-editors/EntryEditorPrimitive.svelte';
   import ObjectHeader from './object-editors/ObjectHeader.svelte';
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
@@ -217,6 +218,22 @@
       entry.senses = [sense];
   }
 
+  /** The button that was pressed is gone, so the focus needs a new place. */
+  async function focusSense(selector: string) {
+    await tick();
+    [...dialogContent?.querySelectorAll<HTMLElement>(selector) ?? []].find(element => element.getClientRects().length)?.focus();
+  }
+
+  function onSenseRemoved() {
+    sense = undefined;
+    void focusSense('[data-no-sense] button');
+  }
+
+  function onSenseAdded() {
+    addSense();
+    void focusSense('[data-new-sense] [data-field-id] :is(input, button, [contenteditable="true"])');
+  }
+
   function onClosing() {
     if (requester) {
       requester.resolve(undefined);
@@ -256,7 +273,7 @@
     <div class="min-w-0">
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       <OverrideFields shownFields={[
-        'lexemeForm', 'citationForm',
+        'lexemeForm',
         ...(morphType.showPicker ? ['morphType'] as const : []),
         'gloss', 'definition', 'partOfSpeechId',
         /* only show semantic domains and publications if the "template" set it */
@@ -265,23 +282,31 @@
         ]}>
         <Editor.Root bind:this={editor}>
           <Editor.Grid>
-            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry {lexemeFormNotes}
+            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry citationFormElsewhere {lexemeFormNotes}
               onchange={onEntryFieldChanged}
               publishInDescription={entryTemplate?.publishIn?.length ? publishInNote : undefined} />
             {#if sense}
-              <Editor.SubGrid>
-                <ObjectHeader type="sense">
-                  <Button onclick={() => sense = undefined} size="icon" variant="secondary" icon="i-mdi-trash-can" />
-                </ObjectHeader>
+              <Editor.SubGrid data-new-sense>
+                <ObjectHeader type="sense" />
                 <SenseEditorPrimitive bind:sense
                   partOfSpeechDescription={partOfSpeechIsFromTemplate ? fromActiveFilter : undefined}
                   semanticDomainsDescription={semanticDomainIsFromTemplate ? fromActiveFilter : undefined} />
+                <!-- Below the fields, so that it isn't a Tab stop between the word and its gloss -->
+                <div class="col-span-full flex justify-end">
+                  <Button onclick={onSenseRemoved} size="xs" variant="ghost" icon="i-mdi-trash-can">
+                    {pt($t`Remove sense`, $t`Remove meaning`, viewService.currentView)}
+                  </Button>
+                </div>
               </Editor.SubGrid>
             {:else}
-              <div class="col-span-full flex justify-end">
-                <AddSenseButton onclick={addSense} />
+              <div class="col-span-full flex justify-end" data-no-sense>
+                <AddSenseButton onclick={onSenseAdded} />
               </div>
             {/if}
+            <!-- Few words need it while they are being added, and above the meaning it is a Tab stop for every language between the word and its gloss -->
+            <Editor.SubGrid style="grid-template-areas: 'citationForm citationForm citationForm'">
+              <CitationFormField bind:value={entry.citationForm} onchange={() => onEntryFieldChanged(entry, 'citationForm')} />
+            </Editor.SubGrid>
           </Editor.Grid>
         </Editor.Root>
       </OverrideFields>

@@ -7,6 +7,7 @@
   import {cn} from '$lib/utils';
   import {useComplexFormTypes, usePublications, useWritingSystemService} from '$project/data';
   import {MultiSelect, MultiWsInput, RichMultiWsInput, Select, type WsInputNote} from '$lib/components/field-editors';
+  import CitationFormField from '../field-editors/CitationFormField.svelte';
   import ComplexFormComponents from '../field-editors/ComplexFormComponents.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
   import type {EditorSubGridProps} from '$lib/components/editor/editor-sub-grid.svelte';
@@ -28,6 +29,8 @@
     /** Changing the morph type later can leave the lexeme form's markers inconsistent, so only a new entry may set it */
     newEntry?: boolean;
     lexemeFormNotes?: Partial<Record<string, WsInputNote>>;
+    /** Whoever uses this shows the citation form somewhere else */
+    citationFormElsewhere?: boolean;
   }
 
   const {
@@ -39,6 +42,7 @@
     publishInDescription,
     newEntry = false,
     lexemeFormNotes,
+    citationFormElsewhere = false,
     ...rest
   }: Props = $props();
 
@@ -94,16 +98,9 @@
     </Editor.Field.Body>
   </Editor.Field.Root>
 
-  <Editor.Field.Root fieldId="citationForm" class={cn(fields.citationForm?.show || 'hidden')}>
-    <Editor.Field.Title name={$tvt(entityConfig.entry.citationForm.label)} helpId={entityConfig.entry.citationForm.helpId} />
-    <Editor.Field.Body subGrid>
-      <MultiWsInput
-          onchange={() => onFieldChanged('citationForm')}
-          bind:value={entry.citationForm}
-          {readonly}
-          writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
-    </Editor.Field.Body>
-  </Editor.Field.Root>
+  {#if !citationFormElsewhere}
+    <CitationFormField bind:value={entry.citationForm} onchange={() => onFieldChanged('citationForm')} {readonly} class={cn(fields.citationForm?.show || 'hidden')} />
+  {/if}
 
   {#if !modalMode}
     <Editor.Field.Root fieldId="complexForms" class={cn(fields.complexForms?.show || 'hidden')}>
