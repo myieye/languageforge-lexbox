@@ -19,6 +19,9 @@ export function random(seed) {
 export const profiles = {
   basic: {type: 14, leave: 3, openWord: 6, step: 2, addMeaning: 2, addExample: 2, newWord: 3, submit: 4, cancel: 1, escape: 3, enter: 1,
     back: 3, forward: 1, reload: 2, page: 2, comment: 2, size: 1, filter: 1, view: 1},
+  /** Mostly typing and moving on while the backend is slow or gone */
+  rough: {type: 18, leave: 1, openWord: 6, step: 4, back: 4, forward: 2, reload: 3, freeze: 5, killApp: 1.5, window: 2, closeTab: 0.7, otherText: 3, otherDeletes: 0.7,
+    addMeaning: 3, addExample: 2, newWord: 3, submit: 3, escape: 2, size: 2, comment: 2, task: 3, addWords: 2, deleteWord: 0.7, restore: 1.5, page: 1},
   wide: {type: 16, leave: 3, openWord: 6, step: 2, addMeaning: 3, addExample: 2, newWord: 3, submit: 5, cancel: 1, escape: 3, enter: 2,
     back: 3, forward: 1, reload: 2, page: 1, comment: 2, size: 2, filter: 0.5, view: 0.7, deleteMeaning: 1, deleteExample: 1, deleteWord: 1, restore: 2,
     otherText: 3, otherAdds: 1, otherDeletes: 1, window: 2, freeze: 2, lock: 1, longLock: 0.3, killApp: 0.7, crashTab: 0.5, closeTab: 1, project: 1, addWords: 2, task: 3, version: 1.5, merge: 0.8, undoMerge: 0.8},
@@ -363,11 +366,12 @@ export class Robot {
     const [which] = r;
     const buttons = this.p.locator('[data-add-example]'), n = await buttons.count();
     if (!n) return 'no button';
-    const parent = await this.p.evaluate((i) => JSON.parse(document.querySelector('details code').textContent).senses[i]?.id, Math.floor(which * n)).catch(() => undefined);
+    const readParent = () => this.p.evaluate((i) => JSON.parse(document.querySelector('details code').textContent).senses[i]?.id, Math.floor(which * n)).catch(() => undefined);
+    const parent = await readParent();
     if (!(await this.click(buttons.nth(Math.floor(which * n))))) return 'no button';
     await wait(200);
     await this.sync();
-    if (this.p.robot.item?.kind === 'example') this.p.robot.item.parent ??= parent;
+    if (this.p.robot.item?.kind === 'example') this.p.robot.item.parent ??= parent === await readParent() ? parent : undefined; // another word may just be opening
     return this.fill(r, 'sentence');
   }
   async newWord(r) { if (!(await this.click(this.p.getByRole('button', {name: /^New word$/})))) return 'no button'; await wait(200); return this.fill(r, 'lexemeForm'); }

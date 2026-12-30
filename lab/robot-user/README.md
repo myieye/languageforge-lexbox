@@ -15,7 +15,7 @@ node run.mjs --replay /tmp/robot-user/found/7.json --shrink --tries 3  # fewest 
 node run.mjs 100 6 --plant late                                    # with a fault put in (plants.mjs): it must be noticed
 ```
 
-Options: `--actions 25`, `--profile basic` (no faults, nobody else) or `wide`, `--port 5931`, `--dir /tmp/robot-user`.
+Options: `--actions 25`, `--profile basic` (no faults, nobody else), `rough` (mostly a slow or dead backend) or `wide`, `--port 5931`, `--dir /tmp/robot-user`.
 Analytics are off. `CHROMIUM` is the path of the browser.
 
 - `robot.mjs`: the actions. A seed gives a list of actions with random numbers; which field or word they mean is decided by what is on the screen then.
