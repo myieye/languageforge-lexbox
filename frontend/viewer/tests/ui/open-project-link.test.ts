@@ -313,7 +313,9 @@ test.describe('a link that started the app', () => {
     await page.goto('/testing/project-view');
   }
 
-  const startCalls = (page: Page) => page.evaluate(() => (window as unknown as {startCalls: string[]}).startCalls);
+  function startCalls(page: Page) {
+    return page.evaluate(() => (window as unknown as {startCalls: string[]}).startCalls);
+  }
 
   test('still asks before it downloads', async ({page}) => {
     await start(page, CAN_DOWNLOAD);

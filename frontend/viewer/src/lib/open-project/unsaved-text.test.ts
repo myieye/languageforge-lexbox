@@ -1,6 +1,7 @@
 import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
 import {flushSync, mount, unmount} from 'svelte';
 import {afterEach, beforeAll, beforeEach, expect, test, vi} from 'vitest';
+import type CommentsHost from './test/CommentsHost.svelte';
 import {hasUnsavedText} from './unsaved-text';
 
 vi.stubGlobal('matchMedia', (query: string) => ({
@@ -13,7 +14,7 @@ Element.prototype.animate = () => ({cancel() {}, finish() {}, onfinish: null}) a
 const comment: IUserComment = {
   id: 'c', commentThreadId: 't', text: 'as it was', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
 };
-let host: typeof import('./test/CommentsHost.svelte').default;
+let host: typeof CommentsHost;
 let app: ReturnType<typeof mount>;
 
 beforeAll(async () => {

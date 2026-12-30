@@ -7,7 +7,7 @@
   import {initProjectContext} from '$project/project-context.svelte';
 
   const {comment}: {comment: IUserComment} = $props();
-  const nothing = () => {};
+  function nothing() {}
 
   initProjectContext({
     api: {supportedFeatures: () => Promise.resolve({comments: true, commentWrite: true})} as unknown as IMiniLcmJsInvokable,
