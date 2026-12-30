@@ -52,6 +52,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     IKeepAwake keepAwake,
     ProjectEventBus projectEventBus,
     StartupProjectWarmup startupProjectWarmup,
+    ProjectDownloads projectDownloads,
     IServiceProvider serviceProvider)
 {
     private IProjectProvider? FwDataProjectProvider => projectProviders.FirstOrDefault(p => p.DataFormat == ProjectDataFormat.FwData);
@@ -188,7 +189,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         var server = project.Server ?? throw new ArgumentNullException($"{nameof(project.Server)} is null for project '{project.Code}'");
         var projectId = project.Id ?? throw new ArgumentNullException($"{nameof(project.Id)} is null for project '{project.Code}'");
         var currentUser = await oAuthClientFactory.GetClient(server).GetCurrentUser();
-        await keepAwake.RunAsync(
+        await projectDownloads.Run(project, projectId, () => keepAwake.RunAsync(
             new($"Downloading project {project.Name}"),
             async () => await Task.Run(async () => await crdtProjectsService.CreateProject(new(project.Name,
                 project.Code,
@@ -200,7 +201,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 },
                 AuthenticatedUser: currentUser?.Name,
                 AuthenticatedUserId: currentUser?.Id,
-                Role: project.Role.ToUserProjectRole()))));
+                Role: project.Role.ToUserProjectRole())))));
     }
 
     /// <summary>Downloads the project in a sync folder, unless this device already has it.</summary>

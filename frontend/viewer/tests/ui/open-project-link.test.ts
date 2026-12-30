@@ -95,13 +95,13 @@ test.describe('a link to a project', () => {
     await expect(page.getByText('Downloading Test words...')).toBeVisible();
     expect(await calls(page)).toEqual(['find', 'finish', 'download']);
 
-    await followLink(page, CAN_DOWNLOAD);
+    await followLink(page, {state: 'Downloading', project: PROJECT});
     const again = page.getByRole('dialog', {name: 'Open project'});
     await expect(again).toContainText('"Test words" is already being downloaded.');
-    await again.locator('button', {hasText: 'Close'}).click();
-
+    await setFound(page, ON_THIS_DEVICE);
     await page.evaluate(() => (window as unknown as FakeWindow).fake.finishDownload!());
     await expect(page.getByText('Downloaded Test words')).toBeVisible();
+    await expect(again).toContainText('"Test words" is on this device.');
     await expect(page).toHaveURL(/\/testing\/project-view/);
     expect((await calls(page)).filter(call => call === 'download')).toHaveLength(1);
   });
@@ -185,6 +185,13 @@ test.describe('a link to a project', () => {
     expect(await calls(page)).toEqual(['find', 'log in', 'find']);
   });
 
+  test('the same link looks again, because they may have joined by now', async ({page}) => {
+    await followLink(page, {state: 'NotAvailable', loggedInAs: 'Test user'});
+    await expect(page.getByRole('dialog', {name: 'Project not available'})).toBeVisible();
+    await followLink(page, CAN_DOWNLOAD);
+    await expect(page.getByRole('dialog', {name: 'Download project'})).toBeVisible();
+  });
+
   test('offers another account to someone who is no member', async ({page}) => {
     await followLink(page, {state: 'NotAvailable', loggedInAs: 'Test user'});
     const dialog = page.getByRole('dialog', {name: 'Project not available'});
@@ -205,6 +212,8 @@ test.describe('a link to a project', () => {
 
   for (const [state, text] of [
     ['NotSetUpForFwLite', '"Test words" is not yet set up for FieldWorks Lite.'],
+    ['NotAMember', `You aren't a member of this project.`],
+    ['LocalProjectUnreadable', `so don't delete it`],
     ['CodeInUse', `Another project on this device uses the same code, so "Test words" can't be downloaded.`],
   ]) {
     test(`only explains why not: ${state}`, async ({page}) => {

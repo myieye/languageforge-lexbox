@@ -14,13 +14,18 @@ namespace FwLiteShared.Projects;
 public enum FindProjectState
 {
     OnThisDevice,
+    Downloading,
     CanDownload,
     NotLoggedIn,
     /// <summary>The account isn't a member, or there is no such project. The server doesn't say which.</summary>
     NotAvailable,
+    /// <summary>The account may download projects without being a member, but only by their code.</summary>
+    NotAMember,
     NotSetUpForFwLite,
     /// <summary>Another project on this device has the same code.</summary>
     CodeInUse,
+    /// <summary>A project on this device has the same code but can't be read, so it may be this one.</summary>
+    LocalProjectUnreadable,
     Offline,
     ServerError,
 }
@@ -35,6 +40,7 @@ public class OpenProjectService(
     IPreferencesService preferences,
     LexboxProjectService lexboxProjectService,
     CrdtProjectsService crdtProjectsService,
+    ProjectDownloads projectDownloads,
     OAuthClientFactory clientFactory,
     INetworkStatus networkStatus,
     GlobalEventBus globalEventBus,
@@ -85,6 +91,7 @@ public class OpenProjectService(
     {
         var server = lexboxProjectService.Servers().FirstOrDefault(s => s.Id == request.Server.Id)
             ?? throw new ArgumentException("Unknown server");
+        if (projectDownloads.Find(request.ProjectId) is { } downloading) return new(FindProjectState.Downloading, downloading);
         if (await FindOnThisDevice(request.ProjectId) is { } local)
         {
             return new(FindProjectState.OnThisDevice, new ProjectModel(local.Data?.Name ?? local.Name, local.Name,
@@ -101,13 +108,12 @@ public class OpenProjectService(
         if (httpClient is null)
             return new(await client.IsSignedIn() ? FindProjectState.Offline : FindProjectState.NotLoggedIn);
 
-        FieldWorksLiteProject[] projects;
+        ListProjectsResult list;
         try
         {
             using var timeout = new CancellationTokenSource(RequestTimeout);
-            var result = await httpClient.GetFromJsonAsync<ListProjectsResult>("api/crdt/listProjectsV2",
-                LexboxProjectService.ListProjectsJsonOptions, timeout.Token);
-            projects = result?.Projects ?? [];
+            list = await httpClient.GetFromJsonAsync<ListProjectsResult>("api/crdt/listProjectsV2",
+                LexboxProjectService.ListProjectsJsonOptions, timeout.Token) ?? new([], false);
         }
         catch (Exception e) when (e is OperationCanceledException or HttpRequestException { StatusCode: null })
         {
@@ -123,12 +129,17 @@ public class OpenProjectService(
         lexboxProjectService.InvalidateProjectsCache(server);
 
         var loggedInAs = await client.GetCurrentName();
-        var project = projects.FirstOrDefault(p => p.Id == request.ProjectId);
-        if (project is null) return new(FindProjectState.NotAvailable, LoggedInAs: loggedInAs);
+        var project = list.Projects.FirstOrDefault(p => p.Id == request.ProjectId);
+        if (project is null)
+            return new(list.CanDownloadByCode ? FindProjectState.NotAMember : FindProjectState.NotAvailable, LoggedInAs: loggedInAs);
         var model = new ProjectModel(project.Name, project.Code, Crdt: project.IsCrdtProject, Fwdata: false, Lexbox: true, project.Role, server, project.Id);
         var state = !project.IsCrdtProject ? FindProjectState.NotSetUpForFwLite
-            : crdtProjectsService.ProjectExists(project.Code) ? FindProjectState.CodeInUse
-            : FindProjectState.CanDownload;
+            : crdtProjectsService.GetProject(project.Code) switch
+            {
+                null => FindProjectState.CanDownload,
+                { Data: null } => FindProjectState.LocalProjectUnreadable,
+                _ => FindProjectState.CodeInUse,
+            };
         return new(state, model, loggedInAs);
     }
 

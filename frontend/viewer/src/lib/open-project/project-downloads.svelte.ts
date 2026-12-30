@@ -5,9 +5,14 @@ import {SvelteSet} from 'svelte/reactivity';
 
 const downloading = new SvelteSet<string>();
 let homeVersion = $state(0);
+let finished = $state(0);
 
 export const projectDownloads = {
   isDownloading: (code: string): boolean => downloading.has(code),
+  /** Counts the downloads that have ended, whether they worked or not */
+  get finished() {
+    return finished;
+  },
   /** Changes when the home page has to load its projects again, because something happened outside of it */
   get homeVersion() {
     return homeVersion;
@@ -36,5 +41,6 @@ export async function downloadProject(projectsService: ICombinedProjectsService,
     await download;
   } finally {
     downloading.delete(project.code);
+    finished++;
   }
 }

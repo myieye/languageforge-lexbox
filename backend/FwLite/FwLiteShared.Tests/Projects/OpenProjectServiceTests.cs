@@ -32,6 +32,7 @@ public class OpenProjectServiceTests : IDisposable
     private readonly Mock<INetworkStatus> _network = new();
     private readonly CrdtProjectsService _localProjects;
     private readonly TestClient _client;
+    private readonly ProjectDownloads _downloads = new();
     private readonly OpenProjectService _service;
 
     public OpenProjectServiceTests()
@@ -50,7 +51,7 @@ public class OpenProjectServiceTests : IDisposable
         var clientFactory = new Mock<OAuthClientFactory>(_services, options, NullLogger<OAuthClientFactory>.Instance, null!);
         clientFactory.Setup(f => f.GetClient(Server)).Returns(_client);
         var lexboxProjects = new LexboxProjectService(clientFactory.Object, NullLogger<LexboxProjectService>.Instance, options, _cache, null!, _eventBus);
-        _service = new OpenProjectService(_preferences, lexboxProjects, _localProjects, clientFactory.Object, _network.Object, _eventBus, NullLogger<OpenProjectService>.Instance);
+        _service = new OpenProjectService(_preferences, lexboxProjects, _localProjects, _downloads, clientFactory.Object, _network.Object, _eventBus, NullLogger<OpenProjectService>.Instance);
     }
 
     public void Dispose()
@@ -219,6 +220,43 @@ public class OpenProjectServiceTests : IDisposable
         (await _service.FindProject(Request)).State.Should().Be(FindProjectState.CodeInUse);
     }
 
+    [Fact]
+    public async Task ALocalProjectWithTheSameCodeCantBeRead()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_projectPath, "server-code.sqlite"), "not a database");
+        _client.Respond = () => TestClient.List(ServerProject(ProjectId));
+        (await _service.FindProject(Request)).State.Should().Be(FindProjectState.LocalProjectUnreadable);
+    }
+
+    [Fact]
+    public async Task AnAdminWhoIsNoMember()
+    {
+        _client.Respond = () => TestClient.List(true);
+        (await _service.FindProject(Request)).State.Should().Be(FindProjectState.NotAMember);
+    }
+
+    [Fact]
+    public async Task AProjectIsNotReadyWhileItIsDownloaded()
+    {
+        var model = new ProjectModel("Server name", "server-code", true, false, true, Id: ProjectId);
+        var synced = new TaskCompletionSource();
+        var created = new TaskCompletionSource();
+        var download = _downloads.Run(model, ProjectId, () => _localProjects.CreateProject(new("Server name", "server-code", ProjectId,
+            AfterCreate: async (_, _) =>
+            {
+                created.SetResult();
+                await synced.Task;
+            })));
+        await created.Task;
+
+        (await _service.FindProject(Request)).Should().Be(new FindProjectResult(FindProjectState.Downloading, model));
+        await _downloads.Invoking(d => d.Run(model, ProjectId, () => Task.CompletedTask)).Should().ThrowAsync<InvalidOperationException>();
+
+        synced.SetResult();
+        await download;
+        (await _service.FindProject(Request)).State.Should().Be(FindProjectState.OnThisDevice);
+    }
+
     private class TestClient : OAuthClient
     {
         public readonly List<IAccount> Accounts;
@@ -251,8 +289,10 @@ public class OpenProjectServiceTests : IDisposable
             return app.Object;
         }
 
-        public static HttpResponseMessage List(params FieldWorksLiteProject[] projects) =>
-            new(HttpStatusCode.OK) { Content = JsonContent.Create(new ListProjectsResult(projects, false), options: LexboxProjectService.ListProjectsJsonOptions) };
+        public static HttpResponseMessage List(params FieldWorksLiteProject[] projects) => List(false, projects);
+
+        public static HttpResponseMessage List(bool canDownloadByCode, params FieldWorksLiteProject[] projects) =>
+            new(HttpStatusCode.OK) { Content = JsonContent.Create(new ListProjectsResult(projects, canDownloadByCode), options: LexboxProjectService.ListProjectsJsonOptions) };
 
         internal override Task<AuthenticationResult> AcquireTokenSilentAsync(IAccount account, bool forceRefresh)
         {

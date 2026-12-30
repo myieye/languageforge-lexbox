@@ -5,11 +5,14 @@
 
 export enum FindProjectState {
 	OnThisDevice = "OnThisDevice",
+	Downloading = "Downloading",
 	CanDownload = "CanDownload",
 	NotLoggedIn = "NotLoggedIn",
 	NotAvailable = "NotAvailable",
+	NotAMember = "NotAMember",
 	NotSetUpForFwLite = "NotSetUpForFwLite",
 	CodeInUse = "CodeInUse",
+	LocalProjectUnreadable = "LocalProjectUnreadable",
 	Offline = "Offline",
 	ServerError = "ServerError"
 }

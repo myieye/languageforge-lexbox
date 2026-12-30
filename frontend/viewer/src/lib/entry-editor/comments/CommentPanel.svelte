@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {reportUnsavedText} from '$lib/open-project/unsaved-text';
   import {Button, XButton} from '$lib/components/ui/button';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import {Icon} from '$lib/components/ui/icon';
@@ -65,6 +66,8 @@
     /** Debug only: puts the thread back in the unread state. */
     onMarkUnread?: (threadId: string) => void | Promise<void>;
   } = $props();
+
+  reportUnsavedText(() => !!newThreadText.trim());
 
   const projectContext = useProjectContext();
   const authorName = $derived(projectContext.projectData?.lastUserName);

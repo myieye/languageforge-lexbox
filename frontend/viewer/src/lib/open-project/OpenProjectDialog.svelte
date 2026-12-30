@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  type Step = FindProjectState | 'Checking' | 'Downloading';
+  type Step = FindProjectState | 'Checking';
 </script>
 
 <script lang="ts">
@@ -12,6 +12,7 @@
   import type {IOpenProjectRequest} from '$lib/dotnet-types/generated-types/FwLiteShared/Projects/IOpenProjectRequest';
   import {useEventBus} from '$lib/services/event-bus';
   import {tryUseService, useAuthService, useProjectsService} from '$lib/services/service-provider';
+  import {watch} from 'runed';
   import {onMount} from 'svelte';
   import {navigate} from 'svelte-routing';
   import {t} from 'svelte-i18n-lingui';
@@ -22,6 +23,10 @@
   // until the user says so, except that a project on this device opens when there's no page to lose.
 
   const CHECKING_DELAY = 300;
+  const ONLY_EXPLAINED = [
+    FindProjectState.Downloading, FindProjectState.NotAMember, FindProjectState.NotSetUpForFwLite,
+    FindProjectState.CodeInUse, FindProjectState.LocalProjectUnreadable,
+  ];
 
   let request = $state.raw<IOpenProjectRequest>();
   let result = $state.raw<IFindProjectResult>();
@@ -35,32 +40,39 @@
   const project = $derived(result?.project);
   const name = $derived(project?.name ?? '');
   const account = $derived(result?.loggedInAs ?? '');
-  const step = $derived<Step>(!result ? 'Checking'
-    : result.state === FindProjectState.CanDownload && projectDownloads.isDownloading(project!.code) ? 'Downloading'
-    : result.state);
+  const step = $derived<Step>(result?.state ?? 'Checking');
   const title = $derived(step === FindProjectState.CanDownload ? $t`Download project`
-    : step === FindProjectState.NotAvailable ? $t`Project not available`
+    : step === FindProjectState.NotAvailable || step === FindProjectState.NotAMember ? $t`Project not available`
     : $t`Open project`);
 
-  onMount(() => void receive(true));
-  useEventBus().onEventType(FwEventType.OpenProjectRequested, () => void receive(false));
+  onMount(() => void receive({atStart: true}));
+  useEventBus().onEventType(FwEventType.OpenProjectRequested, () => void receive());
+
+  watch(() => projectDownloads.finished, () => {
+    if (step === FindProjectState.Downloading) void find({ask: true});
+  }, {lazy: true});
 
   $effect(() => {
     void step; // the button that had the focus may be gone
     if (open && document.activeElement === document.body) content?.focus();
   });
 
-  async function receive(atStart: boolean): Promise<void> {
+  async function receive({atStart = false, onlyNewer = false} = {}): Promise<void> {
     if (loggingIn && open) return; // looked for again once that's done
     const next = await tryUseService(DotnetService.OpenProjectService)?.pendingRequest();
-    if (!next || next.link === request?.link) return;
+    if (!next) return;
+    if (next.link === request?.link) {
+      // they may have joined since the last answer
+      if (result && !onlyNewer) await find({ask: true});
+      return;
+    }
     request = next;
     server = next.server.displayName;
     loginCancelled = false;
-    await find(atStart);
+    await find({atStart});
   }
 
-  async function find(atStart = false): Promise<void> {
+  async function find({atStart = false, ask = false} = {}): Promise<void> {
     const current = request;
     if (!current) return;
     result = undefined;
@@ -70,7 +82,7 @@
       if (current !== request) return; // closed, or a newer link arrived
       result = found;
       unsavedText = hasUnsavedText(ownDialog());
-      if (found.state === FindProjectState.OnThisDevice && canOpenWithoutAsking(found.project!.code, atStart)) openProject();
+      if (found.state === FindProjectState.OnThisDevice && !ask && canOpenWithoutAsking(found.project!.code, atStart)) openProject();
       else open = true;
     } catch (error) {
       if (current === request) close();
@@ -132,7 +144,7 @@
       if (request === asked) loggingIn = false;
     }
     if (loginResult === LoginResult.Success) projectDownloads.refreshHome();
-    await receive(false);
+    await receive({onlyNewer: true});
     if (request !== asked) return; // closed, or a newer link arrived
     if (loginResult === LoginResult.Success) await find();
     else if (loginResult === LoginResult.Offline) result = {state: FindProjectState.Offline};
@@ -152,7 +164,7 @@
   <div bind:this={content} tabindex="-1" role="status" class="outline-none space-y-2 break-words">
     {#if step === 'Checking'}
       <p>{$t`Looking for the project…`}</p>
-    {:else if step === 'Downloading'}
+    {:else if step === FindProjectState.Downloading}
       <p>{$t`"${name}" is already being downloaded.`}</p>
     {:else if step === FindProjectState.OnThisDevice}
       {#if unsavedText}
@@ -168,10 +180,14 @@
     {:else if step === FindProjectState.NotAvailable}
       <p>{$t`${account} can't open this project on ${server}. You may need a different account, or a manager may still need to add you.`}</p>
       <p class="text-muted-foreground text-sm">{$t`If you change the account, the projects on this device will sync with the new one.`}</p>
+    {:else if step === FindProjectState.NotAMember}
+      <p>{$t`You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page.`}</p>
     {:else if step === FindProjectState.NotSetUpForFwLite}
       <p>{$t`"${name}" is not yet set up for FieldWorks Lite.`}</p>
     {:else if step === FindProjectState.CodeInUse}
       <p>{$t`Another project on this device uses the same code, so "${name}" can't be downloaded.`}</p>
+    {:else if step === FindProjectState.LocalProjectUnreadable}
+      <p>{$t`A project with the same code is on this device, but it can't be read. It may be the same project, so don't delete it. Restart the app and try again.`}</p>
     {:else if step === FindProjectState.Offline}
       <p>{$t`This project isn't on this device. Connect to the internet to download it.`}</p>
     {:else}
@@ -186,7 +202,7 @@
       <Button variant="secondary" onclick={openProject}>{$t`Discard and open`}</Button>
       <Button onclick={close}>{$t`Keep editing`}</Button>
     {:else}
-      {@const canAct = step !== 'Checking' && step !== 'Downloading' && step !== FindProjectState.NotSetUpForFwLite && step !== FindProjectState.CodeInUse}
+      {@const canAct = step !== 'Checking' && !ONLY_EXPLAINED.includes(step)}
       <Button variant="secondary" onclick={close}>{canAct || step === 'Checking' ? $t`Cancel` : $t`Close`}</Button>
       {#if step === FindProjectState.OnThisDevice}
         <Button onclick={openProject}>{$t`Open project`}</Button>
