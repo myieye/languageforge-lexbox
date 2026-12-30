@@ -1,12 +1,45 @@
 using SIL.LCModel;
 using SIL.LCModel.Application;
 using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.KernelInterfaces;
+using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Api;
 
 public static class MorphoSyntaxExtensions
 {
+    /// <summary>
+    /// Changes the part of speech of this sense only, keeping all other grammatical info that is valid for it.
+    /// Senses with equal grammatical info share one MSA, so a shared MSA is copied first.
+    /// liblcm's SandboxMSA also leaves other senses alone, but it only keeps some of the fields.
+    /// </summary>
+    public static void SetPartOfSpeech(this ILexSense sense, IPartOfSpeech? pos)
+    {
+        var msa = sense.MorphoSyntaxAnalysisRA;
+        if (msa is null)
+        {
+            if (pos is not null) sense.SandboxMSA = SandboxGenericMSA.Create(sense.GetDesiredMsaType(), pos);
+            return;
+        }
+        if (msa.GetPartOfSpeech() == pos) return;
+
+        var entry = sense.Entry;
+        KeepMsaWithinItsEntry(msa);
+        msa = sense.MorphoSyntaxAnalysisRA;
+
+        if (entry.AllSenses.Any(other => other != sense && other.MorphoSyntaxAnalysisRA == msa))
+        {
+            msa = CopyMsa(msa, entry);
+            sense.SetCopy(msa);
+        }
+
+        SetMsaPartOfSpeech(msa, pos);
+        RemoveInvalidGrammaticalInfo(msa, pos);
+
+        MergeIntoEqualMsa(sense);
+    }
+
     /// <summary>For before a delete or merge in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
     public static void KeepMsasWithinTheirEntries(this ILexEntry entry)
     {
@@ -15,7 +48,7 @@ public static class MorphoSyntaxExtensions
     }
 
     /// <summary>
-    /// Projects can have senses that use an MSA of another entry, because liblcm leaves it there when a subsense moves.
+    /// When a subsense moves to another entry, liblcm leaves its MSA in the old one.
     /// liblcm doesn't expect that: it deletes an MSA as soon as no sense of the owning entry uses it.
     /// </summary>
     private static void KeepMsaWithinItsEntry(IMoMorphSynAnalysis msa)
@@ -29,7 +62,7 @@ public static class MorphoSyntaxExtensions
             if (isNeededByItsEntry)
             {
                 var copy = CopyMsa(msa, users.Key);
-                foreach (var user in users) user.MorphoSyntaxAnalysisRA = copy;
+                foreach (var user in users) user.SetCopy(copy);
             }
             else
             {
@@ -37,6 +70,19 @@ public static class MorphoSyntaxExtensions
                 users.Key.MorphoSyntaxAnalysesOC.Add(msa);
             }
         }
+    }
+
+    /// <summary>
+    /// The text analyses that have the MSA of the sense get the copy too.
+    /// liblcm would also give it to those with another MSA, and delete that if no sense uses it. Others could name it, and it could be what the sense gets next.
+    /// </summary>
+    private static void SetCopy(this ILexSense sense, IMoMorphSynAnalysis copy)
+    {
+        var msa = sense.MorphoSyntaxAnalysisRA;
+        var otherAnalyses = sense.ReferringObjects.OfType<IWfiMorphBundle>().Where(bundle => bundle.MsaRA is { } other && other != msa).ToArray();
+        foreach (var bundle in otherAnalyses) bundle.SenseRA = null;
+        sense.MorphoSyntaxAnalysisRA = copy;
+        foreach (var bundle in otherAnalyses) bundle.SenseRA = sense;
     }
 
     private static IMoMorphSynAnalysis CopyMsa(IMoMorphSynAnalysis source, ILexEntry entry)
@@ -71,6 +117,27 @@ public static class MorphoSyntaxExtensions
         return (IMoMorphSynAnalysis)services.GetObject(copy);
     }
 
+    /// <summary>Stricter than liblcm's EqualsMsa, which ignores e.g. the stratum: merging must not lose anything</summary>
+    private static bool HasEqualGrammaticalInfo(IMoMorphSynAnalysis msa, IMoMorphSynAnalysis other)
+    {
+        if (msa.ClassID != other.ClassID) return false;
+        var data = msa.Cache.ServiceLocator.GetInstance<ISilDataAccessManaged>();
+        return GetFields(msa).All(f => f.Type switch
+        {
+            CellarPropertyType.Unicode =>
+                (data.get_UnicodeProp(msa.Hvo, f.Field) ?? "") == (data.get_UnicodeProp(other.Hvo, f.Field) ?? ""),
+            CellarPropertyType.ReferenceAtomic =>
+                data.get_ObjectProp(msa.Hvo, f.Field) == data.get_ObjectProp(other.Hvo, f.Field),
+            CellarPropertyType.ReferenceCollection =>
+                data.VecProp(msa.Hvo, f.Field).ToHashSet().SetEquals(data.VecProp(other.Hvo, f.Field)),
+            CellarPropertyType.ReferenceSequence =>
+                data.VecProp(msa.Hvo, f.Field).SequenceEqual(data.VecProp(other.Hvo, f.Field)),
+            CellarPropertyType.OwningAtomic =>
+                DomainObjectServices.AreEquivalent(GetFeatures(msa, f.Field), GetFeatures(other, f.Field)),
+            _ => throw UnsupportedField(msa, f.Field, f.Type)
+        });
+    }
+
     /// <summary>All stored fields, read from the model so that none is forgotten</summary>
     private static IEnumerable<(int Field, CellarPropertyType Type)> GetFields(IMoMorphSynAnalysis msa)
     {
@@ -92,14 +159,65 @@ public static class MorphoSyntaxExtensions
     private static NotSupportedException UnsupportedField(IMoMorphSynAnalysis msa, int field, CellarPropertyType type) =>
         new($"Unsupported field {field} ({type}) on {msa.ClassName}");
 
-    public static void SetMsaPartOfSpeech(this IMoMorphSynAnalysis msa, IPartOfSpeech? pos)
+    /// <summary>
+    /// liblcm already removed the inflection class, stem name and features that belong to the old part of speech,
+    /// but not the slots, nor features left over from a part of speech that was cleared earlier.
+    /// </summary>
+    private static void RemoveInvalidGrammaticalInfo(IMoMorphSynAnalysis msa, IPartOfSpeech? pos)
     {
-        ArgumentNullException.ThrowIfNull(msa);
+        switch (msa)
+        {
+            case IMoInflAffMsa inflectional:
+                var validSlots = pos?.AllAffixSlots.ToHashSet() ?? [];
+                foreach (var slot in inflectional.SlotsRC.Where(slot => !validSlots.Contains(slot)).ToArray())
+                    inflectional.SlotsRC.Remove(slot);
+                if (!KeepValidFeatures(inflectional.InflFeatsOA, pos)) inflectional.InflFeatsOA = null;
+                break;
+            case IMoStemMsa stem:
+                if (!KeepValidFeatures(stem.MsFeaturesOA, pos)) stem.MsFeaturesOA = null;
+                break;
+            case IMoDerivAffMsa derivational:
+                if (!KeepValidFeatures(derivational.FromMsFeaturesOA, pos)) derivational.FromMsFeaturesOA = null;
+                break;
+        }
+    }
 
+    /// <returns>false if nothing is left</returns>
+    private static bool KeepValidFeatures(IFsFeatStruc? features, IPartOfSpeech? pos)
+    {
+        if (features is null) return false;
+        // like liblcm: without a part of speech there is nothing to check against
+        if (pos is null) return true;
+        var validFeatures = new HashSet<IFsFeatDefn>();
+        for (var current = pos; current is not null; current = current.Owner as IPartOfSpeech)
+            validFeatures.UnionWith(current.InflectableFeatsRC);
+        foreach (var spec in features.FeatureSpecsOC.Where(spec => !validFeatures.Contains(spec.FeatureRA)).ToArray())
+            features.FeatureSpecsOC.Remove(spec);
+        return features.FeatureSpecsOC.Count > 0 || features.FeatureDisjunctionsOC.Count > 0;
+    }
+
+    private static void MergeIntoEqualMsa(ILexSense sense)
+    {
+        var msa = sense.MorphoSyntaxAnalysisRA;
+        if (!CanBeMerged(msa)) return;
+        var equalMsa = sense.Entry.MorphoSyntaxAnalysesOC
+            .FirstOrDefault(other => other != msa && CanBeMerged(other) && HasEqualGrammaticalInfo(msa, other));
+        if (equalMsa is null) return;
+
+        // Text analyses go first, because liblcm deletes the MSA once no sense uses it
+        foreach (var bundle in msa.ReferringObjects.OfType<IWfiMorphBundle>()) bundle.MsaRA = equalMsa;
+        sense.MorphoSyntaxAnalysisRA = equalMsa;
+    }
+
+    /// <summary>Ad hoc rules name specific MSAs, so merging one of those would change what the rule applies to</summary>
+    private static bool CanBeMerged(IMoMorphSynAnalysis msa) =>
+        msa.ReferringObjects.All(source => source is ILexSense or IWfiMorphBundle);
+
+    private static void SetMsaPartOfSpeech(IMoMorphSynAnalysis msa, IPartOfSpeech? pos)
+    {
         switch (msa.ClassID)
         {
             case MoDerivAffMsaTags.kClassId:
-                //todo there's a toPartofSpeech in the msa, not sure what we do with that.
                 ((IMoDerivAffMsa)msa).FromPartOfSpeechRA = pos;
                 break;
             case MoDerivStepMsaTags.kClassId:
