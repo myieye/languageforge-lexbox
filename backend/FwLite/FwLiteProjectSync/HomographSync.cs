@@ -28,7 +28,9 @@ internal static class HomographSync
         var synced = snapshot.ToDictionary(e => e.Id);
         var inFwData = fwData.ToLookup(GroupOf);
 
-        Dictionary<Guid, int> numbers = [];
+        // Words without a headword have no number. Old projects have some with one, which FieldWorks takes out later
+        var withoutNumber = inFwData[null].Where(e => e.HomographNumber == 0).Select(e => e.Id).ToHashSet();
+        var numbers = crdt.Where(e => withoutNumber.Contains(e.Id) && GroupOf(e) is null).ToDictionary(e => e.Id, _ => 0);
         foreach (var homographs in crdt.GroupBy(GroupOf).Where(g => g.Key is not null))
         {
             var places = homographs.OrderBy(e => e.HomographNumber).Select(e => e.Id).ToArray();
