@@ -98,6 +98,33 @@ public class OrderPickerTests : IAsyncLifetime
         result.Should().Be(scenario.Expected);
     }
 
+    public static TheoryData<string, double[], int?, int?, double> TakenOrders() => new()
+    {
+        // the first one is the previous, or without one the next sibling
+        { "next is gone, previous + 1 is taken", [1, 2, 3], 0, Missing, 1.5 },
+        { "next is gone, previous + 1 is taken, another sibling is nearer", [1, 2, 1.5], 0, Missing, 1.25 },
+        { "previous is gone, next - 1 is taken", [3, 2, 1], Missing, 0, 2.5 },
+        { "put last, previous + 1 is taken", [1, 2, 3], 0, null, 4 },
+        { "put last, previous + 1 is taken by the last sibling", [1, 2], 0, null, 3 },
+        { "next was moved above previous, previous + 1 is taken", [3, 1, 4], 0, 1, 3.5 },
+        { "put first, next - 1 is taken", [3, 2, 1], null, 0, 0 },
+        { "put first, next - 1 is taken by the first sibling", [2, 1], null, 0, 0 },
+        { "the middle is taken", [1, 3, 2], 0, 1, 1.5 },
+    };
+
+    // the List overload is used when changes are replayed, so it has to keep picking what it always did
+    [Theory]
+    [MemberData(nameof(TakenOrders))]
+    public async Task PickOrder_NeverPicksTheOrderOfASibling(string name, double[] orders, int? previous, int? next, double expected)
+    {
+        var siblings = await SeedAndQuery(orders);
+
+        var result = await OrderPicker.PickOrder(siblings, Between(previous, next));
+
+        orders.Should().NotContain(result, name);
+        result.Should().Be(expected, name);
+    }
+
     [Theory]
     [InlineData(Variant.List)]
     [InlineData(Variant.Async)]

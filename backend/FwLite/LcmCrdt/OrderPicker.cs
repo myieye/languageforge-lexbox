@@ -5,7 +5,8 @@ namespace LcmCrdt;
 
 public static class OrderPicker
 {
-    public static async Task<double> PickOrder<T>(IQueryable<T> siblings, BetweenPosition? between = null)
+    /// <param name="movedId">The item that is moved, if it is one of the siblings already. Its own order isn't taken.</param>
+    public static async Task<double> PickOrder<T>(IQueryable<T> siblings, BetweenPosition? between = null, Guid? movedId = null)
         where T : class, IOrderableNoId, IObjectWithId//this is weird, but WritingSystems should not be IOrderable, because that won't work with FW data, but they have Ids when working with CRDTs
     {
         // a common case that we can optimize by not querying whole objects
@@ -18,14 +19,31 @@ public static class OrderPicker
         var items = await siblings.ToListAsync();
         var previousId = between?.Previous;
         var nextId = between?.Next;
-        var previous = previousId is not null ? items.Find(item => item.Id == previousId) : null;
-        var next = nextId is not null ? items.Find(item => item.Id == nextId) : null;
+        return PickFreeOrder(items, item => item.Id, between, movedId);
+    }
+
+    /// <summary>
+    /// For the author of a new position in a list of pictures. Unlike <see cref="PickOrder{T}(List{T}, BetweenPosition?)"/>
+    /// it never picks one that is taken. Only for a position that is stored, never while changes are replayed.
+    /// </summary>
+    /// <param name="movedId">The item that is moved, if it is in the list already</param>
+    public static double PickFreeOrder<T>(List<T> items, BetweenPosition? between, Guid? movedId = null) where T : class, IOrderable =>
+        between is null or { Previous: null, Next: null }
+            ? items.Select(s => s.Order).DefaultIfEmpty().Max() + 1
+            : PickFreeOrder(items, item => item.Id, between, movedId);
+
+    private static double PickFreeOrder<T>(List<T> items, Func<T, Guid> getId, BetweenPosition? between, Guid? movedId) where T : class, IOrderableNoId
+    {
+        var previousId = between?.Previous;
+        var nextId = between?.Next;
+        var previous = previousId is not null ? items.Find(item => getId(item) == previousId) : null;
+        var next = nextId is not null ? items.Find(item => getId(item) == nextId) : null;
 
         // There are various things we chould check for such as whether
         // previous.Order + 1 actually puts it after previous (i.e. there isn't an item at previous.Order + <1)
         // but even if that were the case, there's about a 50/50 chance that that's what actually should happen.
         // So, overthinking it is probably not valuable.
-        return (previous, next) switch
+        var order = (previous, next) switch
         {
             // another user deleted items in the meantime?
             (null, null) => items.Select(s => s.Order).DefaultIfEmpty().Max() + 1,
@@ -35,9 +53,25 @@ public static class OrderPicker
             // so we revert to only using previous
             _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
         };
+        var taken = items.Where(item => getId(item) != movedId).Select(item => item.Order).ToList();
+        if (!taken.Contains(order)) return order;
+
+        // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
+        // An item without a next id was put last, and one without a previous id first. They go to that end of the list,
+        // because just past the sibling that has the order can be between a sense and its subsense, and FieldWorks would nest it there.
+        if (previous is not null)
+        {
+            return nextId is null ? taken.Max() + 1 : (previous.Order + taken.Where(o => o > previous.Order).DefaultIfEmpty(order).Min()) / 2;
+        }
+        if (next is not null)
+        {
+            return previousId is null ? taken.Min() - 1 : (taken.Where(o => o < next.Order).DefaultIfEmpty(order).Max() + next.Order) / 2;
+        }
+        return order;
     }
 
-    // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered
+    // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
+    // CreateSensePictureChange uses it while changes are replayed, so every version has to pick the same order here, even one that is taken.
     public static double PickOrder<T>(List<T> items, BetweenPosition? between = null)
         where T : class, IOrderable
     {
