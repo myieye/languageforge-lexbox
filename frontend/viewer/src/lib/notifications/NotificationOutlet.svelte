@@ -8,7 +8,7 @@
   import {UserNotificationDuration} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/UserNotificationDuration';
   import {UpdateResult} from '$lib/dotnet-types/generated-types/FwLiteShared/AppUpdate/UpdateResult';
   import {t} from 'svelte-i18n-lingui';
-  import {getOpenDialogCount} from '$lib/components/ui/dialog-shared/dialog-shared-root.svelte';
+  import {isDialogOpen} from '$lib/components/ui/dialog-shared/dialog-shared-root.svelte';
   import {Toaster} from '$lib/components/ui/sonner';
   import {openReleaseUrl} from '$lib/updates/utils';
   import {useUpdateService} from '$lib/services/service-provider';
@@ -85,8 +85,8 @@ Error notifications stay until they are closed, so they must not lie over a dial
 which are at its bottom and top right. Phones show them in full width, so there they start below the close button.
 -->
 <Toaster
-  position={getOpenDialogCount() ? 'top-left' : 'bottom-right'}
-  mobileOffset={getOpenDialogCount() ? {top: '4rem'} : undefined}
+  position={isDialogOpen() ? 'top-left' : 'bottom-right'}
+  mobileOffset={isDialogOpen() ? {top: '4rem'} : undefined}
   class="pointer-events-auto"
   onpointerdown={e => {e.stopPropagation();}}
 />

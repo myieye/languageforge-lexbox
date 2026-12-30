@@ -49,3 +49,20 @@ for (const [screen, viewport] of [
     await expect(notifications).toHaveCount(2);
   });
 }
+
+test('a notification stays where it is when the menu opens on a phone', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 800});
+  await new DemoProjectPage(page).goto();
+  await page.evaluate(() => window.postMessage({type: 'notification', message: 'Something happened'}, '*'));
+  const notification = page.locator('[data-sonner-toast]').filter({hasText: 'Something happened'});
+  await expect(notification).toBeInViewport({ratio: 1});
+  await notification.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+  const before = (await notification.boundingBox())!;
+
+  await page.getByRole('button', {name: 'Toggle Sidebar'}).first().click();
+  const menu = page.locator('[data-slot="sidebar"][data-overlay]');
+  await expect(menu).toBeVisible();
+  await page.waitForTimeout(600); // the menu slides in
+  expect((await notification.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  await menu.getByRole('button', {name: 'Browse'}).click({trial: true});
+});
