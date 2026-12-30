@@ -584,10 +584,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return JSON.parse(JSON.stringify(entries)) as IEntry[];
   }
 
-  async getEntry(guid: string) {
+  async getEntry(guid: string): Promise<IEntry | undefined> {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) throw new Error(`Entry ${guid} not found`);
+    // like the backends: a deleted entry is no error
+    if (!entry) return undefined;
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 
@@ -602,7 +603,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
-    this._entries.splice(this._entries.findIndex(e => e.id === after.id), 1, after);
+    const index = this._entries.findIndex(e => e.id === after.id);
+    if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
+    this._entries.splice(index, 1, after);
     this.#projectEventBus.notifyEntryUpdated(after);
     return Promise.resolve(after);
   }
