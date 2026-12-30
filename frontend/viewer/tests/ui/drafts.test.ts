@@ -513,6 +513,35 @@ test.describe('A half-filled new word', () => {
     await expect(form).toHaveValue('zznext');
   });
 
+  for (const isClosed of [false, true]) {
+    test(`gets what was typed while it was being added${isClosed ? ' before closing' : ''}`, async ({page}) => {
+      await page.evaluate(() => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const createEntry = api.createEntry.bind(api);
+        api.createEntry = async (...args) => {
+          await new Promise<void>((resolve) => window.addEventListener('test-create', () => resolve(), {once: true}));
+          return createEntry(...args);
+        };
+      });
+      await openDialog();
+      await form.fill('zzslow');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      await gloss.click();
+      await page.keyboard.type('typed meanwhile');
+      if (isClosed) {
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+      }
+      await page.evaluate(() => window.dispatchEvent(new Event('test-create')));
+      await expect(dialog).toBeHidden();
+      await expect.poll(async () => {
+        const words = await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzslow'));
+        return words.map((w) => [w.lexemeForm.seh, w.senses.map((s) => s.gloss.en)]);
+      }).toEqual([['zzslow', ['typed meanwhile']]]);
+    });
+  }
+
   test('only opened with a search text is not kept', async ({page}) => {
     await openDialog('-zzother');
     await page.waitForTimeout(800); // by now the morph type follows the marker
