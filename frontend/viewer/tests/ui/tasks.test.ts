@@ -268,7 +268,10 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
 
 test('leaving a task on a phone while its list still scrolls to the picked word shows no error', async ({page}) => {
   const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => {
+    // WebKit reports it here, and the app ignores it too (global-errors.ts)
+    if (!error.message.includes('ResizeObserver loop')) errors.push(error.message);
+  });
   await page.setViewportSize({width: 375, height: 700});
   await page.goto(tasksUrl);
   await page.locator('[data-task-id="missing-semantic-domain"]').first().click();
