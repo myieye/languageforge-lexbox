@@ -58,7 +58,9 @@ public static class OrderPicker
             _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
         };
         var taken = items.Where(item => item.Id != movedId).Select(item => item.Order).ToList();
-        if (!taken.Contains(order)) return order;
+        // What was put before something that is gone still goes directly behind its previous sibling, not past others that are nearer than 1
+        var jumpsOver = previous is not null && next is null && nextId is not null && taken.Exists(o => o > previous.Order && o < order);
+        if (!jumpsOver && !taken.Contains(order)) return order;
 
         // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
         // An item without a next id was put last, and one without a previous id first. They go to that end of the list,

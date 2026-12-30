@@ -104,6 +104,7 @@ public class OrderPickerTests : IAsyncLifetime
         { "next is gone, previous + 1 is taken", [1, 2, 3], 0, Missing, 1.5 },
         { "next is gone, previous + 1 is taken, another sibling is nearer", [1, 2, 1.5], 0, Missing, 1.25 },
         { "previous is gone, next - 1 is taken", [3, 2, 1], Missing, 0, 2.5 },
+        { "next is gone, another sibling is nearer than previous + 1", [1, 1.5, 3], 0, Missing, 1.25 },
         { "put last, previous + 1 is taken", [1, 2, 3], 0, null, 4 },
         { "put last, previous + 1 is taken by the last sibling", [1, 2], 0, null, 3 },
         { "next was moved above previous, previous + 1 is taken", [3, 1, 4], 0, 1, 3.5 },
