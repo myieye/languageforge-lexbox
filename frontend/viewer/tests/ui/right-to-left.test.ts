@@ -28,7 +28,7 @@ async function addEntry(page: Page, texts: {form?: string; gloss?: string; defin
       lexemeForm: form ? {seh: form} : {},
       citationForm: {},
       senses: [{
-        id: senseId, entryId: id, order: 1, gloss: gloss ? {en: gloss} : {}, exampleSentences: [], semanticDomains: [], pictures: [],
+        id: senseId, entryId: id, order: 1, gloss: gloss ? {ur: gloss} : {}, exampleSentences: [], semanticDomains: [], pictures: [],
         definition: definition ? {en: {spans: [{text: definition, ws: 'en'}]}} : {},
       }],
       note: {}, literalMeaning: {}, morphType: 'Stem', components: [], complexForms: [], complexFormTypes: [], publishIn: [],
@@ -115,6 +115,19 @@ test.describe('Right-to-left text', () => {
       const entry = await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(entryId);
       return entry!.senses[0].definition.ur;
     }, id)).toEqual({spans: [{text: '(دبتج.)', ws: 'ur'}]});
+  });
+
+  test('an English definition that starts with an Arabic word stays left-to-right', async ({page}) => {
+    const projectPage = await openProject(page);
+    await addEntry(page, {form: 'qmixed', definition: `${word} is a book.`});
+    await projectPage.entriesList.filterByText('qmixed');
+    const definition = page.locator('[dir]').filter({hasText: /^\s*\S+ is a book\.\s*$/});
+    await expect(definition).toHaveCount(1);
+    expect(await direction(definition)).toBe('ltr');
+    await projectPage.entriesList.entryRows.filter({hasText: 'qmixed'}).first().click();
+    await projectPage.entryView.waitForEntryLoaded();
+    await expect(definition).not.toHaveCount(1); // the preview, too
+    for (const text of await definition.all()) expect(await direction(text)).toBe('ltr');
   });
 
   test('the word list, the heading and the preview put the full stop at the end', async ({page}) => {

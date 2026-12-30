@@ -6,6 +6,7 @@
   import {cn} from '$lib/utils';
   import type {Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {senseNumbers} from '$lib/entry-editor/sense-numbers';
   import {mainEntries} from '$lib/entry-editor/variant-links';
@@ -96,6 +97,7 @@
         .map((ws) => ({
           wsId: ws.wsId,
           wsAbbr: ws.abbreviation,
+          dir: directionFor(ws),
           gloss: shows('gloss', inView) && sense.gloss[ws.wsId],
           definition: shows('definition', inView) && asString(sense.definition[ws.wsId]),
           color: wsService.wsColor(ws.wsId, 'analysis'),
@@ -106,11 +108,13 @@
         sentences: [
           ...vernacularWs.map((ws) => ({
             wsId: ws.wsId,
+            dir: directionFor(ws),
             text: shows('sentence', inView) && asString(example.sentence[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'vernacular'),
           })),
           ...analysisWs.map((ws) => ({
             wsId: ws.wsId,
+            dir: directionFor(ws),
             text: shows('translations', inView) && asString(example.translations[0]?.text?.[ws.wsId]),
             color: wsService.wsColor(ws.wsId, 'analysis'),
           })),
@@ -173,12 +177,12 @@
         {#each sense.glossesAndDefs as glossAndDef (glossAndDef.wsId)}
           <sub class="-mr-0.5" data-no-search-highlight>{glossAndDef.wsAbbr}</sub>
           {#if glossAndDef.gloss}
-            <span class={glossAndDef.color} lang={glossAndDef.wsId} dir="auto" data-ws={glossAndDef.wsId}
+            <span class={glossAndDef.color} lang={glossAndDef.wsId} dir={glossAndDef.dir} data-ws={glossAndDef.wsId}
               >{glossAndDef.gloss}</span
             >{#if glossAndDef.definition};{/if}
           {/if}
           {#if glossAndDef.definition}
-            <span class={glossAndDef.color} lang={glossAndDef.wsId} dir="auto" data-ws={glossAndDef.wsId}
+            <span class={glossAndDef.color} lang={glossAndDef.wsId} dir={glossAndDef.dir} data-ws={glossAndDef.wsId}
               >{glossAndDef.definition}</span
             >
           {/if}
@@ -193,8 +197,11 @@
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
               {#if j > 0};{/if}
-              {#if first}[{/if}<span class={sentence.color} lang={sentence.wsId} dir="auto" data-ws={sentence.wsId}
-                >{sentence.text}</span
+              {#if first}[{/if}<span
+                class={sentence.color}
+                lang={sentence.wsId}
+                dir={sentence.dir}
+                data-ws={sentence.wsId}>{sentence.text}</span
               >{#if last}]{/if}
             {/each}
           </span>

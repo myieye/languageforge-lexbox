@@ -6,7 +6,7 @@ const vernacular = (wsId: string) => directionFor({wsId, type: WritingSystemType
 const analysis = (wsId: string) => directionFor({wsId, type: WritingSystemType.Analysis});
 
 describe('directionFor', () => {
-  it.each(['ar', 'he', 'ur', 'fa-AF', 'dv', 'ckb', 'seh-Arab', 'ff-Adlm', 'qaa-Arab-x-kal', 'ar-x-dialect', 'AR'])(
+  it.each(['ar', 'he', 'ur', 'fa-AF', 'dv', 'ckb', 'seh-Arab', 'ff-Adlm', 'qaa-Arab-x-kal', 'ar-x-dialect', 'ar-Arab-x-font', 'wo-Gara', 'AR'])(
     'is right-to-left for %s',
     (wsId) => {
       expect(vernacular(wsId)).toBe('rtl');

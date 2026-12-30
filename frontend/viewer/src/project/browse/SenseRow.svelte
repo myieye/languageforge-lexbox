@@ -3,6 +3,7 @@
   import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {ISense} from '$lib/dotnet-types';
   import {useWritingSystemService} from '$project/data';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
 
@@ -28,11 +29,11 @@
 
 <ListItem {...rest}>
   <div class="flex justify-between items-center">
-    <p class="font-medium text-xl">{#if number}<span class="font-bold">{number}</span>&nbsp;·&nbsp;{/if}<span lang={gloss?.ws.wsId} dir="auto" data-ws={gloss?.ws.wsId}>{gloss?.value ?? '–'}</span></p>
+    <p class="font-medium text-xl">{#if number}<span class="font-bold">{number}</span>&nbsp;·&nbsp;{/if}<span lang={gloss?.ws.wsId} dir={directionFor(gloss?.ws)} data-ws={gloss?.ws.wsId}>{gloss?.value ?? '–'}</span></p>
     {@render badge?.()}
   </div>
   <div class="flex justify-between items-baseline">
-    <p class="min-w-0 text-start text-muted-foreground line-clamp-3 wrap-break-word" lang={definition?.ws.wsId} dir="auto" data-ws={definition?.ws.wsId}>{definition?.value ?? '–'}</p>
+    <p class="min-w-0 text-start text-muted-foreground line-clamp-3 wrap-break-word" lang={definition?.ws.wsId} dir={directionFor(definition?.ws)} data-ws={definition?.ws.wsId}>{definition?.value ?? '–'}</p>
     {#if partOfSpeech}
       <Badge class="max-w-1/2 shrink">
         <span class="truncate" dir="auto" title={partOfSpeech}>{partOfSpeech}</span>

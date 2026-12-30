@@ -4,6 +4,7 @@
   import {asString, usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import {plural, t} from 'svelte-i18n-lingui';
   import {useMergeLabels} from './merge-labels';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   /** Everything that tells one meaning from another, whatever the current view hides. */
   const {sense}: {sense: ISense} = $props();
@@ -25,8 +26,8 @@
   {#each texts as {ws, gloss, definition} (ws.wsId)}
     <p class="wrap-anywhere">
       <span class="text-xs text-muted-foreground">{ws.abbreviation}</span>
-      {#if gloss}<span class="font-medium" lang={ws.wsId} dir="auto" data-ws={ws.wsId}>{gloss}</span>{/if}{#if gloss && definition}:{/if}
-      {#if definition}<span lang={ws.wsId} dir="auto" data-ws={ws.wsId}>{definition}</span>{/if}
+      {#if gloss}<span class="font-medium" lang={ws.wsId} dir={directionFor(ws)} data-ws={ws.wsId}>{gloss}</span>{/if}{#if gloss && definition}:{/if}
+      {#if definition}<span lang={ws.wsId} dir={directionFor(ws)} data-ws={ws.wsId}>{definition}</span>{/if}
     </p>
   {:else}
     <p class="text-muted-foreground">{$t`No gloss or definition`}</p>

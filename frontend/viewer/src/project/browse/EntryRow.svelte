@@ -20,6 +20,7 @@
   import {findSearchMatchRanges} from '$lib/utils/search-highlight';
   import type {TextMatchOptions} from '$lib/utils/text-match';
   import type {Attachment} from 'svelte/attachments';
+  import {directionFor} from '$lib/writing-system/text-direction';
 
   interface Props extends WithoutChildrenOrChild<ListItemProps> {
     entry?: IEntry;
@@ -64,11 +65,11 @@
   /** Without a gloss in the sort's language, what else tells the sense apart: a gloss in another one, or the definition. */
   const rowGloss = $derived.by(() => {
     if (!rowSense || !glossWs) return undefined;
-    if (rowSense.gloss[glossWs]) return {text: rowSense.gloss[glossWs], wsId: glossWs};
+    if (rowSense.gloss[glossWs]) return {text: rowSense.gloss[glossWs], wsId: glossWs, ws: writingSystemService.getWritingSystem(glossWs, 'analysis')};
     const other = writingSystemService.firstIn(rowSense.gloss, writingSystemService.analysisNoAudio);
-    if (other) return {text: other.value, wsId: other.ws.wsId, label: other.ws};
+    if (other) return {text: other.value, wsId: other.ws.wsId, ws: other.ws, label: other.ws};
     const definition = writingSystemService.firstIn(rowSense.definition, writingSystemService.analysisNoAudio);
-    return definition && {text: definition.value, wsId: definition.ws.wsId};
+    return definition && {text: definition.value, wsId: definition.ws.wsId, ws: definition.ws};
   });
 
   const matchFieldLabels: Record<Exclude<MatchField, 'customField'>, string> = $derived({
@@ -115,7 +116,7 @@
     });
     if (!line) return undefined;
     const ws = [...writingSystemService.vernacularNoAudio, ...writingSystemService.analysisNoAudio].find(w => w.wsId === line.wsId);
-    return {...line, label: line.field === 'customField' ? line.customFieldLabel : matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
+    return {...line, ws, label: line.field === 'customField' ? line.customFieldLabel : matchFieldLabels[line.field], wsLabel: ws?.abbreviation || line.wsId};
   });
 
   // Generate random widths for skeleton UI elements
@@ -155,7 +156,7 @@
               <span class="-mr-1 relative -bottom-px text-xs font-normal text-foreground/80" data-no-search-highlight title={rowGloss.label.name}>{rowGloss.label.abbreviation || rowGloss.label.wsId}</span>
             {/if}
             {#if rowGloss}
-              <bdi lang={rowGloss.wsId} data-ws={rowGloss.wsId}>{rowGloss.text}</bdi>
+              <bdi lang={rowGloss.wsId} dir={directionFor(rowGloss.ws)} data-ws={rowGloss.wsId}>{rowGloss.text}</bdi>
             {:else}
               <span class="text-muted-foreground font-normal" data-no-search-highlight>{isVariant(entry) ? $t`Variant of ${mainHeadwords(entry)}` : $t`No gloss`}</span>
             {/if}
@@ -199,7 +200,7 @@
               <!-- Usually has no meaning of its own, or an empty one, so the row would look like an empty entry -->
               <div class="min-w-0 text-sm text-muted-foreground wrap-break-word" data-no-search-highlight>{$t`Variant of ${mainHeadwords(entry)}`}</div>
             {:else}
-              <div class="min-w-0 text-start text-sm text-muted-foreground line-clamp-3 wrap-break-word" data-clamped lang={sensePreview?.ws.wsId} dir="auto" data-ws={sensePreview?.ws.wsId}>
+              <div class="min-w-0 text-start text-sm text-muted-foreground line-clamp-3 wrap-break-word" data-clamped lang={sensePreview?.ws.wsId} dir={directionFor(sensePreview?.ws)} data-ws={sensePreview?.ws.wsId}>
                 {sensePreview?.value}
               </div>
             {/if}
@@ -217,7 +218,7 @@
       <div class="mt-1 text-sm line-clamp-2 wrap-break-word" data-testid="match-line">
         <span class="me-1 text-xs text-muted-foreground" data-no-search-highlight>{matchLine.label} · {matchLine.wsLabel}</span>
         <!-- isolated, so right-to-left text keeps its order next to the label -->
-        <bdi lang={matchLine.wsId} data-ws={matchLine.wsId}>{matchLine.text}</bdi>
+        <bdi lang={matchLine.wsId} dir={directionFor(matchLine.ws)} data-ws={matchLine.wsId}>{matchLine.text}</bdi>
       </div>
     {/if}
   {/if}
