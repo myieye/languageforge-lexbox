@@ -143,6 +143,7 @@ public class ComplexFormComponentTests(ProjectLoaderFixture fixture): ComplexFor
     [InlineData("another type", false, 1)]
     [InlineData("a comment", true, 1)]
     [InlineData("a comment", false, 1)]
+    [InlineData("a cleared comment", true, 0)]
     [InlineData("hidden", true, 1)]
     public async Task AComplexFormReference_GoesWhenNothingIsLeftOfIt(string left, bool typeLast, int references)
     {
@@ -156,7 +157,8 @@ public class ComplexFormComponentTests(ProjectLoaderFixture fixture): ComplexFor
         var reference = entry.EntryRefsOS.Single();
         fwApi.Do(() =>
         {
-            if (left == "a comment") reference.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            if (left is "a comment" or "a cleared comment") reference.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            if (left == "a cleared comment") reference.Summary.SetAnalysisDefaultWritingSystem("");
             if (left == "hidden") reference.HideMinorEntry = 1;
         });
 

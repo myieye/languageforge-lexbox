@@ -210,10 +210,13 @@ public class VariantTests(ProjectLoaderFixture fixture) : VariantTestsBase
         var commented = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
         var hidden = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
         FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
+        var commentCleared = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1);
         var shared = FwDataApi.AddVariantRef(_variantEntryId, [], _mainSenseId1, _mainSenseId2);
         FwDataApi.Do(() =>
         {
             commented.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            commentCleared.Summary.SetAnalysisDefaultWritingSystem("a comment");
+            commentCleared.Summary.SetAnalysisDefaultWritingSystem("");
             hidden.HideMinorEntry = 1;
         });
 

@@ -1697,7 +1697,8 @@ public class FwDataMiniLcmApi(
     private static void DeleteIfNothingIsLeft(ILexEntryRef entryRef)
     {
         if (!entryRef.IsValidObject || entryRef.VariantEntryTypesRS.Count > 0 || entryRef.ComplexEntryTypesRS.Count > 0) return;
-        if (entryRef.HideMinorEntry != 0 || entryRef.Summary.StringCount > 0) return;
+        // A cleared comment still counts in StringCount
+        if (entryRef.HideMinorEntry != 0 || entryRef.Summary.AvailableWritingSystemIds.Any(ws => entryRef.Summary.get_String(ws).Length > 0)) return;
         DeleteIfEmpty(entryRef);
     }
 
