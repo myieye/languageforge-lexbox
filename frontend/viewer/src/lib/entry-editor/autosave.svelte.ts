@@ -10,14 +10,14 @@ import {changedTexts, mergeEdit, mergeEdits, same, type Edit} from './merge-edit
  * - sent: the backend will answer.
  * - unanswered: may or may not be saved, because the connection was lost or the page reloaded before the answer.
  */
-type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'unanswered'};
+type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'unanswered'; onlyIfUnchanged?: boolean};
 
 type Options<T> = {
   /** Unique for the project and the type of object. */
   storageKey: () => string;
   load: (id: string) => Promise<T | undefined>;
-  /** Resolves to what is saved then. */
-  save: (before: T, after: T) => Promise<T>;
+  /** Resolves to what is saved then. Undefined if nothing was, because `onlyIfUnchanged` and somebody else changed the same text. */
+  save: (before: T, after: T, onlyIfUnchanged: boolean) => Promise<T | undefined>;
   /** Returns what takes the message back, for when the text is saved after all. */
   onNotSaved: (edited: T, typedTexts: string[]) => (() => void) | void;
 };
@@ -70,13 +70,17 @@ export class Autosave<T extends {id: string}> {
     onDestroy(() => this.#refusedCallbacks.delete(callback));
   }
 
-  save(before: T, after: T): void {
+  /**
+   * An edit replaces what somebody else wrote since `before`, unless `onlyIfUnchanged`. Then theirs stays, and the own text
+   * is shown to copy, as after a lost connection. So `before` has to be what the edit began with, however old that is.
+   */
+  save(before: T, after: T, {onlyIfUnchanged = false} = {}): void {
     if (same(before, after)) return; // a field that is removed can report its change twice
     const {id} = after;
     this.#refused.get(id)?.forEach((refused) => (refused.after = mergeEdit(before, after, refused.after).merged));
     const edits = this.#unsaved.get(id) ?? [];
     if (!isConnectionLost() && !isInterrupted(edits)) {
-      const edit: UnsavedEdit<T> = {before, after, status: 'sent'};
+      const edit: UnsavedEdit<T> = {before, after, status: 'sent', onlyIfUnchanged};
       this.#keep(id, [...edits, edit]);
       void this.#send(edit);
       return;
@@ -113,7 +117,7 @@ export class Autosave<T extends {id: string}> {
       this.#settle(id, []);
       return;
     }
-    const edit: UnsavedEdit<T> = {before: current, after: merged, status: 'sent'};
+    const edit: UnsavedEdit<T> = {before: current, after: merged, status: 'sent', onlyIfUnchanged: true};
     this.#keep(id, [edit]);
     void this.#send(edit);
   }
@@ -122,7 +126,15 @@ export class Autosave<T extends {id: string}> {
     const {before, after} = edit;
     const {id} = after;
     try {
-      this.#takeBack(id, await unlessConnectionLost(() => this.options.save(before, after)));
+      const saved = await unlessConnectionLost(() => this.options.save(before, after, !!edit.onlyIfUnchanged));
+      if (!saved) {
+        if (!this.#unsaved.get(id)?.includes(edit)) return; // redone already, with an edit before it
+        edit.status = 'unanswered';
+        this.#keep(id, this.#unsaved.get(id)!);
+        await this.#recover(id);
+        return;
+      }
+      this.#takeBack(id, saved);
     } catch (error) {
       if (error instanceof ConnectionLostError) {
         edit.status = 'unanswered';
