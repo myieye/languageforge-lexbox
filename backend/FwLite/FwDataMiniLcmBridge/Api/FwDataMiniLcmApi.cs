@@ -2997,7 +2997,7 @@ public partial class FwDataMiniLcmApi(
     internal ICmTranslation CreateExampleSentenceTranslation(ILexExampleSentence parent, Translation translation)
     {
         if (translation.Id == default) translation.Id = Guid.NewGuid();
-        // It was moved here. FLEx itself can't do that, but after Send/Receive merged a moved sense, its examples can have new ids and their translations not
+        // It was moved here. It stays the same object, because it can have a type that isn't in MiniLcm
         if (Cache.ServiceLocator.ObjectRepository.TryGetObject(translation.Id, out var existing) && existing is ICmTranslation moved)
         {
             parent.TranslationsOC.Add(moved);

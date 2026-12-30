@@ -678,8 +678,7 @@ public abstract class EntryMoveSyncTestsBase(ExtraWritingSystemsSyncFixture fixt
 
     #region Moving a translation
 
-    // FLEx can't do this by itself. But when Chorus merges a move of a sense with an edit in it, both entries keep it, and FixFwData gives
-    // one of two equal ids a new one. So an example can have another id, and its translation still the old one.
+    // FLEx can't do this by itself, but Send/Receive can, see MovedTranslationSyncTests
 
     [Theory]
     [InlineData(0, 1)]
@@ -687,6 +686,7 @@ public abstract class EntryMoveSyncTestsBase(ExtraWritingSystemsSyncFixture fixt
     public async Task Sync_TranslationMovedToDifferentExampleSentence(int from, int to)
     {
         var translation = NewTranslation("translation");
+        translation.Text["es"] = new RichString("traducción", "es");
         ExampleSentence[] examples = from == 0 ? [NewExample("one", translation), NewExample("two")] : [NewExample("one"), NewExample("two", translation)];
         var entry = await CreateEntry("entry", NewSense("gloss", examples));
 
@@ -694,11 +694,50 @@ public abstract class EntryMoveSyncTestsBase(ExtraWritingSystemsSyncFixture fixt
         var moved = after.Senses[0].ExampleSentences[from].Translations.Single();
         after.Senses[0].ExampleSentences[from].Translations.Clear();
         moved.Text["en"] = new RichString("edited", "en");
+        moved.Text.Remove("es");
         after.Senses[0].ExampleSentences[to].Translations.Add(moved);
 
         await Sync(entry, after);
 
         (await GetEntry(entry.Id)).Should().BeEquivalentTo(after);
+    }
+
+    [Fact]
+    public async Task Sync_TranslationsOfTwoExamplesSwapped()
+    {
+        var (first, second) = (NewTranslation("first"), NewTranslation("second"));
+        var entry = await CreateEntry("entry", NewSense("gloss", NewExample("one", first), NewExample("two", second)));
+
+        var after = entry.Copy();
+        var examples = after.Senses[0].ExampleSentences;
+        (examples[0].Translations, examples[1].Translations) = (examples[1].Translations, examples[0].Translations);
+        await Sync(entry, after);
+
+        (await GetEntry(entry.Id)).Should().BeEquivalentTo(after);
+    }
+
+    /// <summary>The old place can be diffed or deleted before the new one, and the other way round</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Sync_ExampleOfAnotherEntryHasTheTranslation(bool oldEntryIsDeleted)
+    {
+        foreach (var reverseWalk in new[] { false, true })
+        {
+            var source = await CreateEntry("source", NewSense("gloss", NewExample("one", NewTranslation("translation"))));
+            var target = await CreateEntry("target", NewSense("gloss"));
+
+            Entry[] before = [source, target];
+            var after = Copy(before);
+            var copy = after[0].Senses[0].ExampleSentences.Single().Copy();
+            copy.Id = Guid.NewGuid();
+            after[1].Senses[0].ExampleSentences.Add(copy);
+            if (oldEntryIsDeleted) after = [after[1]];
+            else after[0].Senses[0].ExampleSentences.Single().Translations.Clear();
+            await Sync(before, after, reverseWalk);
+
+            (await GetEntry(target.Id)).Senses[0].ExampleSentences.Single().Translations.Should().BeEquivalentTo(copy.Translations);
+        }
     }
 
     [Theory]

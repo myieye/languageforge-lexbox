@@ -274,4 +274,60 @@ public class SyncContextTests
     }
 
     #endregion
+
+    #region Translations
+
+    private static readonly Guid[] _repeatedIds =
+    [
+#pragma warning disable CS0618
+        Translation.MissingTranslationId,
+#pragma warning restore CS0618
+        Guid.Empty,
+        Guid.NewGuid()
+    ];
+
+    /// <summary>Old data can have the same id, or none, in many examples. Then each has its own translation</summary>
+    [Fact]
+    public async Task ATranslationIdThatIsInTwoExamples_IsRemovedFromOne()
+    {
+        foreach (var id in _repeatedIds)
+        {
+            var (first, second) = (NewExample(NewTranslation(id)), NewExample(NewTranslation(id)));
+            var before = NewEntry(NewSense(first, second));
+            var after = before.Copy();
+            after.Senses[0].ExampleSentences[0].Translations.Clear();
+            var api = new Mock<IMiniLcmApi>(MockBehavior.Strict);
+            api.Setup(a => a.RemoveTranslation(before.Id, before.Senses[0].Id, first.Id, id)).Returns(Task.CompletedTask);
+
+            (await EntrySync.SyncFull(before, after, api.Object)).Should().Be(1);
+
+            api.Verify(a => a.RemoveTranslation(before.Id, before.Senses[0].Id, first.Id, id), Times.Once);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public async Task AMovedTranslation_IsAddedBeforeItIsRemoved(int from, int to)
+    {
+        var translation = NewTranslation(Guid.NewGuid());
+        var before = NewEntry(NewSense(NewExample(), NewExample()));
+        var (entryId, senseId) = (before.Id, before.Senses[0].Id);
+        var examples = before.Senses[0].ExampleSentences;
+        var after = before.Copy();
+        examples[from].Translations.Add(translation);
+        after.Senses[0].ExampleSentences[to].Translations.Add(translation.Copy());
+        List<string> calls = [];
+        var api = new Mock<IMiniLcmApi>(MockBehavior.Strict);
+        api.Setup(a => a.AddTranslation(entryId, senseId, examples[to].Id, It.Is<Translation>(t => t.Id == translation.Id))).Callback(() => calls.Add("add")).Returns(Task.CompletedTask);
+        api.Setup(a => a.RemoveTranslation(entryId, senseId, examples[from].Id, translation.Id)).Callback(() => calls.Add("remove")).Returns(Task.CompletedTask);
+
+        await EntrySync.SyncFull(before, after, api.Object);
+
+        calls.Should().Equal("add", "remove");
+    }
+
+    private static Translation NewTranslation(Guid id) => new() { Id = id, Text = { { "en", new RichString("translation", "en") } } };
+
+    #endregion
 }

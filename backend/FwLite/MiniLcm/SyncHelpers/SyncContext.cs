@@ -20,7 +20,8 @@ public class SyncContext
     private record Descendants(
         IReadOnlyDictionary<Guid, Sense> Senses,
         IReadOnlyDictionary<Guid, ExampleSentence> Examples,
-        IReadOnlyDictionary<Guid, Picture> Pictures);
+        IReadOnlyDictionary<Guid, Picture> Pictures,
+        IReadOnlySet<Guid> Translations);
 
     /// <summary>Always defers deletes so descendants can move between entries; the caller must call <see cref="FlushDeletes"/>.</summary>
     public static SyncContext For(Entry[] beforeEntries, Entry[] afterEntries)
@@ -49,6 +50,7 @@ public class SyncContext
     public bool StillExists(Sense sense) => _after.Senses.ContainsKey(sense.Id);
     public bool StillExists(ExampleSentence example) => _after.Examples.ContainsKey(example.Id);
     public bool StillExists(Picture picture) => _after.Pictures.ContainsKey(picture.Id);
+    public bool StillExists(Translation translation) => _after.Translations.Contains(translation.Id);
 
     public Task<int> HandleDelete(Func<Task<int>> delete) => _deferDeletes
         ? _deferredDeletes.Defer(delete)
@@ -83,15 +85,20 @@ public class SyncContext
         Dictionary<Guid, Sense> senses = new(senseList.Length);
         Dictionary<Guid, ExampleSentence> examples = new(senseList.Sum(s => s.ExampleSentences.Count));
         Dictionary<Guid, Picture> pictures = new(senseList.Sum(s => s.Pictures.Count));
+        HashSet<Guid> translations = new(examples.Capacity);
         foreach (var sense in senseList)
         {
             senses[sense.Id] = sense;
             foreach (var example in sense.ExampleSentences)
+            {
                 examples[example.Id] = example;
+                foreach (var translation in example.Translations)
+                    translations.Add(translation.Id);
+            }
             foreach (var picture in sense.Pictures)
                 pictures[picture.Id] = picture;
         }
-        return new Descendants(senses, examples, pictures);
+        return new Descendants(senses, examples, pictures, translations);
     }
 }
 
