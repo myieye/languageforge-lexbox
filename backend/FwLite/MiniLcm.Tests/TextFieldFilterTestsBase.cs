@@ -78,6 +78,7 @@ public abstract class TextFieldFilterTestsBase : MiniLcmTestBase
         (await Filter($"{Note}[en]=")).Should().Equal("bare", "blank", "halves", "oneLacks", "onlyFr");
         (await Filter($"{Note}[en fr]!=")).Should().Equal("full", "onlyFr", "spans");
         (await Filter("LexemeForm[en fr]=")).Should().BeEmpty();
+        (await Filter("LexemeForm[en fr]#di*halv")).Should().Equal("halves");
         (await Filter("CitationForm[en fr]!=")).Should().BeEmpty();
         (await Filter("LiteralMeaning[en fr]!=")).Should().BeEmpty();
     }

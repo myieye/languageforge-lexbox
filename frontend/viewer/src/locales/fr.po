@@ -2693,6 +2693,7 @@ msgstr ""
 msgid "Is empty"
 msgstr ""
 
+#. Filter for the word list, after the name of a field, e.g. "Definition: Is empty in a meaning". A word is listed when at least one of its meanings has no text in that field.
 #: src/project/browse/filter/OpFilter.svelte
 msgid "Is empty in a meaning"
 msgstr ""
@@ -2701,6 +2702,7 @@ msgstr ""
 msgid "Is empty in a sense"
 msgstr ""
 
+#. Like "Is empty in a meaning", for a field of example sentences: at least one of the word's examples has no text in it.
 #: src/project/browse/filter/OpFilter.svelte
 msgid "Is empty in an example"
 msgstr ""

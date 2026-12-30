@@ -47,10 +47,10 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
 
     // One of each kind: the clauses of every field are in list-query.test.ts
     for (const [field, op, text, headword] of [
-      ['Definition', 'Contains', 'BODY of water', 'ambuka'],
+      ['Definition', 'Contains', 'CROSS a body of water', 'ambuka'],
       ['Example sentence', 'Starts with', 'mbava aba', 'ba'],
       ['Example translation', 'Ends with', 'ladrao roubou.', 'ba'],
-      ['Note', 'Equals', 'hello', 'a'],
+      ['Note', 'Equals', 'hello', 'a-'],
     ]) {
       test(`${field}: ${op}`, async ({page}) => {
         await filterBy(page, field, op, text);

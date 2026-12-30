@@ -96,6 +96,21 @@ To get these results for every search, select the filter icon in the search box 
 If your team added its own fields, both name them too, for example **In definitions, examples and
 custom fields**. See [Use custom fields](/fw-lite/custom-fields#find-words-by-their-custom-fields).
 
+## List words by one field
+
+To list the words with a certain text in one field, select the filter icon in the search box. Under
+**Specific field**, choose the field: the word, its gloss, definition, example sentence, example
+translation or note, or a field your team added. You see only the fields that your
+[view](/fw-lite/views) shows. Beside it, choose the languages to look in.
+
+Then choose how to compare, for example **Contains**, **Starts with** or **Ends with**, and type the
+text. A word can have several meanings and examples. It is listed as soon as one of them fits.
+
+To find what still has to be filled in, choose **Is empty in a meaning** (**Is empty in a sense** in
+the FieldWorks Classic view), or **Is empty in an example** for an example field. A word with three
+examples is then listed if one of them lacks the text in all the languages you chose. A word without
+any example isn't: for those, choose **Example sentences** under **Incomplete entries**.
+
 ## Find words that seem to be missing
 
 The line above the word list says how many words it shows. When a filter leaves some out, it

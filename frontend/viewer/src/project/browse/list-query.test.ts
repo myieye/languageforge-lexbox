@@ -36,11 +36,11 @@ describe('toGridifyFilter', () => {
     [{semanticDomain: {code: '1.2'} as ISemanticDomain, includeSubDomains: true}, 'Senses.SemanticDomains.Code^1.2'],
     [{partOfSpeech: {id: 'noun'} as IPartOfSpeech}, 'Senses.PartOfSpeechId=noun'],
     [{publication: {id: 'main'} as IPublication}, 'PublishIn.Id=main'],
-    [{fieldText: 'ab'}, '(lexemeForm[seh]#di*ab|lexemeForm[pt]#di*ab)'],
+    [{fieldText: 'ab'}, '(lexemeForm[seh pt]#di*ab)'],
     [{fieldText: 'ab', fieldWs: ['pt'], fieldOp: 'equals'}, '(lexemeForm[pt]=ab)'],
     [{fieldText: 'ab', field: 'senses.gloss'}, '(senses.gloss[en]#di*ab)'],
     [{fieldText: 'ab', field: 'senses.definition', fieldOp: 'starts-with'}, '(senses.definition[en]#di^ab)'],
-    [{fieldText: 'ab', field: 'senses.exampleSentences.sentence', fieldOp: 'ends-with'}, '(senses.exampleSentences.sentence[seh]#di$ab|senses.exampleSentences.sentence[pt]#di$ab)'],
+    [{fieldText: 'ab', field: 'senses.exampleSentences.sentence', fieldOp: 'ends-with'}, '(senses.exampleSentences.sentence[seh pt]#di$ab)'],
     [{fieldText: 'ab', field: 'senses.exampleSentences.translations.text', fieldOp: 'equals'}, '(senses.exampleSentences.translations.text[en]=ab)'],
     [{fieldText: 'ab', field: 'note'}, '(note[en]#di*ab)'],
     [{fieldOp: 'empty'}, 'lexemeForm[seh pt]='],
@@ -57,7 +57,7 @@ describe('toGridifyFilter', () => {
 
   it('joins several filters and is the same after a save and a load', () => {
     const filters: ListFilters = {...noFilters(), missing: 'examples', fieldText: 'a,b', publication: {id: 'main'} as IPublication};
-    const expected = 'Senses.ExampleSentences=null, (lexemeForm[seh]#di*a\\,b|lexemeForm[pt]#di*a\\,b), PublishIn.Id=main';
+    const expected = 'Senses.ExampleSentences=null, (lexemeForm[seh pt]#di*a\\,b), PublishIn.Id=main';
     expect(toGridifyFilter(filters, context)).toBe(expected);
     expect(toGridifyFilter(JSON.parse(JSON.stringify(filters)) as ListFilters, context)).toBe(expected);
   });

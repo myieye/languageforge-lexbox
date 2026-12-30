@@ -10,8 +10,8 @@ export function isEmptyOp(op: Op): op is EmptyOp {
 }
 
 /**
- * A Gridify clause like (LexemeForm[en]#di*value|LexemeForm[fr]#di*value).
- * Partial matches compare like the search box; equality stays exact.
+ * A Gridify clause like (LexemeForm[en fr]#di*value) or (LexemeForm[en]=value|LexemeForm[fr]=value).
+ * Partial matches compare like the search box; equality stays exact, and works on one writing system at a time.
  */
 export function fieldFilterClause(fieldId: string, wsIds: string[], op: TextOp, value: string, matchDiacritics: boolean): string {
   const ignore = matchDiacritics ? 'i' : 'di';
@@ -23,7 +23,8 @@ export function fieldFilterClause(fieldId: string, wsIds: string[], op: TextOp, 
     'not-equals': '!=',
   };
   const escapedValue = escapeGridifyValue(value);
-  return '(' + wsIds.map(ws => `${fieldId}[${ws}]${operators[op]}${escapedValue}`).join('|') + ')';
+  const wsIndexes = operators[op].startsWith('#') ? [wsIds.join(' ')] : wsIds;
+  return '(' + wsIndexes.map(ws => `${fieldId}[${ws}]${operators[op]}${escapedValue}`).join('|') + ')';
 }
 
 /**
