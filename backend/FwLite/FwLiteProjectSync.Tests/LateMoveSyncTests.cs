@@ -6,6 +6,7 @@ using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Objects;
 using LcmCrdt.Utils;
 using LexCore.Sync;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Media;
@@ -309,6 +310,9 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
             (Id("From"), new DeleteChange<Entry>(Id("From"))));
 
         await SyncShouldGive(elsewhere == "New" ? "Existing(other:away) New(moved:example)" : "Existing(other:away moved:example)");
+        await using var db = await fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var gone = Id("gone");
+        (await db.Set<ChangeEntity<IChange>>().CountAsync(c => c.EntityId == gone)).Should().Be(2, "it isn't created again and deleted again: a stop in between would keep it");
     }
 
     /// <summary>But not what FieldWorks or FW Lite deleted</summary>
@@ -333,17 +337,18 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
     [Fact]
     public async Task ExamplesThatWereMovedInFwLiteBefore_StayWhereTheyWerePut()
     {
-        await Import("From(moved:one:to-second second:to-moved:two last:to-gone)", "Into(own)");
+        await Import("From(moved:one:to-second:three:also-gone:four second:to-moved:two last:to-gone)", "Into(own)");
         var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
 
         await Receive(time,
-            (Id("to-moved"), new MoveExampleSentenceToSenseChange(Id("to-moved"), Id("moved"), 3)),
+            (Id("to-moved"), new MoveExampleSentenceToSenseChange(Id("to-moved"), Id("moved"), 1.5)),
+            (Id("also-gone"), new MoveExampleSentenceToSenseChange(Id("also-gone"), Id("own"), 4)),
             (Id("to-second"), new MoveExampleSentenceToSenseChange(Id("to-second"), Id("second"), 3)),
             (Id("to-gone"), new MoveExampleSentenceToSenseChange(Id("to-gone"), Id("own"), 3)),
             (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)),
             (Id("second"), new MoveSenseToEntryChange(Id("second"), Id("Into"), 3)));
 
-        await SyncShouldGive("From(moved:one:to-moved second:two:to-second last:to-gone)");
+        await SyncShouldGive("From(moved:one:to-moved:three:also-gone:four second:two:to-second last:to-gone)");
     }
 
     [Fact]
