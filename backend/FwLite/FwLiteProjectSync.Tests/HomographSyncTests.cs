@@ -286,6 +286,30 @@ public class HomographSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture
         new[] { await NumberInCrdt(a.Id), await NumberInCrdt(b.Id), await NumberInCrdt(c.Id) }.Should().BeEquivalentTo([1, 2, 3]);
     }
 
+    /// <summary>Old projects have words without a headword that still have a number. Writing it again would only change their date</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task WhenFieldWorksClearsTheNumbersOfWordsWithoutAHeadword_TheyAreNotWrittenAgain()
+    {
+        var a = await fixture.FwDataApi.CreateEntry(new() { CitationForm = { { "en", "run" } } });
+        var b = await fixture.FwDataApi.CreateEntry(new() { CitationForm = { { "en", "run" } } });
+        foreach (var entry in new[] { a, b }) await fixture.FwDataApi.UpdateEntry(entry, entry with { CitationForm = new() });
+        SetNumbersInFwData((a.Id, 1), (b.Id, 2));
+        await _syncService.Import(fixture.CrdtApi, fixture.FwDataApi);
+        var snapshot = await fixture.RegenerateAndGetSnapshot();
+        (await NumberInCrdt(b.Id)).Should().Be(2);
+
+        SetNumbersInFwData((a.Id, 0), (b.Id, 0));
+        var repository = fixture.FwDataApi.Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
+        var modified = repository.GetObject(b.Id).DateModified;
+        (await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, snapshot)).FwdataChanges.Should().Be(0);
+
+        repository.GetObject(b.Id).DateModified.Should().Be(modified);
+        (await NumberInCrdt(b.Id)).Should().Be(0);
+        var secondSync = await _syncService.Sync(fixture.CrdtApi, fixture.FwDataApi, await fixture.RegenerateAndGetSnapshot());
+        await AssertHomographNumbersMatch(secondSync, a.Id, b.Id);
+    }
+
     /// <summary>
     /// FieldWorks asks which writing system to number by when the default changes. If it isn't the default one, the two sides group differently.
     /// FieldWorks' numbers win, in the same sync, and stay
