@@ -58,6 +58,8 @@ export class AddedWord {
   before: AddedWord | undefined;
   /** The words that made this one unnecessary. It isn't in the list any more then. */
   existing: IEntry[] | undefined;
+  /** The same words, but this one was added all the same: it had a sound or photo already, or was saved under another text */
+  twins: IEntry[] = [];
   running: Promise<void> | undefined;
 
   constructor(data: StoredWord) {
@@ -266,17 +268,15 @@ export class AddedWords {
   begin(find: () => Promise<IEntry[]>, word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
     const before = this.current;
     const target = this.#target(data => !data.word);
-    if (target.data.recording || target.data.photo) {
-      this.setWord(target, word, morphType, marked);
-      return target;
+    if (!target.data.recording && !target.data.photo) {
+      target.unconfirmed = true;
+      target.before = before;
     }
-    target.unconfirmed = true;
-    target.before = before;
     this.change(target, find, word, morphType, marked);
     return target;
   }
 
-  /** The text of an unconfirmed word was corrected */
+  /** The text was corrected */
   change(target: AddedWord, find: () => Promise<IEntry[]>, word: string, morphType?: MorphTypeKind, marked?: string): void {
     this.setWord(target, word, morphType, marked);
     const {text} = target;
@@ -288,12 +288,16 @@ export class AddedWords {
     for (const word of this.words) if (word !== target && word.text === text) await word.running;
     let existing: IEntry[] = [];
     try {
-      existing = await find();
+      existing = (await find()).filter(({id}) => id !== target.id);
     } catch (error) {
       logError(error); // better a word twice than not at all
     }
-    if (existing.length) await this.#capturing;
-    if (!target.unconfirmed || target.text !== text || !this.words.includes(target)) return;
+    if (existing.length) await this.#allCaptured();
+    if (target.text !== text || !this.words.includes(target)) return;
+    if (!target.unconfirmed) {
+      target.twins = existing;
+      return;
+    }
     const {gloss} = target.data;
     if (existing.length && (!gloss || this.sensesWith(existing, gloss).length)) this.#drop(target, existing);
     else this.#save(target);
@@ -320,6 +324,12 @@ export class AddedWords {
     const taking = take();
     this.#capturing = Promise.allSettled([this.#capturing, taking]);
     return taking;
+  }
+
+  /** A chosen photo is made smaller after the choosing ended, and that takes a while too */
+  async #allCaptured(): Promise<void> {
+    let last;
+    while (last !== this.#capturing) await (last = this.#capturing);
   }
 
   setWord(target: AddedWord, word: string, morphType?: MorphTypeKind, marked?: string): void {
@@ -382,7 +392,8 @@ export class AddedWords {
     await this.#started;
     const known = this.words.find(({id}) => id === data.id);
     if (known) return known;
-    const word = new AddedWord({...data, session: this.session, saved: {word: data.marked ?? data.word}});
+    // It may have a photo already, which isn't known here and has the old id
+    const word = new AddedWord({...data, session: this.session, pictureId: randomId(), saved: {word: data.marked ?? data.word}});
     word.unconfirmed = true;
     this.words = [word, ...this.words];
     this.current = word;
@@ -398,7 +409,7 @@ export class AddedWords {
     } catch (error) {
       logError(error); // saving asks again
     }
-    await this.#capturing;
+    await this.#allCaptured();
     if (!word.unconfirmed || !this.words.includes(word)) return;
     if (!isSaved && !word.complete) return this.#drop(word, []);
     if (!isSaved) await this.#becomeNew(word.data);

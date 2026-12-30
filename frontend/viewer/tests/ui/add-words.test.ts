@@ -379,9 +379,36 @@ test.describe('on a computer', () => {
     await page.getByTestId('photo-file').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: redDot});
     await expect(ui.card.getByRole('img', {name: 'Photo of the word'})).toBeVisible();
     await answerSearch(page);
-    await expect(page.getByRole('status').filter({hasText: 'is already in the dictionary'})).toBeVisible();
+    await expect(page.getByText('"zzkali" (fierce) is already in the dictionary. This one was added too.')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Add anyway'})).toBeHidden();
     await expect.poll(async () => (await withFiles(page)).sort((a, b) => Number(a[2]) - Number(b[2]))).toEqual([['zzkali', ['fierce'], 0, false], ['zzkali', ['fierce'], 1, false]]);
     await expect(ui.list).toHaveCount(1);
+  });
+
+  test('a word whose field is emptied is saved at the next start, although the backend never answered', async ({page}) => {
+    const ui = await openPage(page, true);
+    await stallSearch(page);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await expect(ui.card).toContainText('zzkali');
+    await ui.word.fill('');
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect.poll(() => withFiles(page)).toEqual([['zzkali', [], 0, false]]);
+  });
+
+  test('a saved word that is corrected to one that the dictionary has says so', async ({page}) => {
+    const ui = await openPage(page, true);
+    await enter(ui, 'zzkali', 'fierce');
+    await ui.word.fill('zzkal');
+    await ui.word.press('Enter');
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    await ui.word.fill('zzkali');
+    await ui.gloss.fill('fierce');
+    await ui.gloss.press('Enter');
+    await expect(page.getByText('"zzkali" (fierce) is already in the dictionary. This one was added too.')).toBeVisible();
+    await expect.poll(() => withFiles(page)).toEqual([['zzkali', ['fierce'], 0, false], ['zzkali', ['fierce'], 0, false]]);
   });
 
   test('a meaning typed after the page was left and opened again while the backend does not answer', async ({page}) => {
