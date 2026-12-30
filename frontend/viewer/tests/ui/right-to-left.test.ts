@@ -88,6 +88,25 @@ test.describe('Right-to-left text', () => {
     expect(await direction(page.locator('[data-field-id="lexemeForm"] label').first())).toBe('ltr');
   });
 
+  test('a right-to-left text stops before the audio button of its field', async ({page}) => {
+    await page.route(/demo-entry-data\.ts/, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/(["']?wsId["']?: )["']seh["']/g, '$1"seh-Arab"');
+      await route.fulfill({response, body});
+    });
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await projectPage.entriesList.selectEntryByIndex(0);
+    await projectPage.entryView.waitForEntryLoaded();
+    const input = page.locator('[data-field-id="lexemeForm"]').getByRole('textbox').first();
+    await input.fill(`${word} ${word}`);
+    expect(await direction(input)).toBe('rtl');
+    const button = page.locator('[data-field-id="lexemeForm"] [data-audio-buttons] button').first();
+    await expect(button).toBeVisible();
+    const textEnd = await input.evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
+    expect(textEnd).toBeLessThanOrEqual((await button.boundingBox())!.x);
+  });
+
   test('rich text: the caret, Home and End follow the direction, and only the text is stored', async ({page}) => {
     const projectPage = await openProject(page);
     const id = await projectPage.api.getEntryIdAtIndex(0);
