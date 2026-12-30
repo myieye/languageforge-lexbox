@@ -24,4 +24,10 @@ Only generated projects and sena-3. Switch analytics off before starting the app
 
 ## Two people by hand
 
-`scripts/t27`: `repl.mjs` keeps two browsers open on two running apps, and `p.sh` sends it code (`A` and `B` are the pages, `x('A','B')` exchanges, `lab('sync')` syncs with FieldWorks). It needs t25's `lib.mjs` with the ports of `app.sh`. `wl.txt` works through a word list at random and kills the app, `m5.txt` and `u5.txt` merge and undo with edits made offline.
+`scripts/t27-by-hand`: `repl.mjs` keeps two browsers open on two running apps, and `p.sh` sends it code (`A` and `B` are the pages, `x('A','B')` exchanges, `lab('sync')` syncs with FieldWorks). It needs t25's `lib.mjs` with the ports of `app.sh`. `wl.txt` works through a word list at random and kills the app, `m5.txt` and `u5.txt` merge and undo with edits made offline.
+
+## Try-out 27: whole tasks with two windows
+
+`scripts/t27`: `start.sh A|B <port>` starts a backend with its own data, `p1.mjs` to `p12.mjs` are the scenes, and `soak.mjs <seed> <steps> <A|B> <code>` lets two windows work at random, with syncs, stalls and kills. `explain.py` tells for each typed text that is gone whether something it belonged to was deleted. `round.sh <A|B> <code>` syncs twice, replays the history and compares app, server, FieldWorks and replay.
+
+**Never sync the app's own database while it is open.** Edits made during the sync end up in its snapshot but not in FieldWorks, and the next sync takes them back. `fwsync.sh` keeps a copy for the server, as FwHeadless does.
