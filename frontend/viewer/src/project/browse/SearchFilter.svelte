@@ -247,7 +247,8 @@
           <div class="flex flex-col">
             <Label class="p-2">{$t`Specific field`}</Label>
             <div class="flex flex-col gap-2 items-stretch">
-              <div class="flex flex-row gap-2 flex-1">
+              <!-- Side by side while both texts fit, which they don't with large text on a phone -->
+              <div class="flex flex-row flex-wrap gap-2 flex-1">
                 <!-- Field Picker -->
                 <FieldSelect bind:value={() => filters.field, setField} />
                 <!-- Writing System Picker -->

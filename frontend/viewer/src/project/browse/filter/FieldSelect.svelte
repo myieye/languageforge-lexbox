@@ -35,7 +35,7 @@
 </script>
 
 <Select.Root type="single" bind:value>
-  <Select.Trigger class="flex-1 min-w-0" aria-label="{$t`Field`}: {selectedLabel}">
+  <Select.Trigger class="flex-1 min-w-fit max-w-full" aria-label="{$t`Field`}: {selectedLabel}">
     <bdi class="truncate">{selectedLabel}</bdi>
   </Select.Trigger>
   <Select.Content>
