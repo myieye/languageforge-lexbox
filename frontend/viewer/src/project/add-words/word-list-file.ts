@@ -66,7 +66,9 @@ function cleanCell(cell: string): string {
 function splitRows(text: string, isCsv: boolean): string[][] {
   const lines = text.split(/\r\n|\r|\n/).filter(line => line.trim());
   const separators = isCsv ? ['\t', ';', ','] : ['\t'];
-  const usedIn = separators.map(separator => lines.filter(line => line.includes(separator)).length);
+  // Not those inside quoted cells
+  const bare = isCsv ? lines.map(line => line.replace(/"[^"]*"/g, '')) : lines;
+  const usedIn = separators.map(separator => bare.filter(line => line.includes(separator)).length);
   const most = Math.max(...usedIn);
   // A few commas are part of the text
   const separator = most * 2 > lines.length ? separators[usedIn.indexOf(most)] : undefined;

@@ -392,6 +392,30 @@ it('loads the list at the next visit when that failed before', async () => {
   get.mockRestore();
 });
 
+it('hears of changes after it was reopened with nothing to read', async () => {
+  const {list} = await start(['water', 'moon', 'sun']);
+  list.close();
+  list.resume();
+  has('moon');
+  list.entriesChanged(['old-moon']);
+  await vi.waitFor(() => expect(list.unanswered).toBe(2));
+  has('star');
+  await list.replace({prompts: ['star', 'sky'], language: 'en'});
+  expect(at(list)).toBe('sky');
+});
+
+it('knows the words that were typed without the list', async () => {
+  const {words, list} = await start(['sun']);
+  list.close();
+  const word = type(words, 'madzi');
+  words.setGloss(word, 'water');
+  await settled(words);
+  await list.replace({prompts: ['water', 'moon'], language: 'en'});
+  expect(at(list)).toBe('moon');
+  list.back();
+  expect(list.existing.map(({id}) => id)).toEqual([word.id]);
+});
+
 it('is quick with 10,000 prompts and 20,000 words', async () => {
   for (let i = 0; i < 20_000; i++) has(`meaning ${i}`);
   const {list} = await start(Array.from({length: 10_000}, (_, i) => `meaning ${i + 15_000}`));

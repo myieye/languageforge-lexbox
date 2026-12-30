@@ -71,7 +71,8 @@ export class WordList {
 
   /** A word that was taken off the list is still in the dictionary for a while */
   readonly #byMeaning = $derived.by(() => {
-    const here = new Set([...this.words.words, this.words.removed].map(word => word?.id));
+    // One that was typed without the list, and so without a language for its meaning, is like any other in the dictionary
+    const here = new Set([...this.words.words.filter(({data}) => data.glossLanguage), this.words.removed].map(word => word?.id));
     const result = new Map<string, IEntryOutline[]>();
     for (const outline of this.#known.values()) {
       if (here.has(outline.id)) continue;
@@ -208,7 +209,9 @@ export class WordList {
   /** One at a time. What changes meanwhile is read right after. */
   #read(): Promise<void> {
     if (!this.open || !this.#visited || !this.language) return Promise.resolve();
-    return this.#reading ??= (async () => {
+    if (this.#reading) return this.#reading;
+    if (this.#complete && !this.#changedIds.size) return Promise.resolve(); // or it would end before it is assigned
+    return this.#reading = (async () => {
       try {
         while (!this.#complete || this.#changedIds.size) {
           const ids = [...this.#changedIds];

@@ -40,6 +40,10 @@ describe('reading a word list', () => {
     expect(prompts('water,eau\n"moon,lune\nsun,soleil', true)).toEqual([['water', '"moon', 'sun'], ['eau', 'lune', 'soleil']]);
   });
 
+  it('does not take the semicolons inside quoted cells for columns', () => {
+    expect(prompts('"water; river",eau\n"moon; month",lune', true)).toEqual([['water; river', 'moon; month'], ['eau', 'lune']]);
+  });
+
   it('does not take the commas of a single column for columns', () => {
     expect(prompts('water\nmother, older\nmoon', true)).toEqual([['water', 'mother, older', 'moon']]);
   });
