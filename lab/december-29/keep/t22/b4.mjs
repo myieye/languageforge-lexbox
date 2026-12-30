@@ -1,0 +1,12 @@
+import {start,shot,sleep,log,words,find,brief,open,exchange,fld,put,openMenu,btns,cli,png} from './lib.mjs';
+const {ctx,page}=await start('B'); const a=await start('A');
+const [k1,k2]=(await find('B','khoma')).sort((a,b)=>a.homographNumber-b.homographNumber);
+const get1=async(d,id)=>(await words(d)).find(e=>e.id===id); const show=async(d)=>{for(const id of [k1.id,k2.id])log(d,brief(await get1(d,id))??'-')};
+await open(a.page,k2.id);
+await a.page.getByRole('button',{name:'Meaning',exact:true}).click(); await sleep(400); const dlg=a.page.getByRole('dialog'); await put(a.page,fld(dlg,'gloss'),'mud fence'); await shot(a.page,'b3-phone-m'); await dlg.getByRole('button',{name:/^Add Meaning/}).click(); await sleep(800);
+log('A before exchange'); log(brief(await get1('A',k2.id)));
+await open(page,k1.id); await openMenu(page,'Merge with...'); await page.getByRole('dialog').getByRole('textbox').fill('khoma'); await sleep(800); await shot(page,'b3-pick');
+await page.getByTestId('merge-candidate').first().click(); await page.getByTestId('merge-preview').waitFor(); await sleep(500); await shot(page,'b3-merge');
+log('summary',await page.getByTestId('merge-summary').innerText());
+await page.getByRole('button',{name:'Merge words'}).click(); await sleep(1500); await shot(page,'b3-merged'); log('B merged'); await show('B');
+await ctx.close(); await a.ctx.close();

@@ -1,0 +1,10 @@
+import {start,shot,sleep,log,words,find,brief,open,exchange,fld,put,openMenu,btns,cli,T} from './lib.mjs'; import fs from 'fs';
+const {ctx,page}=await start('B'); const a=await start('A');
+const k=(await find('B','khoma'))[0];
+await open(a.page,k.id); const cf=a.page.locator('[data-field-id^="custom-8926"]'); log('phone label',await cf.innerText()); await put(a.page,cf.locator('[contenteditable]').first(),'Grandmother; Uncle; Aunt');
+await put(a.page,fld(a.page,'gloss',2).or(fld(a.page,'gloss',1)).first(),'wall2');
+log('A',brief(await find('A','khoma').then(x=>x[0])));
+cli('fw','all',T+'/ops2.txt');
+await open(page,k.id); await openMenu(page,/^History/); await sleep(1000); await shot(page,'b5-hist'); const dlg=page.getByRole('dialog'); await btns(dlg);
+await dlg.getByRole('button',{name:/Merged|merge/i}).first().click().catch(e=>log('no merged',e.message.slice(0,100))); await sleep(800); await shot(page,'b5-hist2'); await btns(dlg);
+await ctx.close(); await a.ctx.close();

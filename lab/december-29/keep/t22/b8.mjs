@@ -1,0 +1,11 @@
+import {start,shot,sleep,log,words,find,brief,open,openMenu,btns,fld,put} from './lib.mjs';
+const {ctx,page}=await start('B'); const get1=async id=>(await words('B')).find(e=>e.id===id);
+const k=(await find('B','khoma')).sort((a,b)=>a.homographNumber-b.homographNumber)[0];
+await open(page,k.id); await openMenu(page,/History/); await sleep(1000); const dlg=page.getByRole('dialog');
+const lines=dlg.locator('[role=row],[role=option],[data-history-item],button').filter({hasText:/ago|just now/}); log(await lines.count(), (await dlg.innerText()).replace(/\s+/g,' ').slice(0,900));
+await dlg.getByText('Merged',{exact:false}).first().click(); await sleep(700); await btns(dlg);
+await dlg.getByText(/Set Note .*seen in the village/).or(dlg.getByText('seen in the village')).first().click(); await sleep(800); await btns(dlg);
+await dlg.getByRole('button',{name:'Restore this version'}).click(); await sleep(800); await shot(page,'b8-restore'); 
+const rd=page.getByRole('dialog').last(); log((await rd.innerText()).replace(/\s+/g,' ')); await rd.getByRole('button',{name:'Restore',exact:true}).click(); await sleep(1500); await shot(page,'b8-restored'); log(brief(await get1(k.id)));
+await btns(page.getByRole('dialog').last());
+await ctx.close();

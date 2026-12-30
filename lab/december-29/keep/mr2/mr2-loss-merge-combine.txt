@@ -1,0 +1,151 @@
+next sync SyncResult { CrdtChanges = 0, FwdataChanges = 0 }; before 116 facts
+GONE  A <- LexReference
+GONE  A.DateCreated=126256
+GONE  A.MorphoSyntaxAnalyses/ <- WfiMorphBundle msa
+GONE  A.MorphoSyntaxAnalyses/.InflectionClass->MoInflClass
+GONE  A.Senses/a1 <- ReversalIndexEntry
+GONE  A.Senses/a1 <- WfiMorphBundle sense
+GONE  A.Senses/a1 <- LexReference
+GONE  A.Senses/a1.Senses[LexSense:sub]
+GONE  A.Senses/a1.Senses/sub.Gloss=sub
+GONE  A.Senses/a1.Senses/sub.OwningFlid=5016003
+GONE  A.Senses/a1.Senses/sub.ClassID=5016
+GONE  A.Senses/a1.ScientificName=sci
+GONE  A.Senses/a1.AnthroNote=anthro
+GONE  A.Senses/a1.Bibliography=sbib
+GONE  A.Senses/a1.DiscourseNote=disc
+GONE  A.Senses/a1.EncyclopedicInfo=ency
+GONE  A.Senses/a1.GeneralNote=gen
+GONE  A.Senses/a1.GrammarNote=gram
+GONE  A.Senses/a1.PhonologyNote=phon
+GONE  A.Senses/a1.Restrictions=srestr
+GONE  A.Senses/a1.SemanticsNote=sem
+GONE  A.Senses/a1.SocioLinguisticsNote=socio
+GONE  A.Senses/a1.Source=source
+GONE  A.Senses/a1.Status->CmPossibility
+GONE  A.Senses/a1.ExtendedNote[LexExtendedNote]
+GONE  A.Senses/a1.ExtendedNote/.Discussion=extnote
+GONE  A.Senses/a1.ExtendedNote/.OwningFlid=5016035
+GONE  A.Senses/a1.ExtendedNote/.ClassID=5134
+GONE  A.Senses/a1.numS=4
+GONE  A.Senses/a1.dateS=Tuesday, January 02, 1990
+GONE  A.Senses/a1.textS=ctext
+GONE  A.Senses/a1.multiS=cmulti
+GONE  A.Senses/a1.itemS->CmLocation
+GONE  A.Senses/a1.listS->CmLocation
+GONE  A.Senses/a2.OwnOrd=1
+GONE  A.Bibliography=biblio
+GONE  A.Etymology[LexEtymology]
+GONE  A.Etymology/.Form=etyform
+GONE  A.Etymology/.Gloss=etygloss
+GONE  A.Etymology/.Language->CmPossibility
+GONE  A.Etymology/.OwningFlid=5002013
+GONE  A.Etymology/.ClassID=5113
+GONE  A.Restrictions=restr
+GONE  A.SummaryDefinition=summary
+GONE  A.DoNotUseForParsing
+GONE  A.LexemeForm <- WfiMorphBundle form
+GONE  A.LexemeForm.IsAbstract
+GONE  A.LexemeForm.numF=4
+GONE  A.LexemeForm.dateF=Tuesday, January 02, 1990
+GONE  A.LexemeForm.textF=ctext
+GONE  A.LexemeForm.multiF=cmulti
+GONE  A.LexemeForm.itemF->CmLocation
+GONE  A.LexemeForm.listF->CmLocation
+GONE  A.AlternateForms[MoStemAllomorph]
+GONE  A.AlternateForms/.Form=allo
+GONE  A.AlternateForms/.MorphType->MoMorphType
+GONE  A.AlternateForms/.OwningFlid=5002030
+GONE  A.AlternateForms/.ClassID=5045
+GONE  A.Pronunciations[LexPronunciation]
+GONE  A.Pronunciations/.Form=pron
+GONE  A.Pronunciations/.Location->CmLocation
+GONE  A.Pronunciations/.OwningFlid=5002031
+GONE  A.Pronunciations/.ClassID=5014
+GONE  A.ImportResidue=import
+GONE  A.numE=4
+GONE  A.dateE=Tuesday, January 02, 1990
+GONE  A.textE=ctext
+GONE  A.multiE=cmulti
+GONE  A.itemE->CmLocation
+GONE  A.listE->CmLocation
+NEW   A.DateCreated=134430
+NEW   A.Senses[LexSense:sub]
+NEW   A.Senses/sub.Gloss=sub
+NEW   A.Senses/sub.OwningFlid=5002011
+NEW   A.Senses/sub.OwnOrd=1
+NEW   A.Senses/sub.ClassID=5016
+NEW   A.Senses/a2.OwnOrd=2
+NEW   B <- LexReference
+NEW   B.MorphoSyntaxAnalyses[MoStemMsa]
+NEW   B.MorphoSyntaxAnalyses/ <- WfiMorphBundle msa
+NEW   B.MorphoSyntaxAnalyses/.OwningFlid=5002009
+NEW   B.MorphoSyntaxAnalyses/.ClassID=5001
+NEW   B.Senses/b1 <- ReversalIndexEntry
+NEW   B.Senses/b1 <- WfiMorphBundle sense
+NEW   B.Senses/b1 <- LexReference
+NEW   B.Senses/b1.MorphoSyntaxAnalysis->MoStemMsa
+NEW   B.Senses/b1.ScientificName=sci
+NEW   B.Senses/b1.AnthroNote=anthro
+NEW   B.Senses/b1.Bibliography=sbib
+NEW   B.Senses/b1.DiscourseNote=disc
+NEW   B.Senses/b1.EncyclopedicInfo=ency
+NEW   B.Senses/b1.GeneralNote=gen
+NEW   B.Senses/b1.GrammarNote=gram
+NEW   B.Senses/b1.PhonologyNote=phon
+NEW   B.Senses/b1.Restrictions=srestr
+NEW   B.Senses/b1.SemanticsNote=sem
+NEW   B.Senses/b1.SocioLinguisticsNote=socio
+NEW   B.Senses/b1.Source=source
+NEW   B.Senses/b1.Status->CmPossibility
+NEW   B.Senses/b1.ExtendedNote[LexExtendedNote]
+NEW   B.Senses/b1.ExtendedNote/.Discussion=extnote
+NEW   B.Senses/b1.ExtendedNote/.OwningFlid=5016035
+NEW   B.Senses/b1.ExtendedNote/.ClassID=5134
+NEW   B.Senses/b1.numS=4
+NEW   B.Senses/b1.dateS=Tuesday, January 02, 1990
+NEW   B.Senses/b1.textS=ctext
+NEW   B.Senses/b1.multiS=cmulti
+NEW   B.Senses/b1.itemS->CmLocation
+NEW   B.Senses/b1.listS->CmLocation
+NEW   B.Bibliography=biblio
+NEW   B.Etymology[LexEtymology]
+NEW   B.Etymology/.Form=etyform
+NEW   B.Etymology/.Gloss=etygloss
+NEW   B.Etymology/.Language->CmPossibility
+NEW   B.Etymology/.OwningFlid=5002013
+NEW   B.Etymology/.ClassID=5113
+NEW   B.Restrictions=restr
+NEW   B.SummaryDefinition=summary
+NEW   B.DoNotUseForParsing
+NEW   B.AlternateForms[MoStemAllomorph]
+NEW   B.AlternateForms/ <- WfiMorphBundle form
+NEW   B.AlternateForms/.Form=A
+NEW   B.AlternateForms/.MorphType->MoMorphType
+NEW   B.AlternateForms/.IsAbstract
+NEW   B.AlternateForms/.numF=4
+NEW   B.AlternateForms/.dateF=Tuesday, January 02, 1990
+NEW   B.AlternateForms/.textF=ctext
+NEW   B.AlternateForms/.multiF=cmulti
+NEW   B.AlternateForms/.itemF->CmLocation
+NEW   B.AlternateForms/.listF->CmLocation
+NEW   B.AlternateForms/.OwningFlid=5002030
+NEW   B.AlternateForms/.ClassID=5045
+NEW   B.AlternateForms[MoStemAllomorph]
+NEW   B.AlternateForms/.Form=allo
+NEW   B.AlternateForms/.MorphType->MoMorphType
+NEW   B.AlternateForms/.OwningFlid=5002030
+NEW   B.AlternateForms/.OwnOrd=1
+NEW   B.AlternateForms/.ClassID=5045
+NEW   B.Pronunciations[LexPronunciation]
+NEW   B.Pronunciations/.Form=pron
+NEW   B.Pronunciations/.Location->CmLocation
+NEW   B.Pronunciations/.OwningFlid=5002031
+NEW   B.Pronunciations/.ClassID=5014
+NEW   B.ImportResidue=import
+NEW   B.numE=4
+NEW   B.dateE=Tuesday, January 02, 1990
+NEW   B.textE=ctext
+NEW   B.multiE=cmulti
+NEW   B.itemE->CmLocation
+NEW   B.listE->CmLocation

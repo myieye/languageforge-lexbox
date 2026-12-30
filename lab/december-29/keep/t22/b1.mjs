@@ -1,0 +1,10 @@
+import {start,shot,sleep,log,words,find,brief,open,exchange} from './lib.mjs';
+await exchange('A','B');
+const {ctx,page}=await start('B');
+const e=(await find('B','khoma'))[0];
+await open(page,e.id); await shot(page,'b1-entry');
+await page.goto('/project/lab/browse'); await sleep(2500); await shot(page,'b1-list');
+log(await page.getByRole('button').evaluateAll(b=>b.map(x=>(x.getAttribute('aria-label')||x.title||x.innerText).replace(/\s+/g,' ').slice(0,30)).slice(0,60)));
+await open(page,e.id);
+log(await page.locator('[data-field-id]').evaluateAll(b=>b.map(x=>x.dataset.fieldId+':'+x.innerText.replace(/\s+/g,' ').slice(0,60))));
+await ctx.close();

@@ -39,3 +39,23 @@
 4 Merge claude/reviewed-mark (reviewer may have pushed), draft PR stacked on #304, unsubscribe at once.
 5 Real app: two devices, FieldWorks sync, FieldWorks project; measure opening a word and getEntryReviews for 50 rows on a big project (all teams pay for getEntryWithReview).
 6 claude/lab-reviewed-on-everything (see notes-reviewedbuild).
+## RESUMED Dec 29 20:00 UTC (second helper)
+- 4e7146363 pushed: review.test.ts 21 pass, list-state/entries-list/filters/hotkeys/autofocus 82 pass, vitest review 29 + list-query, svelte-check/eslint clean.
+- `marked()` is called before marking so that the bar can say why a first mark wasn't set.
+- diff-entity-coverage.test.ts lacks ReviewMark: the reviewer of #304 fixes it below.
+- Docs page review-words.md + screenshot + i18n comments (script /tmp/run/rs-comments.py) pushed. docs build passes.
+- Redirect stdin (</dev/null) in scripts: a stray cat hung a command for 5 minutes.
+- Next: real app (step 5), PR, then everything branch.
+## REAL APP DONE (branch alone), scripts in /tmp/run/rs-app (start.sh, stopa.sh [port], one.mjs, own.mjs, fw.mjs, fwsync.sh = real FieldWorks sync of sena-3 through host/)
+- Found and fixed: getEntry gives $type, getEntryWithReview doesn't: every word said "changed while it was open" after its first reload.
+- Two devices over a folder: mark arrives live, edit makes it "changed since", What changed shows it, click racing a sync right. FieldWorks: a sync without changes keeps marks, an edit in the FieldWorks project = changed since on both devices; FieldWorks project shows no trace. Repeat sync 0/0.
+- sena-3: getEntry 7-8 ms, getEntryWithReview 9-10 ms, signs for 50 rows 9 ms, first count 85.
+- PR #309 (draft, base claude/reviewed-mark), body /tmp/run/rs-body.md; CI Fork FwLite dispatched at 1ab36c8f3. Next: claude/lab-reviewed-on-everything in worktree /home/user/wt/reviewed-all.
+- lab-reviewed-on-everything pushed (worktree /home/user/wt/reviewed-all): merge done, C# Reviews tests green incl. merges/variants/gloss rows; scripts /tmp/run/ra.sh <filter>. Then merge the reviewer's f05213337 (or final), Playwright, sena-3 renewal (LiveSena3Sync), real app.
+## END STATE
+- #309 (draft) claude/reviewed-mark-screens f619aee84, base claude/reviewed-mark e384fbb69 merged. claude/lab-reviewed-on-everything c67012321 on 3d0805720: model version 7. CI started by hand: 52616713854 (screens), 52616717864 (lab). Not read yet.
+- Lab only: ReviewQueries knows Merge/UndoMerge (both words; what is added later to a merged-in word counts for the one that stays), DeleteWithMerged, variants (like components), custom texts (count), reversal entries (don't). New tests for each except custom texts (only listed). sena-3 needs no renewal (LiveSena3Sync passes).
+- Lab only, viewer: EntryView goes through autosave (keepOpenWordSaving); hidden count and stepping in gloss order fixed; the demo has no history service by default, review.test.ts sets it.
+- Real app on the lab too: two devices, FieldWorks sync, own edits.
+- OPEN: read both CI runs (WebKit only there); full viewer Playwright suite on the lab never ran locally; nobody reviewed #309 or the lab's rule; docs for merges in review-words.md; decide with custom fields: the first sync after an upgrade that fills them makes all marks stale; speed of the lab's rule on 20,000 words not measured (sena-3: getEntry 15, with review 21-26 ms).
+- Real app scripts in /tmp/run/rs-app now point at wt/reviewed-all, vite 5534.

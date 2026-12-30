@@ -1,0 +1,858 @@
+## M a2>a1 | nothing
+3 A(a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1 | example in a2,a3,a5
+3 A(a1'a1; a2'=def a1; def a2#:ea:latea2 | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1 | comment a2 a3
+3 A(a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a1 ca3@a3
+## M a2>a1 | gloss a2,a3
+3 A(a1'a1; a2 lite'=def a1; def a2#:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1 | gloss a1
+3 A(a1'a1 lite; a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1 | deletes a2
+3 A(a1'a1; a2'=def a1; def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1 | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1 | combines a2>a1
+3 A(a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1 | combines a3>a2
+3 A(a1'a1; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2>a1 | moves a2 a3 to B
+3 A(a1'a1; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## M a2>a3 | nothing
+3 A(a1'a1'=def a1:ea | a3'a3; a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3 | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a3'a3; a2'=def a2#:latea3:latea2 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3 | comment a2 a3
+3 A(a1'a1'=def a1:ea | a3'a3; a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a3 ca3@a3
+## M a2>a3 | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a3'a3 lite; a2 lite'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3 | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a3'a3; a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3 | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3; a2'=def a2 | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3 | deletes a1
+3 A(a3'a3; a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3 | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3; a2'=def a2 | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3 | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2; a3; a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a3'a3; a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2>a3 | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3; a2'=def a2#)
+## M a2>a1,a3>a1 | nothing
+3 A(a1'a1; a2; a3'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1,a3>a1 | example in a2,a3,a5
+3 A(a1'a1; a2; a3'=def a1; def a2#:ea:latea2:latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1,a3>a1 | comment a2 a3
+3 A(a1'a1; a2; a3'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a1 ca3@a1
+## M a2>a1,a3>a1 | gloss a2,a3
+3 A(a1'a1; a2 lite; a3 lite'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1,a3>a1 | gloss a1
+3 A(a1'a1 lite; a2; a3'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1,a3>a1 | deletes a2
+3 A(a1'a1; a2; a3'=def a1; def a2:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1,a3>a1 | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1,a3>a1 | combines a2>a1
+3 A(a1'a1; a2; a3'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1,a3>a1 | combines a3>a2
+3 A(a1'a1; a2; a3'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1,a3>a1 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a2; a3'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2>a1,a3>a1 | moves a2 a3 to B
+3 A(a1'a1; a2; a3'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | nothing
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | example in a2,a3,a5
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea:latea2:latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | comment a2 a3
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a1 ca3@a1
+## M a3>a1,a2>a1 | gloss a2,a3
+3 A(a1'a1; a3 lite; a2 lite'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | gloss a1
+3 A(a1'a1 lite; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | deletes a2
+3 A(a1'a1; a3; a2'=def a1; def a2:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | combines a2>a1
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | combines a3>a2
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a3>a1,a2>a1 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a3>a1,a2>a1 | moves a2 a3 to B
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | nothing
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | example in a2,a3,a5
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea:latea2:latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | comment a2 a3
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a1 ca3@a1
+## M a2>a3>a1 | gloss a2,a3
+3 A(a1'a1; a3 lite; a2 lite'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | gloss a1
+3 A(a1'a1 lite; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | deletes a2
+3 A(a1'a1; a3; a2'=def a1; def a2:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | combines a2>a1
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | combines a3>a2
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a3>a1 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2>a3>a1 | moves a2 a3 to B
+3 A(a1'a1; a3; a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | nothing
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a3'a3':latea3 | a4'a2'=def a2# | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | comment a2 a3
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## M a2>a4(no texts) | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a3'a3 lite' | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a3'a3' | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | deletes a1
+3 A(a3'a3' | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3' | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a4(no texts) | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a3'a3' | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3')
+## M a2>a4(no texts) | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'a2'=def a2# | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## M a2>a1, tidied , | nothing
+3 A(a1'a1, a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, tidied , | example in a2,a3,a5
+3 A(a1'a1, a2'=def a1; def a2#:ea:latea2 | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, tidied , | comment a2 a3
+3 A(a1'a1, a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a1 ca3@a3
+## M a2>a1, tidied , | gloss a2,a3
+3 A(a1'a1, a2 lite'=def a1; def a2#:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, tidied , | gloss a1
+3 A(a1'a1, a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, tidied , | deletes a2
+3 A(a1'a1, a2'=def a1; def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, tidied , | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, tidied , | combines a2>a1
+3 A(a1'a1, a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, tidied , | combines a3>a2
+3 A(a1'a1, a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, tidied , | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1, a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2>a1, tidied , | moves a2 a3 to B
+3 A(a1'a1, a2'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## M a2>a1, gloss edited | nothing
+3 A(a1'else'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, gloss edited | example in a2,a3,a5
+3 A(a1'else'=def a1; def a2#:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, gloss edited | comment a2 a3
+3 A(a1'else'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## M a2>a1, gloss edited | gloss a2,a3
+3 A(a1'else'=def a1; def a2#:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, gloss edited | gloss a1
+3 A(a1'else'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, gloss edited | deletes a2
+3 A(a1'else'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, gloss edited | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, gloss edited | combines a2>a1
+3 A(a1'else'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, gloss edited | combines a3>a2
+3 A(a1'else'=def a1; def a2#:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, gloss edited | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'else'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2>a1, gloss edited | moves a2 a3 to B
+3 A(a1'else'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## M a2>a1, more text | nothing
+3 A(a1'a1; a2; more'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, more text | example in a2,a3,a5
+3 A(a1'a1; a2; more'=def a1; def a2#:ea:latea2 | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, more text | comment a2 a3
+3 A(a1'a1; a2; more'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a1 ca3@a3
+## M a2>a1, more text | gloss a2,a3
+3 A(a1'a1; a2 lite; more'=def a1; def a2#:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, more text | gloss a1
+3 A(a1'a1 lite; a2; more'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, more text | deletes a2
+3 A(a1'a1; a2; more'=def a1; def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, more text | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, more text | combines a2>a1
+3 A(a1'a1; a2; more'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, more text | combines a3>a2
+3 A(a1'a1; a2; more'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, more text | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a2; more'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2>a1, more text | moves a2 a3 to B
+3 A(a1'a1; a2; more'=def a1; def a2#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## M A>B, a2>b2 | nothing
+3 B(b1'b1':eb | b2'b2; a2'=def a2# | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | example in a2,a3,a5
+3 B(b1'b1':eb | b2'b2; a2'=def a2#:latea2 | a1'a1'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | comment a2 a3
+3 B(b1'b1':eb | b2'b2; a2'=def a2# | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') ca2@b2 ca3@a3
+## M A>B, a2>b2 | gloss a2,a3
+3 B(b1'b1':eb | b2'b2; a2 lite'=def a2# | a1'a1'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | gloss a1
+3 B(b1'b1':eb | b2'b2; a2'=def a2# | a1'a1 lite'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | deletes a2
+3 B(b1'b1':eb | b2'b2; a2'=def a2 | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | deletes a1
+3 B(b1'b1':eb | b2'b2; a2'=def a2# | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | combines a2>a1
+3 B(b1'b1':eb | b2'b2; a2'=def a2 | a1'a1'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | combines a3>a2
+3 B(b1'b1':eb | b2'b2; a2'=def a2# | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | merges A>B
+3 B(b1'b1':eb | b2'b2; a2'=def a2# | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b2 | moves a2 a3 to B
+3 B(b1'b1':eb | b2'b2; a2'=def a2# | a3'a3' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | nothing
+3 B(b1'b1; a2; a3'=def a2#:eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | example in a2,a3,a5
+3 B(b1'b1; a2; a3'=def a2#:eb:latea2:latea3 | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same':latea5 | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | comment a2 a3
+3 B(b1'b1; a2; a3'=def a2#:eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') ca2@b1 ca3@b1
+## M A>B, a2>b1 a3>b1 | gloss a2,a3
+3 B(b1'b1; a2 lite; a3 lite'=def a2#:eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | gloss a1
+3 B(b1'b1; a2; a3'=def a2#:eb | b2'b2' | a1'a1 lite'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | deletes a2
+3 B(b1'b1; a2; a3'=def a2:eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | deletes a1
+3 B(b1'b1; a2; a3'=def a2#:eb | b2'b2' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | combines a2>a1
+3 B(b1'b1; a2; a3'=def a2:eb | b2'b2' | a1'a1'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | combines a3>a2
+3 B(b1'b1; a2; a3'=def a2#:eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | merges A>B
+3 B(b1'b1; a2; a3'=def a2#:eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M A>B, a2>b1 a3>b1 | moves a2 a3 to B
+3 B(b1'b1; a2; a3'=def a2#:eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2 to B then >b2 | nothing
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#)
+## M a2 to B then >b2 | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#)
+## M a2 to B then >b2 | comment a2 a3
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#) ca2@a2 ca3@a3
+## M a2 to B then >b2 | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#)
+## M a2 to B then >b2 | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#)
+## M a2 to B then >b2 | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#)
+## M a2 to B then >b2 | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#)
+## M a2 to B then >b2 | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#)
+## M a2 to B then >b2 | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2#)
+## M a2 to B then >b2 | merges A>B
+3 B(b1'b1':eb | b2'b2; a2'=def a2# | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## M a2 to B then >b2 | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2; a2'=def a2# | a3'a3')
+## M same text a5>a6 | nothing
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a3'a3' | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M same text a5>a6 | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2#:latea2 | a3'a3':latea3 | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M same text a5>a6 | comment a2 a3
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a3'a3' | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## M same text a5>a6 | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a2'a2 lite'=def a2# | a3'a3 lite' | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M same text a5>a6 | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a2'a2'=def a2# | a3'a3' | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M same text a5>a6 | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M same text a5>a6 | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M same text a5>a6 | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3' | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M same text a5>a6 | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M same text a5>a6 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a3'a3' | a4'' | a6'same' | a7'x; a3')
+## M same text a5>a6 | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2# | a3'a3')
+## M a3>a7(has its text) | nothing
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3; a3') B(b1'b1':eb | b2'b2')
+## M a3>a7(has its text) | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2#:latea2 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3; a3':latea3) B(b1'b1':eb | b2'b2')
+## M a3>a7(has its text) | comment a2 a3
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a7
+## M a3>a7(has its text) | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a2'a2 lite'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a3 lite') B(b1'b1':eb | b2'b2')
+## M a3>a7(has its text) | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3; a3') B(b1'b1':eb | b2'b2')
+## M a3>a7(has its text) | deletes a2
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3') B(b1'b1':eb | b2'b2')
+## M a3>a7(has its text) | deletes a1
+3 A(a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3; a3') B(b1'b1':eb | b2'b2')
+## M a3>a7(has its text) | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3') B(b1'b1':eb | b2'b2')
+## M a3>a7(has its text) | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3; a3') B(b1'b1':eb | b2'b2')
+## M a3>a7(has its text) | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3; a3')
+## M a3>a7(has its text) | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## M a3>a7, a2>a7 | nothing
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2#) B(b1'b1':eb | b2'b2')
+## M a3>a7, a2>a7 | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a4'' | a5'same':latea5 | a6'same' | a7'x; a3; a3; a2'=def a2#:latea2:latea3) B(b1'b1':eb | b2'b2')
+## M a3>a7, a2>a7 | comment a2 a3
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2#) B(b1'b1':eb | b2'b2') ca2@a7 ca3@a7
+## M a3>a7, a2>a7 | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2 lite; a3 lite'=def a2#) B(b1'b1':eb | b2'b2')
+## M a3>a7, a2>a7 | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2#) B(b1'b1':eb | b2'b2')
+## M a3>a7, a2>a7 | deletes a2
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2) B(b1'b1':eb | b2'b2')
+## M a3>a7, a2>a7 | deletes a1
+3 A(a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2#) B(b1'b1':eb | b2'b2')
+## M a3>a7, a2>a7 | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2) B(b1'b1':eb | b2'b2')
+## M a3>a7, a2>a7 | combines a3>a2
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2#) B(b1'b1':eb | b2'b2')
+## M a3>a7, a2>a7 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2#)
+## M a3>a7, a2>a7 | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3; a3; a2'=def a2#) B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | nothing
+3 A(a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | example in a2,a3,a5
+3 A(a1'a1; a2'=def a1; def a2#:ea:latea2 | a3'a3':latea3 | a4'a2' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | comment a2 a3
+3 A(a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a1 ca3@a3
+## M a2>a1, a4 'a2' | gloss a2,a3
+3 A(a1'a1; a2 lite'=def a1; def a2#:ea | a3'a3 lite' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | gloss a1
+3 A(a1'a1 lite; a2'=def a1; def a2#:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | deletes a2
+3 A(a1'a1; a2'=def a1; def a2:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | combines a2>a1
+3 A(a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | combines a3>a2
+3 A(a1'a1; a2'=def a1; def a2#:ea | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## M a2>a1, a4 'a2' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3')
+## M a2>a1, a4 'a2' | moves a2 a3 to B
+3 A(a1'a1; a2'=def a1; def a2#:ea | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2 | nothing
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 | comment a2 a3
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2 | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2 | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, a1='a1; a2' | nothing
+3 A(a1'a1; a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' | example in a2,a3,a5
+3 A(a1'a1; a2'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' | comment a2 a3
+3 A(a1'a1; a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, a1='a1; a2' | gloss a2,a3
+3 A(a1'a1; a2'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' | gloss a1
+3 A(a1'a1; a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' | deletes a2
+3 A(a1'a1; a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' | combines a2>a1
+3 A(a1'a1; a2'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' | combines a3>a2
+3 A(a1'a1; a2'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, a1='a1; a2' | moves a2 a3 to B
+3 A(a1'a1; a2'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, a1='a1; a2' + def | nothing
+3 A(a1'a1; a2'=def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' + def | example in a2,a3,a5
+3 A(a1'a1; a2'=def a2:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' + def | comment a2 a3
+3 A(a1'a1; a2'=def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, a1='a1; a2' + def | gloss a2,a3
+3 A(a1'a1; a2'=def a2:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' + def | gloss a1
+3 A(a1'a1; a2'=def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' + def | deletes a2
+3 A(a1'a1; a2'=def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' + def | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' + def | combines a2>a1
+3 A(a1'a1; a2'=def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' + def | combines a3>a2
+3 A(a1'a1; a2'=def a2:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1; a2' + def | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a2'=def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, a1='a1; a2' + def | moves a2 a3 to B
+3 A(a1'a1; a2'=def a2:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, a1='a1, a2' | nothing
+3 A(a1'a1, a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1, a2' | example in a2,a3,a5
+3 A(a1'a1, a2'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1, a2' | comment a2 a3
+3 A(a1'a1, a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, a1='a1, a2' | gloss a2,a3
+3 A(a1'a1, a2'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1, a2' | gloss a1
+3 A(a1'a1, a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1, a2' | deletes a2
+3 A(a1'a1, a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1, a2' | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1, a2' | combines a2>a1
+3 A(a1'a1, a2'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1, a2' | combines a3>a2
+3 A(a1'a1, a2'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a1, a2' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1, a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, a1='a1, a2' | moves a2 a3 to B
+3 A(a1'a1, a2'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, a1='a2; a1' | nothing
+3 A(a1'a2; a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2; a1' | example in a2,a3,a5
+3 A(a1'a2; a1'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2; a1' | comment a2 a3
+3 A(a1'a2; a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, a1='a2; a1' | gloss a2,a3
+3 A(a1'a2; a1'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2; a1' | gloss a1
+3 A(a1'a2; a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2; a1' | deletes a2
+3 A(a1'a2; a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2; a1' | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2; a1' | combines a2>a1
+3 A(a1'a2; a1'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2; a1' | combines a3>a2
+3 A(a1'a2; a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2; a1' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a2; a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, a1='a2; a1' | moves a2 a3 to B
+3 A(a1'a2; a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, a1='a2' | nothing
+3 A(a1'a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2' | example in a2,a3,a5
+3 A(a1'a2'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2' | comment a2 a3
+3 A(a1'a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, a1='a2' | gloss a2,a3
+3 A(a1'a2'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2' | gloss a1
+3 A(a1'a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2' | deletes a2
+3 A(a1'a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2' | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2' | combines a2>a1
+3 A(a1'a2'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2' | combines a3>a2
+3 A(a1'a2'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='a2' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a2'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, a1='a2' | moves a2 a3 to B
+3 A(a1'a2'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, a1='not a2 but x' | nothing
+3 A(a1'not a2 but x'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2 but x' | example in a2,a3,a5
+3 A(a1'not a2 but x'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2 but x' | comment a2 a3
+3 A(a1'not a2 but x'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, a1='not a2 but x' | gloss a2,a3
+3 A(a1'not a2 but x'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2 but x' | gloss a1
+3 A(a1'not a2 but x'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2 but x' | deletes a2
+3 A(a1'not a2 but x'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2 but x' | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2 but x' | combines a2>a1
+3 A(a1'not a2 but x'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2 but x' | combines a3>a2
+3 A(a1'not a2 but x'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2 but x' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'not a2 but x'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, a1='not a2 but x' | moves a2 a3 to B
+3 A(a1'not a2 but x'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, a1='not a2', def | nothing
+3 A(a1'not a2'=no def a2 here:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2', def | example in a2,a3,a5
+3 A(a1'not a2'=no def a2 here:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2', def | comment a2 a3
+3 A(a1'not a2'=no def a2 here:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, a1='not a2', def | gloss a2,a3
+3 A(a1'not a2'=no def a2 here:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2', def | gloss a1
+3 A(a1'not a2'=no def a2 here:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2', def | deletes a2
+3 A(a1'not a2'=no def a2 here:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2', def | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2', def | combines a2>a1
+3 A(a1'not a2'=no def a2 here#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2', def | combines a3>a2
+3 A(a1'not a2'=no def a2 here:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a1='not a2', def | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'not a2'=no def a2 here:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, a1='not a2', def | moves a2 a3 to B
+3 A(a1'not a2'=no def a2 here:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, a4='a2' | nothing
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a4='a2' | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a3'a3':latea3 | a4'a2' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a4='a2' | comment a2 a3
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, a4='a2' | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a3'a3 lite' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a4='a2' | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a4='a2' | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a4='a2' | deletes a1
+3 A(a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a4='a2' | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a4='a2' | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2, a4='a2' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a3'a3' | a4'a2' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, a4='a2' | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'a2' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, new a2 | nothing
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2')
+## NOT D a2, new a2 | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2')
+## NOT D a2, new a2 | comment a2 a3
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, new a2 | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2')
+## NOT D a2, new a2 | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2')
+## NOT D a2, new a2 | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2')
+## NOT D a2, new a2 | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2')
+## NOT D a2, new a2 | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2')
+## NOT D a2, new a2 | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2')
+## NOT D a2, new a2 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2')
+## NOT D a2, new a2 | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3' | ?'a2') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2, b1='b1; a2' | nothing
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2')
+## NOT D a2, b1='b1; a2' | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2')
+## NOT D a2, b1='b1; a2' | comment a2 a3
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a2, b1='b1; a2' | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2')
+## NOT D a2, b1='b1; a2' | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2')
+## NOT D a2, b1='b1; a2' | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2')
+## NOT D a2, b1='b1; a2' | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2')
+## NOT D a2, b1='b1; a2' | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2')
+## NOT D a2, b1='b1; a2' | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2')
+## NOT D a2, b1='b1; a2' | merges A>B
+3 B(b1'b1; a2':eb | b2'b2' | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2, b1='b1; a2' | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a2':eb | b2'b2' | a3'a3')
+## NOT D a3 (gloss only), a1='a1; a3' | nothing
+3 A(a1'a1; a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1; a3' | example in a2,a3,a5
+3 A(a1'a1; a3'=def a1:ea:latea3 | a2'a2'=def a2#:latea2 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1; a3' | comment a2 a3
+3 A(a1'a1; a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a1
+## NOT D a3 (gloss only), a1='a1; a3' | gloss a2,a3
+3 A(a1'a1; a3 lite'=def a1:ea | a2'a2 lite'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1; a3' | gloss a1
+3 A(a1'a1 lite; a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1; a3' | deletes a2
+3 A(a1'a1; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1; a3' | deletes a1
+3 A(a2'a2'=def a2# | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1; a3' | combines a2>a1
+3 A(a1'a1; a3'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1; a3' | combines a3>a2
+3 A(a1'a1; a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1; a3' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a3 (gloss only), a1='a1; a3' | moves a2 a3 to B
+3 A(a1'a1; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## NOT D a3 (gloss only), a1='a1, a3' | nothing
+3 A(a1'a1, a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1, a3' | example in a2,a3,a5
+3 A(a1'a1, a3'=def a1:ea | a2'a2'=def a2#:latea2 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1, a3' | comment a2 a3
+3 A(a1'a1, a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a3 (gloss only), a1='a1, a3' | gloss a2,a3
+3 A(a1'a1, a3'=def a1:ea | a2'a2 lite'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1, a3' | gloss a1
+3 A(a1'a1, a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1, a3' | deletes a2
+3 A(a1'a1, a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1, a3' | deletes a1
+3 A(a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1, a3' | combines a2>a1
+3 A(a1'a1, a3'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1, a3' | combines a3>a2
+3 A(a1'a1, a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='a1, a3' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1, a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a3 (gloss only), a1='a1, a3' | moves a2 a3 to B
+3 A(a1'a1, a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## NOT D a3 (gloss only), a1='not a3' | nothing
+3 A(a1'not a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='not a3' | example in a2,a3,a5
+3 A(a1'not a3'=def a1:ea | a2'a2'=def a2#:latea2 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='not a3' | comment a2 a3
+3 A(a1'not a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a3 (gloss only), a1='not a3' | gloss a2,a3
+3 A(a1'not a3'=def a1:ea | a2'a2 lite'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='not a3' | gloss a1
+3 A(a1'not a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='not a3' | deletes a2
+3 A(a1'not a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='not a3' | deletes a1
+3 A(a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='not a3' | combines a2>a1
+3 A(a1'not a3'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='not a3' | combines a3>a2
+3 A(a1'not a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a1='not a3' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'not a3'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a3 (gloss only), a1='not a3' | moves a2 a3 to B
+3 A(a1'not a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## NOT D a3 (gloss only), a4='a3' | nothing
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a4='a3' | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2#:latea2 | a4'a3' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a4='a3' | comment a2 a3
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a3 (gloss only), a4='a3' | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a2'a2 lite'=def a2# | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a4='a3' | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a2'a2'=def a2# | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a4='a3' | deletes a2
+3 A(a1'a1'=def a1:ea | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a4='a3' | deletes a1
+3 A(a2'a2'=def a2# | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a4='a3' | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a4='a3' | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3 (gloss only), a4='a3' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'a3' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a3 (gloss only), a4='a3' | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'a3' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## NOT D a3, dom only | nothing
+3 A(a1'a1; a2'=def a1; def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3, dom only | example in a2,a3,a5
+3 A(a1'a1; a2'=def a1; def a2:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3, dom only | comment a2 a3
+3 A(a1'a1; a2'=def a1; def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a3
+## NOT D a3, dom only | gloss a2,a3
+3 A(a1'a1; a2'=def a1; def a2:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3, dom only | gloss a1
+3 A(a1'a1; a2'=def a1; def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3, dom only | deletes a2
+3 A(a1'a1; a2'=def a1; def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3, dom only | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3, dom only | combines a2>a1
+3 A(a1'a1; a2'=def a1; def a2#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3, dom only | combines a3>a2
+3 A(a1'a1; a2'=def a1; def a2:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a3, dom only | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a2'=def a1; def a2:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a3, dom only | moves a2 a3 to B
+3 A(a1'a1; a2'=def a1; def a2:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a3'a3')
+## NOT D a2 a3, a1='a1; a2; a3' | nothing
+3 A(a1'a1; a2; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 a3, a1='a1; a2; a3' | example in a2,a3,a5
+3 A(a1'a1; a2; a3'=def a1:ea:latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 a3, a1='a1; a2; a3' | comment a2 a3
+3 A(a1'a1; a2; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') ca2@a2 ca3@a1
+## NOT D a2 a3, a1='a1; a2; a3' | gloss a2,a3
+3 A(a1'a1; a2; a3 lite'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 a3, a1='a1; a2; a3' | gloss a1
+3 A(a1'a1 lite; a2; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 a3, a1='a1; a2; a3' | deletes a2
+3 A(a1'a1; a2; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 a3, a1='a1; a2; a3' | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 a3, a1='a1; a2; a3' | combines a2>a1
+3 A(a1'a1; a2; a3'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 a3, a1='a1; a2; a3' | combines a3>a2
+3 A(a1'a1; a2; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT D a2 a3, a1='a1; a2; a3' | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a2; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT D a2 a3, a1='a1; a2; a3' | moves a2 a3 to B
+3 A(a1'a1; a2; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT Move a2 to B | nothing
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## NOT Move a2 to B | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a3'a3':latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#:latea2)
+## NOT Move a2 to B | comment a2 a3
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#) ca2@a2 ca3@a3
+## NOT Move a2 to B | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a3'a3 lite' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2 lite'=def a2#)
+## NOT Move a2 to B | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## NOT Move a2 to B | deletes a2
+3 A(a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT Move a2 to B | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## NOT Move a2 to B | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2')
+## NOT Move a2 to B | combines a3>a2
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2#)
+## NOT Move a2 to B | merges A>B
+3 B(b1'b1':eb | b2'b2' | a2'a2'=def a2# | a1'a1'=def a1:ea | a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT Move a2 to B | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2' | a2'a2'=def a2# | a3'a3')
+## NOT Move a3 to B, delete, b1='b1; a3' | nothing
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2')
+## NOT Move a3 to B, delete, b1='b1; a3' | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2#:latea2 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2')
+## NOT Move a3 to B, delete, b1='b1; a3' | comment a2 a3
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2') ca2@a2 ca3@a3
+## NOT Move a3 to B, delete, b1='b1; a3' | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a2'a2 lite'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2')
+## NOT Move a3 to B, delete, b1='b1; a3' | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2')
+## NOT Move a3 to B, delete, b1='b1; a3' | deletes a2
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2')
+## NOT Move a3 to B, delete, b1='b1; a3' | deletes a1
+3 A(a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2')
+## NOT Move a3 to B, delete, b1='b1; a3' | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2')
+## NOT Move a3 to B, delete, b1='b1; a3' | combines a3>a2
+3 A(a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2')
+## NOT Move a3 to B, delete, b1='b1; a3' | merges A>B
+3 B(b1'b1; a3':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT Move a3 to B, delete, b1='b1; a3' | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1; a3':eb | b2'b2' | a2'a2'=def a2#)
+## NOT Split: a2,a3 new word | nothing
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2# | a3'a3')
+## NOT Split: a2,a3 new word | example in a2,a3,a5
+3 A(a1'a1'=def a1:ea | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#:latea2 | a3'a3':latea3)
+## NOT Split: a2,a3 new word | comment a2 a3
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2# | a3'a3') ca2@a2 ca3@a3
+## NOT Split: a2,a3 new word | gloss a2,a3
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2 lite'=def a2# | a3'a3 lite')
+## NOT Split: a2,a3 new word | gloss a1
+3 A(a1'a1 lite'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2# | a3'a3')
+## NOT Split: a2,a3 new word | deletes a2
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a3'a3')
+## NOT Split: a2,a3 new word | deletes a1
+3 A(a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2# | a3'a3')
+## NOT Split: a2,a3 new word | combines a2>a1
+3 A(a1'a1'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a3'a3')
+## NOT Split: a2,a3 new word | combines a3>a2
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#)
+## NOT Split: a2,a3 new word | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') N(a2'a2'=def a2# | a3'a3')
+## NOT Split: a2,a3 new word | moves a2 a3 to B
+3 A(a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2# | a3'a3')
+## NOT Split, a1 copies a3 | nothing
+3 A(a1'a1; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#)
+## NOT Split, a1 copies a3 | example in a2,a3,a5
+3 A(a1'a1; a3'=def a1:ea:latea3 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#:latea2)
+## NOT Split, a1 copies a3 | comment a2 a3
+3 A(a1'a1; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#) ca2@a2 ca3@a1
+## NOT Split, a1 copies a3 | gloss a2,a3
+3 A(a1'a1; a3 lite'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2 lite'=def a2#)
+## NOT Split, a1 copies a3 | gloss a1
+3 A(a1'a1 lite; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#)
+## NOT Split, a1 copies a3 | deletes a2
+3 A(a1'a1; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N()
+## NOT Split, a1 copies a3 | deletes a1
+3 A(a3'a3' | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#)
+## NOT Split, a1 copies a3 | combines a2>a1
+3 A(a1'a1; a3'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N()
+## NOT Split, a1 copies a3 | combines a3>a2
+3 A(a1'a1; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#)
+## NOT Split, a1 copies a3 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') N(a2'a2'=def a2#)
+## NOT Split, a1 copies a3 | moves a2 a3 to B
+3 A(a1'a1; a3'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3') B(b1'b1':eb | b2'b2') N(a2'a2'=def a2#)
+## NOT M A>B, D a3 | nothing
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | example in a2,a3,a5
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2#:latea2 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | comment a2 a3
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') ca2@a2 ca3@a3
+## NOT M A>B, D a3 | gloss a2,a3
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2 lite'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | gloss a1
+3 B(b1'b1':eb | b2'b2' | a1'a1 lite'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | deletes a2
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | deletes a1
+3 B(b1'b1':eb | b2'b2' | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | combines a2>a1
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | combines a3>a2
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | merges A>B
+3 B(b1'b1':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3 | moves a2 a3 to B
+3 B(b1'b1':eb | b2'b2' | a2'a2'=def a2# | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | nothing
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | example in a2,a3,a5
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2#:latea2 | a4'' | a5'same':latea5 | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | comment a2 a3
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3') ca2@a2 ca3@a3
+## NOT M A>B, D a3, b1='b1, a3' | gloss a2,a3
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2 lite'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | gloss a1
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1 lite'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | deletes a2
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | deletes a1
+3 B(b1'b1, a3':eb | b2'b2' | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | combines a2>a1
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1'=def a1#:ea | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | combines a3>a2
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | merges A>B
+3 B(b1'b1, a3':eb | b2'b2' | a1'a1'=def a1:ea | a2'a2'=def a2# | a4'' | a5'same' | a6'same' | a7'x; a3')
+## NOT M A>B, D a3, b1='b1, a3' | moves a2 a3 to B
+3 B(b1'b1, a3':eb | b2'b2' | a2'a2'=def a2# | a1'a1'=def a1:ea | a4'' | a5'same' | a6'same' | a7'x; a3')

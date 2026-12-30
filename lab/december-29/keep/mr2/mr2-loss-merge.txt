@@ -1,0 +1,94 @@
+next sync SyncResult { CrdtChanges = 0, FwdataChanges = 0 }; before 116 facts
+GONE  A <- LexReference
+GONE  A.DateCreated=126256
+GONE  A.MorphoSyntaxAnalyses[MoStemMsa]
+GONE  A.MorphoSyntaxAnalyses/ <- WfiMorphBundle msa
+GONE  A.MorphoSyntaxAnalyses/.PartOfSpeech->PartOfSpeech
+GONE  A.MorphoSyntaxAnalyses/.InflectionClass->MoInflClass
+GONE  A.MorphoSyntaxAnalyses/.OwningFlid=5002009
+GONE  A.MorphoSyntaxAnalyses/.ClassID=5001
+GONE  A.Bibliography=biblio
+GONE  A.Etymology[LexEtymology]
+GONE  A.Etymology/.Form=etyform
+GONE  A.Etymology/.Gloss=etygloss
+GONE  A.Etymology/.Language->CmPossibility
+GONE  A.Etymology/.OwningFlid=5002013
+GONE  A.Etymology/.ClassID=5113
+GONE  A.Restrictions=restr
+GONE  A.SummaryDefinition=summary
+GONE  A.DoNotUseForParsing
+GONE  A.LexemeForm <- WfiMorphBundle form
+GONE  A.LexemeForm.IsAbstract
+GONE  A.LexemeForm.numF=4
+GONE  A.LexemeForm.dateF=Tuesday, January 02, 1990
+GONE  A.LexemeForm.textF=ctext
+GONE  A.LexemeForm.multiF=cmulti
+GONE  A.LexemeForm.itemF->CmLocation
+GONE  A.LexemeForm.listF->CmLocation
+GONE  A.AlternateForms[MoStemAllomorph]
+GONE  A.AlternateForms/.Form=allo
+GONE  A.AlternateForms/.MorphType->MoMorphType
+GONE  A.AlternateForms/.OwningFlid=5002030
+GONE  A.AlternateForms/.ClassID=5045
+GONE  A.Pronunciations[LexPronunciation]
+GONE  A.Pronunciations/.Form=pron
+GONE  A.Pronunciations/.Location->CmLocation
+GONE  A.Pronunciations/.OwningFlid=5002031
+GONE  A.Pronunciations/.ClassID=5014
+GONE  A.ImportResidue=import
+GONE  A.numE=4
+GONE  A.dateE=Tuesday, January 02, 1990
+GONE  A.textE=ctext
+GONE  A.multiE=cmulti
+GONE  A.itemE->CmLocation
+GONE  A.listE->CmLocation
+NEW   A.DateCreated=134430
+NEW   B <- LexReference
+NEW   B.MorphoSyntaxAnalyses[MoStemMsa]
+NEW   B.MorphoSyntaxAnalyses/ <- WfiMorphBundle msa
+NEW   B.MorphoSyntaxAnalyses/ <- LexSense
+NEW   B.MorphoSyntaxAnalyses/.PartOfSpeech->PartOfSpeech
+NEW   B.MorphoSyntaxAnalyses/.InflectionClass->MoInflClass
+NEW   B.MorphoSyntaxAnalyses/.OwningFlid=5002009
+NEW   B.MorphoSyntaxAnalyses/.ClassID=5001
+NEW   B.Bibliography=biblio
+NEW   B.Etymology[LexEtymology]
+NEW   B.Etymology/.Form=etyform
+NEW   B.Etymology/.Gloss=etygloss
+NEW   B.Etymology/.Language->CmPossibility
+NEW   B.Etymology/.OwningFlid=5002013
+NEW   B.Etymology/.ClassID=5113
+NEW   B.Restrictions=restr
+NEW   B.SummaryDefinition=summary
+NEW   B.DoNotUseForParsing
+NEW   B.AlternateForms[MoStemAllomorph]
+NEW   B.AlternateForms/ <- WfiMorphBundle form
+NEW   B.AlternateForms/.Form=A
+NEW   B.AlternateForms/.MorphType->MoMorphType
+NEW   B.AlternateForms/.IsAbstract
+NEW   B.AlternateForms/.numF=4
+NEW   B.AlternateForms/.dateF=Tuesday, January 02, 1990
+NEW   B.AlternateForms/.textF=ctext
+NEW   B.AlternateForms/.multiF=cmulti
+NEW   B.AlternateForms/.itemF->CmLocation
+NEW   B.AlternateForms/.listF->CmLocation
+NEW   B.AlternateForms/.OwningFlid=5002030
+NEW   B.AlternateForms/.ClassID=5045
+NEW   B.AlternateForms[MoStemAllomorph]
+NEW   B.AlternateForms/.Form=allo
+NEW   B.AlternateForms/.MorphType->MoMorphType
+NEW   B.AlternateForms/.OwningFlid=5002030
+NEW   B.AlternateForms/.OwnOrd=1
+NEW   B.AlternateForms/.ClassID=5045
+NEW   B.Pronunciations[LexPronunciation]
+NEW   B.Pronunciations/.Form=pron
+NEW   B.Pronunciations/.Location->CmLocation
+NEW   B.Pronunciations/.OwningFlid=5002031
+NEW   B.Pronunciations/.ClassID=5014
+NEW   B.ImportResidue=import
+NEW   B.numE=4
+NEW   B.dateE=Tuesday, January 02, 1990
+NEW   B.textE=ctext
+NEW   B.multiE=cmulti
+NEW   B.itemE->CmLocation
+NEW   B.listE->CmLocation

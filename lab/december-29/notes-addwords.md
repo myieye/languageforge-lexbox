@@ -79,3 +79,14 @@ Unit: whole viewer suite 1605 before the last test-only commit. svelte-check and
 8. A failed deletion shows the word again with a red mark; "try again" there saves it rather than deletes it.
 9. Two topics pictures in a row: the arrow skips the 9 top pictures and goes through the level below.
 - PAUSED on request (quota). Everything is pushed: #307 at d850312df, #305 cf4f79074, #306 72f3bb645. Next step: read the CI run of the branch, then point 1 above.
+
+## From the coordinator, 16:58 UTC
+CI run 52555115178 of #307: only WebKit failed, twice each: add-words.test.ts:51, :63, :86, :94 (phone). Clicks time out, and one "toBeInViewport" fails. Treat it as a real fault on iPhones until shown otherwise. Log: /tmp/run/j162607386384.log
+
+## Review and finish (second helper), 21:30 UTC
+- Head 025d501a7 on #307, ac25e7120 on #306, #305 unchanged. claude/everything 3d0805720 is merged in.
+- WebKit: Playwright's WebKit on Linux has no MediaRecorder and its microphone mock fails too. The tests bring a small recorder of their own when there is none. To try that in Chromium: delete window.MediaRecorder at the top of the init script.
+- Fixed: words left when a project closed were not taken up again in the same window (the lock was never released); a later photo put old text back over a correction made elsewhere; a failed conversion blocked the word for good (now saved as recorded); leaving between word and meaning doubled the word; an emptied field overwrote the last word; hanging search on a lost connection; playing after leaving or into a call; the bin during a recording; languages not loaded yet at the start; affixes on a word with a photo.
+- Real app: seed and sync come from claude/lab-tryout (Tryout, needs Templates from the sil.lcmodel package). Scripts were in the scratchpad: real.mjs, kill.mjs (kills app and browser), r2.mjs (closing a project).
+- Decisions: hold to talk works beside press twice. While recording everything but the stop button is inert. Meanings are compared exactly, case aside, in the first analysis language.
+- Open: a planted bug "the last word plays into the next recording" is not caught; "full device" of IndexedDB itself has no test; real phones; FW Lite Web's changing port; a first way in for people who can't read.

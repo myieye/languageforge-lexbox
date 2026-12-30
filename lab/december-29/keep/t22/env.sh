@@ -1,0 +1,1 @@
+export T=/tmp/claude-0/-home-user/b79e1262-c717-5fd2-a2d8-4223995ea084/scratchpad/t22 TRYOUT_ROOT=/tmp/claude-0/-home-user/b79e1262-c717-5fd2-a2d8-4223995ea084/scratchpad/t22 PATH=/root/.dotnet:$PATH DOTNET_ROOT=/root/.dotnet TZ=Europe/Vienna Analytics__Enabled=false

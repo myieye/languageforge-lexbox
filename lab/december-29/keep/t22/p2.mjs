@@ -1,0 +1,22 @@
+import {start,shot,sleep,log,words,find,brief,png,T,exchange} from './lib.mjs';
+const {ctx,page}=await start('A');
+await page.goto('/project/lab/add-words',{timeout:120000}); await page.getByRole('button',{name:'Record a word'}).waitFor({timeout:120000}); await sleep(1500);
+const n0=(await words('A')).length;
+const saved=()=>page.waitForFunction(()=>document.querySelector('[data-testid=word-card]')?.dataset.status!=='saving',null,{timeout:60000});
+const W=page.getByLabel(/^Word /), M=page.getByLabel(/^Meaning /);
+const type=async(w,m)=>{await W.fill(w);await W.press('Enter');await M.fill(m);await M.press('Enter');await saved();await sleep(250)};
+await page.locator('header button').nth(1).click(); await sleep(600); await shot(page,'p2-topics');
+await page.getByRole('dialog').getByRole('button').nth(4).click(); await sleep(600); await shot(page,'p2-topics2');
+log('dialog',(await page.getByRole('dialog').count())&&await page.getByRole('dialog').getByRole('button').evaluateAll(b=>b.map(x=>x.getAttribute('aria-label')||x.innerText).slice(0,40)));
+const d=page.getByRole('dialog'); if(await d.count()){ await d.getByRole('button').nth(3).click(); await sleep(600);} if(await d.count()) await page.keyboard.press('Escape');
+await sleep(500);
+await type('khoma','wall'); await type('khoma','wall'); await sleep(400); await shot(page,'p2-dup');
+await type('denga','roof'); await type('dzenje','hole'); await type('nyumba','house'); await sleep(300);await shot(page,'p2-dup2');
+await type('nyumba','home'); await type('-ku','at'); await type('ผู้หญิง','woman'); await type('بيت','house');
+await type('msika','market');
+for(const [i,w] of ['mtengo','duwa'].entries()){await page.getByTestId('photo-file').setInputFiles({name:`t${i}.png`,mimeType:'image/png',buffer:png});await sleep(300);await saved();await type(w,w+' plant')}
+await sleep(1000); await shot(page,'p2-end');
+log('added',(await words('A')).length-n0);
+for(const e of (await words('A')).filter(e=>/khoma|denga|dzenje|nyumba|ku|หญิง|بيت|msika|mtengo|duwa/.test(JSON.stringify(e.lexemeForm)))) log(brief(e));
+await exchange('A');
+await ctx.close();

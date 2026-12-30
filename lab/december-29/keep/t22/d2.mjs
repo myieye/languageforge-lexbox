@@ -1,0 +1,15 @@
+import {start,shot,sleep,log,words,find,brief,open,openMenu,exchange,cli,png,T} from './lib.mjs'; import fs from 'fs';
+const {ctx,page}=await start('B'); const a=await start('A'); const p=a.page;
+await p.goto('/project/lab/add-words'); await p.getByRole('button',{name:'Record a word'}).waitFor({timeout:60000}); await sleep(1200);
+const W=p.getByLabel(/^Word /), M=p.getByLabel(/^Meaning /); const saved=async()=>{await sleep(400);await p.waitForFunction(()=>document.querySelector('[data-testid=word-card]')?.dataset.status!=='saving',null,{timeout:60000})};
+const type=async(w,m)=>{await W.fill(w);await W.press('Enter');await M.fill(m);await M.press('Enter');await saved()};
+await type('mphika','pot'); await exchange('A','B');
+const i=(await find('B','mphika'))[0];await open(page,i.id);await openMenu(page,'Merge with...');await page.getByRole('dialog').getByRole('textbox').fill('denga');await sleep(1000);await page.getByTestId('merge-candidate').filter({hasText:'denga'}).first().click();await page.getByTestId('merge-preview').waitFor();await sleep(500);
+await page.getByRole('button',{name:'Keep the other word'}).click();await sleep(500);await page.getByRole('button',{name:'Merge words'}).click();await sleep(1500);
+await exchange('B','A'); await sleep(800);
+const rec=p.getByRole('button',{name:'Record a word'}), stop=p.getByRole('button',{name:'Stop recording'}); await rec.click();await stop.waitFor();await sleep(1300);await stop.click();await sleep(4000);await saved();
+for(const w of ['denga','mphika'])for(const e of await find('A',w))log(brief(e));
+await type('chipewa','hat'); await exchange('A'); cli('sync'); fs.writeFileSync(T+'/ops3.txt','movesense|chipewa|hat|dzuwa\n'); cli('fw','all',T+'/ops3.txt'); cli('sync'); await exchange('A','B');
+await p.getByTestId('photo-file').setInputFiles({name:'y.png',mimeType:'image/png',buffer:png}); await sleep(4000);
+for(const w of ['chipewa'])for(const e of await find('A',w))log(brief(e));
+await ctx.close(); await a.ctx.close();

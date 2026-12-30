@@ -1,0 +1,7 @@
+import {start,shot,sleep,log,words,find,brief,open,openMenu,exchange,btns,cli,T} from './lib.mjs'; import fs from 'fs';
+const by=async(d,id)=>(await words(d)).find(e=>e.id===id); const cf=async(id)=>log(JSON.stringify((await by('B',id))?.customFields));
+const {ctx,page}=await start('B'); const m=(await find('B','maji'))[0], d=(await find('B','denga'))[0];
+await open(page,m.id); await openMenu(page,'Merge with...'); await page.getByRole('dialog').getByRole('textbox').fill('denga'); await sleep(1000); await page.getByTestId('merge-candidate').filter({hasText:'denga'}).first().click(); await page.getByTestId('merge-preview').waitFor(); await sleep(700);
+log(await page.getByText(/ stays\. /).innerText()); log(await page.getByTestId('merge-choice').allInnerTexts()); log('summary',await page.getByTestId('merge-summary').innerText()); await page.setViewportSize({width:1300,height:1500}); await shot(page,'j1');
+await page.getByRole('button',{name:'Merge words'}).click(); await sleep(1500); await cf(m.id); await cf(d.id); await exchange('B'); cli('sync'); cli('sync');
+const s=(await by('B',m.id))?m.id:d.id; await open(page,s); await openMenu(page,/History/); await sleep(900); await page.getByRole('dialog').getByRole('button',{name:'Undo merge'}).click(); await sleep(1500); await cf(m.id); await cf(d.id); await exchange('B'); cli('sync'); await exchange('B','A'); cli('check'); await ctx.close();

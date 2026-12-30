@@ -1,0 +1,17 @@
+import {start,shot,sleep,log,words,find,brief,open,openMenu,exchange,put,fld,btns,cli,T,PORT,png} from './lib.mjs'; import fs from 'fs';
+const id=()=>crypto.randomUUID(); const i=id(); const w='kusewa'+Math.floor(Math.random()*999);
+const S=g=>({id:id(),entryId:i,gloss:{en:g},definition:{},semanticDomains:[],exampleSentences:[],pictures:[]});
+const e={id:i,lexemeForm:{seh:w},citationForm:{},literalMeaning:{},note:{},morphType:'Stem',senses:['g1','g2','g3','g4','g5'].map(S),components:[],complexForms:[],complexFormTypes:[],variantOf:[],variants:[],publishIn:[]};
+log((await fetch(`http://localhost:${PORT.B}/api/test/lab/add-new-entry`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(e)})).status);
+await exchange('B'); cli('sync');
+const {ctx,page}=await start('B'); await open(page,i);
+const sec=n=>page.getByRole('button',{name:'Delete Meaning '+n,exact:true}).locator('xpath=ancestor::*[.//*[@data-field-id="gloss"]][1]');
+const more=async(n,text)=>{const m=page.getByRole('button',{name:'More fields'}).nth(n);await m.click();await sleep(300);await page.getByRole('menuitem',{name:'Usage tips'}).click();await sleep(400);await page.keyboard.type(text);await page.keyboard.press('Tab');await sleep(500)};
+await more(2,'tip on 2'); await more(2,'tip on 3'); await more(2,'tip on 4');
+const addEx=async(n,text)=>{await page.getByRole('button',{name:'Add Example'}).nth(n-1).click();const d=page.getByRole('dialog');await d.waitFor();await sleep(400);await put(page,fld(d,'sentence'),text);await d.getByRole('button',{name:/^Add Example/}).click();await d.waitFor({state:'hidden'})};
+await addEx(2,'ex on 2'); await addEx(3,'ex on 3'); await addEx(4,'ex on 4'); await addEx(5,'ex on 5');
+await put(page,fld(page,'gloss',4),'g3 edited');
+log('B',brief((await find('B',w))[0]));
+fs.writeFileSync(T+'/ops.txt',`mergesense|${w}|g2|g1\ndelsense|${w}|g3\nmovesense|${w}|g4|dzuwa\ndelsense|${w}|g5`); cli('fw','all',T+'/ops.txt');
+await exchange('B'); cli('sync'); await exchange('B','A'); await sleep(800); await shot(page,'m1');
+for(const x of [w,'dzuwa'])for(const e of await find('B',x))log(brief(e)); cli('check'); await ctx.close();

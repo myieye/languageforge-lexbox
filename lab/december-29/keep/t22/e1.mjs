@@ -1,0 +1,11 @@
+import {start,shot,sleep,log,words,find,brief,open,openMenu,exchange,cli,put,fld,T} from './lib.mjs'; import fs from 'fs';
+const {ctx,page}=await start('B');
+const ops=(...l)=>{fs.writeFileSync(T+'/ops.txt',l.join('\n'));cli('fw','all',T+'/ops.txt')};
+const merge=async(into,other)=>{const i=(await find('B',into))[0];await open(page,i.id);await openMenu(page,'Merge with...');await page.getByRole('dialog').getByRole('textbox').fill(other);await sleep(1000);await page.getByTestId('merge-candidate').filter({hasText:other}).first().click();await page.getByTestId('merge-preview').waitFor();await sleep(500);log((await page.getByText(/ stays\. /).innerText()));await page.getByRole('button',{name:'Merge words'}).click();await sleep(1500);return i.id};
+await merge('moto','nyama'); log(brief((await find('B','moto'))[0])??brief((await find('B','nyama'))[0]));
+await exchange('B'); cli('sync'); ops('delfield|Elder name','delfield|Usage tips','addfield|sense|Usage tips','tip|maji|new tip'); cli('sync'); await exchange('B','A'); await sleep(1000);
+for(const w of ['moto','nyama','maji'])for(const e of await find('B',w))log(brief(e));
+await openMenu(page,/History/); await sleep(900); await shot(page,'e1-hist'); const dlg=page.getByRole('dialog'); await dlg.getByRole('button',{name:'Undo merge'}).click(); await sleep(1500); log(await page.locator('[data-sonner-toast],[role=status],[role=alert]').allInnerTexts()); await page.keyboard.press('Escape');
+for(const w of ['moto','nyama'])for(const e of await find('B',w))log(brief(e));
+await exchange('B'); cli('sync'); cli('sync'); await exchange('B','A'); for(const w of ['moto','nyama','maji'])for(const e of await find('B',w))log(brief(e)); await open(page,(await find('B','maji'))[0].id); await shot(page,'e1-maji'); cli('check');
+await ctx.close();

@@ -1,0 +1,1 @@
+import {log,words,brief} from './lib.mjs'; const [d,...ws]=process.argv.slice(2); for(const e of await words(d)) if(ws.some(w=>JSON.stringify(e.lexemeForm).includes(w)||e.id.startsWith(w))) log(e.id.slice(0,8),brief(e));
