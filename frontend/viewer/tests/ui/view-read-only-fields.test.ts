@@ -1,0 +1,122 @@
+import {expect, test, type Page} from '@playwright/test';
+import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
+import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import {DemoProjectPage} from './demo-project.page';
+
+const EDITABLE = [
+  'input:not([readonly]):not([disabled]):not([type=file])',
+  '[contenteditable=true]',
+  '[role=combobox]',
+  // the lock, a menu that only opens and downloads, playing and following a link are fine; these write
+  'button:has(.i-mdi-plus)', 'button:has(.i-mdi-pencil)', 'button:has(.i-mdi-delete)', 'button:has(.i-mdi-microphone)',
+].join(', ');
+
+/** Opens a word in a view that has every field, read-only where `readOnly` says so */
+async function openWord(page: Page, readOnly: (fieldId: string) => boolean): Promise<{entryId: string, fieldIds: string[]}> {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {id: entryId} = await projectPage.api.createEntryWithForms({seh: '0000'});
+  await page.evaluate(async (entryId) => {
+    const {demoApi: api} = window.__PLAYWRIGHT_UTILS__;
+    const senseId = crypto.randomUUID();
+    await api.createSense(entryId, {
+      id: senseId, entryId, gloss: {en: 'my gloss'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: [],
+    });
+    await api.createExampleSentence(entryId, senseId, {
+      id: crypto.randomUUID(), senseId, translations: [], reference: {spans: []}, sentence: {seh: {spans: [{text: 'my sentence', ws: 'seh'}]}},
+    });
+  }, entryId);
+  await projectPage.entriesList.entryRows.filter({hasText: '0000'}).click();
+
+  // Classic shows every field there is, so a new one is tested here without being listed
+  await selectView(page, 'FieldWorks Classic');
+  await expect(page.locator('[data-field-id="publishIn"]')).toBeVisible();
+  const fieldIds = await page.locator('[data-field-id]:visible').evaluateAll(fields =>
+    [...new Set(fields.map(field => field.getAttribute('data-field-id')!))]);
+  expect(fieldIds.length).toBeGreaterThanOrEqual(17);
+
+  const fields = fieldIds.map(fieldId => ({fieldId, isReadOnly: readOnly(fieldId)}));
+  await page.evaluate(({fields, base}) => window.__PLAYWRIGHT_UTILS__.addCustomView({
+    id: crypto.randomUUID(), name: 'Test view', base, entryFields: fields, senseFields: fields, exampleFields: fields,
+  }), {fields, base: ViewBase.FwLite});
+  await selectView(page, 'Test view');
+  return {entryId, fieldIds};
+}
+
+async function selectView(page: Page, name: string) {
+  await page.locator('button:has(.i-mdi-layers)').first().click();
+  await page.getByRole('radio', {name}).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('radio', {name})).toBeHidden();
+}
+
+test('every field can be made read-only, and says why', async ({page}) => {
+  const {fieldIds} = await openWord(page, () => true);
+  for (const fieldId of fieldIds) {
+    const field = page.locator(`[data-field-id="${fieldId}"]`);
+    await expect(field.first(), fieldId).toBeVisible();
+    await expect(field.locator(EDITABLE), fieldId).toHaveCount(0);
+    // The morph type of an existing word can't be changed in any view, so the view isn't the reason
+    if (fieldId !== 'morphType') await expect(field.locator('button:has(.i-mdi-lock-outline)').first(), fieldId).toBeVisible();
+  }
+  // Nothing of a meaning or an example can be changed, so they can't be added, moved or deleted either
+  await expect(page.getByRole('button', {name: /Add (Meaning|Example)/})).toHaveCount(0);
+
+  await page.locator('[data-field-id="gloss"] button:has(.i-mdi-lock-outline)').click();
+  await expect(page.getByText('The view "Test view" shows this field')).toBeVisible();
+});
+
+test('the same fields can be edited when the view says nothing', async ({page}) => {
+  const {fieldIds} = await openWord(page, () => false);
+  for (const fieldId of fieldIds.filter(id => id !== 'morphType')) {
+    await expect(page.locator(`[data-field-id="${fieldId}"]`).locator(EDITABLE).first(), fieldId).toBeVisible();
+  }
+  await expect(page.locator('button:has(.i-mdi-lock-outline)')).toHaveCount(0);
+});
+
+test('another field can still be edited, and a new meaning can have a read-only field', async ({page}) => {
+  const {entryId} = await openWord(page, id => id === 'gloss' || id === 'lexemeForm');
+  await page.locator('[data-field-id="citationForm"] input').first().fill('changed');
+  await page.keyboard.press('Tab');
+  await expect.poll(() => page.evaluate(async id =>
+    Object.values((await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.citationForm), entryId)).toContain('changed');
+
+  await page.getByRole('button', {name: 'Add Meaning'}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('[data-field-id="gloss"] input').first().fill('new gloss');
+  await expect(dialog.locator('button:has(.i-mdi-lock-outline)')).toHaveCount(0);
+  await dialog.getByRole('button', {name: 'Add Meaning'}).click();
+  await expect(page.locator('[data-field-id="gloss"] input[readonly]').and(page.locator(':visible')).first()).toBeVisible();
+  await expect.poll(() => page.evaluate(async id =>
+    (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses.length, entryId)).toBe(2);
+});
+
+for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) {
+  test(`a manager makes a field read-only (${viewport.width} px)`, async ({page}, testInfo) => {
+    await page.setViewportSize(viewport);
+    await new DemoProjectPage(page).goto();
+    const id = await page.evaluate(async ({base, role}) => {
+      const {addCustomView, setProjectRole} = window.__PLAYWRIGHT_UTILS__;
+      setProjectRole(role);
+      return (await addCustomView({
+        id: crypto.randomUUID(), name: 'Mine', base,
+        entryFields: [{fieldId: 'lexemeForm'}, {fieldId: 'note', isReadOnly: true}, {fieldId: 'fromTheFuture', isReadOnly: true}],
+        senseFields: [{fieldId: 'gloss'}], exampleFields: [],
+      })).id;
+    }, {base: ViewBase.FwLite, role: UserProjectRole.Manager});
+    await page.locator('button:has(.i-mdi-layers)').first().click();
+    await page.getByRole('button', {name: 'Manage views'}).click();
+    await page.getByRole('button', {name: 'Edit Mine'}).click();
+    const edit = page.getByRole('dialog', {name: 'Edit Custom View'});
+    await edit.getByRole('button', {name: 'Gloss: can be edited'}).click();
+    await edit.getByRole('button', {name: 'Note: read-only'}).click();
+    await expect(edit.getByRole('button', {name: /^Definition:/})).toHaveCount(0);
+    await testInfo.attach('form', {body: await page.screenshot(), contentType: 'image/png'});
+    if (process.env.SHOT) await page.screenshot({path: `${process.env.SHOT}-${viewport.width}.png`});
+    await edit.getByRole('button', {name: 'Save View'}).click();
+    await expect(edit).toBeHidden();
+    const saved = await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getCustomView(id), id);
+    const marks = [...saved!.entryFields, ...saved!.senseFields].filter(f => f.isReadOnly).map(f => f.fieldId);
+    expect(marks).toEqual(['fromTheFuture', 'gloss']);
+  });
+}

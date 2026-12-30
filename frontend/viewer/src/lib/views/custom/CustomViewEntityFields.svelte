@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends EntityType">
   import * as Checkbox from '$lib/components/ui/checkbox';
+  import {Button} from '$lib/components/ui/button';
   import {t} from 'svelte-i18n-lingui';
 
   import {type EntityType, getEntityConfig, entityFieldIds, isBorrowedField} from '$lib/views/entity-config';
@@ -32,6 +33,11 @@
     onchange();
   }
 
+  function toggleReadOnly(fieldId: string) {
+    items = items.map((item) => item.fieldId === fieldId ? {...item, isReadOnly: !item.isReadOnly} : item);
+    onchange();
+  }
+
   function isChecked(fieldId: string): boolean {
     const followed = isBorrowedField(entityType, fieldId) ? entryItems : items;
     return followed.some((item) => item.fieldId === fieldId);
@@ -48,14 +54,29 @@
       {@const checkboxId = `field-${entityType}-${fieldId as string}`}
       {@const field = pt($tvt(entity[fieldId].label), baseView)}
       {@const entryEntity = pt($tvt(getEntityConfig('entry').$label), baseView)}
-      <Checkbox.Item
-        id={checkboxId}
-        checked={isChecked(fieldId)}
-        disabled={isBorrowedField(entityType, fieldId)}
-        onCheckedChange={(checked) => toggle(fieldId, !!checked)}
-        label={field}
-        hint={isBorrowedField(entityType, fieldId) ? $t`Same as ${entryEntity} › ${field}` : undefined}
-      />
+      {@const readOnly = items.some((item) => item.fieldId === fieldId && item.isReadOnly)}
+      <div class="flex items-center justify-between gap-2">
+        <Checkbox.Item
+          id={checkboxId}
+          checked={isChecked(fieldId)}
+          disabled={isBorrowedField(entityType, fieldId)}
+          onCheckedChange={(checked) => toggle(fieldId, !!checked)}
+          label={field}
+          hint={isBorrowedField(entityType, fieldId) ? $t`Same as ${entryEntity} › ${field}` : undefined}
+        />
+        {#if isChecked(fieldId) && !isBorrowedField(entityType, fieldId)}
+          <Button
+            variant="ghost"
+            size="xs"
+            class={readOnly ? undefined : 'text-muted-foreground'}
+            icon={readOnly ? 'i-mdi-lock-outline' : 'i-mdi-pencil-outline'}
+            aria-label={readOnly ? $t`${field}: read-only` : $t`${field}: can be edited`}
+            onclick={() => toggleReadOnly(fieldId)}
+          >
+            {readOnly ? $t`Read-only` : $t`Can be edited`}
+          </Button>
+        {/if}
+      </div>
     {/each}
   </Checkbox.Group>
 </div>

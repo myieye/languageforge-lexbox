@@ -20,6 +20,7 @@
   import {watch} from 'runed';
   import {computeCommandScore} from 'bits-ui';
   import BadgeList from './badge-list.svelte';
+  import {useFieldReadonly} from '../editor/field/field-root.svelte';
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
@@ -59,7 +60,6 @@
 
   const {
     options,
-    readonly = false,
     idSelector,
     labelSelector,
     placeholder,
@@ -70,6 +70,8 @@
     showSelectedGroup = true,
     onchange,
   } = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const readonly = $derived(fieldReadonly.current);
 
   function getId(value: Value): Primitive {
     if (typeof idSelector === 'function') return idSelector(value);

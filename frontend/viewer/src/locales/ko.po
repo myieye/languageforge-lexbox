@@ -189,6 +189,18 @@ msgstr "{0} 해결됨"
 msgid "{0} Server"
 msgstr "{0} 서버"
 
+#: src/lib/views/custom/CustomViewEntityFields.svelte
+msgid "{0}: can be edited"
+msgstr ""
+
+#: src/lib/views/custom/CustomViewEntityFields.svelte
+msgid "{0}: read-only"
+msgstr ""
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "{0}: read-only in this view"
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -886,6 +898,10 @@ msgstr "카메라"
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Can access the internet (and could send dictionary data there)"
+msgstr ""
+
+#: src/lib/views/custom/CustomViewEntityFields.svelte
+msgid "Can be edited"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
@@ -3855,12 +3871,17 @@ msgid "Read this project's dictionary"
 msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
+#: src/lib/views/custom/CustomViewEntityFields.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/ProjectDropdown.svelte
 #: src/project/browse/ReadonlyChip.svelte
 #: src/project/browse/ReadonlyChip.svelte
 msgid "Read-only"
 msgstr "읽기 전용"
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "Read-only in this view"
+msgstr ""
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Read-only: cannot change your dictionary"
@@ -4907,6 +4928,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
+msgstr ""
+
+#: src/lib/components/editor/field/field-title.svelte
+msgid "The view \"{0}\" shows this field, but doesn't let you change it. To change it, choose another view."
 msgstr ""
 
 #. Relevant view: Lite

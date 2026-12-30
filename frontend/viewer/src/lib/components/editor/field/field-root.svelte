@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import {Context} from 'runed';
+  import {untrack} from 'svelte';
   import type {FieldId} from '$lib/views/entity-config';
   const fieldIdSymbol = Symbol('fw-lite-field-id');
   class FieldRootState {
@@ -8,9 +9,26 @@
     labelId: string;
     fieldId? = $state<FieldId>();
     label? = $state<string>();
+    readonly #readonlyInView: () => boolean;
+    /** Editors that could be used if the view didn't make the field read-only */
+    #blockedEditors = $state(0);
 
-    constructor(labelId: string) {
+    constructor(labelId: string, readonlyInView: () => boolean) {
       this.labelId = labelId;
+      this.#readonlyInView = readonlyInView;
+    }
+
+    get readonlyInView(): boolean {
+      return this.#readonlyInView();
+    }
+
+    get blockedByView(): boolean {
+      return this.#blockedEditors > 0;
+    }
+
+    blockEditor(): () => void {
+      untrack(() => this.#blockedEditors++);
+      return () => this.#blockedEditors--;
     }
   }
 
@@ -30,17 +48,38 @@
   export function tryUseFieldBody(): FieldBodyStateProps | undefined {
     return fieldRootContext.getOr(undefined);
   }
+
+  /**
+   * Whether an editor is read-only: because it was told so, or because the view shows its field as read-only.
+   * Every editor that is used in a field has to ask this, so that the object editors don't have to know about the view.
+   */
+  export function useFieldReadonly(own: () => boolean | undefined): {readonly current: boolean} {
+    const field = tryUseFieldBody();
+    $effect(() => {
+      if (field?.readonlyInView && !own()) return field.blockEditor();
+    });
+    return {
+      get current() {
+        return !!own() || !!field?.readonlyInView;
+      },
+    };
+  }
 </script>
 
 <script lang="ts">
   import {cn} from '$lib/utils';
+  import {isReadOnlyIn} from '$lib/views/view-data';
+  import {useViewService} from '$lib/views/view-service.svelte';
   import type {WithElementRef} from 'bits-ui';
   import type {HTMLAttributes} from 'svelte/elements';
 
   type FieldRootProps = {fieldId?: FieldId} & WithElementRef<HTMLAttributes<HTMLDivElement>>;
 
   const fieldLabelId = $props.id();
-  const fieldProps = usesFieldRoot(new FieldRootState(fieldLabelId));
+  const viewService = useViewService();
+  const fieldProps = usesFieldRoot(
+    new FieldRootState(fieldLabelId, () => isReadOnlyIn(viewService.currentView, fieldId)),
+  );
   $effect(() => {
     fieldProps.fieldId = fieldId;
   });

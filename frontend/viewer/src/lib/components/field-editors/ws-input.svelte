@@ -1,7 +1,7 @@
 <script lang="ts">
   import type {IWritingSystem} from '$lib/dotnet-types';
   import type {ReadonlyDeep} from 'type-fest';
-  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
+  import {tryUseFieldBody, useFieldReadonly} from '../editor/field/field-root.svelte';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
 
   const fieldBodyProps = tryUseFieldBody();
@@ -19,7 +19,9 @@
     autofocus?: boolean;
   } = $props();
 
-  const {readonly = false, writingSystem: ws, onchange} = $derived(constProps);
+  const {writingSystem: ws, onchange} = $derived(constProps);
+  const fieldReadonly = useFieldReadonly(() => constProps.readonly);
+  const readonly = $derived(fieldReadonly.current);
 </script>
 
 <StompSafeInput
