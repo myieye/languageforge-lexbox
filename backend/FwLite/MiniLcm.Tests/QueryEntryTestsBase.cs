@@ -1112,6 +1112,7 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     [InlineData("HOUSE", "bbb:House|aa:houses")]
     [InlineData("ete", "bbb:\u00E9t\u00E9|aa:eter")]
     [InlineData("\u00E9t\u00E9", "bbb:ete|aa:\u00E9t\u00E9s")]
+    [InlineData("flor", "bbb:flor|aa:fl\u00F3r|a:flor, rosa")] // exact diacritics first, as in the word
     [InlineData("big house", "bbb:big house|aa:a big house")]
     [InlineData("house", "longhouse|longhouses:shed|aa:house")] // matches in the word stay first
     // the best gloss of a word counts
