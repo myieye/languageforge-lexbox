@@ -138,6 +138,36 @@ test.describe('Allomorphs', () => {
     expect(marker).toBeLessThan(2);
   });
 
+  test('an entry opened from the reversal index has them above its subsenses, and one can be added there', async ({page}) => {
+    await open(page, [allomorph('allomain', {isLexemeForm: true}), allomorph('im')], MorphTypeKind.Prefix, {morphType: MorphTypeKind.Prefix});
+    await page.evaluate(async ({entryId}) => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const [parentId, childId] = [crypto.randomUUID(), crypto.randomUUID()];
+      for (const [id, gloss, parentSenseId] of [[parentId, 'into'], [childId, 'inside', parentId]]) {
+        await demoApi.createSense(entryId, {
+          id, entryId, parentSenseId, gloss: {en: gloss}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: [],
+        });
+      }
+      demoApi.setReversalIndexes({en: [{id: 'into', text: 'into', senseIds: [parentId]}]});
+    }, {entryId});
+    await page.getByRole('button', {name: 'Reversal index', exact: true}).click();
+    await page.locator('[data-reversal-id="into"]').getByRole('link').click();
+
+    const senses = page.getByRole('heading', {level: 2, name: /^Sense \d/});
+    await expect(senses).toHaveText(['Sense 1', 'Sense 1.1'], {useInnerText: true});
+    const lines = field(page).getByRole('list', {name: 'Allomorphs'}).getByRole('listitem');
+    await expect(lines).toHaveText(/^\s*im-\s*$/);
+    const [shown, sense] = await Promise.all([field(page).boundingBox(), senses.first().boundingBox()]);
+    expect(sense!.y).toBeGreaterThanOrEqual(shown!.y + shown!.height);
+
+    await field(page).getByRole('button', {name: 'Allomorph', exact: true}).click();
+    await page.getByRole('dialog').getByRole('textbox').first().fill('ir');
+    await page.getByRole('dialog').getByRole('button', {name: 'Add Allomorph'}).click();
+    await expect(lines).toHaveText([/^\s*im-\s*$/, /^\s*ir-\s*$/]);
+    await expect(senses).toHaveText(['Sense 1', 'Sense 1.1'], {useInnerText: true});
+    await expect(page).toHaveURL(/\/reversal/);
+  });
+
   test('is not asked for in a Lite project', async ({page}) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
