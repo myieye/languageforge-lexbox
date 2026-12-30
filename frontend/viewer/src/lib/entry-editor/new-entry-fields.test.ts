@@ -1,17 +1,17 @@
 import {describe, expect, it} from 'vitest';
 import type {IPartOfSpeech, IPublication, ISemanticDomain} from '$lib/dotnet-types';
-import {FW_CLASSIC_VIEW, FW_LITE_VIEW, type View} from '$lib/views/view-data';
+import {FW_CLASSIC_VIEW, FW_LITE_VIEW, type CustomView, type View} from '$lib/views/view-data';
 import type {FieldId} from '$lib/views/entity-config';
 import {newEntryFields} from './new-entry-fields';
 
-const shortSet: FieldId[] = ['lexemeForm', 'citationForm', 'gloss', 'definition', 'partOfSpeechId'];
+const shortSet: FieldId[] = ['lexemeForm', 'gloss', 'definition', 'partOfSpeechId'];
 
-function viewWith(...shown: string[]): View {
+function viewWith(...shown: string[]): CustomView {
   function only<T extends {fieldId: string; show: boolean}>(fields: T[]): T[] {
     return fields.map(f => ({...f, show: shown.includes(f.fieldId)}));
   }
   return {
-    ...FW_LITE_VIEW,
+    ...FW_LITE_VIEW, custom: true,
     entryFields: only(FW_LITE_VIEW.entryFields), senseFields: only(FW_LITE_VIEW.senseFields), exampleFields: only(FW_LITE_VIEW.exampleFields),
   };
 }
@@ -20,6 +20,12 @@ describe('newEntryFields', () => {
   it('offers the short set in the built-in views', () => {
     expect(newEntryFields(FW_LITE_VIEW)).toEqual(shortSet);
     expect(newEntryFields(FW_CLASSIC_VIEW)).toEqual(shortSet);
+  });
+
+  it('asks for a citation form only in a custom view, or when there is one already', () => {
+    expect(newEntryFields(viewWith('lexemeForm', 'citationForm'))).toEqual(['lexemeForm', 'citationForm']);
+    expect(newEntryFields(FW_LITE_VIEW, {citationForm: {seh: 'typed'}})).toContain('citationForm');
+    expect(newEntryFields(FW_LITE_VIEW, {citationForm: {seh: ''}})).toEqual(shortSet);
   });
 
   it('leaves out what the view hides, and never adds to the short set', () => {
@@ -41,8 +47,9 @@ describe('newEntryFields', () => {
   it('offers the custom fields that a custom view ticks, but not the ones of the built-in views', () => {
     const customFields = [{fieldId: 'custom-ticked' as const, show: true}, {fieldId: 'custom-other' as const, show: false}];
     const view = {...viewWith('lexemeForm'), senseFields: customFields};
-    expect(newEntryFields(view)).toEqual(['lexemeForm']);
-    expect(newEntryFields({...view, custom: true} as View)).toEqual(['lexemeForm', 'custom-ticked']);
+    expect(newEntryFields(view)).toEqual(['lexemeForm', 'custom-ticked']);
+    const {custom: _, ...builtIn} = view;
+    expect(newEntryFields(builtIn satisfies View)).toEqual(['lexemeForm']);
   });
 
   it('ignores empty templates', () => {
