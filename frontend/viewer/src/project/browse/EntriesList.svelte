@@ -225,7 +225,7 @@
   </ListItem>
 {/snippet}
 
-<FabContainer>
+<FabContainer class="max-w-[calc(100%-2rem)] md:max-w-[calc(100%-3rem)]">
   <DevContent>
     <Button
       icon={entryLoader?.loading ? 'i-mdi-loading' : 'i-mdi-refresh'}
