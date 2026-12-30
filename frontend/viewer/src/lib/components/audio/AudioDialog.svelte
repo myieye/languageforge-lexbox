@@ -9,6 +9,7 @@
   import AudioEditor from './audio-editor.svelte';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
+  import {unlessConnectionLost} from '$lib/services/backend-connection';
   import {AppNotification} from '$lib/notifications/notifications';
   import {tick, type Snippet} from 'svelte';
   import {cn} from '$lib/utils';
@@ -16,6 +17,7 @@
 
   let {
     open = $bindable(false),
+    selectedFile = $bindable(),
     title = undefined,
     fieldId = undefined,
     wsId = undefined,
@@ -25,6 +27,8 @@
     children = undefined,
   }: {
     open: boolean;
+    /** Set as long as there is audio that isn't saved */
+    selectedFile?: File;
     title?: string;
     fieldId?: string;
     wsId?: string;
@@ -39,7 +43,6 @@
 
   let submitting = $state(false);
   let recording = $state(false);
-  let selectedFile = $state<File>();
   let finalAudio = $state<File>();
   const tooBig = $derived((finalAudio?.size ?? 0) > 10 * 1024 * 1024);
 
@@ -121,11 +124,15 @@
 
   async function uploadAudio() {
     if (!finalAudio) throw new Error($t`No file to upload`);
-    const response = await api.saveFile(finalAudio, {
-      filename: finalAudio.name,
-      mimeType: finalAudio.type,
-      extraFields: {},
-    });
+    const file = finalAudio;
+    // Otherwise it would wait for the answer forever
+    const response = await unlessConnectionLost(() =>
+      api.saveFile(file, {
+        filename: file.name,
+        mimeType: file.type,
+        extraFields: {},
+      }),
+    );
     switch (response.result) {
       case UploadFileResult.SavedLocally:
       case UploadFileResult.AlreadyExists: // this exact audio is already saved, so reuse it

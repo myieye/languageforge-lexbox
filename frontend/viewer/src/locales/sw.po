@@ -95,6 +95,7 @@ msgid "\"{0}\" was added for everyone on this project."
 msgstr ""
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/project/add-words/added-words.svelte.ts
 msgid "\"{0}\" was deleted while you were changing it"
 msgstr ""
 
@@ -1459,6 +1460,10 @@ msgstr "Sauti ilihifadhiwa na kupakilizwa kwenye Lexbox"
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "Audio saved locally"
 msgstr "Sauti ilihifadhiwa mahallini"
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "Audio was not saved: {0}"
+msgstr ""
 
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/media-manager/MediaFileDetail.svelte
@@ -2845,6 +2850,7 @@ msgstr ""
 
 #. Notification action button
 #: src/home/Server.svelte
+#: src/lib/components/audio/FieldAudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -8751,6 +8757,10 @@ msgstr ""
 #: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "To review"
+msgstr ""
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "To save it, choose the microphone in the same field again."
 msgstr ""
 
 #. Tells a user who lost access to the project what to do. "Project manager" is a role in Lexbox.
