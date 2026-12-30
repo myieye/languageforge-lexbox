@@ -1662,6 +1662,10 @@ msgstr ""
 msgid "Change semantic domain"
 msgstr ""
 
+#: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
+msgid "Change the allomorphs too, in FieldWorks"
+msgstr ""
+
 #: src/project/add-words/TopicBar.svelte
 msgid "Change the topic"
 msgstr ""

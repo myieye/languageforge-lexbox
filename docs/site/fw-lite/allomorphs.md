@@ -72,6 +72,6 @@ Fill in the lexeme form first, in every writing system that you want to use for 
 
 Do that in FieldWorks Classic, in the entry's **Allomorphs** section.
 
-When you change the morph type of an entry, for example from stem to bound stem, its allomorphs keep
-theirs, as in FieldWorks Classic. Change them there too, or the FieldWorks parser may no longer
-recognize some words.
+In the Classic view, an entry with allomorphs can't change between a bound and an unbound morph type,
+because the FieldWorks parser could then miss some words. The Lite view and projects downloaded from
+Lexbox don't know the allomorphs, so there it is still possible.

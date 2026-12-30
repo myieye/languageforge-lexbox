@@ -80,12 +80,16 @@ public class MoveSenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisp
         var moved = isSubsense ? AddSubsense(oldEntry.SensesOS[0]) : oldEntry.SensesOS[0];
         var subsense = hasSubsense ? AddSubsense(moved) : null;
         var after = newEntry.SensesOS[0];
-        // a sense that is put after one with subsenses becomes its first subsense
-        if (becomesSubsense) AddSubsense(after);
+        // Its place doesn't make it a subsense any more (#308). The sync says so for one that FieldWorks has below that sense
+        if (becomesSubsense)
+        {
+            AddSubsense(after);
+            _api.PrepareSenseTree([], new Dictionary<Guid, Guid> { [moved.Guid] = after.Guid });
+        }
 
         await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(after.Guid, null), MoveKind.Reparent);
 
-        if (becomesSubsense) after.SensesOS[0].Should().Be(moved);
+        if (becomesSubsense) after.SensesOS.Should().HaveCount(2).And.Contain(moved);
         else newEntry.SensesOS.Should().Equal(after, moved);
         moved.MorphoSyntaxAnalysisRA.GetPartOfSpeechId().Should().Be(noun.Id);
         moved.MorphoSyntaxAnalysisRA.Owner.Should().Be(newEntry);
