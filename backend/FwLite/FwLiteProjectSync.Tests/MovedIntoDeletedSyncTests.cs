@@ -134,6 +134,50 @@ public class MovedIntoDeletedSyncTests(SyncFixture fixture) : IClassFixture<Sync
         await SyncShouldGive("Whole() Word(from into:moved) Whole>into");
     }
 
+    /// <summary>The link names the entry of the sense too, and FieldWorks refuses one with the wrong entry</summary>
+    [Fact]
+    public async Task TheEntryComesBackWithALink_ToASenseThatFieldWorksMoved()
+    {
+        await Import("From(moved stays)", "Into(own)", "Part(part)", "Third(third)");
+        await Component("Into", "Part", "part");
+        await Sync();
+
+        await Crdt.MoveSense(Id("Into"), Id("moved"), new BetweenPosition(Id("own"), null), MoveKind.Reparent);
+        await FwData.MoveSense(Id("Third"), Id("part"), new BetweenPosition(Id("third"), null), MoveKind.Reparent);
+        await FwData.DeleteEntry(Id("Into"));
+
+        await SyncShouldGive("From(stays) Into(own moved) Part() Third(third part) Into>part");
+    }
+
+    /// <summary>It goes along with the sense, so there is nothing to keep the entry for</summary>
+    [Fact]
+    public async Task AnExampleGoesToASense_ThatFieldWorksMovesOutOfTheEntryItDeletes()
+    {
+        await Import("Word(from:moved)", "Into(own gone)", "Third(third)");
+
+        await Crdt.MoveExampleSentence(Id("Into"), Id("own"), Id("moved"), _last, MoveKind.Reparent);
+        await FwData.MoveSense(Id("Third"), Id("own"), new BetweenPosition(Id("third"), null), MoveKind.Reparent);
+        await FwData.DeleteEntry(Id("Into"));
+
+        await SyncShouldGive("Third(third own:moved) Word(from)");
+    }
+
+    [Fact]
+    public async Task ARestoredComponent_GetsItsPlaceBack()
+    {
+        await Import("From(moved stays)", "Into(own)", "Other()", "Whole()");
+        await Component("Whole", "Into", "own");
+        await Component("Whole", "Other");
+        await Sync();
+
+        await Crdt.MoveSense(Id("Into"), Id("moved"), new BetweenPosition(Id("own"), null), MoveKind.Reparent);
+        await FwData.DeleteEntry(Id("Into"));
+        await Sync();
+
+        foreach (var api in new[] { FwData, Crdt })
+            (await api.GetEntry(Id("Whole")))!.Components.Select(c => c.ComponentEntryId).Should().Equal(Id("Into"), Id("Other"));
+    }
+
     private Guid Id(string name)
     {
         if (!_ids.TryGetValue(name, out var id)) _ids[name] = id = Guid.NewGuid();

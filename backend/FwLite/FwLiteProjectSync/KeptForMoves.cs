@@ -27,14 +27,18 @@ internal static class KeptForMoves
         List<Entry> keptEntries = [];
         foreach (var entry in goneEntries)
         {
-            if (inCrdt.TryGetValue(entry.Id, out var current) && Contents(current).Any(IsOnlyMovedInCrdt))
+            if (inCrdt.TryGetValue(entry.Id, out var current) && Contents(current).Any(IsStranded))
                 // What FieldWorks moved elsewhere can't be there twice
-                keptEntries.Add(entry with { Senses = [.. entry.Senses.Where(s => !inFwData.ContainsKey(s.Id)).Select(WithoutMovedParts)] });
+                keptEntries.Add(entry with
+                {
+                    Senses = [.. entry.Senses.Where(s => !inFwData.ContainsKey(s.Id)).Select(WithoutMovedParts)],
+                    Components = [.. entry.Components.Select(WithEntryOfItsSense)],
+                });
         }
         List<(Guid EntryId, Sense Sense)> keptSenses = [];
         foreach (var (entryId, sense) in goneSenses)
         {
-            if (await crdt.GetSense(sense.Id) is { } current && Parts(current).Any(IsOnlyMovedInCrdt))
+            if (await crdt.GetSense(sense.Id) is { } current && Parts(current).Any(IsStranded))
                 keptSenses.Add((entryId, WithoutMovedParts(sense)));
         }
         if (keptEntries.Count == 0 && keptSenses.Count == 0) return fwData;
@@ -43,9 +47,18 @@ internal static class KeptForMoves
         var snapshotEntries = snapshot.ToDictionary(e => e.Id);
         return [.. fwData.Select(e => snapshotEntries.TryGetValue(e.Id, out var entry) ? WithKeptSenses(WithLinksToKept(e, entry), entry) : e), .. keptEntries];
 
-        // When FieldWorks moved it too, it goes there
-        bool IsOnlyMovedInCrdt((Guid Id, Guid ParentId) part) => inFwData.TryGetValue(part.Id, out var fwDataParent)
-            && before.TryGetValue(part.Id, out var parentBefore) && parentBefore == fwDataParent && parentBefore != part.ParentId;
+        // When FieldWorks moved it too, or the sense that it is in now, it goes there
+        bool IsStranded((Guid Id, Guid ParentId) part) => inFwData.TryGetValue(part.Id, out var fwDataParent)
+            && before.TryGetValue(part.Id, out var parentBefore) && parentBefore == fwDataParent && parentBefore != part.ParentId
+            && !(inFwData.TryGetValue(part.ParentId, out var entryId) && before.GetValueOrDefault(part.ParentId) != entryId);
+
+        ComplexFormComponent WithEntryOfItsSense(ComplexFormComponent component)
+        {
+            if (component.ComponentSenseId is not { } senseId || !inFwData.TryGetValue(senseId, out var entryId) || entryId == component.ComponentEntryId) return component;
+            var copy = component.Copy();
+            copy.ComponentEntryId = entryId;
+            return copy;
+        }
 
         Sense WithoutMovedParts(Sense sense)
         {
@@ -56,25 +69,31 @@ internal static class KeptForMoves
             return copy;
         }
 
-        // Each in its place, or the first diff would move it
-        Entry WithKeptSenses(Entry entry, Entry old)
+        Entry WithKeptSenses(Entry entry, Entry old) => entry with
         {
-            var senses = entry.Senses.ToList();
-            var order = old.Senses.Select(s => s.Id).ToList();
-            foreach (var (_, sense) in keptSenses.Where(s => s.EntryId == entry.Id))
-            {
-                var previous = order[..order.IndexOf(sense.Id)];
-                senses.Insert(senses.FindLastIndex(s => previous.Contains(s.Id)) + 1, sense);
-            }
-            return entry with { Senses = senses };
-        }
+            Senses = InTheirPlaces(entry.Senses, old.Senses, s => s.Id, keptSenses.Where(s => s.EntryId == entry.Id).Select(s => s.Sense)),
+        };
 
         // FieldWorks deleted these with the entry or sense
         Entry WithLinksToKept(Entry entry, Entry old) => entry with
         {
-            Components = [.. entry.Components, .. old.Components.Where(c => kept.Contains(c.ComponentSenseId ?? c.ComponentEntryId))],
+            Components = InTheirPlaces(entry.Components, old.Components, c => (c.ComponentEntryId, c.ComponentSenseId),
+                old.Components.Where(c => kept.Contains(c.ComponentSenseId ?? c.ComponentEntryId))),
             ComplexForms = [.. entry.ComplexForms, .. old.ComplexForms.Where(c => kept.Contains(c.ComplexFormEntryId) || (c.ComponentSenseId is { } id && kept.Contains(id)))],
         };
+    }
+
+    /// <summary>The first diff would move them if they were anywhere else</summary>
+    private static List<T> InTheirPlaces<T, TKey>(IEnumerable<T> items, IEnumerable<T> old, Func<T, TKey> getKey, IEnumerable<T> kept)
+    {
+        var result = items.ToList();
+        var order = old.Select(getKey).ToList();
+        foreach (var item in kept)
+        {
+            var previous = order[..order.IndexOf(getKey(item))];
+            result.Insert(result.FindLastIndex(i => previous.Contains(getKey(i))) + 1, item);
+        }
+        return result;
     }
 
     private static Dictionary<Guid, Guid> Parents(Entry[] entries) =>
