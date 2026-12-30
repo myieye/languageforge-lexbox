@@ -298,6 +298,16 @@
     }
   }
 
+  function headwordOf(newEntry: IEntry): string {
+    return writingSystemService.viewBestHeadword(newEntry, viewService.currentView) || $t`Untitled`;
+  }
+
+  /** Someone who goes to another word doesn't want to end up at the last one that was added. */
+  function closeForAnotherEntry() {
+    lastAdded = undefined;
+    close();
+  }
+
   function goneMessage(mergedInto?: IEntry): string {
     return mergedInto
       ? pt($t`Nothing was added, because that entry was just merged into ${labels.word(mergedInto)}.`, $t`Nothing was added, because that word was just merged into ${labels.word(mergedInto)}.`, viewService.currentView)
@@ -549,10 +559,8 @@
       {/if}
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       {#if allowAnother}
-        <p role="status" class="text-sm text-muted-foreground">
-          {#if lastAdded}
-            {$t`Added "${writingSystemService.viewBestHeadword(lastAdded, viewService.currentView) || $t`Untitled`}"`}
-          {/if}
+        <p aria-live="polite" class="text-sm text-muted-foreground">
+          {#if lastAdded}{$t`Added "${headwordOf(lastAdded)}"`}{/if}
         </p>
       {/if}
       <OverrideFields shownFields={[...fields, ...(morphType.showPicker ? ['morphType'] as const : [])]}
@@ -580,7 +588,7 @@
         </Editor.Root>
       </OverrideFields>
       <DuplicateCheckSection entry={storedEntry} {sense}
-        onNavigateToEntry={close}
+        onNavigateToEntry={closeForAnotherEntry}
         onAddMeaning={features.write && fields.some(id => id === 'gloss' || id === 'definition') ? addMeaningTo : undefined} busy={loading} />
       <SpecialLetterRow class="sticky -bottom-6" />
     </div>
