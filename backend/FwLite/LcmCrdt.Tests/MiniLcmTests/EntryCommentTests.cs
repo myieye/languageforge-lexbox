@@ -176,6 +176,22 @@ public class EntryCommentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CommentsOnASubsenseStayWithIt_WhenItsParentMovesAlone_AndWhenItsEntryIsMerged()
+    {
+        var subsense = await Api.CreateSense(_entry.Id, new Sense { ParentSenseId = SenseId, Gloss = { { "en", "a part of it" } } });
+        var onSubsense = await Comment(SubjectType.Sense, subsense.Id);
+
+        await Api.MoveSense(_other.Id, SenseId, new BetweenPosition(_other.Senses[0].Id, null), MoveKind.Reparent);
+        (await Api.GetEntry(_entry.Id))!.Senses.Should().ContainSingle(s => s.Id == subsense.Id, "only its parent moves");
+        await ShouldBeOn(_entry, onSubsense);
+
+        var (source, target) = ((await Api.GetEntry(_entry.Id))!, (await Api.GetEntry(_other.Id))!);
+        await Api.MergeEntries(source, target, target, new Dictionary<Guid, Guid>());
+        (await Api.GetEntry(_other.Id))!.Senses.Should().ContainSingle(s => s.Id == subsense.Id);
+        await ShouldBeOn(_other, onSubsense);
+    }
+
+    [Fact]
     public async Task CommentsFollowAMergedSense()
     {
         var onSense = await Comment(SubjectType.Sense, SenseId);
