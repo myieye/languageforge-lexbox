@@ -31,12 +31,15 @@ jobs:
   dotnet:
     name: ${{ matrix.name }}
     timeout-minutes: 45
-    # The sync checks take longer than all the other tests together. Every test runs in exactly one of these jobs.
+    # Every test runs in exactly one of these jobs. The two largest test projects need 25 and 33 minutes side by side,
+    # and half as long again on a slow runner, so each has a job of its own.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.' }
+          - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.&FullyQualifiedName!~LcmCrdt.Tests.&FullyQualifiedName!~FwLiteProjectSync.Tests.' }
+          - { name: LcmCrdt tests, tests: 'FullyQualifiedName~LcmCrdt.Tests.&FullyQualifiedName!~SyncChecks.' }
+          - { name: FwLiteProjectSync tests, tests: 'FullyQualifiedName~FwLiteProjectSync.Tests.&FullyQualifiedName!~SyncChecks.' }
           - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.' }
           - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios' }
           - { name: Sync simulator (faults), tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~FaultScenarios' }
@@ -84,7 +87,15 @@ jobs:
         env:
           TZ: America/New_York
           SYNC_CHECKS_CACHE: ${{ runner.temp }}/sync-checks
-        run: dotnet test FwLiteCore.slnf --logger GitHubActions --no-build -p:BuildAndroid=false --filter "Category!=Benchmark&${{ matrix.tests }}"
+        run: dotnet test FwLiteCore.slnf --logger GitHubActions --logger trx --results-directory ${{ runner.temp }}/test-times --no-build -p:BuildAndroid=false --filter "Category!=Benchmark&${{ matrix.tests }}"
+      - name: Keep how long each test took
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: test-times-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/test-times
+          retention-days: 7
+          if-no-files-found: ignore
 
   viewer-build:
     name: Viewer build and i18n check
@@ -106,7 +117,6 @@ jobs:
         run: |
           pnpm install
       - name: Ensure all i18n strings have been extracted
-        if: matrix.shard == 1
         working-directory: frontend/viewer
         shell: bash
         run: |
@@ -134,20 +144,23 @@ jobs:
 
   viewer-ui-tests:
     name: Viewer UI tests (${{ matrix.browser }} ${{ matrix.shard }})
-    # One job for all took over 50 minutes. WebKit needs about three times as long as Chromium.
+    # A shard should take 20 minutes at most: a slow runner needs half as long again. WebKit needs about three times as long as Chromium.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, shard: 1/2 }
-          - { browser: chromium, shard: 2/2 }
-          - { browser: webkit, shard: 1/6 }
-          - { browser: webkit, shard: 2/6 }
-          - { browser: webkit, shard: 3/6 }
-          - { browser: webkit, shard: 4/6 }
-          - { browser: webkit, shard: 5/6 }
-          - { browser: webkit, shard: 6/6 }
+          - { browser: chromium, shard: 1/3 }
+          - { browser: chromium, shard: 2/3 }
+          - { browser: chromium, shard: 3/3 }
+          - { browser: webkit, shard: 1/8 }
+          - { browser: webkit, shard: 2/8 }
+          - { browser: webkit, shard: 3/8 }
+          - { browser: webkit, shard: 4/8 }
+          - { browser: webkit, shard: 5/8 }
+          - { browser: webkit, shard: 6/8 }
+          - { browser: webkit, shard: 7/8 }
+          - { browser: webkit, shard: 8/8 }
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
