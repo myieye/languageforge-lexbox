@@ -64,7 +64,7 @@
     if (!open || currentMode !== 'edit' || !entry || !saved) return;
     editor?.commitFields();
     const edited = $state.snapshot(entry);
-    if (!same(saved, edited)) autosave.save(saved, edited);
+    if (!same(saved, edited)) autosave.save(saved, edited, {onlyIfUnchanged: true}); // it doesn't show what changed elsewhere
     saved = edited;
   }
   useIdleService().onLeaving(save);
