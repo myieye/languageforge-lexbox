@@ -34,7 +34,7 @@ for (const keyboard of ['makes the page smaller', 'covers the page']) test(`the 
 
   await expect(popup.locator('strong').first()).toBeInViewport({ratio: 1});
   await expect(popup.getByText('Type a Definition')).toBeInViewport({ratio: 1});
-  await expect(field).toBeInViewport({ratio: 1});
+  await expect(field).toBeInViewport({ratio: 0.99}); // scrolling rounds to less than a pixel
   await expect(popup.getByRole('button', {name: 'Next'})).toBeInViewport({ratio: 1});
   if (keyboard === 'covers the page') {
     // Above the keyboard, or as near to its top as the drawer puts itself
