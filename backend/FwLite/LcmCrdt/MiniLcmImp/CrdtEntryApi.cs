@@ -54,10 +54,10 @@ public class CrdtEntryApi(
     }
 
     /// <inheritdoc cref="MovedIntoDeleted.Find"/>
-    public async Task<HashSet<Guid>> FindMovedIntoDeleted(IEnumerable<(Guid Id, Guid ParentId)> parts)
+    public async Task<HashSet<Guid>> FindMovedIntoDeleted(IEnumerable<Guid> ids)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        return await repo.FindMovedIntoDeleted(parts);
+        return await repo.FindMovedIntoDeleted(ids);
     }
 
     public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)

@@ -1,3 +1,6 @@
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
@@ -13,41 +16,52 @@ namespace LcmCrdt.Data;
 /// </summary>
 internal static class MovedIntoDeleted
 {
-    /// <param name="parts">senses and examples, each with the entry or sense it was in at the last sync</param>
-    /// <returns>those that are gone only because of that. Not if anybody deleted one of them, or what it was moved into, in FW Lite.</returns>
-    public static async Task<HashSet<Guid>> Find(LcmCrdtDbContext dbContext, IEnumerable<(Guid Id, Guid ParentId)> parts)
+    private record Step(IChange Change, (DateTimeOffset, long, Guid, int) Time, bool ByFieldWorks);
+
+    /// <param name="ids">Senses, examples and complex form components that FieldWorks still has</param>
+    /// <returns>Those that are gone because FieldWorks deleted what they were in, and not because anybody in FW Lite deleted that or them</returns>
+    public static async Task<HashSet<Guid>> Find(LcmCrdtDbContext dbContext, IEnumerable<Guid> ids)
     {
         var existing = await dbContext.Senses.Select(s => s.Id).ToHashSetAsync();
         existing.UnionWith(await dbContext.ExampleSentences.Select(e => e.Id).ToArrayAsync());
-        var found = new HashSet<Guid>();
-        foreach (var (id, parentBefore) in parts.Where(part => !existing.Contains(part.Id)))
-        {
-            if (await ParentOf(id) is not { } parentId || parentId == parentBefore) continue;
-            Guid[] parents = await ParentOf(parentId) is { } entryId ? [parentId, entryId] : [parentId];
-            var deletes = await DeletesOf([id, .. parents]);
-            if (deletes.Length > 0 && deletes.All(delete => delete.EntityId != id && delete.AuthorName == CommitHelpers.FieldWorksAuthorName)) found.Add(id);
-        }
-        return found;
+        existing.UnionWith(await dbContext.ComplexFormComponents.Select(c => c.Id).ToArrayAsync());
+        Guid[] gone = [.. ids.Where(id => !existing.Contains(id))];
 
-        async Task<Guid?> ParentOf(Guid id)
+        // One query for all of them, one for what they were in, and one for what that was in
+        Dictionary<Guid, Step[]> history = [];
+        for (var next = gone; next.Length > 0;)
         {
-            var latest = await ((ICrdtDbContext)dbContext).Snapshots.Where(s => s.EntityId == id)
-                .OrderByDescending(s => s.Commit.HybridDateTime.DateTime).ThenByDescending(s => s.Commit.HybridDateTime.Counter).ThenByDescending(s => s.Commit.Id)
-                .FirstOrDefaultAsync();
-            return latest?.Entity.DbObject switch
-            {
-                Sense sense => sense.EntryId,
-                ExampleSentence example => example.SenseId,
-                _ => null,
-            };
-        }
-
-        async Task<(Guid EntityId, string? AuthorName)[]> DeletesOf(Guid[] ids)
-        {
-            var changes = await dbContext.Set<ChangeEntity<IChange>>().Where(c => ids.Contains(c.EntityId))
-                .Join(((ICrdtDbContext)dbContext).Commits, change => change.CommitId, commit => commit.Id, (change, commit) => new { change.EntityId, change.Change, commit.Metadata })
+            var changes = await dbContext.Set<ChangeEntity<IChange>>().Where(c => next.Contains(c.EntityId))
+                .Join(((ICrdtDbContext)dbContext).Commits, change => change.CommitId, commit => commit.Id,
+                    (change, commit) => new { change.EntityId, change.Change, change.Index, commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id, commit.Metadata })
                 .ToArrayAsync();
-            return [.. changes.Where(c => c.Change is DeleteChange<Entry> or DeleteChange<Sense> or DeleteChange<ExampleSentence>).Select(c => (c.EntityId, c.Metadata.AuthorName))];
+            var steps = changes.ToLookup(c => c.EntityId, c => new Step(c.Change, (c.DateTime, c.Counter, c.Id, c.Index), c.Metadata.AuthorName == CommitHelpers.FieldWorksAuthorName));
+            foreach (var id in next) history[id] = [.. steps[id].OrderBy(step => step.Time)];
+            next = [.. changes.Select(c => NewParent(c.Change)).OfType<Guid>().Distinct().Where(id => !history.ContainsKey(id))];
+        }
+        return [.. gone.Where(id => Deletes(id, (DateTimeOffset.MaxValue, 0, default, 0)).ToArray() is { Length: > 0 } deletes && deletes.All(d => d.ByFieldWorks))];
+
+        IEnumerable<Step> Deletes(Guid id, (DateTimeOffset, long, Guid, int) until)
+        {
+            var steps = Array.FindAll(history[id], step => step.Time.CompareTo(until) < 0);
+            // Creating it again undoes a delete
+            var lastCreate = Array.FindLastIndex(steps, step => step.Change.Undeletes());
+            var own = steps.Skip(lastCreate + 1).Where(step => step.Change is DeleteChange<Entry> or DeleteChange<Sense> or DeleteChange<ExampleSentence> or DeleteChange<ComplexFormComponent>
+                or MergeChange<Entry> or MergeChange<Sense>);
+
+            // A delete of something that it had left by then doesn't matter
+            var moves = Array.FindAll(steps, step => NewParent(step.Change) is not null);
+            return own.Concat(moves.Index().SelectMany(move => Deletes(NewParent(move.Item.Change)!.Value, move.Index + 1 < moves.Length ? moves[move.Index + 1].Time : until)));
         }
     }
+
+    private static Guid? NewParent(IChange change) => change switch
+    {
+        CreateSenseChange create => create.EntryId,
+        MoveSenseToEntryChange move => move.EntryId,
+        CreateExampleSentenceChange create => create.SenseId,
+        MoveExampleSentenceToSenseChange move => move.SenseId,
+        AddEntryComponentChange create => create.ComponentSenseId,
+        _ => null,
+    };
 }
