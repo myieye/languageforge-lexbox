@@ -1,0 +1,75 @@
+import {expect, test, type Page} from '@playwright/test';
+
+const theirs = 'theirs: where people live';
+
+async function openWord(page: Page) {
+  await page.goto('/testing/project-view/tasks?taskId=sense-no-definition-en');
+  await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+  const id = await page.evaluate(async () => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const id = crypto.randomUUID();
+    await api.createEntry({
+      id, lexemeForm: {seh: '!!elsewhere'}, citationForm: {}, note: {}, literalMeaning: {},
+      senses: [{id: crypto.randomUUID(), entryId: id, gloss: {en: 'house'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []}],
+      components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [],
+    } as unknown as Parameters<typeof api.createEntry>[0], {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    return id;
+  });
+  await page.getByRole('row', {name: /elsewhere/}).click();
+  const dialog = page.getByRole('dialog');
+  const field = dialog.locator('[data-field-id="definition"]').getByRole('textbox').first();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveText('');
+
+  async function current() {
+    return page.evaluate(async (id) => {
+      const {gloss, definition} = (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses[0];
+      return {gloss: gloss.en, definition: definition.en?.spans.map(({text}) => text).join('')};
+    }, id);
+  }
+  async function writeElsewhere(change: {definition?: string, gloss?: string}) {
+    await page.evaluate(async ({id, change}) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const before = (await api.getEntry(id))!;
+      const after = structuredClone(before);
+      if (change.gloss) after.senses[0].gloss.en = change.gloss;
+      if (change.definition) after.senses[0].definition.en = {spans: [{text: change.definition, ws: 'en'}]};
+      await api.updateEntry(before, after);
+    }, {id, change});
+    await page.waitForTimeout(500); // the drawer hears of it a moment later
+  }
+  return {dialog, field, current, writeElsewhere};
+}
+
+test('a text that somebody else writes meanwhile shows up in the open word of a task', async ({page}) => {
+  const {dialog, field, current, writeElsewhere} = await openWord(page);
+  await writeElsewhere({definition: theirs});
+  await expect(field).toHaveText(theirs);
+  await dialog.getByRole('button', {name: 'Next'}).click();
+  await expect(dialog.getByText('!!elsewhere')).toBeHidden();
+  expect(await current()).toEqual({gloss: 'house', definition: theirs});
+});
+
+test('a text typed in a task does not replace one that somebody else wrote meanwhile', async ({page}) => {
+  const {dialog, field, current, writeElsewhere} = await openWord(page);
+  await field.pressSequentially('my own ');
+  await writeElsewhere({definition: theirs});
+  await expect(field).toHaveText('my own');
+  await field.pressSequentially('text');
+  await dialog.getByRole('button', {name: 'Next'}).click();
+  await expect(dialog.getByText('!!elsewhere')).toBeHidden();
+  expect(await current()).toEqual({gloss: 'house', definition: theirs});
+  // to copy it
+  await expect(page.getByText('were not saved')).toBeVisible();
+  await expect(page.getByText('my own text')).toBeVisible();
+});
+
+test('a text typed in a task is saved beside what somebody else changed in another field', async ({page}) => {
+  const {dialog, field, current, writeElsewhere} = await openWord(page);
+  await field.pressSequentially('my own ');
+  await writeElsewhere({gloss: 'home'});
+  await field.pressSequentially('text');
+  await dialog.getByRole('button', {name: 'Next'}).click();
+  await expect(dialog.getByText('!!elsewhere')).toBeHidden();
+  await expect.poll(current).toEqual({gloss: 'home', definition: 'my own text'});
+});
