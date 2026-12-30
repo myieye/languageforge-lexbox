@@ -13,7 +13,7 @@
   import {mergeProps} from 'bits-ui';
   import {initSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
   import type {Snippet} from 'svelte';
-  import {tvt} from '$lib/views/view-text';
+  import {pt, tvt} from '$lib/views/view-text';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import {morphTypeGroup, morphTypeGroupIndex} from '$project/data/morph-type-groups';
   import {t} from 'svelte-i18n-lingui';
@@ -55,6 +55,20 @@
 
   const entryFields = $derived(viewService.currentView.entryFields);
   const fields = $derived(fieldRecord(entryFields));
+
+  // Without it, a word that is shown differently elsewhere looks like it has a typo here
+  const citationFormNotes = $derived.by(() => {
+    const notes: Partial<Record<string, WsInputNote>> = {};
+    if (fields.citationForm?.show) return notes;
+    const label = pt($tvt(entityConfig.entry.citationForm.label), viewService.currentView);
+    for (const {wsId, isAudio} of writingSystemService.viewVernacular(viewService.currentView)) {
+      const citationForm = entry.citationForm[wsId]?.trim();
+      if (isAudio || !citationForm || citationForm === entry.lexemeForm[wsId]?.trim()) continue;
+      if (writingSystemService.headword(entry, wsId) === writingSystemService.headword({...entry, citationForm: {}}, wsId)) continue;
+      notes[wsId] = {message: `${label}:`, value: citationForm, severity: 'info'};
+    }
+    return notes;
+  });
   const morphTypeOptions = $derived(morphTypes.current
     .filter(mt => mt.kind !== MorphTypeKind.Unknown)
     .map(mt => ({mt, group: morphTypeGroupIndex(mt.kind), label: morphTypeLabel(mt, writingSystemService)}))
@@ -71,7 +85,7 @@
           bind:value={entry.lexemeForm}
           {readonly}
           {autofocus}
-          notes={lexemeFormNotes}
+          notes={{...citationFormNotes, ...lexemeFormNotes}}
           writingSystems={writingSystemService.viewVernacular(viewService.currentView)} />
     </Editor.Field.Body>
   </Editor.Field.Root>
