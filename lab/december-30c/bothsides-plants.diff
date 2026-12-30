@@ -1,0 +1,79 @@
+diff --git a/backend/FwHeadless/Media/MediaFilePath.cs b/backend/FwHeadless/Media/MediaFilePath.cs
+index f9cc1212..0c2e8b17 100644
+--- a/backend/FwHeadless/Media/MediaFilePath.cs
++++ b/backend/FwHeadless/Media/MediaFilePath.cs
+@@ -16,5 +16,5 @@ public static class MediaFilePath
+ 
+     // NFC like FLEx names recordings (LabeledMultiStringView.CreateNewSoundFilename); other FLEx media keeps the source spelling.
+     public static string ForUpload(string subfolder, Guid fileId, string filename) =>
+-        Normalize(Path.Join(MediaFileController.LinkedFiles, subfolder, fileId.ToString(), filename.Normalize(NormalizationForm.FormC)));
++        Normalize(Path.Join(MediaFileController.LinkedFiles, subfolder, Environment.GetEnvironmentVariable("BM_PLANT") == "4" ? "" : fileId.ToString(), filename.Normalize(NormalizationForm.FormC)));
+ }
+diff --git a/backend/FwHeadless/Media/MediaFileService.cs b/backend/FwHeadless/Media/MediaFileService.cs
+index 98340688..172cc262 100644
+--- a/backend/FwHeadless/Media/MediaFileService.cs
++++ b/backend/FwHeadless/Media/MediaFileService.cs
+@@ -36,7 +36,7 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
+ 
+             //a pending row (revision 0) legitimately has no physical hg file yet (it reserves the anticipated
+             //path for a binary that hasn't been uploaded), so don't mistake it for a hg-side deletion and remove it.
+-            if (mediaFile.Revision == 0) continue;
++            if (mediaFile.Revision == 0 && !(Environment.GetEnvironmentVariable("BM_PLANT") == "6")) continue;
+ 
+             //file has been deleted from hg, so remove it from the db
+             dbContext.Files.Remove(mediaFile);
+diff --git a/backend/FwHeadless/Services/SyncHostedService.cs b/backend/FwHeadless/Services/SyncHostedService.cs
+index 3ef62a31..0ab96315 100644
+--- a/backend/FwHeadless/Services/SyncHostedService.cs
++++ b/backend/FwHeadless/Services/SyncHostedService.cs
+@@ -599,6 +599,7 @@ public class SyncWorker(
+             }
+         }
+         pendingMergeService.Finish(fwDataProject);
++        if (Environment.GetEnvironmentVariable("BM_PLANT") == "5") await projectSnapshotService.RegenerateProjectSnapshot((IMiniLcmReadApi)services.GetRequiredService<IMiniLcmApi>(), fwDataProject, keepBackup: false);
+         return failure;
+     }
+ 
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+index 39528881..d263a510 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -3213,7 +3213,7 @@ public partial class FwDataMiniLcmApi(
+         var fullPath = MediaPath(mediaUri);
+         if (fullPath is null) return;
+         // Pictures of the same file share a CmFile, and UpdatePicture would change its path for all of them
+-        if (lcmPicture.PictureFileRA?.ReferringObjects.Count > 1)
++        if (!(Environment.GetEnvironmentVariable("BM_PLANT") == "3") && lcmPicture.PictureFileRA?.ReferringObjects.Count > 1)
+         {
+             // Not by clearing PictureFileRA first: liblcm then can't undo or roll back a new CmFile
+             var folder = DomainObjectServices.FindOrCreateFolder(Cache, LangProjectTags.kflidPictures, CmFolderTags.LocalPictures);
+diff --git a/backend/FwLite/MiniLcm/SyncHelpers/PictureSync.cs b/backend/FwLite/MiniLcm/SyncHelpers/PictureSync.cs
+index 1e25e764..37e8e33a 100644
+--- a/backend/FwLite/MiniLcm/SyncHelpers/PictureSync.cs
++++ b/backend/FwLite/MiniLcm/SyncHelpers/PictureSync.cs
+@@ -41,7 +41,7 @@ public static class PictureSync
+         patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<Picture>(
+             nameof(Picture.MediaUri),
+             beforePicture.MediaUri.ToString(),
+-            afterPicture.MediaUri.ToString()));
++            (Environment.GetEnvironmentVariable("BM_PLANT") == "1" ? beforePicture : afterPicture).MediaUri.ToString()));
+ 
+         if (patchDocument.Operations.Count == 0) return null;
+         return new UpdateObjectInput<Picture>(patchDocument);
+@@ -63,6 +63,7 @@ public static class PictureSync
+                 await api.SubmitMovePicture(entryId, senseId, afterPicture.Id, position, MoveKind.Reparent);
+                 return 1 + await Sync(entryId, senseId, before, afterPicture, api);
+             }
++            if (Environment.GetEnvironmentVariable("BM_PLANT") == "7") position = new(null, null);
+             await api.SubmitCreatePicture(entryId, senseId, afterPicture, position);
+             return 1;
+         }
+@@ -76,7 +77,7 @@ public static class PictureSync
+         public async Task<int> Remove(Picture beforePicture)
+         {
+             // it was moved. Add will handle it.
+-            if (context.StillExists(beforePicture)) return 0;
++            if (!(Environment.GetEnvironmentVariable("BM_PLANT") == "2") && context.StillExists(beforePicture)) return 0;
+             await api.DeletePicture(entryId, senseId, beforePicture.Id);
+             return 1;
+         }

@@ -1,0 +1,251 @@
+using System.Diagnostics.CodeAnalysis;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LcmCrdt.Changes;
+using LcmCrdt.Utils;
+using LexCore.Sync;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using LcmCrdt.Objects;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+#pragma warning disable
+namespace FwLiteProjectSync.Tests;
+
+public record LrOp(char K, string T, string? D)
+{
+    public override string ToString() => K == 'm' ? $"{T}>{D}" : $"{K}{T}";
+}
+public class LrState
+{
+    public Dictionary<string, string?> P = new() { ["W1"] = null, ["W2"] = null, ["S1"] = "W1", ["S2"] = "W1", ["X1"] = "S1", ["S3"] = "W2" };
+    public HashSet<string> Killed = [];
+    public LrState Clone() => new() { P = new(P), Killed = [.. Killed] };
+    public IEnumerable<LrOp> Ops(bool lite)
+    {
+        foreach (var t in new[] { "W1", "W2", "S1", "S3", "X1" }) if (P.ContainsKey(t)) yield return new('d', t, null);
+        foreach (var s in new[] { "S1", "S3" }) if (P.TryGetValue(s, out var w))
+                foreach (var d in new[] { "W1", "W2" }) if (d != w && P.ContainsKey(d)) yield return new('m', s, d);
+        if (P.TryGetValue("X1", out var ps)) foreach (var d in new[] { "S1", "S2", "S3" }) if (d != ps && P.ContainsKey(d)) yield return new('m', "X1", d);
+        if (P.ContainsKey("S1")) yield return new('e', "S1", null);
+        if (lite && P.ContainsKey("S1") && !P.ContainsKey("N1") && !Killed.Contains("N1")) yield return new('n', "N1", "S1");
+    }
+    public void Do(LrOp op)
+    {
+        switch (op.K)
+        {
+            case 'm': P[op.T] = op.D; break;
+            case 'n': P[op.T] = op.D; break;
+            case 'd':
+                Killed.Add(op.T); P.Remove(op.T);
+                foreach (var c in P.Where(x => x.Value == op.T).Select(x => x.Key).ToArray()) Do(new('d', c, null));
+                break;
+        }
+    }
+    public static List<LrOp[]> All(int max, bool lite)
+    {
+        List<LrOp[]> res = [[]];
+        void Rec(LrState s, LrOp[] sofar)
+        {
+            if (sofar.Length == max) return;
+            foreach (var op in s.Ops(lite))
+            {
+                if (op.K == 'e' && sofar.Contains(op)) continue;
+                var n = s.Clone(); n.Do(op); LrOp[] seq = [.. sofar, op]; res.Add(seq); Rec(n, seq);
+            }
+        }
+        Rec(new(), []);
+        return res;
+    }
+}
+public record LrCase(LrOp[] Fw, int FwLater, LrOp[] A, LrOp[] B, char Time)
+{
+    public override string ToString() => $"F[{string.Join(' ', Fw.Take(Fw.Length - FwLater))}|{string.Join(' ', Fw.TakeLast(FwLater))}] A[{string.Join(' ', (object[])A)}] B{Time}[{string.Join(' ', (object[])B)}]";
+}
+
+public class ZzLateTableTests
+{
+    static string Env(string n, string d) => Environment.GetEnvironmentVariable(n) ?? d;
+
+    [Fact]
+    public async Task Table()
+    {
+        int fwMax = int.Parse(Env("LR_FW", "2")), bMax = int.Parse(Env("LR_B", "2")), aMax = int.Parse(Env("LR_A", "0"));
+        int part = int.Parse(Env("LR_PART", "0")), parts = int.Parse(Env("LR_PARTS", "1")), count = int.Parse(Env("LR_COUNT", "0")), batch = int.Parse(Env("LR_BATCH", "300"));
+        var fws = LrState.All(fwMax, false).Where(f => f.Length > 0).ToList(); var bs = LrState.All(bMax, true).Where(b => b.Length > 0).ToList(); var ax = LrState.All(aMax, true);
+        if (Env("LR_AONLY", "0") == "1") ax = ax.Where(a => a.Length > 0).ToList();
+        List<LrCase> cases;
+        if (count > 0)
+        {
+            var r = new Random(int.Parse(Env("LR_SEED", "1")) * 1000 + part);
+            T Pick<T>(List<T> l) => l[r.Next(l.Count)];
+            cases = Enumerable.Range(0, count).Select(_ => { var f = Pick(fws); return new LrCase(f, r.Next(3) == 0 && f.Length > 1 ? 1 : 0, Pick(ax), Pick(bs), "on"[r.Next(2)]); }).ToList();
+        }
+        else
+        {
+            cases = (from f in fws from l in f.Length > 1 ? new[] { 0, 1 } : new[] { 0 } from a in ax from b in bs from t in "on" select new LrCase(f, l, a, b, t)).ToList();
+            cases = cases.Where((_, i) => i % parts == part).ToList();
+        }
+        if (Env("LR_CASE", "") is { Length: > 0 } only) cases = cases.Where(c => only.Split(';').Contains(c.ToString())).ToList();
+        await using var o = new StreamWriter(Env("LR_OUT", "/tmp/lr.tsv"));
+        for (var i = 0; i < cases.Count; i += batch) await Run(cases.Skip(i).Take(batch).ToList(), o);
+        await o.WriteLineAsync("#done " + cases.Count);
+    }
+
+    async Task Run(List<LrCase> cases, StreamWriter o)
+    {
+        List<string> lines;
+        try { lines = await RunBatch(cases); }
+        catch (Exception e)
+        {
+            if (cases.Count == 1) { var m = e; while (m.InnerException is { } i) m = i; lines = [$"{cases[0]}\tTHROW {m.GetType().Name} {m.Message.ReplaceLineEndings(" ")}\t\t\t"]; }
+            else { var h = cases.Count / 2; await Run(cases.Take(h).ToList(), o); await Run(cases.Skip(h).ToList(), o); return; }
+        }
+        foreach (var l in lines) await o.WriteLineAsync(l);
+        await o.FlushAsync();
+    }
+
+    class Ids
+    {
+        public Dictionary<string, Guid> M = new[] { "W1", "W2", "C", "S1", "S2", "S3", "X1", "N1" }.ToDictionary(n => n, _ => Guid.NewGuid());
+        public Guid this[string n] => M[n];
+        public Dictionary<Guid, string> R => M.ToDictionary(x => x.Value, x => x.Key);
+    }
+    class RC : Commit { [SetsRequiredMembers] public RC(Guid id, HybridDateTime t) : base(id, t) => HybridDateTime = t; }
+
+    async Task<List<string>> RunBatch(List<LrCase> cases)
+    {
+        await using var fx = new Fx(); await fx.InitializeAsync();
+        IMiniLcmApi fw = fx.FwDataApi; var crdt = fx.CrdtApi;
+        var ids = cases.Select(_ => new Ids()).ToList();
+        for (var i = 0; i < cases.Count; i++)
+        {
+            var g = ids[i];
+            Sense S(string n, params ExampleSentence[] x) => new() { Id = g[n], Gloss = { ["en"] = n }, ExampleSentences = [.. x] };
+            await fw.CreateEntry(new Entry { Id = g["W1"], LexemeForm = { ["en"] = $"a{i}" }, Senses = [S("S1", new ExampleSentence { Id = g["X1"], Sentence = { ["en"] = new RichString("X1", "en") } }), S("S2")] });
+            await fw.CreateEntry(new Entry { Id = g["W2"], LexemeForm = { ["en"] = $"b{i}" }, Senses = [S("S3")] });
+            await fw.CreateEntry(new Entry { Id = g["C"], LexemeForm = { ["en"] = $"c{i}" } });
+            await fw.CreateComplexFormComponent(new ComplexFormComponent { ComplexFormEntryId = g["C"], ComponentEntryId = g["W1"], ComponentSenseId = g["S1"] });
+        }
+        await fx.SyncService.Import(crdt, fx.FwDataApi);
+        await fx.RegenerateAndGetSnapshot();
+        await Task.Delay(20);
+        var t0 = DateTimeOffset.UtcNow; await Task.Delay(20);
+        var fstates = cases.Select(_ => new LrState()).ToList();
+        for (var i = 0; i < cases.Count; i++) foreach (var op in cases[i].Fw.Take(cases[i].Fw.Length - cases[i].FwLater)) await DoFw(fw, ids[i], fstates[i], op, "F");
+        await Receive(fx, cases.Select((c, i) => (ids[i], c.A, t0, "A")));
+        await Sync(fx);
+        for (var i = 0; i < cases.Count; i++) foreach (var op in cases[i].Fw.TakeLast(cases[i].FwLater)) await DoFw(fw, ids[i], fstates[i], op, "F", true);
+        await Task.Delay(20); var t1 = DateTimeOffset.UtcNow;
+        await Receive(fx, cases.Select((c, i) => (ids[i], c.B, c.Time == 'o' ? t0.AddMilliseconds(5) : t1, "B")));
+        await Sync(fx);
+        var f2 = await All(fw); var c2 = await All(crdt);
+        var r3 = await Sync(fx);
+        var f3 = await All(fw); var c3 = await All(crdt);
+        await fx.Services.GetRequiredService<DataModel>().RegenerateSnapshots();
+        var c4 = await All(crdt);
+        var res = new List<string>();
+        for (var i = 0; i < cases.Count; i++)
+        {
+            var c = cases[i]; var g = ids[i];
+            string s2 = Show(f2, g), sc2 = Show(c2, g), s3 = Show(f3, g), sc3 = Show(c3, g), s4 = Show(c4, g);
+            List<string> flags = [];
+            var a = new LrState(); foreach (var op in c.A) a.Do(op);
+            var b = new LrState(); foreach (var op in c.B) b.Do(op);
+            var fs = new LrState(); foreach (var op in c.Fw) fs.Do(op);
+            if (s2 != sc2) flags.Add("UNEQUAL"); if (s2 != s3 || sc2 != sc3) flags.Add("UNSETTLED"); if (s4 != sc3) flags.Add("REPLAY " + s4);
+            var parts = new[] { "W1", "W2", "S1", "S2", "S3", "X1" }.Concat(c.A.Concat(c.B).Any(o => o.K == 'n') ? ["N1"] : []);
+            foreach (var p in parts)
+            {
+                var there = s3.Contains(p); var kb = (fs.Killed.Contains(p) ? "F" : "") + (a.Killed.Contains(p) ? "A" : "") + (b.Killed.Contains(p) ? "B" : "");
+                if (!there && kb == "") flags.Add("LOST-" + p);
+                if (there && kb != "") flags.Add("BACK-" + p + "-" + kb);
+            }
+            if (s3.Contains("S1") && !s3.Contains("LINK") && !fs.Killed.Contains("S1") && !fs.Killed.Contains("W1") && !b.Killed.Contains("S1") && !a.Killed.Contains("S1")&& !b.Killed.Contains("W1") && !a.Killed.Contains("W1")) flags.Add("LINKLOST");
+            if (s3.Contains("S1") && c.B.Any(o => o.K == 'e') && !c.Fw.Any(o => o.K == 'e') && !c.A.Any(o => o.K == 'e') && !s3.Contains("=B")) flags.Add("EDITLOST");
+            res.Add($"{c}\t{string.Join(' ', flags)}\t{s2}\t{(sc2 == s2 ? "" : sc2)}\t{(s3 == s2 ? "" : s3)}");
+        }
+        if (r3 != new SyncResult(0, 0)) res.Add("#batch third sync " + r3);
+        return res;
+    }
+
+    static async Task DoFw(IMiniLcmApi fw, Ids g, LrState s, LrOp op, string who, bool tolerant = false)
+    {
+        if (!s.P.ContainsKey(op.T) || (op.D is not null && !s.P.ContainsKey(op.D))) return;
+        if (tolerant)
+        {
+            // the first sync may have moved or deleted it already
+            var live = await fw.GetAllEntriesOf(g);
+            if (!live.TryGetValue(g[op.T], out var par)) return;
+            if (op.D is not null && !live.ContainsKey(g[op.D])) return;
+            foreach (var n in g.M.Keys) if (n != "C") { if (live.TryGetValue(g[n], out var q)) s.P[n] = q is { } qq ? g.R[qq] : null; else s.P.Remove(n); }
+            if (op.K == 'm' && s.P[op.T] == op.D) return;
+        }
+        string? P(string n) => s.P[n];
+        switch (op.K, op.T[0])
+        {
+            case ('d', 'W'): await fw.DeleteEntry(g[op.T]); break;
+            case ('d', 'S'): await fw.DeleteSense(g[P(op.T)!], g[op.T]); break;
+            case ('d', 'X'): await fw.DeleteExampleSentence(g[P(P(op.T)!)!], g[P(op.T)!], g[op.T]); break;
+            case ('m', 'S'): await fw.MoveSense(g[op.D!], g[op.T], new BetweenPosition(null, null), MoveKind.Reparent); break;
+            case ('m', 'X'): await fw.MoveExampleSentence(g[P(op.D!)!], g[op.D!], g[op.T], new BetweenPosition(null, null), MoveKind.Reparent); break;
+            case ('e', _): await fw.UpdateSense(g[P(op.T)!], g[op.T], new UpdateObjectInput<Sense>().Set(x => x.Gloss["en"], op.T + "=" + who)); break;
+        }
+        s.Do(op);
+    }
+
+    static async Task Receive(SyncFixture fx, IEnumerable<(Ids g, LrOp[] ops, DateTimeOffset t, string who)> all)
+    {
+        var commits = new List<Commit>(); long n = 0;
+        foreach (var (g, ops, t, who) in all) foreach (var op in ops)
+            {
+                IChange ch = (op.K, op.T[0]) switch
+                {
+                    ('d', 'W') => new DeleteChange<Entry>(g[op.T]),
+                    ('d', 'S') => new DeleteChange<Sense>(g[op.T]),
+                    ('d', _) => new DeleteChange<ExampleSentence>(g[op.T]),
+                    ('m', 'S') => new MoveSenseToEntryChange(g[op.T], g[op.D!], 9),
+                    ('m', _) => new MoveExampleSentenceToSenseChange(g[op.T], g[op.D!], 9),
+                    ('n', _) => new CreateExampleSentenceChange(new ExampleSentence { Id = g[op.T], Order = 8, Sentence = { ["en"] = new RichString("N1", "en") } }, g[op.D!]),
+                    ('e', _) => new UpdateObjectInput<Sense>().Set(x => x.Gloss["en"], op.T + "=" + who).Patch.ToChanges(g[op.T]).Single(),
+                };
+                var id = Guid.NewGuid();
+                commits.Add(new RC(id, new(t, n++)) { ClientId = Guid.NewGuid(), ChangeEntities = [new ChangeEntity<IChange> { Index = 0, CommitId = id, EntityId = ch.EntityId, Change = ch }] });
+            }
+        if (commits.Count > 0) await ((ISyncable)fx.Services.GetRequiredService<DataModel>()).AddRangeFromSync(commits);
+    }
+
+    static async Task<SyncResult> Sync(SyncFixture fx)
+    {
+        using var stamp = fx.Services.GetRequiredService<CommitMetadataInterceptor>().Intercept(m => m.AuthorName = CommitHelpers.FieldWorksAuthorName);
+        var snap = await fx.Services.GetRequiredService<ProjectSnapshotService>().GetProjectSnapshot(fx.FwDataApi.Project);
+        var r = await fx.SyncService.Sync(fx.CrdtApi, fx.FwDataApi, snap!);
+        await fx.RegenerateAndGetSnapshot();
+        return r;
+    }
+    static async Task<Dictionary<Guid, Entry>> All(IMiniLcmApi api) => (await api.GetAllEntries().ToArrayAsync()).ToDictionary(e => e.Id);
+    static string Show(Dictionary<Guid, Entry> all, Ids g)
+    {
+        var r = g.R;
+        string N(Guid id) => r.GetValueOrDefault(id, "??");
+        return string.Join(' ', new[] { "W1", "W2", "C" }.Where(w => all.ContainsKey(g[w])).Select(w =>
+        {
+            var e = all[g[w]];
+            return w + "(" + string.Join(' ', e.Senses.Select(s => (s.Gloss["en"] is var gl && gl == N(s.Id) ? gl : N(s.Id) + gl[2..]) + string.Concat(s.ExampleSentences.Select(x => ":" + N(x.Id))))) + (e.Components.Count > 0 ? "LINK" + string.Join('+', e.Components.Select(k => N(k.ComponentEntryId).Replace("W", "w") + "/" + (k.ComponentSenseId is { } q ? N(q).Replace("S", "s") : ""))) : "") + ")";
+        }));
+    }
+    class Fx : SyncFixture, IAsyncDisposable { async ValueTask IAsyncDisposable.DisposeAsync() => await base.DisposeAsync(); }
+}
+static class LrExt
+{
+    public static async Task<Dictionary<Guid, Guid?>> GetAllEntriesOf(this IMiniLcmApi fw, object ids)
+    {
+        var g = (Dictionary<string, Guid>)ids.GetType().GetField("M")!.GetValue(ids)!;
+        var d = new Dictionary<Guid, Guid?>();
+        foreach (var w in new[] { "W1", "W2" }) if (await fw.GetEntry(g[w]) is { } e) { d[e.Id] = null; foreach (var s in e.Senses) { d[s.Id] = e.Id; foreach (var x in s.ExampleSentences) d[x.Id] = s.Id; } }
+        return d;
+    }
+}
