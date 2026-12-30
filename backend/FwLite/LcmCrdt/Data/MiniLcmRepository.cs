@@ -229,7 +229,7 @@ public class MiniLcmRepository(
             var filter = CustomFieldFilter.IsUsedIn(options.Filter.GridifyFilter)
                 ? CustomFieldFilter.Resolve(options.Filter.GridifyFilter, await AsyncExtensions.ToArrayAsync(CustomFieldDefinitions), field => field.Id.ToString())
                 : options.Filter.GridifyFilter;
-            queryable = filter is null ? queryable.Where(e => false) : queryable.ApplyFiltering(filter, config.Value.Mapper);
+            queryable = queryable.ApplyFiltering(filter, config.Value.Mapper);
         }
 
         bool sortingHandled = false;

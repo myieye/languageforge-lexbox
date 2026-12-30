@@ -9,7 +9,7 @@ public class CustomFieldFilterTests
         Id = Guid.Parse("11111111-2222-3333-4444-555555555555"), Class = CustomFieldClass.Sense, Type = CustomFieldType.SingleText, Name = "Remark", Label = "Remark", ValuesAreSynced = true
     };
 
-    private static string? Resolve(string filter, CustomFieldDefinition? field = null) => CustomFieldFilter.Resolve(filter, [field ?? Field], _ => "KEY");
+    private static string Resolve(string filter, CustomFieldDefinition? field = null) => CustomFieldFilter.Resolve(filter, [field ?? Field], _ => "KEY");
 
     [Theory]
     [InlineData("Senses.CustomFields[11111111-2222-3333-4444-555555555555]=", "Senses.CustomFields[KEY]=")]
@@ -28,9 +28,9 @@ public class CustomFieldFilterTests
     public void Resolve_KnowsNothingAboutFieldsWithoutTexts()
     {
         const string filter = "Senses.CustomFields[11111111-2222-3333-4444-555555555555]=";
-        Resolve(filter, Field with { ValuesAreSynced = false }).Should().BeNull();
-        Resolve(filter, Field with { Type = "Integer" }).Should().BeNull();
-        Resolve(filter, Field with { Class = CustomFieldClass.Entry }).Should().BeNull();
-        Resolve(filter, Field with { Id = Guid.NewGuid() }).Should().BeNull();
+        Resolve(filter, Field with { ValuesAreSynced = false }).Should().Be("(Senses=null,Senses!=null)");
+        Resolve(filter, Field with { Type = "Integer" }).Should().Be("(Senses=null,Senses!=null)");
+        Resolve(filter, Field with { Class = CustomFieldClass.Entry }).Should().Be("(Senses=null,Senses!=null)");
+        Resolve(filter, Field with { Id = Guid.NewGuid() }).Should().Be("(Senses=null,Senses!=null)");
     }
 }

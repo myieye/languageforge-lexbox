@@ -169,6 +169,19 @@ public abstract class CustomFieldSearchTestsBase : MiniLcmTestBase
         (await Filter($"CustomFields [{Guid.NewGuid()}]=")).Should().BeEmpty("it was deleted");
     }
 
+    [Theory]
+    [InlineData("=")]
+    [InlineData("!=x")]
+    [InlineData(@"#di*a\, \(b\)")]
+    [InlineData("=a(b)/i")]
+    public async Task Filter_ByAFieldWhoseTextsArentKnown_KeepsTheAlternatives(string comparison)
+    {
+        var unknown = $"CustomFields[{Guid.NewGuid()}]{comparison}";
+        (await Filter($"LexemeForm[en]=bare|{unknown}")).Should().Equal("bare");
+        (await Filter($"({unknown}|CustomFields[{Region}]!=), Senses=null")).Should().Equal("tamba");
+        (await Filter($"LexemeForm[en]=bare,{unknown}")).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task TextWithSeveralFormats_IsReadAsOne()
     {

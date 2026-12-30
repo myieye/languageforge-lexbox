@@ -1052,7 +1052,6 @@ public partial class FwDataMiniLcmApi(
                 var customFields = AllCustomFields().ToArray();
                 filterText = CustomFieldFilter.Resolve(filterText, customFields.Select(f => f.Definition),
                     field => customFields.First(f => f.Definition.Id == field.Id).Flid.ToString(CultureInfo.InvariantCulture));
-                if (filterText is null) return [];
             }
             var query = new GridifyQuery() { Filter = filterText };
             var filter = query.GetFilteringExpression(config.Value.Mapper).Compile();
