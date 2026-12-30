@@ -4255,6 +4255,7 @@ msgid "Keep both"
 msgstr "Keep both"
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
+#: src/lib/views/custom/CustomViewForm.svelte
 msgid "Keep editing"
 msgstr "Keep editing"
 
@@ -4348,6 +4349,7 @@ msgid "Learn more"
 msgstr "Learn more"
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
+#: src/lib/views/custom/CustomViewForm.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Leave"
 msgstr "Leave"
@@ -4362,6 +4364,7 @@ msgid "Leave this empty unless support gives you a value."
 msgstr "Leave this empty unless support gives you a value."
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
+#: src/lib/views/custom/CustomViewForm.svelte
 msgid "Leave without saving?"
 msgstr "Leave without saving?"
 
@@ -9663,6 +9666,10 @@ msgstr "Your changes are saved on this device, but they can't be synced through 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."
 msgstr "Your changes to this plugin will be lost."
+
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Your changes to this view will be lost."
+msgstr "Your changes to this view will be lost."
 
 #. # is the user's own name
 #: src/lib/author/AuthorNameLine.svelte

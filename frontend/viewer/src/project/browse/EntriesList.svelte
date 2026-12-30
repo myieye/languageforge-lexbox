@@ -689,7 +689,7 @@
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && !(fromLabel && event.key === 'Tab')) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
     if (fromLabel) {
-      if (focusMoreRow()) event.preventDefault();
+      if (event.key === 'ArrowUp' ? focusRowAboveLabel() : focusMoreRow()) event.preventDefault();
       return;
     }
     // The list itself has the focus when no row could take it, because they were still loading
@@ -721,6 +721,12 @@
     const loader = entryLoader?.results?.count || !moreRowsShown ? entryLoader : moreLoader;
     const first = await loader?.getOrLoadEntryByIndex(0);
     if (!destroyed && first && first.id !== doneId && selectedEntryId === doneId) selectRow(first, loader?.results, 0);
+  }
+
+  function focusRowAboveLabel(): boolean {
+    const row = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton], [data-more-row] *)') ?? []].at(-1);
+    row?.focus();
+    return !!row && row === document.activeElement;
   }
 
   /** The first result from definitions and examples: showing those moves the focus to the label above them. */

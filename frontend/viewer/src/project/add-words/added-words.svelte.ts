@@ -255,7 +255,8 @@ export class AddedWords {
       project: this.project,
       session: this.session,
       addedAt: Date.now(),
-      ...(prompt ? {gloss: prompt.gloss, glossLanguage: prompt.language} : {topic: this.topic}),
+      // the store cannot clone a proxy
+      ...(prompt ? {gloss: prompt.gloss, glossLanguage: prompt.language} : {topic: $state.snapshot(this.topic)}),
     });
   }
 

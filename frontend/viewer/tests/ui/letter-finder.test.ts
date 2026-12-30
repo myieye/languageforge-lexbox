@@ -151,22 +151,29 @@ test('the keyboard reaches it before the rows and goes on from the word', async 
   await expect(page.locator('[role="row"]:focus h2')).not.toHaveText(headword);
 });
 
-test('the keyboard goes on from the word also when the browser reports the scroll late', async () => {
-  // As WebKit can. The entry is loaded by then, so its row is there at once, but hidden until the list has measured it.
-  await page.evaluate(() => {
+async function reportScrollsAfter(delay: number): Promise<void> {
+  await page.evaluate(delay => {
     window.addEventListener('scroll', event => {
       const target = event.target;
       if (!event.isTrusted || !(target instanceof Element)) return;
       event.stopImmediatePropagation();
-      setTimeout(() => target.dispatchEvent(new Event('scroll')), 400);
+      setTimeout(() => target.dispatchEvent(new Event('scroll')), delay);
     }, {capture: true});
+  }, delay);
+}
+
+// 400 ms as WebKit can, and 2.5 s as a slow device can, or a row that takes that long to load
+for (const delay of [400, 2500]) {
+  test(`the keyboard goes on from the word also when the browser reports the scroll ${delay} ms late`, async () => {
+    // The entry is loaded by then, so its row is there at once, but hidden until the list has measured it.
+    await reportScrollsAfter(delay);
+    await openGrid();
+    await letter('M').focus();
+    await page.keyboard.press('Enter');
+    await expectAtFirstWordOf('M');
+    await expect(page.locator('[role="row"]:focus h2')).toContainText((await firstRow()).headword);
   });
-  await openGrid();
-  await letter('M').focus();
-  await page.keyboard.press('Enter');
-  await expectAtFirstWordOf('M');
-  await expect(page.locator('[role="row"]:focus h2')).toContainText((await firstRow()).headword);
-});
+}
 
 test('goes with the headword sort and covers only the words listed', async () => {
   await projectPage.entriesList.searchInput.fill('a');

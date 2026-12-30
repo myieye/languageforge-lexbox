@@ -4260,6 +4260,7 @@ msgid "Keep both"
 msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
+#: src/lib/views/custom/CustomViewForm.svelte
 msgid "Keep editing"
 msgstr ""
 
@@ -4353,6 +4354,7 @@ msgid "Learn more"
 msgstr "자세히 알아보기"
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
+#: src/lib/views/custom/CustomViewForm.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Leave"
 msgstr ""
@@ -4367,6 +4369,7 @@ msgid "Leave this empty unless support gives you a value."
 msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
+#: src/lib/views/custom/CustomViewForm.svelte
 msgid "Leave without saving?"
 msgstr ""
 
@@ -9667,6 +9670,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."
+msgstr ""
+
+#: src/lib/views/custom/CustomViewForm.svelte
+msgid "Your changes to this view will be lost."
 msgstr ""
 
 #. # is the user's own name

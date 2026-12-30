@@ -1,4 +1,4 @@
-import {expect, test, type Page} from '@playwright/test';
+import {expect, test, type Locator, type Page} from '@playwright/test';
 
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 import {DemoProjectPage} from './demo-project.page';
@@ -112,6 +112,24 @@ test.describe('Results from definitions and examples', () => {
       await expect(moreRows.first()).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toHaveValue('qzmoretwo');
     });
+  });
+
+  test('from the label Up goes to the row above it, and Down to the first one under it', async ({page}) => {
+    const {list, label, button, moreRows} = parts(page);
+    await list.searchInput.fill(DEFINITION_WORD);
+    await button.press('Enter');
+    await expect(moreRows.first()).toBeVisible();
+    await expect(label).toBeFocused();
+    // The list hides new rows until it has measured them, and a hidden row can't take the focus
+    async function pressUntilFocused(key: string, row: Locator) {
+      await expect(async () => {
+        await label.focus();
+        await page.keyboard.press(key);
+        await expect(row).toBeFocused({timeout: 300});
+      }).toPass({timeout: 5000});
+    }
+    await pressUntilFocused('ArrowUp', list.entryRows.filter({hasText: 'Add to dictionary'}));
+    await pressUntilFocused('ArrowDown', moreRows.first());
   });
 
   test('three letters are enough', async ({page}) => {

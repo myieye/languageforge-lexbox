@@ -81,10 +81,9 @@ public static class ReplayKnownFailures
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a subsense, or moved a sense between being a subsense and a sense of the entry. FwLite edits only one level, so the sense keeps its old owner or gets the wrong one. On the way back sync then gives FwLite's copy of the tree the owner that the sense has in that FLEx project.",
-            (Echo, "Backward, SetParentChange:Sense", [("46de7b5cf060", 10), ("594857a4001e", 3)]),
-            (Damaged, "LexEntry.Senses", [("46de7b5cf060", 1), ("594857a4001e", 1)]),
-            (WrongValue, "LexEntry.Senses", [("46de7b5cf060", 9), ("594857a4001e", 2)]),
-            (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 10), ("594857a4001e", 3)])),
+            (Echo, "Backward, SetParentChange:Sense", [("46de7b5cf060", 1)]),
+            (WrongValue, "LexEntry.Senses", [("46de7b5cf060", 1)]),
+            (WrongValue, "LexSense.(owner)", [("46de7b5cf060", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx moved a sense that is used in texts to another entry. When sync moves such a sense, liblcm points the word analysis at an allomorph of the new entry and copies its text. It adds the old form as one if none is exactly equal, where the FLEx user had the new entry's own form, which differs only in its recordings.",
@@ -112,10 +111,6 @@ public static class ReplayKnownFailures
             (Damaged, "LexEntry.(custom field) (EmptyVsMissing)", [("f84968209677", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "A linked entry has no headword in the first vernacular writing system. LinqToDB logs \"Mapper has switched to slow mode\", because it can't read a text as bytes. What it then reads is right. The simulator lists it too.",
-            (ErrorLogged, "LinqToDB.Data.DataConnection", [("f84968209677", 4), ("ebc1e2ee26cf", 4), ("755231cf4c83", 4)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives an object a new modified date though nothing in it changed, after a change to other entries",
             (Damaged, "ReversalIndex.DateModified (nothing else changed)", [("b6e15dc63109", 2), ("4cebe65071e9", 2), ("6ec6a25d6087", 2)])),
 
@@ -131,10 +126,6 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a variant reference without a main entry. FwLite doesn't show it, so sync can't create it.",
             (NotApplied, "LexEntryRef(variant).(created)", [("2612c66affb0", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "The first variant link that is read has no headword in the default writing system. SQLite has no type for the empty value, so linq2db logs an error at the first link that has one, and reads that query more slowly. The values are right.",
-            (ErrorLogged, "LinqToDB.Data.DataConnection", [("fad224e434ea", 4), ("9fa123437514", 4), ("4cebe65071e9", 4), ("e1173e162cf7", 4), ("2612c66affb0", 4), ("b6e15dc63109", 4), ("73f56f17d9d2", 4)])),
     ];
 
     private static IEnumerable<KnownFailure> SameBug(string issue, string situation,
