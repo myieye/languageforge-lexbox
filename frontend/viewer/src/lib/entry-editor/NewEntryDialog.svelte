@@ -63,7 +63,7 @@
   let allowAnother = $state(false);
   /** The last word that was added while the dialog stayed open */
   let lastAdded = $state.raw<IEntry>();
-  /** Words that could not be saved after the next one was started */
+  /** Words that could not be saved after the next one was started, kept until they are, or are discarded */
   let failed = $state.raw<IEntry[]>([]);
   let nextIsBegun = false;
   /** One save after the other, so that the words keep their order */
@@ -162,7 +162,7 @@
         throw error;
       }
       if (requester !== requesterNow) return; // closed meanwhile, perhaps opened again
-      if (failed.length) {
+      if (allowAnother && failed.length) {
         lastAdded = entrySnapshot;
         await startNext();
         return;
@@ -231,6 +231,11 @@
     }
   }
 
+  function discard(newEntry: IEntry) {
+    failed = failed.filter(entry => entry !== newEntry);
+    focusFirstField();
+  }
+
   function headwordOf(newEntry: IEntry): string {
     return writingSystemService.viewBestHeadword(newEntry, viewService.currentView) || $t`Untitled`;
   }
@@ -287,7 +292,6 @@
 
       allowAnother = !!options?.allowAnother;
       lastAdded = undefined;
-      failed = [];
       startNew(newEntry, newSense);
       open = true;
     });
@@ -382,8 +386,9 @@
       {/if}
       {#each failed as newEntry (newEntry.id)}
         <div class="mb-2 flex items-center justify-between gap-2 text-sm" role="alert">
-          <p class="text-destructive">{$t`"${headwordOf(newEntry)}" could not be added.`}</p>
+          <p class="grow text-destructive">{$t`"${headwordOf(newEntry)}" could not be added.`}</p>
           <Button variant="outline" size="xs" disabled={loading} onclick={() => retry(newEntry)}>{$t`Try again`}</Button>
+          <Button variant="ghost" size="xs" disabled={loading} onclick={() => discard(newEntry)}>{$t`Discard`}</Button>
         </div>
       {/each}
       <OverrideFields shownFields={[

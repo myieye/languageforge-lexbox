@@ -202,6 +202,27 @@ test.describe('Adding one word after another', () => {
     expect((await stored(page, 'zz')).map(e => e.word)).toEqual(['zzlast', 'zzlost']);
   });
 
+  test('a word that could not be saved is still there the next time, until it is discarded', async ({page}) => {
+    await slowSaves(page, ['zzlost']);
+    await page.keyboard.press('ControlOrMeta+e');
+    await word(page).fill('zzlost');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(word(page)).toHaveValue('');
+    await page.keyboard.type('zznext');
+    const alert = dialog(page).getByRole('alert').filter({hasText: '"zzlost" could not be added.'});
+    await expect(alert).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+e');
+    await expect(alert).toBeVisible();
+    await alert.getByRole('button', {name: 'Discard'}).click();
+    await expect(alert).toHaveCount(0);
+    await word(page).fill('zzlast');
+    await page.keyboard.press('Enter');
+    await expect(dialog(page)).toBeHidden();
+    expect((await stored(page, 'zz')).map(e => e.word)).toEqual(['zzlast']);
+  });
+
   test('a save that ends after the dialog was closed leaves the next dialog alone', async ({page}) => {
     await slowSaves(page);
     await page.keyboard.press('ControlOrMeta+e');
