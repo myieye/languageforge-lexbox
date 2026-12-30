@@ -20,7 +20,7 @@
   import {useDialogsService} from '$lib/services/dialogs-service.js';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {isSubmitEnter} from '$lib/utils/submit-on-enter';
-  import {pt, tvt} from '$lib/views/view-text';
+  import {pt} from '$lib/views/view-text';
   import * as Editor from '$lib/components/editor';
   import Icon from '$lib/components/ui/icon/icon.svelte';
   import DuplicateCheckSection from './duplicate-check/DuplicateCheckSection.svelte';
@@ -29,8 +29,7 @@
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
   import AddSenseButton from './object-editors/AddSenseButton.svelte';
   import type {WsInputNote} from '$lib/components/field-editors';
-  import {entityConfig, type EntryFieldId} from '$lib/views/entity-config';
-  import {isCustomView} from '$lib/views/view-data';
+  import type {EntryFieldId} from '$lib/views/entity-config';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
@@ -149,19 +148,13 @@
     if (morphType.blocked) return false; // shown under the lexeme form
     // Allow entries with only an audio lexeme-form or citation-form to be created
     if (!(writingSystemService.first(storedEntry.lexemeForm) ?? writingSystemService.first(entry.citationForm))) {
-      const label = pt($tvt(entityConfig.entry.lexemeForm.label), viewService.currentView);
-      errors.push(showCitationForm
-        ? pt($t`Lexeme form or Citation form is required`, $t`Word or Display as is required`, viewService.currentView)
-        : $t`${label} is required`);
+      errors.push(pt($t`Lexeme form or Citation form is required`, $t`Word or Display as is required`, viewService.currentView));
     }
     return errors.length === 0;
   }
 
   let entryTemplate = $state<Partial<IEntry>>();
   let senseTemplate = $state<Partial<Omit<ISense, 'partOfSpeechId'>>>();
-  // Few words need one while they are being added, and it is a lot of tabbing between the word and its gloss
-  const showCitationForm = $derived(Object.keys(entryTemplate?.citationForm ?? {}).length > 0
-    || (isCustomView(viewService.currentView) && viewService.currentView.entryFields.some(f => f.fieldId === 'citationForm' && f.show)));
   let publishInIsFromTemplate = $state<boolean>();
   $effect(() => {
     if (publishInIsFromTemplate !== false) { // never overwrite once set to false
@@ -280,7 +273,6 @@
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
       <OverrideFields shownFields={[
         'lexemeForm',
-        ...(showCitationForm ? ['citationForm'] as const : []),
         ...(morphType.showPicker ? ['morphType'] as const : []),
         'gloss', 'definition', 'partOfSpeechId',
         /* only show semantic domains and publications if the "template" set it */
@@ -310,6 +302,10 @@
                 <AddSenseButton onclick={onSenseAdded} />
               </div>
             {/if}
+            <!-- Few words need it while they are being added, and above the meaning it is a Tab stop for every language between the word and its gloss -->
+            <OverrideFields shownFields={['citationForm']}>
+              <EntryEditorPrimitive bind:entry modalMode newEntry onchange={onEntryFieldChanged} />
+            </OverrideFields>
           </Editor.Grid>
         </Editor.Root>
       </OverrideFields>
