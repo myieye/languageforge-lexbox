@@ -101,6 +101,7 @@ export interface IMiniLcmJsInvokable
 	undoMergeEntries(mergedEntryId: string) : Promise<IEntry[]>;
 	getMergedInto(entryId: string) : Promise<string | undefined>;
 	getMergeCommit(entryId: string) : Promise<string | undefined>;
+	isMergeSynced(mergedEntryId: string) : Promise<boolean>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;
 	deleteComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<void>;
 	addComplexFormType(entryId: string, complexFormTypeId: string) : Promise<void>;

@@ -400,7 +400,7 @@
       <VariantOfLine {entry} class="px-4 pb-2 max-md:text-center md:mb-2" />
       {#if merged.state === 'merged'}
         <div class="mb-2 px-2">
-          <MergedEntryAlert into={merged.entry} unsaved={unsent.length > 0} onundo={undoMerge} />
+          <MergedEntryAlert mergedId={entryId} into={merged.entry} unsaved={unsent.length > 0} onundo={undoMerge} />
         </div>
       {:else if deleted && merged.state}
         {@const entity = pt($t`entry`, $t`word`, viewService.currentView)}
@@ -498,7 +498,7 @@
       {#if showClose && onClose}
         <XButton onclick={onClose} size="icon" />
       {/if}
-      <MergedEntryAlert into={merged.entry} onundo={undoMerge} />
+      <MergedEntryAlert mergedId={entryId} into={merged.entry} onundo={undoMerge} />
     </div>
   {/if}
   {#if entryResource.loading && entryResource.current?.id !== entryId}

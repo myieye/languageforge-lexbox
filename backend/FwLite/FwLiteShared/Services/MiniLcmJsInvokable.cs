@@ -507,6 +507,13 @@ public class MiniLcmJsInvokable(
         return (await Task.Run(async () => await crdtApi.Merges.GetEvenIfMerged<Entry>(entryId)))?.Merged?.CommitId;
     }
 
+    /// <returns>Whether the merge of this entry has left this device, so that FieldWorks can have it too</returns>
+    [JSInvokable]
+    public async Task<bool> IsMergeSynced(Guid mergedEntryId)
+    {
+        return api is CrdtMiniLcmApi crdtApi && await Task.Run(() => crdtApi.Merges.IsMergeSynced(mergedEntryId));
+    }
+
     [JSInvokable]
     public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent)
     {

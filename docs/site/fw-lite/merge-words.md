@@ -78,6 +78,17 @@ Choose **Undo** in the message that appears after the merge. Later, open the wor
 **History** in the ⋮ menu, find the merge in the list and choose **Undo merge**. Both words are then
 back, and what was edited since the merge stays.
 
+If your project syncs with FieldWorks and FieldWorks already got the merge, information that only exists
+there stays with the word that the other one was merged into. For example, these don't go back:
+
+- pronunciations, etymologies, allomorphs and lexical relations of the word
+- links from texts to the form of the word
+- values in custom fields of the word. If both words had a number or a date in the same field, only that of the word that stayed is left
+
+The first word also gets a new creation date, and its old headword stays an allomorph of the other word. Meanings
+take everything back with them, unless you had joined them with another meaning. The app says this beside **Undo merge** when it can happen.
+You can move what is left in FieldWorks.
+
 This isn't possible in a FieldWorks project that you open directly on your computer. The page says
 so before you merge.
 

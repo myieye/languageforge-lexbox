@@ -93,7 +93,7 @@
       Loading...
     {:else if entry}
       {#if mergedInto}
-        <MergedEntryAlert into={mergedInto.entry} onundo={undoMerge} />
+        <MergedEntryAlert mergedId={entryId!} into={mergedInto.entry} onundo={undoMerge} />
       {:else if gone}
         <Alert.Root variant="destructive">
           <Icon icon="i-mdi-alert-circle" />

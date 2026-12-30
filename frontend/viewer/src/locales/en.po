@@ -2408,6 +2408,10 @@ msgstr "Fields"
 msgid "FieldWorks Classic (in Lexbox)"
 msgstr "FieldWorks Classic (in Lexbox)"
 
+#: src/lib/merge/UndoMergeNote.svelte
+msgid "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number or a date in the same field, one of them can't come back."
+msgstr "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number or a date in the same field, one of them can't come back."
+
 #: src/home/HomeView.svelte
 msgid "FieldWorks Lite collects usage data to help us improve it."
 msgstr "FieldWorks Lite collects usage data to help us improve it."
@@ -6744,6 +6748,10 @@ msgstr "You are running the latest version."
 #: src/lib/merge/merge-undo.svelte.ts
 msgid "You can also undo it later in the history of the word that stayed."
 msgstr "You can also undo it later in the history of the word that stayed."
+
+#: src/lib/merge/merge-undo.svelte.ts
+msgid "You can also undo it later in the history of the word that stayed. Once FieldWorks Classic has the merge, some of its information can't come back."
+msgstr "You can also undo it later in the history of the word that stayed. Once FieldWorks Classic has the merge, some of its information can't come back."
 
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."
