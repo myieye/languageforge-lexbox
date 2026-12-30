@@ -1,6 +1,7 @@
 using FwLiteShared.Events;
 using FwLiteShared.Services;
 using MiniLcm.Exceptions;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm.Project;
 using SIL.Harmony.Core;
@@ -78,6 +79,14 @@ public class SaveAtOnceTests : IAsyncLifetime
     {
         if (method == step) throw new TimeoutException(step);
     });
+
+    private IMiniLcmApi NotifyingApi(Action<EntriesChangedEvent> onChanged)
+    {
+        var bus = new ProjectEventBus(new GlobalEventBus(NullLogger<GlobalEventBus>.Instance), NullLogger<ProjectEventBus>.Instance);
+        var project = new CrdtProject("sena-3", _fixture.DbPath!);
+        bus.OnEntriesChanged(project).Subscribe(onChanged);
+        return new MiniLcmApiNotifyWrapperFactory(bus).Create(Api, project);
+    }
 
     private async Task ShouldSaveNothing(Func<Task> save)
     {
@@ -254,18 +263,98 @@ public class SaveAtOnceTests : IAsyncLifetime
     [Fact]
     public async Task TheViewer_IsToldOnceEverythingIsSaved()
     {
-        using var globalBus = new GlobalEventBus(NullLogger<GlobalEventBus>.Instance);
-        var bus = new ProjectEventBus(globalBus, NullLogger<ProjectEventBus>.Instance);
-        var project = new CrdtProject("sena-3", _fixture.DbPath!);
-        var api = new MiniLcmApiNotifyWrapperFactory(bus).Create(Api, project);
         await using var other = await SecondWindow.Open(_fixture.DbPath!);
         var read = new List<Task<Entry?>>();
-        using var _ = bus.OnEntriesChanged(project).Subscribe(_ => read.Add(Task.Run(() => other.Api.GetEntry(_entry.Id))));
+        var api = NotifyingApi(_ => read.Add(Task.Run(() => other.Api.GetEntry(_entry.Id))));
 
         await api.UpdateEntry(_entry, Edited(_entry));
 
         var entry = await read.Should().ContainSingle().Subject;
         entry!.PublishIn.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task TheViewer_IsToldNothingWhenAnUpdateFails()
+    {
+        var part = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "part" } });
+        var other = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "other part" } });
+        var events = new List<EntriesChangedEvent>();
+        var api = NotifyingApi(events.Add);
+        var after = _entry.Copy();
+        after.LexemeForm["en"] = "typed";
+        after.Components = [ComplexFormComponent.FromEntries(after, part), ComplexFormComponent.FromEntries(after, other)];
+        var steps = 0;
+
+        await ShouldSaveNothing(() => api.UpdateEntry(_entry, after, InterceptedApi.Create(api, method =>
+        {
+            if (method == nameof(IMiniLcmApi.SubmitCreateComplexFormComponent) && ++steps == 2) throw new TimeoutException(method);
+        })));
+
+        steps.Should().Be(2);
+        events.Should().BeEmpty("the viewer would load the word again, and replace what was typed");
+    }
+
+    [Fact]
+    public async Task TheViewer_IsToldAboutTwoUpdatesAtOnce_AfterEachIsSaved()
+    {
+        var part = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "part" } });
+        var other = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "other part" } });
+        var second = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "second" } });
+        await using var otherWindow = await SecondWindow.Open(_fixture.DbPath!);
+        var partsWhenTold = new List<Entry?>();
+        var api = NotifyingApi(e =>
+        {
+            if (e.ChangedEntryIds.Contains(part.Id)) partsWhenTold.Add(Task.Run(() => otherWindow.Api.GetEntry(part.Id)).GetAwaiter().GetResult());
+        });
+        var afterSecond = second.Copy();
+        afterSecond.Components = [ComplexFormComponent.FromEntries(afterSecond, part), ComplexFormComponent.FromEntries(afterSecond, other)];
+        using var firstIsBusy = new SemaphoreSlim(0);
+        using var firstMayEnd = new SemaphoreSlim(0);
+        using var firstIsTold = new SemaphoreSlim(0);
+        var timeout = TimeSpan.FromSeconds(30);
+
+        var updateFirst = Task.Run(() => api.UpdateEntry(_entry, Edited(_entry), InterceptedApi.Create(api, method =>
+        {
+            if (method != LastStep) return;
+            firstIsBusy.Release();
+            firstMayEnd.Wait(timeout);
+        })));
+        (await firstIsBusy.WaitAsync(timeout)).Should().BeTrue();
+        var steps = 0;
+        // starts while the first one runs, and is still busy when that is told
+        var updateSecond = Task.Run(() => api.UpdateEntry(second, afterSecond, InterceptedApi.Create(api, method =>
+        {
+            if (method == nameof(IMiniLcmApi.SubmitCreateComplexFormComponent) && ++steps == 2) firstIsTold.Wait(timeout);
+        })));
+        await Task.Delay(200);
+        firstMayEnd.Release();
+        await updateFirst;
+        firstIsTold.Release();
+        await updateSecond;
+
+        partsWhenTold.Should().NotBeEmpty();
+        partsWhenTold[^1]!.ComplexForms.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AnUpdate_KeepsOtherProcessesFromWritingFromTheStart()
+    {
+        // a transaction that starts by reading fails with "database is locked" when somebody else wrote before its first write
+        SqliteException? refused = null;
+        var after = Edited(_entry);
+
+        await Api.UpdateEntry(_entry, after.Copy(), InterceptedApi.Create(Api, _ =>
+        {
+            if (refused is not null) return;
+            using var otherProcess = new SqliteConnection($"Data Source={_fixture.DbPath};Pooling=False;Default Timeout=1");
+            otherProcess.Open();
+            var write = () => otherProcess.BeginTransaction();
+            refused = write.Should().Throw<SqliteException>().Which;
+        }));
+
+        const int sqliteBusy = 5;
+        refused!.SqliteErrorCode.Should().Be(sqliteBusy);
+        await ShouldHaveSaved(Api, after);
     }
 
     [Fact]

@@ -23,14 +23,32 @@ public partial class MiniLcmApiNotifyWrapper(
     [BeaKona.AutoInterface(IncludeBaseInterfaces = true, MemberMatch = BeaKona.MemberMatchTypes.Any)]
     private readonly IMiniLcmApi _api = api;
 
-    private PendingChangeNotifications? _pendingChanges;
+    // follows the calls of one write: another one at the same time would publish its changes before they are saved
+    private readonly AsyncLocal<PendingChangeNotifications?> _pendingChanges = new();
 
     // Merges notifications into one event until disposed, including those from calls back into this wrapper (the
     // `api ?? this` passed down by the Update methods).
     private IAsyncDisposable BeginTrackingChanges()
     {
-        if (_pendingChanges is not null) return Defer.NoopAsync;
-        return _pendingChanges = new PendingChangeNotifications(this);
+        if (_pendingChanges.Value is not null) return Defer.NoopAsync;
+        return _pendingChanges.Value = new PendingChangeNotifications(this);
+    }
+
+    /// <summary>
+    /// Such an update of a CRDT project is saved whole or not at all. When it fails there is nothing to report, and the viewer
+    /// would load the entry again and replace what was typed.
+    /// </summary>
+    private async Task<T> SavedTogether<T>(Task<T> update)
+    {
+        try
+        {
+            return await update;
+        }
+        catch when (project.DataFormat == ProjectDataFormat.Harmony)
+        {
+            _pendingChanges.Value?.Clear();
+            throw;
+        }
     }
 
     private record PendingChangeNotifications(MiniLcmApiNotifyWrapper Wrapper): IAsyncDisposable
@@ -38,9 +56,15 @@ public partial class MiniLcmApiNotifyWrapper(
         public HashSet<Guid> ChangedEntryIds { get; init; } = [];
         public HashSet<Guid> DeletedEntryIds { get; init; } = [];
 
+        public void Clear()
+        {
+            ChangedEntryIds.Clear();
+            DeletedEntryIds.Clear();
+        }
+
         public ValueTask DisposeAsync()
         {
-            Wrapper._pendingChanges = null;
+            Wrapper._pendingChanges.Value = null;
             Wrapper.PublishChanges([.. ChangedEntryIds.Except(DeletedEntryIds)], [.. DeletedEntryIds]);
             return ValueTask.CompletedTask;
         }
@@ -50,9 +74,9 @@ public partial class MiniLcmApiNotifyWrapper(
 
     public void NotifyEntriesChanged(params ReadOnlySpan<Guid> entryIds)
     {
-        if (_pendingChanges is not null)
+        if (_pendingChanges.Value is { } pending)
         {
-            foreach (var entryId in entryIds) _pendingChanges.ChangedEntryIds.Add(entryId);
+            foreach (var entryId in entryIds) pending.ChangedEntryIds.Add(entryId);
             return;
         }
         // the published event owns a heap array; the span only saves the allocation while buffering
@@ -61,9 +85,9 @@ public partial class MiniLcmApiNotifyWrapper(
 
     public void NotifyEntryDeleted(Guid entryId)
     {
-        if (_pendingChanges is not null)
+        if (_pendingChanges.Value is { } pending)
         {
-            _pendingChanges.DeletedEntryIds.Add(entryId);
+            pending.DeletedEntryIds.Add(entryId);
             return;
         }
         PublishChanges([], [entryId]);
@@ -93,7 +117,7 @@ public partial class MiniLcmApiNotifyWrapper(
     async Task<Entry> IMiniLcmWriteApi.UpdateEntry(Entry before, Entry after, IMiniLcmApi? api)
     {
         await using var _ = BeginTrackingChanges();
-        var result = await _api.UpdateEntry(before, after, api ?? this);
+        var result = await SavedTogether(_api.UpdateEntry(before, after, api ?? this));
         NotifyEntryChanged(result.Id);
         return result;
     }
@@ -109,7 +133,7 @@ public partial class MiniLcmApiNotifyWrapper(
     async Task<Sense> IMiniLcmWriteApi.UpdateSense(Guid entryId, Sense before, Sense after, IMiniLcmApi? api)
     {
         await using var _ = BeginTrackingChanges();
-        var result = await _api.UpdateSense(entryId, before, after, api ?? this);
+        var result = await SavedTogether(_api.UpdateSense(entryId, before, after, api ?? this));
         NotifyEntryChanged(entryId);
         return result;
     }
@@ -125,7 +149,7 @@ public partial class MiniLcmApiNotifyWrapper(
     async Task<ExampleSentence> IMiniLcmWriteApi.UpdateExampleSentence(Guid entryId, Guid senseId, ExampleSentence before, ExampleSentence after, IMiniLcmApi? api)
     {
         await using var _ = BeginTrackingChanges();
-        var result = await _api.UpdateExampleSentence(entryId, senseId, before, after, api ?? this);
+        var result = await SavedTogether(_api.UpdateExampleSentence(entryId, senseId, before, after, api ?? this));
         NotifyEntryChanged(entryId);
         return result;
     }
