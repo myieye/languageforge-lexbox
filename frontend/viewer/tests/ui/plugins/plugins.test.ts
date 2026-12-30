@@ -268,13 +268,13 @@ test('a waiting write request survives a step back in the history', async ({page
   const entryDialog = page.getByRole('dialog', {name: /^View /});
   await expect(entryDialog).toBeVisible();
 
-  // As when a dialog that was opened from the entry closes, such as a picture
+  // Back closes the entry, and the route makes new params
   await page.evaluate(() => new Promise<void>((resolve) => {
     history.pushState(null, '');
     window.addEventListener('popstate', () => resolve(), {once: true});
     history.back();
   }));
-  await entryDialog.getByRole('button', {name: 'Close'}).last().click();
+  await expect(entryDialog).toBeHidden();
   const approve = page.getByTestId('plugin-write-dialog').getByRole('button', {name: 'Add entry'});
   await expect(approve).toBeEnabled();
   await approve.click();
