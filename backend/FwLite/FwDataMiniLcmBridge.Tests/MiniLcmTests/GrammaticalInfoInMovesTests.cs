@@ -15,7 +15,7 @@ namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
 public class GrammaticalInfoInMovesTests(ProjectLoaderFixture fixture) : IAsyncLifetime
 {
     /// <summary>What the meaning that moves has, and who else in its old word has the same</summary>
-    public enum Users { OnlyTheMeaning, AnotherMeaningToo, OnlyAnotherMeaning, NoMeaning }
+    public enum Users { OnlyTheMeaning, AnotherMeaningToo, OnlyAnotherMeaning, NoMeaning, TheMeaningHasNone }
     /// <summary>What the other word has already</summary>
     public enum Existing { Nothing, EqualUsed, EqualUnused, EqualNamedByWords, OtherStratumUsed, OtherStratumUnused, Different }
     /// <summary>The meaning of the words in texts that name the info</summary>
@@ -47,6 +47,8 @@ public class GrammaticalInfoInMovesTests(ProjectLoaderFixture fixture) : IAsyncL
     [InlineData(Users.OnlyAnotherMeaning, true)]
     [InlineData(Users.NoMeaning, false)]
     [InlineData(Users.NoMeaning, true)]
+    [InlineData(Users.TheMeaningHasNone, false)]
+    [InlineData(Users.TheMeaningHasNone, true)]
     public async Task NoInfoIsLost(Users users, bool isSubsense)
     {
         using var scope = new AssertionScope();
@@ -54,10 +56,12 @@ public class GrammaticalInfoInMovesTests(ProjectLoaderFixture fixture) : IAsyncL
         foreach (var existing in Enum.GetValues<Existing>().Where(e => e is not Existing.OtherStratumUnused))
         foreach (var words in Enum.GetValues<Words>())
         foreach (var hasStratum in new[] { false, true })
+        // LibLCM clears words that use a form of another word
+        foreach (var inVariant in new[] { false, true })
         {
-            var name = $"{existing}, words: {words}{(hasStratum ? ", with a stratum" : "")}";
-            var data = await Data.Create(this, users, existing, words, hasStratum, isSubsense);
-            var control = await Data.Create(this, users, existing, words, hasStratum, isSubsense);
+            var name = $"{existing}, words: {words}{(hasStratum ? ", with a stratum" : "")}{(inVariant ? ", in a variant" : "")}";
+            var data = await Data.Create(this, users, existing, words, hasStratum, isSubsense, inVariant);
+            var control = await Data.Create(this, users, existing, words, hasStratum, isSubsense, inVariant);
             await _api.MoveSense(data.Target.Guid, data.Moved.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
             Do(() =>
             {
@@ -75,24 +79,25 @@ public class GrammaticalInfoInMovesTests(ProjectLoaderFixture fixture) : IAsyncL
     {
         public required ILexEntry Source, Target;
         public required ILexSense Moved, Third, OfTarget;
+        public required IMoForm? VariantForm;
         private readonly List<(IWfiMorphBundle Word, ILexSense? Sense, string Info, bool OfSource, IMoForm? Form)> _words = [];
         private (ILexSense Sense, string Info)[] _senses = [];
         private string[] _ofSource = [], _ofTarget = [];
 
-        public static async Task<Data> Create(GrammaticalInfoInMovesTests test, Users users, Existing existing, Words words, bool hasStratum, bool isSubsense)
+        public static async Task<Data> Create(GrammaticalInfoInMovesTests test, Users users, Existing existing, Words words, bool hasStratum, bool isSubsense, bool inVariant)
         {
-            var (source, target) = (await Word("source", 2), await Word("target", 1));
+            var (source, target, variant) = (await Word("source", 2), await Word("target", 1), inVariant ? await Word("variant", 0) : null);
             Data data = null!;
             test.Do(() =>
             {
                 var (s, t) = (test._api.EntriesRepository.GetObject(source.Id), test._api.EntriesRepository.GetObject(target.Id));
-                data = new() { Source = s, Target = t, Moved = s.SensesOS[0], Third = s.SensesOS[1], OfTarget = t.SensesOS[0] };
+                data = new() { Source = s, Target = t, VariantForm = variant is null ? null : test._api.EntriesRepository.GetObject(variant.Id).LexemeFormOA, Moved = s.SensesOS[0], Third = s.SensesOS[1], OfTarget = t.SensesOS[0] };
                 if (isSubsense) data.Third.SensesOS.Add(data.Moved);
                 foreach (var sense in new[] { data.Moved, data.Third, data.OfTarget }) sense.MorphoSyntaxAnalysisRA = null;
                 var info = Info(s, 0, hasStratum);
                 var other = Info(s, 2, false);
-                data.Moved.MorphoSyntaxAnalysisRA = users is Users.OnlyTheMeaning or Users.AnotherMeaningToo ? info : other;
-                data.Third.MorphoSyntaxAnalysisRA = users is Users.OnlyAnotherMeaning or Users.AnotherMeaningToo ? info : users is Users.NoMeaning ? other : Info(s, 1, false);
+                data.Moved.MorphoSyntaxAnalysisRA = users is Users.TheMeaningHasNone ? null : users is Users.OnlyTheMeaning or Users.AnotherMeaningToo ? info : other;
+                data.Third.MorphoSyntaxAnalysisRA = users is Users.OnlyAnotherMeaning or Users.AnotherMeaningToo ? info : users is Users.NoMeaning or Users.TheMeaningHasNone ? other : Info(s, 1, false);
                 var there = existing is Existing.Nothing ? null : Info(t, existing is Existing.Different ? 1 : 0, existing is Existing.OtherStratumUsed or Existing.OtherStratumUnused ? !hasStratum : hasStratum);
                 if (existing is Existing.EqualUsed or Existing.OtherStratumUsed or Existing.Different) data.OfTarget.MorphoSyntaxAnalysisRA = there;
                 if (existing is Existing.EqualNamedByWords) data.AddWord(test, there!, null, false);
@@ -131,7 +136,7 @@ public class GrammaticalInfoInMovesTests(ProjectLoaderFixture fixture) : IAsyncL
             word.AnalysesOC.Add(analysis);
             var bundle = test.Create<IWfiMorphBundleFactory>().Create();
             analysis.MorphBundlesOS.Add(bundle);
-            bundle.MorphRA = (ofSource ? Source : Target).LexemeFormOA;
+            bundle.MorphRA = VariantForm ?? (ofSource ? Source : Target).LexemeFormOA;
             bundle.MsaRA = info;
             bundle.SenseRA = sense;
             _words.Add((bundle, sense, Describe(info), ofSource, bundle.MorphRA));
@@ -160,13 +165,13 @@ public class GrammaticalInfoInMovesTests(ProjectLoaderFixture fixture) : IAsyncL
                 if (word.MsaRA is null) yield return $"{which} lost its info";
                 // LibLCM gives all words with a meaning that moves the info of it
                 else if (Describe(word.MsaRA) != info && !(sense == Moved && word.MsaRA == Moved.MorphoSyntaxAnalysisRA)) yield return $"{which} has {Describe(word.MsaRA)} instead of {info}";
-                if (word.MorphRA is null || (sense != Moved && word.MorphRA != form)) yield return $"{which} lost its form";
-                if (sense == Moved && word.MsaRA != Moved.MorphoSyntaxAnalysisRA) yield return $"{which} doesn't follow it";
+                if (sense == Moved && VariantForm is null ? word.MorphRA?.Owner != Target : word.MorphRA != form) yield return $"{which} has the wrong form";
+                if (sense == Moved && Moved.MorphoSyntaxAnalysisRA is not null && word.MsaRA != Moved.MorphoSyntaxAnalysisRA) yield return $"{which} doesn't follow it";
             }
             foreach (var gone in InfosOf(Target).Aggregate(_ofTarget.ToList(), (left, info) => { left.Remove(info); return left; })) yield return $"the other word lost {gone}";
             var all = InfosOf(Source).Concat(InfosOf(Target)).ToHashSet();
             // A word follows its meaning, also to other info, so nothing may name its old one any more
-            foreach (var gone in _ofSource.Except(all).Where(info => !_words.Any(w => w.Info == info) || _words.Any(w => w.Info == info && w.Sense != Moved))) yield return $"{gone} is gone";
+            foreach (var gone in _ofSource.Except(all).Where(info => !_words.Any(w => w.Info == info) || _words.Any(w => w.Info == info && (w.Sense != Moved || Moved.MorphoSyntaxAnalysisRA is null)))) yield return $"{gone} is gone";
             foreach (var entry in new[] { Source, Target })
             foreach (var same in entry.MorphoSyntaxAnalysesOC.GroupBy(Describe).Where(g => g.Count() > 1)) yield return $"{same.Key} is there {same.Count()} times";
         }
