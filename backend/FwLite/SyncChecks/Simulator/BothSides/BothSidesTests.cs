@@ -1,0 +1,88 @@
+using Xunit.Abstractions;
+
+namespace SyncChecks.Simulator.BothSides;
+
+/// <summary>
+/// A FieldWorks user and an FwLite user change the same word before they know of each other, in every way that both can. Each pair has a word of its own,
+/// so that hundreds of them fit in one Send/Receive. <see cref="WordJudge"/> knows only what each person changed.
+/// </summary>
+public class BothSidesTests(ITestOutputHelper output)
+{
+    private const string FilterVariable = "BOTH_SIDES_CASES";
+    private const string PartVariable = "BOTH_SIDES_PART";
+    private const string OutputVariable = "BOTH_SIDES_OUTPUT";
+
+    // The pair that once stopped every later sync
+    private const string AlwaysIncluded = "example-deleted x sense-to-other-word";
+
+    [Theory]
+    [InlineData(Timing.BeforeTheSync)]
+    [InlineData(Timing.DuringTheSync)]
+    [InlineData(Timing.AfterTheSync)]
+    [InlineData(Timing.AfterAnotherFlexUser)]
+    [FullRunData(Timing.WhileAMergeWaits)]
+    public async Task PairsOfEdits(Timing timing)
+    {
+        var all = AllCases(timing);
+        // Other pairs for each timing
+        var some = all.Where((word, index) => index % 16 == (int)timing || word.ToString().StartsWith(AlwaysIncluded)).ToArray();
+        var findings = await Run(timing, Environment.GetEnvironmentVariable(FullRun.Variable) == "1" ? all : some);
+        findings.Where(finding => IsAlwaysWrong(finding.Case, finding.Text)).Select(finding => $"{finding.Case}: {finding.Text}").Should().BeEmpty();
+    }
+
+    /// <summary>Prints everything that isn't as if nobody had been in the way, for people to judge. The two timings without FwLite show what FieldWorks does by itself.</summary>
+    [FullRunTheory]
+    [InlineData(Timing.BeforeTheSync)]
+    [InlineData(Timing.DuringTheSync)]
+    [InlineData(Timing.WhileAMergeWaits)]
+    [InlineData(Timing.AfterTheSync)]
+    [InlineData(Timing.AfterAnotherFlexUser)]
+    [InlineData(Timing.OnlyFlexXFirst)]
+    [InlineData(Timing.OnlyFlexXSecond)]
+    public async Task SurveyOfPairs(Timing timing)
+    {
+        var cases = AllCases(timing);
+        if (Environment.GetEnvironmentVariable(FilterVariable) is { Length: > 0 } filter) cases = [.. cases.Where(c => filter.Split(';').Any(c.ToString().Contains))];
+        // "2/4" is the second quarter
+        if (Environment.GetEnvironmentVariable(PartVariable)?.Split('/') is [var part, var parts]) cases = [.. cases.Where((_, index) => index % int.Parse(parts) == int.Parse(part) - 1)];
+        await Run(timing, cases);
+    }
+
+    private async Task<List<(WordCase? Case, string Text)>> Run(Timing timing, WordCase[] cases)
+    {
+        var folder = Environment.GetEnvironmentVariable(OutputVariable);
+        var findings = await new BothSidesRun(timing, cases, line =>
+        {
+            output.WriteLine(line);
+            if (folder is not null) File.AppendAllText(Path.Combine(folder, "progress.log"), line + "\n");
+        }).Run();
+        var lines = findings.Select(finding => $"{timing}\t{finding.Case?.ToString() ?? "(all)"}\t{finding.Finding}").ToArray();
+        foreach (var line in lines) output.WriteLine(line);
+        if (folder is not null) await File.WriteAllLinesAsync(Path.Combine(folder, $"findings-{timing}.tsv"), lines);
+        return findings;
+    }
+
+    /// <summary>
+    /// The sync has to work, and everybody has to end up with the same. When nobody took anything away and they changed different things, everything has to be there too.
+    /// Otherwise one of the two can lose, and Chorus can double what one moved and another edited. It does that to two FieldWorks users as well.
+    /// </summary>
+    private static bool IsAlwaysWrong(WordCase? word, string finding) => word is null
+        || new[] { "BEFORE", "NOTHING CHANGED", "SIDES DIFFER", "NEW DEVICE DIFFERS", "REPLAY DIFFERS" }.Any(finding.StartsWith)
+        || (word.InFlex is not { Takes: true } && word.InFwLite is not { Takes: true } && word.ByAnother is not { Takes: true } && word.InFlex != word.InFwLite && !BothSetPartsOfSpeech(word));
+
+    // Meanings of a word with the same grammatical info share an object. When one person deletes it while another begins to use it, FixFwData clears the reference.
+    // Two FieldWorks users lose it the same way.
+    private static bool BothSetPartsOfSpeech(WordCase word) =>
+        new[] { word.InFlex, word.InFwLite, word.ByAnother }.Count(edit => edit?.Name.StartsWith("part-of-speech") == true) > 1;
+
+    private static WordCase[] AllCases(Timing timing)
+    {
+        var onlyFlex = timing is Timing.OnlyFlexXFirst or Timing.OnlyFlexXSecond;
+        WordEdit?[] inFlex = [null, .. SharedWordEdits.All.Where(edit => edit.InFlex is not null)];
+        WordEdit?[] inFwLite = [null, .. SharedWordEdits.All.Where(edit => edit.InFwLite is not null && (edit.InFlex is not null || !onlyFlex))];
+        var pairs = (from flex in inFlex from fwLite in inFwLite where flex is not null || fwLite is not null select (flex, fwLite)).ToArray();
+        // A third edit for each pair, another one each time
+        return [.. pairs.Select((pair, index) => new WordCase(new SharedWord(index + 1), pair.flex, pair.fwLite,
+            timing == Timing.AfterAnotherFlexUser ? inFlex[1 + (index * 7 + index / inFlex.Length) % (inFlex.Length - 1)] : null))];
+    }
+}

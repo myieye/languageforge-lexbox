@@ -1,4 +1,3 @@
-using MiniLcm.Exceptions;
 using MiniLcm.Media;
 using MiniLcm.SyncHelpers;
 using Moq;
@@ -40,11 +39,6 @@ public class SyncContextTests
     private static Picture NewPicture()
     {
         return new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "test") };
-    }
-
-    private static Translation NewTranslation()
-    {
-        return new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString("translation") } } };
     }
 
     #region Move indexes
@@ -253,71 +247,6 @@ public class SyncContextTests
 
     #endregion
 
-    #region Unsupported moves are refused before anything is written
-
-    [Fact]
-    public void TranslationMovedToDifferentExampleSentence_Throws()
-    {
-        var translation = NewTranslation();
-        var sourceExample = NewExample(translation);
-        var targetExample = NewExample();
-        var sense = NewSense(sourceExample, targetExample);
-        var before = NewEntry(sense);
-
-        var after = before.Copy();
-        after.Senses.Single().ExampleSentences[0].Translations.Clear();
-        after.Senses.Single().ExampleSentences[1].Translations.Add(translation.Copy());
-
-        var act = () => SyncContext.For(before, after);
-        act.Should().Throw<MoveNotSupportedException>()
-            .WithMessage($"*{translation.Id}*{sourceExample.Id}*{targetExample.Id}*");
-        act = () => SyncContext.For([before], [after]);
-        act.Should().Throw<MoveNotSupportedException>();
-    }
-
-    [Fact]
-    public void SenseMovedToAnotherEntryCarryingItsChildren_DoesNotThrow()
-    {
-        // the translation travels with its moved parents; its direct parent doesn't change
-        var movingSense = NewSense();
-        movingSense.ExampleSentences = [NewExample(NewTranslation())];
-        var sourceEntry = NewEntry(movingSense);
-
-        var sourceEntryAfter = sourceEntry.Copy();
-        var movedSense = sourceEntryAfter.Senses[0];
-        sourceEntryAfter.Senses.Clear();
-        var createdEntry = NewEntry(movedSense);
-
-        var act = () => SyncContext.For([sourceEntry], [sourceEntryAfter, createdEntry]);
-        act.Should().NotThrow();
-    }
-
-#pragma warning disable CS0618
-    public static TheoryData<Guid> MissingTranslationIds => [Translation.MissingTranslationId, Guid.Empty];
-#pragma warning restore CS0618
-
-    [Theory]
-    [MemberData(nameof(MissingTranslationIds))]
-    public void LegacyMissingTranslationIdsAcrossExamples_DoNotThrow(Guid legacyId)
-    {
-        // a missing id recurs on many examples and moves around as examples change; never a move
-        var sense = NewSense();
-        sense.ExampleSentences =
-        [
-            new ExampleSentence { Id = Guid.NewGuid(), Translations = [new Translation { Id = legacyId }] },
-            new ExampleSentence { Id = Guid.NewGuid(), Translations = [new Translation { Id = legacyId }] }
-        ];
-        var before = NewEntry(sense);
-
-        var after = before.Copy();
-        after.Senses[0].ExampleSentences[0].Translations.Clear();
-
-        var act = () => SyncContext.For(before, after);
-        act.Should().NotThrow();
-    }
-
-    #endregion
-
     #region Change count
 
     // FwHeadless sends nothing to FieldWorks when a sync counts 0 changes
@@ -343,6 +272,62 @@ public class SyncContextTests
         target.Pictures[0].Caption["en"] = new RichString("edited");
         (await EntrySync.SyncFull(before, after, Mock.Of<IMiniLcmApi>())).Should().Be(intoNewSense ? 5 : 4);
     }
+
+    #endregion
+
+    #region Translations
+
+    private static readonly Guid[] _repeatedIds =
+    [
+#pragma warning disable CS0618
+        Translation.MissingTranslationId,
+#pragma warning restore CS0618
+        Guid.Empty,
+        Guid.NewGuid()
+    ];
+
+    /// <summary>Old data can have the same id, or none, in many examples. Then each has its own translation</summary>
+    [Fact]
+    public async Task ATranslationIdThatIsInTwoExamples_IsRemovedFromOne()
+    {
+        foreach (var id in _repeatedIds)
+        {
+            var (first, second) = (NewExample(NewTranslation(id)), NewExample(NewTranslation(id)));
+            var before = NewEntry(NewSense(first, second));
+            var after = before.Copy();
+            after.Senses[0].ExampleSentences[0].Translations.Clear();
+            var api = new Mock<IMiniLcmApi>(MockBehavior.Strict);
+            api.Setup(a => a.RemoveTranslation(before.Id, before.Senses[0].Id, first.Id, id)).Returns(Task.CompletedTask);
+
+            (await EntrySync.SyncFull(before, after, api.Object)).Should().Be(1);
+
+            api.Verify(a => a.RemoveTranslation(before.Id, before.Senses[0].Id, first.Id, id), Times.Once);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public async Task AMovedTranslation_IsAddedBeforeItIsRemoved(int from, int to)
+    {
+        var translation = NewTranslation(Guid.NewGuid());
+        var before = NewEntry(NewSense(NewExample(), NewExample()));
+        var (entryId, senseId) = (before.Id, before.Senses[0].Id);
+        var examples = before.Senses[0].ExampleSentences;
+        var after = before.Copy();
+        examples[from].Translations.Add(translation);
+        after.Senses[0].ExampleSentences[to].Translations.Add(translation.Copy());
+        List<string> calls = [];
+        var api = new Mock<IMiniLcmApi>(MockBehavior.Strict);
+        api.Setup(a => a.AddTranslation(entryId, senseId, examples[to].Id, It.Is<Translation>(t => t.Id == translation.Id))).Callback(() => calls.Add("add")).Returns(Task.CompletedTask);
+        api.Setup(a => a.RemoveTranslation(entryId, senseId, examples[from].Id, translation.Id)).Callback(() => calls.Add("remove")).Returns(Task.CompletedTask);
+
+        await EntrySync.SyncFull(before, after, api.Object);
+
+        calls.Should().Equal("add", "remove");
+    }
+
+    private static Translation NewTranslation(Guid id) => new() { Id = id, Text = { { "en", new RichString("translation", "en") } } };
 
     #endregion
 }

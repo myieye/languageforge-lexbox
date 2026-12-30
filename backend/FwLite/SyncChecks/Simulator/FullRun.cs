@@ -16,6 +16,11 @@ public sealed class FullRunFactAttribute : FactAttribute
     public FullRunFactAttribute() => Skip = FullRun.SkipReason;
 }
 
+public sealed class FullRunTheoryAttribute : TheoryAttribute
+{
+    public FullRunTheoryAttribute() => Skip = FullRun.SkipReason;
+}
+
 /// <summary>Like InlineData, in the full run only.</summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
 public sealed class FullRunDataAttribute : DataAttribute

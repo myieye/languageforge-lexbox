@@ -64,6 +64,29 @@ public class TakenOrderTests : IAsyncLifetime
         Guid? Id(int? index) => index is null ? null : _senseIds[index.Value];
     }
 
+    /// <summary>FieldWorks puts several senses before the first one, which is in another entry by now, or deleted. The orders are stored, so every device has the same.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheFirstSenseLeaves_AndOthersArePutBeforeIt(bool isDeleted)
+    {
+        await AddSenses(1, 2, 3, 4);
+        var other = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "other" } });
+        if (isDeleted) await _fixture.Api.DeleteSense(_entryId, _senseIds[0]);
+        else await _fixture.Api.MoveSense(other.Id, _senseIds[0], new BetweenPosition(null, null), MoveKind.Reparent);
+        Guid[] added = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+
+        for (var i = 0; i < added.Length; i++)
+            await _fixture.Api.SubmitCreateSense(_entryId, new Sense { Id = added[i] }, new BetweenPosition(i == 0 ? null : added[i - 1], _senseIds[0]));
+        await _fixture.Api.SubmitMoveSense(_entryId, _senseIds[3], new BetweenPosition(added[^1], _senseIds[0]));
+
+        await AssertOrder();
+        await _fixture.DataModel.RegenerateSnapshots();
+        await AssertOrder();
+
+        async Task AssertOrder() => (await _fixture.Api.GetEntry(_entryId))!.Senses.Select(s => s.Id).Should().Equal([.. added, _senseIds[3], _senseIds[1], _senseIds[2]]);
+    }
+
     /// <summary>Both sides can make the same move. The item's own order isn't taken, so the sync leaves it where it is.</summary>
     [Fact]
     public async Task MovingAnItemToWhereItIs_KeepsItsOrder()
