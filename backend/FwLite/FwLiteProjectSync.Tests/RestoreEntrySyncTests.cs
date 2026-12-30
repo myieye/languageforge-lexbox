@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -256,6 +257,43 @@ public class RestoreEntrySyncTests : IAsyncLifetime
         (await Sync()).Should().Be((0, 0));
 
         static ComplexFormComponent Link(Guid complexFormId, Guid componentId) => new() { ComplexFormEntryId = complexFormId, ComponentEntryId = componentId };
+    }
+
+    [Fact]
+    public async Task LinkedSenseMovedInFieldWorks_RestoredByADeviceThatHasntHeardOfIt_DoesNotBlockTheSync()
+    {
+        var target = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "target" } });
+        var component = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "component" }, Senses = [new Sense { Gloss = { ["en"] = "moves" } }] });
+        var (complexFormId, senseId) = (Guid.NewGuid(), component.Senses[0].Id);
+        await FwData.CreateEntry(new Entry
+        {
+            Id = complexFormId,
+            LexemeForm = { ["en"] = "complex form" },
+            Components = [new() { ComplexFormEntryId = complexFormId, ComponentEntryId = component.Id, ComponentSenseId = senseId }],
+        });
+        await _fixture.SyncService.Import(Crdt, FwData);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await using var device = MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        var server = _fixture.Services.GetRequiredService<DataModel>();
+        await device.DataModel.SyncWith(server);
+        await device.Api.DeleteEntry(complexFormId);
+        await device.DataModel.SyncWith(server);
+        await FwData.MoveSense(target.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+
+        await device.GetService<EntryRestoreService>().RestoreEntry(complexFormId);
+        await device.DataModel.SyncWith(server);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        await Sync();
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+        {
+            var link = (await api.GetEntry(complexFormId))!.Components.Should().ContainSingle().Subject;
+            (link.ComponentEntryId, link.ComponentSenseId).Should().Be((target.Id, senseId));
+        }
+        (await Sync()).Should().Be((0, 0));
     }
 
     [Fact]
