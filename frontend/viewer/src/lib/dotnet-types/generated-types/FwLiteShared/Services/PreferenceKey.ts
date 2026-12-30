@@ -10,6 +10,7 @@ export enum PreferenceKey {
 	AnalyticsOptOut = "AnalyticsOptOut",
 	LocalAuthorId = "LocalAuthorId",
 	LocalAuthorName = "LocalAuthorName",
-	SidebarOpen = "SidebarOpen"
+	SidebarOpen = "SidebarOpen",
+	StartView = "StartView"
 }
 /* eslint-enable */

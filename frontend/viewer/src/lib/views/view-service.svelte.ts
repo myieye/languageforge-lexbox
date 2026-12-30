@@ -5,6 +5,7 @@ import {useCustomFieldService, type CustomFieldService} from '$project/data/cust
 import {BUILT_IN_VIEWS, FW_CLASSIC_VIEW, FW_LITE_VIEW, type CustomView, type RootView, type TypedViewField, type View} from './view-data';
 import {isCustomFieldId, type CustomField, type CustomFieldId} from './custom-fields';
 import type {EntityType, FieldId} from './entity-config';
+import {startView} from '$lib/first-start/start-view.svelte';
 import {type ProjectStorage, useProjectStorage} from '$lib/storage/project-storage.svelte';
 
 const [getViewService, setViewService] = createContext<ViewService>();
@@ -38,8 +39,9 @@ export class ViewService {
   currentView: View = $derived.by(() => {
     if (this.#override) return this.#override;
     const id = this.#selectedId || this.#projectStorage.currentView.current;
-    const found = this.views.find(v => v.id === id);
-    return found ?? this.views[0];
+    return this.views.find(v => v.id === id)
+      ?? this.views.find(v => v.id === String(startView.view))
+      ?? this.views[0];
   });
 
   rootView: RootView = $derived.by(() => withCustomFields(
@@ -56,13 +58,15 @@ export class ViewService {
 
   /** Select a view from the known views list by ID. */
   selectView(viewId: string): void {
-    if (!this.views.some(v => v.id === viewId)) {
+    const view = this.views.find(v => v.id === viewId);
+    if (!view) {
       throw new Error(`Cannot select view with id ${viewId} - not found in views list.`);
     }
 
     this.#override = null;
     this.#selectedId = viewId;
     if (this.#persist) {
+      void startView.answer(view);
       void this.#projectStorage.currentView.set(viewId);
     }
   }

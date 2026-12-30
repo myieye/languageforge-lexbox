@@ -6,6 +6,7 @@
   import ActiveFilters from './ActiveFilters.svelte';
   import SearchFilter, {type SearchMoreFieldsMode} from './SearchFilter.svelte';
   import EntriesList from './EntriesList.svelte';
+  import StartViewCard from './StartViewCard.svelte';
   import {t} from 'svelte-i18n-lingui';
   import SidebarPrimaryAction from '../SidebarPrimaryAction.svelte';
   import {useDialogsService} from '$lib/services/dialogs-service';
@@ -89,6 +90,7 @@
   const unreadCommentCount = useUnreadCommentCount();
   const platform = usePlatformFeaturesService();
   let listHeader = $state<HTMLElement>();
+  let viewOptions = $state<HTMLElement>();
   // Same history strategy as the master-detail open state: on mobile the comments take
   // half the screen, so back should close them rather than leave the view. Nothing else
   // pushes for them now that the panel is a pane rather than a drawer.
@@ -228,7 +230,7 @@
               <ToReviewBadge bind:pressed={() => needsReview, (on) => query.filters.needsReview = on || undefined}
                 search={query.search} {gridifyFilter} {matchDiacritics} />
             {/if}
-            <div class="ms-auto">
+            <div class="ms-auto" bind:this={viewOptions}>
               <EntryListViewOptions showListMode={!glossOrder} bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
@@ -239,6 +241,9 @@
             <ActiveFilters onAllRemoved={() => searchFilter?.focusFiltersToggle()} />
           {/if}
         </div>
+        {#if !query.search}
+          <StartViewCard class="mb-3 md:mr-3" returnFocus={() => viewOptions?.querySelector('button')?.focus()} />
+        {/if}
         {#if filtersReady}
           <EntriesList bind:this={entriesList}
                        search={query.search}

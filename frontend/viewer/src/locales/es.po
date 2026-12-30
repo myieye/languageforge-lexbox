@@ -1104,6 +1104,11 @@ msgstr "Todos los autores"
 msgid "All changes on this device have been sent."
 msgstr ""
 
+#. Third line of the FieldWorks Classic choice in the card that asks new users for a view: this view shows every field of an entry.
+#: src/project/browse/StartViewCard.svelte
+msgid "All fields"
+msgstr ""
+
 #: src/lib/restore/RestoreVersion.svelte
 msgid "All fields go back to how they were then."
 msgstr ""
@@ -3324,6 +3329,11 @@ msgstr "Error al subir archivos"
 msgid "Feedback & support"
 msgstr "Comentarios y Soporte"
 
+#. Third line of the FieldWorks Lite choice in the card that asks new users for a view: this view shows only the common fields of a word.
+#: src/project/browse/StartViewCard.svelte
+msgid "Fewer fields"
+msgstr ""
+
 #. Column header in filters
 #. Dropdown showing available fields to filter by (Word, Definition, Example, etc.)
 #: src/project/browse/filter/FieldSelect.svelte
@@ -3886,6 +3896,12 @@ msgstr "Mantén presionado para grabar o#presionar y liberar para empezar a grab
 msgid "Homograph number"
 msgstr ""
 
+#. Heading of a small card above the word list that new users see. Below it are two choices: FieldWorks Lite and FieldWorks Classic.
+#. It is about names and fields on the screen, not about a printed dictionary.
+#: src/project/browse/StartViewCard.svelte
+msgid "How should your dictionary look?"
+msgstr ""
+
 #. Title of a collapsible help card at the top of the Tasks list.
 #: src/project/tasks/TaskList.svelte
 msgid "How tasks work"
@@ -4011,6 +4027,12 @@ msgstr ""
 #. Filter: the chosen field has text
 #: src/project/browse/filter/OpFilter.svelte
 msgid "Is not empty"
+msgstr ""
+
+#. Shown at the top of the home screen while there is no dictionary on the device.
+#. "the example project" is made with the button "Create Example Project", which is right below.
+#: src/home/HomeView.svelte
+msgid "Is your dictionary on Lexbox? You can download it below. To look around first, create the example project."
 msgstr ""
 
 #. Warning in the dialog that confirms deleting an entry or one of its senses. {0} = headwords of its variants, separated by commas
@@ -4208,6 +4230,7 @@ msgstr ""
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
 #: src/lib/views/entity-config.ts
+#: src/project/browse/StartViewCard.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Forma del lexema"
@@ -4543,6 +4566,7 @@ msgstr "Significado"
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
+#: src/project/browse/StartViewCard.svelte
 msgid "Meaning"
 msgstr "Significado"
 
@@ -7114,6 +7138,7 @@ msgstr "Acepción"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/StartViewCard.svelte
 msgid "Sense"
 msgstr "Acepción"
 
@@ -8894,6 +8919,7 @@ msgstr ""
 #: src/project/browse/EditorViewOptions.svelte
 #: src/project/browse/EntryListViewOptions.svelte
 #: src/project/browse/EntryListViewOptions.svelte
+#: src/project/browse/StartViewCard.svelte
 msgid "View options"
 msgstr ""
 
@@ -9049,6 +9075,7 @@ msgstr "palabra"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
+#: src/project/browse/StartViewCard.svelte
 msgid "Word"
 msgstr "Palabra"
 
@@ -9201,6 +9228,11 @@ msgstr ""
 
 #: src/lib/merge/merge-undo.svelte.ts
 msgid "You can also undo it later in the history of the word that stayed. Once FieldWorks Classic has the merge, some of its information can't come back."
+msgstr ""
+
+#. Short notification after a new user chose a view. {0} = the name of a button, "View options"
+#: src/project/browse/StartViewCard.svelte
+msgid "You can change this with {0}, above the list."
 msgstr ""
 
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
