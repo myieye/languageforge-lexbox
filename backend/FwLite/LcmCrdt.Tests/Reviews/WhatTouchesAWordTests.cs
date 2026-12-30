@@ -342,7 +342,7 @@ public class WhatTouchesAWordTests : IAsyncLifetime
         [
             nameof(WritingSystem), nameof(PartOfSpeech), nameof(SemanticDomain), nameof(ComplexFormType), nameof(MorphType), nameof(Publication),
             nameof(CustomView), nameof(Plugin), nameof(CommentThread), nameof(UserComment), nameof(ReviewMark), "RemoteResource`1",
-            nameof(VariantType), nameof(CustomFieldDefinition), nameof(ReversalEntry)
+            nameof(VariantType), nameof(CustomFieldDefinition), nameof(ReversalEntry), nameof(ViewAssignment)
         ];
         LcmCrdtKernel.AllRegisteredChanges()
             .Where(c => !typesThatAreNotPartOfAWord.Contains(EntityType(c.Type).Name))
