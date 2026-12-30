@@ -5164,17 +5164,11 @@ msgstr ""
 #. Button that opens the form for a new entry, and the title of that dialog
 #: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "New entry"
-msgstr "Nueva entrada"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "New Word"
-#. Dialog title for creating new entry
-#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
-msgid "New Entry"
 msgstr "Nueva entrada"
 
 #. Heading over the headlines that the user has not seen yet, in the "What's new" list.
@@ -5196,17 +5190,11 @@ msgstr ""
 #. Button that opens the form for a new word, and the title of that dialog
 #: src/lib/entry-editor/NewEntryButton.svelte
 #: src/lib/entry-editor/NewEntryDialog.svelte
+#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "New word"
-msgstr "Nueva palabra"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "New Entry"
-#. Dialog title for creating new word
-#: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
-msgid "New Word"
 msgstr "Nueva palabra"
 
 #. Sort option in activity view — most recent commit first.
