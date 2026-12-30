@@ -38,6 +38,7 @@ A row at the bottom of the entry, the word list and the dialogs, above the phone
 
 - The row must not go away between press and release. Otherwise the page moves and the click misses its button. The first version did this and a test caught it.
 - Plain inputs use `execCommand('insertText')`: the only way that keeps the browser's undo. The rich text editor inserts it as a transaction of its own.
+- A writing system with fewer than ten words gets the letters of the others.
 - Marks are inserted as combining characters. The backend stores NFD, and finds the word whichever way it was typed.
 - Someone who types half of the letters without the buttons has a keyboard for them, so the row hides for good on that device. The view menu brings it back. The only thing stored is this choice.
 - The search box has the focus when the app starts, so there the row waits for a click or a key.
@@ -56,4 +57,4 @@ Measured on a fast computer, FwLiteWeb with sena-3 copied up to 50,000 words. `g
 5. The page for adding words (#316): one line, `<SpecialLetterRow />`, below what scrolls. Also the dialog that picks an entry, which has its own search box.
 6. The user guide, and what people think of a button for a mark alone.
 
-Found on the way, also on develop: in rich text, undo does nothing after typing over the whole selected text.
+Found on the way, and not caused by the row: in rich text, undo does nothing after ordinary typing over the whole selected text.

@@ -39,7 +39,7 @@ test.describe('Special letters', () => {
     await gloss.click();
     await expect(row(page)).toBeHidden();
 
-    // This writing system has no words yet, so it gets the letters of the others.
+    // This writing system has hardly any words, so it gets the letters of the others.
     await projectPage.entryView.lexemeFormField.locator('input').nth(1).click();
     await expect(letter(page, 'ŋ')).toBeVisible();
     await expect(input).not.toBeFocused();

@@ -17,6 +17,7 @@ const READ_WHOLE_BELOW = 2000;
 const SAMPLE_PAGES = 5;
 const SAMPLE_PAGE_SIZE = 200;
 const SMALL_PROJECT = 500;
+const HARDLY_ANY_WORDS = 10;
 const REFRESH_AFTER_MS = 60_000;
 
 const symbol = Symbol.for('fw-lite-special-letters');
@@ -46,7 +47,7 @@ export class SpecialLettersService {
     void this.storage.specialLetters.set(shown ? 'show' : 'hide');
   }
 
-  /** A writing system without any words yet gets the letters of the others. */
+  /** A writing system with hardly any words gets the letters of the others. */
   lettersFor(wsId: string): string[] {
     return this.#letters[wsId] ?? this.#letters[ALL_VERNACULAR] ?? [];
   }
@@ -66,7 +67,10 @@ export class SpecialLettersService {
     try {
       const words = await sampleWords(api);
       this.#isSmall = words.entryCount < SMALL_PROJECT;
-      this.#letters = Object.fromEntries(Object.entries(words.byWs).map(([ws, forms]) => [ws, collectLetters(forms)]));
+      const known = Object.entries(words.byWs).filter(
+        ([wsId, forms]) => wsId === ALL_VERNACULAR || forms.length >= HARDLY_ANY_WORDS,
+      );
+      this.#letters = Object.fromEntries(known.map(([wsId, forms]) => [wsId, collectLetters(forms)]));
     } catch (error) {
       console.warn('Could not work out the special letters', error);
     }
