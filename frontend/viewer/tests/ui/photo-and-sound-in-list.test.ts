@@ -190,3 +190,23 @@ test.describe('on a phone', () => {
     expect(await counts()).toEqual({played: 1, paused: 1});
   });
 });
+
+for (const viewport of [phone, {width: 1280, height: 720}]) {
+  test(`a word from right to left lies beside its photo and button, not under them, ${viewport.width} wide`, async ({page}) => {
+    await page.setViewportSize(viewport);
+    const {rows, play} = await openList(page, [{text: 'قاموس الكلمات '.repeat(12), sound: true, photo: 'here'}]);
+    const word = rows.first().locator('[data-ws="seh"]').first();
+    await expect(word).toContainText('قاموس');
+    const photo = (await rows.first().getByTestId('row-photo').boundingBox())!;
+    const button = (await play.boundingBox())!;
+    const lines = await word.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return [...range.getClientRects()].map(({left, right}) => ({left, right}));
+    });
+    expect(lines.length).toBeGreaterThan(0);
+    for (const box of [photo, button]) {
+      expect(lines.every(({left, right}) => right <= box.x + 1 || left >= box.x + box.width - 1)).toBe(true);
+    }
+  });
+}

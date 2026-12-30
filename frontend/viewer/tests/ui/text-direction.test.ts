@@ -10,11 +10,15 @@ async function type(field: Locator, text: string) {
 test('a field follows the direction of its text', async ({page}) => {
   const project = new DemoProjectPage(page);
   await project.goto();
-  await project.selectEntryByFilter((await project.api.getEntryWithEnglishGloss()).headword);
-  const gloss = page.locator('[data-field-id="gloss"] input').first();
-  const definition = page.locator('[data-field-id="definition"] [contenteditable]').first();
+  await project.selectEntryByFilter(await page.evaluate(async () => {
+    const entries = await window.__PLAYWRIGHT_UTILS__.demoApi.getEntries({offset: 0, count: 100} as never);
+    return entries.find(entry => entry.lexemeForm.seh && entry.senses.some(sense => sense.exampleSentences.length))!.lexemeForm.seh;
+  }));
+  // Fields whose writing system doesn't say the direction. The others keep that of their script, see right-to-left.test.ts
+  const word = page.locator('[data-field-id="lexemeForm"] input').first();
+  const sentence = page.locator('[data-field-id="sentence"] [contenteditable]').first();
 
-  for (const field of [gloss, definition]) {
+  for (const field of [word, sentence]) {
     await type(field, 'ما هذا؟ (2).');
     await expect(field).toHaveCSS('direction', 'rtl');
     await type(field, 'What is this?');
