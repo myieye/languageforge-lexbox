@@ -158,7 +158,7 @@ test('a new word can be added when its fields are read-only', async ({page}) => 
   await dialog.locator('[data-field-id="lexemeForm"] input').first().fill('brandnew');
   await dialog.locator('[data-field-id="gloss"] input').first().fill('its gloss');
   await expect(dialog.locator('button:has(.i-mdi-lock-outline)')).toHaveCount(0);
-  await dialog.getByRole('button', {name: /Create Entry|Add Word/}).click();
+  await dialog.getByRole('button', {name: /^Add (entry|word)$/i}).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('brandnew')).map(e => e.senses[0]?.gloss.en)))
     .toEqual(['its gloss']);
