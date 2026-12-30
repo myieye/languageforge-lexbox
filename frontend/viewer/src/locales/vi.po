@@ -3952,6 +3952,11 @@ msgstr ""
 msgid "If you add it"
 msgstr ""
 
+#. Hint in the Sync Changes dialog, below "You don't have access to this project on {0}"
+#: src/project/sync/FwLiteSyncView.svelte
+msgid "If you have more than one Lexbox account, check that you are logged in with the right one."
+msgstr ""
+
 #. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
 #: src/project/browse/EntriesListEmptyState.svelte
 #: src/project/reversal/ReversalList.svelte
@@ -5067,6 +5072,13 @@ msgstr ""
 msgid "No"
 msgstr ""
 
+#. Status in the Sync Changes dialog and tooltip of the sync dot in the sidebar. The server refuses the project to this user.
+#. Short form of "You don't have access to this project on {0}". Not the same as "Read-only".
+#: src/project/ProjectSidebar.svelte
+#: src/project/sync/SyncMethodList.svelte
+msgid "No access to this project"
+msgstr ""
+
 #. Empty state when activity list filters exclude every commit.
 #: src/lib/activity/ActivityView.svelte
 msgid "No activity matches these filters"
@@ -5389,6 +5401,14 @@ msgstr ""
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
 msgstr "Chưa đồng bộ"
+
+#. Small label in the header of an open entry, also read out by screen readers. Tapping it explains why. Must be short.
+#. Only shown when the user has no access to the project on the server, never when the device is offline
+#: src/project/sync/NoAccessChip.svelte
+#: src/project/sync/NoAccessChip.svelte
+#: src/project/sync/NoAccessChip.svelte
+msgid "Not syncing"
+msgstr ""
 
 #. Field label
 #. General notes/remarks field in entry editor
@@ -7957,6 +7977,11 @@ msgstr ""
 msgid "The plugin “{0}” is asking to make this change to your dictionary:"
 msgstr ""
 
+#. Reassures a user who lost access to the project: nothing was deleted
+#: src/project/sync/NoAccessMessage.svelte
+msgid "The project and all your changes are still on this device."
+msgstr ""
+
 #: src/project/sync/folder-sync-messages.ts
 msgid "The project in this folder uses different writing systems ({0}) from the copy on this device ({1}), so the two can't be synced. Choose another folder, or compare the writing systems in each copy."
 msgstr ""
@@ -8387,6 +8412,11 @@ msgstr ""
 msgid "To review"
 msgstr ""
 
+#. Tells a user who lost access to the project what to do. "Project manager" is a role in Lexbox.
+#: src/project/sync/NoAccessMessage.svelte
+msgid "To sync again, ask a project manager to add you. Syncing then continues when you next open or change the project."
+msgstr ""
+
 #: src/project/sync/NotOnLexbox.svelte
 msgid "To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it."
 msgstr ""
@@ -8486,6 +8516,7 @@ msgstr ""
 #: src/project/browse/EntriesList.svelte
 #: src/project/reversal/ReversalList.svelte
 #: src/project/reversal/ReversalList.svelte
+#: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Try again"
 msgstr "Hãy thử lại"
@@ -9323,6 +9354,11 @@ msgstr "Bạn có thể gửi tin nhắn này cho người quản lý:"
 msgid "You can still use the projects on this device."
 msgstr ""
 
+#. Heading. {0} is the name of the server, e.g. "Lexbox". The user can still open and edit the copy on this device.
+#: src/project/sync/NoAccessMessage.svelte
+msgid "You don't have access to this project on {0}"
+msgstr ""
+
 #. Permission error
 #: src/home/Server.svelte
 msgid "You don't have permission to download project {0} from {1}"
@@ -9333,6 +9369,12 @@ msgstr "Bạn không có quyền tải dự án {0} từ {1}"
 #: src/home/Server.svelte
 msgid "You have already downloaded the {0} project"
 msgstr "Bạn đã tải xuống dự án {0}"
+
+#. Follows "You don't have access to this project on {0}". The app doesn't know which of the reasons it is, so keep it uncertain.
+#. "Left" and "removed" are about the user's membership in the project; "deleted" is about the project on the server
+#: src/project/sync/NoAccessMessage.svelte
+msgid "You may have left or been removed, or the project may have been deleted. Changes are no longer sent or received."
+msgstr ""
 
 #. Small note under the list item "Open entries and show you short messages": the entry opens in the normal FieldWorks Lite entry view or editor, so the user does the editing, not the plugin.
 #: src/lib/plugins/PluginsView.svelte

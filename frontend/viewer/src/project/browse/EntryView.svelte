@@ -51,6 +51,7 @@
   import ReviewBar, {type LastMarked} from '$project/review/ReviewBar.svelte';
   import {OpenWordReview, type Loaded} from '$project/review/open-word-review.svelte';
   import {useReviewsInUse} from '$project/review/reviews-in-use.svelte';
+  import NoAccessChip from '$project/sync/NoAccessChip.svelte';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
 
@@ -514,6 +515,7 @@
           {#if bestHeadword}{bestHeadword.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>
         <div class="flex shrink-0">
+          <NoAccessChip />
           <ReadonlyChip />
           {#if step}
             {@const previous = pt($t`Previous entry`, $t`Previous word`, viewService.currentView)}
