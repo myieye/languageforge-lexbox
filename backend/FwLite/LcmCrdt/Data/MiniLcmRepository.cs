@@ -402,7 +402,7 @@ public class MiniLcmRepository(
     }
 
     /// <inheritdoc cref="MovedIntoDeleted.Find"/>
-    public Task<HashSet<Guid>> FindMovedIntoDeleted(IEnumerable<(Guid Id, Guid ParentId)> parts) => MovedIntoDeleted.Find(dbContext, parts);
+    public Task<HashSet<Guid>> FindMovedIntoDeleted(IEnumerable<Guid> ids) => MovedIntoDeleted.Find(dbContext, ids);
 
     public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
     {
