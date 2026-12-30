@@ -292,7 +292,7 @@ test('names the match in the meaning of the row', async () => {
   }, id);
   await sortByGloss();
   await projectPage.entriesList.filterByText('zzz');
-  await page.getByRole('button', {name: /in definitions, examples and custom fields/i}).click();
+  await page.getByRole('button', {name: /in definitions, examples, notes and custom fields/i}).click();
 
   const more = page.locator('[data-more-row]');
   await expect(more).toHaveCount(2);

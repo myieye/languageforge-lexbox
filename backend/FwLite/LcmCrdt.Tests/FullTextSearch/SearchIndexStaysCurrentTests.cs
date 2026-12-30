@@ -127,9 +127,11 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
 
         (await Rewrites(new SetPartOfSpeechChange(sense.Id, null))).Should().BeFalse();
         (await Rewrites(new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 5))).Should().BeFalse();
-        (await Rewrites(Patch<Entry>(entry.Id, p => p.Replace(e => e.Note, Rich("en", "note"))))).Should().BeFalse();
+        (await Rewrites(Patch<Entry>(entry.Id, p => p.Replace(e => e.LiteralMeaning, Rich("en", "meaning"))))).Should().BeFalse();
         (await Rewrites(new LcmCrdt.Changes.SetOrderChange<ExampleSentence>(example.Id, 5))).Should().BeFalse();
         (await Rewrites(Patch<Sense>(sense.Id, p => p.Replace(s => s.Gloss, new MultiString { ["en"] = "other" })))).Should().BeTrue();
+        await _first.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "last again" } });
+        (await Rewrites(Patch<Entry>(entry.Id, p => p.Replace(e => e.Note, Rich("en", "note"))))).Should().BeTrue();
 
         async Task<bool> Rewrites(IChange change)
         {
@@ -168,6 +170,8 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
             return _indexUpdate.Statements.Count(sql => sql.Contains(nameof(EntrySearchRecord))
                 // A new connection reads the settings of the full-text table when it first opens that, not the index
                 && !sql.Contains($"{nameof(EntrySearchRecord)}_config")
+                // Asks which columns the table has, which reads no rows
+                && !sql.Contains($"pragma_table_info('{nameof(EntrySearchRecord)}')")
                 && !sql.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase));
         }
     }

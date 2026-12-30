@@ -9,7 +9,8 @@ export enum ExtraSearchFields {
 	Examples = 2,
 	ExcludeCoreMatches = 4,
 	CustomFields = 8,
-	All = 11,
-	AllOnly = 15
+	Notes = 16,
+	All = 27,
+	AllOnly = 31
 }
 /* eslint-enable */

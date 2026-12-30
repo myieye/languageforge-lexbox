@@ -50,6 +50,7 @@ import {
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
 import {demoCustomFieldDefinitions, withParts} from './demo-custom-fields';
+import {demoFieldFilter, splitClauses} from './demo-field-filter';
 import {searchDemoLanguages} from './demo-languages';
 import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
@@ -138,21 +139,6 @@ export interface DemoReversalEntry {
   text?: string;
   senseIds?: string[];
   subentries?: DemoReversalEntry[];
-}
-
-// The clauses customFieldClause() in field-filter.ts emits, without the escaping of special characters
-function customFieldFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
-  const [, path, id, op, text] = /^\(?([\w.]*CustomFields)\[([^\]]+)\](=|!=|#d?i\*)(.*?)\)?$/.exec(clause) ?? [];
-  if (!path) return undefined;
-  return entry => {
-    const objects = path === 'CustomFields' ? [entry] : path === 'Senses.CustomFields' ? entry.senses : entry.senses.flatMap(s => s.exampleSentences);
-    return objects.some(object => {
-      const texts = Object.values(object.customFields?.texts[id] ?? {}).map(value => value.spans.map(span => span.text).join(''));
-      if (op === '=') return !texts.length;
-      if (op === '!=') return !!texts.length;
-      return texts.some(value => findTextMatches(value, text, {matchDiacritics: op === '#i*'}).length);
-    });
-  };
 }
 
 /** The demo plays the role of the server; it mirrors the backend's 10 MB upload limit. */
@@ -974,6 +960,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     }
     function extra(entry: IEntry): boolean {
       if (supportsExtra && searchFields & ExtraSearchFields.CustomFields && inCustomFields(entry)) return true;
+      if (supportsExtra && searchFields & ExtraSearchFields.Notes && rich(entry.note).some(value => value && matches(value))) return true;
       return supportsExtra && entry.senses.some(sense => [
         ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
         ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
@@ -1031,9 +1018,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const gridifyFilter = options.filter?.gridifyFilter;
     if (gridifyFilter) {
       // Only these clauses are emulated; others are ignored.
-      for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
+      for (const clause of splitClauses(gridifyFilter)) {
         const unread = clause === 'UnreadComments!=null' && this.#entryIdsWithUnreadComments();
-        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? morphTypeFilter(clause) ?? customFieldFilter(clause);
+        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? morphTypeFilter(clause) ?? demoFieldFilter(clause);
         if (matches) entries = entries.filter(matches);
       }
     }

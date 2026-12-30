@@ -1256,13 +1256,13 @@ msgid "Also on this network"
 msgstr "Also on this network"
 
 #: src/project/browse/SearchFilter.svelte
-msgid "Also search definitions and examples"
-msgstr "Also search definitions and examples"
+msgid "Also search definitions, examples and notes"
+msgstr "Also search definitions, examples and notes"
 
-#. Checkbox under the search box's filters, in a project whose team added custom fields in FieldWorks. Without those, "Also search definitions and examples"
+#. Checkbox under the search box's filters, in a project whose team added custom fields in FieldWorks. Without those, "Also search definitions, examples and notes"
 #: src/project/browse/SearchFilter.svelte
-msgid "Also search definitions, examples and custom fields"
-msgstr "Also search definitions, examples and custom fields"
+msgid "Also search definitions, examples, notes and custom fields"
+msgstr "Also search definitions, examples, notes and custom fields"
 
 #. Tooltip on the row of special letters. Alt+↓ is a key combination: the Alt key and the down arrow. After that, the arrow keys choose a letter and Enter types it.
 #: src/lib/special-letters/SpecialLetterRow.svelte
@@ -3367,6 +3367,7 @@ msgstr "Example fields"
 #. Sentence/phrase showing usage of a word
 #. Appears under each Sense/Meaning; can have multiple examples per meaning
 #: src/lib/restore/use-restore-entry.ts
+#: src/project/browse/filter/filter-fields.ts
 #: src/project/tasks/tasks-service.ts
 msgid "Example sentence"
 msgstr "Example sentence"
@@ -3375,6 +3376,10 @@ msgstr "Example sentence"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Example sentences"
+
+#: src/project/browse/filter/filter-fields.ts
+msgid "Example translation"
+msgstr "Example translation"
 
 #: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
@@ -4193,13 +4198,13 @@ msgid "in {0}"
 msgstr "in {0}"
 
 #: src/project/browse/EntriesList.svelte
-msgid "In definitions and examples"
-msgstr "In definitions and examples"
+msgid "In definitions, examples and notes"
+msgstr "In definitions, examples and notes"
 
 #. Under a number of search results, such as "3 more results": where they were found
 #: src/project/browse/EntriesList.svelte
-msgid "In definitions, examples and custom fields"
-msgstr "In definitions, examples and custom fields"
+msgid "In definitions, examples, notes and custom fields"
+msgstr "In definitions, examples, notes and custom fields"
 
 #. List of possible duplicates (words that look alike): warning above the sets that differ only in case or accents
 #: src/lib/merge/DuplicatesView.svelte
@@ -4248,10 +4253,36 @@ msgstr "Internet"
 msgid "Is empty"
 msgstr "Is empty"
 
+#. Filter for the word list, after the name of a field, e.g. "Definition: Is empty in a meaning". A word is listed when at least one of its meanings has no text in that field.
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty in a meaning"
+msgstr "Is empty in a meaning"
+
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty in a sense"
+msgstr "Is empty in a sense"
+
+#. Like "Is empty in a meaning", for a field of example sentences: at least one of the word's examples has no text in it.
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty in an example"
+msgstr "Is empty in an example"
+
 #. Filter: the chosen field has text
 #: src/project/browse/filter/OpFilter.svelte
 msgid "Is not empty"
 msgstr "Is not empty"
+
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty in a meaning"
+msgstr "Is not empty in a meaning"
+
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty in a sense"
+msgstr "Is not empty in a sense"
+
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty in an example"
+msgstr "Is not empty in an example"
 
 #. Shown at the top of the home screen while there is no dictionary on the device.
 #. "the example project" is made with the button "Create Example Project", which is right below.
@@ -7048,13 +7079,13 @@ msgid "Results"
 msgstr "Results"
 
 #: src/project/browse/SearchFilter.svelte
-msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
-msgstr "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+msgid "Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more."
+msgstr "Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more."
 
-#. Explains the checkbox "Also search definitions, examples and custom fields"
+#. Explains the checkbox "Also search definitions, examples, notes and custom fields"
 #: src/project/browse/SearchFilter.svelte
-msgid "Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more."
-msgstr "Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more."
+msgid "Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more."
+msgstr "Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more."
 
 #: src/lib/activity/ChangeSummary.svelte
 msgid "reversal entries"
@@ -7254,17 +7285,17 @@ msgid "Search by language name or code"
 msgstr "Search by language name or code"
 
 #: src/project/browse/EntriesList.svelte
-msgid "Search definitions and examples"
-msgstr "Search definitions and examples"
+msgid "Search definitions, examples and notes"
+msgstr "Search definitions, examples and notes"
 
 #. Button after the search results that looks for more of them
 #: src/project/browse/EntriesList.svelte
-msgid "Search definitions, examples and custom fields"
-msgstr "Search definitions, examples and custom fields"
+msgid "Search definitions, examples, notes and custom fields"
+msgstr "Search definitions, examples, notes and custom fields"
 
 #: src/lib/whats-new/entries.ts
-msgid "Search definitions, examples and translations too, with matches highlighted"
-msgstr "Search definitions, examples and translations too, with matches highlighted"
+msgid "Search definitions, examples, translations and notes too, with matches highlighted"
+msgstr "Search definitions, examples, translations and notes too, with matches highlighted"
 
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte

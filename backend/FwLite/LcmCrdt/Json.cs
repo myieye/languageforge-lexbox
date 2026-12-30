@@ -225,9 +225,26 @@ public static class Json
         return guid?.ToString() ?? "";
     }
 
-    //see EntryFilterMapProvider.TranslationSeparator; char(31) is the same character
-    [Sql.Expression("coalesce((select group_concat(t, char(31)) from (select (select group_concat(tsp.value->>'Text', '') from json_each(tr.value->'Text'->{1}->'Spans') as tsp) as t from json_each({0}) as tr) where t <> ''), '')", ServerSideOnly = true)]
-    public static string TranslationsPlainText(IEnumerable<Translation>? translations, string ws)
+    //One writing system, or several with spaces between: see EntryFilterMapProvider.WritingSystems.
+    //char(31) is EntryFilterMapProvider.TranslationSeparator
+    private const string IsOneOf = "instr(' ' || {1} || ' ', ' ' || v.key || ' ') > 0";
+
+    [Sql.Expression("(case when instr({1}, ' ') = 0 then {0}->>{1} else (select group_concat(nullif(v.value, ''), char(31)) from json_each({0}) as v where " + IsOneOf + ") end)", ServerSideOnly = true)]
+    public static string PlainText(MultiString? texts, string writingSystems)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    private const string PlainTextOfV = "(select group_concat(sp.value->>'Text', '') from json_each(v.value->'Spans') as sp)";
+
+    [Sql.Expression("(case when instr({1}, ' ') = 0 then (select group_concat(sp.value->>'Text', '') from json_each({0}->{1}->'Spans') as sp) else (select group_concat(nullif(" + PlainTextOfV + ", ''), char(31)) from json_each({0}) as v where " + IsOneOf + ") end)", ServerSideOnly = true)]
+    public static string PlainText(RichMultiString? texts, string writingSystems)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    [Sql.Expression("coalesce((select group_concat(nullif(" + PlainTextOfV + ", ''), char(31)) from json_each({0}) as tr, json_each(tr.value->'Text') as v where " + IsOneOf + "), '')", ServerSideOnly = true)]
+    public static string TranslationsPlainText(IEnumerable<Translation>? translations, string writingSystems)
     {
         throw new NotImplementedException("only supported server side");
     }
