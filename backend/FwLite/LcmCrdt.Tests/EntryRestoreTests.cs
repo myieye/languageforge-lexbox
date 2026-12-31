@@ -716,6 +716,56 @@ public class EntryRestoreTests : IAsyncLifetime
         (link.ComponentEntryId, link.ComponentSenseId).Should().Be((target.Id, senseId));
     }
 
+    [Fact]
+    public async Task LinkToASenseThatWasMovedInMeanwhile_ComesBackWithTheSense()
+    {
+        var origin = await CreateEntry("origin", NewSense("moves"));
+        var word = await CreateEntry("word");
+        var complexForm = await CreateEntry("complex form");
+        var senseId = origin.Senses[0].Id;
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, origin, senseId));
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(word.Id);
+        await offline.Api.MoveSense(word.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await SyncWith(offline);
+
+        (await Service.RestoreEntry(word.Id)).LeftOut.Should().BeEmpty();
+        await SyncWith(offline);
+
+        foreach (var api in new[] { Api, offline.Api })
+        {
+            (await api.GetEntry(word.Id))!.Senses.Should().ContainSingle(s => s.Id == senseId);
+            var link = (await api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+            (link.ComponentEntryId, link.ComponentSenseId).Should().Be((word.Id, senseId));
+        }
+    }
+
+    /// <summary>The sense moves while one of its two entries is deleted, and the complex form is deleted too</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LinkToASenseThatWasMovedMeanwhile_ComesBackWithTheComplexForm(bool movedIntoTheDeleted)
+    {
+        var origin = await CreateEntry("origin", NewSense("moves"));
+        var target = await CreateEntry("target");
+        var complexForm = await CreateEntry("complex form");
+        var senseId = origin.Senses[0].Id;
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, origin, senseId));
+        var offline = await AddSyncedDevice();
+        var deletedId = movedIntoTheDeleted ? target.Id : origin.Id;
+        await Api.DeleteEntry(deletedId);
+        await offline.Api.MoveSense(target.Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await SyncWith(offline);
+        await Api.DeleteEntry(complexForm.Id);
+
+        await Service.RestoreEntry(deletedId);
+        (await Service.RestoreEntry(complexForm.Id)).LeftOut.Should().BeEmpty();
+
+        (await Api.GetEntry(target.Id))!.Senses.Should().ContainSingle(s => s.Id == senseId);
+        var link = (await Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+        (link.ComponentEntryId, link.ComponentSenseId).Should().Be((target.Id, senseId));
+    }
+
     // A row whose parent is missing would fail the foreign key check, and with it every later sync
     [Theory]
     [InlineData(true)]
