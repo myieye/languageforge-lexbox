@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Data;
+using System.Text.Json;
 using Gridify;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
@@ -356,6 +357,17 @@ public class MiniLcmRepository(
 
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
+
+    /// <summary>For <see cref="MergeChange{T}.SeenCommits"/>. Another merge, or an undo, can have edits of them inside it</summary>
+    public async Task<Guid[]> GetCommitsThatEdited(IEnumerable<Guid> entryAndSenseIds)
+    {
+        var ids = JsonSerializer.Serialize(entryAndSenseIds);
+        return await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Database.SqlQuery<Guid>($"""
+            SELECT DISTINCT CommitId AS Value FROM ChangeEntities
+            WHERE EntityId IN (SELECT upper(value) FROM json_each({ids}))
+            OR (Change LIKE '%Merge:%' AND EXISTS (SELECT 1 FROM json_each({ids}) WHERE instr(Change, value) > 0))
+            """));
+    }
 
     public async Task<MergeChange<Entry>> GetMerge(Guid entryId, Guid commitId) =>
         (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entryId)))
