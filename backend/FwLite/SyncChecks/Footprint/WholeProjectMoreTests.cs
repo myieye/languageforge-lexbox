@@ -178,6 +178,17 @@ public class WholeProjectWritingSystemTests(ITestOutputHelper output) : WholePro
                 current.Remove(ws);
                 current.Insert(1, ws);
             },
+            Differences = _ =>
+            {
+                const string fonts = "special/external-resources", why = "In its file liblcm leaves the mark for the default on the old font, and notes the new one in the settings of this user only";
+                var file = files.Objects[$"WritingSystemStore/{ids[^1]}.ldml"];
+                var old = file.Parts[new(fonts)].Descendants().Single(e => e.Name.LocalName == "font").Attribute("name")!.Value;
+                return
+                [
+                    InSync(file, fonts, WritingSystemTests.OnlyFont("Arial"), why),
+                    OnlyInFlex(file, fonts, WritingSystemTests.OnlyFont(old).Replace("</external", "<font name=\"Arial\" /></external"), why),
+                ];
+            },
         };
     }, $"{nameof(WritingSystem_EditedAndMoved)}({type})");
 }
