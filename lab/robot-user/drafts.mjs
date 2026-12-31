@@ -4,7 +4,7 @@ import {tidy, tokens} from './model.mjs';
 
 /** After everything else, because it opens and closes dialogs. */
 export async function shownDrafts(robot) {
-  const findings = [], actual = [...(await robot.stored()).values()].join(' ') + robot.comments().join(' ');
+  const findings = [], actual = [...(await robot.stored()).values()].join(' ') + (await robot.comments()).join(' ');
   for (const p of robot.pages) {
     robot.p = p;
     const kept = tokens(await robot.drafts(p));

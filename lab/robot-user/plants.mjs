@@ -44,7 +44,7 @@ export const plants = {
   variant: {find: 'mainSenseId: sense?.id,', replace: 'mainSenseId: undefined,'},
   /** What was typed before Skip is kept, but not shown again. */
   hiddenTask: {find: 'const draft = skipped.get(key);', replace: 'const draft = undefined;'},
-  hiddenAddWord: {find: 'return read(keyOf$1(session, place));', replace: 'return { word: "", gloss: "" };'},
+  hiddenAddWord: {find: 'if (!isFree() || !localStorage.getItem(key)) return;', replace: 'return;'},
   /** All projects share the drafts. */
   project: {find: '`draft-${kind}:${project.projectType}:${project.projectCode}:${userId}`', replace: '`draft-${kind}:${userId}`'},
   /** The second try writes the whole meaning, over what somebody else changed since the first. */

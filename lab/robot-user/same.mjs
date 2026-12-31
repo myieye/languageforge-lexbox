@@ -49,6 +49,10 @@ export const same = {
     const held = p.robot[way] = [];
     return () => { if (p.robot[way] === held) p.robot[way] = undefined; for (const send of held.splice(0)) send(); };
   },
+  /** What the page reads before its save has been read by then, so the other change comes in between */
+  async saveIsHeld() {
+    for (let i = 0; i < 30 && !this.p.robot.holdOut?.length; i++) await wait(50);
+  },
   async leaveSomehow(r) {
     if (r < 0.45) await this.p.keyboard.press('Tab');
     else if (r < 0.65) await this.p.evaluate(() => document.activeElement?.blur());
@@ -72,7 +76,7 @@ export const same = {
     let missing, stored, everything;
     for (let i = 0; i < 8; i++) { // a message can come late
       stored = await this.stored();
-      everything = [...stored.values()].join(' ');
+      everything = [...stored.values()].join(' ') + (this.app.kind === 'FwData' ? (await this.comments()).join(' ') : '');
       const drafts = (await Promise.all(this.pages.map((p) => this.drafts(p)))).join('');
       missing = {own: own.filter((t) => !everything.includes(t) && !this.said.includes(t) && !drafts.includes(t)), theirs: theirs.filter((t) => !everything.includes(t) && !this.said.includes(t))};
       if (!missing.own.length && !missing.theirs.length) break;
@@ -117,6 +121,7 @@ export const same = {
       const target = pick(others, r);
       if (!target || !entry.senses.length) return undefined;
       await this.app.api(this.code, 'POST', `lab/merge?source=${entry.id}&target=${target.id}&combine=${r < 0.5}`);
+      (this.joined ??= []).push(target.id);
       return {ids: [entry.id, target.id], what: `merged into ${target.id}`};
     }
     if (how === 'delete' || at.id === entry.id) {
@@ -137,6 +142,7 @@ export const same = {
   /** In Browse, with a word open that is known since the beginning, so that its texts can be compared one by one */
   async atKnownWord(r) {
     this.left();
+    await this.p.bringToFront(); // behind another window it isn't drawn, and nobody types there
     if (this.openEntry() && this.model.places.has(this.openEntry() + '/@in') && (await this.fields()).some((f) => f.id)) return true;
     await this.leave([0.9]);
     this.taskLeft('submitted');
@@ -182,7 +188,7 @@ export const same = {
     } else if (moment === 'sending') {
       await type();
       const go = this.hold('holdOut');
-      await leave(); await wait(60); await others(); await wait(speed < 0.5 ? 0 : 400); go();
+      await leave(); await this.saveIsHeld(); await others(); await wait(speed < 0.5 ? 0 : 400); go();
     } else if (moment === 'left') {
       await type(); await leave(); await others();
     } else if (moment === 'frozen') {
@@ -231,6 +237,7 @@ export const same = {
     const typed = [];
     for (const p of [first, second]) {
       this.p = p;
+      await p.bringToFront();
       await this.type([which, how < 0.5 ? 0.6 : 0.05, 0, speed], only);
       typed.push(p.robot.pending?.key === key ? p.robot.pending.after : '');
       p.robot.pending = undefined;
@@ -239,6 +246,7 @@ export const same = {
     const order = gap < 0.5 ? [first, second] : [second, first], pause = [0, 5, 20, 60, 400, 1500, 1500, 1500][Math.floor((gap * 2) % 1 * 8)];
     if (pause) { await leave(order[0]); await wait(pause); await leave(order[1]); } else await Promise.all(order.map(leave));
     this.p = first;
+    await first.bringToFront();
     const marks = typed.flatMap((t) => tokens(t).filter((x) => !was.includes(x) && !this.notShown?.has(x)));
     const stored = await this.bothAreThere(`two windows, ${pause > 1000 ? 'still typing' : 'left before it was shown'}`, key, {own: marks, theirs: []}, {pause, typed});
     this.contended.delete(key);
@@ -267,6 +275,7 @@ export const same = {
   },
   async sameTask([which, when, what, speed]) {
     await this.recover();
+    await this.p.bringToFront();
     this.taskLeft('submitted');
     if (!/\/tasks/.test(this.p.url()) || !(await this.dialog().count())) {
       this.left();
@@ -305,7 +314,7 @@ export const same = {
     if (moment === 'unseen') { const go = this.hold('holdIn'); await others(); shown = await type(own); await finish(); await wait(150); go(); }
     else if (moment === 'typing') { shown = await type(own); await others(); await wait(speed < 0.5 ? 0 : 500); await finish(); }
     else if (moment === 'leaving') { shown = await type(own); await Promise.all([others(), finish()]); }
-    else if (moment === 'sending') { shown = await type(own); const go = this.hold('holdOut'); await finish(); await wait(60); await others(); await wait(speed < 0.5 ? 0 : 400); go(); }
+    else if (moment === 'sending') { shown = await type(own); const go = this.hold('holdOut'); await finish(); await this.saveIsHeld(); await others(); await wait(speed < 0.5 ? 0 : 400); go(); }
     else { shown = await type(own); await this.freeze([0.12]); await Promise.all([others(), finish()]); await this.recover(); }
     const later = OWN_IS_LATER.includes(moment);
     const stored = await this.bothAreThere('task', key, {own: shown && (later || other && end !== 'Skip' && !this.raced(other, [own])) ? [own] : [], theirs: other?.mark ? [other.mark] : []}, {moment, how, end, own});
@@ -316,6 +325,7 @@ export const same = {
   /** Somebody else is at the word that was just added, while its translation is typed. */
   async sameAdd([which, when, what, speed]) {
     await this.recover();
+    await this.p.bringToFront();
     if (await this.dialogTitle()) await this.escapeAll();
     if (!/\/add-words/.test(this.p.url())) {
       this.left();
@@ -352,7 +362,7 @@ export const same = {
     if (moment === 'unseen') { const go = this.hold('holdIn'); await others(); await type(); await finish(); await wait(150); go(); }
     else if (moment === 'typing') { await type(); await others(); await wait(speed < 0.5 ? 0 : 500); await finish(); }
     else if (moment === 'leaving') { await type(); await Promise.all([others(), finish()]); }
-    else if (moment === 'sending') { await type(); const go = this.hold('holdOut'); await finish(); await wait(60); await others(); await wait(speed < 0.5 ? 0 : 400); go(); }
+    else if (moment === 'sending') { await type(); const go = this.hold('holdOut'); await finish(); await this.saveIsHeld(); await others(); await wait(speed < 0.5 ? 0 : 400); go(); }
     else { await type(); await this.freeze([0.12]); await Promise.all([others(), finish()]); await this.recover(); }
     const later = OWN_IS_LATER.includes(moment);
     const stored = await this.bothAreThere('Add words', entry.id, {own: later || !taken ? [gloss] : [], theirs: mark ? [mark] : []}, {moment, how, word, own: gloss});

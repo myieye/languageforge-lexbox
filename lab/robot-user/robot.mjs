@@ -145,8 +145,12 @@ export class Robot {
   async stored() {
     return flatten(await this.app.api(this.code, 'GET', 'entries?count=100000'));
   }
-  comments() {
-    if (this.app.kind === 'FwData') return []; // not offered there
+  async comments() {
+    if (this.app.kind === 'FwData') { // they aren't offered there, but a merge can keep a form of the word as an allomorph
+      const ids = [...this.model.loose, ...this.joined ?? []].filter((id) => this.model.places.has(id + '/@in') && this.model.allowed(id + '/@in').has('word'));
+      const all = await Promise.all(ids.map((id) => this.app.colleague.call('GetAllomorphs', id).catch(() => [])));
+      return all.flat().flatMap((a) => Object.values(a.form ?? {}));
+    }
     return this.app.sql(this.code, 'select Text from UserComment where DeletedAt is null').map((c) => c.Text);
   }
   async drafts(p = this.p) {
@@ -310,7 +314,7 @@ export class Robot {
       done = await this[a](r);
       return done;
     };
-    const done = await act().catch((e) => { this.note('  FAILED', e.message.split('\n')[0].slice(0, 200)); return 'failed'; });
+    const done = await act().catch((e) => { this.note('  FAILED', e.message.split('\n')[0].slice(0, 200)); for (const p of this.pages) for (const way of ['holdIn', 'holdOut']) { const held = p.robot[way]; p.robot[way] = undefined; held?.splice(0).forEach((send) => send()); } return 'failed'; });
     await wait(ms);
     const title = await this.sync().catch(() => undefined);
     this.note(a, done === undefined ? '' : done, title ? `[${title}]` : '', this.openEntry() !== entry ? '-> ' + this.openEntry() : '');
@@ -570,7 +574,7 @@ async function settle(robot, when) {
   for (let i = 0; i < 24; i++) {
     for (const p of robot.pages) { robot.p = p; await robot.sync().catch(() => {}); } // a dialog can close late
     const drafts = (await Promise.all(robot.pages.map((p) => robot.drafts(p)))).join('');
-    result = robot.model.judge(await robot.stored(), robot.comments(), robot.said, drafts, when === 'at the end' ? (await Promise.all(robot.pages.map((p) => p.evaluate(() => [...document.querySelectorAll('[role=dialog] input,[role=dialog] textarea,[role=dialog] [contenteditable=true]')].map((e) => e.value ?? e.innerText).join(' ')).catch(() => '')))).join(' ') : '');
+    result = robot.model.judge(await robot.stored(), await robot.comments(), robot.said, drafts, when === 'at the end' ? (await Promise.all(robot.pages.map((p) => p.evaluate(() => [...document.querySelectorAll('[role=dialog] input,[role=dialog] textarea,[role=dialog] [contenteditable=true]')].map((e) => e.value ?? e.innerText).join(' ')).catch(() => '')))).join(' ') : '');
     const unsaved = (await Promise.all(robot.pages.map((p) => robot.unsaved(p)))).some(Boolean);
     if (!result.findings.length && !unsaved && !result.notes.some((n) => n.why === 'draft' && /^(text of )?new /.test(n.kind))) break; // a save may still be on its way
     if (i === 23 && unsaved) result.findings.push({kind: 'still unsaved', expected: '', found: `${drafts.match(/\\"status\\":\\"\w+/g)} ` + drafts.slice(0, 2000)});
