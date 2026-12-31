@@ -30,6 +30,17 @@
   } as const;
 
   const eventBus = useEventBus();
+  // A pile only opens under a mouse, and shows three. Spread out, they would lie over the buttons of a dialog.
+  let isSpread = $state(false);
+  $effect(() => {
+    const canSpread = AppNotification.spreadCount > 1 && !isDialogOpen();
+    // Only once they are back in their corner after a dialog: sonner measures them wrongly if they arrive there spread out
+    const frame = canSpread ? requestAnimationFrame(() => isSpread = true) : undefined;
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      isSpread = false;
+    };
+  });
 
   // Only a background download we announced needs a failure toast; the update dialog reports its own
   let backgroundDownloadStarted = false;
@@ -93,6 +104,8 @@ which are at its bottom and top right. Phones show them in full width, so there 
   offset={{bottom: 24 + notificationOffset.bottom}}
   mobileOffset={isDialogOpen() ? {top: '4rem'} : {bottom: 16 + notificationOffset.bottom}}
   class="pointer-events-auto"
+  expand={isSpread}
+  visibleToasts={isSpread ? 6 : 3}
   onpointerdown={e => {e.stopPropagation();}}
   pauseWhenPageIsHidden
   onfocusin={e => {

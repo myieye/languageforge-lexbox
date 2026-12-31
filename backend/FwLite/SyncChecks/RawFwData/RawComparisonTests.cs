@@ -43,6 +43,17 @@ public class RawComparisonTests
         comparison.LeftBehind.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("true", "True", false)]
+    [InlineData("True", "False", true)]
+    [InlineData("false", "True", true)]
+    public void ABooleanCanBeSpelledInTwoWays(string before, string after, bool isDifferent)
+    {
+        PropertyValue.Compare(Value(before), Value(after)).Should().Be(isDifferent ? Difference.Value : Difference.None);
+
+        static System.Xml.Linq.XElement Value(string text) => System.Xml.Linq.XElement.Parse($"""<IsProtected val="{text}" />""");
+    }
+
     [Fact]
     public void ResultMatchesTarget_IsApplied()
     {

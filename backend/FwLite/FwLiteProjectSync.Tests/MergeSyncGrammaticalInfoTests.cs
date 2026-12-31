@@ -121,4 +121,19 @@ public class MergeSyncGrammaticalInfoTests(SyncFixture fixture) : MergeSyncTests
         foreach (var entry in FwData.EntriesRepository.AllInstances())
             entry.AllSenses.Where(s => s.MorphoSyntaxAnalysisRA != null).Should().OnlyContain(s => s.MorphoSyntaxAnalysisRA.Owner == entry);
     }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public async Task UndoingAChainOfMerges_KeepsTheInfoOfEveryWord(bool combine, InFieldWorks edit)
+    {
+        await AChainOfMerges_KeepsTheInfoOfEveryWord(combine, edit);
+
+        await Crdt.UndoMergeEntries(Id("B"));
+        await SyncTwice();
+        Check();
+
+        await Crdt.UndoMergeEntries(Id("A"));
+        await SyncTwice();
+        Check();
+    }
 }
