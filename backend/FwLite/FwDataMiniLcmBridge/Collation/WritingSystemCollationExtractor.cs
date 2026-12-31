@@ -1,3 +1,4 @@
+using MiniLcm.Models;
 using SIL.LCModel.Core.WritingSystems;
 using SIL.WritingSystems;
 
@@ -25,6 +26,14 @@ public static class WritingSystemCollationExtractor
             _ => (null, null)
         };
     }
+
+    /// <summary>What <see cref="Extract"/> reads as the sorting of this writing system. Null if it has none of its own.</summary>
+    public static CollationDefinition? ToCollation(WritingSystem ws) => ws switch
+    {
+        { IcuCollationRules: { Length: > 0 } rules } => new IcuRulesCollationDefinition("standard") { IcuRules = rules },
+        { SystemCollationLocale: { Length: > 0 } locale } => new SystemCollationDefinition { LanguageTag = locale },
+        _ => null,
+    };
 
     private static bool IsOwnLanguage(SystemCollationDefinition sys, CoreWritingSystemDefinition ws) =>
         string.IsNullOrEmpty(sys.LanguageTag) || string.Equals(sys.LanguageTag, ws.LanguageTag, StringComparison.OrdinalIgnoreCase);
