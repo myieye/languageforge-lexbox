@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
@@ -5,6 +6,8 @@ using LcmCrdt.Merging;
 using LcmCrdt.MiniLcmImp;
 using LcmCrdt.Tests.Utils;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
@@ -466,6 +469,45 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await Note(_ann, words.Into)).Should().Be(Late);
     }
 
+    /// <summary>The upload sends what she received nearby, so that isn't only hers although she sent all of it</summary>
+    [Fact]
+    public async Task WithTheFirstUpload_ItIsTakenAlongAfterAnInterruptedSyncNearby()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await _ben.DataModel.SyncWith(_server.DataModel);
+        await Merge(_ann.Api, words);
+        // The app is closed after this
+        await _ann.DataModel.SyncWith(_server.DataModel);
+        var lexbox = MiniLcmApiFixture.Create(seedWs: false);
+        _devices.Add(lexbox);
+        await lexbox.InitializeAsync();
+        (await Sync(_ann, lexbox)).Should().ContainSingle();
+        (await Note(_ann, words.Into)).Should().Be(Late);
+    }
+
+    /// <param name="isOnLexbox">whether he has uploaded it before she uploads the merge</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AfterASyncNearby_WhatSheLeftOutOfTheMerge_DoesNotComeBack(bool isOnLexbox)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await _ben.DataModel.SyncWith(_server.DataModel);
+        await _ann.DataModel.SyncWith(_server.DataModel);
+        await Merge(_ann.Api, words, note: "chosen");
+        await _ann.DataModel.SyncWith(_server.DataModel);
+        var lexbox = MiniLcmApiFixture.Create(seedWs: false);
+        _devices.Add(lexbox);
+        await lexbox.InitializeAsync();
+        if (isOnLexbox) await Sync(_ben, lexbox);
+        await Sync(_ann, lexbox);
+        (await Note(_ann, words.Into)).Should().Be("chosen");
+    }
+
     /// <summary>
     /// A team with a project on Lexbox that syncs without it. Nothing gets a sync date there, so all of it still counts as not sent
     /// </summary>
@@ -526,6 +568,46 @@ public class LateWorkOnMergedTests : IAsyncLifetime
             var time = System.Diagnostics.Stopwatch.StartNew();
             (await device.GetService<LateEditsOfMerged>().TakeAlong(r, s)).ChangedEntryIds.Should().BeEmpty();
             time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    /// <summary>It took 28 seconds with 42,000 commits when it read again what the sync had just brought or sent</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFirstDownloadOrUpload_DoesNotReadTheHistoryAgain(bool isUpload)
+    {
+        const int count = 100;
+        var rows = new RowCounter();
+        var device = MiniLcmApiFixture.Create(seedWs: isUpload, configureServices: s => s.ConfigureDbContext<LcmCrdtDbContext>(o => o.AddInterceptors(rows)));
+        _devices.Add(device);
+        await device.InitializeAsync();
+        var lexbox = MiniLcmApiFixture.Create(seedWs: !isUpload);
+        _devices.Add(lexbox);
+        await lexbox.InitializeAsync();
+        var author = isUpload ? device : lexbox;
+        for (var i = 0; i < count; i++) await author.Api.CreateEntry(new() { LexemeForm = { ["en"] = $"word {i}" } });
+        var results = await device.DataModel.SyncWith(lexbox.DataModel);
+        (isUpload ? results.MissingFromRemote : results.MissingFromLocal).Length.Should().BeGreaterThanOrEqualTo(count);
+
+        rows.OfHistory = 0;
+        await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote, withUndated: true);
+        rows.OfHistory.Should().BeLessThan(5);
+
+        // An interrupted sync leaves them to the next one, which has to read them
+        await device.GetService<LateEditsOfMerged>().TakeAlong([], [], withUndated: true);
+        rows.OfHistory.Should().BeGreaterThanOrEqualTo(count);
+    }
+
+    /// <summary>Counts what is read of commits and their changes, but not a list of only their ids</summary>
+    private class RowCounter : DbCommandInterceptor
+    {
+        public int OfHistory { get; set; }
+
+        public override InterceptionResult DataReaderDisposing(DbCommand command, DataReaderDisposingEventData eventData, InterceptionResult result)
+        {
+            if (command.CommandText.Contains("ChangeEntities") || command.CommandText.Contains("\"Metadata\"")) OfHistory += eventData.ReadCount;
+            return result;
         }
     }
 

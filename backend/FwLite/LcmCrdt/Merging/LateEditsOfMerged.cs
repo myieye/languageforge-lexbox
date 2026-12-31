@@ -50,16 +50,25 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     {
         if (changeWriter.ProjectData.IsReadonly) return new([], []);
         await using var db = await dbContextFactory.CreateDbContextAsync();
+        ILookup<Guid, Commit> receivedBefore = ByEditedId([]);
         if (withUndated)
         {
-            // Not those just synced: after a first download that is the whole history, and reading it took 20 seconds with 42,000 commits
-            var known = sent.Concat(received).Select(c => c.Id).ToHashSet();
-            Guid[] undatedIds = [.. (await db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL").ToArrayAsync()).Where(id => !known.Contains(id))];
-            var undated = (undatedIds.Length == 0 ? [] : await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => EF.Parameter(undatedIds).Contains(c.Id)).ToArrayAsync()).ToLookup(c => c.ClientId == changeWriter.ProjectData.ClientId);
-            (sent, received) = ([.. sent.UnionBy(undated[true], c => c.Id)], [.. received.UnionBy(undated[false], c => c.Id)]);
+            // In the order in which they came to this device
+            var undatedIds = await db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL ORDER BY rowid").ToArrayAsync();
+            var arrival = undatedIds.Select((id, i) => (id, i)).ToDictionary(c => c.id, c => c.i);
+            // After a first download or upload this sync has had the whole history: reading it again took 20 seconds with 42,000 commits
+            Commit[] synced = [.. sent.Concat(received).DistinctBy(c => c.Id).Where(c => arrival.ContainsKey(c.Id))];
+            Guid[] unreadIds = [.. undatedIds.Except(synced.Select(c => c.Id))];
+            Commit[] unread = unreadIds.Length == 0 ? [] : await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => EF.Parameter(unreadIds).Contains(c.Id)).ToArrayAsync();
+            var undated = synced.Concat(unread).ToLookup(c => c.ClientId == changeWriter.ProjectData.ClientId);
+            sent = [.. sent.UnionBy(undated[true], c => c.Id)];
+            // Also what this sync has sent for somebody nearby. But whoever edited or merged it here since then has seen that
+            var lastOwn = Edited(undated[true]).GroupBy(c => c.Id, c => arrival[c.Commit.Id]).ToDictionary(g => g.Key, g => g.Max());
+            receivedBefore = Edited(undated[false].ExceptBy(received.Select(c => c.Id), c => c.Id)).Where(c => arrival[c.Commit.Id] > lastOwn.GetValueOrDefault(c.Id, -1)).ToLookup(c => c.Id, c => c.Commit);
         }
 
-        var (sentById, receivedById, sentIds) = (ByEditedId(sent), ByEditedId(received), sent.Select(c => c.Id).ToHashSet());
+        var (sentById, receivedNow, sentIds) = (ByEditedId(sent), ByEditedId(received), sent.Select(c => c.Id).ToHashSet());
+        var receivedById = receivedNow.Concat(receivedBefore).SelectMany(g => g, (g, commit) => (g.Key, commit)).ToLookup(c => c.Key, c => c.commit);
         var editedIds = sentById.Select(c => c.Key).Union(receivedById.Select(c => c.Key)).ToArray();
         // One parameter: SQLite allows no more than 32,766, and a sync can bring a whole dictionary
         var goneIds = await db.Set<ObjectSnapshot>().Where(s => EF.Parameter(editedIds).Contains(s.EntityId) && s.EntityIsDeleted).Select(s => s.EntityId).Distinct().ToArrayAsync();
@@ -90,12 +99,12 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         }
 
         var changedIds = late.Where(l => l.TakenAlong).Select(l => l.EntryId).ToHashSet();
-        if (received.Count == 0) return new([.. late], [.. changedIds]);
+        if (receivedById.Count == 0) return new([.. late], [.. changedIds]);
         // What both have edited, which is hardly ever anything
         var takenAlongIds = db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.TakenAlong') IS NOT NULL");
         var clientId = changeWriter.ProjectData.ClientId;
         var ownTakenAlong = ByEditedId(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => c.ClientId == clientId && takenAlongIds.Contains(c.Id)).ToArrayAsync());
-        foreach (var id in receivedById.Select(c => c.Key).Where(id => sentById.Contains(id) || ownTakenAlong.Contains(id)).Order())
+        foreach (var id in receivedById.Select(c => c.Key).Where(id => sentById[id].Except(receivedById[id]).Any() || ownTakenAlong.Contains(id)).Order())
         {
             if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable into || into is not ({ DeletedAt: null } or { Merged.IsDeletedToo: false })) continue;
             var (own, others) = (sentById[id].OrderBy(c => c.CompareKey).ToArray(), receivedById[id].ToArray());
@@ -122,11 +131,12 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     } ?? [];
 
     /// <summary>Also by what a merge or undo gave a chosen text, and by the senses that a merge combined</summary>
-    private static ILookup<Guid, Commit> ByEditedId(IEnumerable<Commit> commits) => commits
+    private static ILookup<Guid, Commit> ByEditedId(IEnumerable<Commit> commits) => Edited(commits).ToLookup(c => c.Id, c => c.Commit);
+
+    private static IEnumerable<(Commit Commit, Guid Id)> Edited(IEnumerable<Commit> commits) => commits
         .SelectMany(c => c.ChangeEntities.Where(e => e.Change.EntityType == typeof(Entry) || e.Change.EntityType == typeof(Sense))
             .SelectMany(e => EditsOf(e.Change).Select(edit => edit.EntityId).Prepend(e.EntityId)
-                .Concat((e.Change as MergeChange<Entry>)?.CombinedSenses?.Select(combined => combined.SenseId) ?? [])).Distinct(), (Commit, Id) => (Commit, Id))
-        .ToLookup(c => c.Id, c => c.Commit);
+                .Concat((e.Change as MergeChange<Entry>)?.CombinedSenses?.Select(combined => combined.SenseId) ?? [])).Distinct(), (Commit, Id) => (Commit, Id));
 
     private async Task<LateEdits?> TakeAlong<T>(T merged, Commit merge, Commit[] commits, Commit[] exchanged) where T : class, IMergeable
     {
