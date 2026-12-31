@@ -13,7 +13,7 @@ import {useCustomFieldService, useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
 import {Autosave, type Removed} from './autosave.svelte';
 import {changedTexts} from './merge-edit';
-import {replacedTexts} from './replaced-texts';
+import {replacedTexts, type ReplacedText} from './replaced-texts';
 
 type EntryAutosave = Autosave<ReadonlyDeep<IEntry>>;
 
@@ -35,7 +35,7 @@ export function initEntryAutosave(): void {
   async function saveOverNewer(before: ReadonlyDeep<IEntry>, after: ReadonlyDeep<IEntry>): Promise<IEntry> {
     const {saved, replaced} = await project.api.updateEntryOverNewer(before as IEntry, after as IEntry);
     const isSingle = (fieldId: string) => !!customFields.find(fieldId)?.single;
-    if (replaced) fields.show(replacedTexts(before, after, replaced, isSingle), (texts) => notifyReplaced(after, texts.map(({text}) => text)));
+    if (replaced) fields.show(replacedTexts(before, after, replaced, isSingle), (texts) => notifyReplaced(after, texts));
     return saved;
   }
   setSaveOverNewer(saveOverNewer);
@@ -72,14 +72,23 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
 }
 
 /** For texts that no field on the screen can show, e.g. because another word was opened */
-function useNotifyReplaced(): (edited: ReadonlyDeep<IEntry>, texts: string[]) => void {
+function useNotifyReplaced(): (edited: ReadonlyDeep<IEntry>, replaced: ReplacedText[]) => void {
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
-  return (edited, texts) => {
-    const text = texts.filter(Boolean).map((text) => (isMediaUri(text) ? gt`Recording` : text)).join('\n');
-    if (!text) return;
+  const join = (texts: string[]) => texts.map((text) => (isMediaUri(text) ? gt`Recording` : text)).join('\n');
+  return (edited, replaced) => {
+    if (!replaced.length) return;
     const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView) || unwrittenName(edited, writingSystemService.vernacular);
-    AppNotification.error(gt`Your changes to "${headword}" replaced something that was changed somewhere else`, text, text, `replaced-${edited.id}-${text}`);
+    const text = join(replaced.map(({text}) => text).filter(Boolean));
+    if (text) AppNotification.error(gt`Your changes to "${headword}" replaced something that was changed somewhere else`, text, text, `replaced-${edited.id}-${text}`);
+    const kept = replaced.filter(({text}) => !text);
+    if (kept.length) {
+      AppNotification.display(gt`Part of "${headword}" was cleared somewhere else. Your text is kept.`, {
+        type: 'warning',
+        timeout: 'long',
+        description: join(kept.map(({own}) => own)),
+      });
+    }
   };
 }
 

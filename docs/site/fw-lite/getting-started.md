@@ -234,8 +234,9 @@ typed, so you can copy it.
 If the text you're typing in is also changed somewhere else, for example by a colleague, a note
 below it shows the other text, so you can copy it. Yours replaces it. The note stays while you
 type on, until you leave the field and come back to change it again. If you have already opened
-another word, a message shows the other text instead. If the word is deleted, or the part of it
-you're typing in is deleted or moved to another word, a message shows your text.
+another word, a message shows the other text instead. If the other person cleared the text, you're
+told that too, and yours is kept. If the word is deleted, or the part of it you're typing in is
+deleted or moved to another word, a message shows your text.
 
 In a task or a dialog, for example for the caption of a picture, it is the other way round: the text of
 the other person stays, and a message shows yours, so you can copy it.
