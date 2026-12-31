@@ -135,23 +135,30 @@ public class RestoreLatePartsTests : IAsyncLifetime
         RestoredThereFirst,
     }
 
+    public enum Deleted { Word, Meaning }
+
     [Theory]
-    [InlineData(Order.Received)]
-    [InlineData(Order.OnTheServer)]
-    [InlineData(Order.ArrivesLater)]
-    [InlineData(Order.ArrivesLaterFromAnOldApp)]
-    [InlineData(Order.DoneBeforeTheDelete)]
-    [InlineData(Order.BothRestore)]
-    [InlineData(Order.RestoredThereFirst)]
-    public async Task HasWhatOthersDidMeanwhile(Order order)
+    [InlineData(Order.Received, Deleted.Word)]
+    [InlineData(Order.OnTheServer, Deleted.Word)]
+    [InlineData(Order.ArrivesLater, Deleted.Word)]
+    [InlineData(Order.DoneBeforeTheDelete, Deleted.Word)]
+    [InlineData(Order.BothRestore, Deleted.Word)]
+    [InlineData(Order.RestoredThereFirst, Deleted.Word)]
+    [InlineData(Order.Received, Deleted.Meaning)]
+    [InlineData(Order.OnTheServer, Deleted.Meaning)]
+    [InlineData(Order.ArrivesLater, Deleted.Meaning)]
+    [InlineData(Order.DoneBeforeTheDelete, Deleted.Meaning)]
+    [InlineData(Order.BothRestore, Deleted.Meaning)]
+    [InlineData(Order.RestoredThereFirst, Deleted.Meaning)]
+    public async Task HasWhatOthersDidMeanwhile(Order order, Deleted deleted)
     {
-        var expected = await Run(order, delete: false);
-        var actual = await Run(order, delete: true);
+        var expected = await Run(order, delete: null);
+        var actual = await Run(order, deleted);
 
         actual.Should().BeEquivalentTo(expected);
     }
 
-    private async Task<Dictionary<string, string>> Run(Order order, bool delete)
+    private async Task<Dictionary<string, string>> Run(Order order, Deleted? delete)
     {
         var server = await AddDevice();
         var words = new Dictionary<string, Words>();
@@ -166,14 +173,15 @@ public class RestoreLatePartsTests : IAsyncLifetime
         Task SyncOther() => order is Order.ArrivesLaterFromAnOldApp ? other.DataModel.SyncWith(server.DataModel) : Sync(other, server);
         async Task Restore(MiniLcmApiFixture device)
         {
-            if (!delete) return;
-            foreach (var word in words.Values) await device.GetService<EntryRestoreService>().RestoreEntry(word.Word);
+            var service = device.GetService<EntryRestoreService>();
+            if (delete is null) return;
+            foreach (var word in words.Values) await (delete is Deleted.Word ? service.RestoreEntry(word.Word) : service.RestorePart(word.Sense));
         }
 
         if (order is Order.DoneBeforeTheDelete) await DoWork();
-        if (delete)
+        if (delete is not null)
         {
-            foreach (var word in words.Values) await restorer.Api.DeleteEntry(word.Word);
+            foreach (var word in words.Values) await (delete is Deleted.Word ? restorer.Api.DeleteEntry(word.Word) : restorer.Api.DeleteSense(word.Word, word.Sense));
         }
         if (order is not Order.DoneBeforeTheDelete) await DoWork();
         await Sync(restorer, server);

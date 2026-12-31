@@ -206,6 +206,7 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ActivityChangeType),
             typeof(ActivityQuery),
             typeof(DeletedEntry),
+            typeof(DeletedParts),
             typeof(RestoredEntry),
             typeof(LeftOutPart),
             typeof(VersionRestore),

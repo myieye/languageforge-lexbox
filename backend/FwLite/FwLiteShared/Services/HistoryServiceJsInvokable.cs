@@ -71,12 +71,24 @@ public class HistoryServiceJsInvokable(
     }
 
     [JSInvokable]
-    public async Task<RestoredEntry> RestoreEntry(Guid entryId)
+    public Task<DeletedParts> GetDeletedParts(Guid entryId)
     {
-        var restored = await Task.Run(() => restoreService.RestoreEntry(entryId));
+        return Task.Run(() => restoreService.GetDeletedParts(entryId));
+    }
+
+    [JSInvokable]
+    public Task<RestoredEntry> RestoreEntry(Guid entryId) => Restore(() => restoreService.RestoreEntry(entryId));
+
+    /// <param name="partId">a sense or an example sentence</param>
+    [JSInvokable]
+    public Task<RestoredEntry> RestorePart(Guid partId) => Restore(() => restoreService.RestorePart(partId));
+
+    private async Task<RestoredEntry> Restore(Func<Task<RestoredEntry>> restore)
+    {
+        var restored = await Task.Run(restore);
         eventBus.PublishEntriesChanged(project,
         [
-            entryId,
+            restored.Entry.Id,
             .. restored.Entry.Components.Select(c => c.ComponentEntryId),
             .. restored.Entry.ComplexForms.Select(c => c.ComplexFormEntryId),
         ], []);
