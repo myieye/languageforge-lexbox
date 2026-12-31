@@ -164,7 +164,7 @@ public partial class LcmMediaService(
     public async Task<ReadFileResponse> GetFileStream(Guid fileId, bool downloadIfMissing = true)
     {
         var localResource = await resourceService.GetLocalResource(fileId);
-        if (localResource is null)
+        if (localResource is null || await IsLostButRemote(localResource))
         {
             if (!downloadIfMissing) return new ReadFileResponse(ReadFileResult.NotFound);
             switch (await resourceService.GetResource(fileId))
@@ -194,7 +194,6 @@ public partial class LcmMediaService(
                 }
             }
         }
-        //todo, consider trying to download the file again, maybe the cache was cleared
         if (!File.Exists(localResource.LocalPath))
             throw new FileNotFoundException($"Unable to find the file with Id {fileId}", localResource.LocalPath);
         return new(File.OpenRead(localResource.LocalPath), Path.GetFileName(localResource.LocalPath));
@@ -214,8 +213,13 @@ public partial class LcmMediaService(
         try
         {
             // Check again if we have it locally in case another thread committed it before we started.
-            var resource = await resourceService.GetLocalResource(fileId)
-                        ?? await DownloadUnlessItArrives(fileId);
+            var resource = await resourceService.GetLocalResource(fileId);
+            if (resource is not null && await IsLostButRemote(resource))
+            {
+                await ForgetLocalFile(fileId);
+                resource = null;
+            }
+            resource ??= await DownloadUnlessItArrives(fileId);
             tcs.SetResult(resource);
             return resource;
         }
@@ -232,6 +236,10 @@ public partial class LcmMediaService(
             DownloadTasks.TryRemove(fileId, out _);
         }
     }
+
+    /// <summary>The recorded file is gone, for example because the cache was cleared, but Lexbox has it.</summary>
+    private async Task<bool> IsLostButRemote(LocalResource local) =>
+        !File.Exists(local.LocalPath) && await resourceService.GetResource(local.Id) is { Remote: true };
 
     /// <summary>Another device nearby may send the file during its download; then the download can't be recorded.</summary>
     private async Task<LocalResource> DownloadUnlessItArrives(Guid fileId)
@@ -474,7 +482,7 @@ public partial class LcmMediaService(
                     resourceId, length, recordedLength);
             }
             localPath = LocalMediaFiles.MoveToFreePath(tempPath, Path.Combine(projectResourceCachePath, name), await OwnedPaths(restoring: resourceId));
-            if (resource.Local) await ForgetLocalFile(resource);
+            if (resource.Local) await ForgetLocalFile(resourceId);
             var recorded = await resourceService.AddLocalCopy(resourceId, localPath);
             if (Path.GetFullPath(recorded.LocalPath) == Path.GetFullPath(localPath)) return true;
             // another copy (e.g. a download) was recorded first and still has its file
@@ -494,13 +502,13 @@ public partial class LcmMediaService(
     }
 
     /// <summary>
-    /// Forgets a damaged file, but leaves it on the disk: it can also be the intact file of another resource, which took
+    /// Forgets a damaged or lost file, but leaves it on the disk: it can also be the intact file of another resource, which took
     /// the name while this one's file was missing.
     /// </summary>
-    private async Task ForgetLocalFile(HarmonyResource<LcmFileMetadata> resource)
+    private async Task ForgetLocalFile(Guid resourceId)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
-        await dbContext.Set<LocalResource>().Where(r => r.Id == resource.Id).ExecuteDeleteAsync();
+        await dbContext.Set<LocalResource>().Where(r => r.Id == resourceId).ExecuteDeleteAsync();
     }
 
     private static void DeleteIfExists(string? path)
