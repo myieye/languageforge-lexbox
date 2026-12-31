@@ -15,16 +15,6 @@ public class SyncedProject(Func<Workspace, Task<FlexProject>> addFlexProject)
         return await workspace.AddFlexProject("sena-3", project => history.CheckOut("tip", project));
     });
 
-    /// <summary>Sena 3, in which <see cref="HiddenData"/> gives some of the words everything that FwLite doesn't show.</summary>
-    public static SyncedProject Sena3WithHiddenData { get; } = new(async workspace =>
-    {
-        var flex = workspace.AddCopy((await Sena3.GetOriginal()).Flex);
-        File.Delete(flex.SyncedStatePath);
-        var files = flex.ReadFiles();
-        await flex.Edit(project => HiddenData.AddTo(project, files));
-        return flex;
-    });
-
     public static SyncedProject FilledIn { get; } = new(workspace => workspace.AddGeneratedProject("filled-in",
         FilledInProject.AnalysisWritingSystems, FilledInProject.VernacularWritingSystems, cache => FilledInProject.Fill(cache)));
 
