@@ -6,6 +6,7 @@
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import ListItem from '$lib/components/ListItem.svelte';
   import {VList} from 'virtua/svelte';
+  import {tick} from 'svelte';
   import {FormatRelativeDate} from '$lib/components/ui/format';
   import ActivityItem from '$lib/activity/ActivityItem.svelte';
   import AuthorLabel from '$lib/activity/AuthorLabel.svelte';
@@ -46,6 +47,17 @@
     }
   }
 
+  let list = $state<HTMLElement>();
+  async function showUndo() {
+    const loadedId = id;
+    const loaded = await historyService.load(loadedId);
+    if (!open || loadedId !== id) return;
+    history = loaded;
+    selected = loaded[0];
+    await tick();
+    list?.querySelector('button')?.focus(); // the button that was pressed is gone
+  }
+
   function reset() {
     selected = undefined;
     history = [];
@@ -69,7 +81,7 @@
     {#if !loading}
       <div class="grid gap-x-6 gap-y-1 grow overflow-hidden"
            style="grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 2fr);">
-        <div class="h-full overflow-hidden rounded-md">
+        <div bind:this={list} class="h-full overflow-hidden rounded-md">
           {#if !history || history.length === 0}
             <div class="p-4 text-center opacity-75">{$t`No history found`}</div>
           {:else}
@@ -96,7 +108,7 @@
         </div>
         <div class="w-full">
           {#if record}
-            <ActivityItem activity={{...record, changes: [{entity: record.change, info: {}}]}} {hideEntryActions}/>
+            <ActivityItem activity={{...record, changes: [{entity: record.change, info: {}}]}} {hideEntryActions} onundone={() => void showUndo()}/>
           {/if}
         </div>
       </div>
