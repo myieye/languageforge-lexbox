@@ -167,6 +167,27 @@ public class ParallelEditsTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadingWithinReadingDoesNotWaitForAnEditThatWaits()
+    {
+        using var window = Open();
+        using var reading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var read = Task.Factory.StartNew(() => window.Cache.Read(() =>
+        {
+            reading.Set();
+            release.Wait(Timeout);
+            return window.Cache.Read(() => 1);
+        }), TaskCreationOptions.LongRunning);
+        reading.Wait(Timeout).Should().BeTrue();
+        var edit = Task.Run(() => window.CreateEntry(NewEntry("waits")));
+        await ShouldWait(edit);
+        release.Set();
+
+        // Each would wait for the other for ever
+        await Task.WhenAll(read, edit).WaitAsync(Timeout / 6);
+    }
+
+    [Fact]
     public async Task ReadingAListOfAProjectThatIsClosedMeanwhileIsAnError()
     {
         using var window = Open();
