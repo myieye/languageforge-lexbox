@@ -7289,14 +7289,14 @@ msgstr "Search by language name or code"
 msgid "Search definitions, examples and notes"
 msgstr "Search definitions, examples and notes"
 
+#: src/lib/whats-new/entries.ts
+msgid "Search definitions, examples and notes too, with matches highlighted"
+msgstr "Search definitions, examples and notes too, with matches highlighted"
+
 #. Button after the search results that looks for more of them
 #: src/project/browse/EntriesList.svelte
 msgid "Search definitions, examples, notes and custom fields"
 msgstr "Search definitions, examples, notes and custom fields"
-
-#: src/lib/whats-new/entries.ts
-msgid "Search definitions, examples, translations and notes too, with matches highlighted"
-msgstr "Search definitions, examples, translations and notes too, with matches highlighted"
 
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte

@@ -7294,13 +7294,13 @@ msgstr ""
 msgid "Search definitions, examples and notes"
 msgstr ""
 
+#: src/lib/whats-new/entries.ts
+msgid "Search definitions, examples and notes too, with matches highlighted"
+msgstr ""
+
 #. Button after the search results that looks for more of them
 #: src/project/browse/EntriesList.svelte
 msgid "Search definitions, examples, notes and custom fields"
-msgstr ""
-
-#: src/lib/whats-new/entries.ts
-msgid "Search definitions, examples, translations and notes too, with matches highlighted"
 msgstr ""
 
 #. Search placeholder

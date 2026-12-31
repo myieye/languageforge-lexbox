@@ -27,7 +27,7 @@ export const whatsNewEntries: readonly WhatsNewEntry[] = [
   {id: 'default-view', headline: msg`Managers: choose the view that your whole team starts with`, docs: 'fw-lite/views#default-view'},
   {id: 'restore', headline: msg`Get back a word you deleted, or an older version of a text`, docs: 'fw-lite/faq#i-deleted-a-word-by-mistake-can-i-get-it-back'},
   {id: 'turn-on-audio', headline: msg`Record how words sound. A project manager can now turn this on in the app`, docs: 'fw-lite/record-audio'},
-  {id: 'search-more', headline: msg`Search definitions, examples, translations and notes too, with matches highlighted`, docs: 'fw-lite/getting-started#search-your-words'},
+  {id: 'search-more', headline: msg`Search definitions, examples and notes too, with matches highlighted`, docs: 'fw-lite/getting-started#search-your-words'},
   {id: 'word-list', headline: msg`Go to a letter in the word list, or sort the words by meaning`, docs: 'fw-lite/getting-started#work-through-the-list'},
   {id: 'sync-status', headline: msg`See if your changes were sent, and if FieldWorks Classic has them`, docs: 'fw-lite/how-sync-works'},
   {id: 'custom-fields', headline: msg`See and change the text fields that your team added in FieldWorks Classic`, docs: 'fw-lite/custom-fields'},
