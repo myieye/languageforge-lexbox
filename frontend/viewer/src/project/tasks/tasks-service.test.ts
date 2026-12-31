@@ -84,23 +84,31 @@ describe('tasks service', () => {
         expect(subject.sense).toStrictEqual(sense);
         expect(subject.exampleSentence).toStrictEqual(example);
       });
-      it('should skip filled examples', () => {
+      function written(wsId = 'en') {
+        return newExample({sentence: {[wsId]: {spans: [{text: 'hello', ws: wsId}]}}});
+      }
+      function blank() {
+        return newExample({sentence: {en: {spans: [{text: ' ', ws: 'en'}]}}});
+      }
+      function examplesToDo(...exampleSentences: IExampleSentence[]) {
+        return TasksService.subjects(exampleTask, newEntry({senses: [newSense({exampleSentences})]})).map(s => s.exampleSentence!.id);
+      }
 
-        let example: IExampleSentence;
-        const entry = newEntry({
-          senses: [newSense({
-            exampleSentences: [
-              newExample({
-                sentence: {
-                  en: {spans: [{text: 'hello', ws: 'en'}]}
-                }
-              }),
-              example = newExample({})
-            ]
-          })]
-        });
-        const [subject] = TasksService.subjects(exampleTask, entry);
-        expect(subject.exampleSentence).toStrictEqual(example);
+      it('should skip filled examples', () => {
+        const other = written('fr');
+        expect(examplesToDo(written(), other)).toStrictEqual([other.id]);
+      });
+      it('asks for nothing when an empty example is beside a filled one', () => {
+        expect(examplesToDo(written(), newExample({}))).toStrictEqual([]);
+        expect(examplesToDo(blank(), written())).toStrictEqual([]);
+      });
+      it('asks for one sentence when all examples are empty, in one of them', () => {
+        const first = blank();
+        expect(examplesToDo(first, newExample({}))).toStrictEqual([first.id]);
+        expect(exampleTask.isComplete(first)).toBe(false);
+      });
+      it('filters on examples with a sentence', () => {
+        expect(exampleTask.gridifyFilter).toBe('Senses.ExampleSentences=null|Senses.ExampleSentences.ExistingSentence[en]=');
       });
       it('should skip filled senses with examples', () => {
         let sense: ISense;
@@ -178,7 +186,7 @@ describe('tasks service', () => {
       });
 
       it('is not complete with only a translation in another writing system', () => {
-        expect(translationTask.isComplete(newExample({translations: [translation('fr', 'bonjour')]}))).toBe(false);
+        expect(translationTask.isComplete(newExample({translations: [translation('fr', 'bonjour'), translation('en', ' ')]}))).toBe(false);
       });
 
       it('should not create an example when none exist', () => {
@@ -187,7 +195,7 @@ describe('tasks service', () => {
       });
 
       it('skips an example with no sentence, as there is nothing to translate', () => {
-        const entry = newEntry({senses: [newSense({exampleSentences: [newExample({})]})]});
+        const entry = newEntry({senses: [newSense({exampleSentences: [newExample({}), newExample({sentence: sentence('en', ' ')})]})]});
         expect(TasksService.subjects(translationTask, entry)).toStrictEqual([]);
       });
 
@@ -199,9 +207,9 @@ describe('tasks service', () => {
         expect(fields.map(f => [f.fieldId, f.writingSystems.map(ws => ws.wsId)])).toStrictEqual([['sentence', ['fr']]]);
       });
 
-      it('filters on the translation text of examples with a sentence', () => {
+      it('filters on examples with a sentence', () => {
         expect(translationTask.gridifyFilter)
-          .toBe('(Senses.ExampleSentences.Sentence[en]!=), Senses.ExampleSentences.Translations.Text[en]=');
+          .toBe('(Senses.ExampleSentences.ExistingSentence[en]!=), Senses.ExampleSentences.SentenceTranslation[en]=');
       });
     });
 

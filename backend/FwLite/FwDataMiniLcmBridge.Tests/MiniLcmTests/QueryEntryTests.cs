@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using SIL.LCModel.Infrastructure;
 
@@ -27,6 +28,13 @@ public class QueryEntryTests(ProjectLoaderFixture fixture) : QueryEntryTestsBase
     protected override Task<IMiniLcmApi> NewApi()
     {
         return Task.FromResult<IMiniLcmApi>(fixture.NewProjectApi("query-entry-test", "en", "en"));
+    }
+
+    protected override async Task<string> Recording()
+    {
+        using var file = new MemoryStream([1, 2, 3]);
+        var saved = await BaseApi.SaveFile(file, new LcmFileMetadata("sentence.wav", "audio/wav"));
+        return saved.MediaUri!.Value.ToString();
     }
 }
 

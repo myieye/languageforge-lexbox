@@ -1,6 +1,6 @@
 <script lang="ts">
-  import {useTasksService} from './tasks-service';
-  import {type IEntry, SortField} from '$lib/dotnet-types';
+  import {TASK_SORT, useTasksService} from './tasks-service';
+  import type {IEntry} from '$lib/dotnet-types';
   import EntriesList from '../browse/EntriesList.svelte';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
@@ -75,7 +75,7 @@
       <div class={cn('contents', entryCount === 0 && 'hidden')}>
         <EntriesList bind:this={entriesList}
                      bind:entryCount
-                     sort={{field: SortField.Headword, dir: 'asc'}}
+                     sort={TASK_SORT}
                      gridifyFilter={task?.gridifyFilter}
                      disableNewEntry
                      onSelectEntry={e => entry = e} selectedEntryId={entry?.id}/>

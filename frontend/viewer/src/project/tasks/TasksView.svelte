@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {taskLabel, useTasksService, type Task} from './tasks-service';
+  import {taskLabel, useTasksService} from './tasks-service';
   import {pt, tvt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {plural, t} from 'svelte-i18n-lingui';
@@ -7,7 +7,7 @@
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {QueryParamState} from '$lib/utils/url.svelte';
   import {useWritingSystemService} from '$project/data';
-  import {type IWritingSystem, WritingSystemType} from '$lib/dotnet-types';
+  import {WritingSystemType} from '$lib/dotnet-types';
   import {useTasksStats} from './tasks-stats.svelte';
   import TaskView from './TaskView.svelte';
   import TaskList from './TaskList.svelte';
@@ -61,13 +61,7 @@
     if (!current && previous) lastTask = {id: previous, origin: lastOrigin};
   });
 
-  function writingSystemOf(task: Task): IWritingSystem | undefined {
-    if (!task.subjectWritingSystemId) return undefined;
-    const writingSystems = task.subjectWritingSystemType === WritingSystemType.Vernacular
-      ? writingSystemService.vernacular : writingSystemService.analysis;
-    return writingSystems.find(ws => ws.wsId === task.subjectWritingSystemId);
-  }
-  const selectedWs = $derived(selectedTask && writingSystemOf(selectedTask));
+  const selectedWs = $derived(selectedTask && tasksService.writingSystemOf(selectedTask));
 
   // Same value the list's "N to go" chip shows; ticks down as entries get filled.
   const stats = $derived(statsResource.current);

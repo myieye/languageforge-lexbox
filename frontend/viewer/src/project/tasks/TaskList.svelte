@@ -5,9 +5,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import {Button} from '$lib/components/ui/button';
   import {Skeleton} from '$lib/components/ui/skeleton';
-  import {useWritingSystemService} from '$project/data';
   import {useFeatures} from '$lib/services/feature-service';
-  import {type IWritingSystem, WritingSystemType} from '$lib/dotnet-types';
   import {plural, t} from 'svelte-i18n-lingui';
   import {navigate, useRouter} from 'svelte-routing';
   import {taskLabel, useTasksService, type Task} from './tasks-service';
@@ -18,6 +16,7 @@
   import {useProjectStorage} from '$lib/storage';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {useTasksStats} from './tasks-stats.svelte';
+  import WritingSystemName from './WritingSystemName.svelte';
   import {tick} from 'svelte';
   import {watch} from 'runed';
 
@@ -28,7 +27,6 @@
   } = $props();
 
   const tasksService = useTasksService();
-  const writingSystemService = useWritingSystemService();
   const features = useFeatures();
   const viewService = useViewService();
   const projectStorage = useProjectStorage();
@@ -42,14 +40,6 @@
     return pt($tvt(value), viewService.currentView);
   }
 
-  function writingSystemOf(task: Task): IWritingSystem | undefined {
-    if (!task.subjectWritingSystemId) return undefined;
-    const writingSystems = task.subjectWritingSystemType === WritingSystemType.Vernacular
-      ? writingSystemService.vernacular
-      : writingSystemService.analysis;
-    return writingSystems.find(ws => ws.wsId === task.subjectWritingSystemId);
-  }
-
   function fieldKey(task: Task): string {
     return `${task.subjectType}:${task.subjectFields.join()}`;
   }
@@ -58,7 +48,7 @@
     const groups: Field[] = [];
     for (const task of tasksService.listTasks()) {
       // The editors hide audio writing systems when the feature is off.
-      if (writingSystemOf(task)?.isAudio && !features.audio) continue;
+      if (tasksService.writingSystemOf(task)?.isAudio && !features.audio) continue;
       const key = fieldKey(task);
       let field = groups.find(f => f.key === key);
       if (!field) {
@@ -103,8 +93,8 @@
   });
   const languageGroups = $derived.by(() => {
     const tasks = pickedField?.tasks ?? [];
-    const written = tasks.filter(task => !writingSystemOf(task)?.isAudio);
-    const audio = tasks.filter(task => writingSystemOf(task)?.isAudio);
+    const written = tasks.filter(task => !tasksService.writingSystemOf(task)?.isAudio);
+    const audio = tasks.filter(task => tasksService.writingSystemOf(task)?.isAudio);
     if (!written.length || !audio.length) return [{label: '', tasks}];
     return [{label: $t`Written`, tasks: written}, {label: $t`Audio`, tasks: audio}];
   });
@@ -187,18 +177,6 @@
   }
 </script>
 
-{#snippet wsName(ws: IWritingSystem)}
-  {@const color = writingSystemService.wsColor(ws.wsId, ws.type === WritingSystemType.Vernacular ? 'vernacular' : 'analysis')}
-  <span class="inline-flex items-baseline gap-1.5 {color}">
-    {ws.name}
-    {#if ws.isAudio}
-      <Icon icon="i-mdi-microphone" class="size-4 self-center" /><span class="sr-only">{$t`Audio`}</span>
-    {:else if ws.abbreviation}
-      <span class="text-muted-foreground text-xs">{ws.abbreviation}</span>
-    {/if}
-  </span>
-{/snippet}
-
 {#snippet progress(task: Task)}
   {@const count = remaining(task)}
   {#if count !== undefined}
@@ -217,10 +195,10 @@
 {/snippet}
 
 {#snippet languageRow(task: Task)}
-  {@const ws = writingSystemOf(task)}
+  {@const ws = tasksService.writingSystemOf(task)}
   <li>
     <ChoiceRow starts data-task-id={task.id} aria-describedby="task-starts-hint" class={isDone(task) ? 'text-muted-foreground' : ''} onclick={() => openTask(task, 'list')}>
-      <span class="font-medium">{#if ws}{@render wsName(ws)}{:else}{pt(task.prompt, viewService.currentView)}{/if}</span>
+      <span class="font-medium">{#if ws}<WritingSystemName {ws} />{:else}{pt(task.prompt, viewService.currentView)}{/if}</span>
       {#if !isDone(task)}<span class="text-muted-foreground text-sm tabular-nums">{@render progress(task)}</span>{/if}
       {#snippet trailing()}
         {#if isDone(task)}{@render doneMark()}{/if}
@@ -269,14 +247,14 @@
           </h2>
           <ul class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
             {#each recentTasks as task (task.id)}
-              {@const ws = writingSystemOf(task)}
+              {@const ws = tasksService.writingSystemOf(task)}
               <li>
                 <button type="button" data-recent-task-id={task.id} aria-describedby="task-starts-hint" onclick={() => openTask(task, 'recent')}
                   class="bg-card hover:bg-accent focus-visible:ring-ring/50 flex size-full items-center gap-3 rounded-lg border px-4 py-3 text-start focus-visible:ring-[3px] focus-visible:outline-none">
                   <span class="flex min-w-0 grow flex-col">
                     <span class="flex flex-wrap items-baseline gap-x-2 md:flex-col md:items-start">
                       <span class="font-medium">{text(taskLabel(task))}</span>
-                      {#if ws}<span class="text-sm">{@render wsName(ws)}</span>{/if}
+                      {#if ws}<span class="text-sm"><WritingSystemName {ws} /></span>{/if}
                     </span>
                     <span class="text-muted-foreground text-sm tabular-nums">{@render progress(task)}</span>
                   </span>
@@ -302,7 +280,7 @@
                   {#each entityFields as field (field.key)}
                     {@const done = field.tasks.every(isDone)}
                     {@const direct = directTask(field)}
-                    {@const ws = direct && writingSystemOf(direct)}
+                    {@const ws = direct && tasksService.writingSystemOf(direct)}
                     {@const selected = field.key === pickedField?.key}
                     <li class="relative">
                       <ChoiceRow
@@ -315,7 +293,7 @@
                         onclick={(event) => direct ? openTask(direct, 'list') : pickField(field, event)}>
                         <span class="flex flex-wrap items-baseline gap-x-2">
                           <span class="font-medium">{field.label}</span>
-                          {#if ws}<span class="text-sm">{@render wsName(ws)}</span>{/if}
+                          {#if ws}<span class="text-sm"><WritingSystemName {ws} /></span>{/if}
                         </span>
                         <span class="text-sm {selected ? 'text-foreground/75' : 'text-muted-foreground'}">{field.description}</span>
                         {#if direct && !done}
