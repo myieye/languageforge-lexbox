@@ -4168,6 +4168,11 @@ msgstr ""
 msgid "If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone."
 msgstr ""
 
+#. Follows the note about undoing a merge. "Reversal entries" are the entries of a reversal index in FieldWorks: words in another language that lead to a meaning
+#: src/lib/merge/UndoMergeNote.svelte
+msgid "If two meanings were joined, reversal entries also keep the other meaning. You can unlink it in FieldWorks."
+msgstr ""
+
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "If you add it"
 msgstr ""
