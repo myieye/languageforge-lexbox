@@ -29,7 +29,7 @@ async function expectNoViolations(page: Page, screen: string) {
     const result = await axe.run(document, {
       resultTypes: ['violations'],
       // measured in every theme by a test of its own (#184)
-      rules: {'color-contrast': {enabled: false}},
+      rules: {'color-contrast': {enabled: false}, 'aria-dialog-name': {enabled: true}},
       runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
     });
     const isKnown = (rule: string, node: Axe.NodeResult) =>
@@ -80,6 +80,8 @@ for (const {device, viewport} of [
     await page.getByRole('button', {name: 'Toggle filters'}).click();
     const filters = page.getByRole('heading', {name: 'Filters'});
     await expect(filters).toBeVisible();
+    for (const name of [/^Semantic domain /, /^Part of speech /, /^Publication /])
+      await expect(page.getByRole('combobox', {name})).toBeVisible();
     await expectNoViolations(page, 'filters');
     await page.keyboard.press('Escape');
     await expect(filters).toBeHidden();
@@ -140,15 +142,6 @@ test('the texts of a dictionary preview do not run together', async ({page}) => 
   expect((await focused(page)).name).toContain('nyumba Noun Eng house; a building for dwelling Por casa;');
 });
 
-test('the focus stays on the view that was opened in the sidebar', async ({page}) => {
-  await new DemoProjectPage(page).goto();
-  const tasks = page.getByRole('button', {name: /^Tasks/});
-  await tasks.press('Enter');
-  await expect(page.getByRole('main').getByText('Tasks').first()).toBeVisible();
-  await expect(tasks).toHaveAttribute('aria-current', 'page');
-  await expect(tasks).toBeFocused();
-});
-
 test('the focus stays where it was when a new word is refused', async ({page}) => {
   await new DemoProjectPage(page).goto();
   await newWord(page).press('Enter');
@@ -186,10 +179,15 @@ test('the focus goes to the recording when it is stopped', async ({page}) => {
   await expect(dialog.locator('button:has(.i-mdi-pause, .i-mdi-play)')).toBeFocused();
 });
 
-test('the focus goes to the name of the task that was opened, to the word, and back', async ({page}) => {
+test('the focus stays on the view in the sidebar, and goes to a task, to its word, and back', async ({page}) => {
   await new DemoProjectPage(page).goto();
-  await page.getByRole('button', {name: /^Tasks/}).click();
+  const tasks = page.getByRole('button', {name: /^Tasks/});
   const main = page.getByRole('main');
+  await tasks.press('Enter');
+  await expect(main.getByText('Tasks').first()).toBeVisible();
+  await expect(tasks).toHaveAttribute('aria-current', 'page');
+  await expect(tasks).toBeFocused();
+
   await main.getByRole('button', {name: /^Part of speech/}).press('Enter');
   await expect(main.getByRole('heading', {name: 'Part of speech', level: 1})).toBeFocused();
 
