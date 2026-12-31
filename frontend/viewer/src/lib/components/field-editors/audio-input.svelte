@@ -67,6 +67,7 @@
   import {saveFile} from '$lib/utils/save-file';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
   import {tryUseFieldBody} from '$lib/components/editor/field/field-root.svelte';
+  import {useDialogsService} from '$lib/services/dialogs-service';
   import ReadonlyField from './readonly-field.svelte';
   import {cn} from '$lib/utils';
 
@@ -264,7 +265,27 @@
   });
   let smallestUnit = $derived(totalLength.minutes > 0 ? ('seconds' as const) : ('milliseconds' as const));
 
-  function onRemoveAudio() {
+  const dialogsService = useDialogsService();
+  let gone = false;
+  onDestroy(() => (gone = true));
+
+  async function onRemoveAudio() {
+    const askedAbout = audioId;
+    const shouldRemove = await dialogsService.promptDelete(
+      $t`recording`,
+      fieldProps?.label && wsLabel ? `${fieldProps.label} (${wsLabel})` : name,
+      {focusAfterDelete: () => mainButton},
+    );
+    if (!shouldRemove) return;
+    // Meanwhile a sync can have brought another recording, or taken the field away
+    if (gone || readonly || (audioId && audioId !== askedAbout)) {
+      AppNotification.display($t`The recording was not removed, because its field has changed.`, {
+        type: 'warning',
+        timeout: 'long',
+      });
+      return;
+    }
+    if (!audioId) return;
     try {
       audioId = undefined;
       onchange(audioId);

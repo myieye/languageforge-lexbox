@@ -6677,6 +6677,11 @@ msgstr "Rekodi Neno au Onyesha kama"
 msgid "Recorded word"
 msgstr ""
 
+#. Standalone noun used as {0} in "Delete {0}" and "Are you sure you want to delete {0}?". A sound recording in a field of a word, not the act of recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "recording"
+msgstr ""
+
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
@@ -8425,6 +8430,11 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
+msgstr ""
+
+#. Warning after somebody chose "Delete recording", when meanwhile somebody else recorded it anew, deleted the word, or took away the right to edit. The recording is still there
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "The recording was not removed, because its field has changed."
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
