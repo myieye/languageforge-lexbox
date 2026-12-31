@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {moveBetweenRows} from '$lib/utils/move-between-rows';
+  import {enterRows, moveBetweenRows} from '$lib/utils/move-between-rows';
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {ALL_VERNACULAR, LETTERS_ATTRIBUTE} from '$lib/special-letters/special-letters-service.svelte';
   import Loading from '$lib/components/Loading.svelte';
@@ -36,6 +36,7 @@
   const labels = useMergeLabels();
   const view = $derived(viewService.currentView);
   let search = $state('');
+  let results = $state<HTMLElement>();
 
   const find = (text: string, writingSystem = 'default') => api.searchEntries(text, {
     offset: 0, count: FETCH_COUNT, order: {field: SortField.SearchRelevance, writingSystem, ascending: true},
@@ -90,12 +91,12 @@
   <Dialog.Content class="sm:min-h-[min(calc(100%-16px),30rem)]" style="grid-template-rows: auto 1fr">
     <Dialog.Header>
       <Dialog.Title class="mb-4 pe-8 text-start wrap-anywhere">{pt($t`Merge ${labels.word(entry)} with another entry`, $t`Merge ${labels.word(entry)} with another word`, view)}</Dialog.Title>
-      <ComposableInput bind:value={search} inputProps={{[LETTERS_ATTRIBUTE]: ALL_VERNACULAR}} placeholder={pt($t`Find entry...`, $t`Find word...`, view)} autofocus={platform.features.hasHardwareKeyboard} class="px-1">
+      <ComposableInput bind:value={search} inputProps={{[LETTERS_ATTRIBUTE]: ALL_VERNACULAR, onkeydown: (event: KeyboardEvent) => enterRows(event, results)}} placeholder={pt($t`Find entry...`, $t`Find word...`, view)} autofocus={platform.features.hasHardwareKeyboard} class="px-1">
         {#snippet before()}<Icon icon="i-mdi-book-search-outline" />{/snippet}
         {#snippet after()}{#if loading}<Loading />{/if}{/snippet}
       </ComposableInput>
     </Dialog.Header>
-    <div class="flex min-w-0 flex-col gap-4" aria-busy={loading} data-testid="merge-candidates">
+    <div bind:this={results} class="flex min-w-0 flex-col gap-4" aria-busy={loading} data-testid="merge-candidates">
       <p class="sr-only" role="status">{resultsAnnouncement.current}</p>
       {#each groups as {label, entries} (label)}
         <section aria-label={label || $t`Results`}>
