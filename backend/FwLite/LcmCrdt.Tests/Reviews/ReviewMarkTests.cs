@@ -13,6 +13,7 @@ using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
+using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests.Reviews;
 
@@ -409,6 +410,95 @@ public class ReviewMarkTests
     {
         FilterQueryOptions[] queries = [new(NeedsReview: true), new QueryOptions(NeedsReview: true), new IndexQueryOptions(NeedsReview: true)];
         queries.Select(q => q.Normalized(NormalizationForm.FormD)).Should().OnlyContain(q => q.NeedsReview).And.OnlyContain(q => q.HasFilter);
+    }
+
+    /// <summary>The edit doesn't say which word it is in, and the sense is no longer there to tell</summary>
+    [Fact]
+    public async Task ALateEditOfADeletedSense_AlsoReachesTheList()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        await devices.First.Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        await devices.First.Mark(entry.Id);
+        (await devices.First.ToReview()).Should().BeEmpty();
+        await devices.Second.Add(entry.Gloss("offline"));
+        await devices.Sync();
+        (await devices.First.Review(entry.Id)).State.Should().Be(ReviewState.ChangedSince);
+    }
+
+    /// <summary>A patch can also restore a sense, and put it into another word. The word it was in then has nothing left that wasn't seen</summary>
+    [Fact]
+    public async Task ASenseThatIsRestoredInAnotherWord_ReachesTheListForBoth()
+    {
+        var (devices, entry) = await TwoDevices.CreateWithEntry();
+        await using var _ = devices;
+        var other = await devices.First.SeedEntry("other");
+        await devices.First.Mark(entry.Id, other.Id);
+        await devices.First.Api.DeleteSense(entry.Id, entry.Senses[0].Id);
+        (await devices.First.ToReview()).Should().Equal(entry.Id);
+
+        await devices.First.Add(new JsonPatchChange<Sense>(entry.Senses[0].Id, new JsonPatchDocument<Sense>().Replace(s => s.DeletedAt, null).Replace(s => s.EntryId, other.Id)));
+
+        (await devices.First.Api.GetEntry(other.Id))!.Senses.Should().HaveCount(2);
+        var reviews = await devices.First.Api.GetEntryReviews([entry.Id, other.Id]);
+        (await devices.First.ToReview()).Should().BeEquivalentTo(reviews.Where(r => r.State != ReviewState.Reviewed).Select(r => r.EntryId));
+    }
+
+    [Fact]
+    public async Task MoreEditsAtOnceThanAreLookedAtOneByOne_AllReachTheList()
+    {
+        await using var device = MiniLcmApiFixture.Create();
+        await device.InitializeAsync();
+        await device.GetService<CurrentProjectService>().UpdateLastUser("somebody", "somebody");
+        var (first, second) = (await device.SeedEntry("first"), await device.SeedEntry("second"));
+        await device.Mark(first.Id, second.Id);
+        (await device.ToReview()).Should().BeEmpty();
+        await device.Add([.. Enumerable.Range(0, 600).Select(i => first.Gloss($"{i}"))]);
+        await device.Add(second.Gloss("last"));
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+    }
+
+    /// <summary>As VACUUM may do. The list is kept with the number of the last commit it knows</summary>
+    [Fact]
+    public async Task CommitsThatAreNumberedAnew_DoNotHideAnEdit()
+    {
+        await using var device = MiniLcmApiFixture.Create();
+        await device.InitializeAsync();
+        await device.GetService<CurrentProjectService>().UpdateLastUser("somebody", "somebody");
+        var (first, second) = (await device.SeedEntry("first"), await device.SeedEntry("second"));
+        await device.Mark(first.Id, second.Id);
+        (await device.ToReview()).Should().BeEmpty();
+        await device.DbContext.Database.ExecuteSqlRawAsync("UPDATE Commits SET rowid = rowid - 1000; UPDATE Commits SET rowid = rowid + 998");
+        await device.Add(first.Gloss("1"));
+        for (var i = 0; i < 3; i++) await device.Add(second.Gloss($"{i}"));
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+    }
+
+    /// <summary>With every word of a large project marked, reading it all took seconds after each edit, because the screen shows how many are left</summary>
+    [Fact]
+    public async Task AnEditOrMarkOfOneWord_DoesNotLookAtTheWholeProjectAgain()
+    {
+        await using var device = MiniLcmApiFixture.Create();
+        await device.InitializeAsync();
+        await device.GetService<CurrentProjectService>().UpdateLastUser("somebody", "somebody");
+        var (first, second) = (await device.SeedEntry("first"), await device.SeedEntry("second"));
+        await device.Mark(first.Id, second.Id);
+        (await device.ToReview()).Should().BeEmpty();
+        var queries = device.GetService<ReviewQueries>();
+        var reads = queries.WholeProjectReads;
+        reads.Should().BePositive();
+
+        await device.Add(first.Gloss("later"));
+        (await device.ToReview()).Should().Equal(first.Id);
+        await device.Api.UpdateEntry(second.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "renamed"));
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+        await device.Mark(first.Id);
+        (await device.ToReview()).Should().Equal(second.Id);
+        queries.WholeProjectReads.Should().Be(reads);
+
+        await device.Api.DeleteSense(first.Id, first.Senses[0].Id);
+        (await device.ToReview()).Should().BeEquivalentTo([first.Id, second.Id]);
+        queries.WholeProjectReads.Should().Be(reads + 1, "the sense is gone, so nothing says which word it was in");
     }
 
     /// <summary>The list scrolls to the selected word with this</summary>
