@@ -37,6 +37,8 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, varian
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {copy} from '$lib/entry-editor/copy';
+import {mergeDemoEntries, type DemoMerge} from './demo-merge';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -95,6 +97,7 @@ export const mockFwLiteConfig: IFwLiteConfig = {
   edition: 0,
   updateCheckCondition: 0,
   updateCheckInterval: 0,
+  offerMergingInCrdtProjects: true,
 };
 
 export const mockUpdateService: IUpdateService = {
@@ -157,6 +160,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       demoApi: inMemoryLexboxApi,
       async setWrite(write: boolean) {
         inMemoryLexboxApi.setWrite(write);
+        await projectContext.refetchFeatures();
+      },
+      async setMerging(offer: boolean, undo = offer) {
+        inMemoryLexboxApi.setMerging(offer, undo);
         await projectContext.refetchFeatures();
       },
       setHasHardwareKeyboard(value: boolean) {
@@ -283,6 +290,15 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   #write = true;
 
+  #offerMerging = true;
+  #undoMerge = true;
+
+  /** Test-only: a released app doesn't offer merging in every project, and FieldWorks projects can't undo it */
+  setMerging(offer: boolean, undo: boolean) {
+    this.#offerMerging = offer;
+    this.#undoMerge = undo;
+  }
+
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
     this.#write = write;
@@ -294,6 +310,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       audio: true,
       customViews: true,
       plugins: true,
+      mergeEntries: this.#write && this.#offerMerging,
+      undoMergeEntries: this.#write && this.#offerMerging && this.#undoMerge,
     } satisfies IMiniLcmFeatures);
   }
 
@@ -580,7 +598,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   async getEntry(guid: string) {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) throw new Error(`Entry ${guid} not found`);
+    // Like the backend. The generated type doesn't say that it can be missing
+    if (!entry) return undefined as unknown as IEntry;
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 
@@ -639,6 +658,43 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       this.#projectEventBus.notifyEntryDeleted(guid);
     }
     return Promise.resolve();
+  }
+
+  #merges = new Map<string, DemoMerge>();
+
+  mergeEntries(source: IEntry, target: IEntry, result: IEntry, combinedSenses: Record<string, string>): Promise<IEntry> {
+    const merge = mergeDemoEntries(this._entries, source.id, target.id, result, combinedSenses);
+    this.#merges.set(source.id, merge);
+    this.#replaceEntries(merge.after, [source.id]);
+    return Promise.resolve(copy(merge.after.find(e => e.id === target.id)!) as IEntry);
+  }
+
+  /** Unlike the real one, it also takes back what was edited since */
+  undoMergeEntries(mergedEntryId: string): Promise<IEntry[]> {
+    const merge = this.#merges.get(mergedEntryId);
+    if (!merge) return Promise.reject(new Error(`Entry ${mergedEntryId} was not merged`));
+    this.#merges.delete(mergedEntryId);
+    this.#replaceEntries(merge.before, []);
+    return Promise.resolve(copy(merge.before) as IEntry[]);
+  }
+
+  getMergedInto(entryId: string): Promise<string | undefined> {
+    let into = this.#merges.get(entryId)?.intoId;
+    while (into && this.#merges.has(into)) into = this.#merges.get(into)!.intoId;
+    return Promise.resolve(into);
+  }
+
+  /** The demo has no history, so nothing asks */
+  getMergeCommit(): Promise<string | undefined> {
+    return Promise.resolve(undefined);
+  }
+
+  #replaceEntries(entries: IEntry[], deletedIds: string[]) {
+    const ids = new Set([...entries.map(e => e.id), ...deletedIds]);
+    // The same array: others hold it
+    this._entries.splice(0, this._entries.length, ...this._entries.filter(e => !ids.has(e.id)), ...copy(entries) as IEntry[]);
+    entries.forEach(entry => this.#projectEventBus.notifyEntryUpdated(entry));
+    deletedIds.forEach(id => this.#projectEventBus.notifyEntryDeleted(id));
   }
 
   deleteSense(entryGuid: string, senseGuid: string): Promise<void> {

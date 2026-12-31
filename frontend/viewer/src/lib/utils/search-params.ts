@@ -10,6 +10,16 @@ export enum ActivityParam {
   CommitOpen = 'commitOpen',
 }
 
+export enum MergeParam {
+  EntryId = 'entryId',
+  OtherId = 'otherId',
+}
+
+/** The merge page of two words, opened from the first one */
+export function mergeParams(entryId: string, otherId: string): string {
+  return `${MergeParam.EntryId}=${encodeURIComponent(entryId)}&${MergeParam.OtherId}=${encodeURIComponent(otherId)}`;
+}
+
 /**
  * Returns the query params needed to navigate to a specific entry in the browse view.
  * Always use this instead of constructing entryId params manually — entryOpen=true is

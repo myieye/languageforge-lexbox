@@ -143,6 +143,11 @@ msgstr ""
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr ""
 
+#. Warning after merging two words. {0} = the word that should have gone, e.g. "nyumba₂"
+#: src/lib/merge/MergeView.svelte
+msgid "{0} is still there, because something was added to it. You can merge again."
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "{0} KB"
@@ -181,6 +186,12 @@ msgstr "{0} telah diselesaikan"
 msgid "{0} Server"
 msgstr "Pelayan {0}"
 
+#. Merge page (two dictionary words become one). {0} = the word that goes, {1} = the word that stays
+#: src/lib/merge/MergeResult.svelte
+#: src/lib/merge/MergeResult.svelte
+msgid "{0} will be merged into {1}."
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -195,11 +206,42 @@ msgstr ""
 msgid "{num, plural, one {# change} other {# changes}}"
 msgstr "{num, plural, other {# perubahan}}"
 
+#. Merge page (two dictionary words become one). Badge on a meaning that was put together from # meanings
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {# combined} other {# combined}}"
+msgstr ""
+
+#. Merge page (two dictionary words become one). In the list "Also moved: ..."
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {# complex form} other {# complex forms}}"
+msgstr ""
+
+#. Merge page (two dictionary words become one). In the list "Also moved: ...": the words that this word is made of
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {# component} other {# components}}"
+msgstr ""
+
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# entri lagi} other {# entri lagi}}"
+
+#. How many example sentences a word or meaning has
+#: src/lib/merge/MeaningSummary.svelte
+#: src/lib/merge/MergePicker.svelte
+msgid "{num, plural, one {# example} other {# examples}}"
+msgstr ""
+
+#. In the list of words to merge with: how many other words it is linked to
+#: src/lib/merge/MergePicker.svelte
+msgid "{num, plural, one {# linked word} other {# linked words}}"
+msgstr ""
+
+#. How many meanings a word has. Lite view; the classic view says "senses"
+#: src/lib/merge/MergePicker.svelte
+msgid "{num, plural, one {# meaning} other {# meanings}}"
+msgstr ""
 
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
 #. Morph type: linguistic category of an entry (e.g. stem, prefix, clitic).
@@ -217,9 +259,35 @@ msgstr "{num, plural, other {# komit FieldWorks Classic baharu}}"
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, other {# komit FieldWorks Lite baharu}}"
 
+#. How many pictures a word or meaning has
+#: src/lib/merge/MeaningSummary.svelte
+#: src/lib/merge/MergePicker.svelte
+msgid "{num, plural, one {# picture} other {# pictures}}"
+msgstr ""
+
+#. Merge page (two dictionary words become one). In the list "Also moved: ..."
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {# publication} other {# publications}}"
+msgstr ""
+
+#. How many senses an entry has. Classic view; the Lite view says "meanings"
+#: src/lib/merge/MergePicker.svelte
+msgid "{num, plural, one {# sense} other {# senses}}"
+msgstr ""
+
+#. Merge page (two dictionary words become one). Button beside "Merge words" that leads to the list "Won't be kept": values and links that get lost
+#: src/lib/merge/MergeView.svelte
+msgid "{num, plural, one {# thing won't be kept} other {# things won't be kept}}"
+msgstr ""
+
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# komen belum dibaca} other {# komen belum dibaca}}"
+
+#. Merge page (two dictionary words become one). In the list "Also moved: ...": words that are a variant of this one
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {# variant} other {# variants}}"
+msgstr ""
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
@@ -231,6 +299,11 @@ msgstr "{num, plural, one {# perkataan lagi} other {# perkataan lagi}}"
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
 msgstr "{num, plural, one {Tunjukkan # lebih banyak...} other {Tunjukkan # lebih banyak...}}"
+
+#. Merge page (two dictionary words become one). In the list "Also moved: ...": # = how many words this one is a variant of
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {variant of # word} other {variant of # words}}"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You filled in # word"
@@ -634,6 +707,11 @@ msgstr ""
 msgid "Already have a plugin file? It runs in the preview straight away, before anyone else can see it."
 msgstr ""
 
+#. Merge page (two dictionary words become one). {0} = a list such as "1 complex form, 2 publications"
+#: src/lib/merge/MergeResult.svelte
+msgid "Also moved: {0}"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Also on this network"
 msgstr ""
@@ -896,6 +974,16 @@ msgstr ""
 msgid "Can use the internet"
 msgstr ""
 
+#. Merge page (two dictionary words become one). Beside the disabled button; the reason is at the top of the page
+#: src/lib/merge/MergeView.svelte
+msgid "Can't be merged"
+msgstr ""
+
+#. In the list of words to merge with: why this one can't be chosen. Stem and affix (prefix, suffix) are linguistic terms
+#: src/lib/merge/MergePicker.svelte
+msgid "Can't merge a stem and an affix"
+msgstr ""
+
 #: src/project/sync/wifi-sync-messages.ts
 msgid "Can't reach the other device. Check that you're on its Wi-Fi network. Retrying..."
 msgstr ""
@@ -917,6 +1005,8 @@ msgstr ""
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/entry-editor/object-editors/AddObjectDialog.svelte
+#: src/lib/merge/MergeView.svelte
+#: src/lib/merge/MergeView.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
@@ -931,7 +1021,13 @@ msgstr "Kapsyen"
 
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/AuthorNameLine.svelte
+#: src/lib/merge/MergeResult.svelte
 msgid "Change"
+msgstr ""
+
+#. Merge page (two dictionary words become one). Button that leads to the choice for the field {0}, e.g. "Change Gloss". For screen readers
+#: src/lib/merge/MergeResult.svelte
+msgid "Change {0}"
 msgstr ""
 
 #. List item under the heading "A plugin can't"; it completes that sentence.
@@ -1080,6 +1176,16 @@ msgstr ""
 #: src/lib/components/ThemePicker.svelte
 msgid "Color"
 msgstr "Warna"
+
+#. Merge page (two dictionary words become one). Button: put two meanings together, because they are the same
+#: src/lib/merge/MergeResult.svelte
+msgid "Combine"
+msgstr ""
+
+#. Merge page (two dictionary words become one). Read out by screen readers. {0} = the resulting meaning, e.g. "Meaning 1: house; home"
+#: src/lib/merge/MergeResult.svelte
+msgid "Combined into {0}"
+msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Comment"
@@ -1553,8 +1659,23 @@ msgstr "Pratonton Kamus"
 msgid "different app version"
 msgstr ""
 
+#. Merge page (two dictionary words become one). Heading above the fields in which the two words have different values
+#: src/lib/merge/MergeResult.svelte
+msgid "Different in the two"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "different project"
+msgstr ""
+
+#. In the list of words to merge with: heading. Case = upper or lower case
+#: src/lib/merge/MergePicker.svelte
+msgid "Differs only in case or accents"
+msgstr ""
+
+#. Merge page (two dictionary words become one). Name of the part that says which word goes into which, for screen readers
+#: src/lib/merge/MergeResult.svelte
+msgid "Direction"
 msgstr ""
 
 #. Button to discard audio changes
@@ -1916,6 +2037,11 @@ msgstr "Setiap perkataan sudah mempunyai medan ini diisi."
 msgid "Everyone on this project will see it under Plugins. You can change or remove it later."
 msgstr ""
 
+#. Merge page (two dictionary words become one). Nothing of the two words gets lost
+#: src/lib/merge/MergeView.svelte
+msgid "Everything is kept"
+msgstr ""
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -2228,6 +2354,7 @@ msgstr "Penapis"
 #. Lite view equivalent: "Find word..."
 #. Search field placeholder in picker
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Find entry..."
 msgstr "Cari entri..."
 
@@ -2239,6 +2366,7 @@ msgstr ""
 #. Classic view equivalent: "Find entry..."
 #. Search field placeholder in picker
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Find word..."
 msgstr "Cari perkataan..."
 
@@ -2275,6 +2403,12 @@ msgstr "Untuk sebarang pertanyaan lain, jangan ragu untuk menghantar kami e-mel.
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "For morph type {0}, type \"{1}\"."
+msgstr ""
+
+#. Merge page (two dictionary words become one). {0} = the word that a meaning belonged to
+#: src/lib/merge/MergeResult.svelte
+#: src/lib/merge/MergeResult.svelte
+msgid "from {0}"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -2326,6 +2460,8 @@ msgstr ""
 #. Clicking jumps to an entry (e.g. from change history or a related entry)
 #. {0} = entry/word name (e.g., "Go to banana")
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
+#: src/lib/merge/MergeView.svelte
+#: src/lib/merge/MergedEntryAlert.svelte
 msgid "Go to {0}"
 msgstr "Pergi ke {0}"
 
@@ -2552,6 +2688,11 @@ msgstr ""
 msgid "just now"
 msgstr "sekarang juga"
 
+#. Merge page (two dictionary words become one). Under a text that joins the two values
+#: src/lib/merge/MergeChoice.svelte
+msgid "Keep both"
+msgstr ""
+
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Keep editing"
 msgstr ""
@@ -2598,6 +2739,11 @@ msgstr "Ketahui lebih lanjut"
 msgid "Leave"
 msgstr ""
 
+#. Merge page (two dictionary words become one). Choice for a field that is empty in one of the two words
+#: src/lib/merge/merge-labels.ts
+msgid "Leave blank"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Leave this empty unless support gives you a value."
 msgstr ""
@@ -2634,6 +2780,11 @@ msgstr "Bentuk leksem atau bentuk sitasi diperlukan."
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
 msgstr "Terang"
+
+#. Merge page (two dictionary words become one). {0} = the word that goes, {1} = the word that stays
+#: src/lib/merge/MergeResult.svelte
+msgid "Links from other words to {0} will point to {1}."
+msgstr ""
 
 #. Section header in the entry list view options popup. Controls whether the entry list shows simple rows or a preview. Options below it: "Simple" and "Preview".
 #: src/project/browse/EntryListViewOptions.svelte
@@ -2746,6 +2897,11 @@ msgstr "Log keluar"
 msgid "Logs and settings"
 msgstr ""
 
+#. Merge page (two dictionary words become one). Suggests to combine two meanings. {0} = the other meaning, e.g. "Meaning 3: home"
+#: src/lib/merge/MergeResult.svelte
+msgid "Looks like the same as {0}."
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Louw-Nida codes"
 msgstr ""
@@ -2818,6 +2974,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/merge/MergeResult.svelte
 #: src/lib/views/entity-config.ts
 msgid "Meaning"
 msgstr "Makna"
@@ -2840,6 +2997,11 @@ msgstr ""
 msgid "meanings"
 msgstr ""
 
+#. Merge page (two dictionary words become one). Heading. Lite view; the classic view says "Senses"
+#: src/lib/merge/MergeResult.svelte
+msgid "Meanings"
+msgstr ""
+
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
 #: src/lib/activity/ChangeSummary.svelte
 msgid "media file"
@@ -2853,6 +3015,37 @@ msgstr "Butiran fail media"
 #: src/project/ProjectSidebar.svelte
 msgid "Media Manager"
 msgstr "Pengurus Media"
+
+#. Title of the dialog for choosing the other word. {0} = a word
+#: src/lib/merge/MergePicker.svelte
+msgid "Merge {0} with..."
+msgstr ""
+
+#. Title and button. Classic view; the Lite view says "Merge words"
+#: src/lib/merge/MergeView.svelte
+#: src/lib/merge/MergeView.svelte
+msgid "Merge entries"
+msgstr ""
+
+#. In a word's menu: choose another word to make one of the two
+#: src/project/browse/EntryMenu.svelte
+msgid "Merge with..."
+msgstr ""
+
+#. Title and button. Two words in the dictionary become one. Lite view; the classic view says "Merge entries"
+#: src/lib/merge/MergeView.svelte
+#: src/lib/merge/MergeView.svelte
+msgid "Merge words"
+msgstr ""
+
+#: src/lib/activity/ActivityChangeHeader.svelte
+msgid "Merged"
+msgstr ""
+
+#. Message after merging two words. {0} = the word that is gone, {1} = the word that stayed
+#: src/lib/merge/MergeView.svelte
+msgid "Merged {0} into {1}"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
@@ -3001,6 +3194,14 @@ msgstr "Nama diperlukan"
 msgid "Needs {0}, which this project doesn't support, so it may not work properly"
 msgstr ""
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Neither entry has senses."
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Neither word has meanings."
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Network"
 msgstr ""
@@ -3123,6 +3324,7 @@ msgstr "Tiada Kamus ditemui"
 #. Relevant view: Classic
 #. Lite view equivalent: "No words found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "No entries found"
 msgstr "Tiada entri ditemui"
@@ -3131,6 +3333,10 @@ msgstr "Tiada entri ditemui"
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "No file to upload"
 msgstr "Tiada fail untuk dimuat naik"
+
+#: src/lib/merge/MeaningSummary.svelte
+msgid "No gloss or definition"
+msgstr ""
 
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
@@ -3212,12 +3418,22 @@ msgstr "Tiada pelayan dikonfigurasikan"
 msgid "No similar entries found"
 msgstr "Tiada entri serupa ditemui"
 
+#. Classic view of "No similar words found..."
+#: src/lib/merge/MergePicker.svelte
+msgid "No similar entries found. Search for the one to merge with."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "No similar entries found"
 #. Status line in the New Word dialog: the duplicate check found no existing words like the one being typed
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "No similar words found"
 msgstr "Tiada perkataan serupa ditemui"
+
+#. Dialog for choosing the word to merge with
+#: src/lib/merge/MergePicker.svelte
+msgid "No similar words found. Search for the one to merge with."
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
@@ -3232,6 +3448,7 @@ msgstr ""
 #. Relevant view: Lite
 #. Classic view equivalent: "No entries found"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "No words found"
 msgstr "Tiada perkataan ditemui"
@@ -3366,6 +3583,27 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Satu komit FieldWorks Classic mungkin terdiri daripada perubahan pada berbilang entri atau medan. Sebaliknya, satu komit mungkin hanya menjejaskan data yang tidak diselaraskan ke FieldWorks Lite."
+
+#. Merge page (two dictionary words become one). Stem and affix (prefix, suffix) are linguistic terms
+#: src/lib/merge/MergeView.svelte
+msgid "One is a stem and the other an affix, so they can't be merged."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "One of the entries no longer exists, so there is nothing to merge."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "One of the words no longer exists, so there is nothing to merge."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "One of these entries was merged into {0} in the meantime."
+msgstr ""
+
+#: src/lib/merge/MergeView.svelte
+msgid "One of these words was merged into {0} in the meantime."
+msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
@@ -3907,6 +4145,11 @@ msgstr "Rakam Papar sebagai"
 msgid "Record Word or Display as"
 msgstr "Rakam Perkataan atau Papar sebagai"
 
+#. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
+#: src/lib/merge/merge-labels.ts
+msgid "Recording"
+msgstr ""
+
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
 msgstr ""
@@ -4100,6 +4343,11 @@ msgstr "Mulakan semula"
 msgid "Restore"
 msgstr "Pulihkan"
 
+#. Name of the list of found words, for screen readers
+#: src/lib/merge/MergePicker.svelte
+msgid "Results"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr ""
@@ -4143,10 +4391,16 @@ msgstr ""
 msgid "Same as {0} › {1}"
 msgstr ""
 
+#. Merge page (two dictionary words become one). Button on a meaning. Opens a list of the other meanings, to say that two of them are the same
+#: src/lib/merge/MergeResult.svelte
+msgid "Same as..."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Same word"
 #. Badge on a possible-duplicate result: its headword is identical to the one being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Same headword"
 msgstr "Kata utama yang sama"
 
@@ -4162,6 +4416,7 @@ msgstr "Bentuk leksem yang sama"
 #. Badge on a possible-duplicate result: it is spelled exactly like the word being typed in the New Word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Same word"
 msgstr "Perkataan yang sama"
 
@@ -4311,6 +4566,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/merge/MergeResult.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 msgid "Sense"
@@ -4337,6 +4593,11 @@ msgstr ""
 msgid "senses"
 msgstr ""
 
+#. Merge page (two dictionary words become one). Heading. Classic view; the Lite view says "Meanings"
+#: src/lib/merge/MergeResult.svelte
+msgid "Senses"
+msgstr ""
+
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
 #. Paired with "Translation" field for translated version
@@ -4347,6 +4608,21 @@ msgstr "Ayat"
 
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Sentence is required"
+msgstr ""
+
+#. Merge page (two dictionary words become one). Button (verb): take a meaning out of a combined one again
+#: src/lib/merge/MergeResult.svelte
+msgid "Separate"
+msgstr ""
+
+#. Merge page (two dictionary words become one). The same button for screen readers. {0} = the meaning, e.g. "home"
+#: src/lib/merge/MergeResult.svelte
+msgid "Separate {0}"
+msgstr ""
+
+#. Merge page (two dictionary words become one). Read out by screen readers after pressing "Separate"
+#: src/lib/merge/MergeResult.svelte
+msgid "Separated"
 msgstr ""
 
 #. Activity-log line. {0} = field label; used when the new value is an audio recording (an audio marker chip follows instead of a text value). Compare "Set {0} to", which shows a text value chip.
@@ -4470,6 +4746,7 @@ msgstr "Entri yang serupa sudah wujud"
 #. Lite view equivalent: "Similar meaning"
 #. Badge on a possible-duplicate result: one of its glosses matches the gloss being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Similar gloss"
 msgstr "Glos serupa"
 
@@ -4477,6 +4754,7 @@ msgstr "Glos serupa"
 #. Lite view equivalent: "Similar word"
 #. Badge on a possible-duplicate result: its headword partly matches the one being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Similar headword"
 msgstr "Kata utama yang serupa"
 
@@ -4484,6 +4762,7 @@ msgstr "Kata utama yang serupa"
 #. Classic view equivalent: "Similar gloss"
 #. Badge on a possible-duplicate result: one of its meanings matches the meaning being typed in the New Word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Similar meaning"
 msgstr "Makna serupa"
 
@@ -4491,6 +4770,7 @@ msgstr "Makna serupa"
 #. Classic view equivalent: "Similar headword"
 #. Badge on a possible-duplicate result: it is spelled almost like the word being typed in the New Word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/MergePicker.svelte
 msgid "Similar word"
 msgstr "Perkataan yang serupa"
 
@@ -4604,6 +4884,11 @@ msgstr "Hantar"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Support files"
+msgstr ""
+
+#. Merge page (two dictionary words become one). Button: the other one of the two words stays
+#: src/lib/merge/MergeResult.svelte
+msgid "Swap"
 msgstr ""
 
 #. Button or tab label
@@ -4773,12 +5058,22 @@ msgstr ""
 msgid "The entry's main form, for entries that have none yet"
 msgstr ""
 
+#. Merge page (two dictionary words become one). In the list "Won't be kept". {0} and {1} = the two words
+#: src/lib/merge/MergeResult.svelte
+msgid "The link between {0} and {1}"
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" are for a custom morph type. FieldWorks Lite can't create those yet."
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The markers in \"{0}\" can't be used this way."
+msgstr ""
+
+#. Message after "Undo merge" in the history: both words are back
+#: src/lib/merge/UndoMergeButton.svelte
+msgid "The merge was undone"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
@@ -4798,6 +5093,11 @@ msgstr "Bilangan komit FieldWorks Classic tidak semestinya sepadan dengan bilang
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "The number of FieldWorks Lite commits will not necessarily match the number of changes shown in the sync result message."
 msgstr "Bilangan komit FieldWorks Lite tidak semestinya sepadan dengan bilangan perubahan yang ditunjukkan dalam mesej hasil segerak."
+
+#. Merge page (two dictionary words become one). Under a value that comes from the meanings that were combined first, next to the value of the last one
+#: src/lib/merge/MergeResult.svelte
+msgid "The ones before it"
+msgstr ""
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "The other device declined."
@@ -4875,10 +5175,21 @@ msgstr "Perubahan ini belum dimuat naik. Pastikan anda dalam talian dan log masu
 msgid "These guide how the AI writes the plugin. They don't restrict what the finished plugin can do."
 msgstr ""
 
+#. Merge page (two dictionary words become one). For example, word A is a part of word C, which is a part of word B
+#: src/lib/merge/MergeView.svelte
+msgid "They can't be merged, because one is linked to the other through another word. Remove one of those links first."
+msgstr ""
+
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
+#: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
 msgstr "Item {0} telah dipadam"
+
+#. Merge page (two dictionary words become one). Beside the button, in FieldWorks projects
+#: src/lib/merge/MergeView.svelte
+msgid "This can't be undone in this project."
+msgstr ""
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
@@ -4908,6 +5219,15 @@ msgstr ""
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This entry may already exist"
 msgstr "Entri ini mungkin sudah wujud"
+
+#. Classic view of "This word was merged into {0}."
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "This entry was merged into {0}."
+msgstr ""
+
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "This entry was merged into another one, which was deleted since."
+msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "This example doesn't exist."
@@ -5014,6 +5334,11 @@ msgstr ""
 msgid "This view shows only whole words and phrases."
 msgstr ""
 
+#. Merge page (two dictionary words become one). Someone else, or another window, edited one of the two words
+#: src/lib/merge/MergeView.svelte
+msgid "This was just changed somewhere else. Please check again before you merge."
+msgstr ""
+
 #. Description of sync operation
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
@@ -5025,6 +5350,15 @@ msgstr "Ini akan menyegerakkan salinan FieldWorks Lite dan FieldWorks Classic pr
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Perkataan ini mungkin sudah wujud."
+
+#. Shown instead of the editor when someone merged the open word. {0} = the word it is part of now
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "This word was merged into {0}."
+msgstr ""
+
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "This word was merged into another one, which was deleted since."
+msgstr ""
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
@@ -5193,9 +5527,21 @@ msgstr "Tidak dapat membuka dalam FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Tidak dapat memuat naik gambar"
 
+#. Button in the message "Merged {0} into {1}"
+#: src/lib/merge/merge-undo.svelte.ts
+msgid "Undo"
+msgstr ""
+
+#. Button in a word's history, and on a word that was merged away: both words come back
+#: src/lib/merge/MergedEntryAlert.svelte
+#: src/lib/merge/UndoMergeButton.svelte
+msgid "Undo merge"
+msgstr ""
+
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
+#: src/lib/merge/merge-labels.ts
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Unknown"
@@ -5266,6 +5612,8 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/merge/MergeResult.svelte
+#: src/lib/merge/merge-labels.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
@@ -5478,6 +5826,11 @@ msgstr ""
 msgid "What would you like to see here?"
 msgstr "Apa yang anda ingin lihat di sini?"
 
+#. Merge page (two dictionary words become one). Heading above the preview of the merged word
+#: src/lib/merge/MergeResult.svelte
+msgid "What you get"
+msgstr ""
+
 #. Help text under the "Match diacritics exactly" switch. You may replace the example letters with ones that fit your language.
 #: src/project/browse/SearchFilter.svelte
 msgid "When off, a, á, à and ã count as the same letter."
@@ -5524,6 +5877,12 @@ msgstr ""
 #. Option in the entry-list "Comments" filter: entries with comment threads not yet marked resolved.
 #: src/project/browse/filter/CommentSelect.svelte
 msgid "With unresolved comments"
+msgstr ""
+
+#. Merge page (two dictionary words become one). Heading of the list of values that get lost, and note under such a value
+#: src/lib/merge/MergeChoice.svelte
+#: src/lib/merge/MergeResult.svelte
+msgid "Won't be kept"
 msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown
@@ -5582,6 +5941,11 @@ msgstr ""
 msgid "Works on phones"
 msgstr ""
 
+#. In the list of words to merge with: why this one can't be chosen. For example, it is a part of a word that is a part of the first one
+#: src/lib/merge/MergePicker.svelte
+msgid "Would make a circle of links"
+msgstr ""
+
 #. Standalone singular noun used as {0} in "Reordered {0}" when naming one item, e.g. "Reordered writing system" plus a chip with its name. Paired with plural "writing systems".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -5638,6 +6002,11 @@ msgstr "Anda nampaknya tidak dalam talian. Bolehkah anda menyambung ke {0}?"
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "You are running the latest version."
 msgstr "Anda sedang menggunakan versi terkini."
+
+#. Under the message "Merged {0} into {1}". "History" is an item in a word's menu
+#: src/lib/merge/merge-undo.svelte.ts
+msgid "You can also undo it later in the history of the word that stayed."
+msgstr ""
 
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."
@@ -5709,6 +6078,15 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "Your dictionary starts here"
 msgstr "Kamus anda bermula di sini"
+
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved. Copy it before you leave."
+msgstr ""
+
+#. On a word that someone merged into another one while you typed. "Undo the merge" is the button below
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave."
+msgstr ""
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte

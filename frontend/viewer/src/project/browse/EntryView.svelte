@@ -2,6 +2,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -12,7 +13,8 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
-  import {copy, EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
+  import {copy} from '$lib/entry-editor/copy';
+  import {EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
@@ -24,6 +26,9 @@
   import * as Alert from '$lib/components/ui/alert';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import MergedEntryAlert from '$lib/merge/MergedEntryAlert.svelte';
+  import {findMergedInto, useMergeUndo} from '$lib/merge/merge-undo.svelte';
+  import {useSaveHandler} from '$lib/services/save-event-service.svelte';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -40,6 +45,8 @@
   const features = useFeatures();
   const platform = usePlatformFeaturesService();
   const viewService = useViewService();
+  const mergeUndo = useMergeUndo();
+  const saveHandler = useSaveHandler();
   const dictionaryPreviewStorage = useProjectStorage().dictionaryPreview;
   let {
     entryId,
@@ -66,6 +73,9 @@
     async (id) => {
       await editor?.commit();
       const entry = await miniLcmApi.getEntry(id);
+      if (!entry) void findMergedInto(miniLcmApi, id).then(merged => {
+        if (id === entryId && !entryResource.current) mergedInto = merged;
+      });
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
       return snapshotEntry(entry);
@@ -77,6 +87,8 @@
     // (dirty fields immediately push their current dirty value into the entry object, which can corrupt the update diff.)
     latestPersistedSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
     deleted = !!entry?.deletedAt;
+    mergedInto = undefined;
+    unsavedEdit = false;
     return entry;
   }
 
@@ -89,17 +101,61 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
-      if (id === entryId && refreshed) setEntry(refreshed); // entryId may have changed mid-fetch
+    if (id !== entryId || undoingMergeOf.get(id) === 'saving') return;
+    void miniLcmApi.getEntry(id).then(async refreshed => {
+      if (id !== entryId || undoingMergeOf.get(id) === 'saving') return; // both may have changed mid-fetch
+      if (!refreshed) return onGone(id);
+      // Someone else undid the merge
+      const typed = takeUnsavedEdit();
+      if (typed) refreshed = await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));
+      if (id === entryId) setEntry(refreshed);
     });
   });
 
   eventBus.onEntryDeleted(id => {
-    if (id === entryId) {
-      deleted = true;
-    }
+    if (id === entryId) void onGone(id);
   });
+
+  /** From here on nothing is saved, and the page says what happened */
+  async function onGone(id: string) {
+    deleted = true;
+    checkingMerge = true;
+    try {
+      // What was typed but not saved is kept on the page, and mentioned
+      await editor?.commit();
+      const merged = await findMergedInto(miniLcmApi, id);
+      if (id === entryId && deleted) mergedInto = merged;
+    } finally {
+      checkingMerge = false;
+    }
+  }
+
+  /** What was typed when the entry was merged already */
+  function takeUnsavedEdit(): {before: IEntry, after: IEntry} | undefined {
+    if (!unsavedEdit || !entry || !latestPersistedSnapshot) return undefined;
+    unsavedEdit = false;
+    return {before: latestPersistedSnapshot as IEntry, after: $state.snapshot(entry)};
+  }
+
+  // The word is back before all of the text is. Typed in then, that text would be replaced.
+  const undoingMergeOf = new SvelteMap<string, 'saving' | 'loading'>();
+  async function undoMerge() {
+    const id = entryId;
+    const typed = takeUnsavedEdit();
+    undoingMergeOf.set(id, 'saving');
+    try {
+      await mergeUndo.undo(id);
+      if (typed) await saveHandler.handleSave(() => miniLcmApi.updateEntry(typed.before, typed.after));
+      undoingMergeOf.set(id, 'loading');
+      const restored = await miniLcmApi.getEntry(id);
+      if (id === entryId) setEntry(restored);
+    } catch (e) {
+      unsavedEdit = !!typed;
+      throw e;
+    } finally {
+      undoingMergeOf.delete(id);
+    }
+  }
 
   async function restore() {
     if (!entry) return;
@@ -124,7 +180,19 @@
   const sticky = $derived(dictionaryPreview === 'sticky');
 
   let deleted = $state(false);
-  const showCommentDialog = $derived(showComments && features.comments);
+  let checkingMerge = $state(false);
+  /** Set when this word doesn't exist because it was merged into another one */
+  let mergedInto = $state.raw<{entry?: IEntry}>();
+  let unsavedEdit = $state(false);
+  const entryEditorProps = {
+    ...entryPersistence.entryEditorProps,
+    onchange: (changed: {entry: IEntry}) => {
+      if (deleted) unsavedEdit = true;
+      else entryPersistence.entryEditorProps.onchange?.(changed);
+    },
+  };
+  // A comment on a merged word would go to the other one without a word about it
+  const showCommentDialog = $derived(showComments && features.comments && !mergedInto);
 
   const entryUnreadResource = resource(
     () => (features.comments ? dedupedEntryId : undefined),
@@ -192,7 +260,7 @@
         </h2>
         <div class="flex shrink-0">
           <ReadonlyChip />
-          {#if features.comments}
+          {#if features.comments && !mergedInto}
             <div class="relative">
               <Button
                 variant="ghost"
@@ -213,10 +281,16 @@
             </div>
           {/if}
           <ViewPicker bind:dictionaryPreview={() => dictionaryPreview, (v) => void dictionaryPreviewStorage.set(v)} />
-          <EntryMenu {entry} />
+          {#if !mergedInto}
+            <EntryMenu {entry} />
+          {/if}
         </div>
       </div>
-      {#if deleted}
+      {#if mergedInto}
+        <div class="mb-2 px-2">
+          <MergedEntryAlert into={mergedInto.entry} unsaved={unsavedEdit} onundo={undoMerge} />
+        </div>
+      {:else if deleted && !checkingMerge}
         {@const entity = pt($t`entry`, $t`word`, viewService.currentView)}
         <div class="mb-2 px-2">
           <Alert.Root variant="destructive">
@@ -262,8 +336,8 @@
                 bind:this={editor}
                 bind:ref={editorRef}
                 bind:entry
-                readonly={!features.write || deleted}
-                {...entryPersistence.entryEditorProps} />
+                readonly={!features.write || deleted || undoingMergeOf.has(entry.id)}
+                {...entryEditorProps} />
             {/key}
           </div>
         </ScrollArea>
@@ -294,6 +368,13 @@
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>
+  {:else if mergedInto && !entryResource.loading}
+    <div class="flex items-start gap-2 p-2">
+      {#if showClose && onClose}
+        <XButton onclick={onClose} size="icon" />
+      {/if}
+      <MergedEntryAlert into={mergedInto.entry} onundo={undoMerge} />
+    </div>
   {/if}
   {#if entryResource.loading && entryResource.current?.id !== entryId}
     <!-- Hidden for its first 300ms, so a fast load never flashes it; gone the moment the entry arrives -->
