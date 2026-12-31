@@ -1,8 +1,12 @@
 import {gt} from 'svelte-i18n-lingui';
-import type {IEntry} from '$lib/dotnet-types';
+import type {IEntry, IExampleSentence, ISense} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
 import {useHistoryService} from '$lib/services/history-service';
+import {pt} from '$lib/views/view-text';
+import {useViewService} from '$lib/views/view-service.svelte';
+import {useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
+import {useReportLeftOut} from './report-left-out';
 import {useRestoreEntry} from './use-restore-entry';
 import {useOpenNotice} from './open-notice';
 
@@ -48,4 +52,38 @@ export function useDeletedNotice() {
         : undefined,
     }));
   }
+}
+
+/** The same for a sense or an example, which is only gone from its entry. Without a history it can't be restored, so nothing is said. */
+export function useDeletedPartNotice() {
+  const historyService = useHistoryService();
+  const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
+  const reportLeftOut = useReportLeftOut();
+  const openNotice = useOpenNotice();
+
+  /** Call it when the deletion is saved */
+  return ({entry, sense, example}: {entry: IEntry, sense?: ISense, example?: IExampleSentence}): void => {
+    const part = example ?? sense;
+    if (!part || !historyService.loaded) return;
+    let restoring = false;
+
+    async function restore(partId: string) {
+      if (restoring) return;
+      restoring = true;
+      try {
+        reportLeftOut((await historyService.restorePart(partId)).leftOut);
+        openNotice.dismiss(partId);
+      } finally {
+        restoring = false;
+      }
+    }
+
+    const title = example ? gt`Example deleted` : pt(gt`Sense deleted`, gt`Meaning deleted`, viewService.currentView);
+    const name = example ? writingSystemService.firstSentenceOrTranslationVal(example) : writingSystemService.firstDefOrGlossVal(sense);
+    openNotice.show(entry.id, () => AppNotification.displayAction(title, {
+      label: gt`Restore`,
+      callback: () => void restore(part.id),
+    }, {description: name || undefined, timeout: 'long'}), part.id);
+  };
 }

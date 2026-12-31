@@ -85,6 +85,9 @@ Some things may not come back:
 What someone else added to the word, or moved into it, may not be there right away if it hasn't reached
 you yet. It comes back when your device or theirs syncs.
 
+If someone removed a meaning or example sentence from the word, or moved it to another word, and that reaches
+you only after the word was restored, it is back in the word. Remove or move it again.
+
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
 You can only choose **Restore** while the deleted word is still open, or in the message after you
 deleted it from the word list. That message goes when you delete
@@ -93,6 +96,26 @@ what FieldWorks Lite shows. A meaning, example sentence or picture that was move
 the deletion stays there, and a message lists it. Everything that only FieldWorks Classic knows is lost, such as
 pronunciations, grammar notes, the creation date and links from texts. To get
 that back, use a FieldWorks backup from before the deletion.
+
+## I deleted a meaning or an example sentence. Can I get it back?
+
+Yes, if you can edit the project. Right after you delete one, a message says so for half a minute. Choose **Restore** in it.
+Later, or if someone else deleted it:
+
+1. Open the word, open its menu and choose **History**.
+2. Choose **See history of meanings and examples**. It says how many were deleted, and the list ends with them.
+3. Choose the one you want back, and then **Restore**.
+
+You can also open **Activity**, choose the line that says the meaning or example sentence was deleted, and choose
+**Restore** there. If the word was deleted too, that brings it back as well.
+
+A meaning comes back at its old place with its texts, pictures, example sentences and links to other words, and with
+any changes that others made to it in the meantime. As with a word, some things may not come back: links to things that
+no longer exist, and information that only FieldWorks Classic knows. If someone moved a meaning to another word after
+you deleted it, it comes back there.
+
+If you opened a **FieldWorks project directly** on this computer, there is no history, so a deleted meaning or example
+sentence can't be restored.
 
 ## Some text is gone or was changed. Can I get the old text back?
 
@@ -112,7 +135,7 @@ to lose a newer text in another field. That includes the text in [custom fields]
 that your project didn't have at that time keeps its text.
 
 Neither of them changes other parts: a word's meanings, example sentences and links to other words have to be
-restored on their own. Removed pictures and translations come back, but none is deleted: delete those that you
+restored on their own. How to bring back a whole meaning or example sentence is described above. Removed pictures and translations come back, but none is deleted: delete those that you
 don't want yourself. If something that should come back no longer exists, such as a deleted publication or custom field,
 FieldWorks Lite lists it.
 

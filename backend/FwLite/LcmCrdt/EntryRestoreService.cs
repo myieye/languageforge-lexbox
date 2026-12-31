@@ -40,9 +40,14 @@ public enum LeftOutPartKind
 /// <param name="DeletionSynced">this device sent the deletion to Lexbox, so FieldWorks may have it too</param>
 public record DeletedEntry(Entry Entry, bool DeletionSynced);
 
+/// <summary>What was deleted from an entry that still exists, the last one first.</summary>
+/// <param name="Senses">without their examples, which come back with them</param>
+/// <param name="ExampleSentences">those of senses that still exist</param>
+public record DeletedParts(Sense[] Senses, ExampleSentence[] ExampleSentences);
+
 /// <summary>
-/// Brings back a deleted entry and everything that was deleted with it.
-/// The state before the delete says which parts belong to it. Their content isn't touched: a deleted object
+/// Brings back a deleted entry, sense or example sentence and everything that was deleted with it.
+/// The state before the delete says which parts belong to an entry or a sense. Their content isn't touched: a deleted object
 /// still receives edits from people (or FieldWorks) who didn't know about the delete, also after the restore.
 /// Only uses existing change types, so older app versions understand a restore.
 /// </summary>
@@ -104,13 +109,7 @@ public class EntryRestoreService(
         var entryBefore = await history.GetBefore<Entry>(entryId);
         var lostPublications = await references.FindMissing(LeftOutPartKind.Publication, db.Publications, entry.PublishIn, entryBefore?.PublishIn);
         var lostTypes = await references.FindMissing(LeftOutPartKind.ComplexFormType, db.ComplexFormTypes, entry.ComplexFormTypes, entryBefore?.ComplexFormTypes);
-        foreach (var (sense, _, _) in senses)
-        {
-            // Harmony already took these out of the deleted sense
-            var before = await history.GetBefore<Sense>(sense.Id);
-            await references.FindMissing(LeftOutPartKind.SemanticDomain, db.SemanticDomains, sense.SemanticDomains, before?.SemanticDomains);
-            await references.FindMissing(LeftOutPartKind.PartOfSpeech, db.PartsOfSpeech, [], PartOfSpeechOf(before));
-        }
+        foreach (var (sense, _, _) in senses) await FindMissingReferences(sense, history, references, db);
         var links = await GetLostLinks(dataModel, history, references, db, entryId, senses.ToDictionary(s => s.Child.Id, s => s.MovedTo ?? s.ParentId));
 
         await changeWriter.AddCommit(
@@ -131,7 +130,148 @@ public class EntryRestoreService(
     }
 
     /// <summary>
-    /// Brings back what others added to a restored entry, or moved into it, when it and the restore met only in a sync:
+    /// Restores a sense or an example sentence that was deleted from an entry. Does nothing when it isn't deleted.
+    /// It comes back at its old place, or where somebody moved it meanwhile, or in what its parent was merged into.
+    /// When what it belongs to was deleted too, that is restored first. One that was merged into another isn't deleted: that one has its contents.
+    /// </summary>
+    /// <param name="changedEntryIds">gets the ids of all entries that look different now</param>
+    /// <returns>the entry that it is in now</returns>
+    public async Task<RestoredEntry> RestorePart(Guid partId, ICollection<Guid>? changedEntryIds = null)
+    {
+        var restored = await RestoreDeletedPart(partId, changedEntryIds);
+        foreach (var id in LinkedEntryIds(restored.Entry).Append(restored.Entry.Id)) changedEntryIds?.Add(id);
+        return restored;
+    }
+
+    private async Task<RestoredEntry> RestoreDeletedPart(Guid partId, ICollection<Guid>? changedEntryIds)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        switch (await dataModel.GetLatest<IObjectWithId>(partId))
+        {
+            case Sense { DeletedAt: null } sense: return await Restored(sense.EntryId, []);
+            case ExampleSentence { DeletedAt: null } example: return await Restored((await dataModel.GetLatest<Sense>(example.SenseId))!.EntryId, []);
+            case Sense { Merged: not null }: return await RestoreDeletedPart(await FollowMerges(dataModel, partId), changedEntryIds);
+            case Sense sense:
+            {
+                await using var history = await PartsHistory.Load(dataModel, db, partId);
+                var before = await history.GetBefore<Sense>(partId);
+                if (await FindExisting(db.Entries, await FollowMerges(dataModel, sense.EntryId), before?.EntryId) is not { } entryId)
+                    return await RestoreAfter(await RestoreEntry(await FollowMerges(dataModel, sense.EntryId), changedEntryIds), partId, changedEntryIds);
+                return await RestoreSense(db, history, sense, entryId);
+            }
+            case ExampleSentence example:
+            {
+                await using var history = await PartsHistory.Load(dataModel, db, partId);
+                var before = await history.GetBefore<ExampleSentence>(partId);
+                if (await FindExisting(db.Senses, await FollowMerges(dataModel, example.SenseId), before?.SenseId) is not { } senseId)
+                    return await RestoreAfter(await RestoreDeletedPart(await FollowMerges(dataModel, example.SenseId), changedEntryIds), partId, changedEntryIds);
+                await changeWriter.AddCommit(
+                [
+                    Undelete.Example(partId, senseId),
+                    // deletes it again if a delete of its sense arrives later
+                    new MoveExampleSentenceToSenseChange(partId, senseId, await OldPlace(db.ExampleSentences.Where(e => e.SenseId == senseId), example.Order, wasMerged: senseId != example.SenseId)),
+                ], metadata => metadata[CommitHelpers.RestoredEntryProp] = partId.ToString());
+                return await Restored((await dataModel.GetLatest<Sense>(senseId))!.EntryId, []);
+            }
+            default: throw NotFoundException.ForType<Sense>(partId);
+        }
+    }
+
+    private async Task<RestoredEntry> RestoreSense(LcmCrdtDbContext db, PartsHistory history, Sense sense, Guid entryId)
+    {
+        var examples = await history.GetLostChildren<ExampleSentence>([sense.Id], e => e.SenseId, id => db.Senses.AnyAsync(s => s.Id == id));
+        var references = new References(dataModel, await api.GetWritingSystems());
+        await FindMissingReferences(sense, history, references, db);
+        var links = await GetLostLinks(dataModel, history, references, db, entryId, new() { [sense.Id] = entryId });
+        await changeWriter.AddCommit(
+        [
+            Undelete.Sense(sense.Id, entryId),
+            ..examples.Select(e => Undelete.Example(e.Child.Id, e.ParentId)),
+            // deletes it again, with its examples, if a delete of its entry arrives later
+            new MoveSenseToEntryChange(sense.Id, entryId, await OldPlace(db.Senses.Where(s => s.EntryId == entryId), sense.Order, wasMerged: entryId != sense.EntryId)),
+            ..examples.Where(e => e.MovedTo is not null).Select(e => new MoveExampleSentenceToSenseChange(e.Child.Id, e.MovedTo!.Value, e.Child.Order)),
+            ..links,
+        ], metadata => metadata[CommitHelpers.RestoredEntryProp] = sense.Id.ToString());
+        return await Restored(entryId, references.LeftOut);
+    }
+
+    private async Task<RestoredEntry> RestoreAfter(RestoredEntry parent, Guid partId, ICollection<Guid>? changedEntryIds)
+    {
+        var restored = await RestoreDeletedPart(partId, changedEntryIds);
+        return restored with { LeftOut = [.. parent.LeftOut, .. restored.LeftOut] };
+    }
+
+    private async Task<RestoredEntry> Restored(Guid entryId, IEnumerable<LeftOutPart> leftOut) =>
+        new(await api.GetEntry(entryId) ?? throw NotFoundException.ForType<Entry>(entryId), [.. leftOut]);
+
+    /// <summary>One that was added last meanwhile has the order that the deleted one had. That one goes after it, or their ids would decide.</summary>
+    private static async Task<double> OldPlace<T>(IQueryable<T> siblings, double order, bool wasMerged) where T : class, IOrderableNoId
+    {
+        var taken = await siblings.Select(s => s.Order).ToArrayAsync();
+        if (!taken.Contains(order)) return order;
+        // It had the order among others, whose own ones grew when they were merged behind these
+        if (wasMerged) return (taken.Where(o => o > order).DefaultIfEmpty(order + 1).Min() + order) / 2;
+        return (taken.Where(o => o < order).DefaultIfEmpty(order - 1).Max() + order) / 2;
+    }
+
+    private static async Task<Guid?> FindExisting<T>(IQueryable<T> existing, params Guid?[] ids) where T : class, IObjectWithId
+    {
+        foreach (var id in ids)
+        {
+            if (id is not null && await existing.AnyAsync(o => o.Id == id)) return id;
+        }
+        return null;
+    }
+
+    private static async Task FindMissingReferences(Sense sense, PartsHistory history, References references, LcmCrdtDbContext db)
+    {
+        // Harmony already took these out of the deleted sense
+        var before = await history.GetBefore<Sense>(sense.Id);
+        await references.FindMissing(LeftOutPartKind.SemanticDomain, db.SemanticDomains, sense.SemanticDomains, before?.SemanticDomains);
+        await references.FindMissing(LeftOutPartKind.PartOfSpeech, db.PartsOfSpeech, [], PartOfSpeechOf(before));
+    }
+
+    /// <returns>what <see cref="RestorePart"/> can bring back; nothing for an entry that is deleted itself</returns>
+    public async Task<DeletedParts> GetDeletedParts(Guid entryId)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        if (!await db.Entries.AnyAsync(e => e.Id == entryId)) return new([], []);
+        var senseIds = await db.Senses.Where(s => s.EntryId == entryId).Select(s => s.Id).ToArrayAsync();
+        return new(
+            await GetDeleted<Sense>(await WithMerged<Entry>([entryId]), s => s.EntryId),
+            await GetDeleted<ExampleSentence>(await WithMerged<Sense>(senseIds), e => e.SenseId));
+
+        // What was deleted from something that is merged into these by now comes back in these
+        async Task<Guid[]> WithMerged<T>(Guid[] ids) where T : class, IMergeable
+        {
+            var all = new HashSet<Guid>(ids);
+            for (var next = new Queue<Guid>(ids); next.TryDequeue(out var id);)
+            {
+                foreach (var merged in (await dataModel.GetLatest<T>(id))?.MergedHere ?? [])
+                {
+                    if (all.Add(merged)) next.Enqueue(merged);
+                }
+            }
+            return [.. all];
+        }
+
+        async Task<T[]> GetDeleted<T>(Guid[] parentIds, Func<T, Guid> getParentId) where T : class, IObjectWithId
+        {
+            var typeName = typeof(T).Name;
+            // The latest state of every object is stored
+            var ids = await db.Set<ObjectSnapshot>().Where(s => s.EntityIsDeleted && s.TypeName == typeName && s.References.Any(r => parentIds.Contains(r)))
+                .Select(s => s.EntityId).Distinct().ToArrayAsync();
+            var deleted = new List<T>();
+            foreach (var id in ids)
+            {
+                if (await dataModel.GetLatest<T>(id) is { DeletedAt: not null } part and not IMergeable { Merged: not null } && parentIds.Contains(getParentId(part))) deleted.Add(part);
+            }
+            return [.. deleted.OrderByDescending(p => p.DeletedAt).ThenBy(p => p.Id)];
+        }
+    }
+
+    /// <summary>
+    /// Brings back what others added to a restored entry or sense, or moved into it, when it and the restore met only in a sync:
     /// the restore couldn't name it, so it stayed deleted. Call it after a sync, and sync again when it returns any entries.
     /// Only the author of the restore or of such a part does it, so that not every device writes the same commit.
     /// </summary>
@@ -142,7 +282,7 @@ public class EntryRestoreService(
     {
         if (changeWriter.ProjectData.IsReadonly) return [];
         await using var db = await dbContextFactory.CreateDbContextAsync();
-        var restoredIds = await GetRestoredEntryIds(db);
+        var restoredIds = await GetRestoredIds(db);
         var clientId = changeWriter.ProjectData.ClientId;
         if (restoredIds.Count == 0 || !await db.Set<Commit>().AnyAsync(c => c.ClientId == clientId)) return [];
         if (syncedCommits is null || changeWriter.ProjectData.OriginDomain is not null)
@@ -152,7 +292,7 @@ public class EntryRestoreService(
             syncedCommits = [.. (syncedCommits ?? []).UnionBy(unsynced, c => c.Id)];
         }
 
-        var entryIds = syncedCommits.Select(c => c.RestoredEntryId()).OfType<Guid>().ToHashSet();
+        var ids = syncedCommits.Select(c => c.RestoredEntryId()).OfType<Guid>().ToHashSet();
         var additions = syncedCommits.SelectMany(c => c.ChangeEntities, (_, c) => c.Change)
             .Where(c => c is CreateSenseChange or MoveSenseToEntryChange or CreateExampleSentenceChange or MoveExampleSentenceToSenseChange or AddEntryComponentChange or AddVariantChange)
             .ToArray();
@@ -165,16 +305,10 @@ public class EntryRestoreService(
             .ToHashSetAsync();
         foreach (var change in additions.Where(c => !existingIds.Contains(c.EntityId)))
         {
-            entryIds.UnionWith(await GetNewParentEntryIds(change).Where(restoredIds.Contains).ToArrayAsync());
+            ids.UnionWith(await GetNewParentIds(change).Where(restoredIds.Contains).ToArrayAsync());
         }
 
-        if (entryIds.Count > 0) entryIds.IntersectWith(await GetEntryIdsWithLostParts(db));
-        var changed = new List<Guid>();
-        foreach (var entryId in entryIds.Order())
-        {
-            if (await db.Entries.AnyAsync(e => e.Id == entryId) && await RestoreLateParts(db, entryId)) changed.Add(entryId);
-        }
-        return [.. changed];
+        return await RestoreLateParts(db, ids);
     }
 
     /// <summary>
@@ -184,23 +318,31 @@ public class EntryRestoreService(
     public async Task<Guid[]> RestoreEverybodysLateParts()
     {
         await using var db = await dbContextFactory.CreateDbContextAsync();
-        var entryIds = await GetRestoredEntryIds(db);
-        if (entryIds.Count > 0) entryIds.IntersectWith(await GetEntryIdsWithLostParts(db));
-        var changed = new List<Guid>();
-        foreach (var entryId in entryIds.Order())
-        {
-            if (await db.Entries.AnyAsync(e => e.Id == entryId) && await RestoreLateParts(db, entryId, ofEverybody: true)) changed.Add(entryId);
-        }
-        return [.. changed];
+        return await RestoreLateParts(db, await GetRestoredIds(db), ofEverybody: true);
     }
 
-    private async Task<bool> RestoreLateParts(LcmCrdtDbContext db, Guid entryId, bool ofEverybody = false)
+    private async Task<Guid[]> RestoreLateParts(LcmCrdtDbContext db, HashSet<Guid> restoredIds, bool ofEverybody = false)
     {
-        await using var history = await PartsHistory.Load(dataModel, db, entryId);
+        if (restoredIds.Count > 0) restoredIds.IntersectWith(await GetIdsWithLostParts(db));
+        var changedEntryIds = new HashSet<Guid>();
+        foreach (var id in restoredIds.Order())
+        {
+            var sense = await db.Senses.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
+            if (sense is null && !await db.Entries.AnyAsync(e => e.Id == id)) continue;
+            if (await RestoreLateParts(db, id, sense, ofEverybody)) changedEntryIds.Add(sense?.EntryId ?? id);
+        }
+        return [.. changedEntryIds];
+    }
+
+    /// <param name="restoredSense">null when an entry was restored</param>
+    private async Task<bool> RestoreLateParts(LcmCrdtDbContext db, Guid restoredId, Sense? restoredSense, bool ofEverybody)
+    {
+        await using var history = await PartsHistory.Load(dataModel, db, restoredId);
         var clientId = changeWriter.ProjectData.ClientId;
 
+        var entryId = restoredSense?.EntryId ?? restoredId;
         var senses = new List<Sense>();
-        foreach (var sense in await history.GetDeleted<Sense>())
+        foreach (var sense in restoredSense is null ? await history.GetDeleted<Sense>() : [])
         {
             if (await db.Entries.AnyAsync(e => e.Id == sense.EntryId)) senses.Add(sense);
         }
@@ -211,7 +353,9 @@ public class EntryRestoreService(
         }
         var links = new List<IChange>();
         var references = new References(dataModel, new WritingSystems());
-        foreach (var link in await GetLostLinks(dataModel, history, references, db, entryId, senses.ToDictionary(s => s.Id, s => s.EntryId)))
+        var restoredSenses = senses.ToDictionary(s => s.Id, s => s.EntryId);
+        if (restoredSense is not null) restoredSenses[restoredId] = entryId;
+        foreach (var link in await GetLostLinks(dataModel, history, references, db, entryId, restoredSenses))
         {
             // One that a restore already added again was dropped for another reason: a loop, or the same link twice
             if (!history.WasRestored(link.EntityId) && !await Exists(link)) links.Add(link);
@@ -227,7 +371,7 @@ public class EntryRestoreService(
             ..senses.Select(s => new MoveSenseToEntryChange(s.Id, s.EntryId, s.Order)),
             ..examples.Select(e => new MoveExampleSentenceToSenseChange(e.Id, e.SenseId, e.Order)),
             ..links,
-        ], metadata => metadata[CommitHelpers.RestoredEntryProp] = entryId.ToString());
+        ], metadata => metadata[CommitHelpers.RestoredEntryProp] = restoredId.ToString());
         return true;
 
         Task<bool> Exists(IChange link) => link switch
@@ -241,10 +385,10 @@ public class EntryRestoreService(
     }
 
     /// <summary>
-    /// The entries that ever had one of the parts that are deleted now although nobody deleted the part itself, and that could come back.
+    /// The entries and senses that ever had one of the parts that are deleted now although nobody deleted the part itself, and that could come back.
     /// Usually none of them was restored, and it takes a second to look into a single entry of a large project.
     /// </summary>
-    internal static async Task<HashSet<Guid>> GetEntryIdsWithLostParts(LcmCrdtDbContext db)
+    internal static async Task<HashSet<Guid>> GetIdsWithLostParts(LcmCrdtDbContext db)
     {
         // The latest state of every object is stored, and only those that exist have a row in the other tables
         var deletedIds = await db.Set<ObjectSnapshot>()
@@ -340,7 +484,7 @@ public class EntryRestoreService(
         _ => [],
     };
 
-    private static async Task<HashSet<Guid>> GetRestoredEntryIds(LcmCrdtDbContext db)
+    private static async Task<HashSet<Guid>> GetRestoredIds(LcmCrdtDbContext db)
     {
         Debug.Assert(CommitHelpers.RestoredEntryProp == "RestoredEntry");
         var ids = await db.Database.SqlQuery<string>(
@@ -348,22 +492,30 @@ public class EntryRestoreService(
         return [.. ids.Select(Guid.Parse)];
     }
 
-    /// <summary>The entries that a change adds something to.</summary>
-    private async IAsyncEnumerable<Guid> GetNewParentEntryIds(IChange change)
+    /// <summary>The entries and senses that a change adds something to.</summary>
+    private async IAsyncEnumerable<Guid> GetNewParentIds(IChange change)
     {
         switch (change)
         {
             case CreateSenseChange create: yield return create.EntryId; break;
             case MoveSenseToEntryChange move: yield return move.EntryId; break;
-            case CreateExampleSentenceChange create: if (await EntryOf(create.SenseId) is { } id) yield return id; break;
-            case MoveExampleSentenceToSenseChange move: if (await EntryOf(move.SenseId) is { } id2) yield return id2; break;
+            case CreateExampleSentenceChange create:
+                yield return create.SenseId;
+                if (await EntryOf(create.SenseId) is { } id) yield return id;
+                break;
+            case MoveExampleSentenceToSenseChange move:
+                yield return move.SenseId;
+                if (await EntryOf(move.SenseId) is { } id2) yield return id2;
+                break;
             case AddEntryComponentChange add:
                 yield return add.ComplexFormEntryId;
                 yield return add.ComponentEntryId;
+                if (add.ComponentSenseId is { } linkedSenseId) yield return linkedSenseId;
                 break;
             case AddVariantChange add:
                 yield return add.VariantEntryId;
                 yield return add.MainEntryId;
+                if (add.MainSenseId is { } mainSenseId) yield return mainSenseId;
                 break;
         }
 
@@ -419,15 +571,16 @@ public class EntryRestoreService(
         async Task<(Guid TargetEntryId, List<IChange> List)?> FindTarget<T>(T link, Guid ownerId, Guid targetId, Guid formerTargetId, Guid? targetSenseId, LeftOutPartKind kind)
             where T : class, IObjectWithId
         {
-            Guid[] otherEntryIds = ownerId == entryId ? [targetId, formerTargetId] : [ownerId];
+            // the entry first: it is named when the link is left out
+            Guid[] otherIds = ownerId == entryId ? [targetId, formerTargetId, targetSenseId ?? targetId] : [ownerId];
             var hadLink = await history.GetBefore<T>(link.Id) is { DeletedAt: null };
-            // If the other entry was deleted first, it took the link along; nobody removed the link itself.
-            if (!hadLink && !history.IsAfterDelete(link) && !history.WentWithAnEarlierDelete(link) && !otherEntryIds.Any(history.WasEverDeleted)) return null;
+            // If the other end was deleted first, it took the link along; nobody removed the link itself.
+            if (!hadLink && !history.IsAfterDelete(link) && !history.WentWithAnEarlierDelete(link) && !otherIds.Any(history.WasEverDeleted)) return null;
             if (await history.WasSameLinkRemovedSince(link)) return null;
 
             // The other end may have been merged meanwhile. The change follows that too, but it has to be known here whether the link has both ends
-            (ownerId, targetId) = (await FollowMerges(ownerId), await FollowMerges(targetId));
-            if (targetSenseId is not null) targetSenseId = await FollowMerges(targetSenseId.Value);
+            (ownerId, targetId) = (await FollowMerges(dataModel, ownerId), await FollowMerges(dataModel, targetId));
+            if (targetSenseId is not null) targetSenseId = await FollowMerges(dataModel, targetSenseId.Value);
 
             // The linked sense may have been moved meanwhile. FieldWorks can't store a link to a sense under another entry than its own.
             if (targetSenseId is { } senseId)
@@ -438,15 +591,16 @@ public class EntryRestoreService(
             var linkedEntryIds = new[] { ownerId, targetId }.Where(id => id != entryId).ToHashSet();
             var bothEndsExist = await db.Entries.CountAsync(e => linkedEntryIds.Contains(e.Id)) == linkedEntryIds.Count;
             if (bothEndsExist) return (targetId, hadLink ? links : addedLater);
-            if (hadLink) await references.LeaveOut<Entry>(kind, otherEntryIds[0]);
+            if (hadLink) await references.LeaveOut<Entry>(kind, otherIds[0]);
             return null;
         }
 
-        async Task<Guid> FollowMerges(Guid id)
-        {
-            while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, Merged: { } merged }) id = merged.IntoId;
-            return id;
-        }
+    }
+
+    private static async Task<Guid> FollowMerges(DataModel dataModel, Guid id)
+    {
+        while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, Merged: { } merged }) id = merged.IntoId;
+        return id;
     }
 
     private class References(DataModel dataModel, WritingSystems writingSystems)
@@ -472,16 +626,30 @@ public class EntryRestoreService(
         }
     }
 
-    /// <summary>What became of the entry's parts: every object that ever pointed at the entry or at one of its senses.</summary>
-    private class PartsHistory(DataModel dataModel, Guid entryId, ModelAtCommit? beforeDelete, Commit deletion, Commit? restore,
+    /// <summary>
+    /// What became of the parts of a deleted entry or sense: every object that ever pointed at it, or at one of the entry's senses.
+    /// An example sentence has none, so only its state before the delete is of use.
+    /// </summary>
+    private class PartsHistory(DataModel dataModel, Guid deletedId, ModelAtCommit? beforeDelete, Commit deletion, Commit? restore,
         ILookup<Type, Guid> partIds, ILookup<Guid, (Commit Commit, IChange Change)> changes) : IAsyncDisposable
     {
-        public static async Task<PartsHistory> Load(DataModel dataModel, LcmCrdtDbContext db, Guid entryId)
+        public static async Task<PartsHistory> Load(DataModel dataModel, LcmCrdtDbContext db, Guid id)
         {
-            var (deletion, restore) = LastDelete((await GetChanges(db, [entryId]))[entryId]);
-            if (deletion is null) throw new InvalidOperationException($"No change deleted entry {entryId}");
+            var (deletion, restore) = LastDelete((await GetChanges(db, [id]))[id]);
+            // it can be deleted without a delete of its own, together with what it belonged to
+            var latest = await dataModel.GetLatest<IObjectWithId>(id);
+            deletion ??= await FindDeletion(db, latest);
+            if (deletion is null) throw new InvalidOperationException($"No change deleted {id}");
             var beforeDelete = await dataModel.OpenBeforeCommit(deletion);
-            var parts = await GetParts(dataModel, db, beforeDelete, [entryId]);
+            // or it was already gone for that reason when somebody else deleted it
+            while (await GetBefore(beforeDelete) is { DeletedAt: not null } deleted
+                && await FindDeletion(db, deleted) is { } earlier && earlier.CompareKey.CompareTo(deletion.CompareKey) < 0)
+            {
+                await beforeDelete!.DisposeAsync();
+                deletion = earlier;
+                beforeDelete = await dataModel.OpenBeforeCommit(deletion);
+            }
+            var parts = await GetParts(dataModel, db, beforeDelete, [id]);
             var senseIds = parts.Where(p => p.TypeName == nameof(Sense)).Select(p => p.EntityId).ToArray();
             if (senseIds.Length > 0) parts.UnionWith(await GetParts(dataModel, db, beforeDelete, senseIds));
 
@@ -492,10 +660,10 @@ public class EntryRestoreService(
                 linkEnds.AddRange(await dataModel.GetEntryIds(link).ToArrayAsync());
                 // A deleted link still names the entry that its sense was in before a move
                 var linkedSenseId = link is ComplexFormComponent component ? component.ComponentSenseId : (link as Variant)?.MainSenseId;
-                if (linkedSenseId is not null && await dataModel.GetLatest<Sense>(linkedSenseId.Value) is { } linkedSense) linkEnds.Add(linkedSense.EntryId);
+                if (linkedSenseId is not null && await dataModel.GetLatest<Sense>(linkedSenseId.Value) is { } linkedSense) linkEnds.AddRange(linkedSense.Id, linkedSense.EntryId);
             }
 
-            var changes = await GetChanges(db, [entryId, .. parts.Select(p => p.EntityId), .. linkEnds]);
+            var changes = await GetChanges(db, [id, .. parts.Select(p => p.EntityId), .. linkEnds]);
             var partTypes = parts.ToLookup(p => p.TypeName switch
             {
                 nameof(Sense) => typeof(Sense),
@@ -504,8 +672,19 @@ public class EntryRestoreService(
                 nameof(Variant) => typeof(Variant),
                 _ => typeof(object),
             }, p => p.EntityId);
-            return new PartsHistory(dataModel, entryId, beforeDelete, deletion, restore, partTypes, changes);
+            return new PartsHistory(dataModel, id, beforeDelete, deletion, restore, partTypes, changes);
+
+            async Task<IObjectWithId?> GetBefore(ModelAtCommit? before) => before is null ? null : latest switch
+            {
+                Sense => await before.Get<Sense>(id),
+                ExampleSentence => await before.Get<ExampleSentence>(id),
+                _ => null,
+            };
         }
+
+        /// <summary>The commit that a deleted object got its <see cref="IObjectWithId.DeletedAt"/> from.</summary>
+        private static async Task<Commit?> FindDeletion(ICrdtDbContext db, IObjectWithId? deleted) => deleted?.DeletedAt is not { } deletedAt ? null
+            : (await db.Commits.AsNoTracking().Where(c => c.HybridDateTime.DateTime == deletedAt).ToArrayAsync()).MinBy(c => c.CompareKey);
 
         private static async Task<HashSet<(string TypeName, Guid EntityId)>> GetParts(DataModel dataModel, LcmCrdtDbContext db, ModelAtCommit? beforeDelete, Guid[] ids)
         {
@@ -604,11 +783,11 @@ public class EntryRestoreService(
 
         public bool IsAfterDelete(IObjectWithId obj) => obj.DeletedAt > deletion.DateTime;
 
-        /// <summary>It went with the entry, or arrived while the entry was gone, and whoever restored the entry then didn't know it.</summary>
+        /// <summary>It went with the entry or sense, or arrived while that was gone, and whoever restored that then didn't know it.</summary>
         public bool WentWithAnEarlierDelete(IObjectWithId obj)
         {
             DateTimeOffset? deletedAt = null;
-            foreach (var (commit, change) in changes[entryId])
+            foreach (var (commit, change) in changes[deletedId])
             {
                 if (IsDelete(change)) deletedAt ??= commit.DateTime;
                 else if (deletedAt is not null && change.Undeletes())

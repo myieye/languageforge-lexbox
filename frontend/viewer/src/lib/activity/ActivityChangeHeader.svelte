@@ -23,7 +23,7 @@
     identity: Snippet;
     /** One button group per live entry the change touches */
     actions?: EntryAction[];
-    /** Takes the place of the actions when the change deleted the entry */
+    /** Brings back what the change deleted */
     restore?: Snippet;
     badge?: ChangeBadge;
     /** The entry's current state, when its headword is no longer the one the change left */
@@ -42,14 +42,13 @@
 <!-- A container, so inline-size containment: a long crumb truncates instead of widening whatever lays the header out.
      The actions come first in the DOM only because a float must. -->
 <div role="group" aria-label={label} class="@container flow-root min-w-0" data-testid="change-header">
-  {#if actions.length}
+  {#if actions.length || restore}
     <div class="float-end ms-2 mb-1 flex flex-col @3xl:flex-row gap-1 [&>*]:w-full @3xl:[&>*]:w-auto">
+      {@render restore?.()}
       {#each actions as action (action.entryId)}
         <EntryActionsButton {...action} />
       {/each}
     </div>
-  {:else if restore}
-    <div class="float-end ms-2 mb-1">{@render restore()}</div>
   {/if}
   {#if crumbs.length}
     <!-- Current names, muted: the parent's context, not what changed. A block on narrow cards, so it truncates beside the actions instead of dropping below them. -->

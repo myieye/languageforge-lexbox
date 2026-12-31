@@ -27,6 +27,9 @@
   import RestoreEntryButton from '$lib/restore/RestoreEntryButton.svelte';
   import RestoreNote from '$lib/restore/RestoreNote.svelte';
   import {useMergedInto} from '$lib/merge/merge-undo.svelte';
+  import RestorePartButton from '$lib/restore/RestorePartButton.svelte';
+  import {navigate, useRouter} from 'svelte-routing';
+  import {entryBrowseParams} from '$lib/utils/search-params';
 
   type Props = {
     context: IChangeContext,
@@ -138,6 +141,11 @@
   // A merged one has "Undo merge" instead
   const merged = useMergedInto(() => missingEntry?.id);
   const restorable = $derived(merged.state === 'deleted' ? missingEntry : undefined);
+  const {base} = useRouter();
+  const deletedPart = $derived((kind === 'sense' || kind === 'example') && badge === 'deleted' && !since && !hideEntryActions && features.write
+    && context.currentSnapshot?.deletedAt ? context.currentSnapshot : undefined);
+  const partNote = $derived({deletionSynced: synced, wordDeleted: !!affectedEntry?.deletedAt});
+  const showPartNote = $derived(!!deletedPart && (partNote.deletionSynced || partNote.wordDeleted));
 
   const linkedSense = $derived.by(() => {
     const found = link && (senseInEntry(fromEntry, link.from.senseId) ?? senseInEntry(toEntry, link.to.senseId));
@@ -214,6 +222,10 @@
     <RestoreEntryButton entryId={restorable.id}
                         headword={writingSystemService.viewBestHeadwordWithHomograph(restorable, viewService.currentView) || $t`Untitled`}
                         describedby={synced ? restoreNoteId : undefined} />
+  {:else if deletedPart}
+    <RestorePartButton partId={deletedPart.id} size="xs" name={anchor?.before || $t`Untitled`}
+                       describedby={showPartNote ? restoreNoteId : undefined}
+                       onrestored={(entry) => navigate(`${$base.uri}/browse?${entryBrowseParams(entry.id)}`)} />
   {/if}
 {/snippet}
 
@@ -234,9 +246,11 @@
     <div class="mb-3">
       <ActivityChangeHeader label={change ? pt($tvt(changeLabel(change, context)), viewService.currentView) : context.changeName} {crumbs} {badge} {actions} {now}
                             identity={link ? linkIdentity : kind === 'comment' ? commentIdentity : anchorIdentity}
-                            restore={restorable && restoreButton} />
+                            restore={(restorable ?? deletedPart) && restoreButton} />
       {#if restorable && synced}
         <RestoreNote id={restoreNoteId} class="text-muted-foreground" />
+      {:else if showPartNote}
+        <RestoreNote id={restoreNoteId} part={partNote} class="text-muted-foreground" />
       {/if}
     </div>
   {/if}
