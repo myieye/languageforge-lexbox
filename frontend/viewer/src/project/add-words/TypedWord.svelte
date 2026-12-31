@@ -72,11 +72,16 @@
     const typed = draft.current.word.trim();
     if (!typed) return;
     if (resuming) return void resuming.then(enterWord);
-    if (entered?.text !== typed) {
+    if (entered?.text !== typed || isGone(entered)) {
       words.known = undefined;
       keepUpWith(entered ? correct(entered, typed) : words.begin(...parts(typed)));
     }
     glossInput?.focus();
+  }
+
+  /** Removed, but the field still has it: then Enter adds it again */
+  function isGone(word: AddedWord): boolean {
+    return !word.existing && !words.words.includes(word);
   }
 
   function keepUpWith(word: AddedWord) {
@@ -127,9 +132,7 @@
     if (!draft.current.word.trim()) return wordInput?.focus();
     if (resuming) return void resuming.then(enterGloss);
     enterWord();
-    let word = entered!;
-    if (!word.existing && !words.words.includes(word)) word = save(draft.current.word.trim()); // it was removed before its meaning was there
-    words.setGloss(word, draft.current.gloss.trim());
+    words.setGloss(entered!, draft.current.gloss.trim());
     entered = undefined;
     draft.current = {word: '', gloss: ''};
     wordInput?.focus(); // synchronous, so that a phone keeps its keyboard open
