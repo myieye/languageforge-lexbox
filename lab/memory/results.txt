@@ -1,0 +1,147 @@
+dev start {"heap":12.9,"nodes":4200,"lis":483,"docs":28,"attached":265,"rss":330}
+dev   idle       n=40 bad=0 heap 12.9->12.9 (0 KB each)  nodes 4200->4200 (0.0)  attached 265->265 listeners 483->483 (0.0) rss 330->330 errs 0
+dev   open       n=40 bad=0 heap 19.2->21.3 (54 KB each)  nodes 7906->8928 (25.6)  attached 602->748 listeners 921->1064 (3.6) rss 349->356 errs 0
+dev   search     n=40 bad=0 heap 22.5->25.5 (77 KB each)  nodes 8796->7327 (-36.7)  attached 741->633 listeners 1029->813 (-5.4) rss 422->434 errs 0
+dev   scroll     n=40 bad=0 heap 28.8->31.1 (59 KB each)  nodes 9358->9217 (-3.5)  attached 777->764 listeners 1101->1083 (-0.5) rss 441->444 errs 0
+dev   edit       n=40 bad=0 heap 35.2->37.2 (51 KB each)  nodes 12992->12992 (0.0)  attached 1507->1507 listeners 2119->2119 (0.0) rss 466->477 errs 0
+dev   history    n=40 bad=0 heap 36.3->37.1 (20 KB each)  nodes 11047->11047 (0.0)  attached 1021->1021 listeners 1447->1447 (0.0) rss 483->484 errs 0
+dev   newword    n=40 bad=0 heap 37.7->37.9 (5 KB each)  nodes 11152->11152 (0.0)  attached 1026->1026 listeners 1469->1469 (0.0) rss 484->484 errs 0
+dev   activity   n=40 bad=0 heap 38.2->44.7 (166 KB each)  nodes 12210->12210 (0.0)  attached 265->265 listeners 548->548 (0.0) rss 494->496 errs 0
+dev   dashboard  n=40 bad=0 heap 46.4->50.6 (108 KB each)  nodes 12371->12371 (0.0)  attached 265->265 listeners 548->548 (0.0) rss 501->519 errs 0
+dev   tasks      n=40 bad=0 heap 52.2->55.3 (79 KB each)  nodes 12513->12032 (-12.0)  attached 265->201 listeners 548->348 (-5.0) rss 562->573 errs 0
+new start {"heap":15.3,"nodes":5003,"lis":640,"docs":32,"attached":394,"rss":376}
+new   idle       n=40 bad=0 heap 15.3->15.3 (0 KB each)  nodes 5003->5003 (0.0)  attached 394->394 listeners 640->640 (0.0) rss 382->382 errs 0
+new   open       n=40 bad=0 heap 24.4->27.3 (74 KB each)  nodes 10255->11481 (30.6)  attached 842->988 listeners 1411->1490 (2.0) rss 426->450 errs 0
+new   search     n=40 bad=0 heap 28.4->32.5 (105 KB each)  nodes 10955->9400 (-38.9)  attached 909->768 listeners 1424->1182 (-6.0) rss 478->515 errs 0
+new   scroll     n=40 bad=0 heap 36.2->39 (72 KB each)  nodes 11812->11797 (-0.4)  attached 976->972 listeners 1536->1536 (0.0) rss 516->521 errs 0
+new   edit       n=40 bad=0 heap 44.4->48.4 (102 KB each)  nodes 16226->16226 (0.0)  attached 1781->1781 listeners 2959->2959 (0.0) rss 551->566 errs 0
+new   history    n=40 bad=0 heap 46.7->47.7 (26 KB each)  nodes 14083->14281 (5.0)  attached 1240->1240 listeners 2038->2038 (0.0) rss 579->580 errs 0
+new   newword    n=40 bad=0 heap 48.7->49.1 (10 KB each)  nodes 15396->15396 (0.0)  attached 1245->1245 listeners 2081->2081 (0.0) rss 575->575 errs 0
+new   activity   n=40 bad=0 heap 55.7->65.3 (246 KB each)  nodes 21344->21344 (0.0)  attached 1239->1239 listeners 2128->2128 (0.0) rss 580->579 errs 0
+new   dashboard  n=40 bad=0 heap 68.3->71.4 (79 KB each)  nodes 22341->19735 (-65.2)  attached 1239->1203 listeners 2170->1776 (-9.8) rss 581->603 errs 0
+new   tasks      n=40 bad=0 heap 67.2->78.9 (300 KB each)  nodes 15379->19876 (112.4)  attached 250->1203 listeners 517->1776 (31.5) rss 618->655 errs 0
+q1 start {"heap":15.3,"nodes":5003,"lis":666,"docs":32,"attached":394,"rss":368}
+q1    open       n=120 bad=0 heap 28.1->28.3 (2 KB each)  nodes 13280->11484 (-15.0)  attached 1310->988 listeners 2130->1539 (-4.9) rss 430->440 errs 0
+q1    search     n=120 bad=0 heap 28.5->26.9 (-14 KB each)  nodes 10955->9450 (-12.5)  attached 904->768 listeners 1470->1217 (-2.1) rss 506->527 errs 0
+q1    scroll     n=120 bad=0 heap 30.9->34.7 (32 KB each)  nodes 11854->12046 (1.6)  attached 971->1026 listeners 1587->1587 (0.0) rss 528->463 errs 0
+q2 start {"heap":15.3,"nodes":5003,"lis":666,"docs":32,"attached":394,"rss":372}
+q2    edit       n=60 bad=0 heap 24.7->25.4 (12 KB each)  nodes 10357->10357 (0.0)  attached 1163->1163 listeners 1898->1898 (0.0) rss 456->511 errs 0
+q2    history    n=60 bad=0 heap 27.6->28.8 (20 KB each)  nodes 11491->13989 (41.6)  attached 1164->1164 listeners 1898->1898 (0.0) rss 519->523 errs 0
+q2    newword    n=60 bad=0 heap 30.2->30.8 (10 KB each)  nodes 15112->15112 (0.0)  attached 1169->1169 listeners 1942->1942 (0.0) rss 523->523 errs 0
+q2    dashboard  n=60 bad=0 heap 34.9->36.4 (26 KB each)  nodes 20340->20340 (0.0)  attached 1163->1163 listeners 1981->1981 (0.0) rss 470->547 errs 0
+q2    tasks      n=60 bad=0 heap 29.7->31.6 (32 KB each)  nodes 15499->15751 (4.2)  attached 232->1000 listeners 508->500 (-0.1) rss 591->729 errs 0
+cm2 start {"heap":15.3,"nodes":5003,"lis":640,"docs":32,"attached":394,"rss":377}
+cm2   activity   n=100 bad=0 heap 33.3->35.5 (23 KB each)  nodes 11300->11300 (0.0)  attached 394->394 listeners 693->693 (0.0) rss 659->698 errs 0
+bdev 0.4min loops 1 bad 2 rss 336 anon 147 file 119 | gc used 27 committed 67 frag 3 jitMB 0 threads 15 fds 437
+bdev 1.5min loops 4 bad 2 rss 459 anon 257 file 121 | gc used 60 committed 142 frag 1 jitMB 0 threads 21 fds 458
+bdev after forced GC, loops 6 rss 492 anon 278 file 122 | gc used 58 committed 149 frag 25 jitMB 0 threads 18 fds 457
+bdev 2.7min loops 7 bad 2 rss 476 anon 259 file 122 | gc used 60 committed 149 frag 25 jitMB 0 threads 15 fds 459
+bdev 3.8min loops 10 bad 2 rss 600 anon 380 file 122 | gc used 72 committed 195 frag 2 jitMB 0 threads 25 fds 466
+bdev 4.8min loops 13 bad 2 rss 611 anon 389 file 122 | gc used 79 committed 199 frag 21 jitMB 0 threads 23 fds 467
+bdev 5.9min loops 17 bad 2 rss 622 anon 395 file 122 | gc used 64 committed 199 frag 16 jitMB 0 threads 18 fds 468
+bdev 7.1min loops 22 bad 2 rss 639 anon 409 file 122 | gc used 66 committed 202 frag 7 jitMB 0 threads 15 fds 468
+bdev 8.2min loops 27 bad 2 rss 645 anon 413 file 122 | gc used 61 committed 201 frag 15 jitMB 0 threads 12 fds 468
+bdev end, after forced GC, loops 27 rss 649 anon 417 file 122 | gc used 62 committed 201 frag 15 jitMB 0 threads 11 fds 468
+bnew 0.4min loops 1 bad 2 rss 375 anon 182 file 119 | gc used 32 committed 71 frag 0 jitMB 0 threads 19 fds 457
+bnew 1.6min loops 4 bad 4 rss 612 anon 404 file 120 | gc used 129 committed 187 frag 33 jitMB 0 threads 26 fds 482
+bnew after forced GC, loops 5 rss 605 anon 391 file 121 | gc used 98 committed 148 frag 42 jitMB 0 threads 25 fds 481
+bnew 2.7min loops 6 bad 5 rss 673 anon 452 file 121 | gc used 78 committed 144 frag 18 jitMB 0 threads 19 fds 481
+bnew 4.0min loops 9 bad 7 rss 644 anon 419 file 121 | gc used 85 committed 164 frag 30 jitMB 0 threads 22 fds 480
+bnew 5.2min loops 12 bad 8 rss 745 anon 517 file 121 | gc used 84 committed 227 frag 32 jitMB 0 threads 27 fds 480
+bnew 6.3min loops 16 bad 8 rss 755 anon 516 file 122 | gc used 87 committed 216 frag 6 jitMB 0 threads 16 fds 482
+bnew 7.5min loops 21 bad 8 rss 774 anon 530 file 122 | gc used 81 committed 216 frag 12 jitMB 0 threads 13 fds 482
+bnew end, after forced GC, loops 24 rss 774 anon 530 file 122 | gc used 66 committed 211 frag 24 jitMB 0 threads 11 fds 482
+kdev 0.2min loops 1 bad 0 rss 437 anon 226 file 121 | gc used 31 committed 164 frag 9 jitMB 0 threads 10 dbconn 9
+kdev after forced GC, loops 4 rss 540 anon 313 file 122 | gc used 49 committed 186 frag 1 jitMB 0 threads 22 dbconn 19
+kdev 1.4min loops 6 bad 0 rss 539 anon 311 file 122 | gc used 52 committed 187 frag 5 jitMB 0 threads 13 dbconn 19
+kdev 2.4min loops 11 bad 0 rss 552 anon 321 file 122 | gc used 61 committed 187 frag 1 jitMB 0 threads 14 dbconn 19
+kdev end, after forced GC, loops 15 rss 524 anon 293 file 122 | gc used 64 committed 202 frag 22 jitMB 0 threads 11 dbconn 19
+kdev idle 1min rss 524 anon 292 file 122 | gc used 57 committed 160 frag 22 jitMB 0 threads 4 dbconn 19
+kdev idle 2min rss 521 anon 289 file 122 | gc used 57 committed 160 frag 22 jitMB 0 threads 3 dbconn 19
+kdev idle 3min rss 521 anon 289 file 122 | gc used 57 committed 160 frag 22 jitMB 0 threads 3 dbconn 19
+kdev idle 4min rss 483 anon 272 file 102 | gc used 57 committed 160 frag 22 jitMB 0 threads 6 dbconn 0
+kdev idle 5min rss 477 anon 272 file 96 | gc used 57 committed 160 frag 22 jitMB 0 threads 5 dbconn 0
+kdev idle 6min rss 475 anon 272 file 94 | gc used 57 committed 160 frag 22 jitMB 0 threads 5 dbconn 0
+kdev idle 7min rss 475 anon 272 file 94 | gc used 57 committed 160 frag 22 jitMB 0 threads 3 dbconn 0
+knew 0.2min loops 1 bad 0 rss 483 anon 268 file 120 | gc used 121 committed 173 frag 51 jitMB 1 threads 11 dbconn 12
+knew after forced GC, loops 4 rss 624 anon 388 file 121 | gc used 134 committed 269 frag 42 jitMB 0 threads 18 dbconn 17
+knew 1.4min loops 6 bad 0 rss 644 anon 406 file 121 | gc used 133 committed 267 frag 27 jitMB 0 threads 18 dbconn 17
+knew 2.5min loops 11 bad 0 rss 686 anon 444 file 121 | gc used 186 committed 298 frag 1 jitMB 0 threads 15 dbconn 17
+knew end, after forced GC, loops 14 rss 692 anon 451 file 121 | gc used 186 committed 327 frag 42 jitMB 0 threads 13 dbconn 17
+knew idle 1min rss 688 anon 446 file 121 | gc used 141 committed 304 frag 97 jitMB 0 threads 4 dbconn 17
+knew idle 2min rss 688 anon 446 file 121 | gc used 141 committed 304 frag 97 jitMB 0 threads 4 dbconn 17
+knew idle 3min rss 688 anon 446 file 121 | gc used 141 committed 304 frag 97 jitMB 0 threads 4 dbconn 17
+knew idle 4min rss 673 anon 432 file 121 | gc used 141 committed 304 frag 97 jitMB 0 threads 3 dbconn 0
+knew idle 5min rss 661 anon 432 file 109 | gc used 141 committed 304 frag 97 jitMB 0 threads 4 dbconn 0
+knew idle 6min rss 618 anon 427 file 70 | gc used 141 committed 304 frag 97 jitMB 0 threads 5 dbconn 0
+knew idle 7min rss 617 anon 427 file 69 | gc used 141 committed 304 frag 97 jitMB 0 threads 4 dbconn 0
+ldev 0.3min loops 1 bad 0 rss 344 anon 168 file 103 | gc used 38 committed 52 frag 4 jitMB 0 threads 22 dbconn 15
+ldev 1.5min loops 5 bad 0 rss 386 anon 196 file 104 | gc used 51 committed 63 frag 6 jitMB 0 threads 23 dbconn 21
+ldev after forced GC, loops 5 rss 394 anon 192 file 108 | gc used 32 committed 53 frag 4 jitMB 0 threads 23 dbconn 21
+ldev 2.8min loops 9 bad 0 rss 434 anon 228 file 107 | gc used 54 committed 70 frag 10 jitMB 0 threads 20 dbconn 21
+ldev 3.9min loops 14 bad 0 rss 470 anon 255 file 107 | gc used 69 committed 82 frag 28 jitMB 0 threads 14 dbconn 21
+ldev 5.0min loops 18 bad 0 rss 485 anon 268 file 107 | gc used 69 committed 84 frag 12 jitMB 0 threads 22 dbconn 21
+ldev end, after forced GC, loops 19 rss 485 anon 268 file 107 | gc used 73 committed 88 frag 1 jitMB 0 threads 20 dbconn 21
+ldev idle 1min rss 484 anon 267 file 107 | gc used 55 committed 84 frag 16 jitMB 0 threads 3 dbconn 21
+ldev idle 2min rss 400 anon 183 file 107 | gc used 55 committed 84 frag 16 jitMB 0 threads 4 dbconn 21
+ldev idle 3min rss 400 anon 183 file 107 | gc used 55 committed 84 frag 16 jitMB 0 threads 4 dbconn 21
+ldev idle 4min rss 383 anon 166 file 107 | gc used 55 committed 84 frag 16 jitMB 0 threads 5 dbconn 0
+ldev idle 5min rss 383 anon 166 file 107 | gc used 55 committed 84 frag 16 jitMB 0 threads 4 dbconn 0
+ldev idle 6min rss 383 anon 166 file 107 | gc used 55 committed 84 frag 16 jitMB 0 threads 5 dbconn 0
+lmem 0.4min loops 1 bad 1 rss 396 anon 199 file 121 | gc used 40 committed 54 frag 1 jitMB 0 threads 11 dbconn 23
+lmem 1.5min loops 4 bad 3 rss 494 anon 289 file 115 | gc used 62 committed 79 frag 17 jitMB 0 threads 32 dbconn 31
+lmem after forced GC, loops 4 rss 497 anon 284 file 116 | gc used 63 committed 90 frag 11 jitMB 0 threads 32 dbconn 31
+lmem 2.7min loops 7 bad 3 rss 552 anon 333 file 116 | gc used 92 committed 106 frag 35 jitMB 0 threads 21 dbconn 31
+lmem 3.8min loops 11 bad 4 rss 604 anon 374 file 112 | gc used 106 committed 118 frag 9 jitMB 0 threads 15 dbconn 31
+lmem 5.0min loops 15 bad 4 rss 637 anon 404 file 112 | gc used 141 committed 154 frag 45 jitMB 0 threads 31 dbconn 31
+lmem end, after forced GC, loops 16 rss 651 anon 416 file 113 | gc used 115 committed 151 frag 44 jitMB 0 threads 26 dbconn 31
+lmem idle 1min rss 650 anon 415 file 113 | gc used 115 committed 151 frag 44 jitMB 0 threads 4 dbconn 31
+lmem idle 2min rss 523 anon 287 file 113 | gc used 115 committed 151 frag 44 jitMB 0 threads 4 dbconn 31
+lmem idle 3min rss 523 anon 288 file 113 | gc used 115 committed 151 frag 44 jitMB 0 threads 4 dbconn 31
+lmem idle 4min rss 512 anon 276 file 113 | gc used 115 committed 151 frag 44 jitMB 0 threads 4 dbconn 0
+lmem idle 5min rss 512 anon 276 file 113 | gc used 115 committed 151 frag 44 jitMB 0 threads 4 dbconn 0
+lmem idle 6min rss 512 anon 276 file 113 | gc used 115 committed 151 frag 44 jitMB 0 threads 4 dbconn 0
+mdev 0.2min loops 1 bad 0 rss 316 anon 111 file 120 | gc used 39 committed 54 frag 1 jitMB 0 threads 8 dbconn 16
+mdev 1.3min loops 5 bad 0 rss 386 anon 168 file 120 | gc used 70 committed 83 frag 2 jitMB 0 threads 20 dbconn 21
+mdev 2.5min loops 10 bad 0 rss 407 anon 180 file 120 | gc used 76 committed 92 frag 31 jitMB 0 threads 14 dbconn 21
+mdev after forced GC, loops 14 rss 411 anon 181 file 121 | gc used 60 committed 88 frag 21 jitMB 0 threads 25 dbconn 23
+mdev 3.9min loops 15 bad 0 rss 399 anon 169 file 121 | gc used 63 committed 79 frag 20 jitMB 0 threads 25 dbconn 23
+mdev 4.9min loops 20 bad 0 rss 423 anon 192 file 121 | gc used 67 committed 83 frag 4 jitMB 0 threads 9 dbconn 23
+mdev 6.0min loops 25 bad 0 rss 413 anon 181 file 121 | gc used 63 committed 80 frag 23 jitMB 0 threads 8 dbconn 23
+mdev 7.0min loops 30 bad 0 rss 424 anon 191 file 121 | gc used 64 committed 80 frag 7 jitMB 0 threads 13 dbconn 23
+mdev 8.0min loops 35 bad 0 rss 419 anon 186 file 121 | gc used 65 committed 80 frag 16 jitMB 0 threads 7 dbconn 23
+mdev 9.0min loops 40 bad 0 rss 415 anon 181 file 121 | gc used 62 committed 79 frag 26 jitMB 0 threads 7 dbconn 23
+mdev 10.0min loops 45 bad 0 rss 416 anon 183 file 121 | gc used 64 committed 79 frag 16 jitMB 0 threads 7 dbconn 23
+mdev 11.2min loops 50 bad 0 rss 416 anon 183 file 121 | gc used 61 committed 79 frag 18 jitMB 0 threads 12 dbconn 23
+mdev 12.3min loops 55 bad 0 rss 417 anon 184 file 121 | gc used 63 committed 79 frag 25 jitMB 0 threads 6 dbconn 23
+mdev end, after forced GC, loops 59 rss 411 anon 178 file 121 | gc used 61 committed 79 frag 12 jitMB 0 threads 8 dbconn 23
+mmem 0.2min loops 1 bad 0 rss 355 anon 143 file 123 | gc used 80 committed 96 frag 0 jitMB 0 threads 15 dbconn 11
+mmem 1.4min loops 5 bad 0 rss 463 anon 238 file 123 | gc used 137 committed 154 frag 45 jitMB 0 threads 22 dbconn 22
+mmem 2.4min loops 9 bad 0 rss 498 anon 258 file 123 | gc used 169 committed 186 frag 58 jitMB 0 threads 20 dbconn 22
+mmem 3.5min loops 13 bad 0 rss 511 anon 268 file 123 | gc used 172 committed 186 frag 38 jitMB 0 threads 18 dbconn 22
+mmem after forced GC, loops 13 rss 488 anon 244 file 124 | gc used 104 committed 149 frag 41 jitMB 0 threads 18 dbconn 22
+mmem 4.6min loops 17 bad 0 rss 486 anon 242 file 124 | gc used 120 committed 148 frag 21 jitMB 0 threads 14 dbconn 22
+mmem 5.6min loops 22 bad 0 rss 498 anon 250 file 124 | gc used 125 committed 151 frag 53 jitMB 0 threads 11 dbconn 22
+mmem 6.6min loops 27 bad 0 rss 501 anon 253 file 124 | gc used 132 committed 156 frag 75 jitMB 0 threads 9 dbconn 22
+mmem 7.7min loops 32 bad 0 rss 496 anon 248 file 124 | gc used 129 committed 155 frag 54 jitMB 0 threads 9 dbconn 22
+mmem 8.7min loops 37 bad 0 rss 493 anon 245 file 124 | gc used 125 committed 144 frag 45 jitMB 0 threads 7 dbconn 22
+mmem 9.8min loops 42 bad 0 rss 495 anon 247 file 124 | gc used 121 committed 134 frag 34 jitMB 0 threads 12 dbconn 22
+mmem 10.9min loops 47 bad 0 rss 494 anon 245 file 124 | gc used 115 committed 134 frag 64 jitMB 0 threads 19 dbconn 22
+mmem 12.1min loops 52 bad 0 rss 483 anon 233 file 124 | gc used 96 committed 122 frag 47 jitMB 0 threads 8 dbconn 22
+mmem end, after forced GC, loops 56 rss 474 anon 224 file 124 | gc used 69 committed 113 frag 27 jitMB 0 threads 10 dbconn 22
+new 0min loops 1 bad 0 rss 374 heap 21 nodes 357 errs 0
+new 2min loops 18 bad 3 rss 623 heap 36 nodes 419 errs 0
+new 4min loops 40 bad 7 rss 665 heap 38 nodes 785 errs 0
+new 6min loops 63 bad 10 rss 708 heap 36 nodes 209 errs 0
+new 8min loops 92 bad 13 rss 716 heap 43 nodes 1076 errs 0
+new 10min loops 120 bad 17 rss 710 heap 41 nodes 785 errs 0
+new end loops 145 bad 20 rss 713 heap 44
+[WebServer] $ vite
+  ✘  1 [chromium] › tests/ui/zz-memory.test.ts:71:1 › object URLs after many repeats (43.3s)
+  1) [chromium] › tests/ui/zz-memory.test.ts:71:1 › object URLs after many repeats ─────────────────
+    Locator: locator('[data-field-id="pictures"] img').first()
+      - Expect "toHaveAttribute" locator('[data-field-id="pictures"] img').first() with timeout 5000ms
+      - waiting for locator('[data-field-id="pictures"] img').first()
+      83 |   const nodes = async () => { await cdp.send('HeapProfiler.collectGarbage'); const m = (await cdp.send('Performance.getMetrics')).metrics; return ['Nodes', 'JSEventListeners', 'AudioHandlers', 'Resources'].map(n => m.fi
+    > 85 |   const open = async (i: number) => { await rows.nth(i % 3).click(); await expect(page.locator('[data-field-id="pictures"] img').first()).toHaveAttribute('src', /^blob:/); };
+    [chromium] › tests/ui/zz-memory.test.ts:71:1 › object URLs after many repeats ──────────────────
