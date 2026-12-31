@@ -42,7 +42,10 @@ public class WholeProjectReversalLinkTests(ITestOutputHelper output)
         (flex, word, other, files) =>
         {
             flex.Get<ILexEntry>(other.Id).MergeObject(flex.Get<ILexEntry>(word.Id), true);
-            flex.Get<ILexSense>(files.Senses(other)[0].Id).MergeObject(flex.Get<ILexSense>(files.Senses(word)[0].Id), true);
+            var (from, into) = (flex.Get<ILexSense>(files.Senses(word)[0].Id), flex.Get<ILexSense>(files.Senses(other)[0].Id));
+            // On its own it names the other meaning twice in an entry of both, and our merge doesn't
+            foreach (var entry in from.ReferringReversalIndexEntries.Where(r => r.SensesRS.Contains(into)).ToArray()) entry.SensesRS.Remove(from);
+            into.MergeObject(from, true);
         });
 
     private async Task ComesBack(Func<RawProject, RawObject> chooseWord, Func<RawProject, RawObject> chooseOther, Func<FwLiteProject, RawObject, RawObject, Task> takeAway, Action<ProjectEditor, RawObject, RawObject, RawProject> takeAwayInFlex)
