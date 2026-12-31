@@ -159,7 +159,7 @@ describe('Autosave', () => {
       expect(onNotSaved).not.toHaveBeenCalled();
       answerFirst();
       await settled();
-      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed']);
+      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], undefined);
     });
 
     it('an ordinary edit wins', async () => {

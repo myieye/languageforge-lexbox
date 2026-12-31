@@ -15,7 +15,7 @@ declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/naming-convention
     __PLAYWRIGHT_UTILS__: {
-      demoApi: IMiniLcmJsInvokable & Pick<InMemoryDemoApi, 'reviews' | 'receiveChange' | 'receiveMarks'> & {
+      demoApi: IMiniLcmJsInvokable & Pick<InMemoryDemoApi, 'reviews' | 'receiveChange' | 'receiveMarks' | 'updateEntry'> & {
         /** Gives the demo project reversal entries, by the index's writing system, and announces them like a sync does. */
         setReversalIndexes: (indexes: Record<string, DemoReversalEntry[]>, from?: 'lexbox' | 'another device') => void;
       };

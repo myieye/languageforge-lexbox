@@ -138,7 +138,6 @@ export interface IMiniLcmJsInvokable
 	markCommentsUnread(commentIds: string[]) : Promise<void>;
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	addAllomorph(entryId: string, id: string, form: IMultiString, morphType: MorphTypeKind) : Promise<IAllomorph>;
-	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
 	updateEntryIfUnchanged(before: IEntry, after: IEntry) : Promise<IEntry | undefined>;
 	updateEntryOverNewer(before: IEntry, after: IEntry) : Promise<ISavedOver>;
 	mergeEntries(source: IEntry, target: IEntry, result: IEntry, combinedSenses: { [key:string]: string }) : Promise<IEntry>;
