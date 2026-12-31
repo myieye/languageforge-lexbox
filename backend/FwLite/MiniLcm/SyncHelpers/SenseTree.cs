@@ -48,12 +48,14 @@ public class SenseTree(IEnumerable<Entry> fieldWorksEntries)
                 // the subsenses of a sense that was deleted or moved to another entry go to its parent
                 while (parentId is { } id && !indexes.ContainsKey(id)) parentId = _fieldWorksSenses[id].ParentId;
             }
-            // moved here or restored: back under its parent if that comes first
-            else if (parentId is { } id && !(indexes.TryGetValue(id, out var parentIndex) && parentIndex < index)) parentId = null;
+            // moved here or restored: back under its parent if that is in the entry already or comes first
+            else if (parentId is { } id && !IsHere(id) && !(indexes.TryGetValue(id, out var parentIndex) && parentIndex < index)) parentId = null;
 
             if (parentId is not null) parents[senseId] = parentId.Value;
         }
         return parents;
+
+        bool IsHere(Guid id) => indexes.ContainsKey(id) && _fieldWorksSenses.TryGetValue(id, out var known) && known.EntryId == entry.Id;
     }
 
     /// <summary>Senses that aren't in their FieldWorks entry any more</summary>
