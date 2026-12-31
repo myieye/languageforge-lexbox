@@ -70,6 +70,8 @@ export class AddedWord {
   topic = $state.raw<ISemanticDomain>();
   soundUrl = $state<string>();
   photoUrl = $state<string>();
+  /** Said so far. The project gets it when the recording ends, and until then the device keeps it whatever else is stored or saved. */
+  said: StoredFile | undefined;
   /** Changes that arrive while it is saved are saved in another round */
   dirty = false;
   /** No meaning comes any more, so it can be told when the dictionary has it. Until then the field shows it. */
@@ -530,9 +532,11 @@ export class AddedWords {
       add: (piece) => {
         if (!piece.size) return;
         recording.pieces.push(piece);
+        word.said = recording;
         void this.#store({...word.data, recording});
       },
       end: (milliseconds) => {
+        word.said = undefined;
         if (milliseconds < MIN_RECORDING_MS || !recording.pieces.length) {
           if (!this.words.includes(word)) void this.#forget(word);
           else this.#changed(word);
@@ -670,7 +674,8 @@ export class AddedWords {
   }
 
   #store(data: StoredWord): Promise<void> {
-    return this.stored = this.#options.store.put(data).then(() => true, (error) => {
+    const said = this.words.find(({id}) => id === data.id)?.said;
+    return this.stored = this.#options.store.put(said ? {...data, recording: said} : data).then(() => true, (error) => {
       logError(error); // full or blocked: the word is still saved to the project
       return false;
     }).then((isKept) => {
@@ -688,6 +693,8 @@ export class AddedWords {
   }
 
   async #forget(word: {id: string}): Promise<void> {
+    const recorded = this.words.find(({id, said}) => id === word.id && said);
+    if (recorded) return this.#store({...recorded.data});
     try {
       await this.#options.store.delete(word.id);
     } catch (error) {
