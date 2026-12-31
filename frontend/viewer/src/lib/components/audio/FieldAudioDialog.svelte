@@ -33,7 +33,9 @@
   export async function add(newRequest: FieldAudioRequest) {
     request = newRequest;
     const place = placeOf(newRequest);
-    const left = (await Promise.race([leftAudio(projectKey), delay(500)]))?.findLast((audio) => audio.place === place);
+    const left = (await Promise.race([leftAudio(projectKey, project.projectData?.lastUserId), delay(500)]))?.findLast(
+      (audio) => audio.place === place,
+    );
     if (request !== newRequest) return;
     if (left) {
       taken = left;
@@ -65,6 +67,7 @@
         keepAudio(
           {
             project: projectKey,
+            user: project.projectData?.lastUserId,
             place: placeOf(request),
             label: [textOf(request.subject), title].filter(Boolean).join(', '),
             file,
@@ -81,7 +84,7 @@
   });
 
   async function tellWhatIsLeft() {
-    for (const {id, label, file} of await leftAudio(projectKey)) {
+    for (const {id, label, file} of await leftAudio(projectKey, project.projectData?.lastUserId)) {
       messages.set(
         id,
         AppNotification.displayAction(

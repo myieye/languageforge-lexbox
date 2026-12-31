@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
-import {forgetProject} from '$lib/utils/try-storage';
+import {forgetDrafts, hasDrafts} from '$lib/utils/try-storage';
 import {Drafts} from './drafts.svelte';
 
 describe('Drafts', () => {
@@ -27,12 +27,39 @@ describe('Drafts', () => {
     const [deleted, unsaved, ...others] =
       ['draft-task:crdt:one:', 'unsaved-entry:crdt:one:id', 'draft-task:fwdata:one:', 'draft-task:crdt:one-two:', 'other'];
     for (const key of [deleted, unsaved, ...others]) sessionStorage.setItem(key, '[["a", "text"]]');
-    forgetProject('crdt', 'one');
+    expect(hasDrafts('crdt:one')).toBe(true);
+    forgetDrafts('crdt:one');
+    expect(hasDrafts('crdt:one')).toBe(false);
     expect(Object.keys(sessionStorage).sort()).toEqual(others.sort());
   });
 
+  it('are only text when there is some', () => {
+    const drafts = new Drafts<string>('draft-task:crdt:one');
+    drafts.set('a', 'text');
+    expect(hasDrafts('crdt:one')).toBe(true);
+    drafts.delete('a');
+    expect(hasDrafts('crdt:one')).toBe(false);
+  });
+
+  it('are kept apart by user, who can be known later', () => {
+    let user: string | undefined;
+    const open = () => new Drafts<string>('test', () => user);
+    const drafts = open();
+    drafts.set('a', 'before signing in');
+    user = 'one';
+    expect(drafts.newestFirst).toEqual(['before signing in']);
+    drafts.set('b', 'one');
+    user = 'two';
+    expect(drafts.newestFirst).toEqual([]);
+    expect(open().newestFirst).toEqual([]);
+    open().set('b', 'two');
+    user = 'one';
+    expect(drafts.newestFirst).toEqual(['one', 'before signing in']);
+    expect(open().newestFirst).toEqual(['one', 'before signing in']);
+  });
+
   it('work without storage', () => {
-    sessionStorage.setItem('test', 'not json');
+    sessionStorage.setItem('test:', 'not json');
     const drafts = new Drafts<string>('test');
     drafts.set('a', 'text');
     expect(drafts.get('a')).toBe('text');

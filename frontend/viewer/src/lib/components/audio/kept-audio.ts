@@ -8,6 +8,8 @@ export interface KeptAudio {
   /** Also names the lock of the window that works on it */
   id: string;
   project: string;
+  /** Who recorded it, so that nobody else hears it. Without one it may be anybody's. */
+  user?: string;
   /** The field it is for */
   place: string;
   /** The same for a person */
@@ -84,12 +86,33 @@ export async function forgetAudio(id: string): Promise<void> {
   await run('readwrite', (table) => table.delete(id)).catch(warn);
 }
 
-/** What was left when a window closed or stopped, and not what another one works on. */
-export async function leftAudio(project: string): Promise<KeptAudio[]> {
+async function audioOf(project: string): Promise<Stored[]> {
+  const all = await run('readonly', (table) => table.getAll() as IDBRequest<Stored[]>);
+  return all.filter((audio) => audio.project === project);
+}
+
+/** Whoever it is from, for when the project is deleted. */
+export async function hasKeptAudio(project: string): Promise<boolean> {
   try {
-    const all = (await run('readonly', (table) => table.getAll() as IDBRequest<Stored[]>)).filter(
-      (audio) => audio.project === project,
-    );
+    return (await audioOf(project)).length > 0;
+  } catch (error) {
+    warn(error);
+    return false;
+  }
+}
+
+export async function forgetKeptAudio(project: string): Promise<void> {
+  try {
+    await Promise.all((await audioOf(project)).map(({id}) => forgetAudio(id)));
+  } catch (error) {
+    warn(error);
+  }
+}
+
+/** What this user left when a window closed or stopped, and not what another one works on. */
+export async function leftAudio(project: string, user: string | undefined): Promise<KeptAudio[]> {
+  try {
+    const all = (await audioOf(project)).filter((audio) => !audio.user || audio.user === user);
     const held = new Set((await navigator.locks?.query())?.held?.map(({name}) => name));
     const left = all.filter(({id}) => !held.has(id));
     for (const {id, keptAt} of left) if (Date.now() - keptAt > MAX_AGE) void forgetAudio(id);

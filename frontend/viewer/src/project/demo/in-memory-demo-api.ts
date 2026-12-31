@@ -64,6 +64,7 @@ import {countLetters} from './count-letters';
 import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
+import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
 import {fallbackPlatformFeaturesService, refreshPlatformFeatures} from '$lib/services/platform-features-service';
 import type {IReadFileResponseJs} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IReadFileResponseJs';
@@ -215,6 +216,12 @@ function firstLetters(words: string[], ws: string): IEntryLetter[] {
   return letters;
 }
 
+/** The demo has none, so it counts as local, unless a test has signed somebody in before it was opened. */
+function demoProjectData(): IProjectData | undefined {
+  const lastUserId = sessionStorage.getItem('demo-user') ?? undefined;
+  return lastUserId ? {name: projectName, code: projectName, id: 'demo', clientId: 'demo', role: UserProjectRole.Editor, lastUserId} : undefined;
+}
+
 export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   #morphTypesService: MorphTypesService;
   #writingSystemService: WritingSystemService;
@@ -236,7 +243,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const projectContext = initProjectContext();
     const eventBus = useEventBus();
     const inMemoryLexboxApi = new InMemoryDemoApi(projectContext, eventBus);
-    projectContext.setup({api: inMemoryLexboxApi, projectName: inMemoryLexboxApi.projectName, projectCode: inMemoryLexboxApi.projectName, projectType: 'crdt'})
+    projectContext.setup({api: inMemoryLexboxApi, projectName: inMemoryLexboxApi.projectName, projectCode: inMemoryLexboxApi.projectName, projectType: 'crdt', projectData: demoProjectData()})
     initProjectStorage(projectContext.projectCode);
     window.lexbox.ServiceProvider.setService(DotnetService.FwLiteConfig, mockFwLiteConfig);
     let hasHardwareKeyboard = true;
