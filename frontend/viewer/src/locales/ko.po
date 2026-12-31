@@ -3129,36 +3129,10 @@ msgstr "'단어' 또는 '표시 방식'을 입력하세요"
 msgid "Filled in from the plugin's title. Change it if you like."
 msgstr ""
 
-#. Accessible label for the browse search input that filters entries or words
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter"
-msgstr "필터"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Filter # words"
-#. Placeholder text showing filtered count (# = number)
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter # entries"
-msgstr "필터링 항목 수"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Filter # entries"
-#. Placeholder text showing filtered count (# = number)
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter # words"
-msgstr "필터 # 단어"
-
 #. Filter dropdown label
 #: src/project/browse/filter/OpFilter.svelte
 msgid "Filter by"
 msgstr "필터 기준"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Filter words"
-#. Toggle button to show/hide search filter panel
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter entries"
-msgstr "항목 필터링"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Filter examples"
@@ -3168,13 +3142,6 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Filter for..."
 msgstr "필터링 대상..."
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Filter entries"
-#. Toggle button to show/hide search filter panel
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter words"
-msgstr "단어 필터링"
 
 #. Search field placeholder in dropdown
 #: src/lib/components/field-editors/multi-select.svelte
@@ -6300,10 +6267,22 @@ msgstr ""
 msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 msgstr ""
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Search"
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search # entries"
+msgstr ""
+
 #. Search placeholder
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Search # or #"
 msgstr "검색 # 또는 #"
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search # words"
+msgstr ""
 
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Search activity types"
@@ -6318,8 +6297,16 @@ msgstr ""
 msgid "Search Dictionaries"
 msgstr "사전 검색"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Search entries"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search words"
 msgstr ""
 
 #: src/project/browse/EntriesList.svelte

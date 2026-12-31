@@ -3124,36 +3124,10 @@ msgstr "Fill in Word or Display as"
 msgid "Filled in from the plugin's title. Change it if you like."
 msgstr "Filled in from the plugin's title. Change it if you like."
 
-#. Accessible label for the browse search input that filters entries or words
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter"
-msgstr "Filter"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Filter # words"
-#. Placeholder text showing filtered count (# = number)
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter # entries"
-msgstr "Filter # entries"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Filter # entries"
-#. Placeholder text showing filtered count (# = number)
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter # words"
-msgstr "Filter # words"
-
 #. Filter dropdown label
 #: src/project/browse/filter/OpFilter.svelte
 msgid "Filter by"
 msgstr "Filter by"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Filter words"
-#. Toggle button to show/hide search filter panel
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter entries"
-msgstr "Filter entries"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Filter examples"
@@ -3163,13 +3137,6 @@ msgstr "Filter examples"
 #: src/project/browse/SearchFilter.svelte
 msgid "Filter for..."
 msgstr "Filter for..."
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Filter entries"
-#. Toggle button to show/hide search filter panel
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter words"
-msgstr "Filter words"
 
 #. Search field placeholder in dropdown
 #: src/lib/components/field-editors/multi-select.svelte
@@ -6295,10 +6262,22 @@ msgstr "Saving turns off \"Always allow\" on this device, so the new version ask
 msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 msgstr "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi settings:"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Search"
+msgstr "Search"
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search # entries"
+msgstr "Search # entries"
+
 #. Search placeholder
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Search # or #"
 msgstr "Search # or #"
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search # words"
+msgstr "Search # words"
 
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Search activity types"
@@ -6313,9 +6292,17 @@ msgstr "Search definitions and examples"
 msgid "Search Dictionaries"
 msgstr "Search Dictionaries"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Search entries"
+msgstr "Search entries"
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
 msgstr "Search index rebuilt"
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search words"
+msgstr "Search words"
 
 #: src/project/browse/EntriesList.svelte
 msgid "Searching..."
