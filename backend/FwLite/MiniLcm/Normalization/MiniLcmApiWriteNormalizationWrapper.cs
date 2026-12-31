@@ -282,14 +282,14 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     }
 
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
-        return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api);
+        return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api, onlyIfStill is null ? null : NormalizeEntry(onlyIfStill));
     }
 
-    public Task DeleteEntry(Guid id)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
-        return _api.DeleteEntry(id);
+        return _api.DeleteEntry(id, onlyIfStill is null ? null : NormalizeEntry(onlyIfStill));
     }
 
     public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)

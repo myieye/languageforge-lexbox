@@ -3,6 +3,7 @@ using LcmCrdt;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using MiniLcm;
+using MiniLcm.Exceptions;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.Wrappers;
@@ -440,13 +441,72 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        return Save(() => _wrappedApi.UpdateEntry(before, after));
+        return Save(() => _wrappedApi.UpdateEntry(before, after, api: null, onlyIfStill: null));
+    }
+
+    /// <returns>Null, and nothing is saved, if the edit would replace something that isn't as it was in <paramref name="before"/> any more</returns>
+    [JSInvokable]
+    public Task<Entry?> UpdateEntryIfUnchanged(Entry before, Entry after)
+    {
+        return Save(async () =>
+        {
+            try
+            {
+                return await _wrappedApi.UpdateEntry(before, after, api: null, onlyIfStill: before);
+            }
+            catch (ChangedMeanwhileException)
+            {
+                return null;
+            }
+        });
+    }
+
+    public record SavedOver(Entry Saved, Entry? Replaced);
+
+    /// <summary>The edit wins, and what it replaced comes back. In one call, because a closing page can't answer a refusal any more.</summary>
+    /// <returns>With the entry as it was right before, if somebody else had changed there what the edit changes</returns>
+    [JSInvokable]
+    public Task<SavedOver> UpdateEntryOverNewer(Entry before, Entry after)
+    {
+        return Save(async () =>
+        {
+            Entry? replaced = null;
+            for (var attempts = 1; ; attempts++)
+            {
+                try
+                {
+                    return new SavedOver(await _wrappedApi.UpdateEntry(before, after, api: null, onlyIfStill: replaced ?? before), replaced);
+                }
+                catch (ChangedMeanwhileException e) when (attempts < 20)
+                {
+                    replaced = e.Current;
+                }
+            }
+        });
     }
 
     [JSInvokable]
     public Task DeleteEntry(Guid id)
     {
-        return Save(() => _wrappedApi.DeleteEntry(id));
+        return Save(() => _wrappedApi.DeleteEntry(id, onlyIfStill: null));
+    }
+
+    /// <returns>False, and nothing is deleted, if the entry has something else or more than <paramref name="seen"/></returns>
+    [JSInvokable]
+    public Task<bool> DeleteEntryIfUnchanged(Entry seen)
+    {
+        return Save(async () =>
+        {
+            try
+            {
+                await _wrappedApi.DeleteEntry(seen.Id, seen);
+                return true;
+            }
+            catch (ChangedMeanwhileException)
+            {
+                return false;
+            }
+        });
     }
 
     [JSInvokable]
