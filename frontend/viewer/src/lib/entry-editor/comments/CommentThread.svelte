@@ -80,7 +80,7 @@
       <!-- Open, it shows only the initials: the text is below -->
       <Collapsible.Trigger
         aria-label={expanded && firstComment ? [firstComment.authorName, firstComment.text].filter(Boolean).join(': ') : undefined}
-        class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2.5 ps-3.5 text-start [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
+        class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch py-2.5 ps-3.5 text-start [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
       >
         {#if firstComment}
           <CommentAuthorAvatar
@@ -134,7 +134,7 @@
               variant="outline"
               size="icon-xs"
               class={cn(
-                'size-6 shrink-0',
+                'my-2.5 size-6 shrink-0',
                 resolved
                   ? 'text-muted-foreground'
                   : 'border-primary text-primary hover:bg-primary/10 hover:text-primary',

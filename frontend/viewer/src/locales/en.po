@@ -2822,6 +2822,7 @@ msgstr "meaning"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/views/entity-config.ts
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Meaning"
 msgstr "Meaning"
 
@@ -4324,6 +4325,7 @@ msgstr "sense"
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Sense"
 msgstr "Sense"
 
