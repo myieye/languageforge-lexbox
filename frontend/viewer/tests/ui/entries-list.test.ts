@@ -28,7 +28,7 @@ test.describe('EntriesList', () => {
     test('the first rows already include some below the screen', async ({page}) => {
       await page.addInitScript(() => {
         new MutationObserver((_, observer) => {
-          const rowCount = document.querySelectorAll('[role="table"] [role="row"]:not([data-skeleton])').length;
+          const rowCount = document.querySelectorAll('[role="grid"] [role="row"]:not([data-skeleton])').length;
           if (!rowCount) return;
           Object.assign(window, {firstRowCount: rowCount});
           observer.disconnect();
