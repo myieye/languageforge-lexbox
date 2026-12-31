@@ -146,5 +146,10 @@ test.describe('Filter by one field with the largest text of a phone', () => {
     const op = page.getByLabel('Is not empty in an example', {exact: true});
     const [button, label] = await Promise.all([op, op.getByText('Is not empty')].map(async element => (await element.boundingBox())!));
     expect(label.x + label.width).toBeLessThanOrEqual(button.x + button.width);
+
+    await page.keyboard.press('Escape');
+    const name = page.getByTestId('active-filters').getByText('Example translation: Is not empty in an example');
+    await expect(name).toBeInViewport({ratio: 1});
+    expect(await name.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
   });
 });

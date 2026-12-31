@@ -50,7 +50,7 @@
 
   /** The same filters as hasUserFilters() counts */
   const active = $derived.by(() => {
-    const list: {label: string, remove: () => void}[] = [];
+    const list: {label: string, wraps?: boolean, remove: () => void}[] = [];
     const morphTypes = morphTypesOf(filters, view.base);
     if (morphTypes !== 'all' && !isNoFilter(morphTypes) && !sameFilter(morphTypes, viewDefaultMorphTypeFilter(view.base))) {
       // 'all', as clearedFilters() does, so that it brings back every entry it took away
@@ -70,7 +70,7 @@
     const op = opsFor(fieldEntity ?? 'entry').find(({value}) => value === filters.fieldOp);
     const opLabel = op ? pt($tvt(op.label), view) : '';
     if (fieldLabel && isEmptyOp(filters.fieldOp)) {
-      list.push({label: `${fieldLabel}: ${opLabel}`, remove: () => Object.assign(filters, {fieldOp: 'contains', fieldText: ''})});
+      list.push({label: `${fieldLabel}: ${opLabel}`, wraps: true, remove: () => Object.assign(filters, {fieldOp: 'contains', fieldText: ''})});
     } else if (fieldLabel && filters.fieldText) {
       list.push({label: `${fieldLabel}: ${opLabel} “${filters.fieldText}”`, remove: () => filters.fieldText = ''});
     }
@@ -90,11 +90,12 @@
 
 {#if active.length}
   <ul bind:this={listElem} class="mb-2 mx-0.5 flex flex-wrap gap-1" aria-label={$t`Filters`} data-testid="active-filters">
-    {#each active as {label}, index (index)}
+    {#each active as {label, wraps}, index (index)}
       <li class="max-w-full">
         <button type="button" onclick={() => remove(index)} aria-label={$t`Remove filter: ${label}`} title={label}
-          class="flex max-w-full items-center gap-1 rounded-full bg-secondary text-secondary-foreground ps-2.5 pe-1.5 py-1 max-md:py-1.5 text-xs hover:bg-secondary/80 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <bdi class="min-w-0 truncate">{label}</bdi>
+          class="flex max-w-full items-center gap-1 rounded-3xl bg-secondary text-secondary-foreground ps-2.5 pe-1.5 py-1 max-md:py-1.5 text-xs hover:bg-secondary/80 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <!-- Without its end, “Is empty in a meaning” would say something else -->
+          <bdi class={['min-w-0 text-start', wraps ? 'wrap-anywhere' : 'truncate']}>{label}</bdi>
           <Icon icon="i-mdi-close" class="size-3.5 shrink-0" />
         </button>
       </li>
