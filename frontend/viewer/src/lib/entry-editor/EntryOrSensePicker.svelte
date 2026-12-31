@@ -27,7 +27,7 @@
   import type {DialogTriggerProps} from 'bits-ui';
   import {Badge} from '$lib/components/ui/badge';
   import {pt} from '$lib/views/view-text';
-  import {moveBetweenRows} from '$lib/utils/move-between-rows';
+  import {enterRows, moveBetweenRows} from '$lib/utils/move-between-rows';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {DEFAULT_DEBOUNCE_TIME} from '$lib/utils/time';
   import {cn} from '$lib/utils';
@@ -103,6 +103,8 @@
     fetchCount += PAGE_SIZE;
   }
 
+  let results = $state<HTMLElement>();
+
   function onPick() {
     pick?.({entry: selectedEntry!, sense: selectedSense});
     open = false;
@@ -159,7 +161,7 @@
       {#if description}
         <Dialog.Description class="mb-4">{description}</Dialog.Description>
       {/if}
-      <ComposableInput bind:value={search} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
+      <ComposableInput bind:value={search} inputProps={{onkeydown: (event: KeyboardEvent) => enterRows(event, results)}} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
         {#snippet before()}
           <Icon icon="i-mdi-book-search-outline"/>
         {/snippet}
@@ -172,7 +174,7 @@
     </Dialog.Header>
 
     <div class="space-y-2">
-      <div class="space-y-2" role={displayedEntries.length || addedEntries.length ? 'grid' : undefined} aria-label={$t`Results`} onkeydown={moveBetweenRows}>
+      <div bind:this={results} class="space-y-2" role={displayedEntries.length || addedEntries.length ? 'grid' : undefined} aria-label={$t`Results`} onkeydown={moveBetweenRows}>
       {#each [...displayedEntries, ...addedEntries] as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
         <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry === entry} onclick={() => select(entry)}>

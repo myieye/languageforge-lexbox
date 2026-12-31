@@ -203,3 +203,16 @@ test('the focus stays on the view in the sidebar, and goes to a task, to its wor
   await main.getByRole('button', {name: 'Back to tasks'}).press('Enter');
   await expect(page.locator(':focus')).toContainText('Part of speech');
 });
+
+test('down goes from the search box to the words that can be linked', async ({page}) => {
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await project.entriesList.entryRows.filter({hasText: 'good'}).first().click();
+  await page.locator('[data-field-id="components"]').first().getByRole('button', {name: /component/i}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByPlaceholder('Find word...').fill('nzakazi');
+  const result = dialog.getByRole('row', {name: /nzakazi/}).first();
+  await expect(result).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(result).toBeFocused();
+});
