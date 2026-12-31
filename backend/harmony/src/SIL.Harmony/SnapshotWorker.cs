@@ -118,7 +118,7 @@ internal class SnapshotWorker : ISnapshotView
 
                 try
                 {
-                    await ApplyCascade(commitChange.Change, commit);
+                    await ApplyCascade(commitChange.Change, commit, isFromNewerApp: commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion);
                 }
                 catch (Exception e) when (commitChange.AuthoredModelVersion > _crdtConfig.CurrentModelVersion)
                 {
@@ -138,10 +138,10 @@ internal class SnapshotWorker : ISnapshotView
     /// next, see <see cref="ChangeContext.EmitReferenceRemovals"/>. The whole cascade runs before the next authored change of the commit.
     /// Its snapshots are staged, so a cascade that throws part way leaves nothing behind.
     /// </summary>
-    private async ValueTask ApplyCascade(IChange authoredChange, Commit commit)
+    private async ValueTask ApplyCascade(IChange authoredChange, Commit commit, bool isFromNewerApp)
     {
         var changeContext = new ChangeContext(commit, this, _crdtConfig);
-        await ApplyAndStage(authoredChange, changeContext, isDynamic: false);
+        await ApplyAndStage(authoredChange, changeContext, isDynamic: false, isFromNewerApp);
         var loggedTooDeep = false;
         while (changeContext.TryTakeEmitted(out var emitted))
         {
@@ -156,7 +156,7 @@ internal class SnapshotWorker : ISnapshotView
             }
 
             changeContext.ApplyingDepth = emitted.Depth;
-            await ApplyAndStage(emitted.Change, changeContext, isDynamic: true);
+            await ApplyAndStage(emitted.Change, changeContext, isDynamic: true, isFromNewerApp);
         }
     }
 
@@ -183,7 +183,7 @@ internal class SnapshotWorker : ISnapshotView
             change.GetType().Name, commit.Id, change.EntityId);
     }
 
-    private async ValueTask ApplyAndStage(IChange change, ChangeContext changeContext, bool isDynamic)
+    private async ValueTask ApplyAndStage(IChange change, ChangeContext changeContext, bool isDynamic, bool isFromNewerApp)
     {
         var commit = changeContext.Commit;
         var prevSnapshot = await GetAsync(change.EntityId);
@@ -193,7 +193,9 @@ internal class SnapshotWorker : ISnapshotView
             // some of them pointing at nothing, doesn't fail its commit.
             if (isDynamic) return;
             // An authored one throws below unless the app chose to skip it in commits that are already in history.
-            if (_crdtConfig.MissingEntityHandling == MissingEntityHandling.Skip && !_replayPolicy.IsStrict(commit.Id))
+            // One that a newer app authored always throws: ApplyCommitChanges catches that, and remembers it for the next version.
+            if (_crdtConfig.MissingEntityHandling == MissingEntityHandling.Skip && !_replayPolicy.IsStrict(commit.Id)
+                && !isFromNewerApp)
             {
                 LogSkippedEditOfMissingEntity(change, commit);
                 return;

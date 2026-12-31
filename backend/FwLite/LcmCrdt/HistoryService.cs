@@ -337,19 +337,27 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         // HarmonyConfig.MaxChangesBetweenSnapshotCheckpoints changes apart, so a pruned snapshot costs a short replay,
         // not one from the entity's last snapshot. A database written before checkpoints has none until its first new
         // commit (local or synced) regenerates its snapshots; until then these replay from the first commit.
-        var snapshotTask = ResolveSnapshot(async () => await dataModel.GetAtCommit<object>(commitId, change.EntityId));
+        var snapshotTask = ResolveSnapshot(async () => await FindAtCommit(commitId, change.EntityId));
         // null when the entity didn't exist before this commit
         var previousSnapshotTask = ResolveSnapshot(async () => await dataModel.GetBeforeCommit<object>(commitId, change.EntityId));
         // the entity's latest state; a deleted entity comes back with DeletedAt set
         var currentSnapshotTask = ResolveSnapshot(async () => await dataModel.GetLatest<object>(change.EntityId));
         var affectedEntriesTask = GetAffectedEntryIds(change)
             .Select(async (Guid entryId, CancellationToken _) => await GetCurrentOrLatestEntry(entryId))
+            .OfType<Entry>()
             .ToArrayAsync()
             .AsTask();
 
         await Task.WhenAll(snapshotTask, previousSnapshotTask, currentSnapshotTask, affectedEntriesTask);
 
         return new ChangeContext(change, await snapshotTask, await previousSnapshotTask, await affectedEntriesTask, await currentSnapshotTask);
+    }
+
+    /// <summary>Null when it wasn't there: an edit can be older than the create, or here before it, see MissingEntityHandling in <see cref="LcmCrdtKernel"/></summary>
+    private async Task<object?> FindAtCommit(Guid commitId, Guid entityId)
+    {
+        await using var model = await dataModel.OpenAtCommit(commitId);
+        return (await model.GetSnapshot(entityId))?.Entity.DbObject;
     }
 
     // Some entity types like RemoteResource don't implement IObjectWithId, so cast safely.
@@ -371,7 +379,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         }
     }
 
-    private async Task<Entry> GetCurrentOrLatestEntry(Guid entryId)
+    /// <summary>Null when an edit arrived before the create</summary>
+    private async Task<Entry?> GetCurrentOrLatestEntry(Guid entryId)
     {
         var entry = await miniLcmApi.GetEntry(entryId);
         if (entry is not null)
@@ -381,8 +390,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         // it was presumably deleted, so we'll fall back to the latest snapshot
         // (which does not include senses or any other references)
-        return await dataModel.GetLatest<Entry>(entryId)
-            ?? throw NotFoundException.ForType<Entry>(entryId);
+        return await dataModel.GetLatest<Entry>(entryId);
     }
 
     private async IAsyncEnumerable<Guid> GetAffectedEntryIds(ChangeEntity<IChange> changeEntity)

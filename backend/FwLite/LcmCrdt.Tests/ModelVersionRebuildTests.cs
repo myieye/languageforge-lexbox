@@ -153,7 +153,7 @@ public class ModelVersionRebuildTests : IAsyncLifetime
 
     /// <summary>
     /// The old app stored a new kind of change without a snapshot, and the rebuild that would read it failed. An edit of
-    /// that word then can't be applied, and must not be lost or half stored.
+    /// that word then can't be applied. It is stored, and the next rebuild applies it.
     /// </summary>
     [Fact]
     public async Task AfterAFailedRebuild_AnEditOfAMissingWordWaitsForTheNextOne()
@@ -167,15 +167,13 @@ public class ModelVersionRebuildTests : IAsyncLifetime
         string afterFailure;
         await using (var app = await OpenAndFailRebuild(await CopyDatabase()))
         {
-            var download = () => ((ISyncable)app.GetRequiredService<DataModel>()).AddRangeFromSync(edit());
-            await download.Should().ThrowAsync<NotSupportedException>();
+            await ((ISyncable)app.GetRequiredService<DataModel>()).AddRangeFromSync(edit());
             await using var dbContext = await NewDbContext(app);
-            (await dbContext.Set<Commit>().AnyAsync(c => c.Id == edit()[0].Id)).Should().BeFalse("it is downloaded again");
+            (await dbContext.Set<Commit>().AnyAsync(c => c.Id == edit()[0].Id)).Should().BeTrue("it isn't downloaded again");
             afterFailure = await CopyDatabase(dbContext);
         }
 
         await using var nextStart = await Open(afterFailure);
-        await ((ISyncable)nextStart.GetRequiredService<DataModel>()).AddRangeFromSync(edit());
         (await nextStart.GetRequiredService<IMiniLcmApi>().GetEntry(word.Id))!.LexemeForm["en"].Should().Be("edited");
     }
 
