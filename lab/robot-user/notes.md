@@ -228,3 +228,8 @@ Followed up on 6af4724f1. One was a fault of the app, four were the robot's.
    meaning 4, and took it for the same one. The example was saved where it was typed, and the draft was kept.
 5. **96302, a half-typed word that wasn't shown: the robot's mistake.** It was in the other window. When windows load again, one can take over what was half typed in another.
    Ten orders of two windows and their reloads: both words are always shown, in three of them exchanged. Now the robot looks in all windows.
+
+The five histories again with the repaired robot, up to four times each: nothing found. Nineteen new ones (97500 to 97503 media, 97510 to 97513 moves, 97520 to 97523 rough,
+97530 to 97533 fw, 97540 to 97542 same, all with `--crowd`): nothing found. `hiddenAddWord` is noticed in the same 4 of 5 histories as before the repairs, `moveExample` in 1 of 4.
+**The plants draft, picture, caption, project and silentNote no longer fit the built viewer** (`plants-there.mjs`): the code they look for has changed. They have to be written
+anew before they prove anything.
