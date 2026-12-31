@@ -238,6 +238,20 @@ test.describe('Results from definitions and examples', () => {
     });
   });
 
+  test('the filters say in the words of the view where the other results are', async ({page}) => {
+    const {filtersToggle, checkbox} = parts(page);
+    const description = /are listed after the (entries|words)/;
+    await filtersToggle.click();
+    await expect(checkbox).toBeVisible();
+    await expect(page.getByText(description)).toContainText('after the words');
+    await page.keyboard.press('Escape');
+    await page.locator('main').getByRole('button', {name: 'View options'}).first().click();
+    await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
+    await page.keyboard.press('Escape');
+    await filtersToggle.click();
+    await expect(page.getByText(description)).toContainText('after the entries');
+  });
+
   test('a word result that matched in a gloss the row does not show gets a line that does', async ({page}) => {
     const {list} = parts(page);
     // the row shows the definition, so the gloss "thing" that found it is hidden
