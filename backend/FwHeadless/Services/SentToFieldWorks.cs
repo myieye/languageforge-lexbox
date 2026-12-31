@@ -45,6 +45,16 @@ public record SentToFieldWorks(SyncState Commits)
         File.Move(newFile, path, overwrite: true);
     }
 
+    /// <summary>
+    /// For a reset. This version only needs the record for the sync status. A later one, which refuses to merge with an older backup,
+    /// can tell by a project that has a snapshot but neither this nor a repo that it was reset.
+    /// </summary>
+    public static void Delete(FwDataProject project)
+    {
+        // File.Delete throws if the folder is missing
+        if (File.Exists(FilePath(project))) File.Delete(FilePath(project));
+    }
+
     /// <summary>Makes the record of a merge the project's</summary>
     public static void Replace(FwDataProject project, string recordOfMerge)
     {

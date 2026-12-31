@@ -1,5 +1,6 @@
 using FwHeadless;
 using FwHeadless.Services;
+using FwLiteProjectSync;
 using LcmCrdt;
 using LexCore.Exceptions;
 using Microsoft.Data.Sqlite;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using SIL.Harmony.Core;
 
 namespace Testing.FwHeadless;
 
@@ -87,6 +89,23 @@ public class ProjectDeletionServiceTests : IDisposable
         Directory.Exists(_projectFolder).Should().BeTrue("project folder should still exist");
         File.Exists(_crdtFile).Should().BeTrue("CRDT file should still exist");
         Directory.Exists(_fwDataFolder).Should().BeFalse("FwData folder should be deleted");
+    }
+
+    /// <summary>A later version can only tell by this that the project was reset</summary>
+    [Fact]
+    public async Task DeleteRepo_DeletesWhatFieldWorksHadAndKeepsTheSnapshot()
+    {
+        _projectLookupService.RegisterProject(_projectId, _projectCode);
+        CreateFullProjectStructure();
+        var project = _config.GetFwDataProject(_projectCode, _projectId);
+        await new SentToFieldWorks(new SyncState([], [])).Write(project);
+        (await SentToFieldWorks.Read(project)).Should().NotBeNull();
+        File.WriteAllText(ProjectSnapshotService.SnapshotPath(project), "{}");
+
+        await _deletionService.DeleteRepo(_projectId);
+
+        (await SentToFieldWorks.Read(project)).Should().BeNull();
+        ProjectSnapshotService.HasSyncedSuccessfully(project).Should().BeTrue();
     }
 
     [Fact]

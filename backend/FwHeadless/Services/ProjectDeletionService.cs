@@ -27,7 +27,10 @@ public class ProjectDeletionService(
             return false;
         }
 
-        var fwDataFolder = _config.GetFwDataProject(projectCode, projectId).ProjectFolder;
+        var fwDataProject = _config.GetFwDataProject(projectCode, projectId);
+        SentToFieldWorks.Delete(fwDataProject);
+
+        var fwDataFolder = fwDataProject.ProjectFolder;
         if (Directory.Exists(fwDataFolder))
         {
             logger.LogInformation("Deleting repo for project {ProjectCode} ({ProjectId})", projectCode, projectId);
