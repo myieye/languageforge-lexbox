@@ -166,4 +166,26 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         change.DeletedEntryIds.Should().BeEmpty();
         (await _fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
     }
+
+    [Fact]
+    public async Task PartOfSpeechWrites_ReportOnceEach()
+    {
+        var changes = new List<PartsOfSpeechChangedEvent>();
+        using var _ = _bus.OnPartsOfSpeechChanged(_project).Subscribe(changes.Add);
+        var noun = new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "Noun" } } };
+
+        await _api.CreatePartOfSpeech(noun);
+        changes.Should().HaveCount(1);
+
+        var renamed = noun.Copy();
+        renamed.Name["en"] = "Thing word";
+        await _api.UpdatePartOfSpeech(noun, renamed);
+        changes.Should().HaveCount(2);
+
+        await _api.UpdatePartOfSpeech(noun.Id, new UpdateObjectInput<PartOfSpeech>().Set(p => p.Name["en"], "Noun"));
+        changes.Should().HaveCount(3);
+
+        await _api.DeletePartOfSpeech(noun.Id);
+        changes.Should().HaveCount(4);
+    }
 }

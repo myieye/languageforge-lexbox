@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
+  import {usePartsOfSpeech} from '$project/data';
   import type {IPartOfSpeech} from '$lib/dotnet-types';
   import {Select} from '$lib/components/field-editors';
   import { t } from 'svelte-i18n-lingui';
@@ -9,14 +9,13 @@
   let {value = $bindable()}: { value?: IPartOfSpeech } = $props();
 
   const partsOfSpeech = usePartsOfSpeech();
-  const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
 </script>
 
 <Select
   bind:value
   options={partsOfSpeech.current}
-  labelSelector={(pos) => writingSystemService.pickBestAlternative(pos.name, 'analysis')}
+  labelSelector={(pos) => partsOfSpeech.getCurrentLabel(pos)}
   placeholder={pt($t`Any grammatical info.`, $t`Any part of speech`, viewService.currentView)}
   clearable
   idSelector="id" />

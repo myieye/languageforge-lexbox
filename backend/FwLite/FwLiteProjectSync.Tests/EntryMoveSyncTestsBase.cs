@@ -59,6 +59,25 @@ public abstract class EntryMoveSyncTestsBase(ExtraWritingSystemsSyncFixture fixt
     }
 
     [Fact]
+    public async Task CanSyncSenseMovedToDifferentEntryWithNewPartOfSpeech()
+    {
+        var noun = await Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "noun" } } });
+        var verb = await Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "verb" } } });
+        var sense = NewSense("moving");
+        sense.PartOfSpeechId = noun.Id;
+        var sourceEntry = await CreateEntry("source-entry", sense);
+        var targetEntry = await CreateEntry("target-entry");
+
+        Entry[] before = [sourceEntry, targetEntry];
+        var after = Copy(before);
+        MoveSense(after, sense, targetEntry.Id).PartOfSpeechId = verb.Id;
+        await Sync(before, after);
+
+        SenseIds(await GetEntry(sourceEntry.Id)).Should().BeEmpty();
+        (await GetSense(targetEntry.Id, sense.Id)).PartOfSpeechId.Should().Be(verb.Id);
+    }
+
+    [Fact]
     public async Task CanSyncSensesMovedIntoPositionInTargetEntry()
     {
         var moved1 = NewSense("m1");

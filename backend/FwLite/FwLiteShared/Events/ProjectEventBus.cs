@@ -52,6 +52,11 @@ public class ProjectEventBus : IDisposable
         PublishEvent(project, new CommentsChangedEvent());
     }
 
+    public void PublishPartsOfSpeechChanged(IProjectIdentifier project)
+    {
+        PublishEvent(project, new PartsOfSpeechChangedEvent());
+    }
+
     private IObservable<T> OnProjectEvent<T>(IProjectIdentifier project) where T : IFwEvent
     {
         return _globalEventBus.OnGlobalEvent
@@ -68,6 +73,11 @@ public class ProjectEventBus : IDisposable
     public IObservable<CommentsChangedEvent> OnCommentsChanged(IProjectIdentifier project)
     {
         return OnProjectEvent<CommentsChangedEvent>(project);
+    }
+
+    public IObservable<PartsOfSpeechChangedEvent> OnPartsOfSpeechChanged(IProjectIdentifier project)
+    {
+        return OnProjectEvent<PartsOfSpeechChangedEvent>(project);
     }
 
     public void Dispose()
