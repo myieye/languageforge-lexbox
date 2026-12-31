@@ -346,7 +346,7 @@ for (const [device, viewport] of Object.entries({'a phone': {width: 390, height:
       await expect(notice(page).filter({hasText: 'qpilea'})).toHaveAttribute('data-expanded', 'true');
 
       await page.getByText('Add to dictionary').click();
-      const dialog = page.getByRole('dialog', {name: 'New word'});
+      const dialog = page.getByRole('dialog', {name: /New word/i});
       // Fails if a notice lies over it
       await dialog.locator('[data-field-id="gloss"] input').first().click();
       await expect(notice(page).filter({hasText: 'qpilea'})).toHaveAttribute('data-expanded', 'false');
