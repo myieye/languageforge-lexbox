@@ -1,5 +1,6 @@
 <script lang="ts">
   import {onDestroy, onMount, type ComponentProps} from 'svelte';
+  import {onEntering} from './entering';
   import ReplacedTextNote from './replaced-text-note.svelte';
   import {onFieldClosedByView} from '../editor/field/field-root.svelte';
   import {StompGuard} from './stomp-guard.svelte';
@@ -20,6 +21,8 @@
     () => value,
     (newValue) => (value = newValue),
   );
+
+  const entering = onEntering(() => guard.enter());
 
   function commitAnyChanges() {
     if (guard.isDirty) {
@@ -47,6 +50,7 @@
     {
       onchange: () => onceMoved(commitAnyChanges),
     },
+    entering,
     rest,
   )}
 />

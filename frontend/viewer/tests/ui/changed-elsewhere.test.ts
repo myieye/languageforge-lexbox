@@ -139,6 +139,31 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await page.keyboard.type('!');
     await expect(gloss).toHaveValue('mine!');
     await expect(notes(page)).toContainText('theirs');
+
+    // Loads the word with "mine" while "mine!" isn't saved yet, as a slow page also does after its own save
+    await changeElsewhere(page, {lexeme: 'changed-lexeme'});
+    await expect(await projectPage.entryView.getLexemeInput()).toHaveValue('changed-lexeme');
+    await expect(gloss).toHaveValue('mine!');
+    await expect(notes(page)).toContainText('theirs');
+  });
+
+  test('what the save found stays until the field is entered again', async ({page}) => {
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await changeJustBeforeTheSave(page, {gloss: 'theirs'});
+    await gloss.fill('mine');
+    await gloss.press('Enter');
+    await expect(notes(page)).toContainText('theirs');
+    await page.clock.setFixedTime(Date.now() + 60_000); // e.g. looking at something else
+    await page.keyboard.type('!');
+    await expect(gloss).toHaveValue('mine!');
+    await expect(notes(page)).toContainText('theirs');
+
+    await gloss.blur();
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('mine!');
+    await expect(notes(page)).toContainText('theirs');
+    await gloss.click();
+    await page.keyboard.type('?');
+    await expect(notes(page)).toHaveCount(0);
   });
 
   test('it is shown only below the language that it was typed in', async ({page}) => {
@@ -159,6 +184,11 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await page.locator('[data-field-id="definition"] [contenteditable="true"]').first().blur();
     await expect(notes(page)).toContainText('Your text replaces "their definition"');
     await expect(toasts(page)).toHaveCount(0);
+
+    await page.clock.setFixedTime(Date.now() + 6000);
+    await page.locator('[data-field-id="definition"] [contenteditable="true"]').first().click();
+    await page.keyboard.type('!');
+    await expect(notes(page)).toHaveCount(0);
   });
 
   test('nothing is said when both wrote the same', async ({page}) => {

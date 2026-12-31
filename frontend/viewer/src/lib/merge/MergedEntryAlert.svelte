@@ -1,6 +1,8 @@
 <script lang="ts">
   import * as Alert from '$lib/components/ui/alert';
+  import {isMediaUri} from '$lib/activity/change-summary';
   import {Button} from '$lib/components/ui/button';
+  import CopyButton from '$lib/components/ui/button/copy-button.svelte';
   import {Icon} from '$lib/components/ui/icon';
   import type {IEntry} from '$lib/dotnet-types';
   import {useFeatures} from '$lib/services/feature-service';
@@ -13,12 +15,12 @@
   import UndoMergeNote from './UndoMergeNote.svelte';
 
   /** Shown on a word that somebody merged into another one while it was open. */
-  const {mergedId, into, unsaved = false, onundo}: {
+  const {mergedId, into, unsaved, onundo}: {
     mergedId: string;
     /** The word it is in now. Missing: that one was deleted since. */
     into?: IEntry;
-    /** Something was typed that could not be saved any more */
-    unsaved?: boolean;
+    /** The texts of an edit that could not be saved any more. Without any, it changed something else */
+    unsaved?: string[];
     onundo: () => Promise<void>;
   } = $props();
 
@@ -28,6 +30,7 @@
   const {base} = useRouter();
   const view = $derived(viewService.currentView);
   const noteId = $props.id();
+  const unsavedText = $derived(unsaved?.filter(text => text && !isMediaUri(text)).join('\n'));
   let undoing = $state(false);
 
   async function undo() {
@@ -54,6 +57,12 @@
       <p class="font-medium">
         {features.undoMergeEntries ? $t`Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave.` : $t`Your last edit wasn't saved. Copy it before you leave.`}
       </p>
+      {#if unsavedText}
+        <div class="flex items-start gap-1">
+          <p class="min-w-0 max-h-32 overflow-y-auto whitespace-pre-line wrap-anywhere" dir="auto">{unsavedText}</p>
+          <CopyButton text={unsavedText} notify={false} variant="ghost" size="icon-xs" iconProps={{class: 'size-4'}} aria-label={$t`Copy`} />
+        </div>
+      {/if}
     {/if}
     <div class="flex flex-wrap gap-2">
       {#if into}

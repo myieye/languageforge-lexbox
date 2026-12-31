@@ -2174,6 +2174,7 @@ msgid "Copied to clipboard"
 msgstr "Copied to clipboard"
 
 #: src/lib/components/stomp/replaced-text-note.svelte
+#: src/lib/merge/MergedEntryAlert.svelte
 msgid "Copy"
 msgstr "Copy"
 

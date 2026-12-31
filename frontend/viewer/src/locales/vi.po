@@ -2179,6 +2179,7 @@ msgid "Copied to clipboard"
 msgstr "Đã sao chép vào khay nhớ tạm"
 
 #: src/lib/components/stomp/replaced-text-note.svelte
+#: src/lib/merge/MergedEntryAlert.svelte
 msgid "Copy"
 msgstr ""
 
