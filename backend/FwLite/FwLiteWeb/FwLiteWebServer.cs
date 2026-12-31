@@ -75,6 +75,7 @@ public static class FwLiteWebServer
         builder.Services.AddExceptionHandler(options => options.StatusCodeSelector =
             exception => MiniLcmApiErrors.StatusCodeFor(exception) ?? StatusCodes.Status500InternalServerError);
         builder.Services.AddFwLiteWebServices(builder.Environment);
+        if (Environment.GetEnvironmentVariable("LAB_MEDIA_URL") is { } labUrl) builder.Services.AddScoped<MiniLcm.Project.IServerHttpClientProvider>(_ => new Routes.LabServerClient(labUrl)); // lab only
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
 
