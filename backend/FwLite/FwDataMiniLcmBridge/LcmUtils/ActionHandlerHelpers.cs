@@ -17,6 +17,14 @@ public static class ActionHandlerHelpers
         // Belongs to a thread, like liblcm's own lock
         public readonly ReaderWriterLockSlim Lock = new(LockRecursionPolicy.SupportsRecursion);
         public bool Unsaved;
+        private readonly Lock _next = new();
+
+        /// <summary>One after the other, because the lock alone prefers edits, and three programs that edit all the time would keep all reading out.</summary>
+        public void InTurn(Action enter)
+        {
+            if (Lock.IsWriteLockHeld || Lock.IsReadLockHeld) enter();
+            else lock (_next) enter();
+        }
     }
 
     private static readonly ConditionalWeakTable<LcmCache, Edits> AllEdits = [];
@@ -78,9 +86,11 @@ public static class ActionHandlerHelpers
     public static T Read<T>(this LcmCache cache, Func<T> read)
     {
         var edits = AllEdits.GetOrCreateValue(cache);
-        edits.Lock.EnterReadLock();
+        edits.InTurn(edits.Lock.EnterReadLock);
         try
         {
+            // Or it would look as if there were no words
+            ThrowIfClosed(cache);
             return read();
         }
         finally
@@ -91,7 +101,7 @@ public static class ActionHandlerHelpers
 
     private static void Alone(Edits edits, Action action)
     {
-        edits.Lock.EnterWriteLock();
+        edits.InTurn(edits.Lock.EnterWriteLock);
         try
         {
             action();

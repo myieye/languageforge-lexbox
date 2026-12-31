@@ -111,6 +111,47 @@ public class ParallelEditsTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadingAListOfAProjectThatIsClosedMeanwhileIsAnError()
+    {
+        using var window = Open();
+        for (var i = 0; i < 2; i++) await window.CreateEntry(NewEntry($"word {i}"));
+        await using var reading = window.GetEntries().GetAsyncEnumerator();
+        (await reading.MoveNextAsync()).Should().BeTrue();
+
+        using var release = new ManualResetEventSlim();
+        var slow = EditSlowly(window, release);
+        var close = _factory.CloseProjectAsync(_project);
+        await ShouldWait(close);
+        var last = Task.Run(() => reading.MoveNextAsync().AsTask());
+        await ShouldWait(last);
+        release.Set();
+
+        // A list that just ends looks like deleted words to a sync
+        await last.Awaiting(l => l.WaitAsync(Timeout)).Should().ThrowAsync<ObjectDisposedException>();
+        await Task.WhenAll(slow, close).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task AnEditIsNotKeptWaitingByReadingThatNeverPauses_NorReadingByEdits()
+    {
+        using var window = Open();
+        await window.CreateEntry(NewEntry("one"));
+        using var done = new CancellationTokenSource();
+        var reading = Repeat(4, () => window.Cache.Read(() => { Thread.Sleep(20); return 0; }));
+        for (var i = 0; i < 10; i++) await Task.Run(() => window.CreateEntry(NewEntry($"{i}"))).WaitAsync(Timeout / 6);
+
+        var editing = Repeat(3, () => window.Cache.DoUsingNewOrCurrentUOW("edit", "undo", () => Thread.Sleep(20)));
+        for (var i = 0; i < 10; i++) await Task.Run(() => window.GetEntries().CountAsync().AsTask()).WaitAsync(Timeout / 6);
+        await done.CancelAsync();
+        await Task.WhenAll([..reading, ..editing]).WaitAsync(Timeout);
+
+        Task[] Repeat(int threads, Action action) => [.. Enumerable.Range(0, threads).Select(_ => Task.Factory.StartNew(() =>
+        {
+            while (!done.IsCancellationRequested) action();
+        }, TaskCreationOptions.LongRunning))];
+    }
+
+    [Fact]
     public async Task ClosingWaitsForTheEditThatIsRunning()
     {
         using var window = Open();
