@@ -282,12 +282,12 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     }
 
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
     {
         return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api, onlyIfUnchanged);
     }
 
-    public Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         return _api.DeleteEntry(id, onlyIfStill is null ? null : NormalizeEntry(onlyIfStill));
     }

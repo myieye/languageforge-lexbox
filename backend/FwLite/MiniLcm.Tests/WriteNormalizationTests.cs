@@ -338,7 +338,7 @@ public class WriteNormalizationTests
             .Callback<Entry, Entry, IMiniLcmApi?, bool>((b, a, _, _) => { capturedBefore = b; capturedAfter = a; })
             .ReturnsAsync(after);
 
-        await _normalizingApi.UpdateEntry(before, after, onlyIfUnchanged: true);
+        await _normalizingApi.UpdateEntry(before, after, api: null, onlyIfUnchanged: true);
 
         AssertNormalizedToNfd(capturedBefore, before);
         AssertNormalizedToNfd(capturedAfter, after);
