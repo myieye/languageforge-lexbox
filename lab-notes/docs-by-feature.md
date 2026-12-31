@@ -1,10 +1,26 @@
-# User docs on batch 26: what changed, and where each passage belongs
+# User docs on batch 33: what changed, and where each passage belongs
 
-Branch `claude/lab-docs-on-batch26`, cut from `claude/lab-batch26-lane2` at b61387e11. Checked on December 30, 2026 in the demo
-project and in FwLiteWeb with the example project and a sena-3 FieldWorks project, at 1280 × 800 and at 390 × 800.
-The backend was the build of batch 26 at a21553e76. Not checked: a project on Lexbox (login, sync, roles), a real phone, recording.
+Branch `claude/lab-docs-on-batch33`, cut from `claude/lab-batch33-lane2` at 8966b5c2e. Checked on December 31, 2026 in the running
+app (FwLiteWeb, with merging in Harmony projects off, as it ships) with the example project, and sena-3 as a Harmony project and as a FieldWorks
+project, at 1280 × 800 and 390 × 800, and in the demo project. Not checked: a project on Lexbox (login, sync, roles), a real phone, a real
+screen reader, the texts for a file that hasn't arrived (read in the code).
 
-## Changed here, by pull request
+## Changed on batch 33, by pull request
+
+| Page | Change | Belongs to |
+| --- | --- | --- |
+| comments.md | The button that sends a comment | #186, there |
+| record-audio.md | Listen, then **Save audio** or **Discard** | #197, there |
+| record-audio.md | **This file hasn't arrived yet** | #414, but the page only exists from #197 on |
+| getting-started.md | The order of the results | #127 (its rule is in #125), there |
+| merge-words.md, "Someone else merged the word I was working on" | A merge made in FieldWorks comes as moves and a delete, so FieldWorks Lite says **This word was deleted**. The page claimed more | here only; on #389 once its switch is decided |
+| activity.md | Restoring from there | #406 or #144, but the page only exists on #198 |
+| keyboard.md | Arrow keys in every list, screen readers | #412, but the page only exists on #351 |
+| merge-words.md, technical/sync/harmony.md | What happens to a text written in a merged word, and **Text kept automatically after merging “...”** | #407, there and **not here**: it can only be seen with merging switched on |
+
+When #407 is merged here, its passage and the rewritten last section of merge-words.md meet. While merging is off, keep the section from here.
+
+## Changed on batch 26, by pull request
 
 | Page | Change | Belongs to |
 | --- | --- | --- |
@@ -33,7 +49,7 @@ The removed texts are in git: `git show b61387e11:docs/site/fw-lite/<page>`.
 | --- | --- |
 | `new-dictionary` | start-a-dictionary.md, and its links in index.md, getting-started.md and faq.md |
 | `comment-on-meaning` | comments.md, "Comments on one meaning or example" |
-| `OfferMergingInCrdtProjects` | merge-words.md, "I merged two words by mistake" with **Undo merge**, and "I merged two words, and now both are there again"; review-words.md, the bullet about merging |
+| `OfferMergingInCrdtProjects` | merge-words.md, "I merged two words by mistake" with **Undo merge**, and "I merged two words, and now both are there again"; review-words.md, the bullet about merging; what #407 says in merge-words.md about texts written in a merged word |
 | `plugins` | add-words.md, the two Swadesh lists |
 
 ## What a user sees, and its page
@@ -45,9 +61,12 @@ The removed texts are in git: `git show b61387e11:docs/site/fw-lite/<page>`.
 | Mark reviewed, "to review" | review-words.md |
 | Meaning index | meaning-index.md |
 | First view, default view, custom views, read-only fields, Display as | getting-started.md, views.md |
-| Restore, undo a change, older version | faq.md |
+| Restore a word, a meaning or an example, undo a change, older version | faq.md |
+| Tasks, filters | tasks.md, filter-words.mdx |
+| Larger text, screen readers | faq.md, keyboard.md |
+| A file that hasn't arrived | record-audio.md |
 | Turn on audio, recordings in the field | record-audio.md, getting-started.md |
-| Search in definitions and custom fields, filters that hide words, letters, gloss sort, next word, "13 of 56" | getting-started.md |
+| Search in definitions, notes and custom fields, the order of the results, a filter by one field, filters that hide words, letters, gloss sort, next word, "13 of 56" | getting-started.md |
 | Add as new meaning, morph type, subsenses, unsaved text, changed by others | getting-started.md |
 | Sync status, no access, not on Lexbox | how-sync-works.mdx |
 | Custom fields | custom-fields.md |
@@ -62,7 +81,35 @@ Without a page, as on develop: Dashboard, Media manager and pictures.
 tasks.md and filter-words.mdx are in #394 as they fit `develop`. The rest came with: #167 (closing a task saves, skipped text is kept),
 #334 (read-only fields have no task), #162 (**Clear filters**, a button for each filter, **Show all**), #309 (**To review**), #376 (**Incomplete words**).
 
-## Seen in the app, not fixed
+The screenshots were taken again with `task docs:screenshots`: they show the same as before, only the font is drawn differently on this
+machine, so the old files stay.
+
+## Seen on batch 33
+
+Fixed, each with a test, on its pull request and here:
+
+1. **"Local only", "Only on this device" and "Audio saved locally"** for the same thing. Now "on this device" everywhere (#332).
+2. **The example project called its languages "en" and "de"** where the name is shown: Tasks said "en Eng" beside "French fr", Add words "Word de" (#384).
+3. **Dashboard:** two cards beside each other counted different words, 4 / 9 for examples and 6 / 8 for parts of speech. A word without a meaning only counts in the card for meanings now (#384).
+4. **Activity called a recorded word "(no headword)"** in the FieldWorks Lite view. Now "(no text)" (#198).
+5. **After restoring a meaning or example** nothing said that it worked, but it does for a word (#406).
+6. **The filters said "after the words"** in the FieldWorks Classic view (#398).
+7. **What's new:** the line about comments had no **Read more**, though there is a page (here only: #327 doesn't have the page).
+
+Not fixed:
+
+1. **One box, two words:** it says "Filter 1,462 words", but the keyboard shortcuts and the guide call it search, and the button in it opens "Filters".
+2. **"Reset" in the filters and "Clear filters" above the list** do the same.
+3. **Two kinds of message for the same act:** "Traube was deleted. You can also restore it later in Activity." for a word, "Meaning deleted, apple tree" for a meaning, which can also be restored later but doesn't say so.
+4. **A meaning without a text** is "No gloss" in the list by gloss and "Untitled" in Activity.
+5. **Activity in a project that is on no server:** each row says "Not synced" with a crossed-out cloud, for good. It looks like a fault.
+6. **After a recording:** "Discard" (record again) and "Cancel" (leave without saving) stand on one screen and sound the same. The length "01.92" has no unit.
+7. **Empty examples count as examples.** FieldWorks makes them easily: sena-3 has 1,297 examples, 1,087 of them without a sentence. So "Missing: Example sentences" finds no bird, and the dashboard says 1,083 of 1,462 words have examples, while only 125 have one with a text.
+8. **"Headword A-Z"** in the sort menu and **"Vernacular / Analysis writing systems"** on the dashboard are specialist words in the FieldWorks Lite view.
+9. **In the filters, "Match diacritics exactly" is a switch and "Also search definitions..." below it a checkbox.**
+10. **In a task, the last field touches the row of buttons** at 1280 × 800: its lower edge is cut off until you scroll.
+
+## Seen on batch 26, all fixed since
 
 **December 30, on claude/lab-small-faults-3: all twelve are fixed there.** 1, 2, 3 (filters), 4 and 9 are #384; 12 is #386; 7 is on #298, 8 on #309, 6 on #198, 11 on #349 and #375. 3 (dashboard) is claude/lite-words-on-dashboard and 10 is claude/add-meaning-in-page. 5 exists only where #332 or #376 meets #351: whoever merges them changes "New Word" in `KeyboardShortcutsDialog.svelte`. In 6, only the history says what was written then; the activity goes on using today's names on purpose.
 
