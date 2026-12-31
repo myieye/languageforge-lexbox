@@ -21,3 +21,4 @@ rules stay (25bfade147cb), number +2 (e861825e69ec), type not taken out (ddab659
 ## Open
 - Fixes: #200 at 8d80d1b96 (sorting rules, body updated), new draft #420 at f5972756d (font, on develop). Both pushes start the usual pull request CI, not looked at. Both merged into the lab branch.
 - Finish the run: /tmp/run/r5/loop.sh, then /tmp/run/r5/page.py writes lab-notes/replays.md. bin3 = the last commit with a changed list (5f0db1e9c379 taken off: its references have no type).
+- DONE 15:43: second run complete, 272 of 272 green, 20 of 20 judged green.
