@@ -51,7 +51,7 @@ export function useDeletedNotice() {
         ? gt`Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`
         : known ? undefined : gt`You can also restore it later in Activity.`,
       timeout: known ? 'infinite' : 'long',
-    }));
+    }), {isOnlyWay: !!known});
   }
 }
 
@@ -85,6 +85,6 @@ export function useDeletedPartNotice() {
     openNotice.show(entry.id, () => AppNotification.displayAction(title, {
       label: gt`Restore`,
       callback: () => void restore(part.id),
-    }, {description: name || undefined, timeout: 'long'}), part.id);
+    }, {description: name || undefined, timeout: 'long'}), {partId: part.id});
   };
 }

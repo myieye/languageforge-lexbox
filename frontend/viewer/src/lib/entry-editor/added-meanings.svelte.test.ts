@@ -278,6 +278,17 @@ describe('undo', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the message that is the only way to get a word back', async () => {
+    const all = setup();
+    const dismissDeletion = vi.fn();
+    all.openNotice.show('deleted', () => dismissDeletion, {isOnlyWay: true});
+    await addAndOffer(all);
+    expect(dismissDeletion).not.toHaveBeenCalled();
+    all.openNotice.show('other', () => vi.fn(), {isOnlyWay: true});
+    expect(dismissDeletion).toHaveBeenCalledTimes(1);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
   it('asks first when it was edited since', async () => {
     const all = setup();
     const confirm = vi.fn(() => Promise.resolve(false));
