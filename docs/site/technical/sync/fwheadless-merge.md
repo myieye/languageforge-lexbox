@@ -103,6 +103,7 @@ has already been deleted in FieldWorks. Harmony then deletes what was moved, but
 So [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/LateMoves.cs) first creates it again in Harmony
 where it was at the last merge, with what FieldWorks Lite changed in it since then and with its links to complex forms.
 It doesn't do that when somebody in FieldWorks Lite deleted it, or what it was in at that time.
+If somebody has restored the deleted entry in FieldWorks Lite meanwhile, what was moved goes into the restored entry instead.
 
 **When FieldWorks swaps a lexeme form.** "Swap Lexeme Form with Allomorph" makes another object the lexeme form, but FieldWorks Lite
 only stores the lexeme form's text, not which form it is. So the snapshot also has the id of each word's lexeme form. Before the entries are

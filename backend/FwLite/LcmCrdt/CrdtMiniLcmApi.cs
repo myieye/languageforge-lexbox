@@ -1,5 +1,7 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Harmony;
 using LcmCrdt.MiniLcmImp;
+using Microsoft.EntityFrameworkCore;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Media;
 using SIL.Harmony;
@@ -30,7 +32,9 @@ public partial class CrdtMiniLcmApi(
     CrdtCustomFieldApi customFieldApi,
     CrdtReversalEntryApi reversalEntryApi,
     CrdtReviewApi reviewApi,
-    DataModel dataModel) : IMiniLcmApi
+    DataModel dataModel,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
+    HarmonyChangeWriter changeWriter) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
@@ -38,6 +42,8 @@ public partial class CrdtMiniLcmApi(
     public CrdtMergeApi Merges => mergeApi;
     /// <inheritdoc cref="DataModel.FindSkippedChange"/>
     public Task<SkippedChange?> FindSkippedChange() => dataModel.FindSkippedChange();
+    /// <inheritdoc cref="EntryRestoreService.RestoreEverybodysLateParts"/>
+    public Task<Guid[]> RestoreEverybodysLateParts() => new EntryRestoreService(dataModel, dbContextFactory, this, changeWriter).RestoreEverybodysLateParts();
 
     #region WritingSystemApi
     public Task<WritingSystems> GetWritingSystems()

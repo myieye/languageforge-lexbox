@@ -177,7 +177,24 @@ public class EntryRestoreService(
         return [.. changed];
     }
 
-    private async Task<bool> RestoreLateParts(LcmCrdtDbContext db, Guid entryId)
+    /// <summary>
+    /// The same whoever restored the entries or changed the parts, and whenever they arrived. For the sync with FieldWorks, which would delete the parts there
+    /// before a device of their authors does this. If one does it as well, the result is the same.
+    /// </summary>
+    public async Task<Guid[]> RestoreEverybodysLateParts()
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        var entryIds = await GetRestoredEntryIds(db);
+        if (entryIds.Count > 0) entryIds.IntersectWith(await GetEntryIdsWithLostParts(db));
+        var changed = new List<Guid>();
+        foreach (var entryId in entryIds.Order())
+        {
+            if (await db.Entries.AnyAsync(e => e.Id == entryId) && await RestoreLateParts(db, entryId, ofEverybody: true)) changed.Add(entryId);
+        }
+        return [.. changed];
+    }
+
+    private async Task<bool> RestoreLateParts(LcmCrdtDbContext db, Guid entryId, bool ofEverybody = false)
     {
         await using var history = await PartsHistory.Load(dataModel, db, entryId);
         var clientId = changeWriter.ProjectData.ClientId;
@@ -201,7 +218,7 @@ public class EntryRestoreService(
         }
 
         Guid[] partIds = [.. senses.Select(s => s.Id), .. examples.Select(e => e.Id), .. links.Select(l => l.EntityId)];
-        if (partIds.Length == 0 || !(history.IsRestoredBy(clientId) || partIds.Any(id => history.IsChangedBy(id, clientId)))) return false;
+        if (partIds.Length == 0 || !(ofEverybody || history.IsRestoredBy(clientId) || partIds.Any(id => history.IsChangedBy(id, clientId)))) return false;
         await changeWriter.AddCommit(
         [
             ..senses.Select(s => Undelete.Sense(s.Id, s.EntryId)),
