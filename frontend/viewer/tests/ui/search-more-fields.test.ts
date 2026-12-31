@@ -114,7 +114,12 @@ test.describe('Results from definitions and examples', () => {
   test('from the label Up goes to the row above it, and Down to the first one under it', async ({page}) => {
     const {list, label, button, moreRows} = parts(page);
     await list.searchInput.fill(DEFINITION_WORD);
-    await button.press('Enter');
+    await expect(async () => {
+      // hidden until the list has measured it, and until then the focus stays in the search box, where Enter does something else
+      await button.focus();
+      await expect(button).toBeFocused({timeout: 300});
+    }).toPass({timeout: 5000});
+    await page.keyboard.press('Enter');
     await expect(moreRows.first()).toBeVisible();
     await expect(label).toBeFocused();
     // The list hides new rows until it has measured them, and a hidden row can't take the focus
