@@ -15,6 +15,7 @@ import {
   type PluginWriteOperation,
 } from './plugin-api-types';
 import type {PluginStorage} from './plugin-local-data';
+import {applyEdit} from '$lib/entry-editor/merge-edit';
 import {gt} from 'svelte-i18n-lingui';
 
 export interface PluginHostCallbacks {
@@ -260,9 +261,10 @@ export class PluginApiAdapter implements PluginApiMethods {
       }))),
     }, 'The user declined these changes');
     const results: PluginEntry[] = [];
+    const written = new Map<string, IEntry>();
     for (const p of prepared) {
       try {
-        results.push(await p.apply());
+        results.push(await p.apply(written));
       } catch (error) {
         if (!results.length || !(error instanceof PluginApiException)) throw error;
         // or a plugin that tries the whole batch again creates entries twice
@@ -472,9 +474,13 @@ export class PluginApiAdapter implements PluginApiMethods {
     return {
       operation: {kind: 'updateEntry', before, after, summary},
       identifiedBy: current,
-      apply: async () => {
-        const saved = await this.api.updateEntryIfUnchanged(before, after);
+      apply: async (written) => {
+        // An earlier operation of the batch isn't somebody else's change
+        const own = written?.get(before.id);
+        const [start, result] = own ? [own, applyEdit(before, after, own)] : [before, after];
+        const saved = await this.api.updateEntryIfUnchanged(start, result);
         if (!saved) throw changedMeanwhile();
+        written?.set(before.id, result);
         return (await this.withHeadwords([saved]))[0];
       },
     };
@@ -498,7 +504,8 @@ interface PreparedWrite {
   operation: PluginWriteOperation;
   /** Names the entry in a batch summary: the stored entry for updates, so a plugin can't relabel it. */
   identifiedBy: IEntry;
-  apply: () => Promise<PluginEntry>;
+  /** @param written what the plugin made of the entries that it changed earlier in the same batch */
+  apply: (written?: Map<string, IEntry>) => Promise<PluginEntry>;
 }
 
 /** headword = citationForm (undecorated), else lexemeForm with the morph type's affix tokens. */
