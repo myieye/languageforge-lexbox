@@ -14,3 +14,7 @@ Save refused (#399):
 #370/#383: 20 author tie rule differs between replay and snapshot; 21 order at the end/beginning; older client
 #390/#392/#400: 22 new save flag not passed by autosave after the dialog -> overwrites or endless refusal; 23 base text after first save is stale -> refuses own text; 24 dialog kept after teardown opens twice
 Merges: 25 dropped lines, dup tests, generated TS types stale, i18n
+- Added by coordinator: tests/ui/add-meaning-drafts.test.ts:224 red in WebKit run 52862195915 (click times out): real or test?
+- 00:06 PROVED+fixed: example moved alone into other word overwritten/deleted (CRDT); part of speech/custom texts of a moved sense overwritten in FwData. ReplacedValues.WithWhatMoved, both backends. To port to #399 (claude/save-names-its-start).
+- WebKit add-meaning-drafts:224: test race: fixed delay 1.5 s was over before slow WebKit clicked Cancel; button was enabled and uncovered. Test holds the answer now.
+- Extending RandomMergeSyncTests with moves by Lite (#391).
