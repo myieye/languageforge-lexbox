@@ -149,7 +149,7 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 - A real lack of memory (only made up), and a disk that fills up during a Send/Receive
 - The deployed service in Kubernetes with the real Lexbox and Postgres; real apps on phones, Mac or Windows
 - A large project on a phone, on a slow server, or with the real Send/Receive
-- #258 is only in the simulator branch, not in this set. A kill in the middle of a Send/Receive without it can undo what FieldWorks users sent, as on develop
+- #258 isn't in `claude/lab-groundwork-together`, only in `claude/lab-groundwork-more` and the simulator branch. A kill in the middle of a Send/Receive without it can undo what FieldWorks users sent, as on develop
 - `cross.py` fakes Send/Receive and Lexbox; only the simulator has the real LfMergeBridge
 - Pictures and other files
 

@@ -23,12 +23,14 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 | 12 | #118 5b35d0006 | Deleting a meaning in FW Lite no longer deletes its submeanings, and a link to one of them no longer stops every sync. The same for domains and complex form types | `SyncTests.cs` |
 | 13 | #138 95c58c70c, after #118 | A sync no longer hangs when a meaning was moved among its own submeanings. That also held up all other projects, because the server syncs one at a time | none |
 | 14 | #158 319ac1661 | A list item or writing system without a name no longer stops the import or every sync | none |
-| 15 | #258 ae1290397, after #180 | When FwHeadless is stopped in the middle of a Send/Receive, for example by a deployment, the next sync no longer undoes what FieldWorks users have sent | 4 files; #258 says how |
+| 15 | #258 ae1290397, after #180, and 913212918 for both together | When FwHeadless is stopped in the middle of a Send/Receive, for example by a deployment, the next sync no longer undoes what FieldWorks users have sent | 4 files; #258 says how |
 
 **Release all of it at once.** #267 needs #123 and #180, and #269 and #275 need #267. #324 and #164 don't need each other to be safe, and their order doesn't matter, but both belong in this release: with #324 alone, projects that load at once still fail as today. Rows 12 to 15 store nothing new, and everything else works without them.
 
 ## What to deploy first
 1. **Lexbox with FwHeadless.** 2. **The apps,** a few days later if nothing is wrong. For this release the other order works too, tested both ways. From the next release on, the server must always come first.
+
+**Update FwHeadless while no project is syncing.** Kubernetes gives a running sync 30 seconds and then stops it, and the version that runs today leaves no trace of where it was. If that hits the moment in which it rebuilds the project's file after a Send/Receive, the next sync undoes what FieldWorks users have just sent. For a project file of 54 MB that was a quarter of the time of a Send/Receive that brings something in. #258 prevents that for its own Send/Receives, not for the last one of the old version. In the log, a running sync has "About to execute sync request" without "Sync job result" or "Sync job failed" after it.
 
 ## What users will notice
 - **The first opening of a project takes longer, once.** With 21,000 words 34 seconds instead of 3, and up to 460 MB of memory, on a computer with 4 cores. Small projects take a moment. Closing the app in between does no harm.
@@ -54,9 +56,9 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 
 ## How to go back
 - **Not to the version of December 1, the last one with a release tag.** FwHeadless can't open a project any more once this version has opened it ("no such column: c.Hash"). **The app does open it and shows every word, without a warning, but it can't save:** each change fails with that message while the text stays in the field, so it looks saved, and syncing fails too. The cause is a migration that develop has had since December 18, not this release. Nothing is damaged, and the new version still opens the project, unsent edits included. So **for people who come from December 1, repair forwards**, tell them not to start an old copy again, and keep a backup of FwHeadless's project folders from before the rollout.
-- **To a build of develop from December 18 or later: works.** It rebuilds each project once more. For FwHeadless, first look for `pending_merge/state.json` in the project folders and let those projects sync. An app needs 48 seconds and 1.4 GB of memory for 21,000 words, which a phone may not manage.
+- **To a build of develop from December 18 or later: works.** It rebuilds each project once more. For FwHeadless, first look for `pending_merge/state.json` and `fw/.hg/unfinished-send-receive` in the project folders and let those projects sync: an older build can't finish either. An app needs 48 seconds and 1.4 GB of memory for 21,000 words, which a phone may not manage.
 - **A project that #324 stopped would sync again on an older build, and lose what that build can't read.** Repair such projects first.
 - **After a later release with new kinds of changes, never go back to before this one.** FwHeadless would delete in FieldWorks what it can't read.
 
 ## Not tested
-Phones, Windows and Mac; the deployed service with the real Lexbox; FieldWorks itself opening the result; #258 with a large real project or a power cut.
+Phones, Windows and Mac; the deployed service with the real Lexbox; FieldWorks itself opening the result; #258 with a power cut.
