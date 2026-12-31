@@ -172,7 +172,7 @@
           <DictionaryEntry {entry} headwordClass="text-2xl" highlightSenseId={subject?.sense?.id} highlightExampleId={subject?.exampleSentence?.id} hideExamples={task.subjectType !== 'example-sentence'}/>
         {/if}
       </div>
-      <div class="flex flex-col gap-4 p-4 pb-0">
+      <div class="flex flex-col gap-4 p-4 pb-1">
         <Separator/>
         {#if taskWs}<p class="-mb-3"><WritingSystemName ws={taskWs} /></p>{/if}
         <p class="text-lg">
