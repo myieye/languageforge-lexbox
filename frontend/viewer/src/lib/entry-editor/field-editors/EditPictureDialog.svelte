@@ -6,8 +6,8 @@
   import {Button} from '$lib/components/ui/button';
   import PictureImage from './PictureImage.svelte';
   import {ACCEPTED_PICTURE_TYPES} from './picture-formats';
-  import {downloadPictureFile, mergePicture} from './picture-actions';
-  import {gt, t} from 'svelte-i18n-lingui';
+  import {downloadPictureFile, notifyCaptionNotSaved, type PictureContent} from './picture-actions';
+  import {t} from 'svelte-i18n-lingui';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useWritingSystemService} from '$project/data';
@@ -29,9 +29,9 @@
     /** Uploads a replacement file and returns its mediaUri (or null if rejected). Does NOT touch
         the model — the new image is only previewed until Submit. */
     onUploadReplacement: (file: File) => Promise<string | null>;
-    /** Applies the buffered edits (caption + replaced image). Returns whether the submit succeeded,
+    /** Applies the buffered edits (caption + replaced image) since `before`. Returns whether the submit succeeded,
         i.e. whether the dialog may close (a new-picture upload can fail and must stay open). */
-    onSubmit: (after: IPicture) => boolean | Promise<boolean>;
+    onSubmit: (before: PictureContent, edited: PictureContent) => Promise<boolean>;
     /** Deletes the picture immediately (has its own confirmation); independent of Submit. Returns a
         promise that resolves once the delete — or its cancellation — has settled. */
     onDelete: () => Promise<void>;
@@ -63,11 +63,8 @@
       captionAtOpen = current;
       caption = structuredClone(merged);
       mediaUri = mediaUriAtOpen = picture.mediaUri;
-      if (conflicts.length) {
-        const text = conflicts.flatMap((c) => c.texts).join('\n');
-        AppNotification.error(gt`Some of your last changes to "${gt`Caption`}" were not saved`, text, text);
-        drafts.delete(draftId);
-      }
+      notifyCaptionNotSaved(conflicts);
+      if (conflicts.length) drafts.delete(draftId);
     },
   );
 
@@ -152,7 +149,7 @@
     submitting = true;
     try {
       const before = {caption: captionAtOpen, mediaUri: mediaUriAtOpen};
-      const ok = await onSubmit(mergePicture(before, {caption: $state.snapshot(caption), mediaUri}, $state.snapshot(picture)));
+      const ok = await onSubmit(before, {caption: $state.snapshot(caption), mediaUri});
       if (ok) discard();
     } finally {
       submitting = false;
