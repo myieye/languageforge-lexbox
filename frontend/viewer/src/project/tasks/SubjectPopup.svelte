@@ -113,6 +113,9 @@
     return task.isComplete(subjectEntity);
   }
 
+  const uid = $props.id();
+  // The preview marks the meaning by its colour only
+  const meaningNumber = $derived(entry && entry.senses.length > 1 && subject?.sense ? entry.senses.findIndex(s => s.id === subject?.sense?.id) + 1 : 0);
   let form = $state<HTMLFormElement>();
   $effect(() => {
     if (!form) return;
@@ -121,7 +124,8 @@
     untrack(() => {
       const candidates = [...inputs].filter(input => input.checkVisibility()
         && (input instanceof HTMLInputElement ? !input.readOnly : input.isContentEditable));
-      const target = candidates.find(input => !(input instanceof HTMLInputElement ? input.value : input.textContent)) ?? candidates[0];
+      const target = candidates.find(input => !(input instanceof HTMLInputElement ? input.value : input.textContent)) ?? candidates[0]
+        ?? form?.querySelector<HTMLElement>('[role="combobox"]'); // nothing to type in, such as a part of speech
       target?.focus();
       // WebKit scrolls only a contenteditable's caret line into view, leaving the field's bottom cut off
       target?.scrollIntoView({block: 'nearest'});
@@ -130,7 +134,7 @@
 </script>
 
 <Drawer.Root bind:open={() => !!entry, open => {if (!open) entry = undefined;}}>
-  <Drawer.Content class="mx-auto max-w-4xl">
+  <Drawer.Content aria-labelledby="{uid}-prompt" class="mx-auto max-w-4xl">
     <XButton onclick={() => entry = undefined} class="absolute right-2 top-2 z-10" />
     <Drawer.Header class="flex-row flex-nowrap items-center gap-3 pe-10">
       <Progress value={completed} max={total} class="h-3 flex-1" aria-label={$t`Progress`} aria-valuetext={$t`${completed} of ${total} done`} />
@@ -139,19 +143,23 @@
     </Drawer.Header>
     <!-- Without this a tall entry on a short screen pushes the field and buttons off the bottom. -->
     <div class="min-h-0 overflow-y-auto">
-      <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4">
+      <div id="{uid}-word" class="mx-2 md:mx-4 shadow-inner rounded-md p-4">
         {#if entry}
           <DictionaryEntry {entry} headwordClass="text-2xl" highlightSenseId={subject?.sense?.id} highlightExampleId={subject?.exampleSentence?.id} hideExamples={task.subjectType !== 'example-sentence'}/>
         {/if}
       </div>
       <div class="flex flex-col gap-4 p-4 pb-0">
         <Separator/>
-        <p class="text-lg">
+        {#if meaningNumber}
+          <span id="{uid}-meaning" class="sr-only">{pt($t`Sense`, $t`Meaning`, viewService.currentView)} {meaningNumber}</span>
+        {/if}
+        <p id="{uid}-prompt" class="text-lg">
           {pt(task.prompt, viewService.currentView)}
         </p>
         {#if subject}
           {#key subject}
-            <form bind:this={form} onsubmit={(e) => {e.preventDefault(); void onNext()}}>
+            <!-- Named after the word: the focus goes into the form of each next one, and nothing else says which word that is -->
+            <form bind:this={form} role="group" aria-labelledby="{uid}-word {uid}-meaning" onsubmit={(e) => {e.preventDefault(); void onNext()}}>
               <!--        lets us submit by pressing enter on any field-->
               <input type="submit" style="display: none;"/>
               <Editor.Root bind:this={editor}>

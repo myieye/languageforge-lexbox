@@ -104,11 +104,17 @@ for (const {device, viewport} of [
 test('a word in the list, a field and its meaning say what they are', async ({page}) => {
   const project = new DemoProjectPage(page);
   await project.goto();
+  // Only the rows in sight exist, so the list says how many there are, and each row which one it is
+  await project.entriesList.scrollToEnd();
+  const last = await project.entriesList.entryRows.last().getAttribute('aria-rowindex');
+  expect(Number(last)).toBeGreaterThan(1000);
+  await expect(project.entriesList.table).toHaveAttribute('aria-rowcount', last!);
+  await project.entriesList.scrollToPercent(0);
+
   const row = project.entriesList.entryRows.filter({hasText: 'to cross a body of water'}).first();
   await row.focus();
   expect(await focused(page)).toMatchObject({role: 'row', name: 'ambuka to cross a body of water Verb'});
 
-  await expect(project.entriesList.table).toHaveAttribute('aria-rowcount', String(await project.api.countEntries()));
   const number = Number(await row.getAttribute('aria-rowindex'));
   await row.press('ArrowDown');
   await expect(page.locator(':focus')).toHaveAttribute('aria-rowindex', String(number + 1));
@@ -180,12 +186,22 @@ test('the focus goes to the recording when it is stopped', async ({page}) => {
   await expect(dialog.locator('button:has(.i-mdi-pause, .i-mdi-play)')).toBeFocused();
 });
 
-test('the focus goes to the name of the task that was opened, and back', async ({page}) => {
+test('the focus goes to the name of the task that was opened, to the word, and back', async ({page}) => {
   await new DemoProjectPage(page).goto();
   await page.getByRole('button', {name: /^Tasks/}).click();
   const main = page.getByRole('main');
   await main.getByRole('button', {name: /^Part of speech/}).press('Enter');
   await expect(main.getByRole('heading', {name: 'Part of speech', level: 1})).toBeFocused();
+
+  await main.getByRole('row', {name: /^anji/}).press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('combobox', {name: /^Part of speech/})).toBeFocused();
+  // Nothing else says which word and meaning it is about
+  expect((await focused(page)).groups[0]).toMatch(/^anji 1 · Interrogative Eng what\?.* Meaning 2$/);
+  await expectNoViolations(page, 'word of a task');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
   await main.getByRole('button', {name: 'Back to tasks'}).press('Enter');
   await expect(page.locator(':focus')).toContainText('Part of speech');
 });

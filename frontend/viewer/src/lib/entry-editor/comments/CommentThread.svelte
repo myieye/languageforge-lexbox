@@ -77,7 +77,9 @@
 >
   <Collapsible.Root open={expanded} onOpenChange={onOpenChange}>
     <div class="flex items-center gap-2 pe-3.5">
+      <!-- Open, it shows only the initials: the text is below -->
       <Collapsible.Trigger
+        aria-label={expanded && firstComment ? [firstComment.authorName, firstComment.text].filter(Boolean).join(': ') : undefined}
         class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2.5 ps-3.5 text-start [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
       >
         {#if firstComment}

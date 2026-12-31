@@ -117,7 +117,7 @@
   {#snippet title()}
     <div class="text-lg flex gap-2 items-center">
       <FwLiteLogo {@attach devModeToggle} size={32}/>
-      <h3>{$t`Dictionaries`}</h3>
+      <h1>{$t`Dictionaries`}</h1>
     </div>
   {/snippet}
 
@@ -166,7 +166,7 @@
     </div>
     {/snippet}
 </AppBar>
-<div class="mx-auto md:w-full md:py-4 max-w-2xl">
+<main class="mx-auto md:w-full md:py-4 max-w-2xl">
   <div class="grow hidden md:block"></div>
   <div class="project-list">
     {#await projectsPromise}
@@ -231,13 +231,13 @@
               </Anchor>
             </DevContent>
             {#if !projects.some(p => p.name === exampleProjectName)}
-              <ListItem icon="i-mdi-book-plus-outline" class="mb-2" onclick={() => createDemoProject()} loading={createDemoProjectLoading}>
+              <ListItem role={undefined} icon="i-mdi-book-plus-outline" class="mb-2" onclick={() => createDemoProject()} loading={createDemoProjectLoading}>
                 <span>{$t`Create Example Project`}</span>
               </ListItem>
             {/if}
             <OpenFromFolderItem {refreshProjects}/>
             <DevContent>
-              <ListItem
+              <ListItem role={undefined}
                 icon="i-mdi-book-plus-outline"
                 class="mb-2 bg-transparent shadow-none hover:shadow-none border-2 border-dashed border-muted-foreground/40"
                 onclick={() => createProjectDialog?.openDialog()}>
@@ -292,7 +292,7 @@
       {$t`Learn more`}
     </button>
   </p>
-</div>
+</main>
 
 <style lang="postcss">
   @reference "#app.css";
