@@ -2,7 +2,7 @@
 
 The sync checks can replay 521 commits of a FieldWorks history. A normal run takes 26. This lists every commit that has been through it, so that the next one can continue. State of December 31, 2026, on `claude/lab-replays-3`.
 
-**521 replayed, 0 never.** No replay crashed. The first 272 have no finding that isn't on the list in `Replay/ReplayKnownFailures.cs`. Of the 249 after them, 20 have findings that are only proposed below, so these fail until somebody has judged them. No person has approved the entries under `OutsideTheNormalRun`.
+**521 replayed, 0 never.** Of the first 272, 59 have run a second time, on newer code (see below). An agent has judged the proposals of the last 249, and Tim hasn't yet. No person has approved the entries under `OutsideTheNormalRun`.
 
 ## Normal run
 
@@ -84,7 +84,25 @@ On `claude/lab-batch32` at fc22d76ea, all 249 that were left. First, 12 replays 
 - No finding (229): 755231cf4c83 9dc54cab1e4b 17f61eb92625 e8bd972ea329 327879690a25 7dd67d11dfa1 0783ed6122a5 de785e3a81e7 e5cf61f6015f 76069c7587e6 a3f9a0578b14 6bc844b91ec5 197eee04d616 ec041251f81a a416783a140e 35501684ca9d 931191ed3814 37a2db4d6399 02537975cb57 a5bd863abcd1 7c8fbb3ffde2 6df1887b80d1 af1431887b93 d02973666983 e9d276ece6a0 4375880126b8 c1eac09884fa c868174ac89b 77b809007af5 437927e1c472 d3c6200688c7 f4579d94d026 926ee543c867 be806ab198a1 dcd013b65b83 915cc8769587 0eea655bf53e a01be7c0a2f9 4102ac2177d2 e052b6fe30f5 260d5f784c66 257fd0fe776f a7af3b4292bc 61678e73fadf 73c810bb17b6 0ca749f42b4a 4df06e08424d 9c023dd97395 e3140fd2fd90 6606dab32664 8079fb975670 78b7995a8421 fd636461647e 56ed9d7e45f8 fa903e71e869 c6891da9b654 7ccde7eec0d0 b41d5a63ebc1 f59800dd38e6 92d45e073859 31a6d2faf8bd 3294d6c6a14a d8ba6a3601dc f4c1135f1be6 289f2268bd19 a136e87d4482 39a4aae8fc82 005c628f872a a34a7c581b65 e25f787e9b97 62b444dd5fcb 1d3618840fe6 5fd8f983c91a b2c5ece17034 ec889f2c4a86 b7bcf56c4782 081b77f4d848 489338fa6204 bed0f6748fd1 755538df488b 138150e12ee0 83f141fcb5b1 bbf6f508be5f d8369e11045a f00900baaf77 2f211a06308a 4d65738ca7a4 931023e658d5 4ca6740ff37f 42223561a45e 7c8fa88ef2ee 29e49637d678 6fa9aa0b1fb6 96399829abe8 3bc37209cbde b7dd66965df8 a5885acfe1ef e530366291c8 3de30db190c0 dd73a4d5d1ef b130a90d8b53 ca14d6192afa c9f3c1a4c6ac 1e0012679872 93e5c06e429e 6f96a68f4753 bf86de31bb4d 7a11e0b67c21 524e90fb1ef9 2cea0deb43d0 3e70d601c3c7 7c430b3fb822 26b4a6c0fc9d 82137d2967c7 80099a6dde0a f4e5dcb3b177 956defe3f1e3 5208b2497d94 155c0c14ae9a 289f018c5a36 0889b4e296eb 8e18975a1509 1d33bdd65fe3 fab76e525690 518e53431068 a4b125fdbd3c 0901589bef11 962d36651f18 c6a06900599d 634427159629 cede42fdedb8 ff0015c9b103 90ae71cc506d de85e478b57a a45f93bd4583 68c04700a832 98386656c1b3 83ddf70531c0 fdc24576f0b4 7c740c9dc9f3 1c6b8af242cc 45e5efdf3ff0 8a45f07000f8 57fc6c2940cc 2cf7ca615467 8708dd2ad1c1 0900074c9023 abfeccb48853 ab6ad450a054 8557172a0f8e 0d5b01302ef7 4b65a1bae194 6aa24dea3384 8604805cf891 f64718a484b1 70a2398692d6 ac9d02aa6af7 426fd2a77e1a 40a735c4f96d 695fe4cc2664 ef17033f5655 5041cd1b6310 b621662ad718 cdcd598158aa e37533fb333e b4b8bf2c24cb dc4d4d7efd47 479ddf761248 9641a0811ec6 35d5820ccba7 a8514ed7c967 7f7af29b2982 42e31c2a1ae0 e8310e4aa9b3 d4d453bb9c90 eb9152e2d86a 2c0668d2a6db 3428d3a0cb02 f7e756b53f15 3aab5d120ce5 ee1ee897bc7e 15ad005bfd4e d0a0ddf4196a 1b73f0e042db 8589cdc12eb3 288ace5f48f1 f7bb445625f6 801a97f49352 772fcb5c3939 5d55aa0313a3 54a5ed99b1cf 85fc555b514a 86b95610ef58 40a5e1d53654 fea202801d11 2e3ae5e0aa5a 809fb7ebdf20 391160e02631 3e47337cbfd3 284d5151ec72 d4aaf872a956 8d3a5f8a9640 47414067ccc9 90aa7cadb8ae b255af832543 2a484a6c86f0 4f1e5cd0aab2 39ed3f2772fe d845f10ba03e 43b5b4b53aeb 4d3a07eeeae1 3e1761a60b5f df7d77966dec 9f39e0ce2a48 e21860b522c0 725b25a20628 c2ca67ab6157 0bf1d333d0b3 5e00c5185350 199e14d65eb3 dc3829db23cb fed5c412e3d1 008f83e7ff44 75a411ba2ba1 358466cac1e9 4e067cd42607 d5c06338afd1 b1e58fbff1aa af32a4e93de0
 - Findings, see below (20): 09b0f242c1e5 d865cc282407 f188666e6051 a26ee69f958b 5098742b99d4 fd0370e20c45 68247cf94b24 e672cfa8db3f d53ec8d70cc1 cb65fd4e63a9 e861825e69ec 66d4ece1d2ad ddab6594f395 25bfade147cb 8cb3a3e2f8c0 1022298e07e8 ad3472e8d25c 80e262c447e8 a0e549c71d8e 5624239f198a
 
-### Proposed for the list, not judged yet
+### Judged
+
+An agent that hadn't proposed them read the files of both commits, and ran all 20 again with the changes below. Of the 20 commits, 4 are on the list and 16 have no finding any more.
+
+- **On the list, not yet approved by Tim:** FLEx deleted a complex form reference with a type and without components, in an entry that stays. Sync takes the type out and leaves an empty reference, as liblcm does. The finding has a name of its own now, `LexEntryRef.(deleted, but only emptied)`, so a type that stays is another finding: ddab6594f395, 66d4ece1d2ad, 5624239f198a, ad3472e8d25c (1 each).
+- **A fault of the sync, fixed: another default font** (8 commits, and 10 of the older ones). The new font had no mark in the file, and the old one kept it. Only the settings of the same machine knew of the new one, so FieldWorks users would have kept the old font. In three commits the files are older, and FieldWorks converts them without the mark; the only font of a file counts as the default now.
+- **The check says what has to happen: references that link nothing** (7 commits). They have to stay as they were. In 25bfade147cb and 8cb3a3e2f8c0 the entry of the new ones is new too, unlike the proposal said.
+- **The check says what has to happen: homograph numbers that FLEx left wrong** (f188666e6051, a26ee69f958b, e861825e69ec). In e861825e69ec two words with the same headword and morph type had 1 and 2, and have 0 and 2 since an edit of both. The sync has to make a wrong number right, without changing the order and without touching anything else.
+- **The check says what has to happen: sorting rules** (25bfade147cb, 8cb3a3e2f8c0). The stored change was read from both databases: it takes the rules of Thai out, and nothing else. On the way back FwLite has to have the rules of the older FLEx project.
+
+**Is it right that sorting rules only go from FLEx to FwLite?** Yes, with one gap that is closed now.
+- Only FieldWorks users can edit them, so FwLite normally holds a copy of what FLEx has.
+- The gap: when a writing system was deleted in FieldWorks, the sync brings it back (upstream issue 3204). It made it new, without its rules, if the machine had no copy of its settings, as after FwHeadless was started again. Then it took them out of FwLite too, and nobody had them any more. Now it comes back with them.
+- Later syncs report nothing: the second one is empty (`SortingRulesSyncTests` and both replays).
+- The order of the word list changes on a device once, when new rules arrive from FLEx, as it should. In these two commits it is an analysis language, so only sorting by its glosses changes.
+
+**Three planted faults, each in a replay with a judged finding, all red:** the rules stay in FwLite (25bfade147cb), a homograph number that is 2 too high (e861825e69ec), a type that isn't taken out (ddab6594f395).
+
+The proposals, as they were:
 
 The count is behind the replay. Each was looked at in the raw files of both commits. None loses anything that a user entered.
 
@@ -106,13 +124,24 @@ The count is behind the replay. Each was looked at in the raw files of both comm
 - **New kind: FLEx gave a writing system its own sorting rules.** These only go from FLEx to FwLite, by design (`UpdateWritingSystemProxy`), and no FwLite user can edit them. FwLite gets them. On the way back, sync can't bring them to the older FLEx project, so it gives FwLite the state of that one again: the stored change takes `IcuCollationRules` out. The same as with reversal entries. 8cb3a3e2f8c0 is the merge that follows 25bfade147cb two minutes later and holds the same edits.
   - `Echo`, `Backward, jsonPatch:WritingSystem`: 25bfade147cb (1), 8cb3a3e2f8c0 (1)
 
+## The first 272 again
+
+They had run on older builds. State: 59 of 272 have run again, the first on `claude/everything` at 7c8ef3323 (as 6692df15c), the others with the judge's changes on top (3e671efad and 91169e5b5). All are green with the list as it is now.
+
+Nothing was found that the list didn't expect. What no longer happens, and why:
+
+- **The product:** the findings about the default font (10 commits), since the fix above.
+- **The checks:** all findings about homograph numbers (8 commits) and about references that link nothing (18 commits). The sync does the same as before, and the replay demands it now.
+- **The full run:** f84968209677, the commit with a merge, was red. The general test synced the merge back to a FLEx project that hadn't made it, while merges aren't repeated, and no server does that. The commit has two tests of its own, and only these run now.
+- Not run again yet (213): f107578de4ff fac44ee798af 8b74151edd13 61e79327ccf5 a812bfe882a3 a8094c9a0b4c 83b9fdc5dd09 aa5475c21480 d4206a7769a6 7c0a91a8f3d5 5fcc62f803db 6f4141322c40 fe23cf6a2f66 d4153ca52d8c d95016652f26 83bdb60fecde 7e78a0808756 a6f833f33eaf 15f75eb9af03 c1cef53a7d2c 9965b4c413fd 7e32ea336740 49fdc9c54ffd ac128ab2114a 5ef6d26db592 cf69f3796da5 30495e3ce79c 0230b8719be1 6192daed173e e617dd76a474 46431225888f 3d3d6492102c 6d53fedf07fb c93f67042186 374edfb2d120 e3a3f92e7352 67c805c09eeb 38ee99cf1304 d2f0459cd6ce 7d341a841af1 5e66522f02bc ee20d4b44b2c 935e6a9e7834 4cebe65071e9 b6e15dc63109 a57a55e0f7d1 24fd8819ca28 ebc1e2ee26cf 624b3fcbe11a da097de322b7 531359f3f850 c0d0d95a1723 45e6bb3cc804 e0180a1bf936 9210b7d51bc7 63424c7ab31a 04601a4140e7 af5cd13df226 7d56ae990853 23bb2b435a0e 95c3d7d40ce1 f4c93184ae46 61995455a14d ff36e730913a 8fcb7e966d15 9a0477fceafa 1cae86b78305 b116e6ddff0e e48e4ae46430 90789e83b9a7 caa832bb2215 a50c8223f0ea 9397daf6d9e5 c9681eaa370c ab360bbc73d1 ae2bd9d5525a 8d5add3e3c4b e8decc279368 6668c26d5a91 3f8a84fb12f4 ab6a704bd1d4 75e25a67ba59 e23e94f33cce cac44bde9400 791f53f64f2d 624e4ef48bf9 465f8e39a030 71004517c2c5 97a8fd980e6f a286ff3e38fc 6d5475336331 9c5933a9cb0d 7063407e7d9a 8ace66e11069 1180898bb90a 0b1cf17fbbc3 e3f6219ac5b3 dd24c91c92b8 10c0262d134e 1047586aed54 a43550904f5f abc5d9e5b2e9 4a301c0b0c0f f834705a4c70 1ff76b9c2dc0 4aa7ac0786bf dfbdc2486066 577564bc0abd 3ce018999f6c b092fe3f1b95 8365c8bcfaaf a3573efcbbb2 6b31ed2c019e ae0f2f5bb156 61ce16fb042e 6aa164dbcf99 543e0a4cce97 1484c4f74d0a 23315c4f6729 3cea21d47c5f d17cdcc3f4a6 6fe00e943c0b 27b25f6958ce 1b84d0829fae 07a205afd7ba 7fb4f4fb1be3 3a915dd34cbc 31c55fa6f091 2e25a7bdc648 cd0b380fb1c5 3842ebc7bbe4 478635e7715d 1e1042a495a2 e00d942cea8f b1ab13ea8986 444c8e2e0c08 8871d7bf0eed c9e0854e77c7 1ce34210bf1b 8343d46b3677 fda4e6a4e81c ce3058eac3ca 87ffb42ab919 5e9c16211ec0 2e298f2fffd1 5f747bac4f06 358eaf67b52b e2b10163e842 8182fb8e1ab9 5b8e6a37abe6 878ff1b86329 ff83af02bdd4 a1539ca3af4d f2a34c8dc5a1 c6a70489dced f093ea81cc6c 5127c386208d 6bc43ecbec13 f202b32d61fd 7150efa3e4cb 403c292341ce 349ae038ae77 70a6dde7fc76 a6b60226f33e 202da8ef023f a8ceae351f3f bf4aab5cc8d2 d613dc02aa4e 62757e6c2d8d 2fb48b53935f fd9a618b3479 9afb7f33647c ee55e219402c 654fb820cdbb a9a8cfed4a1b d4de0461491a 5d2fb30f6dae 49d743f557a6 ab85333286ac a84da360551e 002bd52b2cdf b5231312a863 1989e31e8ae3 443c2e9546ea 3e957847b6d4 33a5d2a869eb fc2da7ec3853 76d363288bb4 5ac65581e50c d61d6b13ef91 8378d593f361 eee8eecc8e35 89db66291520 69befaad39f5 f5b6d8d0b2a1 d15c3751bfec ac16f41060ce 8081d9c7aae1 adc5a8e016cc 9af4fbd436e2 939815dde184 b843e657b3e1 041173b9130f 2a364021c112 77a17159a673 686a8e40c845 cc67aa0f1a6a ba47ec458edf 38128a5f440a 11b0064004db 4a1467eaaa5f 473173ea31b6 7eea47ad5759
+
 ## Never replayed
 
 None are left.
 
 ## How to go on
 
-Every commit has run once, on the build named above it. After a judge has read the proposals and the list has them, a full run must be green. The first 272 ran on older builds: run them again on newer code, those with rare edits first.
+Every commit has run. A full run must be green, except for what is named above.
 
 1. Build `backend/FwLite/SyncChecks`, copy its output folder and run from the copy, so that you can go on building:
    `SYNC_CHECKS_FULL_HISTORY=1 SYNC_CHECKS_SHOW_OBJECTS=1 dotnet test SyncChecks.dll --filter 'DisplayName~after: "<commit>' --logger "console;verbosity=detailed"`.
