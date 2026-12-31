@@ -191,7 +191,7 @@ public static class MiniLcmRoutes
             }
 
             var api = holder.MiniLcmApi;
-            return TypedResults.Ok(await api.UpdateEntry(request.Before, request.After, api: null, onlyIfUnchanged: false));
+            return TypedResults.Ok(await api.UpdateEntry(request.Before, request.After, api: null, onlyIfStill: null));
         }
 
         public static Task DeleteEntry(Guid id, [FromServices] MiniLcmHolder holder)
