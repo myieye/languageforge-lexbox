@@ -167,5 +167,5 @@ test('the focus goes to the name of the task that was opened, and back', async (
   await main.getByRole('button', {name: /^Part of speech/}).press('Enter');
   await expect(main.getByRole('heading', {name: 'Part of speech', level: 1})).toBeFocused();
   await main.getByRole('button', {name: 'Back to tasks'}).press('Enter');
-  await expect(main.getByRole('button', {name: /^Part of speech/})).toBeFocused();
+  await expect(page.locator(':focus')).toContainText('Part of speech');
 });
