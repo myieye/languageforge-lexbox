@@ -16,8 +16,8 @@ import {AppNotification} from '$lib/notifications/notifications';
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {useProjectContext} from '$project/project-context.svelte';
 import {same} from '$lib/entry-editor/merge-edit';
-import {hasMoreThanAdded} from './more-than-added';
-import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
+import {hasMoreThanAdded, waitsForWord} from './more-than-added';
+import {IndexedDbWordStore, isOnlyPhoto, isSaved, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
 
 export interface WordLanguages {
   word?: string;
@@ -61,7 +61,7 @@ const MIN_RECORDING_MS = 400;
 const CLOSING_MS = 1000;
 const ENDING_MS = 3 * CLOSING_MS;
 
-/** A word added on this device in this visit. What isn't saved yet is also in the store. */
+/** A word added on this device in this visit, or a photo from before that still lacks its word. What isn't saved yet is also in the store. */
 export class AddedWord {
   readonly data: StoredWord;
   status = $state<'saving' | 'saved' | 'failed'>('saving');
@@ -266,10 +266,48 @@ export class AddedWords {
       return word;
     }
     this.words = [word, ...this.words];
+    if (isOnlyPhoto(data) && isSaved(data)) {
+      word.status = 'saved';
+      void this.#store({...word.data});
+      void this.#dropIfAnswered(word);
+      this.#goOnWithPhoto();
+      return word;
+    }
     // It may have got a sound or photo in the moment before the app closed
     if (data.recording || data.photo) this.#save(word);
     else this.retry(word);
+    this.#goOnWithPhoto();
     return word;
+  }
+
+  /** The line of a word list that is on the screen now, if any */
+  ask(prompt: ListPrompt | undefined): void {
+    this.commitRemoval();
+    this.current = undefined;
+    this.prompt = prompt;
+    this.#goOnWithPhoto();
+  }
+
+  /** The line has only a photo from here, also from an earlier visit. What is said or typed now is the word for it. */
+  #goOnWithPhoto(): void {
+    if (!this.prompt || this.current || this.removed) return;
+    this.current = this.words.find(word => this.answers(word) && isOnlyPhoto(word.data));
+    if (this.current) void this.#dropIfAnswered(this.current);
+  }
+
+  /** Somebody else may have written the word for the photo, or deleted it */
+  async #dropIfAnswered(word: AddedWord): Promise<void> {
+    if (word.status !== 'saved') return;
+    let entry: IEntry | undefined;
+    try {
+      entry = (await unlessConnectionLost(() => this.#options.api().getEntry(word.id))) ?? undefined;
+    } catch (error) {
+      return logError(error); // it is asked again when the line comes back
+    }
+    await this.#allCaptured();
+    if (word.status !== 'saved' || !isOnlyPhoto(word.data) || !this.words.includes(word) || entry && waitsForWord(word.data, entry)) return;
+    this.#dropDeleted(word);
+    await this.#forget(word);
   }
 
   /** Does nothing if that window goes on. One that was just reloaded or left ends in a moment. */
@@ -582,7 +620,7 @@ export class AddedWords {
     this.current = word;
     this.words = [word, ...this.words];
     word.data.removed = undefined;
-    if (word.status === 'saved' || word.data.unchecked && !word.complete) void this.#forget(word);
+    if (word.status === 'saved' || word.data.unchecked && !word.complete) void this.#forgetSaved(word);
     else this.#changed(word);
     if (word.data.unchecked) this.retry(word);
   }
@@ -607,7 +645,7 @@ export class AddedWords {
       if (entry && hasMoreThanAdded(word.data, entry)) {
         word.data.removed = undefined;
         this.words = [word, ...this.words];
-        if (word.status === 'saved') await this.#forget(word);
+        if (word.status === 'saved') await this.#forgetSaved(word);
         else this.retry(word); // a part of it isn't saved yet
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
@@ -652,6 +690,11 @@ export class AddedWords {
     }
   }
 
+  /** A photo without a word stays on the device, so that the word can still be added to it after a restart */
+  #forgetSaved(word: AddedWord): Promise<void> {
+    return isOnlyPhoto(word.data) ? this.#store({...word.data}) : this.#forget(word);
+  }
+
   #save(word: AddedWord): void {
     word.data.unchecked = word.removalFailed = false;
     word.show();
@@ -670,7 +713,7 @@ export class AddedWords {
       try {
         const exists = await this.#options.saveHandler.handleSave(() => this.#saveWhatIsMissing(word.data));
         if (!word.dirty) {
-          await (word.data.removed ? this.#store({...word.data}) : this.#forget(word));
+          await (word.data.removed ? this.#store({...word.data}) : exists ? this.#forgetSaved(word) : this.#forget(word));
           word.status = 'saved';
           if (!exists) {
             this.#dropDeleted(word);

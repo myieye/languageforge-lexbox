@@ -7,7 +7,7 @@ import {defaultSense} from '$lib/utils';
 import {flushSync} from 'svelte';
 import {beforeEach, expect, it, vi} from 'vitest';
 import {AddedWords, type AddedWord} from './added-words.svelte';
-import type {StoredWord, WordStore} from './word-store';
+import {isOnlyPhoto, isSaved, type StoredWord, type WordStore} from './word-store';
 
 /**
  * Whole histories at random: one person adds words here while another edits the same ones in the dictionary, and the
@@ -56,6 +56,8 @@ class History {
   #window!: Window;
   #readNow: IEntry | undefined;
   #cards: Card[] = [];
+  /** Of a word list */
+  readonly #lines: string[] = [];
   readonly #theirs = new Set<string>();
 
   constructor(seed: number) {
@@ -183,7 +185,7 @@ class History {
   readonly #steps: Record<string, () => string | false | void | Promise<string | false | void>> = {
     photo: () => {
       const photo = this.#text('photo');
-      this.#gets(this.#window.words.addPhoto(new File([photo], photo)), {photo});
+      this.#gets(this.#window.words.addPhoto(new File([photo], photo), this.#window.words.prompt), {photo});
       return photo;
     },
     sound: () => {
@@ -196,7 +198,7 @@ class History {
     },
     word: () => {
       const word = this.#text('word');
-      this.#gets(this.#window.words.addText(undefined, word), {word});
+      this.#gets(this.#window.words.addText(this.#window.words.prompt, word), {word});
       return word;
     },
     gloss: () => {
@@ -214,6 +216,13 @@ class History {
       this.#window.words.setWord(current, word);
       this.#gets(current, {word});
       return word;
+    },
+    line: () => {
+      if (this.#chance(.3)) return this.#window.words.ask(undefined);
+      const gloss = this.#chance(.6) && this.#pick(this.#lines) || this.#text('line');
+      if (!this.#lines.includes(gloss)) this.#lines.push(gloss);
+      this.#window.words.ask({gloss, language: GLOSS});
+      return gloss;
     },
     done: () => void (this.#window.words.current = undefined),
     bin: () => {
@@ -293,7 +302,7 @@ class History {
   #gets(added: AddedWord, part: Partial<Card>) {
     const card = this.#cardOf(added);
     if (card) Object.assign(card, part);
-    else this.#cards.push({added, ...part});
+    else this.#cards.push({added, gloss: added.data.gloss, ...part});
   }
 
   /** At any moment, also between the last look of a page and its save, or while the backend lets it wait */
@@ -363,9 +372,9 @@ class History {
       const others = !card.word ? [] : [...this.#entries.values()].filter(({lexemeForm}) => lexemeForm[WORD] === card.word);
       // Twice only if one of them has something that isn't from here
       if (others.length > 1 && others.every(entry => textsOf(entry).every(text => parts.includes(text)))) problems.push(`${card.word} is there twice`);
-      if (card.word && card.gloss && all.includes(card.gloss) && !others.some(entry => textsOf(entry).includes(card.gloss!))) problems.push(`${card.gloss} is not the meaning of ${card.word}`);
+      if (card.word && !told.includes(card.word) && card.gloss && all.includes(card.gloss) && !others.some(entry => textsOf(entry).includes(card.gloss!))) problems.push(`${card.gloss} is not the meaning of ${card.word}`);
     }
-    if (this.#stored.size) problems.push('something still waits on the device');
+    if ([...this.#stored.values()].some(word => !isOnlyPhoto(word) || !isSaved(word))) problems.push('something still waits on the device');
     return problems;
   }
 }

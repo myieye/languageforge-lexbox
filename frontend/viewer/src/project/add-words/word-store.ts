@@ -9,7 +9,7 @@ export interface StoredFile {
   mediaUri?: string;
 }
 
-/** A word that isn't completely saved yet, kept as a whole: trying again saves whatever is missing. */
+/** A word that isn't completely saved yet, kept as a whole: trying again saves whatever is missing. Or a saved photo that still lacks its word. */
 export interface StoredWord {
   id: string;
   senseId: string;
@@ -45,6 +45,17 @@ export interface SavedParts {
   gloss?: string;
   recording?: string;
   photo?: string;
+}
+
+/** Such a word stays on the device only to go on with it */
+export function isSaved({word, marked, gloss, recording, photo, saved}: StoredWord): boolean {
+  return !!saved && (marked ?? word) === saved.word && gloss === saved.gloss && [[recording, saved.recording] as const, [photo, saved.photo] as const]
+    .every(([file, mediaUri]) => !file || !!mediaUri && file.mediaUri === mediaUri);
+}
+
+/** For a line of a word list, which is asked again until it has a word */
+export function isOnlyPhoto({word, recording, photo, glossLanguage}: StoredWord): boolean {
+  return !!photo && !!glossLanguage && !word && !recording;
 }
 
 export interface WordStore {
