@@ -2,37 +2,45 @@ import {onDestroy} from 'svelte';
 import {useProjectEventBus} from '$lib/services/event-bus';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 
-/** The one notice about a deleted entry that a project can have on the screen */
+type Notice = {entryId: string, isOnlyWay: boolean, dismiss: () => void};
+
+/**
+ * The notices about deleted entries that a project has on the screen. A newer one replaces the one before it,
+ * except one that is the only way to get its entry back.
+ */
 class OpenNotice {
-  #current?: {entryId: string, dismiss: () => void};
+  #open: Notice[] = [];
   #projectClosed = false;
 
   constructor(private projectContext: ProjectContext) {}
 
-  /** Replaces the notice about an earlier deletion */
-  show(entryId: string, display: () => () => void) {
+  show(entryId: string, display: () => () => void, {isOnlyWay = false} = {}) {
     if (this.#projectClosed) return;
-    this.#current?.dismiss();
-    this.#current = {entryId, dismiss: display()};
+    this.#dismiss(notice => notice.entryId === entryId || !notice.isOnlyWay);
+    this.#open.push({entryId, isOnlyWay, dismiss: display()});
   }
 
   dismiss(entryId: string) {
-    if (this.#current?.entryId !== entryId) return;
-    this.#current.dismiss();
-    this.#current = undefined;
+    this.#dismiss(notice => notice.entryId === entryId);
+  }
+
+  #dismiss(isOver: (notice: Notice) => boolean) {
+    const over = this.#open.filter(isOver);
+    this.#open = this.#open.filter(notice => !over.includes(notice));
+    over.forEach(notice => notice.dismiss());
   }
 
   async dismissIfBack() {
-    const checked = this.#current;
-    if (!checked) return;
-    const entry = await this.projectContext.api.getEntry(checked.entryId);
-    // Meanwhile it can have been deleted again, with a new notice
-    if (entry && !entry.deletedAt && checked === this.#current) this.dismiss(checked.entryId);
+    await Promise.all(this.#open.map(async checked => {
+      const entry = await this.projectContext.api.getEntry(checked.entryId);
+      // Meanwhile it can have been deleted again, with a new notice
+      if (entry && !entry.deletedAt) this.#dismiss(notice => notice === checked);
+    }));
   }
 
   closeProject() {
     this.#projectClosed = true;
-    this.#current?.dismiss();
+    this.#dismiss(() => true);
   }
 }
 

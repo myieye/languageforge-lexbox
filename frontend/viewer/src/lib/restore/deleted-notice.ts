@@ -6,7 +6,7 @@ import {useProjectContext} from '$project/project-context.svelte';
 import {useRestoreEntry} from './use-restore-entry';
 import {useOpenNotice} from './open-notice';
 
-/** For a deletion that leaves nothing on the screen: says what was deleted, and offers to restore it until it is closed or another entry is deleted. */
+/** For a deletion that leaves nothing on the screen: says what was deleted, and offers to restore it until it is closed. If Activity can restore it too, also only until another entry is deleted. */
 export function useDeletedNotice() {
   const projectContext = useProjectContext();
   const historyService = useHistoryService();
@@ -38,14 +38,16 @@ export function useDeletedNotice() {
       }
     }
 
+    const isOnlyWay = !historyService.loaded;
     openNotice.show(entryId, () => AppNotification.displayAction(gt`${name} was deleted`, {
       label: gt`Restore`,
       callback: () => void restore(),
     }, {
-      // The same text as in RestoreNote
-      description: projectContext.projectType === 'fwdata'
+      // The same text as in RestoreNote. Once is enough: several notices have to fit on a phone
+      description: projectContext.projectType === 'fwdata' && AppNotification.spreadCount === 0
         ? gt`Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`
         : undefined,
-    }));
+      spread: isOnlyWay,
+    }), {isOnlyWay});
   }
 }
