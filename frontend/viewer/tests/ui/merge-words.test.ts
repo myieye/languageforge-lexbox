@@ -390,6 +390,29 @@ test.describe('when something changes meanwhile', () => {
     await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
+  test('an edit that left no text is not called something to copy', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"] [contenteditable="true"]').first();
+    await note.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    await expect(note).toHaveText('');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+    await expect(alert).toContainText('Undo the merge to save it.');
+    await expect(alert).not.toContainText('copy');
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect(alert).toBeHidden();
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en?.spans.length ?? 0).toBe(0);
+  });
+
   test('after "Undo merge" nothing can be typed until the text that was typed before is back too', async ({page}) => {
     await start(page);
     await openEntry(page, GOES);

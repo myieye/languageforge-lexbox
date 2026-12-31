@@ -6840,6 +6840,10 @@ msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when t
 msgstr "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
 
 #: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved, and it has no text to copy."
+msgstr "Your last edit wasn't saved, and it has no text to copy."
+
+#: src/lib/merge/MergedEntryAlert.svelte
 msgid "Your last edit wasn't saved. Copy it before you leave."
 msgstr "Your last edit wasn't saved. Copy it before you leave."
 
@@ -6847,6 +6851,10 @@ msgstr "Your last edit wasn't saved. Copy it before you leave."
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave."
 msgstr "Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave."
+
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved. Undo the merge to save it."
+msgstr "Your last edit wasn't saved. Undo the merge to save it."
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
