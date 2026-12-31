@@ -1,0 +1,6 @@
+# note-webkit (10:07 UTC, 2026-12-31)
+- Trace of the retry (run 52938265249): Enter 63.58, note seen 64.27, "!" 64.50, gone by 64.68. So the time had not run out (under 1.1 s): the note is taken away. Suspect: StompGuard.#noteReplaced clears it when the refresh with the own save ("mine") comes while "mine!" is being typed. Not Safari's order of events; any browser with a late refresh.
+- Reproduced on purpose, Chromium and WebKit, 8 of 8 red: another field changes while "mine!" is unsaved, so the page loads the word with "mine" (known text) and the guard takes the note away. In WebKit it failed once at the original line too.
+- Rule taken: a known text only means "undone" while the own text isn't saved over it. And the note goes with the first change after the user came back into the field (5 s at least), not by time alone: a note that appears while the window is hidden, or during a pause after Enter, went unseen.
+- Fixed on #185: ac2bf9b91; merged into the lab branch. Whole file on #185: 46 of 46 (both browsers, load 23). Now: 4 rounds in both browsers on the lab branch.
+- End: many-run 204 of 208, the 4 were page.goto timeouts on a cold server, 8 of 8 on repeat. #185 record updated, both pushed, no CI started. Open: other branches that contain #185 (its stack) need the merge; a real window switch wasn't tried.
