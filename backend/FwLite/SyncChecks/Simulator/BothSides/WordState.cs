@@ -24,6 +24,9 @@ public record WordState(Dictionary<string, string> Values, Dictionary<string, st
         for (var owner = this[name + "^"] ?? this[name + "@"]; owner is not null; owner = this[owner + "^"] ?? this[owner + "@"]) yield return owner;
     }
 
+    /// <summary>In FwLite a subsense keeps the id of a parent that is deleted. For what its user did, that is a meaning without a parent.</summary>
+    public WordState WithoutAbsentParents() => this with { Values = Values.Where(value => !value.Key.EndsWith('^') || Values.ContainsKey(value.Value)).ToDictionary() };
+
     /// <param name="files">What is in the pictures and recordings, by their <see cref="MediaUri"/>. The words have that instead of the uri, which isn't the same everywhere.</param>
     public static Dictionary<int, WordState> ReadAll(ProjectSnapshot project, IReadOnlyDictionary<string, string> files, IReadOnlyDictionary<Guid, string> reversalNames)
     {

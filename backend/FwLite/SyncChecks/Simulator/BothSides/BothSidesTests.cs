@@ -100,7 +100,7 @@ public class BothSidesTests(ITestOutputHelper output)
     private static bool CorrectsAnEarlierForm(WordCase word, string finding) => word.CorrectsAnEarlierForm && finding.StartsWith("RULE M.lexeme.");
 
     // Meanings of a word with the same grammatical info share an object. When one person deletes it while another begins to use it, FixFwData clears the reference.
-    // Two FieldWorks users lose it the same way.
+    // Two FieldWorks users lose it the same way. When the first one changed the object in place, as under "Grammatical Info. Details", the other meaning gets that part of speech.
     private static bool BothSetPartsOfSpeech(WordCase word) =>
         new[] { word.InFlex, word.InFwLite, word.ByAnother }.Count(edit => edit?.Name.StartsWith("part-of-speech") == true) > 1;
 
@@ -108,7 +108,7 @@ public class BothSidesTests(ITestOutputHelper output)
     {
         var onlyFlex = timing is Timing.OnlyFlexXFirst or Timing.OnlyFlexXSecond;
         WordEdit?[] inFlex = [null, .. SharedWordEdits.All.Where(edit => edit.InFlex is not null)];
-        WordEdit?[] inFwLite = [null, .. SharedWordEdits.All.Where(edit => edit.InFwLite is not null && (edit.InFlex is not null || !onlyFlex))];
+        WordEdit?[] inFwLite = [null, .. SharedWordEdits.All.Where(edit => edit.InFwLite is not null && (!onlyFlex || (edit.InFlex ?? edit.InFlexForComparison) is not null))];
         var pairs = (from flex in inFlex from fwLite in inFwLite where flex is not null || fwLite is not null select (flex, fwLite)).ToArray();
         // A third edit for each pair, another one each time
         return [.. pairs.Select((pair, index) => new WordCase(new SharedWord(index + 1), pair.flex, pair.fwLite,

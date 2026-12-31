@@ -270,6 +270,8 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
       const askToDelete = async (name: string) => {
         await localRow(page, name).click({button: 'right'});
         await page.getByRole('menuitem', {name: 'Delete'}).click();
+        // An Escape pressed before the dialog is there leaves it open
+        await expect(page.getByRole('alertdialog')).toBeVisible();
       };
       const confirm = async () => {
         await page.getByRole('switch').click();

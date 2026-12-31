@@ -96,29 +96,53 @@ public class WordJudge(WordState before, Author[] authors, WordState result, Rul
             select $"NOWHERE {key}: {text}";
     }
 
+    /// <summary>
+    /// FwLite shows subsenses in one list with the other meanings, but FieldWorks orders them inside their parent, and moves them along with it. So only the order of siblings says
+    /// what somebody did: whoever moves the first meaning to the end hasn't said anything about the subsenses of another one.
+    /// </summary>
     private void JudgeOrder(string list)
     {
-        var lists = authors.Select(author => author.After.Lists.GetValueOrDefault(list)).Append(before.Lists[list]).Append(result.Lists[list]).OfType<string[]>().ToArray();
-        var common = lists.Aggregate((a, b) => [.. a.Intersect(b)]);
-        string[] Common(string[] items) => [.. items.Where(common.Contains)];
-        var (old, now) = (Common(before.Lists[list]), Common(result.Lists[list]));
-        var orders = authors.Where(author => author.After.Lists.ContainsKey(list)).Select(author => (Author: author, Order: Common(author.After.Lists[list]))).ToArray();
-        var changed = orders.Where(order => !order.Order.SequenceEqual(old)).ToArray();
+        var states = authors.Select(author => author.After).Append(before).Append(result);
+        var parents = states.SelectMany(state => Items(state).Select(item => ParentOf(state, item))).Distinct().ToArray();
+        var findings = parents.SelectMany(parent => JudgeItems(parent is null ? list : $"the subsenses of {parent}", list, state => [.. Items(state).Where(item => ParentOf(state, item) == parent)])).ToArray();
+        // Siblings can be right while a subsense isn't behind its parent. FieldWorks can't have that order, so then somebody has to have made it in FwLite.
+        if (findings.Length == 0 && !HasSubsensesBehindTheirParents(Items(result))) findings = [.. JudgeItems($"{list} with its subsenses", list, Items)];
+        _findings.AddRange(findings);
+
+        string[] Items(WordState state) => state.Lists.GetValueOrDefault(list, []);
+    }
+
+    private static string? ParentOf(WordState state, string item) => state[item + "^"];
+
+    private bool HasSubsensesBehindTheirParents(string[] items)
+    {
+        return items.Where(item => !items.Contains(ParentOf(result, item))).SelectMany(WithSubsenses).SequenceEqual(items);
+
+        IEnumerable<string> WithSubsenses(string item) => items.Where(other => ParentOf(result, other) == item).SelectMany(WithSubsenses).Prepend(item);
+    }
+
+    private IEnumerable<string> JudgeItems(string name, string list, Func<WordState, string[]> itemsOf)
+    {
+        var withList = authors.Where(author => author.After.Lists.ContainsKey(list)).ToArray();
+        var common = withList.Select(author => itemsOf(author.After)).Append(itemsOf(before)).Append(itemsOf(result)).Aggregate((a, b) => [.. a.Intersect(b)]);
+        string[] Common(WordState state) => [.. itemsOf(state).Where(common.Contains)];
+        var (old, now) = (Common(before), Common(result));
+        var changed = withList.Select(author => Common(author.After)).Where(order => !order.SequenceEqual(old)).ToArray();
         var allowed = changed.Length == 0 ? [old]
-            : rules.BothMove && WithAllMoves(old, [.. changed.Select(order => order.Order)]) is { } both ? [both]
-            : changed.Select(order => order.Order).ToArray();
+            : rules.BothMove && WithAllMoves(old, changed) is { } both ? [both]
+            : changed;
         if (!allowed.Any(order => order.SequenceEqual(now)))
-            _findings.Add($"ORDER of {list} is {Show(now)}, not {string.Join(" or ", allowed.Select(Show))}");
-        if (changed.Length > 0) return;
-        // Nobody reordered it, so what was added is still behind the same item
-        foreach (var author in authors)
+            yield return $"ORDER of {name} is {Show(now)}, not {string.Join(" or ", allowed.Select(Show))}";
+        if (changed.Length > 0) yield break;
+        // Nobody reordered it, so what was added or moved here is still behind the same item
+        foreach (var author in withList)
         {
-            if (!author.After.Lists.TryGetValue(list, out var items)) continue;
+            var items = itemsOf(author.After);
             foreach (var (index, item) in items.Index())
             {
-                if (before.Lists[list].Contains(item) || !result.Lists[list].Contains(item)) continue;
-                var (wanted, found) = (items[..index].LastOrDefault(common.Contains), result.Lists[list].TakeWhile(other => other != item).LastOrDefault(common.Contains));
-                if (wanted != found) _findings.Add($"PLACE of {item} by {author.Name} in {list} is behind {Show(found)}, not {Show(wanted)}: {Show(result.Lists[list])}");
+                if (itemsOf(before).Contains(item) || !itemsOf(result).Contains(item)) continue;
+                var (wanted, found) = (items[..index].LastOrDefault(common.Contains), itemsOf(result).TakeWhile(other => other != item).LastOrDefault(common.Contains));
+                if (wanted != found) yield return $"PLACE of {item} by {author.Name} in {name} is behind {Show(found)}, not {Show(wanted)}: {Show(itemsOf(result))}";
             }
         }
     }
