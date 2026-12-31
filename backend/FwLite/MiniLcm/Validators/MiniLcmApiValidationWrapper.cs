@@ -255,10 +255,10 @@ public partial class MiniLcmApiValidationWrapper(
         return _api.SubmitUpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
         await validators.ValidateAndThrow(after);
-        return await _api.UpdateEntry(before, after, api ?? this, onlyIfUnchanged);
+        return await _api.UpdateEntry(before, after, api ?? this, onlyIfStill);
     }
 
     public Task DeleteEntry(Guid id, Entry? onlyIfStill)

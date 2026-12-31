@@ -26,6 +26,7 @@ import type {SubjectType} from '../../MiniLcm/Models/SubjectType';
 import type {IUserComment} from '../../MiniLcm/Models/IUserComment';
 import type {ThreadStatus} from '../../MiniLcm/Models/ThreadStatus';
 import type {ICreateEntryOptions} from '../../MiniLcm/ICreateEntryOptions';
+import type {ISavedOver} from './ISavedOver';
 import type {IComplexFormComponent} from '../../MiniLcm/Models/IComplexFormComponent';
 import type {IPicture} from '../../MiniLcm/Models/IPicture';
 import type {IReadFileResponseJs} from './IReadFileResponseJs';
@@ -95,6 +96,7 @@ export interface IMiniLcmJsInvokable
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
 	updateEntryIfUnchanged(before: IEntry, after: IEntry) : Promise<IEntry | undefined>;
+	updateEntryOverNewer(before: IEntry, after: IEntry) : Promise<ISavedOver>;
 	deleteEntry(id: string) : Promise<void>;
 	deleteEntryIfUnchanged(seen: IEntry) : Promise<boolean>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;

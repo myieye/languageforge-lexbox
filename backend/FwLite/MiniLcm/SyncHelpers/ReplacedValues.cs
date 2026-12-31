@@ -11,25 +11,26 @@ namespace MiniLcm.SyncHelpers;
 /// </summary>
 public static class ReplacedValues
 {
+    /// <param name="seen">What the edit may replace: <paramref name="before"/>, or a newer state that whoever saves knows of</param>
     /// <exception cref="ChangedMeanwhileException"/>
-    public static void ThrowIfAny(Entry before, Entry after, Entry? current)
+    public static void ThrowIfAny(Entry before, Entry after, Entry seen, Entry? current)
     {
         if (current is null) return;
-        var (old, edited, now) = (ValuesOf(before), ValuesOf(after), ValuesOf(current));
+        var (old, edited, known, now) = (ValuesOf(before), ValuesOf(after), ValuesOf(seen), ValuesOf(current));
         var parts = PartsOf(current).ToHashSet();
         foreach (var key in old.Keys.Union(edited.Keys))
         {
             if (!parts.Contains(key.Part)) continue;
             var (from, to, value) = (old.GetValueOrDefault(key), edited.GetValueOrDefault(key), now.GetValueOrDefault(key));
-            if (IsChanged(from, to) && value.Text != from.Text && value.Text != to.Text) throw new ChangedMeanwhileException(current.Id);
+            if (IsChanged(from, to) && value.Text != known.GetValueOrDefault(key).Text && value.Text != to.Text) throw new ChangedMeanwhileException(current);
         }
 
         var takenAway = PartsOf(before).Except(PartsOf(after)).ToHashSet();
         if (takenAway.Count == 0) return;
-        var known = PartsOf(before).Concat(PartsOf(after)).ToHashSet();
-        if (PartsIn(current, takenAway).Any(part => !known.Contains(part))
-            || now.Any(value => takenAway.Contains(value.Key.Part) && old.GetValueOrDefault(value.Key).Text != value.Value.Text))
-            throw new ChangedMeanwhileException(current.Id);
+        var knownParts = PartsOf(seen).Concat(PartsOf(after)).ToHashSet();
+        if (PartsIn(current, takenAway).Any(part => !knownParts.Contains(part))
+            || now.Any(value => takenAway.Contains(value.Key.Part) && known.GetValueOrDefault(value.Key).Text != value.Value.Text))
+            throw new ChangedMeanwhileException(current);
     }
 
     /// <summary>
@@ -58,7 +59,7 @@ public static class ReplacedValues
         if (current is null) return;
         var old = ValuesOf(seen);
         if (PartsOf(current).Except(PartsOf(seen)).Any() || ValuesOf(current).Any(now => old.GetValueOrDefault(now.Key).Text != now.Value.Text))
-            throw new ChangedMeanwhileException(current.Id);
+            throw new ChangedMeanwhileException(current);
     }
 
     /// <summary>An edit of the formatting replaces the text too.</summary>

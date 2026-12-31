@@ -28,7 +28,7 @@ public class MiniLcmApiValidationWrapperTests
             foreach (var target in method.GetParameters().Where(p => validatable.Contains(p.ParameterType)))
             {
                 // How the user saw it: an entry that is invalid by now can still be deleted
-                if (method.Name == nameof(IMiniLcmWriteApi.DeleteEntry) && target.Name is "onlyIfStill") continue;
+                if (target.Name is "onlyIfStill") continue;
 
                 var args = method.GetParameters().Select(p => BuildArgument(p.ParameterType)).ToArray();
                 var argToValidate = args[target.Position] ?? throw new InvalidOperationException($"couldn't build a {target.ParameterType.Name}");
