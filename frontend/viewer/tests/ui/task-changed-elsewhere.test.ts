@@ -61,6 +61,7 @@ test('a text typed in a task does not replace one that somebody else wrote meanw
   await dialog.getByRole('button', {name: 'Next'}).click();
   await expect(dialog.getByText('!!elsewhere')).toBeHidden();
   expect(await current()).toEqual({gloss: 'house', definition: theirs});
+  await expect(dialog.getByText(/^0 of \d+ done$/)).toBeVisible();
   // to copy it
   await expect(page.getByText('were not saved')).toBeVisible();
   await expect(page.getByText('my own text')).toBeVisible();
@@ -74,6 +75,7 @@ test('a text typed in a task is saved beside what somebody else changed in anoth
   await dialog.getByRole('button', {name: 'Next'}).click();
   await expect(dialog.getByText('!!elsewhere')).toBeHidden();
   await expect.poll(() => current()).toEqual({gloss: 'home', definition: 'my own text'});
+  await expect(dialog.getByText(/^1 of \d+ done$/)).toBeVisible();
 });
 
 test('a text that was not saved because of somebody else is not saved the next time either', async ({page}) => {
@@ -172,4 +174,24 @@ test('a text typed in a task for a word that was merged meanwhile is shown, with
   await expect(page.getByText('"!!elsewhere" was merged into "!!remaining" while you were changing it')).toBeVisible();
   await expect(page.getByText('my own text')).toBeVisible();
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+  await expect(dialog.getByText(/^0 of \d+ done$/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', {name: 'Done'}).click();
+  await expect(page.getByRole('heading', {name: 'All tasks'})).toBeVisible();
+});
+
+test('the review of a task says which meaning each row is about', async ({page}) => {
+  const {dialog, field} = await openWord(page, 2);
+  await field.pressSequentially('first');
+  await dialog.getByRole('button', {name: 'Next'}).click();
+  await expect(field).toHaveText('');
+  await field.pressSequentially('second');
+  await dialog.getByRole('button', {name: 'Next'}).click();
+  await expect(dialog.getByText('!!elsewhere')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', {name: 'Done'}).click();
+  await page.getByRole('button', {name: 'Review what you filled in'}).click();
+  await expect(page.getByRole('row')).toHaveText([/!!elsewhere.*house.*first/s, /!!elsewhere.*house.*second/s]);
 });

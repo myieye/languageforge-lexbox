@@ -21,6 +21,13 @@
     subjects: TaskSubject[];
     onFinish: () => void;
   } = $props();
+  /** Which meaning or example of the word it is, unless that is what was filled in */
+  function about({sense, exampleSentence, subject}: TaskSubject): string {
+    const text = exampleSentence
+      ? writingSystemService.firstSentenceOrTranslationVal(exampleSentence)
+      : sense ? writingSystemService.viewFirstGlossOrDef(sense, viewService.currentView) : '';
+    return text === subject ? '' : text;
+  }
   let selectedSubject = $state<TaskSubject>();
   let editOpen = $state(false);
   function editSubject(subject: TaskSubject) {
@@ -35,7 +42,9 @@
     <ListItem class="my-2" onclick={() => editSubject(subject)} icon="i-mdi-book-open-page-variant">
       {@const headword = writingSystemService.viewBestHeadwordIn(subject.entry, viewService.currentView)}
       <p dir={directionFor(headword?.ws)} data-ws={headword?.ws.wsId}>{headword?.value}<HomographNumber homographNumber={subject.entry.homographNumber} /></p>
-      <p>{subject.subject}</p>
+      {@const context = about(subject)}
+      {#if context}<p class="text-muted-foreground" dir="auto">{context}</p>{/if}
+      <p dir="auto">{subject.subject}</p>
     </ListItem>
   {/each}
   </div>
