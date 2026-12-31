@@ -55,7 +55,7 @@
   const {base, activeRoute} = useRouter();
   async function goto(view: string) {
     if (!await confirmLeave()) return;
-    navigate(`${$base.uri}/${view}`);
+    navigate(`${$base.uri}/${view}`, {blurActiveElement: false});
   }
 
   let troubleshootDialog = $state<TroubleshootDialog>();
@@ -69,7 +69,8 @@
 
 {#snippet ViewButton(view: View, icon: IconClass, label: string, stat?: string)}
   <Sidebar.MenuItem>
-    <Sidebar.MenuButton onclick={() => {void goto(view); sidebar?.closeOverlay()}} isActive={$activeRoute?.uri.endsWith(view)}>
+    <Sidebar.MenuButton onclick={() => {void goto(view); sidebar?.closeOverlay()}} isActive={$activeRoute?.uri.endsWith(view)}
+      aria-current={$activeRoute?.uri.endsWith(view) ? 'page' : undefined}>
       <Icon {icon} />
       <span>{label}</span>
       {#if stat}

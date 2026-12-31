@@ -178,6 +178,7 @@
     sense.exampleSentences = sense.exampleSentences.map(e => e.id === example.id ? example : e);
   }
 
+  const uid = $props.id();
   let editorElem: HTMLDivElement | null = $state(null);
   let highlighted = $state<{ entity: IExampleSentence | ISense }>();
   let highlightTimeout: ReturnType<typeof setTimeout>;
@@ -228,10 +229,10 @@
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
-        <Editor.SubGrid class={cn(sense.id === highlighted?.entity.id && 'highlight')}>
+        <Editor.SubGrid role="group" aria-labelledby="{uid}-{sense.id}" class={cn(sense.id === highlighted?.entity.id && 'highlight')}>
           <div id="sense{i + 1}"></div> <!-- shouldn't be in the sticky header -->
 
-          <ObjectHeader type="sense" index={i + 1} class={cn(modalMode || 'sticky',
+          <ObjectHeader type="sense" index={i + 1} headingId="{uid}-{sense.id}" class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
             <EntityListItemActions {i}
                 items={entry.senses}
@@ -246,9 +247,9 @@
           {#if showExamples && sense.exampleSentences.length}
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
               {#each sense.exampleSentences as example, j (example.id)}
-                <Editor.SubGrid class={cn(example.id === highlighted?.entity.id && 'highlight')}>
+                <Editor.SubGrid role="group" aria-labelledby="{uid}-{example.id}" class={cn(example.id === highlighted?.entity.id && 'highlight')}>
                   <div id="example{i + 1}-{j + 1}"></div> <!-- shouldn't be in the sticky header -->
-                  <ObjectHeader type="example" index={j + 1}>
+                  <ObjectHeader type="example" index={j + 1} headingId="{uid}-{example.id}">
                     <EntityListItemActions i={j} {readonly}
                                            items={sense.exampleSentences}
                                            getDisplayName={example => writingSystemService.firstSentenceOrTranslationVal(example)}

@@ -171,6 +171,7 @@
     </Dialog.Header>
 
     <div class="space-y-2">
+      <div class="space-y-2" role={displayedEntries.length || addedEntries.length ? 'grid' : undefined} aria-label={$t`Results`}>
       {#each [...displayedEntries, ...addedEntries] as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
         <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry === entry} onclick={() => select(entry)}>
@@ -206,6 +207,7 @@
           </div>
         {/if}
       {/each}
+      </div>
       {#if searchResource.current.length > displayedEntries.length}
         {@const remainingEntries = searchResource.current.length - displayedEntries.length}
         <Button class="w-full h-14" variant="outline" onclick={showMoreEntries}>
@@ -231,7 +233,7 @@
               </span>
               <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
             </Collapsible.Trigger>
-            <Collapsible.Content class="space-y-2 py-2.5">
+            <Collapsible.Content class="space-y-2 py-2.5" role="grid" aria-label={pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}>
               <ListItem
                 class="flex-row justify-between"
                 disabled={!!disableEntry?.(selectedEntry)}

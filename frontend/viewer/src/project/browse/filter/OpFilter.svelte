@@ -12,11 +12,12 @@
     {label: $t`Equals`, value: 'equals', icon: 'i-mdi-equal'},
     {label: $t`Not equal`, value: 'not-equals', icon: 'i-mdi-not-equal-variant'},
   ]);
+  const selected = $derived(ops.find(o => o.value === value));
 </script>
 
 <Select.Root type="single" bind:value>
-  <Select.Trigger class="w-13" downIcon={null}>
-    <Icon icon={ops.find(o => o.value === value)?.icon ?? 'i-mdi-close'}/>
+  <Select.Trigger class="w-13" downIcon={null} aria-label={selected?.label}>
+    <Icon icon={selected?.icon ?? 'i-mdi-close'}/>
   </Select.Trigger>
   <Select.Content>
     <Select.Group>

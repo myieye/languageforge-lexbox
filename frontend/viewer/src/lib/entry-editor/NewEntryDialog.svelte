@@ -117,9 +117,10 @@
     if (loading) return;
     if (!requester) throw new Error('No requester');
 
+    const focused = document.activeElement as HTMLElement | null;
     loading = true;
     try {
-      await editor?.commit();
+      await editor?.commit(); // takes the focus
       await addMainPublicationPromise; // make sure the main publication landed before we snapshot the entry
       if (!morphTypes.current.length) await morphTypes.refetch(); // markers can't be checked without them
       entry.senses = sense ? [sense] : [];
@@ -127,7 +128,7 @@
       if (await morphType.settle() && !morphType.blocked) return;
       if (!validateEntry()) {
         await tick();
-        dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+        (dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? focused)?.focus();
         return;
       }
 

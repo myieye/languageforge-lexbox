@@ -1,4 +1,5 @@
 <script lang="ts" generics="MutableValue">
+  import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import {Button, XButton} from '$lib/components/ui/button';
   import {Popover, PopoverContent, PopoverTrigger} from '$lib/components/ui/popover';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
@@ -41,6 +42,8 @@
     filterPlaceholder?: string;
     emptyResultsPlaceholder?: string;
     drawerTitle?: string;
+    /** Id of the label, when it isn't in a field */
+    labelledBy?: string;
     onchange?: (value: Value | undefined) => void;
     class?: string;
   } = $props();
@@ -56,9 +59,13 @@
     filterPlaceholder,
     emptyResultsPlaceholder,
     drawerTitle,
+    labelledBy,
     onchange,
     class: className,
   } = $derived(constProps);
+
+  const fieldLabelId = tryUseFieldBody()?.labelId;
+  const labelId = $derived(labelledBy ?? fieldLabelId);
 
   function getId(value: Value): Primitive {
     if (typeof idSelector === 'function') return idSelector(value);
@@ -193,6 +200,7 @@
 {/snippet}
 
 {#snippet trigger({props}: {props: Record<string, unknown>})}
+  <!-- Labelled by the field's label plus itself, so the chosen value stays part of the name -->
   <!-- Pressed here, not on the Button, so the chevron overlay moves with it. -->
   <div class="relative w-full transition-transform has-[>[role=combobox]:active]:press-wide">
     <Button
@@ -200,6 +208,7 @@
       variant="outline"
       {...props}
       role="combobox"
+      aria-labelledby={labelId && `${labelId} ${String(props.id)}`}
       aria-expanded={open}
       class={cn('w-full h-auto min-h-10 px-3 justify-between active:scale-100', OPEN_TRIGGER, className)}
     >
@@ -302,7 +311,7 @@
 {:else if useDrawer}
   <Drawer bind:open>
     <DrawerTrigger child={trigger} />
-    <DrawerContent handle={true} class="overflow-hidden">
+    <DrawerContent handle={true} class="overflow-hidden" {...drawerTitle ? {} : {'aria-labelledby': labelId}}>
       <DrawerHeader class="text-left py-2">
         {#if drawerTitle}
           <DrawerTitle class="mb-2">{drawerTitle}</DrawerTitle>

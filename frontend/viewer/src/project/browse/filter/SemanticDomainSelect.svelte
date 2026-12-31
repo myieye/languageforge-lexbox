@@ -13,7 +13,7 @@
   import {Select} from '$lib/components/field-editors';
   import { t } from 'svelte-i18n-lingui';
 
-  let {value = $bindable()}: { value?: ISemanticDomain } = $props();
+  let {value = $bindable(), labelledBy}: { value?: ISemanticDomain, labelledBy?: string } = $props();
 
   const semanticDomains = useSemanticDomains();
   const writingSystemService = useWritingSystemService();
@@ -25,4 +25,5 @@
   labelSelector={(sd) => `${sd.code} ${writingSystemService.pickBestAlternative(sd.name, 'analysis')}`}
   placeholder={$t`Any semantic domain`}
   clearable
+  {labelledBy}
   idSelector="id" />

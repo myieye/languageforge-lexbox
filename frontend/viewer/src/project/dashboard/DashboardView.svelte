@@ -183,7 +183,7 @@
             </div>
           </Card.Header>
           <Card.Content class="space-y-2">
-            <Progress value={milestone.percent} max={100} />
+            <Progress value={milestone.percent} max={100} aria-label={$t`Next milestone`} />
             <p class="text-sm text-muted-foreground">
               {$t`Next milestone: ${targetFormatted}. ${remainingFormatted} to go.`}
             </p>

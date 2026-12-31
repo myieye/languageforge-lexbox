@@ -224,7 +224,7 @@
               <Loading class="size-8 text-muted-foreground" aria-label={$t`Loading activity`} />
             </div>
           {:else if visibleActivity && visibleActivity.length}
-            <VList bind:this={vlist} data={visibleActivity}
+            <VList bind:this={vlist} data={visibleActivity} role="grid" aria-label={$t`Activity`}
                    class="h-full p-0.5 md:pr-3 after:h-12 after:block"
                    onscroll={onListScroll}
                    getKey={row => row.commitId} bufferSize={400}>

@@ -3,6 +3,8 @@
 
   type ResponsiveMenuRootStateProps = {
     contextMenu?: boolean;
+    /** Names the drawer on a phone */
+    triggerId: string;
   };
 
   const responsiveMenuRootContext = new Context<ResponsiveMenuRootStateProps>('ResponsiveMenu.Root');
@@ -45,7 +47,9 @@
 
   let {open = $bindable(false), contextMenu = false, children, ...rest}: Props = $props();
 
+  const triggerId = $props.id();
   useResponsiveMenuRoot({
+    triggerId,
     get contextMenu() {
       return contextMenu;
     },

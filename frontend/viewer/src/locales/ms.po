@@ -403,6 +403,7 @@ msgid "Account"
 msgstr "Akaun"
 
 #. Sidebar menu item
+#: src/lib/activity/ActivityView.svelte
 #: src/project/ProjectSidebar.svelte
 msgid "Activity"
 msgstr "Aktiviti"
@@ -1804,6 +1805,10 @@ msgstr ""
 msgid "entries"
 msgstr ""
 
+#: src/project/browse/EntriesList.svelte
+msgid "Entries"
+msgstr ""
+
 #. Filter option label
 #. Dropdown to filter entries by missing fields
 #. Example: "Entries missing Definition" shows words without definitions
@@ -1873,6 +1878,7 @@ msgstr "Entri Sahaja"
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or meaning:"
 #. Label for picker when creating relationships: select a specific sense (not just the entry itself)
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Entry or sense:"
 msgstr "Entri atau makna:"
@@ -2428,6 +2434,7 @@ msgid "history"
 msgstr ""
 
 #: src/lib/activity/ActivityItem.svelte
+#: src/lib/history/HistoryView.svelte
 #: src/lib/history/HistoryView.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
@@ -3071,6 +3078,10 @@ msgstr "Yang terbaru dahulu"
 #: src/project/tasks/SubjectPopup.svelte
 msgid "Next"
 msgstr "Seterusnya"
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Next milestone"
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
@@ -4099,6 +4110,10 @@ msgstr "Mulakan semula"
 #: src/project/browse/EntryView.svelte
 msgid "Restore"
 msgstr "Pulihkan"
+
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+msgid "Results"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
@@ -5555,6 +5570,7 @@ msgstr "Perkataan atau Papar Sebagai diperlukan"
 #. Classic view equivalent: "Entry or sense:"
 #. Label for picker: allows selecting word-level or meaning-level link
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "Perkataan atau makna:"
 
@@ -5563,6 +5579,10 @@ msgstr "Perkataan atau makna:"
 #. Lowercase plural noun interpolated into activity-log lines (e.g. "Created 5 words"). Paired with "words" / "entries" terminology across the app.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "words"
+msgstr ""
+
+#: src/project/browse/EntriesList.svelte
+msgid "Words"
 msgstr ""
 
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.

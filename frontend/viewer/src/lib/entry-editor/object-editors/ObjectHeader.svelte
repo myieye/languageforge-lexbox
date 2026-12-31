@@ -9,17 +9,18 @@
   type Props = {
     type: 'sense' | 'example';
     index?: number;
+    headingId?: string;
     children?: Snippet;
   } & HTMLAttributes<HTMLDivElement>;
 
-  let { type, index, children, class: className, ...restProps }: Props = $props();
+  let { type, index, headingId, children, class: className, ...restProps }: Props = $props();
 
   const viewService = useViewService();
 </script>
 
 {#if type === 'sense'}
   <div class={cn('col-span-full flex items-center py-2 mb-1', className)} {...restProps}>
-    <h2 class="text-lg text-muted-foreground">
+    <h2 id={headingId} class="text-lg text-muted-foreground">
       <span>{pt($t`Sense`, $t`Meaning`, viewService.currentView)}</span>
       {#if index}<span>{index}</span>{/if}
     </h2>
@@ -28,7 +29,7 @@
   </div>
 {:else if type === 'example'}
   <div class={cn('col-span-full flex items-center mb-2', className)} {...restProps}>
-    <h3 class="text-muted-foreground">
+    <h3 id={headingId} class="text-muted-foreground">
       <span>{$t`Example`}</span>
       {#if index}<span>{index}</span>{/if}
     </h3>
