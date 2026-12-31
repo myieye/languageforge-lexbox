@@ -13,7 +13,7 @@
     pictureExtension,
     uniqueUploadFilename,
   } from './picture-formats';
-  import {downloadPictureFile, mergePicture, notifyMeaningDeleted} from './picture-actions';
+  import {downloadPictureFile, mergePicture, notifyCaptionNotSaved, notifyMeaningDeleted, type PictureContent} from './picture-actions';
   import {useDrafts} from '../drafts.svelte';
   import {useImageService} from './image-service.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -162,24 +162,35 @@
     return mediaUri;
   }
 
+  async function getPicture(pictureId: string): Promise<IPicture | undefined> {
+    return (await api.getEntry(entryId))?.senses.find((s) => s.id === senseId)?.pictures.find((p) => p.id === pictureId);
+  }
+
+  async function updatePicture(before: PictureContent, edited: PictureContent, current: IPicture): Promise<IPicture> {
+    const {merged, conflicts} = mergePicture(before, edited, current);
+    const updated = await api.updatePicture(entryId, senseId, current, merged);
+    notifyCaptionNotSaved(conflicts);
+    return updated;
+  }
+
   async function createPicture(picture: IPicture): Promise<IPicture> {
     const sent = sentPictures.get(picture.id)?.picture;
-    const existing = sent
-      && (await api.getEntry(entryId))?.senses.find((s) => s.id === senseId)?.pictures.find((p) => p.id === picture.id);
-    if (sent && existing) return api.updatePicture(entryId, senseId, existing, mergePicture(sent, picture, existing));
+    const existing = sent && await getPicture(picture.id);
+    if (sent && existing) return updatePicture(sent, picture, existing);
     sentPictures.set(picture.id, {draftId, picture});
     return api.createPicture(entryId, senseId, picture);
   }
 
   // Upload + create only now. Returns false (dialog stays open) if the upload was rejected.
-  async function submitNewPicture(after: IPicture): Promise<boolean> {
+  async function submitNewPicture({caption}: PictureContent): Promise<boolean> {
     const file = draftFile; // capture before any await; draft state may change later
-    if (!file) return false;
+    const picture = $state.snapshot(draftPicture);
+    if (!file || !picture) return false;
     busyAction = 'add';
     try {
       const mediaUri = await uploadFile(file);
       if (!mediaUri) return false; // uploadFile already showed the error notification
-      const created = await send(() => createPicture({...after, mediaUri}));
+      const created = await send(() => createPicture({...picture, caption, mediaUri}));
       if (!created) return false;
       sentPictures.delete(created.id);
       pictures = pictures.some((p) => p.id === created.id)
@@ -205,17 +216,18 @@
     }
   }
 
-  async function submitEdits(after: IPicture): Promise<boolean> {
-    const before = editingPicture ? $state.snapshot(editingPicture) : undefined;
-    if (!before) {
+  async function submitEdits(before: PictureContent, edited: PictureContent): Promise<boolean> {
+    const shown = $state.snapshot(editingPicture);
+    if (!shown) {
       AppNotification.display($t`This picture was deleted`, {type: 'error'});
       return false;
     }
     busyAction = 'edit';
     try {
-      const newPicture = await send(() => api.updatePicture(entryId, senseId, before, after));
+      // What is shown can be older by a moment
+      const newPicture = await send(async () => updatePicture(before, edited, await getPicture(shown.id) ?? shown));
       if (!newPicture) return false;
-      pictures = pictures.map((p) => (p.id === after.id ? newPicture : p));
+      pictures = pictures.map((p) => (p.id === newPicture.id ? newPicture : p));
       return true;
     } finally {
       busyAction = null;
@@ -373,7 +385,7 @@
     {draftId}
     isNew={!!draftPicture}
     onUploadReplacement={(file) => (draftPicture ? Promise.resolve(replaceDraftFile(file)) : uploadReplacement(file))}
-    onSubmit={(after) => (draftPicture ? submitNewPicture(after) : submitEdits(after))}
+    onSubmit={(before, edited) => (draftPicture ? submitNewPicture(edited) : submitEdits(before, edited))}
     onDelete={() => (draftPicture ? Promise.resolve() : deleteEditingPicture())}
     onRemoved={(texts) => void onDialogRemoved(texts)}
   />

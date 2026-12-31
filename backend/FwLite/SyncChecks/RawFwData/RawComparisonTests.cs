@@ -306,6 +306,32 @@ public class RawComparisonTests
     }
 
     [Fact]
+    public void DateModified_MayChangeWhenTheOtherWordOfARelationWasDeleted()
+    {
+        const string other = "50000000-0000-0000-0000-000000000001";
+        const string otherSense = "50000000-0000-0000-0000-000000000002";
+        const string relation = "50000000-0000-0000-0000-000000000003";
+        const string oldDate = """<DateModified val="2020-1-2 3:04:05.0" />""";
+        const string newDate = """<DateModified val="2026-1-2 3:04:05.0" />""";
+        static string Other(string date) => $"""<rt class="LexEntry" guid="{other}">{date}</rt><rt class="LexSense" guid="{otherSense}" ownerguid="{other}" />""";
+        static string Relation(params string[] targets) =>
+            $"""<rt class="LexReference" guid="{relation}"><Targets>{string.Concat(targets.Select(t => $"""<objsur guid="{t}" t="r" />"""))}</Targets></rt>""";
+        var dated = new Finding(FindingKind.Damaged, "LexEntry.DateModified (nothing else changed)");
+        var word = Entry(oldDate) + Sense("");
+        var datedWord = Entry(newDate) + Sense("");
+
+        Compare(word + Other(oldDate) + Relation(SenseId, otherSense), word, datedWord).Findings.Should().BeEmpty();
+
+        // No relation, one between other words, and one that is still there
+        Compare(word + Other(oldDate), word, datedWord).Findings.Should().Equal(dated);
+        Compare(word + Other(oldDate) + Relation(MsaA, otherSense), word, datedWord).Findings.Should().Equal(dated);
+        var related = word + Other(oldDate) + Relation(SenseId, otherSense);
+        Compare(related, related, datedWord + Other(oldDate) + Relation(SenseId, otherSense)).Findings.Should().Equal(dated);
+        // Nobody deleted a word, so the missing relation doesn't excuse the date
+        Compare(related, word + Other(oldDate), datedWord + Other(oldDate)).Findings.Should().Contain(dated);
+    }
+
+    [Fact]
     public void DateOfTheProject_IsDamagedOnlyIfNothingElseIsDated()
     {
         const string oldDate = """<DateModified val="2020-1-2 3:04:05.0" />""";

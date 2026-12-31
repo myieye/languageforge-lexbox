@@ -6,6 +6,7 @@
   import {customFieldWritingSystems, unlistedWritingSystem, withText, type CustomField} from '$lib/views/custom-fields';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {asString, useCustomFieldService, useWritingSystemService} from '$project/data';
+  import {watch} from 'runed';
   import {onDestroy, untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
 
@@ -25,23 +26,35 @@
   // Unfinished edits by writing system. They stay out of the entry, because where a text belongs can depend on
   // the text, and here they survive whatever a sync does to the entry meanwhile.
   const typing = $state<Record<string, IRichString | undefined>>({});
+  /** What arrived for a text that is being typed. Its input takes note of it, and at once hands the typed text back. */
+  let arrived = $state<{wsId: string, text: IRichString | undefined}>();
   const draft = new Proxy<IRichMultiString>({}, {
-    get: (_, wsId: string) => (wsId in typing ? typing[wsId] : texts[wsId]),
+    get: (_, wsId: string) => (arrived?.wsId === wsId ? arrived.text : wsId in typing ? typing[wsId] : texts[wsId]),
     set: (_, wsId: string, text: IRichString) => {
+      arrived = undefined;
       typing[wsId] = text;
       return true;
     },
     deleteProperty: (_, wsId: string) => {
+      arrived = undefined;
       typing[wsId] = undefined;
       return true;
     },
   });
 
+  function replacedBy(wsId: string): IRichString | undefined {
+    return field.single ? Object.values(texts)[0] : texts[wsId];
+  }
+  // An input can't be left while another one is typed in, so there is only one
+  const typingIn = $derived(Object.keys(typing).at(0));
+  watch([() => typingIn, () => (typingIn ? replacedBy(typingIn) : undefined)], ([wsId, text], [previousWsId]) => {
+    if (wsId && wsId === previousWsId) arrived = {wsId, text};
+  }, {lazy: true});
+
   /** Where a single text was before the user cleared it, or is being typed */
   let singleTextWs: string | undefined;
   const writingSystems = $derived.by(() => {
     const {analysis, vernacular} = writingSystemService;
-    const [typingIn] = Object.keys(typing);
     const shownTexts = field.single && typingIn ? {} : texts;
     const result = customFieldWritingSystems(field, shownTexts, {analysis, vernacular}, viewService.currentView, typingIn ?? singleTextWs);
     singleTextWs = result.listed[0]?.wsId;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import ProjectView from './ProjectView.svelte';
   import {markFirstScreenReady} from '$lib/first-screen';
-  import {onDestroy, onMount, untrack} from 'svelte';
+  import {onDestroy, onMount, tick, untrack} from 'svelte';
   import {DotnetService} from '$lib/dotnet-types';
   import {useProjectServicesProvider} from '$lib/services/service-provider';
   import {wrapInProxy} from '$lib/services/service-provider-dotnet';
@@ -13,6 +13,7 @@
     ISyncServiceJsInvokable
   } from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
   import {initProjectContext} from '$project/project-context.svelte';
+  import {forgetUnsavedOnDevice} from '$lib/open-project/unsaved-on-device';
   import {initProjectStorage} from '$lib/storage';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IMediaFilesServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMediaFilesServiceJsInvokable';
@@ -50,6 +51,8 @@
     // The editor saves unsaved text when it closes, which would only show a database error over the "not found" screen
     deleted = true;
     notFound = true;
+    // Another window can't see what is kept in this one. After the views are gone, as they keep it when they close.
+    void tick().then(() => forgetUnsavedOnDevice('crdt', code));
   }));
   let endOpeningNotice: (() => void) | undefined;
   // Not in onMount: rendering the project view first keeps a slow device busy, and .NET can open the project meanwhile

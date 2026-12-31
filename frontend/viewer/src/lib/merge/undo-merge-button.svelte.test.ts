@@ -71,5 +71,6 @@ describe('UndoMergeButton', () => {
     expect(project.api.isMergeSynced).toHaveBeenLastCalledWith('source');
     expect(note()).toContain('FieldWorks Classic may have this merge already');
     expect(note()).toContain('a number, a date or an item of a list');
+    expect(note()).toContain('reversal entries also keep the other meaning');
   });
 });

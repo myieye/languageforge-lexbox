@@ -27,6 +27,8 @@ public sealed class LexboxHub : IAsyncDisposable
     {
         _commits = commits.ToDictionary(commit => commit.Id);
         var builder = WebApplication.CreateSlimBuilder();
+        // As in LexBoxApi: the first sync of a large project sends more than the default of 30 MB
+        builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = null);
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         _app = builder.Build();

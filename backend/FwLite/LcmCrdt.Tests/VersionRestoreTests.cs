@@ -305,6 +305,23 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PicturesRemovedSince_GetPlacesOfTheirOwn_WhenANewerOneHasTheirs()
+    {
+        var entry = await CreateFullEntry("first");
+        var sense = entry.Senses[0];
+        await Edit(entry.Id, e => e.Senses[0].Pictures.AddRange([NewPicture("second"), NewPicture("third")]));
+        var version = (await Commits(sense.Id))[^1];
+        await Edit(entry.Id, e => e.Senses[0].Pictures.RemoveRange(1, 2));
+        await Edit(entry.Id, e => e.Senses[0].Pictures.Add(NewPicture("newer")));
+
+        await Restore(version, sense.Id);
+
+        var pictures = (await Get(entry.Id)).Senses[0].Pictures;
+        pictures.Select(p => p.Order).Should().OnlyHaveUniqueItems();
+        pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("first", "newer", "second", "third");
+    }
+
+    [Fact]
     public async Task PictureThatIsInAnotherSenseNow_StaysThere()
     {
         var entry = await CreateFullEntry("old");

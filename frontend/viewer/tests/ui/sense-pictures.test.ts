@@ -529,6 +529,30 @@ test.describe('Sense pictures', () => {
     await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('mine');
   });
 
+  for (const isShown of [true, false]) {
+    test(`Save does not replace a caption that was changed elsewhere ${isShown ? 'while the dialog was open' : 'just now'}, but shows the own one to copy`, async ({page}) => {
+      const {picturesField, dialog} = await openEditor(page);
+      await dialog.locator('.ProseMirror').first().click();
+      await page.keyboard.type('mine');
+      await page.evaluate(async (isShown) => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const entry = (api as unknown as {_entries: IEntry[]})._entries.find((e) => Object.values(e.lexemeForm).includes('ambuka') || Object.values(e.citationForm).includes('ambuka'))!;
+        const after = structuredClone(entry);
+        const {analysis, vernacular} = await api.getWritingSystems();
+        after.senses.find((s) => s.pictures.length)!.pictures[0].caption = Object.fromEntries(
+          [...analysis, ...vernacular].map(({wsId}) => [wsId, {spans: [{text: 'theirs', ws: wsId}]}]));
+        if (isShown) await api.updateEntry(entry, after);
+        else (api as unknown as {_entries: IEntry[]})._entries = (api as unknown as {_entries: IEntry[]})._entries.map((e) => e.id === after.id ? after : e);
+      }, isShown);
+      if (isShown) await expect(picturesField).toContainText('theirs');
+      await dialog.getByRole('button', {name: 'Save'}).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('mine');
+      await expect(picturesField).toContainText('theirs');
+      await expect(picturesField).not.toContainText('mine');
+    });
+  }
+
   test('Save keeps what changed in another language elsewhere while the dialog was open', async ({page}) => {
     const {picturesField, dialog} = await openEditor(page);
     await dialog.locator('.ProseMirror').first().click();

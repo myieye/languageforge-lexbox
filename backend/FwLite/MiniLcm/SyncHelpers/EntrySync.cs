@@ -333,7 +333,7 @@ public static class EntrySync
             // defer, so senses can be moved out before being cascade-deleted
             return context.HandleDelete(async () =>
             {
-                await api.DeleteEntry(entry.Id);
+                await api.DeleteEntry(entry.Id, onlyIfStill: null);
                 return 1;
             });
         }

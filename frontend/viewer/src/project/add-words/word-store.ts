@@ -17,6 +17,8 @@ export interface StoredWord {
   project: string;
   /** Names the lock of the window that works on it */
   session: string;
+  /** Who added it, so that nobody else sees or saves it. Without one it may be anybody's. */
+  user?: string;
   addedAt: number;
   /** Nobody knows yet whether the dictionary has this text already. It is only saved once that is known, or when it gets a sound or photo. */
   unchecked?: boolean;

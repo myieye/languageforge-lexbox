@@ -5,6 +5,7 @@ using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Merging;
+using LcmCrdt.MiniLcmImp;
 using LcmCrdt.Objects;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
@@ -400,10 +401,10 @@ public class VersionRestoreService(
                 var between = new BetweenPosition(version.Pictures.Take(index).LastOrDefault(IsThere)?.Id, version.Pictures.Skip(index).FirstOrDefault(IsThere)?.Id);
                 picture = old.Copy();
                 picture.Caption = StringNormalizer.Normalize(old.Caption);
-                picture.Order = OrderPicker.PickOrder(restored.Pictures, between);
+                pictureChanges.AddRange(CrdtPictureApi.CreateChanges(picture, restored, current.Id, between));
+                picture.Order = OrderPicker.PickFreeOrder(restored.Pictures, between);
                 restored.Pictures.Add(picture);
                 restored.Pictures.Sort(Picture.ComparePictures);
-                pictureChanges.Add(new CreateSensePictureChange(picture, current.Id, between));
             }
         }
 

@@ -36,7 +36,7 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
     /// and at the end when they are gone. So a position that leaves room for more pictures, that isn't taken already,
     /// or that fits without the neighbours, is written after it, which older apps understand too.
     /// </summary>
-    private static IEnumerable<IChange> CreateChanges(Picture picture, Sense? sense, Guid senseId, BetweenPosition? between)
+    internal static IEnumerable<IChange> CreateChanges(Picture picture, Sense? sense, Guid senseId, BetweenPosition? between)
     {
         var create = new CreateSensePictureChange(picture, senseId, between);
         yield return create;

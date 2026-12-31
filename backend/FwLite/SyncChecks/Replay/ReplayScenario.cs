@@ -18,9 +18,14 @@ public record ReplayResult(
 /// </summary>
 public static class ReplayScenario
 {
-    public static async Task<ReplayResult> Run(ProjectHistory history, RevisionPair pair)
+    /// <param name="repeatsMerges">Whether the sync repeats merges made in FLEx in FwLite</param>
+    /// <param name="onlyForward">
+    /// Doesn't bring the changes to the older FLEx project. For merges that aren't repeated: FwLite then has moves and a delete, and what it can't see goes with that delete
+    /// in a FLEx project where nobody has merged. No sync does that, because the merge came from the same FLEx project.
+    /// </param>
+    public static async Task<ReplayResult> Run(ProjectHistory history, RevisionPair pair, bool? repeatsMerges = null, bool onlyForward = false)
     {
-        await using var workspace = new Workspace();
+        await using var workspace = new Workspace(repeatsMerges);
         var before = await workspace.AddFlexProject("before", project => history.CheckOut(pair.Before, project));
         var after = await workspace.AddFlexProject("after", project => history.CheckOut(pair.After, project));
         var findings = new List<Finding>();
@@ -45,6 +50,8 @@ public static class ReplayScenario
 
             step = "Forward again";
             await SyncAgain(fwLite, after);
+
+            if (onlyForward) return new(Finding.Sum(findings), new Dictionary<string, int>(), new Dictionary<string, int>(), details);
 
             step = "Backward";
             var backward = await SyncStep.Run(fwLite, before);

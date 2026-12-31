@@ -163,6 +163,26 @@ test.describe('Parts of speech', () => {
     expect(stored).toEqual([{en: 'Once'}, {en: 'Doubled'}]);
   });
 
+  test('does not replace a name that was changed elsewhere meanwhile, but shows the own one to copy', async ({page}) => {
+    await openFirstEntry(page);
+    await openList(page);
+    await listDialog(page).getByRole('button', {name: 'Rename Adverb', exact: true}).click();
+    const form = page.getByRole('dialog', {name: 'Rename part of speech'});
+    await form.getByRole('textbox', {name: 'Eng'}).fill('Mine');
+    await form.getByRole('textbox', {name: 'Por'}).fill('Meu');
+    await page.evaluate(async () => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const pos = (await api.getPartsOfSpeech()).find((p) => p.name.en === 'Adverb')!;
+      await api.updatePartOfSpeech(pos, {...pos, name: {...pos.name, en: 'Theirs'}});
+    });
+    await form.getByRole('button', {name: 'Save'}).click();
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('Mine');
+    const stored = await page.evaluate(async () =>
+      (await window.__PLAYWRIGHT_UTILS__.demoApi.getPartsOfSpeech()).find((p) => p.name.en === 'Theirs')?.name,
+    );
+    expect(stored).toMatchObject({en: 'Theirs', pt: 'Meu'});
+  });
+
   test('fixes the capitals of a name, and starts with the list again next time', async ({page}) => {
     await openFirstEntry(page);
     await openList(page);
