@@ -141,6 +141,21 @@ test.describe('Audio that is not saved yet', () => {
     await expect(saveButton(page)).toBeVisible();
   });
 
+  test('the audio can be replaced without closing, and its length has a unit', async ({page, browserName}) => {
+    await chooseFile(page);
+    await expect(audioDialog(page).getByText('1.0 sec', {exact: true})).toBeVisible();
+    await expect(audioDialog(page).getByRole('button', {name: 'Discard'})).toHaveCount(0);
+    await audioDialog(page).getByRole('button', {name: 'Select another file'}).click();
+    await expect(saveButton(page)).toBeHidden();
+
+    test.skip(browserName !== 'chromium', 'WebKit on Linux has no recorder');
+    await page.getByRole('button', {name: 'Start recording'}).click();
+    await page.getByRole('button', {name: 'Stop recording'}).click();
+    await expect(audioDialog(page).getByText(/^\d+\.\d sec$/)).toBeVisible();
+    await audioDialog(page).getByRole('button', {name: 'Record again'}).click();
+    await expect(page.getByRole('button', {name: 'Start recording'})).toBeVisible();
+  });
+
   const liveMicrophones = (page: Page) => page.evaluate(() =>
     (window as unknown as {microphones: MediaStreamTrack[]}).microphones.filter(track => track.readyState === 'live').length);
 
@@ -193,7 +208,7 @@ test.describe('Audio that is not saved yet', () => {
     const url = page.url();
     await saveButton(page).click();
     await expect(audioDialog(page).getByRole('button', {name: 'Cancel'})).toBeDisabled();
-    await expect(audioDialog(page).getByRole('button', {name: 'Discard'})).toBeDisabled();
+    await expect(audioDialog(page).getByRole('button', {name: 'Select another file'})).toBeDisabled();
 
     for (const leave of [waysOut['pressing Escape'], waysOut['a click outside'], waysOut['going back'], waysOut['going back']]) {
       await leave(page);

@@ -1554,7 +1554,6 @@ msgstr "different project"
 
 #. Button to discard audio changes
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/lib/components/audio/audio-editor.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -3905,6 +3904,10 @@ msgstr "Record a Translation of the Example sentence"
 msgid "Record a Word"
 msgstr "Record a Word"
 
+#: src/lib/components/audio/audio-editor.svelte
+msgid "Record again"
+msgstr "Record again"
+
 #. Task instruction for an audio writing system: record the sentence with the microphone.
 #: src/project/tasks/tasks-service.ts
 msgid "Record an Example sentence"
@@ -4257,6 +4260,10 @@ msgstr "Select {0} to view details"
 #: src/lib/activity/ActivityView.svelte
 msgid "Select a change to view details"
 msgstr "Select a change to view details"
+
+#: src/lib/components/audio/audio-editor.svelte
+msgid "Select another file"
+msgstr "Select another file"
 
 #. Validation error when no analysis writing systems are selected in custom view form.
 #: src/lib/views/custom/validation.ts

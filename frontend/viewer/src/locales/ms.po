@@ -1559,7 +1559,6 @@ msgstr ""
 
 #. Button to discard audio changes
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/lib/components/audio/audio-editor.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -3910,6 +3909,10 @@ msgstr ""
 msgid "Record a Word"
 msgstr "Rakam Satu Perkataan"
 
+#: src/lib/components/audio/audio-editor.svelte
+msgid "Record again"
+msgstr ""
+
 #. Task instruction for an audio writing system: record the sentence with the microphone.
 #: src/project/tasks/tasks-service.ts
 msgid "Record an Example sentence"
@@ -4261,6 +4264,10 @@ msgstr "Pilih {0} untuk melihat butiran"
 #. Shown in the Activity detail pane when no change (commit) is selected.
 #: src/lib/activity/ActivityView.svelte
 msgid "Select a change to view details"
+msgstr ""
+
+#: src/lib/components/audio/audio-editor.svelte
+msgid "Select another file"
 msgstr ""
 
 #. Validation error when no analysis writing systems are selected in custom view form.

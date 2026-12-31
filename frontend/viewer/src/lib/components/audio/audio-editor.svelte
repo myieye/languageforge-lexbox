@@ -4,6 +4,7 @@
   import Waveform from './wavesurfer/waveform.svelte';
   import type WaveSurfer from 'wavesurfer.js';
   import {formatDigitalDuration} from '../ui/format/format-duration';
+  import {formatNumber} from '../ui/format/format-number';
   import DevContent from '$lib/layout/DevContent.svelte';
   import {Label} from '../ui/label';
   import {FFmpegApi} from './ffmpeg';
@@ -16,16 +17,30 @@
     audio: File;
     finalAudio: File | undefined;
     onDiscard: () => void;
+    /** Whether it was chosen as a file, not recorded */
+    isFile?: boolean;
     saving?: boolean;
   };
 
-  let {audio, finalAudio = $bindable(undefined), onDiscard, saving = false}: Props = $props();
+  let {audio, finalAudio = $bindable(undefined), onDiscard, isFile = false, saving = false}: Props = $props();
 
   let audioApi = $state<WaveSurfer>();
   let playing = $state(false);
   let duration = $state<number | null>(null);
   const mb = $derived(!finalAudio ? '0' : (finalAudio.size / 1024 / 1024).toFixed(2));
-  const formattedDuration = $derived(duration ? formatDigitalDuration({seconds: duration}) : 'unknown');
+  const formattedDuration = $derived(
+    !duration
+      ? 'unknown'
+      : duration >= 60
+        ? formatDigitalDuration({seconds: duration})
+        : formatNumber(duration, {
+            style: 'unit',
+            unit: 'second',
+            unitDisplay: 'short',
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          }),
+  );
   let ffmpegApi: FFmpegApi | undefined;
 
   let ffmpegFile = resource(
@@ -102,12 +117,15 @@
     <div class="w-full h-32 pb-3 contain-inline-size border-y">
       <Waveform audio={finalAudio} bind:playing bind:audioApi bind:duration showTimeline autoplay class="size-full" />
     </div>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap justify-center gap-2">
       <Button onclick={() => downloadAudio()} disabled={!finalAudio} variant="secondary" icon="i-mdi-download"
         >{$t`Download`}</Button
       >
-      <Button variant="secondary" icon="i-mdi-close" onclick={onDiscard} disabled={!audio || saving}
-        >{$t`Discard`}</Button
+      <Button
+        variant="secondary"
+        icon={isFile ? 'i-mdi-folder-open-outline' : 'i-mdi-microphone'}
+        onclick={onDiscard}
+        disabled={!audio || saving}>{isFile ? $t`Select another file` : $t`Record again`}</Button
       >
       <Button
         icon={playing ? 'i-mdi-pause' : 'i-mdi-play'}
