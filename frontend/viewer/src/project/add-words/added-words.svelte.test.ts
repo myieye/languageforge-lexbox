@@ -90,9 +90,9 @@ function fakeLocks() {
   };
 }
 
-function create(project: string, user?: string) {
+function create(project: string, user?: string | (() => string)) {
   return new AddedWords({
-    user: () => user,
+    user: () => typeof user === 'function' ? user() : user,
     api: () => api,
     find: (text) => searches.get(text)?.() ?? Promise.resolve([...entries.values()].filter(({lexemeForm}) => lexemeForm.seh === text)),
     project,
@@ -1358,6 +1358,23 @@ describe('on a device with several users', () => {
     await settled(again);
     expect(only().lexemeForm.seh).toBe('kali');
     expect(stored.size).toBe(0);
+  });
+
+  it('a word that failed is not saved by somebody else who signs in on the open page', async () => {
+    failNext.createEntry = 'before';
+    let user = 'one';
+    let words!: AddedWords;
+    $effect.root(() => void (words = create('crdt:demo', () => user)));
+    words.addText('kali');
+    await settled(words);
+    user = 'two';
+    words.retryAll();
+    await settled(words);
+    expect(entries.size).toBe(0);
+    user = 'one';
+    words.retryAll();
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('kali');
   });
 
   it('a word from before the users were told apart goes to the next one, and stays theirs', async () => {
