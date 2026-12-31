@@ -186,7 +186,7 @@
       {:else if parts.length}
         <Button bind:ref={partsButton} variant="link" size="sm" class="self-start px-0 h-auto min-h-9 whitespace-normal text-start" onclick={openParts}>
           {pt($t`See history of senses and examples`, $t`See history of meanings and examples`, viewService.currentView)}
-          {#if deletedParts.length}<span class="text-muted-foreground">({$plural(deletedParts.length, {one: '# deleted', other: '# deleted'})})</span>{/if}
+          {#if deletedParts.length}<span class="text-muted-foreground whitespace-nowrap">({$plural(deletedParts.length, {one: '# deleted', other: '# deleted'})})</span>{/if}
           <Icon icon="i-mdi-chevron-right" class="size-5 rtl:rotate-180" />
         </Button>
       {/if}
