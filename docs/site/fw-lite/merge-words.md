@@ -98,6 +98,11 @@ so before you merge.
 The page then says which word it was merged into, and has a button that takes you there. If something you had
 typed wasn't saved yet, the page says that too, so that you can copy it.
 
+What you wrote in the word while the merge hadn't reached you yet isn't lost: FieldWorks Lite puts it into the word that
+stayed. If that word has a text in the same field, yours comes after it. A message says so and asks you to check the word.
+It also lists what has no place there, such as another part of speech. In **Activity** and in the word's **History**, such a
+change says for example **Text kept automatically after merging “hause”**.
+
 In a FieldWorks project that you open directly on your computer, FieldWorks Lite only remembers this
 until the project is closed.
 
