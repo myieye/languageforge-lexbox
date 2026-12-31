@@ -629,6 +629,34 @@ test.describe('when something changes meanwhile', () => {
     });
   }
 
+  test('text that was saved before a merge arrived is named once, and apart from what was only typed', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const field = (id: string) => page.locator(`[data-field-id="${id}"] [contenteditable="true"]`).first();
+    await field('note').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await field('definition').click(); // saves the note
+    await expect.poll(async () => JSON.stringify((await getEntry(page, GOES))?.note)).toContain('Soon.');
+    await page.keyboard.press('End');
+    await page.keyboard.type(' at all');
+    // A sync brings the merge, and the app takes the saved text along
+    await page.evaluate(async ([stays, goes]) => {
+      const {demoApi: api, receiveLateEdits} = window.__PLAYWRIGHT_UTILS__;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+      receiveLateEdits([{mergedEntryId: goes, entryId: stays, headword: 'kalumba', takenAlong: true, leftOut: []}]);
+    }, [STAYS, GOES]);
+
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+    await expect(alert).toContainText('not yet grown up at all');
+    await expect(alert).not.toContainText('Soon.');
+    const messages = page.locator('[data-sonner-toast]');
+    await expect(messages).toHaveCount(1);
+    await expect(messages).toContainText('The new texts are in kalumba₁ now.');
+  });
+
   test('what was typed in a merged word is still there after the page is loaded again', async ({page}) => {
     await start(page);
     await openEntry(page, GOES);

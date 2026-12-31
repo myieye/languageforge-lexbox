@@ -1,3 +1,4 @@
+import type {ILateEdits} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging/ILateEdits';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {InMemoryDemoApi} from '$project/demo/in-memory-demo-api';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
@@ -45,6 +46,7 @@ declare global {
       removeAudio: () => Promise<void>;
       /** Turns on audio as a teammate would, and announces it like a sync does. */
       receiveAudio: (audioWsId: string) => Promise<void>;
+      receiveLateEdits: (edits: ILateEdits[]) => void;
     };
   }
 }

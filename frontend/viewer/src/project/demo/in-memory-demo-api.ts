@@ -65,6 +65,7 @@ import {countLetters} from './count-letters';
 import {applyEdit, mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
+import type {ILateEdits} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging/ILateEdits';
 import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
 import {fallbackPlatformFeaturesService, refreshPlatformFeatures} from '$lib/services/platform-features-service';
@@ -281,6 +282,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       async receiveAudio(audioWsId: string) {
         await inMemoryLexboxApi.turnOnAudio(audioWsId);
         inMemoryLexboxApi.#projectEventBus.notifyWritingSystemsChanged();
+      },
+      receiveLateEdits(edits: ILateEdits[]) {
+        inMemoryLexboxApi.#projectEventBus.notifyLateEditsOfMerged(edits);
       },
       async setMerging(offer: boolean, undo = offer) {
         inMemoryLexboxApi.setMerging(offer, undo);
