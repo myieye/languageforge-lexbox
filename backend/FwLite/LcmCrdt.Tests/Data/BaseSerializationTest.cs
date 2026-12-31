@@ -87,10 +87,9 @@ public abstract class BaseSerializationTest
         );
         return config;
     }
-    protected static readonly AutoFaker Faker = new()
-    {
-        Config = GetAutoFakerConfig(),
-    };
+    private static readonly AutoFakerConfig FakerConfig = GetAutoFakerConfig();
+    // A new one each time: AutoBogus mixes up two types with the same hash code, and the more types one has seen, the likelier that is
+    protected static AutoFaker Faker => new() { Config = FakerConfig };
 
     protected static string GetJsonFilePath(string name, [CallerFilePath] string sourceFile = "")
     {

@@ -1,5 +1,6 @@
 import type {IEntry, IMiniLcmJsInvokable} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
+import {useOpenNotice, type OpenNotice} from '$lib/restore/open-notice';
 import {onConnectionRestored} from '$lib/services/backend-connection';
 import {type EventBus, useEventBus, useProjectEventBus} from '$lib/services/event-bus';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
@@ -12,19 +13,20 @@ export function useMergeUndo(): MergeUndo {
   const projectContext = useProjectContext();
   const saveHandler = useSaveHandler();
   const eventBus = useEventBus();
-  return projectContext.getOrAdd(symbol, () => new MergeUndo(projectContext, saveHandler, eventBus));
+  const openNotice = useOpenNotice();
+  return projectContext.getOrAdd(symbol, () => new MergeUndo(projectContext, saveHandler, eventBus, openNotice));
 }
 
 export class MergeUndo {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
   #running = new Map<string, Promise<void>>();
+  /** How to stop watching a merged word. The message goes after a while, but a merge can still turn out not to have lasted. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
-  #offers = new Map<string, () => void>();
+  #watched = new Map<string, () => void>();
 
   constructor(private projectContext: ProjectContext, private saveHandler: ReturnType<typeof useSaveHandler>,
-    private eventBus: Pick<EventBus, 'onProjectEntriesChanged'>) {
-    // An offer stays for days, and undoing needs its project
-    $effect(() => () => this.#offers.forEach(dismiss => dismiss()));
+    private eventBus: Pick<EventBus, 'onProjectEntriesChanged'>, private openNotice: Pick<OpenNotice, 'show' | 'dismiss'>) {
+    $effect(() => () => this.#watched.forEach(stop => stop()));
   }
 
   /** Brings a merged word back. Pressing twice does it once. */
@@ -32,7 +34,7 @@ export class MergeUndo {
     let undo = this.#running.get(mergedId);
     if (!undo) {
       undo = this.saveHandler.handleSave(() => this.projectContext.api.undoMergeEntries(mergedId))
-        .then(() => this.#dismiss(mergedId)).finally(() => this.#running.delete(mergedId));
+        .then(() => this.#forget(mergedId)).finally(() => this.#running.delete(mergedId));
       this.#running.set(mergedId, undo);
     }
     return undo;
@@ -40,36 +42,33 @@ export class MergeUndo {
 
   /** @param name the merged word */
   offer(message: string, mergedId: string, name: string, onundone: () => void): void {
-    this.#dismiss(mergedId);
-    const dismiss = AppNotification.displayAction(message, {
+    this.#forget(mergedId);
+    this.openNotice.show(mergedId, () => AppNotification.displayAction(message, {
       label: gt`Undo`,
       callback: () => {
         void this.undo(mergedId).then(onundone);
         return {dismiss: true};
       },
-    }, {type: 'success', description: this.projectContext.projectData?.fwProjectId
+    }, {type: 'success', timeout: 'long', description: this.projectContext.projectData?.fwProjectId
       ? gt`You can also undo it later in the history of the word that stayed. Once FieldWorks Classic has the merge, some of its information can't come back.`
-      : gt`You can also undo it later in the history of the word that stayed.`});
-    const unsubscribe = this.eventBus.onProjectEntriesChanged(this.projectContext.projectCode, ({changedEntryIds}) => {
+      : gt`You can also undo it later in the history of the word that stayed.`}));
+    this.#watched.set(mergedId, this.eventBus.onProjectEntriesChanged(this.projectContext.projectCode, ({changedEntryIds}) => {
       if (changedEntryIds.includes(mergedId)) void this.#checkStillMerged(mergedId, name);
-    });
-    this.#offers.set(mergedId, () => {
-      unsubscribe();
-      dismiss();
-    });
+    }));
   }
 
   /** What arrives in a sync can turn a merge into nothing, or somebody else undoes it. The message would then say what isn't true any more */
   async #checkStillMerged(mergedId: string, name: string): Promise<void> {
     const isBack = !!await this.projectContext.api.getEntry(mergedId);
-    if (!isBack || this.#running.has(mergedId) || !this.#offers.has(mergedId)) return;
-    this.#dismiss(mergedId);
+    if (!isBack || this.#running.has(mergedId) || !this.#watched.has(mergedId)) return;
+    this.#forget(mergedId);
     AppNotification.display(gt`${name} is there again, because somebody else changed one of the two words or undid the merge.`, 'warning');
   }
 
-  #dismiss(mergedId: string): void {
-    this.#offers.get(mergedId)?.();
-    this.#offers.delete(mergedId);
+  #forget(mergedId: string): void {
+    this.openNotice.dismiss(mergedId);
+    this.#watched.get(mergedId)?.();
+    this.#watched.delete(mergedId);
   }
 }
 

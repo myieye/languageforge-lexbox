@@ -217,4 +217,29 @@ public class RestorePartMergeTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         // Known limit, the same as for a word: once FieldWorks has deleted a meaning, its subsenses stay where that put them
         isStillSubsense.Should().Be(deleted == "a2" || !syncBefore);
     }
+
+    /// <summary>FieldWorks moves another sense in or out of the word's subsenses while one is deleted, before it knows that it is back</summary>
+    [Theory]
+    [InlineData("a3", "a4", "a1", 1, "A(a1:ea+pa a2:ea2 a4 a3)")]
+    [InlineData("a4", "a3", "a1", 0, "A(a1:ea+pa a3 a2:ea2 a4)")]
+    [InlineData("a2", "a3", "A", 0, "A(a3 a1:ea+pa a2:ea2 a4)")]
+    [InlineData("a3", "a2", "A", 0, "A(a2:ea2 a1:ea+pa a3 a4)")]
+    public async Task ASenseThatFieldWorksMovedAmongSubsensesMeanwhile(string deleted, string moved, string to, int index, string expected)
+    {
+        await AddSense(FwData, "A", Sense("a3"));
+        await AddSense(FwData, "A", Sense("a4"));
+        FwData.Do(() => LexSense("a1").SensesOS.Add(LexSense("a2")));
+        await Import();
+        await DeleteSense("A", deleted);
+        await SyncTwice();
+        FwData.Do(() => (to == "A" ? LexEntry("A").SensesOS : LexSense(to).SensesOS).Insert(index, LexSense(moved)));
+
+        await Restore(deleted);
+
+        (await SyncTwice()).Should().StartWith(expected);
+        var parents = (await Entry(FwData, "A")).Senses.ToDictionary(s => s.Id, s => s.ParentSenseId);
+        parents.Should().BeEquivalentTo((await Entry(Crdt, "A")).Senses.ToDictionary(s => s.Id, s => s.ParentSenseId));
+        parents[Id(moved)].Should().Be(to == "A" ? null : Id(to));
+        parents[Id(deleted)].Should().Be(deleted == "a2" ? Id("a1") : null);
+    }
 }

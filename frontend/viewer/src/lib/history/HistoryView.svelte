@@ -53,6 +53,7 @@
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
+  const wsIds = $derived(writingSystemService.allWritingSystems().map(ws => ws.wsId));
   const historyService = useHistoryService();
   const loadedDeletedParts = resource(
     () => open ? entry?.id : undefined,
@@ -208,7 +209,7 @@
                   onclick={() => selected = row}
                   class="mb-2"
                   selected={record === row}>
-                  {#each describeChange(row.change) as fact, i (i)}
+                  {#each describeChange(row.change, wsIds) as fact, i (i)}
                     <span class="line-clamp-2"><ChangeSummary {fact} info={rowInfo(row)} grouped={own(row)} /></span>
                   {:else}
                     <span>{pt($tvt(changeTypeLabel(changeType(row.change.change))), viewService.currentView)}</span>

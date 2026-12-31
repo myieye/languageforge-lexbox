@@ -32,7 +32,7 @@ public static class WorldCli
                     if (!File.ReadAllText(w.FwFile).Contains(t)) Console.WriteLine($"{i}: not in the file");
                 }
                 break;
-            case "fw": w.Fw(c => Fw(c, a)); break;
+            case "fw": w.Fw(c => { if (a[0] == "op29") Seed29.Op(c, a[1..]); else Fw(c, a); }); break;
             case "labseed": w.Fw(World.LabSeed); break;
             default: throw new ArgumentException(step);
         }

@@ -80,6 +80,8 @@
     switch (state.reason) {
       case 'not-found':
         return $t`Picture not found`;
+      case 'not-uploaded':
+        return $t`This picture hasn't arrived yet`;
       case 'offline':
         return $t`You're offline`;
       case 'not-logged-in':

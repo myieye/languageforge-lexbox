@@ -17,6 +17,7 @@
   import {useHistoryService} from '$lib/services/history-service';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
+  import {useWritingSystemService} from '$project/data';
   import {isolated} from './isolated';
   import type {OpenWordReview} from './open-word-review.svelte';
 
@@ -35,6 +36,7 @@
   const uid = $props.id();
   const historyService = useHistoryService();
   const viewService = useViewService();
+  const writingSystemService = useWritingSystemService();
 
   const review = $derived(openWord.review);
   const author = $derived(review?.authorName && isolated(review.authorName));
@@ -129,7 +131,7 @@
       {#if changes.current}
         <ul class="space-y-2">
           {#each changes.current.commits as commit (commit.commitId)}
-            {@const {entries, remaining} = summarizeActivity(commit.changes)}
+            {@const {entries, remaining} = summarizeActivity(commit.changes, undefined, writingSystemService.allWritingSystems().map(ws => ws.wsId))}
             <li>
               <p class="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
                 <AuthorLabel authorId={commit.metadata.authorId} authorName={commit.metadata.authorName} />

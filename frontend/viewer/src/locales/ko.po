@@ -8646,6 +8646,11 @@ msgstr ""
 msgid "This file can't be used as a photo"
 msgstr ""
 
+#: src/lib/components/audio/load-recording.ts
+#: src/lib/media-manager/MediaFileDetail.svelte
+msgid "This file hasn't arrived yet. The device it was added on still has to send it."
+msgstr ""
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "이 파일은 원격으로만 이용할 수 있습니다."
@@ -8701,6 +8706,10 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "This name is already in the list."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/PictureImage.svelte
+msgid "This picture hasn't arrived yet"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
@@ -9866,6 +9875,10 @@ msgstr "최신 버전을 실행 중입니다."
 
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "You can also restore it later in Activity."
 msgstr ""
 
 #. Under the message "Merged {0} into {1}". "History" is an item in a word's menu

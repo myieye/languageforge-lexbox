@@ -58,6 +58,7 @@ switch (args[0])
     case "dump-crdt": await DumpCrdt(args[1], args[2], args[3]); break;
     case "dump-fw": await DumpFw(args[1], args[2]); break;
     case "seed": Seed(args[1]); break;
+    case "seed29": WithCache(args[1], c => Seed29.Seed(c, root), create: true); break;
     case "seed-links": Seed(args[1]); WithCache(args[1], World.LabSeed); break;
     case "http": await Http(args[1], args[2], args[3]); break;       // crdtDir code url
     case "join": await Join(args[1], args[2], args[3]); break;       // new dir, dir of the server, code
@@ -112,7 +113,7 @@ async Task Join(string dir, string from, string code)
     { await using var sp0 = Services(from); await using var sc = sp0.CreateAsyncScope(); await sc.ServiceProvider.OpenCrdtProject(sp0.GetRequiredService<CrdtProjectsService>().GetProject(code)!); var d = await sc.ServiceProvider.GetRequiredService<CurrentProjectService>().GetProjectData(); id = d.Id; }
     Directory.CreateDirectory(dir);
     await using var sp = Services(dir);
-    await sp.GetRequiredService<CrdtProjectsService>().CreateProject(new(code, code, Id: id, Role: UserProjectRole.Manager));
+    await sp.GetRequiredService<CrdtProjectsService>().CreateProject(new(code, code, Id: id, Role: Enum.Parse<UserProjectRole>(Environment.GetEnvironmentVariable("JOIN_ROLE") ?? "Manager")));
     Console.WriteLine("joined " + id);
 }
 

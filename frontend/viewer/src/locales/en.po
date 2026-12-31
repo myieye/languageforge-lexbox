@@ -8641,6 +8641,11 @@ msgstr "This file can't be read. Save it as a text or CSV file, or copy the mean
 msgid "This file can't be used as a photo"
 msgstr "This file can't be used as a photo"
 
+#: src/lib/components/audio/load-recording.ts
+#: src/lib/media-manager/MediaFileDetail.svelte
+msgid "This file hasn't arrived yet. The device it was added on still has to send it."
+msgstr "This file hasn't arrived yet. The device it was added on still has to send it."
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "This file is only available remotely."
@@ -8697,6 +8702,10 @@ msgstr "This merge was not undone. Somebody else merged or deleted one of the tw
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "This name is already in the list."
 msgstr "This name is already in the list."
+
+#: src/lib/entry-editor/field-editors/PictureImage.svelte
+msgid "This picture hasn't arrived yet"
+msgstr "This picture hasn't arrived yet"
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "This picture is too large to upload. Try reducing the resolution and uploading again."
@@ -9862,6 +9871,10 @@ msgstr "You are running the latest version."
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
 msgstr "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
+
+#: src/lib/restore/deleted-notice.ts
+msgid "You can also restore it later in Activity."
+msgstr "You can also restore it later in Activity."
 
 #. Under the message "Merged {0} into {1}". "History" is an item in a word's menu
 #: src/lib/merge/merge-undo.svelte.ts

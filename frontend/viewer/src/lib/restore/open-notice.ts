@@ -2,15 +2,19 @@ import {onDestroy} from 'svelte';
 import {useProjectEventBus} from '$lib/services/event-bus';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 
-/** The one notice about something deleted that a project can have on the screen */
-class OpenNotice {
+/**
+ * The one notice that offers to take back a deletion or a merge that a project can have on the screen: a newer one replaces it.
+ * It goes after a while if the same can still be done elsewhere, as in the history, and stays if it is the only way.
+ */
+export class OpenNotice {
   #current?: {id: string, entryId: string, dismiss: () => void};
   #projectClosed = false;
 
   constructor(private projectContext: ProjectContext) {}
 
   /**
-   * Replaces the notice about an earlier deletion
+   * Replaces the earlier notice
+   * @param entryId what was deleted or merged away
    * @param partId what was deleted from the entry, if not the entry itself
    */
   show(entryId: string, display: () => () => void, partId?: string) {

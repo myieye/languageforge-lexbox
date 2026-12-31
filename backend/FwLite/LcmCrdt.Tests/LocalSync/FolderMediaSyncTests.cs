@@ -120,7 +120,7 @@ public class FolderMediaSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task APictureNoDeviceHasUploaded_IsNotFoundRatherThanDownloaded()
+    public async Task APictureNoDeviceHasUploaded_SaysSoRatherThanDownloading()
     {
         var picture = await TakePictureOnA();
         // the commits arrive without the file, as over Wi-Fi before media is copied there
@@ -128,7 +128,7 @@ public class FolderMediaSyncTests : IAsyncLifetime
 
         var file = await _b.GetService<LcmMediaService>().GetFileStream(picture, downloadIfMissing: true);
 
-        file.Result.Should().Be(ReadFileResult.NotFound, "Lexbox has no copy to download yet");
+        file.Result.Should().Be(ReadFileResult.NotUploaded, "Lexbox has no copy to download yet");
     }
 
     [Fact]

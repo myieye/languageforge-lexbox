@@ -33,6 +33,11 @@ export class OpenWordReview {
   #entryId?: string;
   /** What the user has seen or typed since the word was opened */
   #known = new Set<string>();
+  /** The newest version of the word that the user has seen or typed */
+  #newest?: ReadonlyDeep<IEntry>;
+  /** Own saves of a part that are running, and the versions that came in meanwhile: they may only have that part */
+  #savingParts = 0;
+  #unexplained = new Set<string>();
   /** The word being marked, and what the user had seen of it when they pressed the button, plus what was still being saved */
   #pressed?: {id: string, known: Set<string>};
   #savesIn = 0;
@@ -84,13 +89,15 @@ export class OpenWordReview {
     if (entry?.id !== this.#entryId) {
       this.#entryId = entry?.id;
       this.#known.clear();
+      this.#unexplained.clear();
       this.#changedWhileOpen = false;
       this.settle();
     } else if (content && !this.#known.has(content)) {
-      this.#changedWhileOpen = true;
-      this.settle();
+      if (this.#savingParts) this.#unexplained.add(content);
+      else this.#showsChange();
     }
     if (content) this.#known.add(content);
+    this.#newest = entry;
     this.#savesIn = savesIn;
     this.#review = review;
     return true;
@@ -99,7 +106,10 @@ export class OpenWordReview {
   /** Every save of the open word goes through here, with the word as it is on the screen. */
   async saving(entry: ReadonlyDeep<IEntry>, save: () => Promise<void>): Promise<void> {
     const content = contentOf(entry);
-    if (entry.id === this.#entryId) this.#known.add(content);
+    if (entry.id === this.#entryId) {
+      this.#known.add(content);
+      this.#newest = entry;
+    }
     if (entry.id === this.#pressed?.id) this.#pressed.known.add(content);
     this.#savesStarted++;
     this.#saveFailed = false;
@@ -114,6 +124,42 @@ export class OpenWordReview {
       this.#running.delete(running);
       this.#savesEnded++;
     }
+  }
+
+  /**
+   * Saves a part of the open word on its own, e.g. a picture. Like every own edit it is seen, and a mark waits for it.
+   * @param after the word with what was saved
+   */
+  async savingPart<T>(save: () => Promise<T>, after: (entry: ReadonlyDeep<IEntry>, saved: T) => ReadonlyDeep<IEntry>): Promise<T> {
+    const before = this.#newest;
+    this.#savingParts++;
+    const running = save();
+    // A part that isn't saved is not on the screen either, so it's no reason against a mark. Text that isn't still is.
+    const textFailed = this.#saveFailed;
+    if (before) void this.saving(before, () => running.then(() => undefined, () => undefined));
+    this.#saveFailed = textFailed;
+    try {
+      const saved = await running;
+      if (before) {
+        const withPart = after(before, saved);
+        const expected = contentOf(withPart);
+        if (before.id === this.#entryId) this.#known.add(expected);
+        if (before === this.#newest) this.#newest = withPart;
+        if (before.id === this.#pressed?.id) this.#pressed.known.add(expected);
+        this.#unexplained.delete(expected);
+      }
+      return saved;
+    } finally {
+      if (!--this.#savingParts) {
+        if (this.#unexplained.size) this.#showsChange();
+        this.#unexplained.clear();
+      }
+    }
+  }
+
+  #showsChange(): void {
+    this.#changedWhileOpen = true;
+    this.settle();
   }
 
   /**
