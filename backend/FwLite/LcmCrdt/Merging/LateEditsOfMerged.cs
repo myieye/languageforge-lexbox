@@ -58,9 +58,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         ArrivalOrder? order = null;
         if (withUndated)
         {
-            var stored = await db.Database.SqlQuery<StoredCommit>($"SELECT Id, ClientId, DateTime, Counter, json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL AS IsUndated FROM Commits ORDER BY rowid").ToArrayAsync();
-            order = new(stored, clientId);
-            var undatedIds = stored.Where(c => c.IsUndated).Select(c => c.Id).ToHashSet();
+            var undatedIds = (await db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL").ToArrayAsync()).ToHashSet();
             // After a first download or upload this sync has had the whole history: reading it again took 20 seconds with 42,000 commits
             Commit[] synced = [.. sent.Concat(received).DistinctBy(c => c.Id).Where(c => undatedIds.Contains(c.Id))];
             Guid[] unreadIds = [.. undatedIds.Except(synced.Select(c => c.Id))];
@@ -69,6 +67,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             sent = [.. sent.UnionBy(undated[true], c => c.Id)];
             receivedBefore = ByEditedId(undated[false].ExceptBy(received.Select(c => c.Id), c => c.Id));
             lastOwn = Edited(undated[true]).GroupBy(c => c.Id).Select(g => (Id: g.Key, Commit: g.Select(c => c.Commit).MaxBy(c => c.CompareKey)!)).ToLookup(c => c.Id, c => c.Commit);
+            // Hardly any sync needs it
+            if (receivedBefore.Count > 0) order = new(await db.Database.SqlQuery<StoredCommit>($"SELECT Id, ClientId, DateTime, Counter FROM Commits ORDER BY rowid").ToArrayAsync(), clientId);
         }
 
         var (sentById, receivedNow, sentIds) = (ByEditedId(sent), ByEditedId(received), sent.Select(c => c.Id).ToHashSet());
@@ -128,7 +128,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         Commit[] WithReceivedBefore(Guid id, Commit? own) => [.. receivedNow[id], .. receivedBefore[id].Where(c => own is not null && order?.HasArrivedAfter(c, own) is true)];
     }
 
-    private record StoredCommit(Guid Id, Guid ClientId, DateTimeOffset DateTime, long Counter, bool IsUndated);
+    private record StoredCommit(Guid Id, Guid ClientId, DateTimeOffset DateTime, long Counter);
 
     /// <summary>
     /// SQLite's rowid tells in which order the commits came to this device, but those of one sync are in no particular order.
