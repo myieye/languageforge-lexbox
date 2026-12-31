@@ -45,7 +45,13 @@
     {@render triggerContent()}
   </DropdownMenuTrigger>
 {:else}
-  <DrawerTrigger class={cn(rest.child || triggerVariant, className)} {...defaultProps} {...rest} bind:ref>
+  <DrawerTrigger
+    id={state.triggerId}
+    class={cn(rest.child || triggerVariant, className)}
+    {...defaultProps}
+    {...rest}
+    bind:ref
+  >
     {@render triggerContent()}
   </DrawerTrigger>
 {/if}

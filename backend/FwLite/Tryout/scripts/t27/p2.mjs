@@ -3,14 +3,14 @@ import {go,step,wait,shot,toasts,S,all,word,diff,act,field,dlg,pid,restart} from
 const P=5811,C='sena-3',first=+process.argv[2],N=+process.argv[3];let b=await all(P,'Harmony',C);
 const D=async l=>{const n=await all(P,'Harmony',C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,400));b=n;return n};
 const T=async l=>(await l.innerText()).replace(/\s+/g,' ').slice(0,700);
-const p=await go(P,'/project/'+C+'/browse');await p.locator('[role=table] [role=row]').first().waitFor({timeout:60000});await wait(1500);const k=p.keyboard;
+const p=await go(P,'/project/'+C+'/browse');await p.locator('[role=grid] [role=row]').first().waitFor({timeout:60000});await wait(1500);const k=p.keyboard;
 const e2=await p.c.newPage();e2.setDefaultTimeout(12000);
 const menu=async(p,re)=>{await p.locator('header button:has(.i-mdi-dots-vertical)').first().click();await wait(400);await p.getByRole('menuitem',{name:re}).click();await wait(900)};
 const named=async p=>{const d=p.getByRole('dialog').filter({has:p.getByRole('textbox')});if(await d.count()){console.log('  asks:',(await T(d.first())).slice(0,120));await d.getByRole('textbox').first().fill('Rita Reviewer');await k.press('Enter');await wait(1000)}};
 const id=p=>new URL(p.url()).searchParams.get('entryId');
 const bar=p=>p.getByRole('button',{name:/Mark reviewed/}).first();
-if(first===0)await step(p,'p2 first mark',async()=>{await p.locator('[role=table] [role=row]').nth(3).click();await wait(1200);await menu(p,/Mark reviewed/);await named(p);await wait(1500);await shot(p,'p2_first');return [await toasts(p),await T(p.locator('main').last())]});
-await step(p,'p2 to review',async()=>{const x=p.getByRole('button',{name:/to review/});const t=await T(x.first());await x.first().click();await wait(1500);await p.locator('[role=table] [role=row]').nth(first).click();await wait(1200);return [t,id(p)]});
+if(first===0)await step(p,'p2 first mark',async()=>{await p.locator('[role=grid] [role=row]').nth(3).click();await wait(1200);await menu(p,/Mark reviewed/);await named(p);await wait(1500);await shot(p,'p2_first');return [await toasts(p),await T(p.locator('main').last())]});
+await step(p,'p2 to review',async()=>{const x=p.getByRole('button',{name:/to review/});const t=await T(x.first());await x.first().click();await wait(1500);await p.locator('[role=grid] [role=row]').nth(first).click();await wait(1200);return [t,id(p)]});
 const want=[];
 for(let i=0;i<N;i++)await step(p,'p2 word '+i,async()=>{
   const w=id(p);const before=b[w];const kind=['edit during','edit after mark','edit before','frozen','delete by other'][i%5];const rep=[kind,word(before)];

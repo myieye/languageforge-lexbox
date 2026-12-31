@@ -57,11 +57,11 @@ async function openList(page: Page, words: Word[]) {
         {includeComplexFormsAndComponents: true, autoAddMainPublication: true});
     }
   }, {words, redDot});
-  const rows = page.getByRole('table').getByRole('row').and(page.locator(':not([data-skeleton])'));
+  const rows = page.getByRole('grid').getByRole('row').and(page.locator(':not([data-skeleton])'));
   await expect(rows.first()).toBeVisible();
   return {
     rows,
-    play: page.getByRole('table').getByRole('button', {name: /^(Play|Pause) audio/}),
+    play: page.getByRole('grid').getByRole('button', {name: /^(Play|Pause) audio/}),
     counts: () => page.evaluate(() => ({...(window as unknown as {counts: {played: number, paused: number}}).counts})),
     reads: () => page.evaluate(() => (window as unknown as {reads: [string, boolean][]}).reads),
   };

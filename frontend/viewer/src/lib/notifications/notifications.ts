@@ -1,4 +1,5 @@
 import {toast} from 'svelte-sonner';
+import {gt} from 'svelte-i18n-lingui';
 import {copyText} from '$lib/services/clipboard';
 
 interface NotificationAction {
@@ -67,10 +68,10 @@ export class AppNotification {
       id,
       duration: INFINITY,
       description: detail,
-      // the icon masks the whole button, so it's only for this one without a label
-      classes: {actionButton: 'group-[.toast]:i-mdi-content-copy group-[.toast]:[&.copied]:i-mdi-check'},
+      // the icon masks the whole button, label included, so it's only for this one
+      classes: {actionButton: 'group-[.toast]:overflow-hidden group-[.toast]:i-mdi-content-copy group-[.toast]:[&.copied]:i-mdi-check'},
       action: {
-        label: '',
+        label: gt`Copy`,
         onClick: (event) => {
           event.preventDefault();
           //Capture the button synchronously: currentTarget is nulled once the handler returns.

@@ -6,7 +6,7 @@ test.use({viewport: {width: 360, height: 740}, hasTouch: true, isMobile: true});
 test('no button of a word is covered on a phone, and a meaning can be added at the end', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
-  await page.locator('[role="table"] [role="row"]').first().tap();
+  await page.locator('[role="grid"] [role="row"]').first().tap();
   await expect(page.locator('[data-field-id="lexemeForm"]')).toBeVisible();
 
   // Everything that can be pressed in the lower half, wherever it is while somebody scrolls. At the top, headers stay in sight.

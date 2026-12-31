@@ -493,6 +493,8 @@ msgstr "{num, plural, one {# picture} other {# pictures}}"
 msgid "{num, plural, one {# publication} other {# publications}}"
 msgstr "{num, plural, one {# publication} other {# publications}}"
 
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/reversal/ReversalList.svelte
 msgid "{num, plural, one {# result} other {# results}}"
@@ -772,6 +774,7 @@ msgid "Account"
 msgstr "Account"
 
 #. Sidebar menu item
+#: src/lib/activity/ActivityView.svelte
 #: src/project/ProjectSidebar.svelte
 msgid "Activity"
 msgstr "Activity"
@@ -2175,6 +2178,7 @@ msgstr "Copied to clipboard"
 
 #: src/lib/components/stomp/replaced-text-note.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
+#: src/lib/notifications/notifications.ts
 msgid "Copy"
 msgstr "Copy"
 
@@ -2650,6 +2654,7 @@ msgstr "Delete writing system"
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/lib/history/PartHistories.svelte
 msgid "Deleted"
 msgstr "Deleted"
@@ -3224,6 +3229,8 @@ msgstr "entries"
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Entries"
 msgstr "Entries"
 
@@ -3309,6 +3316,7 @@ msgstr "Entry only"
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or meaning:"
 #. Label for picker when creating relationships: select a specific sense (not just the entry itself)
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Entry or sense:"
 msgstr "Entry or sense:"
@@ -4124,6 +4132,8 @@ msgstr "history"
 
 #: src/lib/activity/ActivityItem.svelte
 #: src/lib/history/HistoryView.svelte
+#: src/lib/history/HistoryView.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
 msgstr "History"
@@ -4926,6 +4936,7 @@ msgstr "meaning"
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
 #: src/project/browse/StartViewCard.svelte
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Meaning"
 msgstr "Meaning"
 
@@ -5381,6 +5392,10 @@ msgstr "Next"
 #: src/project/browse/EntryView.svelte
 msgid "Next entry"
 msgstr "Next entry"
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Next milestone"
+msgstr "Next milestone"
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
@@ -7168,6 +7183,8 @@ msgid "Restored without these, because they no longer exist:"
 msgstr "Restored without these, because they no longer exist:"
 
 #. Name of the list of found words, for screen readers
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Results"
 msgstr "Results"
@@ -7629,6 +7646,7 @@ msgstr "sense"
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/StartViewCard.svelte
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Sense"
 msgstr "Sense"
 
@@ -9808,6 +9826,7 @@ msgstr "Word or Display as is required"
 #. Classic view equivalent: "Entry or sense:"
 #. Label for picker: allows selecting word-level or meaning-level link
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "Word or meaning:"
 
@@ -9821,6 +9840,8 @@ msgstr "words"
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Words"
 msgstr "Words"
 

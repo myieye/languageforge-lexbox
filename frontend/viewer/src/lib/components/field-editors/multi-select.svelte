@@ -531,6 +531,7 @@
     <DrawerContent
       handle={true}
       class="overflow-hidden"
+      {...drawerTitle ? {} : {'aria-labelledby': labelId}}
       onOpenAutoFocus={(e) => {
         if (isLong && !typeToFilter.active) return;
         e.preventDefault();

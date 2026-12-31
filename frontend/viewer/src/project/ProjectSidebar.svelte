@@ -89,6 +89,10 @@
       : $t`Synced`;
   });
 
+  // Only when it stops working: an edit starts a sync, so "Synced" would be said all the time
+  const syncAnnouncement = $derived(syncStatus && [SyncStatus.Offline, SyncStatus.NotLoggedIn, SyncStatus.UnknownError].includes(syncStatus)
+    ? syncLabel : '');
+
   // a sync with another device or a folder only tells that entries changed
   projectEventBus.onEntriesChanged(() => void reversalIndexes.refetch());
 
@@ -107,7 +111,7 @@
   const {base, activeRoute} = useRouter();
   async function goto(view: string) {
     if (!await confirmLeave()) return;
-    navigate(`${$base.uri}/${view}`);
+    navigate(`${$base.uri}/${view}`, {blurActiveElement: false});
   }
 
   let troubleshootDialog = $state<TroubleshootDialog>();
@@ -136,7 +140,8 @@
 
 {#snippet ViewButton(view: View, icon: IconClass, label: string, stat?: string)}
   <Sidebar.MenuItem>
-    <Sidebar.MenuButton onclick={() => {void goto(view); sidebar?.closeOverlay()}} isActive={$activeRoute?.uri.endsWith(view)}>
+    <Sidebar.MenuButton onclick={() => {void goto(view); sidebar?.closeOverlay()}} isActive={$activeRoute?.uri.endsWith(view)}
+      aria-current={$activeRoute?.uri.endsWith(view) ? 'page' : undefined}>
       <Icon {icon} />
       <span>{label}</span>
       {#if stat}
@@ -349,6 +354,7 @@
   <Sidebar.Rail></Sidebar.Rail>
 </Sidebar.Root>
 
+<p class="sr-only" role="status">{syncAnnouncement}</p>
 <!--
 Keep dialogs out of the sidebar so they aren't destroyed
 e.g. when transitioning to mobile

@@ -129,7 +129,7 @@ test.describe('on a phone', () => {
     await ui.card.getByRole('button', {name: 'Remove this word'}).click();
     await expect(ui.card).toBeHidden();
     await page.getByRole('button', {name: 'Put the word back'}).click();
-    await expect(ui.card.getByRole('img')).toBeVisible();
+    await expect(ui.card.getByRole('img', {name: 'Photo of the word'})).toBeVisible();
   });
 });
 

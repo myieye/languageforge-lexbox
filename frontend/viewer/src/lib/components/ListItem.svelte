@@ -19,6 +19,7 @@
 <script lang="ts">
   import {Icon} from '$lib/components/ui/icon';
 
+  // Give the list around the items role="grid" and onkeydown={moveBetweenRows}, or the item role={undefined}: elsewhere a row has no name, so a screen reader says nothing
   let {
     class: className,
     ref = $bindable(null),
@@ -32,11 +33,12 @@
     loading = false,
     ...restProps
   }: ListItemProps = $props();
+  const isRow = $derived(!('role' in restProps));
 </script>
 
 {#snippet item()}
   <button
-    aria-selected={selected && !skeleton && !disabled}
+    aria-selected={isRow ? selected && !skeleton && !disabled : undefined}
     disabled={disabled || loading}
     data-skeleton={skeleton || undefined}
     tabindex={skeleton ? -1 : undefined}
@@ -57,16 +59,18 @@
     bind:this={ref}
     {...restProps}
   >
-    {#if typeof icon === 'string'}
-      <Icon {icon} class="size-6" />
-    {:else}
-      {@render icon?.()}
-    {/if}
-    <!-- min-w-0: let long unbreakable content wrap rather than stretch the item past its container. -->
-    <div class="flex min-w-0 grow flex-col">
-      {@render children?.()}
+    <div role={isRow ? 'gridcell' : undefined} class="contents">
+      {#if typeof icon === 'string'}
+        <Icon {icon} class="size-6" />
+      {:else}
+        {@render icon?.()}
+      {/if}
+      <!-- min-w-0: let long unbreakable content wrap rather than stretch the item past its container. -->
+      <div class="flex min-w-0 grow flex-col">
+        {@render children?.()}
+      </div>
+      {@render actions?.()}
     </div>
-    {@render actions?.()}
   </button>
 {/snippet}
 

@@ -798,9 +798,9 @@
   }
 </script>
 
-{#snippet newEntryFromSearchRow()}
+{#snippet newEntryFromSearchRow(index: number)}
   <!-- The result that isn't there yet: shaped like a row (headword, then a line under it), dashed and a size smaller. -->
-  <ListItem tabindex={-1}
+  <ListItem tabindex={-1} aria-rowindex={index + 1}
     class="mb-2 py-2.5 ps-5 bg-transparent shadow-none hover:shadow-none border-[1.5px] border-dashed border-muted-foreground/45 border-l-[1.5px] border-l-muted-foreground/45"
     onclick={() => handleNewEntry(shownSearch, shownFilters)}>
     {#snippet icon()}
@@ -913,9 +913,8 @@
     {/if}
   </p>
 {/if}
-<!-- The keys come from the rows, which are buttons. -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}
+<!-- The keys come from the rows, which are buttons. Only the rows in sight exist, so the grid says how many there are. -->
+<div class="flex-1 h-full relative flex flex-col" role="grid" aria-rowcount={results ? rowCount : undefined} aria-label={pt($t`Entries`, $t`Words`, viewService.currentView)} aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}
   tabindex="0" onfocus={onListFocus} onfocusout={onListFocusOut} onkeydown={(event) => { onListKeydown(event); onListTab(event); }}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>
@@ -978,7 +977,7 @@
           {#if extraRow === 'empty'}
             {@render emptyState('ps-5 pe-4 pt-3 pb-2')}
           {:else if extraRow === 'create'}
-            {@render newEntryFromSearchRow()}
+            {@render newEntryFromSearchRow(index)}
           {:else if extraRow === 'more-label'}
             {@render moreFieldsLabel()}
           {:else if results && index >= moreStart}
@@ -988,6 +987,7 @@
               <div class={cn('pb-2', morePending && 'late-dim')} data-more-row>
                 <EntryMenu entry={moreEntry} contextMenu>
                   <EntryRow entry={moreEntry}
+                            aria-rowindex={index + 1}
                             review={reviewSigns.of(moreEntry.id)}
                             selected={isSelected(moreEntry, moreResults, index - moreStart)}
                             onclick={() => selectRow(moreEntry, moreResults, index - moreStart)}
@@ -1006,6 +1006,7 @@
             <EntryMenu {entry} contextMenu>
               <EntryRow {entry}
                         data-row={index}
+                        aria-rowindex={index + 1}
                         review={reviewSigns.of(entry.id)}
                         class="mb-2"
                         selected={isSelected(entry, results, index)}

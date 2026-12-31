@@ -498,6 +498,8 @@ msgstr ""
 msgid "{num, plural, one {# publication} other {# publications}}"
 msgstr ""
 
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/reversal/ReversalList.svelte
 msgid "{num, plural, one {# result} other {# results}}"
@@ -777,6 +779,7 @@ msgid "Account"
 msgstr "계정"
 
 #. Sidebar menu item
+#: src/lib/activity/ActivityView.svelte
 #: src/project/ProjectSidebar.svelte
 msgid "Activity"
 msgstr "활동"
@@ -2180,6 +2183,7 @@ msgstr "클립보드에 복사"
 
 #: src/lib/components/stomp/replaced-text-note.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
+#: src/lib/notifications/notifications.ts
 msgid "Copy"
 msgstr ""
 
@@ -2655,6 +2659,7 @@ msgstr ""
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/lib/history/PartHistories.svelte
 msgid "Deleted"
 msgstr "삭제됨"
@@ -3229,6 +3234,8 @@ msgstr ""
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Entries"
 msgstr ""
 
@@ -3314,6 +3321,7 @@ msgstr "입장 전용"
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or meaning:"
 #. Label for picker when creating relationships: select a specific sense (not just the entry itself)
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Entry or sense:"
 msgstr "입력 또는 센스:"
@@ -4129,6 +4137,8 @@ msgstr ""
 
 #: src/lib/activity/ActivityItem.svelte
 #: src/lib/history/HistoryView.svelte
+#: src/lib/history/HistoryView.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
 msgstr "역사"
@@ -4931,6 +4941,7 @@ msgstr "의미"
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
 #: src/project/browse/StartViewCard.svelte
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Meaning"
 msgstr "의미"
 
@@ -5385,6 +5396,10 @@ msgstr "다음"
 #. Icon button on an open entry: opens the entry after it in the entry list. FieldWorks Classic view; the Lite view says "Next word"
 #: src/project/browse/EntryView.svelte
 msgid "Next entry"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Next milestone"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
@@ -7173,6 +7188,8 @@ msgid "Restored without these, because they no longer exist:"
 msgstr ""
 
 #. Name of the list of found words, for screen readers
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Results"
 msgstr ""
@@ -7634,6 +7651,7 @@ msgstr "Sense"
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/StartViewCard.svelte
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Sense"
 msgstr "Sense"
 
@@ -9813,6 +9831,7 @@ msgstr "단어 또는 표시 이름은 필수 입력 사항입니다."
 #. Classic view equivalent: "Entry or sense:"
 #. Label for picker: allows selecting word-level or meaning-level link
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "단어 또는 의미:"
 
@@ -9826,6 +9845,8 @@ msgstr ""
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Words"
 msgstr ""
 

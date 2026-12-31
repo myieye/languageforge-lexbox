@@ -23,7 +23,7 @@ test('home screen, logged in', async ({page}) => {
 test.describe('project', () => {
   test.beforeEach(async ({page}) => {
     await page.goto('/testing/project-view');
-    await expect(page.locator('[role="table"]')).toBeVisible({timeout: 10_000});
+    await expect(page.locator('[role="grid"]')).toBeVisible({timeout: 10_000});
   });
 
   test('a word open', async ({page}) => {
@@ -33,10 +33,10 @@ test.describe('project', () => {
       await window.__PLAYWRIGHT_UTILS__.setMerging(false);
     });
     await expect(page.getByRole('button', {name: 'Possible duplicates'})).toHaveCount(0);
-    await expect(page.locator('[role="table"]')).toBeVisible();
+    await expect(page.locator('[role="grid"]')).toBeVisible();
     // The list is virtualized: scroll until the row exists.
     const row = page.getByRole('row', {name: 'ambuka to cross a body of'});
-    await page.locator('[role="table"]').hover();
+    await page.locator('[role="grid"]').hover();
     await expect(async () => {
       if (!await row.isVisible()) await page.mouse.wheel(0, 300);
       await expect(row).toBeVisible({timeout: 200});
