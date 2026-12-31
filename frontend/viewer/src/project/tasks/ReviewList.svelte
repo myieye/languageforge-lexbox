@@ -8,6 +8,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {directionFor} from '$lib/writing-system/text-direction';
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
 
   const writingSystemService = useWritingSystemService();
@@ -28,7 +29,8 @@
   }
 </script>
 <div class="flex flex-col">
-  <div role="grid" aria-label={pt($t`Entries`, $t`Words`, viewService.currentView)}>
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div role="grid" onkeydown={moveBetweenRows} aria-label={pt($t`Entries`, $t`Words`, viewService.currentView)}>
   {#each subjects as subject (subject)}
     <ListItem class="my-2" onclick={() => editSubject(subject)} icon="i-mdi-book-open-page-variant">
       {@const headword = writingSystemService.viewBestHeadwordIn(subject.entry, viewService.currentView)}

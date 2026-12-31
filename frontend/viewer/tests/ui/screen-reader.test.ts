@@ -37,6 +37,8 @@ async function expectNoViolations(page: Page, screen: string) {
       nodes.filter((node) => !isKnown(id, node)).map((node) => `${id}: ${node.html.slice(0, 200)} ${node.failureSummary}`));
   }, KNOWN);
   expect(violations, screen).toEqual([]);
+  // The space inside our Icon would be the name of its button
+  await expect(page.locator('button > span[class*="i-mdi-"]:not([aria-hidden="true"], [role="img"])'), screen).toHaveCount(0);
 }
 
 /** What the browser tells a screen reader about the focused element. Playwright's own names leave out spaces. */
@@ -83,6 +85,8 @@ for (const {device, viewport} of [
 
     await project.entriesList.entryRows.first().click();
     await expect(page.getByRole('textbox', {name: 'Gloss Eng'}).first()).toBeVisible();
+    // Never the word: a title shows in the taskbar and in shared screens
+    await expect(page).toHaveTitle('Sena 3 - FieldWorks Lite');
     await expectNoViolations(page, 'word');
 
     for (const [view, text] of [['dashboard', 'Next milestone'], ['tasks', 'Tasks'], ['add-words', 'Add words'], ['duplicates', 'Possible duplicates']]) {
@@ -103,6 +107,13 @@ test('a word in the list, a field and its meaning say what they are', async ({pa
   await row.focus();
   expect(await focused(page)).toMatchObject({role: 'row', name: 'ambuka to cross a body of water Verb'});
 
+  await expect(project.entriesList.table).toHaveAttribute('aria-rowcount', String(await project.api.countEntries()));
+  const number = Number(await row.getAttribute('aria-rowindex'));
+  await row.press('ArrowDown');
+  await expect(page.locator(':focus')).toHaveAttribute('aria-rowindex', String(number + 1));
+  await page.keyboard.press('ArrowUp');
+  await expect(row).toBeFocused();
+
   await row.press('Enter');
   const gloss = page.getByRole('textbox', {name: 'Gloss Eng'}).first();
   await gloss.focus();
@@ -111,10 +122,15 @@ test('a word in the list, a field and its meaning say what they are', async ({pa
   expect(await focused(page)).toMatchObject({name: 'Definition Eng', description: 'English (en)'});
 });
 
-test('an icon is not the name of its button', async ({page}) => {
-  await new DemoProjectPage(page).goto();
-  await expect(page.getByRole('main').locator('button > [class*="i-mdi-"]').first()).toBeVisible();
-  await expect(page.locator('button > [class*="i-mdi-"]:not([aria-hidden="true"], [role="img"])')).toHaveCount(0);
+test('the texts of a dictionary preview do not run together', async ({page}) => {
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await page.locator('button:has(.i-mdi-layers)').first().click();
+  await page.getByRole('tab', {name: 'Preview'}).click();
+  await page.keyboard.press('Escape');
+  await expect(project.entriesList.entryRows.first()).toContainText('a building for dwelling');
+  await project.entriesList.entryRows.first().focus();
+  expect((await focused(page)).name).toContain('nyumba Noun Eng house; a building for dwelling Por casa;');
 });
 
 test('the focus stays on the view that was opened in the sidebar', async ({page}) => {
@@ -126,13 +142,17 @@ test('the focus stays on the view that was opened in the sidebar', async ({page}
   await expect(tasks).toBeFocused();
 });
 
-test('the focus stays in the field when a new word is refused', async ({page}) => {
+test('the focus stays where it was when a new word is refused', async ({page}) => {
   await new DemoProjectPage(page).goto();
   await newWord(page).press('Enter');
   const gloss = page.getByRole('dialog').getByRole('textbox', {name: 'Gloss Eng'});
   await gloss.press('Enter');
   await expect(page.getByText('Word or Display as is required').or(page.getByText('Lexeme form is required'))).toBeVisible();
   await expect(gloss).toBeFocused();
+  const add = page.getByRole('dialog').getByRole('button', {name: /^Add (Word|Entry)/i});
+  await add.press('Enter');
+  await page.waitForFunction(() => document.activeElement !== document.body);
+  await expect(add).toBeFocused();
 });
 
 test('the focus goes to the recording when it is stopped', async ({page}) => {

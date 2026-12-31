@@ -160,6 +160,7 @@
   }
 </script>
 
+<!-- Texts end with a space of their own: Chromium leaves out the one between two elements when it names a row by its texts. -->
 {#snippet senseNumber({number, position}: {number: string; position: number})}
   {#if showLinks}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -188,7 +189,7 @@
   {#if variantOf}
     <!-- Shown whatever the view hides: without it a variant looks like a duplicate -->
     <span class="text-muted-foreground wrap-break-word" data-no-search-highlight data-testid="preview-variant-of"
-      >{$t`variant of ${variantOf}`}</span
+      >{`${$t`variant of ${variantOf}`} `}</span
     >
   {/if}
   {#each senses as sense (sense.id)}
@@ -205,19 +206,19 @@
         {@render senseNumber(sense)}
       {/if}
       {#if sense.partOfSpeech}
-        <i data-no-search-highlight dir="auto">{sense.partOfSpeech}</i>
+        <i data-no-search-highlight dir="auto">{`${sense.partOfSpeech} `}</i>
       {/if}
       <span>
         {#each sense.glossesAndDefs as glossAndDef (glossAndDef.wsId)}
           <sub class="-mr-0.5" data-no-search-highlight>{glossAndDef.wsAbbr}</sub>
           {#if glossAndDef.gloss}
             <span class={glossAndDef.color} lang={glossAndDef.wsId} dir={glossAndDef.dir} data-ws={glossAndDef.wsId}
-              >{glossAndDef.gloss}</span
-            >{#if glossAndDef.definition};{/if}
+              >{`${glossAndDef.gloss}${glossAndDef.definition ? '' : ' '}`}</span
+            >{glossAndDef.definition ? '; ' : ''}
           {/if}
           {#if glossAndDef.definition}
             <span class={glossAndDef.color} lang={glossAndDef.wsId} dir={glossAndDef.dir} data-ws={glossAndDef.wsId}
-              >{glossAndDef.definition}</span
+              >{`${glossAndDef.definition} `}</span
             >
           {/if}
           <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it is deliberately an empty string with no whitespace -->
@@ -230,13 +231,13 @@
             {#each example.sentences as sentence, j (sentence)}
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
-              {#if j > 0};{/if}
+              {j > 0 ? '; ' : ''}
               {#if first}[{/if}<span
                 class={sentence.color}
                 lang={sentence.wsId}
                 dir={sentence.dir}
                 data-ws={sentence.wsId}>{sentence.text}</span
-              >{#if last}]{/if}
+              >{last ? '] ' : ''}
             {/each}
           </span>
         {/each}

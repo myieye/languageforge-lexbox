@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {ALL_VERNACULAR, LETTERS_ATTRIBUTE} from '$lib/special-letters/special-letters-service.svelte';
   import Loading from '$lib/components/Loading.svelte';
@@ -99,7 +100,8 @@
       {#each groups as {label, entries} (label)}
         <section aria-label={label || $t`Results`}>
           {#if label}<h3 class="mb-1.5 text-sm font-medium text-muted-foreground">{label}</h3>{/if}
-          <div class="space-y-2" role="grid" aria-label={label || $t`Results`}>
+          <!-- svelte-ignore a11y_interactive_supports_focus -->
+          <div class="space-y-2" role="grid" onkeydown={moveBetweenRows} aria-label={label || $t`Results`}>
             {#each entries as other (other.id)}
               {@const reason = refusal(other)}
               <ListItem disabled={!!reason} data-testid="merge-candidate" onclick={() => { open = false; onpick(other); }}>

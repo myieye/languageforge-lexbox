@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import * as Dialog from '$lib/components/ui/dialog';
   import {Button} from '$lib/components/ui/button';
   import ListItem from '$lib/components/ListItem.svelte';
@@ -37,14 +38,16 @@
   </Dialog.DialogTitle>
 </Dialog.DialogHeader>
 <div class="grow overflow-auto space-y-2 p-0.5">
-  <div class="space-y-2" role="grid" aria-label={$t`History`}>
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="space-y-2" role="grid" onkeydown={moveBetweenRows} aria-label={$t`History`}>
     {#each parts.filter(p => !p.isDeleted) as part (part.id)}
       {@render row(part, part.isExample ? 'ms-6 w-[calc(100%-1.5rem)] max-w-none' : undefined)}
     {/each}
   </div>
   {#if deleted.length}
     <h3 class="pt-2 font-medium">{$t`Deleted`}</h3>
-    <div class="space-y-2" role="grid" aria-label={$t`Deleted`}>
+    <!-- svelte-ignore a11y_interactive_supports_focus -->
+    <div class="space-y-2" role="grid" onkeydown={moveBetweenRows} aria-label={$t`Deleted`}>
       {#each deleted as part (part.id)}
         {@render row(part)}
       {/each}

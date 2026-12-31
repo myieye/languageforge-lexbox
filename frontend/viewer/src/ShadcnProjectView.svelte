@@ -60,6 +60,11 @@
   const audioSetup = useAudioSetupService();
   projectEventBus.onWritingSystemsChanged(() => void audioSetup.refetch());
 
+  // Only the project, never the word: a title is also shown in the taskbar, in shared screens and in the history of the browser
+  $effect(() => {
+    if (projectContext.maybeApi) document.title = `${projectContext.projectName} - FieldWorks Lite`;
+  });
+
   onMount(() => {
     onloaded(true);
   });

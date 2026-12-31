@@ -8,11 +8,13 @@
 
   let {
     homographNumber,
+    spaceAfter = false,
     class: className,
     ...restProps
   }: HTMLAttributes<HTMLElement> & {
     /** FLEx-style: 0 means the entry has no homographs, so nothing is shown */
     homographNumber: number;
+    spaceAfter?: boolean;
   } = $props();
 </script>
 
@@ -21,5 +23,5 @@
     data-testid="homograph-number"
     data-no-search-highlight
     class={cn('text-[0.6em]', className)}
-    {...restProps}>{homographNumber}</sub
+    {...restProps}>{homographNumber}{spaceAfter ? ' ' : ''}</sub
   >{/if}

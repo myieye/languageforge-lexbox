@@ -7,6 +7,7 @@
   import ListItem from '$lib/components/ListItem.svelte';
   import {VList} from 'virtua/svelte';
   import {tick} from 'svelte';
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import {FormatRelativeDate} from '$lib/components/ui/format';
   import ActivityItem from '$lib/activity/ActivityItem.svelte';
   import ChangeSummary from '$lib/activity/ChangeSummary.svelte';
@@ -198,11 +199,12 @@
           {#if !history || history.length === 0}
             <div class="p-4 text-center opacity-75">{$t`No history found`}</div>
           {:else}
-            <VList data={history} role="grid" aria-label={$t`History`}
+            <VList data={history} role="grid" aria-label={$t`History`} onkeydown={moveBetweenRows} aria-rowcount={history.length}
                    getKey={row => `${row.commitId}_${row.changeIndex}`}
                    class="h-full p-0.5 md:pr-3 after:h-12 after:block !contain-content">
-              {#snippet children(row)}
+              {#snippet children(row, index)}
                 <ListItem
+                  aria-rowindex={index + 1}
                   onclick={() => selected = row}
                   class="mb-2"
                   selected={record === row}>
