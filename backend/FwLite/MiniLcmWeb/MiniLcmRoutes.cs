@@ -79,13 +79,6 @@ public static class MiniLcmRoutes
         api.MapGet("/morph-types", MiniLcm.GetMorphTypes).WithDoc(MiniLcmRouteDocs.GetMorphTypes);
         api.MapPost("/entry", MiniLcm.PostEntry).ProducesProblem(StatusCodes.Status400BadRequest).WithDoc(MiniLcmRouteDocs.CreateEntry);
         api.MapPut("/entry/{id:Guid}", MiniLcm.PutEntry).ProducesProblem(StatusCodes.Status400BadRequest).WithDoc(MiniLcmRouteDocs.UpdateEntry);
-        // Lab only: merging has no screen yet
-        api.MapPost("/lab/merge", async ([FromServices] MiniLcmHolder holder, Guid source, Guid target, bool combine) =>
-        {
-            var (s, t) = ((await holder.MiniLcmApi.GetEntry(source))!, (await holder.MiniLcmApi.GetEntry(target))!);
-            return await holder.MiniLcmApi.MergeEntries(s, t, t.Copy(), combine ? new Dictionary<Guid, Guid> { [s.Senses[0].Id] = t.Senses[0].Id } : null);
-        });
-        api.MapPost("/lab/undo-merge", ([FromServices] MiniLcmHolder holder, Guid source) => holder.MiniLcmApi.UndoMergeEntries(source));
         api.MapDelete("/entry/{id:Guid}", MiniLcm.DeleteEntry).WithDoc(MiniLcmRouteDocs.DeleteEntry);
         return api;
     }
