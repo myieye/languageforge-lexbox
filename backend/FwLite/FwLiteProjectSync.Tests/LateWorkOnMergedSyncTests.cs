@@ -28,6 +28,7 @@ public class LateWorkOnMergedSyncTests(SyncFixture fixture, ITestOutputHelper ou
     private readonly HashSet<Guid> _merged = [];
     private readonly HashSet<string> _deleted = [];
     private Random _random = null!;
+    private bool _takesAlong = true;
 
     public override async Task InitializeAsync()
     {
@@ -60,7 +61,18 @@ public class LateWorkOnMergedSyncTests(SyncFixture fixture, ITestOutputHelper ou
     [InlineData(1, false)]
     [InlineData(2, false)]
     [InlineData(3, true)]
-    public async Task NothingStaysInAMergedWord(int seed, bool withDeletes)
+    public async Task NothingStaysInAMergedWord(int seed, bool withDeletes) => (await Run(seed, withDeletes)).Should().Be(0);
+
+    /// <summary>So the check can see a loss</summary>
+    [Fact]
+    public async Task WithoutTakingAlong_SomethingStays()
+    {
+        _takesAlong = false;
+        (await Run(2, withDeletes: false)).Should().BePositive();
+    }
+
+    /// <returns>how many texts stayed in a merged word</returns>
+    private async Task<int> Run(int seed, bool withDeletes)
     {
         var (hidden, lost) = (0, 0);
         for (var i = 0; i < Histories; i++)
@@ -77,7 +89,7 @@ public class LateWorkOnMergedSyncTests(SyncFixture fixture, ITestOutputHelper ou
             if (hiddenNow.Length + lostNow.Length > 0) output.WriteLine($"history {i}: in a merged word {string.Join(", ", hiddenNow)}, overwritten {string.Join(", ", lostNow)}\n{string.Join('\n', _log)}\n");
         }
         output.WriteLine($"{hidden} stayed in a merged word, {lost} overwritten");
-        hidden.Should().Be(0);
+        return hidden;
     }
 
     private T Pick<T>(IReadOnlyList<T> items) => items[_random.Next(items.Count)];
@@ -208,7 +220,7 @@ public class LateWorkOnMergedSyncTests(SyncFixture fixture, ITestOutputHelper ou
     {
         var server = CrdtServices.GetRequiredService<DataModel>();
         var results = await device.DataModel.SyncWith(server);
-        if (Environment.GetEnvironmentVariable("LATE_OFF") is not null) return;
+        if (!_takesAlong) return;
         var late = await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
         foreach (var l in late.Edits) _log.Add($"  taken along from {Names.GetValueOrDefault(l.MergedEntryId)}: {l.TakenAlong}");
         if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(server);

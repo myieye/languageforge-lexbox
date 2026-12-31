@@ -3,6 +3,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.Merging;
 using LcmCrdt.Tests.Utils;
+using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Media;
 using MiniLcm.SyncHelpers;
@@ -366,6 +367,42 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         await _ben.DataModel.SyncWith(_server.DataModel);
         await SyncAll();
         (await Note(_ann, words.Into)).Should().Be(Late);
+    }
+
+    /// <summary>Ann's device receives his edit, and then the connection breaks. No later sync brings it again</summary>
+    [Fact]
+    public async Task AnEditThatArrivedBeforeTheMergeCouldBeSent_IsTakenAlong()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await _ann.GetService<CurrentProjectService>().SetProjectSyncOrigin(new Uri("https://localhost"), Guid.NewGuid());
+        await EditSense(_ben.Api, words.Merged, words.Combined, u => u.Set(s => s.Definition["en"], Text(Late)));
+        await Merge(_ann.Api, words);
+        await Sync(_ben, _server);
+        var received = (await _server.DataModel.GetChanges(await _ann.DataModel.GetSyncState())).MissingFromClient;
+        // As CrdtHttpSyncService marks what arrives
+        foreach (var commit in received) commit.SetSyncDate(DateTimeOffset.UtcNow.AddSeconds(1));
+        await ((ISyncable)_ann.DataModel).AddRangeFromSync(received);
+        await SyncAll();
+        (await Where(_ben.Api, words)).Should().Be("other word");
+    }
+
+    /// <summary>A first download or upload has all words in it</summary>
+    [Fact]
+    public async Task ManyWordsAtOnce_TakeNoTime()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await _ann.Api.BulkCreateEntries(Enumerable.Range(0, 3000).Select(i => new Entry { LexemeForm = { ["en"] = $"word {i}" }, Senses = [new() { Gloss = { ["en"] = "gloss" } }] }).ToAsyncEnumerable());
+        var sent = (await _ann.DataModel.SyncWith(_server.DataModel)).MissingFromRemote;
+        var received = (await _ben.DataModel.SyncWith(_server.DataModel)).MissingFromLocal;
+        foreach (var (device, r, s) in new[] { (_ann, Array.Empty<Commit>(), sent), (_ben, received, []) })
+        {
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            (await device.GetService<LateEditsOfMerged>().TakeAlong(r, s)).ChangedEntryIds.Should().BeEmpty();
+            time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+        }
     }
 
     private static async Task SetNote(MiniLcmApiFixture device, Guid id, string text)

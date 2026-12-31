@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.MiniLcmImp;
@@ -53,8 +54,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             sent = [.. sent.UnionBy(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => unsyncedIds.Contains(c.Id)).ToArrayAsync(), c => c.Id)];
         }
 
-        var editedIds = received.Concat(sent).SelectMany(c => c.ChangeEntities).Where(c => c.Change.EntityType == typeof(Entry) || c.Change.EntityType == typeof(Sense))
-            .Select(c => c.EntityId).Distinct().ToArray();
+        var (sentById, receivedById, sentIds) = (ByEditedId(sent), ByEditedId(received), sent.Select(c => c.Id).ToHashSet());
+        var editedIds = sentById.Select(c => c.Key).Union(receivedById.Select(c => c.Key)).ToArray();
         // One parameter: SQLite allows no more than 32,766, and a sync can bring a whole dictionary
         var goneIds = await db.Set<ObjectSnapshot>().Where(s => EF.Parameter(editedIds).Contains(s.EntityId) && s.EntityIsDeleted).Select(s => s.EntityId).Distinct().ToArrayAsync();
         List<LateEdits> late = [];
@@ -62,14 +63,16 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         {
             if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable { Merged: { IsDeletedToo: false } merged } obj) continue;
             var merge = await db.Set<Commit>().AsNoTracking().SingleAsync(c => c.Id == merged.CommitId);
-            var isMergeSent = sent.Any(c => c.Id == merge.Id);
+            var isMergeSent = sentIds.Contains(merge.Id);
             Commit[] commits =
             [
-                .. sent.Where(c => !isMergeSent || c.CompareKey.CompareTo(merge.CompareKey) > 0),
+                .. sentById[id].Where(c => !isMergeSent || c.CompareKey.CompareTo(merge.CompareKey) > 0),
                 // An older app leaves this to whoever merged the two
-                .. received.Where(c => isMergeSent || (merge.ClientId == changeWriter.ProjectData.ClientId && c.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion))),
+                .. receivedById[id].Where(c => isMergeSent || (merge.ClientId == changeWriter.ProjectData.ClientId && c.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion))),
             ];
-            commits = [.. commits.Where(c => c.Id != merge.Id && c.ChangeEntities.Any(e => e.EntityId == id)).DistinctBy(c => c.Id).OrderBy(c => c.CompareKey)];
+            // Came with an earlier sync that couldn't send the merge
+            if (isMergeSent) commits = [.. commits, .. (await db.Set<Commit>().AsNoTracking().Where(c => c.ChangeEntities.Any(e => e.EntityId == id)).ToArrayAsync()).Where(c => !sentIds.Contains(c.Id) && c.SyncDate() > merge.DateTime)];
+            commits = [.. commits.Where(c => c.Id != merge.Id).DistinctBy(c => c.Id).OrderBy(c => c.CompareKey)];
             if (commits.Length == 0) continue;
             var edits = obj switch
             {
@@ -81,12 +84,11 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         }
 
         var changedIds = late.Where(l => l.TakenAlong).Select(l => l.EntryId).ToHashSet();
-        foreach (var id in sent.SelectMany(c => c.ChangeEntities).Select(e => e.EntityId).Intersect(editedIds).Except(goneIds).Order())
+        // First what both have edited, which is hardly ever anything
+        foreach (var id in sentById.Select(c => c.Key).Where(receivedById.Contains).Except(goneIds).Order())
         {
             if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable { DeletedAt: null, MergedHere: not null } into) continue;
-            Commit[] own = [.. sent.Where(c => c.ChangeEntities.Any(e => e.EntityId == id)).OrderBy(c => c.CompareKey)];
-            Commit[] others = [.. received.Where(c => c.ChangeEntities.Any(e => e.EntityId == id || MiniLcmRepository.EditsOf(e.Change).Any(edit => edit.EntityId == id)))];
-            if (others.Length == 0) continue;
+            var (own, others) = (sentById[id].OrderBy(c => c.CompareKey).ToArray(), receivedById[id].ToArray());
             var changedId = into switch
             {
                 Entry entry => await KeepBesideMerged(entry, own, others),
@@ -97,6 +99,13 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         }
         return new([.. late], [.. changedIds]);
     }
+
+    /// <summary>Also by what a merge or undo gave a chosen text, and by the senses that a merge combined</summary>
+    private static ILookup<Guid, Commit> ByEditedId(IEnumerable<Commit> commits) => commits
+        .SelectMany(c => c.ChangeEntities.Where(e => e.Change.EntityType == typeof(Entry) || e.Change.EntityType == typeof(Sense))
+            .SelectMany(e => MiniLcmRepository.EditsOf(e.Change).Select(edit => edit.EntityId).Prepend(e.EntityId)
+                .Concat((e.Change as MergeChange<Entry>)?.CombinedSenses?.Select(combined => combined.SenseId) ?? [])).Distinct(), (Commit, Id) => (Commit, Id))
+        .ToLookup(c => c.Id, c => c.Commit);
 
     private async Task<LateEdits?> TakeAlong<T>(T merged, Commit merge, Commit[] commits) where T : class, IMergeable
     {
@@ -129,7 +138,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             foreach (var (key, text) in Texts(edited))
             {
                 if (key.Ws.IsAudio && key.CustomField is null && !Equals(texts.GetValueOrDefault(key), text)) leftOut.Add(new(LeftOutEditKind.Recording, null));
-                if (key.Field == nameof(Entry.LexemeForm) && !key.Ws.IsAudio && !JoinedTexts.HasWords(Plain(own.GetValueOrDefault(key)), Plain(text))) leftOut.Add(new(LeftOutEditKind.LexemeForm, Plain(text)));
+                if (key.Field == nameof(Entry.LexemeForm) && !key.Ws.IsAudio && !MergedTexts.HasPart(Plain(own.GetValueOrDefault(key)), Plain(text))) leftOut.Add(new(LeftOutEditKind.LexemeForm, Plain(text)));
             }
             if (partOfSpeech.IsChanged && (merged, intoBefore, result) is (Sense { PartOfSpeechId: { } newId } sense, Sense senseBefore, Sense intoSense) && newId != intoSense.PartOfSpeechId)
             {
