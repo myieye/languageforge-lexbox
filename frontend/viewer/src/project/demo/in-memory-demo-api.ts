@@ -35,6 +35,8 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writin
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
+import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -53,6 +55,7 @@ import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-t
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
+import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
 import {findTextMatches} from '$lib/utils/text-match';
@@ -472,7 +475,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   countEntries(query?: string, options?: IFilterQueryOptions): Promise<number> {
     const entries = this.getFilteredEntries(query, options);
-    return Promise.resolve(entries.length);
+    return Promise.resolve(Math.min(entries.length, options?.countLimit ?? Infinity));
   }
 
   async getEntryIndex(entryId: string, query?: string, options?: IIndexQueryOptions): Promise<number> {
@@ -496,19 +499,34 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entries.slice(options.offset, options.offset + options.count);
   }
 
-  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false): IEntry[] {
+  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false, searchFields = ExtraSearchFields.None): IEntry[] {
     // the matcher the entry list highlights with, so the demo lists what the highlighting can show
     function matches(value: string) {
       return findTextMatches(value, query, {matchDiacritics}).length > 0;
     }
-    return entries.filter(entry =>
+    const core = (entry: IEntry) =>
       [
         ...this.#writingSystemService.vernacular.map(ws => this.#writingSystemService.headword(entry, ws.wsId)),
         ...Object.values(entry.lexemeForm ?? {}),
         ...entry.senses.flatMap(sense => [
           ...Object.values(sense.gloss ?? {}),
         ]),
+      ].some(value => value && matches(value));
+    if (!searchFields) return entries.filter(core);
+    // the rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted
+    const supportsExtra = [...query.normalize('NFC')].filter(c => !/\p{Mn}/u.test(c)).length >= SearchQuery.MinExtraFieldsQueryLength;
+    function rich(value: Record<string, IRichString> | undefined): string[] {
+      return Object.values(value ?? {}).map(v => v.spans.map(span => span.text).join(''));
+    }
+    function extra(entry: IEntry): boolean {
+      return supportsExtra && entry.senses.some(sense => [
+        ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
+        ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
       ].some(value => value && matches(value)));
+    }
+    return searchFields & ExtraSearchFields.ExcludeCoreMatches
+      ? entries.filter(entry => extra(entry) && !core(entry))
+      : entries.filter(entry => core(entry) || extra(entry));
   }
 
   private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>): IEntry[] {
@@ -539,7 +557,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     // like the backend: a space before or after the search text is not part of it
     query = query?.trim();
     let entries = this._Entries();
-    if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics);
+    if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics, options?.searchFields);
     if (!options) return entries;
 
     const defaultWs = writingSystems.vernacular[0].wsId;
