@@ -210,6 +210,27 @@ public class SenseParentSyncTests : IAsyncLifetime
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
     }
 
+    [Fact]
+    public async Task SenseRestoredWhileFieldWorksMovedItsParentBehindIt_ComesBackUnderIt()
+    {
+        var entryId = await CreateEntry("p(a),x(y)");
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var restored = (await CrdtApi.GetSense(entryId, _ids["a"]))!;
+        await CrdtApi.DeleteSense(entryId, restored.Id);
+        await Sync(snapshot);
+
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        EditInFieldWorks(() => FwDataApi.EntriesRepository.GetObject(entryId).SensesOS.Insert(2, FwSense("p")));
+        await CrdtApi.CreateSense(entryId, restored, new BetweenPosition(_ids["p"], _ids["x"]));
+        await CrdtApi.CopySenseParents(new Dictionary<Guid, Guid> { [restored.Id] = _ids["p"] });
+        await Sync(snapshot);
+
+        (await FwTree(entryId)).Should().Be("x(y),p(a)");
+        (await CrdtTree(entryId)).Should().Be("x(y),p(a)");
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
     [Theory]
     [InlineData(true, "pab", "p(a,b)")]
     [InlineData(false, "pab", "p(a,b),t")]
