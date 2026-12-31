@@ -305,7 +305,9 @@
     if (!moreResults.count) return;
     const labelIndex = moreStart - 1;
     if (vList.getItemOffset(labelIndex) - vList.getScrollOffset() < vList.getViewportSize() * 0.4) return;
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // A smooth scroll that has no room to move leaves the list shifted, so that the first row of the next results is cut off
+    const canMove = vList.getScrollOffset() + vList.getViewportSize() < vList.getScrollSize() - 1;
+    const smooth = canMove && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     vList.scrollToIndex(labelIndex, {align: 'start', smooth});
   });
 
