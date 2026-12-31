@@ -15,7 +15,7 @@ import {changedTexts, mergeEdit, mergeEdits, same, type Conflict, type Edit} fro
 type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'refused' | 'unanswered'; onlyIfUnchanged?: boolean; user?: string};
 
 /** What of an edited object is gone, if that is why the edit isn't saved. */
-export type Removed = 'all' | 'part';
+export type Removed = 'all' | 'part' | {mergedInto: string};
 
 /** To notice a message and what it says */
 const READING_TIME_MS = 3000;
@@ -26,6 +26,8 @@ type Options<T> = {
   /** Can be known later than this is created. Edits from before anybody was signed in are redone for whoever opens the project next. */
   user?: () => string | undefined;
   load: (id: string) => Promise<T | undefined>;
+  /** For an object that can't be loaded: what the one is called that it was merged into, if it was. */
+  mergedInto?: (id: string) => Promise<string | undefined>;
   /** Resolves to what is saved then. Undefined if nothing was, because `onlyIfUnchanged` and somebody else changed the same text. */
   save: (before: T, after: T, onlyIfUnchanged: boolean) => Promise<T | undefined>;
   /** Returns what takes the message back, for when the text is saved after all. */
@@ -149,8 +151,10 @@ export class Autosave<T extends {id: string}> {
 
   async #recover(id: string, refused?: UnsavedEdit<T>): Promise<void> {
     let current: T | undefined;
+    let mergedInto: string | undefined;
     try {
       current = await unlessConnectionLost(() => this.options.load(id));
+      if (!current) mergedInto = await this.#mergedInto(id);
     } catch (error) {
       const isLost = error instanceof ConnectionLostError;
       const [first] = this.#unsaved.get(id) ?? [];
@@ -166,7 +170,7 @@ export class Autosave<T extends {id: string}> {
     if (refused && same(refused.before, current)) throw new Error('A save was refused, though nobody changed what it began with'); // or it would be tried for ever
     const {merged, conflicts} = mergeEdits<T | undefined>(edits, current);
     if (conflicts.length) {
-      this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts), whatIsRemoved(current, conflicts));
+      this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts), whatIsRemoved(current, conflicts, mergedInto));
       this.#keepWhileRead(edits);
     }
     if (!current || !merged || same(current, merged)) {
@@ -231,8 +235,19 @@ export class Autosave<T extends {id: string}> {
   async #whatIsRemoved({before, after}: Edit<T>): Promise<Removed | undefined> {
     try {
       const current = await unlessConnectionLost(() => this.options.load(after.id));
-      return whatIsRemoved(current, current ? mergeEdit(before, after, current).conflicts : []);
+      const mergedInto = current ? undefined : await this.#mergedInto(after.id);
+      return whatIsRemoved(current, current ? mergeEdit(before, after, current).conflicts : [], mergedInto);
     } catch {
+      return undefined;
+    }
+  }
+
+  async #mergedInto(id: string): Promise<string | undefined> {
+    try {
+      return await unlessConnectionLost(async () => this.options.mergedInto?.(id));
+    } catch (error) {
+      if (error instanceof ConnectionLostError) throw error;
+      logError(error); // the text is shown anyway
       return undefined;
     }
   }
@@ -308,8 +323,8 @@ function isInterrupted<T>(edits: UnsavedEdit<T>[]): boolean {
   return edits.length > 0 && edits[0].status !== 'sent';
 }
 
-function whatIsRemoved(current: unknown, conflicts: Conflict[]): Removed | undefined {
-  if (!current) return 'all';
+function whatIsRemoved(current: unknown, conflicts: Conflict[], mergedInto?: string): Removed | undefined {
+  if (!current) return mergedInto === undefined ? 'all' : {mergedInto};
   const typed = conflicts.filter((c) => c.texts.length);
   return typed.length && typed.every((c) => c.deleted) ? 'part' : undefined;
 }
