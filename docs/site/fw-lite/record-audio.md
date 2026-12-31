@@ -47,7 +47,7 @@ to start and again to stop. If your device can't record, choose **Select file** 
 
 If FieldWorks Lite stops before the recording is saved, it tells you the next time you open the project.
 Choose the microphone in the same field again, and the recording is still there. It is kept for 30
-days, only on this device.
+days, only on this device and only for the person who recorded it.
 
 ## I don't see a microphone
 

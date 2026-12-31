@@ -173,6 +173,9 @@ choose **Delete**. This removes only the copy on this device. If the project is 
 there and you can download it again. If it isn't, and you have no other copy, its words are lost. Changes that haven't synced yet are lost, so first open
 **Sync changes** and check that it says **All changes on this device have been sent**.
 
+If something that was typed or recorded here isn't saved in the project yet, a message says so before you
+delete. Open the project first, and it is saved or you can finish it.
+
 ## I forgot my password
 
 FieldWorks Lite uses your Lexbox password. Choose **Forgot your password?** on the

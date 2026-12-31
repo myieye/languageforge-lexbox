@@ -6,7 +6,7 @@ import {AppNotification} from '$lib/notifications/notifications';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {ConnectionLostError} from '$lib/services/backend-connection';
 import {flushSync} from 'svelte';
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi, type MockInstance} from 'vitest';
 import {AddedWords, type AddedWord} from './added-words.svelte';
 import type {StoredWord, WordStore} from './word-store';
 
@@ -68,13 +68,13 @@ const store: WordStore = {
   delete: (id) => Promise.resolve(void stored.delete(id)),
 };
 
-function open(project = 'crdt:demo') {
-  return openAndClose(project).words;
+function open(project = 'crdt:demo', user?: string) {
+  return openAndClose(project, user).words;
 }
 
-function openAndClose(project = 'crdt:demo') {
+function openAndClose(project = 'crdt:demo', user?: string) {
   let words!: AddedWords;
-  const close = $effect.root(() => void (words = create(project)));
+  const close = $effect.root(() => void (words = create(project, user)));
   flushSync();
   return {words, close};
 }
@@ -92,8 +92,9 @@ function fakeLocks() {
   };
 }
 
-function create(project: string) {
+function create(project: string, user?: string) {
   return new AddedWords({
+    user: () => user,
     api: () => api,
     find: (text) => searches.get(text)?.() ?? Promise.resolve([...entries.values()].filter(({lexemeForm}) => lexemeForm.seh === text)),
     project,
@@ -1329,5 +1330,74 @@ describe('goes on with a word after the app was closed', () => {
     await settled(words);
     expect(only()).toMatchObject({lexemeForm: {seh: 'moto'}, senses: [{gloss: {en: 'fire'}}]});
     expect(only().id).not.toBe(data.id);
+  });
+});
+
+describe('on a device with several users', () => {
+  it('a word waits for the one who added it', async () => {
+    failNext.createEntry = 'before';
+    const first = openAndClose('crdt:demo', 'one');
+    first.words.addText(undefined, 'kali');
+    await settled(first.words);
+    first.close();
+    const other = open('crdt:demo', 'two');
+    await other.start();
+    await settled(other);
+    expect(other.words).toEqual([]);
+    expect(entries.size).toBe(0);
+    const again = open('crdt:demo', 'one');
+    await again.start();
+    await settled(again);
+    expect(only().lexemeForm.seh).toBe('kali');
+    expect(stored.size).toBe(0);
+  });
+
+  it('a word from before the users were told apart goes to the next one, and stays theirs', async () => {
+    stored.set('old', {id: 'old', senseId: 'sense', pictureId: 'picture', project: 'crdt:demo', session: 'before', addedAt: 1, word: 'kali'});
+    failNext.createEntry = 'before';
+    const words = open('crdt:demo', 'one');
+    await words.start();
+    await settled(words);
+    expect(words.words.map(({text}) => text)).toEqual(['kali']);
+    expect(stored.get('old')?.user).toBe('one');
+  });
+});
+
+describe('when the device is full', () => {
+  let told: MockInstance<typeof AppNotification.error>;
+  beforeEach(() => {
+    told = vi.spyOn(AppNotification, 'error').mockReturnValue(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+  /** Windows of the tests before may still say something else */
+  const messages = () => told.mock.calls.map(([message]) => message).filter(message => message.includes('no room'));
+
+  it('a word that is not saved either is named', async () => {
+    vi.spyOn(store, 'put').mockRejectedValue(new DOMException('full', 'QuotaExceededError'));
+    failNext.createEntry = 'before';
+    const words = open();
+    words.addText(undefined, 'mwezi');
+    await settled(words);
+    await vi.waitFor(() => expect(messages()).toHaveLength(1));
+    expect(messages()[0]).toContain('mwezi');
+  });
+
+  it('nothing is said about a word that is saved', async () => {
+    vi.spyOn(store, 'put').mockRejectedValue(new DOMException('full', 'QuotaExceededError'));
+    const words = open();
+    words.addText(undefined, 'kali');
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('kali');
+    expect(messages()).toEqual([]);
+  });
+
+  it('nor about one that the device keeps', async () => {
+    failNext.createEntry = 'before';
+    const words = open();
+    words.addText(undefined, 'kali');
+    await settled(words);
+    expect(words.words[0].status).toBe('failed');
+    expect(messages()).toEqual([]);
   });
 });

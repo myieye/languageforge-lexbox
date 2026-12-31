@@ -62,6 +62,10 @@ msgstr "\"{0}\" is already in the dictionary. This one was added too."
 msgid "“{0}” is in the list now, and “{1}” was not added."
 msgstr "“{0}” is in the list now, and “{1}” was not added."
 
+#: src/project/add-words/added-words.svelte.ts
+msgid "\"{0}\" is not saved, and this device has no room to keep it. Try again before you close the app."
+msgstr "\"{0}\" is not saved, and this device has no room to keep it. Try again before you close the app."
+
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "\"{0}\" is not yet set up for FieldWorks Lite."
 msgstr "\"{0}\" is not yet set up for FieldWorks Lite."
@@ -7857,6 +7861,10 @@ msgstr "Small custom apps that work with this project's dictionary — shared wi
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Snapshots rebuilt"
 msgstr "Snapshots rebuilt"
+
+#: src/home/HomeView.svelte
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. Open the project first to save it."
+msgstr "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. Open the project first to save it."
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Some of your last changes to \"{0}\" were not saved"

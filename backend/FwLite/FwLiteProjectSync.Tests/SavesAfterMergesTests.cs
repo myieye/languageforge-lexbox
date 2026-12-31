@@ -118,7 +118,7 @@ public class SavesAfterMergesTests(SyncFixture fixture) : MergeSyncTestsBase(fix
     {
         var after = open.Copy();
         edit(after);
-        return () => Crdt.UpdateEntry(open, after, onlyIfUnchanged: true);
+        return () => Crdt.UpdateEntry(open, after, api: null, onlyIfUnchanged: true);
     }
 
     private static string NoteOf(Entry entry) => entry.Note.TryGetValue("en", out var text) ? text.GetPlainText() : "";

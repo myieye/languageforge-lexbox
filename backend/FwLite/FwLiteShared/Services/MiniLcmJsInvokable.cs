@@ -633,7 +633,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        return Save(() => _wrappedApi.UpdateEntry(before, after));
+        return Save(() => _wrappedApi.UpdateEntry(before, after, api: null, onlyIfUnchanged: false));
     }
 
     /// <returns>Null, and nothing is saved, if the edit would replace something that isn't as it was in <paramref name="before"/> any more</returns>
@@ -644,7 +644,7 @@ public class MiniLcmJsInvokable(
         {
             try
             {
-                return await _wrappedApi.UpdateEntry(before, after, onlyIfUnchanged: true);
+                return await _wrappedApi.UpdateEntry(before, after, api: null, onlyIfUnchanged: true);
             }
             catch (ChangedMeanwhileException)
             {
@@ -702,7 +702,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public Task DeleteEntry(Guid id)
     {
-        return Save(() => _wrappedApi.DeleteEntry(id));
+        return Save(() => _wrappedApi.DeleteEntry(id, onlyIfStill: null));
     }
 
     /// <returns>False, and nothing is deleted, if the entry has something else or more than <paramref name="seen"/></returns>
