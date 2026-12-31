@@ -1,10 +1,6 @@
 import {expect, test, type Locator} from '@playwright/test';
 import {SortField} from '$lib/dotnet-types/generated-types/MiniLcm/SortField';
 
-test.use({
-  launchOptions: {args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']},
-});
-
 function borderColors(fields: Locator) {
   return fields.evaluateAll((elements) => [
     ...new Set(elements.map((element) => getComputedStyle(element).borderTopColor)),
