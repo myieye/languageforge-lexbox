@@ -29,28 +29,28 @@ internal static class Sorting
     /// <summary>
     /// Rough emulation of FTS search relevance. Headword matches come first, preferring
     /// prefix matches (e.g. when searching "tan" then "tanan" is before "matan"), then exact diacritic matches,
-    /// then shorter, then alphabetical.
+    /// then shorter, then alphabetical. Glosses follow, exact ones first.
     /// See also: EntrySearchService.FilterAndRank for the FTS-based equivalent in LcmCrdt.
     /// </summary>
-    public static IEnumerable<ILexEntry> ApplyRoughBestMatchOrder(this IEnumerable<ILexEntry> entries, SortOptions order, int sortWsHandle, IComparer<string?> headwordComparer, int stemSecondaryOrder, string? query, bool matchDiacritics, Func<ILexEntry, int>? extraFieldTier = null)
+    public static IEnumerable<ILexEntry> ApplyRoughBestMatchOrder(this IEnumerable<ILexEntry> entries, SortOptions order, int sortWsHandle, IComparer<string?> headwordComparer, int stemSecondaryOrder, string? query, bool matchDiacritics, Func<ILexEntry, int>? otherMatchRank = null)
     {
-        // extraFieldTier is 0 for a core match, 1 for a definition-only match, 2 for an example-only match.
-        // Added to "no headword match", so those entries rank below every core match.
+        // otherMatchRank orders the entries whose headword doesn't match
         var projected = entries.Select(e =>
         {
             var rank = e.LexEntryHeadword(sortWsHandle, applyMorphTokens: true) is { } headwordWithTokens && !string.IsNullOrEmpty(query)
                 ? StringExtensions.HeadwordMatchRank(headwordWithTokens, query, matchDiacritics)
                 : StringExtensions.NoHeadwordMatch;
-            if (rank == StringExtensions.NoHeadwordMatch && extraFieldTier is not null) rank += extraFieldTier(e);
             return (
                 Entry: e,
                 Headword: e.LexEntryHeadword(sortWsHandle, applyMorphTokens: false),
-                Rank: rank);
+                Rank: rank,
+                OtherRank: rank == StringExtensions.NoHeadwordMatch ? otherMatchRank?.Invoke(e) : null);
         });
         if (order.Ascending)
         {
             return projected
                 .OrderBy(x => x.Rank)
+                .ThenBy(x => x.OtherRank)
                 .ThenBy(x => x.Headword?.Length ?? 0)
                 .ThenBy(x => x.Headword, headwordComparer)
                 .ThenBy(x => x.Entry.PrimaryMorphType?.SecondaryOrder ?? stemSecondaryOrder)
@@ -62,6 +62,7 @@ internal static class Sorting
         {
             return projected
                 .OrderByDescending(x => x.Rank)
+                .ThenByDescending(x => x.OtherRank)
                 .ThenByDescending(x => x.Headword?.Length ?? 0)
                 .ThenByDescending(x => x.Headword, headwordComparer)
                 .ThenByDescending(x => x.Entry.PrimaryMorphType?.SecondaryOrder ?? stemSecondaryOrder)
