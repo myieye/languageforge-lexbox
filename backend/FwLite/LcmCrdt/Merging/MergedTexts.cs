@@ -195,6 +195,11 @@ internal static class MergedTexts
     {
         if (string.IsNullOrEmpty(current)) return isOwn ? null : new(0, 0);
         if (isRecording && current != old) return null;
+        if (isOnlyInLite)
+        {
+            if (string.IsNullOrWhiteSpace(edited) || HasPart(current, edited)) return null;
+            if (!string.IsNullOrEmpty(old) && !IsJoinedPart(current, old)) old = WithoutExtraSpaces(old);
+        }
         if (isApart) return IsJoinedPart(current, edited) ? null : new(current.Length, current.Length);
         // Also after a sync that was killed. While the old text is still there, "dog" in "dog food" isn't the edited one
         if (IndexOfPart(current, edited, isOnlyInLite) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;
@@ -207,8 +212,8 @@ internal static class MergedTexts
         return isOwn ? null : new(current.Length, current.Length);
     }
 
-    /// <summary>As Lite joins them, not only with a space</summary>
-    public static bool HasPart(string text, string part) => IsJoinedPart(text, part);
+    /// <summary>As Lite joins them, not only with a space. The page that joins two texts leaves out the spaces around them, so those make no difference</summary>
+    public static bool HasPart(string text, string part) => IsJoinedPart(WithoutExtraSpaces(text), WithoutExtraSpaces(part));
 
     /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, bool)"/> puts it there</summary>
     public static bool HasInstead(string text, string part, string earlier)
@@ -221,6 +226,8 @@ internal static class MergedTexts
 
     /// <summary>The texts that were joined into this one</summary>
     public static string[] PartsOf(string text) => [.. Parts(text)];
+
+    private static string WithoutExtraSpaces(string text) => string.Join(Separator, Parts(text));
 
     private static IEnumerable<string> Parts(string text) => text.Split(Separator).Select(part => part.Trim()).Where(part => part.Length > 0);
 
