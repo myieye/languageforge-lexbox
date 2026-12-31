@@ -10,7 +10,7 @@ Rows to add to the table of #149:
 | none | `claude/lab-batch29-lane3` (#298, #390, #392, #400) | c72c83f3c |
 | none | `claude/lab-batch30-lane2` (search and filters, #401, #402) | d1939d589 |
 | none | `claude/lab-replays-2` (120 more replays) | 79994defc |
-| none | `claude/lab-batch30` (this state) | 8f2940bd3 |
+| none | `claude/lab-batch30` | 8f2940bd3 |
 
 Rows whose commit changes:
 

@@ -6,13 +6,14 @@ Rows to add to the table of #149:
 | none | `claude/lab-reader30` (reader of batch thirty) | 101c25566 |
 | none | `claude/lab-reader30-lane2` (reader of lane 2's part) | 64b73f4ad |
 | none | `claude/lab-shipped-setting` (merges not repeated, #143) | c93dded4a |
-| none | `claude/lab-batch31` (this state) | f1b4dfba8 |
+| none | `claude/lab-reader143b` (#143 at c62bd8bdb: restored words that need nothing are left alone) | 2047cde6d |
+| none | `claude/lab-batch31` (this state) | c95fb34dc |
 
 Rows whose commit changes:
 
 | Pull request | Branch | Old | New |
 | --- | --- | --- | --- |
-| #143 | `claude/restore-entry` | 46fcba671 | ad2cf7b9c |
+| #143 | `claude/restore-entry` | 46fcba671 | c62bd8bdb |
 | #157 | `claude/part-of-speech-edit` | 07bde540a | 9cb80c43a |
 | #167 | `claude/drafts-in-dialogs` | d7f1f8465 | 03571e2bb |
 | #185 | `claude/changed-by-others` | 6fda5885e | 0ab316dca |
