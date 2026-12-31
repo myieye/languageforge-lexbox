@@ -206,7 +206,7 @@ public class EntryRestoreService(
     /// The entries that ever had one of the parts that are deleted now although nobody deleted the part itself, and that could come back.
     /// Usually none of them was restored, and it takes a second to look into a single entry of a large project.
     /// </summary>
-    private static async Task<HashSet<Guid>> GetEntryIdsWithLostParts(LcmCrdtDbContext db)
+    internal static async Task<HashSet<Guid>> GetEntryIdsWithLostParts(LcmCrdtDbContext db)
     {
         // The latest state of every object is stored, and only those that exist have a row in the other tables
         var deletedIds = await db.Set<ObjectSnapshot>()
@@ -216,7 +216,7 @@ public class EntryRestoreService(
             .ToHashSetAsync();
         var changes = await PartsHistory.GetChanges(db, deletedIds);
         var lostIds = changes.Where(part => PartsHistory.DeletedBy(part) is null).Select(part => part.Key).ToHashSet();
-        await RemoveThoseInDeletedOnes(db, lostIds, deletedIds);
+        await RemoveThoseThatStayDeleted(db, lostIds, deletedIds, changes);
         var lost = lostIds.SelectMany(id => changes[id]).Select(c => c.Change).ToArray();
         var senseIds = lost.Select(change => change switch
         {
@@ -226,38 +226,62 @@ public class EntryRestoreService(
             _ => null,
         }).OfType<Guid>().ToHashSet();
         var ofSenses = (await PartsHistory.GetChanges(db, senseIds)).SelectMany(sense => sense).Select(c => c.Change);
-        return lost.Concat(ofSenses).SelectMany(change => change switch
-        {
-            CreateSenseChange create => [create.EntryId],
-            MoveSenseToEntryChange move => [move.EntryId],
-            AddEntryComponentChange add => [add.ComplexFormEntryId, add.ComponentEntryId],
-            _ => Array.Empty<Guid>(),
-        }).ToHashSet();
+        return lost.Concat(ofSenses).SelectMany(EntryIdsOf).ToHashSet();
     }
 
     /// <summary>
-    /// What was in a sense or an entry that is still deleted can't come back. Otherwise every sync would look again into each restored entry
-    /// in which somebody later deleted a sense with examples.
+    /// What is in a sense or an entry that is still deleted can't come back, and some links can't either. Otherwise every sync would look again
+    /// into each restored entry in which somebody later deleted a sense with examples, or that has a link which two people added.
     /// </summary>
-    private static async Task RemoveThoseInDeletedOnes(LcmCrdtDbContext db, HashSet<Guid> lostIds, HashSet<Guid> deletedIds)
+    private static async Task RemoveThoseThatStayDeleted(LcmCrdtDbContext db, HashSet<Guid> lostIds, HashSet<Guid> deletedIds, ILookup<Guid, (Commit Commit, IChange Change)> changes)
     {
         var entryIds = await db.Set<ObjectSnapshot>().Where(s => s.EntityIsDeleted && s.TypeName == nameof(Entry)).Select(s => s.EntityId)
             .Except(db.Entries.Select(e => e.Id)).ToHashSetAsync();
         HashSet<Guid> goneIds = [.. entryIds, .. deletedIds.Except(lostIds)];
         var ids = lostIds.ToArray();
-        // Of every time it was deleted. The last one counts, but isn't marked, so all of them have to agree
-        var states = (await db.Set<ObjectSnapshot>().AsNoTracking().Where(s => s.EntityIsDeleted && EF.Parameter(ids).Contains(s.EntityId))
-            .Select(s => new { s.EntityId, s.TypeName, s.References }).ToArrayAsync())
-            // A link to a sense follows it to another entry, and doesn't need the one that it names
-            .ToLookup(s => s.EntityId, s => s.TypeName == nameof(ComplexFormComponent) && s.References.Length > 2 ? s.References.Except(entryIds).ToArray() : s.References);
+        var parents = (await db.Set<ObjectSnapshot>().AsNoTracking()
+            .Where(s => s.EntityIsDeleted && s.TypeName != nameof(ComplexFormComponent) && EF.Parameter(ids).Contains(s.EntityId))
+            .Select(s => new { s.EntityId, s.References, s.CommitId, s.Commit.HybridDateTime.DateTime, s.Commit.HybridDateTime.Counter }).ToArrayAsync())
+            .GroupBy(s => s.EntityId).ToDictionary(s => s.Key, s => s.MaxBy(state => (state.DateTime, state.Counter, state.CommitId))!.References);
         Guid[] removed;
         do
         {
-            removed = [.. lostIds.Where(id => states[id].Any() && states[id].All(references => references.Any(goneIds.Contains)))];
+            removed = [.. lostIds.Where(id => parents.TryGetValue(id, out var parentIds) && parentIds.Any(goneIds.Contains))];
             lostIds.ExceptWith(removed);
             goneIds.UnionWith(removed);
         } while (removed.Length > 0);
+
+        if (lostIds.All(parents.ContainsKey)) return;
+        var linkStates = await db.Set<ObjectSnapshot>().AsNoTracking().Include(s => s.Commit)
+            .Where(s => s.EntityIsDeleted && s.TypeName == nameof(ComplexFormComponent)).ToArrayAsync();
+        var links = linkStates.Where(s => deletedIds.Contains(s.EntityId)).GroupBy(s => s.EntityId)
+            .Select(states => (ComplexFormComponent)states.MaxBy(s => s.Commit.CompareKey)!.Entity.DbObject).ToArray();
+        // A link to a sense follows it to another entry, and doesn't need the one that it names
+        var candidates = links.Where(l => lostIds.Contains(l.Id) && !goneIds.Contains(l.ComplexFormEntryId) && !goneIds.Contains(l.ComponentSenseId ?? l.ComponentEntryId)
+            && !PartsHistory.WasRestored(changes[l.Id])).ToArray();
+        lostIds.ExceptWith(links.Select(l => l.Id).Except(candidates.Select(l => l.Id)));
+        if (candidates.Length == 0) return;
+
+        var senseChanges = await PartsHistory.GetChanges(db, [.. candidates.Select(l => l.ComponentSenseId).OfType<Guid>()]);
+        var ends = candidates.ToDictionary(l => l.Id, l => (Guid[])[l.ComplexFormEntryId, l.ComponentEntryId, .. senseChanges[l.ComponentSenseId ?? default].SelectMany(c => EntryIdsOf(c.Change))]);
+        var entryChanges = await PartsHistory.GetChanges(db, [.. ends.Values.SelectMany(id => id)]);
+        var complexFormIds = candidates.Select(l => l.ComplexFormEntryId).ToArray();
+        var existing = (await db.ComplexFormComponents.Where(l => EF.Parameter(complexFormIds).Contains(l.ComplexFormEntryId)).AsNoTracking().ToArrayAsync()).Select(PartsHistory.EndsOf).ToHashSet();
+        var removedLinks = links.Where(l => changes[l.Id].Any(c => PartsHistory.IsDelete(c.Change))).ToLookup(PartsHistory.EndsOf);
+        lostIds.ExceptWith(candidates.Where(link =>
+            existing.Contains(PartsHistory.EndsOf(link))
+            // It was the second of two equal links, or closed a loop: none of its ends had been deleted by then
+            || !ends[link.Id].SelectMany(id => entryChanges[id]).Any(c => PartsHistory.IsDelete(c.Change) && c.Commit.DateTime <= link.DeletedAt)
+            || removedLinks[PartsHistory.EndsOf(link)].Any(l => PartsHistory.WasRemovedSince(changes[l.Id], changes[link.Id]))).Select(l => l.Id));
     }
+
+    private static Guid[] EntryIdsOf(IChange change) => change switch
+    {
+        CreateSenseChange create => [create.EntryId],
+        MoveSenseToEntryChange move => [move.EntryId],
+        AddEntryComponentChange add => [add.ComplexFormEntryId, add.ComponentEntryId],
+        _ => [],
+    };
 
     private static async Task<HashSet<Guid>> GetRestoredEntryIds(LcmCrdtDbContext db)
     {
@@ -419,7 +443,7 @@ public class EntryRestoreService(
                 .ToLookup(c => c.EntityId, c => (commits[c.CommitId], c.Change));
         }
 
-        private static bool IsDelete(IChange change) =>
+        public static bool IsDelete(IChange change) =>
             change.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(DeleteChange<>);
 
         /// <returns>the first delete since the object was last created; null when nobody deleted the object itself</returns>
@@ -445,23 +469,26 @@ public class EntryRestoreService(
 
         public bool IsChangedBy(Guid id, Guid clientId) => changes[id].Any(c => c.Commit.ClientId == clientId);
 
-        public bool WasRestored(Guid id) => changes[id].Any(c => c.Commit.IsRestore() && c.Change.Undeletes());
+        public bool WasRestored(Guid id) => WasRestored(changes[id]);
+
+        public static bool WasRestored(IEnumerable<(Commit Commit, IChange Change)> changes) => changes.Any(c => c.Commit.IsRestore() && c.Change.Undeletes());
 
         public bool WasEverDeleted(Guid id) => changes[id].Any(c => IsDelete(c.Change));
 
         /// <summary>Two people may have added the same link. Only one of them is shown, so whoever removes that one means both.</summary>
         public async Task<bool> WasSameLinkRemovedSince(ComplexFormComponent link)
         {
-            var added = changes[link.Id].Last(c => c.Change is AddEntryComponentChange).Commit;
             foreach (var id in partIds[typeof(ComplexFormComponent)])
             {
-                var removal = changes[id].LastOrDefault(c => IsDelete(c.Change)).Commit;
-                if (removal is not null && removal.CompareKey.CompareTo(added.CompareKey) > 0
-                    && await dataModel.GetLatest<ComplexFormComponent>(id) is { } removed
-                    && (removed.ComplexFormEntryId, removed.ComponentEntryId, removed.ComponentSenseId) == (link.ComplexFormEntryId, link.ComponentEntryId, link.ComponentSenseId)) return true;
+                if (WasRemovedSince(changes[id], changes[link.Id]) && await dataModel.GetLatest<ComplexFormComponent>(id) is { } removed && EndsOf(removed) == EndsOf(link)) return true;
             }
             return false;
         }
+
+        public static bool WasRemovedSince(IEnumerable<(Commit Commit, IChange Change)> sameLink, IEnumerable<(Commit Commit, IChange Change)> link) =>
+            sameLink.LastOrDefault(c => IsDelete(c.Change)).Commit is { } removal && removal.CompareKey.CompareTo(link.Last(c => c.Change is AddEntryComponentChange).Commit.CompareKey) > 0;
+
+        public static (Guid ComplexForm, Guid Component, Guid? Sense) EndsOf(ComplexFormComponent link) => (link.ComplexFormEntryId, link.ComponentEntryId, link.ComponentSenseId);
 
         public bool IsAfterDelete(IObjectWithId obj) => obj.DeletedAt > deletion.DateTime;
 
