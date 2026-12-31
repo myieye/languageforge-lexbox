@@ -1,0 +1,12 @@
+// edits in the old app on a project that release 1 has rebuilt: change a gloss, add a word, a comment-less delete; what is said, what is kept
+import {createRequire} from 'node:module';
+const {chromium}=createRequire('/home/user/wt/r1-old/frontend/viewer/package.json')('@playwright/test');
+const [port,pre]=process.argv.slice(2);const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});const p=await b.newPage({viewport:{width:1200,height:760}});p.setDefaultTimeout(10000);
+p.on('pageerror',e=>console.log('PAGEERR',e.message.slice(0,200)));
+const toasts=async()=>(await p.locator('[data-sonner-toast]').allInnerTexts()).map(x=>x.replace(/\s+/g,' ').slice(0,260));
+await p.goto(`http://localhost:${port}/project/lab/browse`,{timeout:90000});const rows=p.locator('[role="table"] [role="row"]');await rows.nth(3).waitFor({timeout:60000});await p.waitForTimeout(3000);console.log('toasts at start',await toasts());
+await rows.nth(3).click();const f=p.locator('[data-field-id="gloss"] input').first();await f.waitFor();await p.waitForTimeout(800);const was=await f.inputValue();await f.click();await p.keyboard.press('End');await p.keyboard.type('EDITED');await p.keyboard.press('Tab');await p.waitForTimeout(3500);
+console.log('gloss was',was,'now',await f.inputValue(),'toasts',await toasts());await p.screenshot({path:pre+'-edit.png'});
+await p.getByRole('button',{name:/New Word/}).first().click();const d=p.getByRole('dialog').last();await d.locator('input').first().waitFor();await p.waitForTimeout(500);await d.locator('[data-field-id="lexemeForm"] input').first().fill('neueswort');await d.locator('[data-field-id="gloss"] input').first().fill('new gloss').catch(()=>{});await d.getByRole('button',{name:/Create/}).last().click();await p.waitForTimeout(3000);
+console.log('new word: dialog open',await p.getByRole('dialog').count(),'toasts',await toasts());await p.screenshot({path:pre+'-new.png'});
+await p.goto(`http://localhost:${port}/project/lab/browse`);await rows.nth(3).waitFor({timeout:60000});await p.waitForTimeout(3000);await p.locator('input.real-input').first().fill('EDITED');await p.waitForTimeout(2000);console.log('after a reload, words with EDITED:',await rows.count(),(await p.locator('body').innerText()).match(/Filter[^\n]*|No [^\n]*found[^\n]*/g));await p.locator('input.real-input').first().fill('neueswort');await p.waitForTimeout(2000);console.log('with neueswort:',await rows.count());await b.close();

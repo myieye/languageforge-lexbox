@@ -1,0 +1,99 @@
+#nullable disable
+// Release 1 try-out: fills a project through the app's own API, and edits it at random. The same file builds against every version.
+using LcmCrdt;
+using MiniLcm;
+using MiniLcm.Media;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+
+public static class Fill
+{
+    static RichString R(string t, string ws = "en") => new(t, ws);
+    static UpdateObjectInput<T> U<T>() where T : class => new();
+
+    /// <summary>Custom views, comments, a new word with everything, links whose end is deleted, files that nobody uploaded</summary>
+    public static async Task All(CrdtMiniLcmApi api, string media)
+    {
+        ViewField[] F(params string[] n) => [.. n.Select(x => new ViewField { FieldId = x })];
+        var v = await api.CreateCustomView(new CustomView { Id = Guid.NewGuid(), Name = "Elders عرض", Base = ViewBase.FieldWorks, EntryFields = F("lexemeForm", "note"), SenseFields = F("gloss", "definition"), ExampleFields = F("sentence"), Vernacular = [new() { WsId = "seh" }] });
+        await api.UpdateCustomView(v with { Name = "Elders 2", EntryFields = F("lexemeForm", "citationForm", "note") });
+        await api.CreateCustomView(new CustomView { Id = Guid.NewGuid(), Name = "Quick", Base = ViewBase.FwLite, EntryFields = F("lexemeForm"), SenseFields = F("gloss") });
+        var gone = await api.CreateCustomView(new CustomView { Id = Guid.NewGuid(), Name = "Deleted view", Base = ViewBase.FwLite }); await api.DeleteCustomView(gone.Id);
+        var e = await api.GetEntries(new QueryOptions(Count: 40)).ToArrayAsync(); var ws = e.Where(x => x.Senses.Count > 0).ToArray();
+        var pos = await api.GetPartsOfSpeech().ToArrayAsync(); var dom = await api.GetSemanticDomains().Take(200).ToArrayAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            var (type, id) = i % 2 == 0 ? (SubjectType.Entry, ws[i].Id) : (SubjectType.Sense, ws[i].Senses[0].Id);
+            var t = await api.CreateCommentThread(new CommentThread { Id = Guid.NewGuid(), SubjectId = id, SubjectType = type }, new UserComment { Id = Guid.NewGuid(), Text = $"question {i}\nsecond line" });
+            var c = await api.AddUserComment(t.Id, new UserComment { Id = Guid.NewGuid(), Text = $"answer {i}" }); await api.EditUserComment(c.Id, $"answer {i}, corrected");
+            var d = await api.AddUserComment(t.Id, new UserComment { Id = Guid.NewGuid(), Text = "deleted answer" }); if (i != 1) await api.DeleteUserComment(d.Id);
+            if (i == 1) await api.SetCommentThreadStatus(t.Id, ThreadStatus.Closed);
+            if (i == 2) await api.MarkCommentThreadUnread(t.Id);
+            if (i == 3) await api.DeleteCommentThread(t.Id);
+        }
+        var myPos = await api.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = new() { ["en"] = "Ideophone" } });
+        var myDom = await api.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = "9.9.1", Name = new() { ["en"] = "My domain" } });
+        var myPub = await api.CreatePublication(new Publication { Id = Guid.NewGuid(), Name = new() { ["en"] = "School edition" } });
+        var myType = await api.CreateComplexFormType(new ComplexFormType { Id = Guid.NewGuid(), Name = new() { ["en"] = "Reduplication" } });
+        var n = await api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = new() { ["seh"] = "mpya" }, CitationForm = new() { ["seh"] = "mpya!" }, Note = new() { ["en"] = R("new, not sent") }, LiteralMeaning = new() { ["en"] = R("literal") }, MorphType = MorphTypeKind.Root, Senses = [new Sense { Id = Guid.NewGuid(), Gloss = new() { ["en"] = "new" }, PartOfSpeechId = myPos.Id, PartOfSpeech = myPos, SemanticDomains = [myDom], ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = new() { ["seh"] = R("mfano mpya", "seh") }, Reference = R("p. 7") }] }] });
+        await api.AddPublication(n.Id, myPub.Id); await api.AddComplexFormType(n.Id, myType.Id); await api.AddComplexFormType(ws[4].Id, myType.Id); await api.AddPublication(ws[4].Id, myPub.Id);
+        await api.SetSensePartOfSpeech(ws[5].Senses[0].Id, myPos.Id); await api.AddSemanticDomainToSense(ws[5].Senses[0].Id, myDom); await api.AddSemanticDomainToSense(ws[6].Senses[0].Id, dom[7]);
+        // links whose end is deleted or changed afterwards
+        ComplexFormComponent L(Entry a, Entry b, Sense s = null) => s is null ? ComplexFormComponent.FromEntries(a, b) : ComplexFormComponent.FromEntries(a, b, s.Id);
+        await api.CreateComplexFormComponent(L(n, ws[0])); await api.CreateComplexFormComponent(L(n, ws[1], ws[1].Senses[0])); await api.CreateComplexFormComponent(L(ws[7], ws[2], ws[2].Senses[0]));
+        var dead = await api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = new() { ["seh"] = "itafutwa" }, Senses = [new Sense { Id = Guid.NewGuid(), Gloss = new() { ["en"] = "to be deleted" }, PartOfSpeechId = pos[1].Id }] });
+        await api.CreateComplexFormComponent(L(dead, ws[3])); await api.CreateComplexFormComponent(L(ws[8], dead, dead.Senses[0])); await api.CreateComplexFormComponent(L(ws[8], ws[3]));
+        await api.UpdateEntry(ws[0].Id, U<Entry>().Set(x => x.LexemeForm["seh"], ws[0].LexemeForm["seh"] + " mbili").Set(x => x.MorphType, MorphTypeKind.Suffix));
+        await api.DeleteEntry(dead.Id); await api.DeleteSense(ws[2].Id, ws[2].Senses[0].Id);
+        if (Environment.GetEnvironmentVariable("KEEP") is null) { await api.DeletePublication(myPub.Id); await api.DeleteComplexFormType(myType.Id); } await api.DeleteSemanticDomain(myDom.Id); await api.DeletePartOfSpeech(myPos.Id);
+        await api.UpdatePartOfSpeech(pos[0].Id, U<PartOfSpeech>().Set(x => x.Name["en"], "Noun, renamed"));
+        foreach (var (f, m) in new[] { ("photo.png", "image/png"), ("blue photo é.png", "image/png"), ("tone.wav", "audio/wav") })
+        {
+            await using var s = File.OpenRead(Path.Combine(media, f)); var r = await api.SaveFile(s, new LcmFileMetadata(f, m)); if (r.MediaUri is not { } uri) throw new Exception("SaveFile " + r.Result);
+            if (m == "audio/wav") await api.UpdateEntry(ws[9].Id, U<Entry>().Set(x => x.CitationForm["seh-Zxxx-x-audio"], uri.ToString()));
+            else await api.CreatePicture(ws[9].Id, ws[9].Senses[0].Id, new Picture { Id = Guid.NewGuid(), MediaUri = uri, Caption = new() { ["seh"] = R("caption " + f, "seh") } });
+        }
+        var hs = await api.CreateSense(ws[9].Id, new Sense { Id = Guid.NewGuid(), Gloss = new() { ["en"] = "second meaning" } }); await api.MoveSense(ws[9].Id, hs.Id, new BetweenPosition(null, ws[9].Senses[0].Id));
+        Console.WriteLine("filled, words " + await api.CountEntries());
+    }
+
+    /// <summary>Random edits with a mark; prints the marks that must be somewhere afterwards</summary>
+    public static async Task Edits(CrdtMiniLcmApi api, int seed, int count, string mark)
+    {
+        var r = new Random(seed); var done = new Dictionary<string, int>(); var failed = new List<string>();
+        for (var i = 0; i < count; i++)
+        {
+            var all = (await api.GetEntries(new QueryOptions(Count: 60)).ToArrayAsync()).Where(x => x.Senses.Count > 0).OrderBy(x => x.Id).ToArray();
+            T P<T>(IReadOnlyList<T> l) => l[r.Next(l.Count)];
+            var e = P(all); var s = P(e.Senses); var t = $"{mark}{i}"; var x = s.ExampleSentences.Count > 0 ? P(s.ExampleSentences) : null; var k = r.Next(20);
+            try
+            {
+                switch (k)
+                {
+                    case 0 or 1: await api.UpdateSense(e.Id, s.Id, U<Sense>().Set(o => o.Gloss["en"], t)); break;
+                    case 2: await api.UpdateSense(e.Id, s.Id, U<Sense>().Set(o => o.Definition["en"], R(t))); break;
+                    case 3: await api.UpdateEntry(e.Id, U<Entry>().Set(o => o.LexemeForm["seh"], t)); break;
+                    case 4: await api.UpdateEntry(e.Id, U<Entry>().Set(o => o.Note["en"], R(t))); break;
+                    case 5: await api.UpdateEntry(e.Id, U<Entry>().Set(o => o.CitationForm["ar"], t)); break;
+                    case 6: await api.CreateSense(e.Id, new Sense { Id = Guid.NewGuid(), Gloss = new() { ["en"] = t } }); break;
+                    case 7: await api.CreateExampleSentence(e.Id, s.Id, new ExampleSentence { Id = Guid.NewGuid(), Sentence = new() { ["seh"] = R(t, "seh") } }); break;
+                    case 8: if (x is not null) await api.UpdateExampleSentence(e.Id, s.Id, x.Id, U<ExampleSentence>().Set(o => o.Sentence["seh"], R(t, "seh"))); break;
+                    case 9: if (x is not null) await api.DeleteExampleSentence(e.Id, s.Id, x.Id); break;
+                    case 10: if (e.Senses.Count > 1) await api.MoveSense(e.Id, e.Senses[^1].Id, new BetweenPosition(null, e.Senses[0].Id)); break;
+                    case 11: if (e.Senses.Count > 1) await api.DeleteSense(e.Id, s.Id); break;
+                    case 12: await api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = new() { ["seh"] = t }, Senses = [new Sense { Id = Guid.NewGuid(), Gloss = new() { ["en"] = t + "g" } }] }, CreateEntryOptions.WithMainPublication); break;
+                    case 13: if (all.Length > 12 && r.Next(3) == 0) await api.DeleteEntry(e.Id); break;
+                    case 14: await api.SetSensePartOfSpeech(s.Id, P(await api.GetPartsOfSpeech().ToArrayAsync()).Id); break;
+                    case 15: await api.AddSemanticDomainToSense(s.Id, P(await api.GetSemanticDomains().Take(100).ToArrayAsync())); break;
+                    case 16: var o2 = P(all); if (o2.Id != e.Id) await api.CreateComplexFormComponent(r.Next(2) == 0 ? ComplexFormComponent.FromEntries(e, o2) : ComplexFormComponent.FromEntries(e, o2, P(o2.Senses).Id)); break;
+                    case 17: if (e.Components.Count > 0) await api.DeleteComplexFormComponent(P(e.Components)); break;
+                    case 18: if (x is not null) await api.AddTranslation(e.Id, s.Id, x.Id, new Translation { Id = Guid.NewGuid(), Text = new() { ["en"] = R(t) } }); break;
+                    case 19: await api.UpdateEntry(e.Id, U<Entry>().Set(o => o.MorphType, P(new[] { MorphTypeKind.Root, MorphTypeKind.Stem, MorphTypeKind.Suffix }))); break;
+                }
+                done[k.ToString()] = done.GetValueOrDefault(k.ToString()) + 1;
+            }
+            catch (Exception ex) { failed.Add($"{k}: {ex.GetType().Name} {ex.Message.Split('\n')[0]}"); }
+        }
+        Console.WriteLine($"EDITS {mark} {done.Values.Sum()} of {count}" + (failed.Count > 0 ? " failed: " + string.Join("; ", failed.Distinct().Take(4)) : ""));
+    }
+}
