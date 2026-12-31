@@ -83,7 +83,7 @@ public class NotesInTheIndexAfterMergesTests : IAsyncLifetime
         {
             var after = open.Copy();
             after.Note = Note(note);
-            return Api.UpdateEntry(open, after, api: null, onlyIfUnchanged: true);
+            return Api.UpdateEntry(open, after, api: null, onlyIfStill: open);
         }
     }
 }

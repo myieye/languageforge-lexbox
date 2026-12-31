@@ -61,8 +61,9 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         // Whoever comes to Chorus second has the last word, and an edit brings back what was deleted
         Timing.DuringTheSync or Timing.WhileAMergeWaits or Timing.AfterARolledBackMerge or Timing.OnlyFlexXFirst => new(FlexWinsTexts: false, DeleteWins: false),
         Timing.AfterTheSync or Timing.OnlyFlexXSecond => new(FlexWinsTexts: true, DeleteWins: false),
-        // The clocks decide, and what the server has merged is older
-        Timing.FwLiteWhileAMergeWaits => new(FlexWinsTexts: false, DeleteWins: true),
+        // The clocks decide, and what the server has merged is older. Neither side saw the other's moves, and each move only names the item that it moves.
+        Timing.FwLiteWhileAMergeWaits => new(FlexWinsTexts: false, DeleteWins: true, BothMove: true),
+        Timing.FwLiteDuringTheSync => new(FlexWinsTexts: true, DeleteWins: true, BothMove: true),
         _ => new(FlexWinsTexts: true, DeleteWins: true),
     };
 
@@ -260,7 +261,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 try { await edit.InFwLite!(l.Api, word.Word, context); }
                 catch (Exception e) { throw new InvalidOperationException($"{word}: {edit.Name} in FwLite", e); }
             }
-            afterL = await ReadFwLiteOffline(l);
+            afterL = (await ReadFwLiteOffline(l)).ToDictionary(word => word.Key, word => word.Value.WithoutAbsentParents());
         }
 
         async Task FailToSend(Func<IDisposable> cause, Func<Task>? meanwhile = null)
@@ -295,7 +296,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 foreach (var word in cases)
                 {
                     if (choose(word) is not { } edit || edit.HasOwnTask != ownTask) continue;
-                    try { edit.InFlex!(cache, word.Word, context, by); }
+                    try { ((OnlyFlex && by == "l" ? edit.InFlexForComparison : null) ?? edit.InFlex)!(cache, word.Word, context, by); }
                     catch (Exception e)
                     {
                         Log($"{word}: {edit.Name} by {by} in FieldWorks: {e}");

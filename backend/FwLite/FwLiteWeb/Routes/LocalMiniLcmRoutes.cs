@@ -3,6 +3,7 @@ using FwLiteShared.Services;
 using FwLiteShared.Sync;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.OpenApi;
+using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.Project;
 using MiniLcm.Wrappers;
@@ -20,6 +21,7 @@ public static class LocalMiniLcmRoutes
     {
         return app.MapMiniLcmRoutes(prefix + "/{projectType}/{projectCode}", ResolveProject)
             .AddEndpointFilter(TriggerSyncAfterWrite)
+            .AddEndpointFilter(SaveBeforeAnswering)
             .AddOpenApiOperationTransformer((operation, _, _) =>
             {
                 operation.Parameters?.Add(new OpenApiParameter()
@@ -69,6 +71,14 @@ public static class LocalMiniLcmRoutes
         return result;
     }
 
+    // For FwData: a caller that got OK may close the project, or open it in FieldWorks, right away
+    private static async ValueTask<object?> SaveBeforeAnswering(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var result = await next(context);
+        if (!HttpMethods.IsGet(context.HttpContext.Request.Method)) context.HttpContext.Features.Get<IMiniLcmSaveApi>()?.Save();
+        return result;
+    }
+
     private static bool IsRefused(HttpContext context, object? result)
     {
         while (result is INestedHttpResult nested) result = nested.Result;
@@ -104,8 +114,9 @@ public static class LocalMiniLcmRoutes
         }
 
         context.Features.Set(project);
-        var api = await projectProvider.OpenProject(project, services);
-        //FwData saves on dispose
+        // SaveBeforeAnswering saves. On dispose it would come after the answer, and also after only reading.
+        var api = await projectProvider.OpenProject(project, services, saveChangesOnDispose: false);
+        if (api is IMiniLcmSaveApi saveApi) context.Features.Set(saveApi);
         context.Response.RegisterForDispose(api);
         var userFacingWrappers = services.GetRequiredService<MiniLcmApiUserFacingWrappers>();
         var notifyWrapper = services.GetRequiredService<MiniLcmApiNotifyWrapperFactory>();

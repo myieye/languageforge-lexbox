@@ -234,7 +234,7 @@ for (const [way, open] of [
     await expect(review.getByText(oldNote)).toBeVisible();
     await review.getByRole('button', {name: /^(Undo this change|Restore)$/}).click();
 
-    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator(`[data-field-id="custom-${demoCustomFieldIds.region}"]`)).toContainText(oldRegion);
     const saved = await page.evaluate(async (id) => JSON.stringify((await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.customFields), id);
     expect(saved).toContain(oldRegion);

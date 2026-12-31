@@ -102,6 +102,7 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(LetterUse),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
                 typeof(MiniLcmJsInvokable.CommentAuthor),
+                typeof(MiniLcmJsInvokable.SavedOver),
                 typeof(IObjectWithId),
                 typeof(RichString),
                 typeof(RichTextObjectData),

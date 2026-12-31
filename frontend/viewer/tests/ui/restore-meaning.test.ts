@@ -147,3 +147,31 @@ test('the message goes when the meaning comes back otherwise', async ({page}) =>
 
   await expect(message(page)).toBeHidden();
 });
+
+for (const width of [1280, 390]) {
+  test(`what somebody else wrote in the meaning right before is named, beside the button that restores it (${width} pixels)`, async ({page}) => {
+    await page.setViewportSize({width, height: 720});
+    const id = await openWordWithDeletedMeaning(page);
+    await page.evaluate((id) => {
+      const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+      const updateEntry = demoApi.updateEntry.bind(demoApi);
+      // Their save is stored right before the deletion
+      demoApi.updateEntry = async (before, after) => {
+        demoApi.updateEntry = updateEntry;
+        const current = (await demoApi.getEntry(id))!;
+        const theirs = structuredClone(current);
+        theirs.senses[0].gloss.en = 'theirs';
+        await updateEntry(current, theirs);
+        return updateEntry(before, after);
+      };
+    }, id);
+    await deleteFirstMeaning(page);
+
+    const replaced = page.getByRole('listitem').filter({hasText: 'replaced something that was changed somewhere else'});
+    await expect(replaced).toContainText('theirs');
+    await expect(message(page)).toBeVisible();
+    // Neither message covers the other's button
+    await message(page).getByRole('button', {name: 'Restore'}).click({trial: true});
+    await replaced.getByRole('button').first().click({trial: true});
+  });
+}

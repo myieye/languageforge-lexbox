@@ -70,6 +70,7 @@ import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared
 import {fallbackPlatformFeaturesService, refreshPlatformFeatures} from '$lib/services/platform-features-service';
 import type {IReadFileResponseJs} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IReadFileResponseJs';
 import {ReadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/ReadFileResult';
+import type {ISavedOver} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISavedOver';
 import type {ILcmFileMetadata} from '$lib/dotnet-types/generated-types/MiniLcm/Media/ILcmFileMetadata';
 import type {IUploadFileResponse} from '$lib/dotnet-types/generated-types/MiniLcm/Media/IUploadFileResponse';
 import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
@@ -1152,6 +1153,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const index = this._entries.findIndex(e => e.id === after.id);
     if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
     this.#rememberParts(this._entries[index]);
+    this.#replaced.set(after.id, this._entries[index]);
     this._entries.splice(index, 1, after);
     this.#updateVariantsOfOtherEntries(after);
     this.#changed(after);
@@ -1163,6 +1165,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     if (!current) return this.updateEntry(before, after);
     const {merged, conflicts} = mergeEdit(before, after, current);
     return conflicts.some(({deleted}) => !deleted) ? Promise.resolve(undefined) : this.updateEntry(current, merged);
+  }
+
+  /** What the last save of each entry replaced */
+  #replaced = new Map<string, IEntry>();
+
+  /** Unlike the real one, it also replaces what else was changed in the entry since `before` */
+  async updateEntryOverNewer(before: IEntry, after: IEntry): Promise<ISavedOver> {
+    const saved = await this.updateEntry(before, after);
+    const replaced = this.#replaced.get(after.id);
+    const isNewer = !!replaced && mergeEdit(before, after, replaced).conflicts.some(({deleted}) => !deleted);
+    return {saved, replaced: isNewer ? replaced : undefined};
   }
 
   /** A variant link is on both entries */

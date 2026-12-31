@@ -4,6 +4,9 @@ import {untrack} from 'svelte';
 import {isRichString, same} from '$lib/entry-editor/merge-edit';
 import {asString} from '$project/data';
 
+/** What is shown for less than this can't be taken as read */
+export const TIME_TO_SEE_IT = 5_000;
+
 export class StompGuard<T> {
   private _dirty = $state(false);
   private _value: T = $state<T>()!;
@@ -13,6 +16,7 @@ export class StompGuard<T> {
    */
   #knownTexts: (string | undefined)[];
   #replacedText = $state<string>();
+  #replacedSince = 0;
 
   constructor(
     private readonly parentGetter: Getter<T>,
@@ -47,7 +51,7 @@ export class StompGuard<T> {
   }
 
   set value(newValue: T) {
-    if (!untrack(() => this._dirty)) this.#replacedText = undefined;
+    if (!untrack(() => this._dirty)) this.#forgetReplaced(textOf(newValue));
     this._dirty = true;
     this._value = newValue;
     this.parentSetter(this._value);
@@ -57,9 +61,20 @@ export class StompGuard<T> {
     return this._dirty;
   }
 
-  /** A text from elsewhere that the local changes replace. Stays after they are committed, until the next change. */
+  /** A text from elsewhere that the local changes replace. Stays after they are committed, until a change after there was time to read it. */
   get replacedText(): string | undefined {
     return this.#replacedText;
+  }
+
+  /**
+   * For a text that the save of `own` found. Returns since when it has been shown, or undefined if this isn't where `own`
+   * was typed, e.g. the same field in a dialog.
+   */
+  showReplaced(own: string, text: string): number | undefined {
+    const current = textOf(this.value);
+    if (!this._dirty && !same(current, own)) return undefined;
+    this.#setReplaced(same(current, text) ? undefined : text);
+    return this.#replacedSince;
   }
 
   commitAndUnlock(): void {
@@ -70,7 +85,25 @@ export class StompGuard<T> {
 
   #noteReplaced(incoming: string | undefined): void {
     const isKnown = [textOf(this._value), ...this.#knownTexts].some((text) => same(text, incoming));
-    this.#replacedText = isKnown ? undefined : (incoming ?? '');
+    this.#setReplaced(isKnown ? undefined : (incoming ?? ''));
+  }
+
+  /** Typing can go on in the same moment as the note appears, e.g. after Enter */
+  #forgetReplaced(typed: string | undefined): void {
+    const isRead = Date.now() - this.#replacedSince >= TIME_TO_SEE_IT;
+    if (
+      isRead ||
+      same(
+        typed,
+        untrack(() => this.#replacedText),
+      )
+    )
+      this.#replacedText = undefined;
+  }
+
+  #setReplaced(text: string | undefined): void {
+    if (text !== this.#replacedText) this.#replacedSince = Date.now();
+    this.#replacedText = text;
   }
 
   private assertMatchesParent(): void {

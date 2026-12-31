@@ -6717,6 +6717,7 @@ msgstr ""
 
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/lib/merge/merge-labels.ts
 #: src/lib/merge/merge-labels.ts
 msgid "Recording"
@@ -10047,6 +10048,10 @@ msgstr ""
 
 #: src/project/sync/NotOnLexbox.svelte
 msgid "Your changes are saved on this device, but they can't be synced through Lexbox."
+msgstr ""
+
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Your changes to \"{0}\" replaced something that was changed somewhere else"
 msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte

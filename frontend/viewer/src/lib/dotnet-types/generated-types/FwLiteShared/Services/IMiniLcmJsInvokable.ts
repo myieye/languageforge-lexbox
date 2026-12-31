@@ -43,6 +43,7 @@ import type {ICheckedEntry} from '../../MiniLcm/Models/ICheckedEntry';
 import type {ICreateEntryOptions} from '../../MiniLcm/ICreateEntryOptions';
 import type {IMultiString} from '$lib/dotnet-types/i-multi-string';
 import type {MorphTypeKind} from '../../MiniLcm/Models/MorphTypeKind';
+import type {ISavedOver} from './ISavedOver';
 import type {ICustomFieldDefinition} from '../../MiniLcm/Models/ICustomFieldDefinition';
 import type {IComplexFormComponent} from '../../MiniLcm/Models/IComplexFormComponent';
 import type {IPicture} from '../../MiniLcm/Models/IPicture';
@@ -139,6 +140,7 @@ export interface IMiniLcmJsInvokable
 	addAllomorph(entryId: string, id: string, form: IMultiString, morphType: MorphTypeKind) : Promise<IAllomorph>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
 	updateEntryIfUnchanged(before: IEntry, after: IEntry) : Promise<IEntry | undefined>;
+	updateEntryOverNewer(before: IEntry, after: IEntry) : Promise<ISavedOver>;
 	mergeEntries(source: IEntry, target: IEntry, result: IEntry, combinedSenses: { [key:string]: string }) : Promise<IEntry>;
 	undoMergeEntries(mergedEntryId: string) : Promise<IEntry[]>;
 	getMergedInto(entryId: string) : Promise<string | undefined>;

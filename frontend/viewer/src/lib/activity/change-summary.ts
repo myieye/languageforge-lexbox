@@ -146,7 +146,7 @@ export function isAudioWs(wsId: string): boolean {
 }
 
 /** A media reference stored as a field value (audio recordings, and any other sil-media resource). */
-function isMediaUri(value: string): boolean {
+export function isMediaUri(value: string): boolean {
   return value.startsWith('sil-media:');
 }
 

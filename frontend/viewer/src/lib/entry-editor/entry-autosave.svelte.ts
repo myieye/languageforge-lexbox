@@ -4,23 +4,41 @@ import type {ReadonlyDeep} from 'type-fest';
 
 import type {IEntry} from '$lib/dotnet-types';
 import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
+import {isMediaUri} from '$lib/activity/change-summary';
+import {ReplacedTextFields, replacedTextFields} from '$lib/components/stomp/replaced-text-fields';
 import {AppNotification} from '$lib/notifications/notifications';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {useViewService} from '$lib/views/view-service.svelte';
-import {useWritingSystemService} from '$project/data';
+import {useCustomFieldService, useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
 import {Autosave, type Removed} from './autosave.svelte';
 import {changedTexts} from './merge-edit';
+import {replacedTexts} from './replaced-texts';
 
 type EntryAutosave = Autosave<ReadonlyDeep<IEntry>>;
 
 const [useEntryAutosave, setEntryAutosave] = createContext<EntryAutosave>();
 export {useEntryAutosave};
 
+type SaveOverNewer = (before: ReadonlyDeep<IEntry>, after: ReadonlyDeep<IEntry>) => Promise<IEntry>;
+/** Saves an edit that wins over what somebody else wrote since `before`, and shows the user the texts that it replaced */
+const [useSaveOverNewer, setSaveOverNewer] = createContext<SaveOverNewer>();
+export {useSaveOverNewer};
+
 export function initEntryAutosave(): void {
   const project = useProjectContext();
   const notifyNotSaved = useNotifyNotSaved();
   const saveHandler = useSaveHandler();
+  const fields = replacedTextFields.set(new ReplacedTextFields());
+  const notifyReplaced = useNotifyReplaced();
+  const customFields = useCustomFieldService();
+  async function saveOverNewer(before: ReadonlyDeep<IEntry>, after: ReadonlyDeep<IEntry>): Promise<IEntry> {
+    const {saved, replaced} = await project.api.updateEntryOverNewer(before as IEntry, after as IEntry);
+    const isSingle = (fieldId: string) => !!customFields.find(fieldId)?.single;
+    if (replaced) fields.show(replacedTexts(before, after, replaced, isSingle), (texts) => notifyReplaced(after, texts.map(({text}) => text)));
+    return saved;
+  }
+  setSaveOverNewer(saveOverNewer);
   const autosave = new Autosave<ReadonlyDeep<IEntry>>({
     // The type too: a FieldWorks project and its copy share their code and ids.
     storageKey: () => untrack(() => `entry:${project.projectType}:${project.projectCode}`),
@@ -28,7 +46,7 @@ export function initEntryAutosave(): void {
     // Merging waits for running saves
     save: (before, after, onlyIfUnchanged) => saveHandler.handleSave(async () => onlyIfUnchanged
       ? await project.api.updateEntryIfUnchanged(before as IEntry, after as IEntry) ?? undefined
-      : project.api.updateEntry(before as IEntry, after as IEntry)),
+      : saveOverNewer(before, after)),
     onNotSaved: notifyNotSaved,
   });
   setEntryAutosave(autosave);
@@ -50,6 +68,18 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
       gt`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`,
       {type: 'warning', timeout: 'long'},
     );
+  };
+}
+
+/** For texts that no field on the screen can show, e.g. because another word was opened */
+function useNotifyReplaced(): (edited: ReadonlyDeep<IEntry>, texts: string[]) => void {
+  const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
+  return (edited, texts) => {
+    const text = texts.filter(Boolean).map((text) => (isMediaUri(text) ? gt`Recording` : text)).join('\n');
+    if (!text) return;
+    const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView) || unwrittenName(edited, writingSystemService.vernacular);
+    AppNotification.error(gt`Your changes to "${headword}" replaced something that was changed somewhere else`, text, text, `replaced-${edited.id}-${text}`);
   };
 }
 

@@ -384,6 +384,23 @@ public class CustomFieldTests : IAsyncLifetime
     private const string AudioWs = "en-Zxxx-x-audio";
 
     [Fact]
+    public async Task ASingleTextThatSomebodyElseWroteInAnotherLanguage_IsNotReplacedUnseen()
+    {
+        AddField(LexSenseTags.kClassId, "Single", CellarPropertyType.String, WritingSystemServices.kwsAnal);
+        var field = Id("Single", "String");
+        var before = (await Api.GetEntry(_entryId))!;
+        await Set(field, "fr", new RichString("theirs"));
+        var own = before.Copy();
+        own.Senses.Single(s => s.Id == _senseId).CustomFields!.Texts[field] = new() { ["en"] = new RichString("mine", "en") };
+
+        var refusal = await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfStill: before)).Should().ThrowAsync<ChangedMeanwhileException>();
+        (await Read())[field].Values.Single().GetPlainText().Should().Be("theirs");
+
+        await Api.UpdateEntry(before, own, api: null, onlyIfStill: refusal.Which.Current);
+        (await Read())[field].Values.Single().GetPlainText().Should().Be("mine");
+    }
+
+    [Fact]
     public async Task ARecordingThatIsNotThereYet_KeepsTheTextItReplaces()
     {
         await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = AudioWs, Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Analysis });

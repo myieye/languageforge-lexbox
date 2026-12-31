@@ -11,26 +11,32 @@ namespace MiniLcm.SyncHelpers;
 /// </summary>
 public static class ReplacedValues
 {
+    /// <param name="seen">What the edit may replace: <paramref name="before"/>, or a newer state that whoever saves knows of</param>
+    /// <param name="singleTexts">See <see cref="SingleTexts"/></param>
     /// <exception cref="ChangedMeanwhileException"/>
-    public static void ThrowIfAny(Entry before, Entry after, Entry? current)
+    public static void ThrowIfAny(Entry before, Entry after, Entry seen, Entry? current, HashSet<Guid>? singleTexts = null)
     {
         if (current is null) return;
-        var (old, edited, now) = (ValuesOf(before), ValuesOf(after), ValuesOf(current));
+        var (old, edited, known, now) = (ValuesOf(before, singleTexts), ValuesOf(after, singleTexts), ValuesOf(seen, singleTexts), ValuesOf(current, singleTexts));
         var parts = PartsOf(current).ToHashSet();
         foreach (var key in old.Keys.Union(edited.Keys))
         {
             if (!parts.Contains(key.Part)) continue;
             var (from, to, value) = (old.GetValueOrDefault(key), edited.GetValueOrDefault(key), now.GetValueOrDefault(key));
-            if (IsChanged(from, to) && value.Text != from.Text && value.Text != to.Text) throw new ChangedMeanwhileException(current.Id);
+            if (IsChanged(from, to) && value.Text != known.GetValueOrDefault(key).Text && value.Text != to.Text) throw new ChangedMeanwhileException(current);
         }
 
         var takenAway = PartsOf(before).Except(PartsOf(after)).ToHashSet();
         if (takenAway.Count == 0) return;
-        var known = PartsOf(before).Concat(PartsOf(after)).ToHashSet();
-        if (PartsIn(current, takenAway).Any(part => !known.Contains(part))
-            || now.Any(value => takenAway.Contains(value.Key.Part) && old.GetValueOrDefault(value.Key).Text != value.Value.Text))
-            throw new ChangedMeanwhileException(current.Id);
+        var knownParts = PartsOf(seen).Concat(PartsOf(after)).ToHashSet();
+        if (PartsIn(current, takenAway).Any(part => !knownParts.Contains(part))
+            || now.Any(value => takenAway.Contains(value.Key.Part) && known.GetValueOrDefault(value.Key).Text != value.Value.Text))
+            throw new ChangedMeanwhileException(current);
     }
+
+    /// <summary>The custom fields with only one text. A new one replaces it in whatever language it is, so there it doesn't count which one that is.</summary>
+    public static async Task<HashSet<Guid>> SingleTexts(IAsyncEnumerable<CustomFieldDefinition> fields) =>
+        await fields.Where(f => f.Type == CustomFieldType.SingleText).Select(f => f.Id).ToHashSetAsync();
 
     /// <summary>
     /// With the senses and examples that are in another entry by now, for <see cref="ThrowIfAny"/>: an edit of those is saved there
@@ -58,7 +64,7 @@ public static class ReplacedValues
         if (current is null) return;
         var old = ValuesOf(seen);
         if (PartsOf(current).Except(PartsOf(seen)).Any() || ValuesOf(current).Any(now => old.GetValueOrDefault(now.Key).Text != now.Value.Text))
-            throw new ChangedMeanwhileException(current.Id);
+            throw new ChangedMeanwhileException(current);
     }
 
     /// <summary>An edit of the formatting replaces the text too. HasChanged tells what is saved.</summary>
@@ -78,7 +84,7 @@ public static class ReplacedValues
     /// <summary>
     /// What somebody else changed is compared without its formatting, because the editor doesn't always send that as it is stored
     /// </summary>
-    private static Dictionary<Key, Value> ValuesOf(Entry entry)
+    private static Dictionary<Key, Value> ValuesOf(Entry entry, HashSet<Guid>? singleTexts = null)
     {
         var values = new Dictionary<Key, Value>();
         Add(entry.Id, nameof(entry.LexemeForm), entry.LexemeForm);
@@ -131,7 +137,11 @@ public static class ReplacedValues
 
         void AddCustom(Guid part, IHasCustomFields fields)
         {
-            foreach (var (id, texts) in fields.CustomFields?.Texts ?? []) AddRich(part, id.ToString(), texts);
+            foreach (var (id, texts) in fields.CustomFields?.Texts ?? [])
+            {
+                if (singleTexts?.Contains(id) is true) AddRichText(new(part, id.ToString()), texts.Values.FirstOrDefault());
+                else AddRich(part, id.ToString(), texts);
+            }
         }
     }
 }
