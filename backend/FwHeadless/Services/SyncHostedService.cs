@@ -332,6 +332,7 @@ public class SyncWorker(
         }
 
         projectSnapshot = await GetSnapshot();
+        if (projectSnapshot is not null) mediaFileService.ForgetFilesThatPicturesLost(projectSnapshot, fwdataApi);
         var result = projectSnapshot is null
             ? await syncService.Import(miniLcmApi, fwdataApi)
             : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);

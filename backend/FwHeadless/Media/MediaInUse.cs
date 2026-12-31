@@ -22,41 +22,27 @@ public class MediaInUse(IMiniLcmReadApi crdtApi, FwDataMiniLcmApi fwdataApi, Fun
     /// A use counts if it is new since the last merge, or if FieldWorks has it too. Otherwise it was deleted in FieldWorks,
     /// and the next merge deletes it in the CRDT.
     /// </summary>
-    public virtual async Task<HashSet<Guid>> Find(HashSet<Guid> missingFiles)
+    /// <returns>InUse: those of the missing files that are still used. InFieldWorks: those that FieldWorks still has the path of</returns>
+    public virtual async Task<(HashSet<Guid> InUse, HashSet<Guid> InFieldWorks)> Find(HashSet<Guid> missingFiles)
     {
         var inUse = await crdtApi.GetPlugins().Select(p => p.MediaUri.FileId).Where(missingFiles.Contains).ToHashSetAsync();
         // before the first import: there are no words yet, and asking for them fails
-        if ((await crdtApi.GetWritingSystems()).Vernacular.Length == 0) return inUse;
+        if ((await crdtApi.GetWritingSystems()).Vernacular.Length == 0) return (inUse, []);
         var uses = await UsesOf(crdtApi.GetAllEntries()).Where(use => missingFiles.Contains(use.FileId)).ToArrayAsync();
-        if (uses.Length == 0) return inUse;
+        if (uses.Length == 0) return (inUse, []);
 
         var snapshot = await getSnapshot();
         var oldUses = await UsesOf((snapshot?.Entries ?? []).ToAsyncEnumerable()).ToHashSetAsync();
         var fwdataUses = await UsesOf(fwdataApi.GetAllEntries()).ToHashSetAsync();
         foreach (var use in uses)
         {
-            if (!oldUses.Contains(use) || fwdataUses.Contains(use)) inUse.Add(use.FileId);
+            if (!oldUses.Contains(use) || fwdataUses.Contains(use) || IsPictureThatLostItsFile(use)) inUse.Add(use.FileId);
         }
-        inUse.UnionWith(UsesOfPicturesThatLostTheirFile(snapshot, uses));
-        return inUse;
+        return (inUse, fwdataUses.Select(use => use.FileId).ToHashSet());
     }
 
-    /// <summary>
-    /// When FieldWorks deletes the last picture it knows of a file, it deletes the file's object too. If Send/Receive then brings
-    /// another picture of that file, that one is left without a file, although nobody took it away.
-    /// </summary>
-    private IEnumerable<Guid> UsesOfPicturesThatLostTheirFile(ProjectSnapshot? snapshot, Use[] uses)
-    {
-        var used = uses.Select(use => (use.Owner, use.FileId)).ToHashSet();
-        foreach (var picture in snapshot?.Entries.SelectMany(e => e.Senses).SelectMany(s => s.Pictures) ?? [])
-        {
-            var fileId = picture.MediaUri.FileId;
-            if (!used.Contains((picture.Id, fileId)) || !fwdataApi.IsPictureWithoutFile(picture.Id)) continue;
-            // otherwise the merge would take the file away in the CRDT too, instead of giving it back to FieldWorks
-            picture.MediaUri = MediaUri.NotFound;
-            yield return fileId;
-        }
-    }
+    /// <summary>See <see cref="MediaFileService.ForgetFilesThatPicturesLost"/></summary>
+    private bool IsPictureThatLostItsFile(Use use) => use.Field == $"/{nameof(Picture.MediaUri)}" && fwdataApi.IsPictureWithoutFile(use.Owner);
 
     private static async IAsyncEnumerable<Use> UsesOf(IAsyncEnumerable<Entry> entries)
     {

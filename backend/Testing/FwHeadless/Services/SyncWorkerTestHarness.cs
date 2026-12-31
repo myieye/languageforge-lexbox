@@ -259,6 +259,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Setup(s => s.SyncMediaFiles(ProjectId, It.IsAny<LcmCrdt.MediaServer.LcmMediaService>(), It.IsAny<MediaInUse>()))
             .Callback(() => Steps.Add(MediaSyncCrdt))
             .Returns(Task.CompletedTask);
+        mediaFileService.Setup(s => s.ForgetFilesThatPicturesLost(It.IsAny<ProjectSnapshot>(), It.IsAny<FwDataMiniLcmApi>()));
         services.AddSingleton(mediaFileService.Object);
 
         services.AddMemoryCache();

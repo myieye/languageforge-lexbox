@@ -73,16 +73,19 @@ public class LcmMediaService(
     /// also if it was deleted, so the next device that syncs and still has the file uploads it. Its id stays, so whatever uses it stays as it is.
     /// </summary>
     /// <param name="fallback">used if the resource has no metadata</param>
-    public async Task AskForUploadAgain(Guid fileId, LcmFileMetadata? fallback)
+    /// <param name="maxSize">a larger file isn't asked for. The server would refuse it, and older clients then don't upload anything else</param>
+    public async Task AskForUploadAgain(Guid fileId, LcmFileMetadata? fallback, long maxSize)
     {
         var resource = await dataModel.GetLatest<RemoteResource<LcmFileMetadata>>(fileId);
         // without a name it could neither be uploaded nor get a path in FieldWorks
         if (resource is null || (resource.Metadata ?? fallback) is not { } metadata) return;
+        // the server records its own files with their path, but only accepts uploads with a plain name
+        var filename = metadata.Filename.Split('/', '\\')[^1];
+        if (!MediaFilename.IsValid(filename) || (fallback?.SizeInBytes ?? metadata.SizeInBytes) > maxSize) return;
         if (resource.DeletedAt is null) await DeleteResource(fileId);
         await changeWriter.AddChange(new CreateRemoteResourcePendingUploadChange<LcmFileMetadata>(fileId, metadata with
         {
-            // the server records its own files with their path, but only accepts uploads with a plain name
-            Filename = metadata.Filename.Split('/', '\\')[^1],
+            Filename = filename,
             // it may have been replaced in FieldWorks since this was recorded
             SizeInBytes = null
         }));

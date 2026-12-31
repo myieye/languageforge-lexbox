@@ -126,7 +126,7 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
     }
 
     /// <summary>What SyncWorker does, without the Send/Receive</summary>
-    private async Task SyncServer(Func<Task>? betweenTheHalves = null)
+    private async Task SyncServer(Func<Task>? betweenTheHalves = null, bool stopBeforeMerge = false)
     {
         Get<LexBoxDbContext>().ChangeTracker.Clear(); // each sync has its own
         var media = Get<MediaFileService>();
@@ -135,6 +135,8 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         if (betweenTheHalves is not null) await betweenTheHalves();
         var lastMerge = await snapshots.GetProjectSnapshot(_fwDataProject);
         await media.SyncMediaFiles(_projectId, Get<LcmMediaService>(), new MediaInUse(_serverCrdt, _fwData, () => Task.FromResult(lastMerge)));
+        if (stopBeforeMerge) return;
+        if (lastMerge is not null) media.ForgetFilesThatPicturesLost(lastMerge, _fwData);
         var syncService = Get<CrdtFwdataProjectSyncService>();
         if (lastMerge is not null) await syncService.Sync(_serverCrdt, _fwData, lastMerge);
         else await syncService.Import(_serverCrdt, _fwData);
@@ -250,6 +252,7 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         await _fwData.CreateEntry(word.Copy());
         await SyncServer();
         (await MediaOf(_serverCrdt, word, kind)).Should().Be(uri);
+        (await (await NewDevice()).Load(uri)).Should().Equal(FileOf(kind).Content);
         return (word, uri);
     }
 
@@ -506,6 +509,126 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         await ShouldHaveTheFileEverywhere(reusing, Kind.Picture, uri);
     }
 
+    /// <summary>The merge fails, or a Harmony sync comes first, and the file arrives before the next merge or after it</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task APictureThatLostItsFile_GetsItBackAlsoWhenAMergeStops(bool arrivesFirst)
+    {
+        var (word, uri) = await AddInFieldWorks(Kind.Picture);
+        var device = await NewDevice();
+        var reusing = await ReuseOn(device, Kind.Picture, uri);
+        await device.Sync();
+        await SyncServer();
+        await DeleteInFieldWorks(word, Kind.Picture);
+
+        await SyncServer(stopBeforeMerge: true);
+        if (arrivesFirst)
+        {
+            await device.Sync();
+            await device.Sync();
+        }
+        await SyncServer();
+        await device.Sync();
+        await device.Sync();
+
+        await ShouldHaveTheFileEverywhere(reusing, Kind.Picture, uri);
+    }
+
+    /// <summary>The name is free again, so FieldWorks may give it to another file before the old one is uploaded</summary>
+    [Theory]
+    [InlineData(Kind.Picture, false, false)]
+    [InlineData(Kind.Picture, true, false)]
+    [InlineData(Kind.Picture, true, true)]
+    [InlineData(Kind.Recording, false, false)]
+    [InlineData(Kind.Recording, false, true)]
+    public async Task ANewFileWithTheSameName_IsNotTakenForTheOldOneNorOverwritten(Kind kind, bool isMerged, bool uploadsFirst)
+    {
+        byte[] other = [9, 9, 9, 9];
+        var (word, uri) = await AddInFieldWorks(kind);
+        var device = await NewDevice();
+        var reusing = await ReuseOn(device, kind, uri);
+        await device.Sync();
+        if (isMerged) await SyncServer();
+        await DeleteInFieldWorks(word, kind);
+        await SyncServer();
+        await device.Sync();
+
+        await File.WriteAllBytesAsync(FwFileOf(kind), other);
+        if (uploadsFirst) await device.Sync();
+        await SyncServer();
+        await device.Sync();
+        await device.Sync();
+        await SyncServer();
+
+        (await File.ReadAllBytesAsync(FwFileOf(kind))).Should().Equal(other);
+        var otherUri = Get<IMediaAdapter>().MediaUriFromPath(FwFileOf(kind), _fwData.Cache);
+        otherUri.Should().NotBe(uri).And.NotBe(MediaUri.NotFound);
+        (await (await NewDevice()).Load(otherUri)).Should().Equal(other);
+        await ShouldHaveTheFileEverywhere(reusing, kind, uri);
+    }
+
+    /// <summary>There FieldWorks itself shows the new file now. Both files are kept, and nothing is overwritten</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ANewFileAtAPathThatFieldWorksStillUses_IsUsedLikeInFieldWorks(bool uploadsFirst)
+    {
+        byte[] other = [9, 9, 9, 9];
+        var (word, uri) = await AddInFieldWorks(Kind.Recording);
+        var device = await NewDevice();
+        (await device.Load(uri)).Should().NotBeNull();
+        File.Delete(FwFileOf(Kind.Recording));
+        await SyncServer();
+        await device.Sync();
+
+        await File.WriteAllBytesAsync(FwFileOf(Kind.Recording), other);
+        if (uploadsFirst) await device.Sync();
+        await SyncServer();
+        await device.Sync();
+        await device.Sync();
+        await SyncServer();
+
+        (await File.ReadAllBytesAsync(FwFileOf(Kind.Recording))).Should().Equal(other);
+        var used = (await MediaOf(_serverCrdt, word, Kind.Recording))!.Value;
+        used.Should().Be((await MediaOf(_fwData, word, Kind.Recording))!.Value).And.NotBe(uri);
+        var newDevice = await NewDevice();
+        (await newDevice.Load(used)).Should().Equal(other);
+        (await newDevice.Load(uri)).Should().Equal(Recording);
+    }
+
+    [Fact]
+    public async Task AnUploadedFileThatComesBackInFieldWorks_NeedsNoUpload()
+    {
+        await AddInFieldWorks(Kind.Picture);
+        var device = await NewDevice();
+        var uri = await device.Add(RecordingName, Recording);
+        var word = Word("from a device", Kind.Recording, uri);
+        await device.Api.CreateEntry(word.Copy());
+        await device.Sync();
+        await SyncServer();
+        var path = Get<IMediaAdapter>().PathFromMediaUri(uri, _fwData.Cache)!;
+        File.Delete(path);
+        await SyncServer();
+        (await (await NewDevice()).Load(uri)).Should().BeNull();
+
+        await File.WriteAllBytesAsync(path, Recording);
+        await SyncServer();
+
+        await ShouldHaveTheFileEverywhere(word, Kind.Recording, uri);
+    }
+
+    [Fact]
+    public async Task AFileTooLargeForAnUpload_IsNotAskedFor()
+    {
+        var (_, uri) = await AddInFieldWorks(Kind.Recording);
+        var max = Get<IOptions<FwHeadlessConfig>>().Value.MaxUploadFileSizeBytes;
+        var row = await Get<LexBoxDbContext>().Files.SingleAsync(f => f.Id == uri.FileId);
+        row.Metadata = new global::LexCore.Entities.FileMetadata { SizeInBytes = max + 1, MimeType = "audio/wav" };
+        await Get<LexBoxDbContext>().SaveChangesAsync();
+        File.Delete(FwFileOf(Kind.Recording));
+
+        await SyncServer();
+
+        (await Get<LcmMediaService>().AllResources()).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task AFileThatComesBackInFieldWorks_NeedsNoUpload()
     {
@@ -518,7 +641,7 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         await File.WriteAllBytesAsync(FwFileOf(Kind.Recording), Recording);
         await SyncServer();
 
-        await ShouldHaveTheFileEverywhere(word, Kind.Recording, uri);
+        await ShouldHaveTheFileEverywhere(word, Kind.Recording, (await MediaOf(_serverCrdt, word, Kind.Recording))!.Value);
     }
 
     private sealed class Kinds : TheoryData<Kind>

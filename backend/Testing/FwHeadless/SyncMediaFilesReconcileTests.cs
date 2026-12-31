@@ -337,7 +337,7 @@ public class SyncMediaFilesReconcileTests : IAsyncLifetime
 
     private sealed class NoMediaInUse() : MediaInUse(null!, null!, null!)
     {
-        public override Task<HashSet<Guid>> Find(HashSet<Guid> missingFiles) => Task.FromResult<HashSet<Guid>>([]);
+        public override Task<(HashSet<Guid> InUse, HashSet<Guid> InFieldWorks)> Find(HashSet<Guid> missingFiles) => Task.FromResult<(HashSet<Guid>, HashSet<Guid>)>(([], []));
     }
 
     private sealed class OfflineHttpClientProvider : IServerHttpClientProvider
