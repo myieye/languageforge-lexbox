@@ -256,6 +256,25 @@ test.describe('on a computer', () => {
     });
   }
 
+  test('the word takes the focus when the page opens, but not from the meaning', async ({page}) => {
+    const ui = await openPage(page, true);
+    await expect(ui.word).toBeFocused();
+    await page.evaluate(() => {
+      const now = window.ResizeObserver;
+      window.ResizeObserver = class extends now {
+        constructor(callback: ResizeObserverCallback) {
+          super((...args) => setTimeout(() => callback(...args), 1000)); // as on a slow device
+        }
+      };
+    });
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await expect(ui.word).toBeHidden();
+    await page.getByRole('button', {name: 'Add words'}).click();
+    await ui.gloss.click();
+    await page.waitForTimeout(1500);
+    await expect(ui.gloss).toBeFocused();
+  });
+
   test('a meaning typed after the page was left goes to the own word, not to the one that somebody else wrote for the photo', async ({page}) => {
     const ui = await openPage(page, true);
     await page.getByTestId('photo-file').setInputFiles({name: 'goat.png', mimeType: 'image/png', buffer: redDot});
