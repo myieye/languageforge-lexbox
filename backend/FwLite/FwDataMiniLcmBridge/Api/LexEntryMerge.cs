@@ -61,7 +61,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MoveCustomFields(sense, into);
         MoveOutOf(sense, into);
         RemoveRefusedLinks(sense, into);
-        RemoveRepeatedComponents(source, target);
+        RemoveRepeatedComponents(sense, into);
+        RemoveRepeatedReversalLinks(sense, into);
         if (result is not null) TakeChosenRecordings(sense.Definition, into.Definition, result.Definition);
         RemoveSecondRecordings(sense, into);
         KeepInfoOfWords([.. into.Entry.MorphoSyntaxAnalysesOC], () =>
