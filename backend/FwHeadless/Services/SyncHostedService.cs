@@ -13,6 +13,7 @@ using LexCore.Sync;
 using LexCore.Utils;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using SIL.Lexicon;
 
 namespace FwHeadless.Services;
 
@@ -461,8 +462,18 @@ public class SyncWorker(
             }
         }
 
+        ForgetPersonalSettings(fwDataProject);
         var fwdataApi = fwDataFactory.GetFwDataMiniLcmApi(fwDataProject, true);
         return fwdataApi;
+    }
+
+    /// <summary>
+    /// liblcm notes the font of each writing system it saves as this user's own choice. Here that would hide a font that is later chosen in FieldWorks.
+    /// </summary>
+    private static void ForgetPersonalSettings(FwDataProject fwDataProject)
+    {
+        var file = LexiconSettingsFileHelper.GetUserLexiconSettingsPath(fwDataProject.ProjectFolder);
+        if (File.Exists(file)) File.Delete(file);
     }
 
     protected virtual async Task<CrdtProject> SetupCrdtProject(string crdtFile,

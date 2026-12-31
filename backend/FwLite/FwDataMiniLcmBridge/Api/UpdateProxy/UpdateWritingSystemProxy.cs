@@ -41,10 +41,24 @@ public record UpdateWritingSystemProxy : WritingSystem
         get => _lcmWritingSystem.DefaultFontName;
         set
         {
-            if (value != _lcmWritingSystem.DefaultFontName)
+            if (value == _lcmWritingSystem.DefaultFontName) return;
+            // The file marks the default by its role. Without that, only this machine's own settings know of the new one.
+            var fonts = _lcmWritingSystem.Fonts;
+            foreach (var old in fonts.Where(font => font == _lcmWritingSystem.DefaultFont || font.Roles.HasFlag(FontRoles.Default)).ToArray())
             {
-                _lcmWritingSystem.DefaultFont = new FontDefinition(value);
+                old.Roles &= ~FontRoles.Default;
+                // Those that SIL suggests for the language say where to get them
+                if (old.Roles == 0 && old.Urls.Count == 0) fonts.Remove(old);
             }
+            // libpalaso can't read a font without a name
+            if (string.IsNullOrEmpty(value))
+            {
+                _lcmWritingSystem.DefaultFont = null;
+                return;
+            }
+            if (!fonts.TryGet(value, out var font)) font = new FontDefinition(value);
+            font.Roles |= FontRoles.Default;
+            _lcmWritingSystem.DefaultFont = font;
         }
     }
 
