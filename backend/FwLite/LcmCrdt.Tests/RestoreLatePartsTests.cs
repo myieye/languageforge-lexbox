@@ -516,6 +516,23 @@ public class RestoreLatePartsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALateLinkFromAWordThatWasMerged_IsBroughtBack()
+    {
+        var device = await AddDevice();
+        var w = await CreateWords(device.Api, "a");
+        var target = await device.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "target" } });
+        await device.Api.DeleteEntry(w.Word);
+        await device.DataModel.AddChange(Guid.NewGuid(), new AddEntryComponentChange(new ComplexFormComponent { Id = Guid.NewGuid(), ComplexFormEntryId = w.Other, ComponentEntryId = w.Word }));
+        var merged = (await device.Api.GetEntry(w.Other))!;
+        await device.Api.MergeEntries(merged, target, target with { Senses = merged.Senses });
+        await device.DataModel.AddChange(Guid.NewGuid(), Undelete.Entry(w.Word), new CommitMetadata { [CommitHelpers.RestoredEntryProp] = w.Word.ToString() });
+
+        await device.Api.RestoreEverybodysLateParts();
+
+        (await device.Api.GetEntry(w.Word))!.ComplexForms.Should().ContainSingle().Which.ComplexFormEntryId.Should().Be(target.Id);
+    }
+
+    [Fact]
     public async Task WhoCannotEdit_BringsNothingBack()
     {
         var (server, restorer, other, words) = await Setup();
