@@ -22,7 +22,7 @@
 - Left, by design: Lite's offline swap inside a sense that FieldWorks moved, arriving AFTER the sync, is overwritten (one position per sense; either the subsenses or the other senses have to be written). About 1-2 of 400, no-fix version kept those but lost 7-9 others.
 - Left: two things put in the same gap (a new/placed one from each side): either order. Not a loss.
 - Coordinator: at the end merge origin/claude/lab-batch31 (f1b4dfba8) into claude/lab-reader-308, run sync tests again; NO CI on lab branches.
-- Final rule, 7,200 random histories (16 lists): faults old 335, 1d306e67c 219, new 193ish (batch2.log). The rest "new last subsense" is fixed. Vs 1d306e67c worse in 4 of 7,200, all "both sides put something in the same place" (either order right). Vs no fix also: Lite's offline swap inside a moved sense that arrives after the sync.
+- Final rule, 7,200 random histories (16 lists): faults old 335, 1d306e67c 219, new 218 (batch2.log; 6,800 histories, 338 and 235 for the others). The rest "new last subsense" is fixed. Vs 1d306e67c worse in 4 of 7,200, all "both sides put something in the same place" (either order right). Vs no fix also: Lite's offline swap inside a moved sense that arrives after the sync.
 - Lab: 633 sync tests pass before the merge of batch 31; #308: 248 + 54 + 22.
 - The author's table was a coin toss for a,b,c(d) + d out to 3 / a to 2 with a late edit (two get the same position, ids decide). Now left out only when positions are shared and the edit is late.
 - Final heads: #308 9e098e6c7, lab e1da1ff2f (with claude/lab-batch31 at 999a6750c). 851 sync tests pass there. 7 bugs planted, all noticed, one only after a test was added. No CI started.
