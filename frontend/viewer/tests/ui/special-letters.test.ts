@@ -115,7 +115,7 @@ test.describe('Special letters', () => {
   });
 
   test('works for searching', async ({page}) => {
-    const filter = page.getByRole('textbox', {name: 'Filter'});
+    const filter = page.getByRole('textbox', {name: 'Search'});
     await filter.focus(); // the app does this itself on start
     await expect(row(page)).toBeHidden();
     await filter.click();
@@ -289,7 +289,7 @@ test.describe('Special letters', () => {
     });
 
     test('covers neither the button for a new word nor the field that gets the focus', async ({page}) => {
-      await page.getByRole('textbox', {name: 'Filter'}).click();
+      await page.getByRole('textbox', {name: 'Search'}).click();
       await expect(row(page)).toBeVisible();
       await page.getByRole('button', {name: 'New', exact: true}).click();
 

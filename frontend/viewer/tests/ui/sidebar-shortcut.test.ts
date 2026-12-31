@@ -17,7 +17,7 @@ test('Ctrl+B toggles the sidebar, but not from a rich-text field, where it is me
   await expect(sidebar).toHaveAttribute('data-state', 'expanded');
   expect(await richText.innerHTML()).toBe(html);
 
-  await page.getByRole('textbox', {name: 'Filter'}).click();
+  await page.getByRole('textbox', {name: 'Search'}).click();
   await page.keyboard.press('ControlOrMeta+b');
   await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
 });
