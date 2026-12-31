@@ -16,9 +16,10 @@ public class TextMatchFixtureTests
     private static string FixturePath([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(
         Path.GetDirectoryName(here)!, "../../../frontend/viewer/src/lib/utils/text-match.fixture.json"));
 
-    public static IEnumerable<object[]> Cases() => JsonSerializer
-        .Deserialize<Case[]>(File.ReadAllText(FixturePath()), new JsonSerializerOptions(JsonSerializerDefaults.Web))!
-        .Select(c => new object[] { c });
+    public static Case[] LoadCases() => JsonSerializer
+        .Deserialize<Case[]>(File.ReadAllText(FixturePath()), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+    public static IEnumerable<object[]> Cases() => LoadCases().Select(c => new object[] { c });
 
     [Theory]
     [MemberData(nameof(Cases))]
