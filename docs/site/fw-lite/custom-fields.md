@@ -42,9 +42,10 @@ select **more results** below the words. A line under each word names the field 
 **Specific field**, choose the custom field, and then one of these:
 
 - **Contains**: the field has the text you type, in any language.
-- **Is empty**: a word, meaning or example lacks the text. This helps to find what still has to
-  be filled in. A word with two meanings is listed if one of them lacks it. A word without any
-  meaning isn't listed for a field of meanings.
+- **Is empty**: the word lacks the text. This helps to find what still has to be filled in. For a
+  field of meanings it says **Is empty in a meaning**: a word with two meanings is listed if one of
+  them lacks the text, and a word without any meaning isn't listed. For a field of examples it says
+  **Is empty in an example**.
 - **Is not empty**: there is text or a recording.
 
 A field is offered as soon as its text has been synced from FieldWorks Classic. If the field is

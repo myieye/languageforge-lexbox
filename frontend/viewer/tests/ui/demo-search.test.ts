@@ -22,3 +22,15 @@ test('the demo project filters by morph type and puts the best match first', asy
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(1)).toContainText('patqa-');
 });
+
+test('the demo project puts exact glosses first', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  // in the wanted order; the shorter the word, the later it should be
+  const glosses = {ddddd: 'patq', cccc: 'p\u00E1tq', bbbb: 'hut; patq', ccc: 'to patq', aa: 'patqs', a: 'the longer patq'};
+  for (const [word, gloss] of Object.entries(glosses).reverse()) await projectPage.api.createEntryWithForms({seh: word}, undefined, gloss);
+
+  await projectPage.entriesList.searchInput.fill('patq');
+  const rows = projectPage.entriesList.entryRows.filter({hasNotText: 'Add to dictionary'});
+  await expect(rows).toHaveText(Object.keys(glosses).map(word => new RegExp(`^\\s*${word}(?!${word[0]})`)));
+});

@@ -85,6 +85,7 @@
     definition: $t`Definition`,
     example: $t`Example`,
     translation: $t`Translation`,
+    note: pt($tvt(entityConfig.entry.note.label), viewService.currentView),
   });
   // Whether the row shows a match is read off its rendered text, the way the highlighter finds matches.
   // So it holds for both list modes and any view, without repeating what they render. Undefined: not looked yet.

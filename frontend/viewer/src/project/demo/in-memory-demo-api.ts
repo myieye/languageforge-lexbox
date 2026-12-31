@@ -50,6 +50,7 @@ import {
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
 import {demoCustomFieldDefinitions, withParts} from './demo-custom-fields';
+import {demoFieldFilter, splitClauses} from './demo-field-filter';
 import {searchDemoLanguages} from './demo-languages';
 import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
@@ -115,6 +116,23 @@ function headwordMatchRank(headword: string, query: string, matchDiacritics = fa
   return exact === 0 ? 0 : exact > 0 ? 1 : 2;
 }
 
+/** GlossMatchRank in StringExtensions.cs: an exact gloss, an exact one in a list, then the less there is besides the query, which counts more inside another word. */
+function glossMatchRank(gloss: string, query: string, matchDiacritics = false): number | undefined {
+  function lettersBesides(text: string, matchDiacritics: boolean): number {
+    const [folded, search] = [text.trim(), query].map(value => foldText(value, {matchDiacritics}));
+    let fewest = Infinity;
+    for (let start = folded.indexOf(search); start >= 0; start = folded.indexOf(search, start + 1)) {
+      const insideWord = /[\p{L}\p{M}\p{N}]$/u.test(folded.slice(0, start)) || /^[\p{L}\p{M}\p{N}]/u.test(folded.slice(start + search.length));
+      fewest = Math.min(fewest, folded.length - search.length + (insideWord ? 5 : 0));
+    }
+    return fewest;
+  }
+  const whole = lettersBesides(gloss, matchDiacritics);
+  if (whole === Infinity) return undefined;
+  if (whole === 0) return lettersBesides(gloss, true) === 0 ? 1 : 2;
+  return 3 + Math.min(whole, ...gloss.split(/[,;\u060C\u061B\u3001\uFF0C\uFF1B]/).map(part => lettersBesides(part, matchDiacritics)));
+}
+
 /** The clause that toGridify() in morph-type-filter.ts emits */
 function morphTypeFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
   if (!/^\(MorphType=\w+(\|MorphType=\w+)*\)$/.test(clause)) return undefined;
@@ -139,21 +157,6 @@ export interface DemoReversalEntry {
   text?: string;
   senseIds?: string[];
   subentries?: DemoReversalEntry[];
-}
-
-// The clauses customFieldClause() in field-filter.ts emits, without the escaping of special characters
-function customFieldFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
-  const [, path, id, op, text] = /^\(?([\w.]*CustomFields)\[([^\]]+)\](=|!=|#d?i\*)(.*?)\)?$/.exec(clause) ?? [];
-  if (!path) return undefined;
-  return entry => {
-    const objects = path === 'CustomFields' ? [entry] : path === 'Senses.CustomFields' ? entry.senses : entry.senses.flatMap(s => s.exampleSentences);
-    return objects.some(object => {
-      const texts = Object.values(object.customFields?.texts[id] ?? {}).map(value => value.spans.map(span => span.text).join(''));
-      if (op === '=') return !texts.length;
-      if (op === '!=') return !!texts.length;
-      return texts.some(value => findTextMatches(value, text, {matchDiacritics: op === '#i*'}).length);
-    });
-  };
 }
 
 /** The demo plays the role of the server; it mirrors the backend's 10 MB upload limit. */
@@ -975,6 +978,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     }
     function extra(entry: IEntry): boolean {
       if (supportsExtra && searchFields & ExtraSearchFields.CustomFields && inCustomFields(entry)) return true;
+      if (supportsExtra && searchFields & ExtraSearchFields.Notes && rich(entry.note).some(value => value && matches(value))) return true;
       return supportsExtra && entry.senses.some(sense => [
         ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
         ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
@@ -985,6 +989,21 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       : entries.filter(entry => core(entry) || extra(entry));
   }
 
+  /** The order of "Best match" in the backend, lowest first: the word, its other forms, glosses, definitions, other fields */
+  private searchRank(entry: IEntry, query: string, sortWs: string, matchDiacritics?: boolean): number {
+    const inHeadword = headwordMatchRank(this.#writingSystemService.headword(entry, sortWs), query, matchDiacritics);
+    if (inHeadword < 5) return inHeadword;
+    function matches(value: string): boolean {
+      return findTextMatches(value, query, {matchDiacritics}).length > 0;
+    }
+    if ([...Object.values(entry.lexemeForm), ...Object.values(entry.citationForm)].some(matches)) return 5;
+    const glosses = entry.senses.flatMap(sense => Object.values(sense.gloss).map(gloss => glossMatchRank(gloss, query, matchDiacritics) ?? Infinity));
+    const inGloss = Math.min(...glosses);
+    if (inGloss < Infinity) return 5 + inGloss;
+    const inDefinition = entry.senses.some(sense => Object.values(sense.definition).some(text => matches(text.spans.map(span => span.text).join(''))));
+    return inDefinition ? Number.MAX_SAFE_INTEGER - 1 : Number.MAX_SAFE_INTEGER;
+  }
+
   private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>, from?: IEntry[]): IEntry[] {
     const entries = this.getFilteredEntries(query, options, from);
     const defaultWs = writingSystems.vernacular[0].wsId;
@@ -993,7 +1012,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const stem = morphTypes.find(m => m.kind === MorphTypeKind.Stem)!;
     const search = options?.order?.field === SortField.SearchRelevance ? query?.trim() : undefined;
     const ranks = search && new Map(entries.map(entry =>
-      [entry, headwordMatchRank(this.#writingSystemService.headword(entry, sortWs), search, options?.matchDiacritics)]));
+      [entry, this.searchRank(entry, search, sortWs, options?.matchDiacritics)]));
     return entries
       .sort((e1, e2) => {
         // morph-tokens should not be included when sorting
@@ -1032,9 +1051,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const gridifyFilter = options.filter?.gridifyFilter;
     if (gridifyFilter) {
       // Only these clauses are emulated; others are ignored.
-      for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
+      for (const clause of splitClauses(gridifyFilter)) {
         const unread = clause === 'UnreadComments!=null' && this.#entryIdsWithUnreadComments();
-        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? morphTypeFilter(clause) ?? customFieldFilter(clause);
+        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? morphTypeFilter(clause) ?? demoFieldFilter(clause);
         if (matches) entries = entries.filter(matches);
       }
     }

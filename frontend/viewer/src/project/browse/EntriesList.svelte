@@ -91,7 +91,7 @@
     /** Given both, the list says how many entries `gridifyFilter` hides and offers to bring them back. */
     onClearFilters?: () => void,
     onShowAll?: () => void,
-    /** Whether a search also lists results from definitions, examples and custom fields, in a section after the word results. */
+    /** Whether a search also lists results from definitions, examples, notes and custom fields, in a section after the word results. */
     moreFieldsMode?: SearchMoreFieldsMode,
     /** Offer a button that goes to a letter, while the list is long and in headword order. */
     letterFinder?: boolean,
@@ -221,8 +221,8 @@
     && hidden.query.matchDiacritics === results.query.matchDiacritics ? hidden : undefined);
   const hiddenCount = $derived(knownHidden?.count ?? 0);
 
-  // --- Results from definitions, examples and custom fields: a second section under the word results ---
-  // Definitions, examples, their translations and custom fields, minus the entries the word results have.
+  // --- Results from definitions, examples, notes and custom fields: a second section under the word results ---
+  // Definitions, examples, their translations, notes and custom fields, minus the entries the word results have.
   const MORE_SEARCH_FIELDS = ExtraSearchFields.AllOnly;
   const MORE_COUNT_CAP = 100;
   // The rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted.
@@ -284,7 +284,7 @@
     void countRows(api, query, MORE_COUNT_CAP + 1).then(({count}) => {
       if (run === moreCountRun) moreAvailable = count;
     }).catch((error: unknown) => {
-      console.error('Failed to count results in definitions and examples', error);
+      console.error('Failed to count results in definitions, examples and notes', error);
       if (run !== moreCountRun) return;
       // the last number belongs to another search: offer the button without one
       moreAvailable = undefined;
@@ -297,12 +297,12 @@
 
   const shownMoreCount = $derived(moreMissing ? undefined : moreFields ? moreResults?.count ?? moreAvailable : moreAvailable);
   const searchesCustomFields = $derived(customFieldService.searchable.length > 0);
-  const moreSource = $derived(searchesCustomFields ? $t`In definitions, examples and custom fields` : $t`In definitions and examples`);
+  const moreSource = $derived(searchesCustomFields ? $t`In definitions, examples, notes and custom fields` : $t`In definitions, examples and notes`);
   const moreTitle = $derived.by(() => {
     if (moreMissing) return $t`Couldn't load more results`;
     if (shownMoreCount === undefined) {
       if (moreFields) return $t`Searching...`;
-      return searchesCustomFields ? $t`Search definitions, examples and custom fields` : $t`Search definitions and examples`;
+      return searchesCustomFields ? $t`Search definitions, examples, notes and custom fields` : $t`Search definitions, examples and notes`;
     }
     if (shownMoreCount === 0) return $t`No more results`;
     if (shownMoreCount > MORE_COUNT_CAP && !moreResults) return $t`Over ${MORE_COUNT_CAP} more results`;

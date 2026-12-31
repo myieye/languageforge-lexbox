@@ -1509,25 +1509,24 @@ public partial class FwDataMiniLcmApi(
     {
         var entries = GetLexEntries(predicate, filterOptions);
         var matchDiacritics = filterOptions?.MatchDiacritics ?? false;
-        // With extra fields searched, entries that only match one of them rank below every core match:
-        // definition-only matches first, then those of examples, translations and custom fields
-        Func<ILexEntry, int>? extraFieldTier = null;
-        if (ExtraFieldsSearchPredicate(query, filterOptions) is not null)
+        Func<ILexEntry, int>? otherMatchRank = null;
+        if (order.Field == SortField.SearchRelevance && !string.IsNullOrEmpty(query))
         {
-            var definitionMatch = ExtraFieldsSearchPredicate(query, filterOptions! with { SearchFields = filterOptions.SearchFields & ExtraSearchFields.Definition });
-            extraFieldTier = entry => CoreSearchMatch(entry, entry.AllSenses, query!, matchDiacritics) ? 0 : definitionMatch?.Invoke(entry, entry.AllSenses) == true ? 1 : 2;
+            var definitionMatch = ExtraFieldsSearchPredicate(query, filterOptions is null ? null : filterOptions with { SearchFields = filterOptions.SearchFields & ExtraSearchFields.Definition });
+            otherMatchRank = entry => FormOrGlossMatchRank(entry, query, matchDiacritics)
+                ?? (definitionMatch?.Invoke(entry, entry.AllSenses) == true ? StringExtensions.DefinitionMatchRank : StringExtensions.OtherFieldMatchRank);
         }
-        return ApplySorting(order, entries, query, matchDiacritics, extraFieldTier);
+        return ApplySorting(order, entries, query, matchDiacritics, otherMatchRank);
     }
 
-    private IEnumerable<ILexEntry> ApplySorting(SortOptions order, IEnumerable<ILexEntry> entries, string? query, bool matchDiacritics, Func<ILexEntry, int>? extraFieldTier = null)
+    private IEnumerable<ILexEntry> ApplySorting(SortOptions order, IEnumerable<ILexEntry> entries, string? query, bool matchDiacritics, Func<ILexEntry, int>? otherMatchRank = null)
     {
         var sortWs = GetWritingSystemHandle(order.WritingSystem, WritingSystemType.Vernacular);
         var headwordComparer = GetHeadwordComparer(sortWs);
         var stemSecondaryOrder = MorphTypeRepository.GetObject(MoMorphTypeTags.kguidMorphStem).SecondaryOrder;
         if (order.Field == SortField.SearchRelevance)
         {
-            return entries.ApplyRoughBestMatchOrder(order, sortWs, headwordComparer, stemSecondaryOrder, query, matchDiacritics, extraFieldTier);
+            return entries.ApplyRoughBestMatchOrder(order, sortWs, headwordComparer, stemSecondaryOrder, query, matchDiacritics, otherMatchRank);
         }
 
         return entries.ApplyHeadwordOrder(order, sortWs, headwordComparer, stemSecondaryOrder);
@@ -1603,6 +1602,13 @@ public partial class FwDataMiniLcmApi(
                senses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
     }
 
+    // null if neither the word nor a gloss matches, see EntryQueryHelpers.FormOrGlossMatchRank in LcmCrdt
+    private static int? FormOrGlossMatchRank(ILexEntry entry, string query, bool matchDiacritics)
+    {
+        if (entry.SearchHeadWord(query, matchDiacritics) || entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true) return 0;
+        return entry.AllSenses.Min(s => s.Gloss.GlossMatchRank(entry.Cache, query, matchDiacritics));
+    }
+
     // null unless the options ask for extra fields and the query is long enough for them (same rule as LcmCrdt)
     private Func<ILexEntry, IList<ILexSense>, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
     {
@@ -1611,12 +1617,14 @@ public partial class FwDataMiniLcmApi(
         var matchDiacritics = options?.MatchDiacritics ?? false;
         var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
+        var notes = extraFields.HasFlag(ExtraSearchFields.Notes);
         var customFields = extraFields.HasFlag(ExtraSearchFields.CustomFields) ? GetSearchedCustomFields() : null;
         return (entry, senses) => senses.Any(s =>
             (definition && s.Definition.SearchValue(entry.Cache, query!, matchDiacritics)) ||
             (examples && s.ExamplesOS.Any(e =>
                 e.Example.SearchValue(entry.Cache, query!, matchDiacritics) ||
                 e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))))
+            || (notes && entry.Comment.SearchValue(entry.Cache, query!, matchDiacritics))
             || customFields?.Match(entry, senses, query!, matchDiacritics) == true;
     }
 

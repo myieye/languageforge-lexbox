@@ -707,6 +707,7 @@ public class MiniLcmRepository(
         var fields = SearchQuery.SupportsExtraFields(query) ? options.SearchFields : options.SearchFields & ExtraSearchFields.ExcludeCoreMatches;
         var definition = fields.HasFlag(ExtraSearchFields.Definition);
         var examples = fields.HasFlag(ExtraSearchFields.Examples);
+        var notes = fields.HasFlag(ExtraSearchFields.Notes);
         var customFields = fields.HasFlag(ExtraSearchFields.CustomFields);
         var matches =
             from row in rows
@@ -721,6 +722,7 @@ public class MiniLcmRepository(
                     || (examples && row.Sense!.ExampleSentences.Any(e =>
                         Json.AnyTextContains(e.Sentence, query, matchDiacritics)
                         || Json.AnyTranslationContains(Sql.Property<IList<Translation>>(e, nameof(ExampleSentence.Translations)), query, matchDiacritics)))
+                    || (notes && Json.AnyTextContains(row.Entry.Note, query, matchDiacritics))
                     || (customFields && (Json.AnyCustomTextContains(Sql.Property<CustomFieldValues>(row.Entry, nameof(Entry.CustomFields)), query, matchDiacritics)
                         || Json.AnyCustomTextContains(Sql.Property<CustomFieldValues>(row.Sense!, nameof(Sense.CustomFields)), query, matchDiacritics)
                         || row.Sense!.ExampleSentences.Any(e =>
