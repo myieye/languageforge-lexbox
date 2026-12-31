@@ -20,12 +20,13 @@ describe('Autosave', () => {
   let refuse: (after: Word) => boolean;
   let refuseUnchanged = false;
   const onSave = vi.fn();
+  const load = vi.fn(() => Promise.resolve(saved && {...saved}));
 
   function start() {
     stop = $effect.root(() => {
       autosave = new Autosave<Word>({
         storageKey: () => 'word:test',
-        load: () => Promise.resolve(saved && {...saved}),
+        load,
         // like the backend, only what differs
         save: (before, after, onlyIfUnchanged) => {
           onSave();
@@ -101,12 +102,64 @@ describe('Autosave', () => {
       expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed offline'], undefined);
     });
 
+    it("doesn't say that the text waits for the connection while it is refused", async () => {
+      const seen = vi.fn();
+      const stopWatching = $effect.root(() => {
+        $effect.pre(() => void seen(autosave.interrupted));
+      });
+      flushSync();
+      saved!.gloss = 'newer elsewhere';
+      autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
+      while (autosave.hasUnsaved('word')) {
+        flushSync();
+        await Promise.resolve();
+      }
+      stopWatching();
+      expect(onNotSaved).toHaveBeenCalledOnce();
+      expect(seen).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
+    it('says so when the connection is lost before a refused text is settled', async () => {
+      saved!.gloss = 'newer elsewhere';
+      load.mockImplementationOnce(() => {
+        connection('lost');
+        return new Promise<never>(() => {}); // never answered
+      });
+      autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
+      await vi.waitFor(() => expect(autosave.interrupted).toBe(true));
+      expect(onNotSaved).not.toHaveBeenCalled();
+      connection('restored');
+      await settled();
+      expect(autosave.interrupted).toBe(false);
+      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], undefined);
+    });
+
     it('gives up, and offers the text, when it is refused although nobody changed it', async () => {
       refuseUnchanged = true;
       autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
       await settled();
       expect(onSave.mock.calls.length).toBeLessThan(10);
       expect(onNotSaved.mock.calls.map((call: unknown[]) => call[1])).toEqual([['typed']]);
+    });
+
+    it('shows a text that was refused while the edit before it was unanswered', async () => {
+      const first = {...original, lexeme: 'typed first'};
+      saved = {...first, gloss: 'newer elsewhere'};
+      let answerFirst!: () => void;
+      const save = vi.fn((_: Word, after: Word) => Promise.resolve<Word | undefined>(after))
+        .mockImplementationOnce(() => new Promise(resolve => (answerFirst = () => resolve(first))))
+        .mockResolvedValueOnce(undefined);
+      stop();
+      stop = $effect.root(() => {
+        autosave = new Autosave<Word>({storageKey: () => 'word:test', load, save, onNotSaved});
+      });
+      autosave.save(original, first);
+      autosave.save(first, {...first, gloss: 'typed'}, {onlyIfUnchanged: true});
+      await new Promise(resolve => setTimeout(resolve));
+      expect(onNotSaved).not.toHaveBeenCalled();
+      answerFirst();
+      await settled();
+      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], undefined);
     });
 
     it('an ordinary edit wins', async () => {

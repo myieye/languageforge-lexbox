@@ -104,6 +104,7 @@
      * Applies several changes behind a SINGLE approval dialog (instead of one dialog per write).
      * Pass an array of {type:'createEntry', entry} and/or {type:'updateEntry', before, after}.
      * Resolves to the resulting entries in order; rejects with code 'permission-denied' if the user declines.
+     * After an error in the middle, the changes before it are saved.
      */
     applyChanges: function (operations) { return call('applyChanges', [operations]); },
 
