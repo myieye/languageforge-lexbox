@@ -1,6 +1,12 @@
 <script lang="ts">
   import type {IEntry, ISense} from '$lib/dotnet-types';
-  import {usePartsOfSpeech, asString, useVariantTypeNames, useWritingSystemService} from '$project/data';
+  import {
+    usePartsOfSpeech,
+    asString,
+    useSemanticDomains,
+    useVariantTypeNames,
+    useWritingSystemService,
+  } from '$project/data';
   import type {HTMLAttributes} from 'svelte/elements';
   import {Icon} from '$lib/components/ui/icon';
   import {cn} from '$lib/utils';
@@ -136,15 +142,17 @@
       })),
       semanticDomains:
         showSemanticDomains && shows('semanticDomains', inView)
-          ? sense.semanticDomains.map(({id, code, name}) => ({
-              id,
-              label: [code, wsService.pickBestAlternative(name, 'analysis')].filter(Boolean).join(' - '),
-            }))
+          ? sense.semanticDomains.map((copy) => {
+              // The word keeps its own copy, which stays as it was when the domain is renamed
+              const {id, code, name} = semanticDomains.current.find((domain) => domain.id === copy.id) ?? copy;
+              return {id, label: [code, wsService.pickBestAlternative(name, 'analysis')].filter(Boolean).join(' - ')};
+            })
           : [],
     };
   }
 
   const partsOfSpeech = usePartsOfSpeech();
+  const semanticDomains = useSemanticDomains();
 </script>
 
 {#snippet senseNumber({number, position}: {number: string; position: number})}
