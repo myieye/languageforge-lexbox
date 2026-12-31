@@ -284,22 +284,14 @@ public class CrdtEntryApi(
 
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, bool onlyIfUnchanged = false)
     {
-        if (onlyIfUnchanged) ReplacedValues.ThrowIfAny(before, after, await WithMovedSenses(await GetEntry(after.Id)));
+        if (onlyIfUnchanged)
+        {
+            await using var repo = await repoFactory.CreateRepoAsync();
+            ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, await repo.GetEntry(after.Id), repo.GetSense, repo.GetExampleSentence));
+        }
         await EntrySync.SyncFull(before, after, api);
         var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
         return updatedEntry;
-
-        // An edit of a sense that is in another entry by now is saved there
-        async Task<Entry?> WithMovedSenses(Entry? current)
-        {
-            if (current is null) return null;
-            await using var repo = await repoFactory.CreateRepoAsync();
-            foreach (var sense in before.Senses.ExceptBy(current.Senses.Select(s => s.Id), s => s.Id))
-            {
-                if (await repo.GetSense(sense.Id) is { } moved) current.Senses.Add(moved);
-            }
-            return current;
-        }
     }
 
     public async Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
