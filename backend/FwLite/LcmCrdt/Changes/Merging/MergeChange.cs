@@ -25,7 +25,11 @@ namespace LcmCrdt.Changes.Merging;
 /// what gives the one that stays the texts chosen for the result. Applied when the two are merged, also when somebody else did that before.
 /// Those of a sense that others become part of depend on that instead. Those of any other sense aren't applied if something was merged into it that the author didn't know
 /// </param>
-public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combinedSenses = null, Guid[]? included = null, IChange[]? edits = null) : EditChange<T>(entityId), IPolyType
+/// <param name="seenCommits">
+/// the commits that edited any of those entries and senses, as far as the author had them. The merge itself doesn't need them:
+/// they tell a text that the author left out from one that arrived too late for them
+/// </param>
+public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combinedSenses = null, Guid[]? included = null, IChange[]? edits = null, Guid[]? seenCommits = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
 {
     public static string TypeName => "Merge:" + typeof(T).Name;
@@ -38,6 +42,8 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
     /// <inheritdoc cref="Merges.Readable"/>
     [JsonConverter(typeof(EditsJsonConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IChange[]? Edits { get; } = Merges.Readable(edits);
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? SeenCommits { get; } = seenCommits is { Length: > 0 } ? seenCommits : null;
 
     public override async ValueTask ApplyChange(T entity, IChangeContext context)
     {

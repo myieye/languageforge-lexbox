@@ -308,6 +308,74 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         relation.TargetsRS.Select(t => ((t as ILexEntry) ?? ((ILexSense)t).Entry).Guid).Distinct().Should().BeEquivalentTo([Target.Id, other.Id]);
     }
 
+    /// <summary>LibLCM puts the remaining sense in the place of the other, so a reversal entry of both would name it twice, also after the merge is undone</summary>
+    [Fact]
+    public async Task AReversalEntryOfBothSenses_NamesTheRemainingOneOnce()
+    {
+        var other = Lex((await CreateEntry("other", Sense("o1"))).Senses[0]);
+        var (source, target) = (Lex(Source.Senses[0]), Lex(Target.Senses[0]));
+        IReversalIndexEntry NewReversalEntry(params ILexSense[] senses)
+        {
+            var index = Create<IReversalIndexRepository>().FindOrCreateIndexForWs(Cache.DefaultAnalWs);
+            var entry = Create<IReversalIndexEntryFactory>().Create();
+            index.EntriesOC.Add(entry);
+            foreach (var sense in senses) entry.SensesRS.Add(sense);
+            return entry;
+        }
+        IReversalIndexEntry sourceFirst = null!, targetFirst = null!, onlySource = null!;
+        FwDataApi.Do(() =>
+        {
+            sourceFirst = NewReversalEntry(source, other, target);
+            targetFirst = NewReversalEntry(target, other, source);
+            onlySource = NewReversalEntry(other, source);
+        });
+
+        await Merge(null, (Source.Senses[0], Target.Senses[0]));
+
+        sourceFirst.SensesRS.Should().Equal(other, target);
+        targetFirst.SensesRS.Should().Equal(target, other);
+        onlySource.SensesRS.Should().Equal(other, target);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AComplexFormOfBoth_HasTheRemainingOneOnce(bool ofSenses)
+    {
+        var complexForm = await CreateEntry("complex form", Sense("c1"));
+        var third = await CreateEntry("third", Sense("t1"));
+        ILexEntryRef sourceFirst = null!, targetFirst = null!;
+        ICmObject source = ofSenses ? Lex(Source.Senses[0]) : Lex(Source), target = ofSenses ? Lex(Target.Senses[0]) : Lex(Target);
+        ILexEntryRef NewRef(params ICmObject[] components)
+        {
+            var entryRef = Create<ILexEntryRefFactory>().Create();
+            Lex(complexForm).EntryRefsOS.Add(entryRef);
+            entryRef.RefType = LexEntryRefTags.krtComplexForm;
+            foreach (var component in components) entryRef.ComponentLexemesRS.Add(component);
+            entryRef.PrimaryLexemesRS.Clear();
+            entryRef.PrimaryLexemesRS.Add(source);
+            entryRef.ShowComplexFormsInRS.Clear();
+            entryRef.ShowComplexFormsInRS.Add(target);
+            entryRef.ShowComplexFormsInRS.Add(source);
+            return entryRef;
+        }
+        FwDataApi.Do(() =>
+        {
+            sourceFirst = NewRef(source, Lex(third), target);
+            targetFirst = NewRef(target, Lex(third), source);
+        });
+
+        await Merge(null, (Source.Senses[0], Target.Senses[0]));
+
+        sourceFirst.ComponentLexemesRS.Should().Equal(Lex(third), target);
+        targetFirst.ComponentLexemesRS.Should().Equal(target, Lex(third));
+        foreach (var entryRef in new[] { sourceFirst, targetFirst })
+        {
+            entryRef.PrimaryLexemesRS.Should().Equal(target);
+            entryRef.ShowComplexFormsInRS.Should().Equal(target);
+        }
+    }
+
     /// <summary>
     /// MergeObject refuses this kind of field, after the texts were moved. Taking that back leaves an empty mark for the text that the target had got,
     /// and with it liblcm can't delete the target
