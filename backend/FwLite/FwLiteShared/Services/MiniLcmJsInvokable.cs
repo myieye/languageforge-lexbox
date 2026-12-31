@@ -3,6 +3,7 @@ using LcmCrdt;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using MiniLcm;
+using MiniLcm.Exceptions;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.Wrappers;
@@ -440,13 +441,48 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public Task<Entry> UpdateEntry(Entry before, Entry after)
     {
-        return Save(() => _wrappedApi.UpdateEntry(before, after));
+        return Save(() => _wrappedApi.UpdateEntry(before, after, api: null, onlyIfUnchanged: false));
+    }
+
+    /// <returns>Null, and nothing is saved, if the edit would replace something that isn't as it was in <paramref name="before"/> any more</returns>
+    [JSInvokable]
+    public Task<Entry?> UpdateEntryIfUnchanged(Entry before, Entry after)
+    {
+        return Save(async () =>
+        {
+            try
+            {
+                return await _wrappedApi.UpdateEntry(before, after, api: null, onlyIfUnchanged: true);
+            }
+            catch (ChangedMeanwhileException)
+            {
+                return null;
+            }
+        });
     }
 
     [JSInvokable]
     public Task DeleteEntry(Guid id)
     {
-        return Save(() => _wrappedApi.DeleteEntry(id));
+        return Save(() => _wrappedApi.DeleteEntry(id, onlyIfStill: null));
+    }
+
+    /// <returns>False, and nothing is deleted, if the entry has something else or more than <paramref name="seen"/></returns>
+    [JSInvokable]
+    public Task<bool> DeleteEntryIfUnchanged(Entry seen)
+    {
+        return Save(async () =>
+        {
+            try
+            {
+                await _wrappedApi.DeleteEntry(seen.Id, seen);
+                return true;
+            }
+            catch (ChangedMeanwhileException)
+            {
+                return false;
+            }
+        });
     }
 
     [JSInvokable]
