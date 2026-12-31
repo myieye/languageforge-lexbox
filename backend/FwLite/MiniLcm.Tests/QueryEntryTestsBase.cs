@@ -1091,6 +1091,17 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
         }
     }
 
+    [Fact]
+    public async Task RankedOrder_TheBestLanguageOfAGlossCounts()
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Analysis });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Senses = [new Sense { Gloss = { ["en"] = "houses" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new Sense { Gloss = { ["en"] = "house", ["fr"] = "a large house for many" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "ccc" }, Senses = [new Sense { Gloss = { ["en"] = "a large house for many", ["fr"] = "house" } }] });
+
+        (await Api.SearchEntries("house", new QueryOptions(new(SortField.SearchRelevance))).Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().Equal("bbb", "ccc", "aa");
+    }
+
     [Theory]
     [InlineData("house")]
     [InlineData("ho")] // too short for the full text search
