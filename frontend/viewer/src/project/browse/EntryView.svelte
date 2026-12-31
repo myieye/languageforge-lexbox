@@ -2,6 +2,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -13,7 +14,6 @@
   import {Button, XButton} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
   import {copy, EntryPersistence} from '$lib/entry-editor/entry-persistence.svelte';
-  import {createEntryOptions} from '$lib/create-entry-options';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {findFirstTabbable} from '$lib/utils/tabbable';
@@ -21,9 +21,8 @@
   import type {ReadonlyDeep} from 'type-fest';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
-  import * as Alert from '$lib/components/ui/alert';
-  import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {pt} from '$lib/views/view-text';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -31,6 +30,9 @@
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
+  import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
+  import {useRestoreEntry} from '$lib/restore/use-restore-entry';
+  import {useHistoryService} from '$lib/services/history-service';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
 
@@ -80,7 +82,7 @@
     return entry;
   }
 
-  // For entry updates that arrive OUTSIDE the resource fetcher (event bus, restore), we must
+  // For entry updates that arrive OUTSIDE the resource fetcher (event bus), we must
   // push the new value into the resource ourselves via mutate().
   function setEntry(entry: IEntry | undefined): IEntry | undefined {
     snapshotEntry(entry);
@@ -89,11 +91,14 @@
   }
 
   eventBus.onEntryUpdated((id) => {
-    if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
-      if (id === entryId && refreshed) setEntry(refreshed); // entryId may have changed mid-fetch
-    });
+    if (id === entryId && restoring.get(id) !== 'saving') void refresh();
   });
+
+  async function refresh() {
+    const id = entryId;
+    const refreshed = await miniLcmApi.getEntry(id);
+    if (id === entryId && refreshed && restoring.get(id) !== 'saving') setEntry(refreshed); // entryId may have changed mid-fetch
+  }
 
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
@@ -101,10 +106,41 @@
     }
   });
 
+  let deleted = $state(false);
+  const historyService = useHistoryService();
+  const restoreEntry = useRestoreEntry();
+  // Also for an entry that was deleted before it was opened, e.g. through a link
+  const deletedId = $derived(deleted || (!entryResource.loading && !entryResource.current) ? dedupedEntryId : undefined);
+  const deletedEntry = resource(
+    () => deletedId,
+    async (id) => id ? historyService.getDeletedEntry(id) : undefined,
+  );
+  // A sync may have sent the deletion. Not refetch(): its loading state would take the Restore button off the screen.
+  eventBus.onSync(() => {
+    const id = deletedId;
+    if (!id) return;
+    void historyService.getDeletedEntry(id).then(found => {
+      if (found && id === deletedId) deletedEntry.mutate(found);
+    });
+  });
+
+  // The entry is back before all of the text is. Typed in then, that text would be replaced.
+  const restoring = new SvelteMap<string, 'saving' | 'loading'>();
   async function restore() {
-    if (!entry) return;
-    const restoredEntry = await miniLcmApi.createEntry(entry, createEntryOptions.asIs);
-    setEntry(restoredEntry);
+    const id = entryId;
+    const before = latestPersistedSnapshot as IEntry | undefined;
+    const onScreen = entry && $state.snapshot(entry);
+    if (!historyService.loaded && !onScreen) return;
+    restoring.set(id, 'saving');
+    try {
+      await restoreEntry(id, historyService.loaded ? undefined : onScreen);
+      // text that was typed when the entry was deleted elsewhere, so it was never saved
+      if (historyService.loaded && before && onScreen) await miniLcmApi.updateEntry(before, onScreen);
+      restoring.set(id, 'loading');
+      if (id === entryId) await refresh();
+    } finally {
+      restoring.delete(id);
+    }
   }
 
   let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
@@ -123,7 +159,6 @@
   }
   const sticky = $derived(dictionaryPreview === 'sticky');
 
-  let deleted = $state(false);
   const showCommentDialog = $derived(showComments && features.comments);
 
   const entryUnreadResource = resource(
@@ -217,21 +252,8 @@
         </div>
       </div>
       {#if deleted}
-        {@const entity = pt($t`entry`, $t`word`, viewService.currentView)}
         <div class="mb-2 px-2">
-          <Alert.Root variant="destructive">
-            <Alert.Description class="flex justify-between items-center">
-              <span class="inline-flex gap-2">
-                <Icon icon="i-mdi-alert-circle" class="size-5" />
-                {$t`This ${entity} was deleted`}
-              </span>
-              {#if features.write}
-                <Button size="sm" variant="secondary" onclick={() => restore()}>
-                  {$t`Restore`}
-                </Button>
-              {/if}
-            </Alert.Description>
-          </Alert.Root>
+          <DeletedEntryAlert deletionSynced={deletedEntry.current?.deletionSynced} {restore} />
         </div>
       {/if}
     </header>
@@ -262,7 +284,7 @@
                 bind:this={editor}
                 bind:ref={editorRef}
                 bind:entry
-                readonly={!features.write || deleted}
+                readonly={!features.write || deleted || restoring.has(entry.id)}
                 {...entryPersistence.entryEditorProps} />
             {/key}
           </div>
@@ -294,6 +316,28 @@
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>
+  {:else if !entryResource.loading && !deletedEntry.loading}
+    <header class="p-2 md:p-0">
+      <div class="mb-2 md:mb-4 flex">
+        {#if showClose && onClose}
+          <XButton onclick={onClose} size="icon" />
+        {/if}
+        {#if deletedEntry.current}
+          <h2 class="ml-4 text-2xl font-semibold min-w-0 flex-1 truncate">
+            {writingSystemService.viewBestHeadwordWithHomograph(deletedEntry.current.entry, viewService.currentView) || $t`Untitled`}
+          </h2>
+        {/if}
+      </div>
+      {#if deletedEntry.current}
+        <DeletedEntryAlert deletionSynced={deletedEntry.current.deletionSynced} {restore} />
+      {/if}
+    </header>
+    {#if !deletedEntry.current && !entryResource.error && !deletedEntry.error}
+      <!-- e.g. a link to a word that hasn't reached this device yet -->
+      <p class="grow grid place-items-center text-center text-muted-foreground">
+        {pt($t`Entry not found`, $t`Word not found`, viewService.currentView)}
+      </p>
+    {/if}
   {/if}
   {#if entryResource.loading && entryResource.current?.id !== entryId}
     <!-- Hidden for its first 300ms, so a fast load never flashes it; gone the moment the entry arrives -->

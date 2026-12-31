@@ -20,8 +20,37 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
+    EntryRestoreService entryRestoreService,
     ILogger<SyncResultsProcessor> logger)
 {
+    /// <summary>
+    /// Brings back what a restore missed because it only arrived now, see <see cref="EntryRestoreService.RestoreLateParts"/>.
+    /// Syncs a second time if there was anything, because it has to reach the others too.
+    /// </summary>
+    /// <param name="remote">null when the other side started the sync, and fetches it with its next one</param>
+    /// <param name="syncedCommits">null for all that have no Lexbox sync date yet</param>
+    /// <returns>what both syncs did; not synced if what came back couldn't be sent</returns>
+    public async Task<SyncResults> RestoreLateParts(ISyncable? remote, SyncResults syncResults, IReadOnlyCollection<Commit>? syncedCommits)
+    {
+        Guid[] entryIds = [];
+        try
+        {
+            entryIds = await entryRestoreService.RestoreLateParts(syncedCommits);
+            if (entryIds.Length == 0) return syncResults;
+            logger.LogInformation("Brought back late parts of {Count} restored entries", entryIds.Length);
+            changeEventBus.PublishEntriesChanged(currentProjectService.Project, entryIds, []);
+            if (remote is null) return syncResults;
+            var second = await dataModel.SyncWith(remote);
+            return new SyncResults([.. syncResults.MissingFromLocal, .. second.MissingFromLocal],
+                [.. syncResults.MissingFromRemote, .. second.MissingFromRemote], second.IsSynced);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed to bring back late parts of restored entries, continuing");
+            return entryIds.Length == 0 ? syncResults : syncResults with { IsSynced = false };
+        }
+    }
+
     /// <summary>
     /// Tells the UI which entries changed, and whether any custom fields, user comments or comment threads did.
     /// </summary>

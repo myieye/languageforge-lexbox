@@ -54,6 +54,62 @@ in a different place, so **sync your projects before updating**, then log in and
 again afterwards.
 :::
 
+## I deleted a word by mistake. Can I get it back?
+
+Yes, if you can edit the project. When you delete a word from the word list, a message says so. Choose
+**Restore** in it. If the message is gone, open **Activity**, choose the line that says the word was
+deleted, and choose **Restore** there. The word comes back with its meanings, example sentences and links
+to other words, and with any changes that others made to it in the meantime. If you open a
+link to a deleted word, **Restore** is offered there too.
+
+Some things may not come back:
+
+- Links to things that no longer exist, such as another deleted word or a deleted
+  publication. FieldWorks Lite lists what it left out.
+- Information that only FieldWorks Classic knows, such as pronunciations and variants, if the
+  deletion has already reached it. If you notice a mistake, restore the word soon.
+
+What someone else added to the word, or moved into it, may not be there right away if it hasn't reached
+you yet. It comes back when your device or theirs syncs.
+
+If someone removed a meaning or example sentence from the word, or moved it to another word, and that reaches
+you only after the word was restored, it is back in the word. Remove or move it again.
+
+If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
+You can only choose **Restore** while the deleted word is still open, or in the message after you
+deleted it from the word list. That message goes when you delete
+another word or close the project. **Restore** adds the word again with
+what FieldWorks Lite shows. A meaning, example sentence or picture that was moved to another word before
+the deletion stays there, and a message lists it. Everything that only FieldWorks Classic knows is lost, such as
+pronunciations, grammar notes, the creation date and links from texts. To get
+that back, use a FieldWorks backup from before the deletion.
+
+## Some text is gone or was changed. Can I get the old text back?
+
+Yes, if you can edit the project:
+
+1. Open the word, open its menu and choose **History**. Meanings and example sentences have a history of
+   their own: choose the clock button beside the meaning or example sentence.
+2. Choose the change that took the text away. It is red and crossed out there.
+3. Choose **Undo this change**. FieldWorks Lite shows what will change. Nothing has changed yet.
+4. Choose **Undo this change** again.
+
+Only what that change did goes back. Newer changes in other fields stay.
+
+To go back further, choose the change after which everything was right, and then **Restore this version**.
+All fields of the word, meaning or example sentence go back to how they were then, so check whether you want
+to lose a newer text in another field. That includes the text in [custom fields](/fw-lite/custom-fields). Only one
+that your project didn't have at that time keeps its text.
+
+Neither of them changes other parts: a word's meanings, example sentences and links to other words have to be
+restored on their own. Removed pictures and translations come back, but none is deleted: delete those that you
+don't want yourself. If something that should come back no longer exists, such as a deleted publication or custom field,
+FieldWorks Lite lists it.
+
+The result is a new change in the history, so you can undo it the same way.
+
+If you opened a **FieldWorks project directly** on this computer, there is no history.
+
 ## Is my work safe if my phone or computer breaks?
 
 Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,

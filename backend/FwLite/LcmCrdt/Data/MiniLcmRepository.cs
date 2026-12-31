@@ -15,6 +15,8 @@ using MiniLcm.Culture;
 using MiniLcm.Exceptions;
 using MiniLcm.Filtering;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 
 namespace LcmCrdt.Data;
@@ -115,13 +117,10 @@ public class MiniLcmRepository(
         return await AsyncExtensions.FirstOrDefaultAsync(WritingSystemsOrdered, ws => ws.WsId == id && ws.Type == type);
     }
 
-    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
-        ComplexFormComponent complexFormComponent,
-        BetweenPosition? between = null)
+    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(ComplexFormComponent complexFormComponent)
     {
         complexFormComponent.Order = await OrderPicker.PickOrder(
-            dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId),
-            between);
+            dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId));
         return new AddEntryComponentChange(complexFormComponent);
     }
 
@@ -337,6 +336,27 @@ public class MiniLcmRepository(
     public async Task<bool> EverExisted(Guid entityId)
     {
         return await EntityFrameworkQueryableExtensions.AnyAsync(dbContext.Set<ObjectSnapshot>(), s => s.EntityId == entityId);
+    }
+
+    /// <returns>also those of deleted links</returns>
+    public async Task<Guid[]> GetPastComponentIds(Guid complexFormEntryId)
+    {
+        return await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ObjectSnapshot>()
+            .Where(s => s.TypeName == nameof(ComplexFormComponent) && s.References.Contains(complexFormEntryId))
+            .Select(s => s.EntityId)
+            .Distinct());
+    }
+
+    public async Task<bool> WasRemoved(ComplexFormComponent component)
+    {
+        var changes = await EntityFrameworkQueryableExtensions.ToArrayAsync(EntityFrameworkQueryableExtensions.AsNoTracking(
+            dbContext.Set<ChangeEntity<IChange>>().Where(c => c.EntityId == component.Id)));
+        return changes.Any(c => c.Change is DeleteChange<ComplexFormComponent>);
+    }
+
+    public async Task<bool> BothEndsExist(ComplexFormComponent component)
+    {
+        return await AsyncExtensions.CountAsync(Entries, e => e.Id == component.ComplexFormEntryId || e.Id == component.ComponentEntryId) == 2;
     }
 
     // pictures live in the sense's jsonb column, so finding the owner means searching every sense's pictures

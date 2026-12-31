@@ -68,7 +68,7 @@
   }));
 </script>
 
-<div {...restProps} class={cn(className, 'grid gap-2 grid-rows-[auto_1fr] h-full')}>
+<div {...restProps} class={cn(className, 'grid gap-2 grid-rows-[auto_minmax(0,1fr)] h-full')}>
   {#if activity}
     <div class="flex items-center gap-2">
       {#if showClose && onClose}
@@ -181,7 +181,8 @@
                     </Tabs.List>
                     <div class="pt-1 pb-4 px-2">
                       <Tabs.Content value="preview">
-                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} />
+                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions}
+                                                   synced={!!activity.metadata.extraMetadata['SyncDate']} />
                       </Tabs.Content>
                       {#if sinceOpen}
                         <Tabs.Content value="since">

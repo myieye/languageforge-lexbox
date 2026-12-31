@@ -5,7 +5,12 @@ public record CreateEntryOptions(
     /// Can be excluded for the purpose of deferring referencing entities that might not exist yet.
     /// </summary>
     bool IncludeComplexFormsAndComponents = true,
-    bool AutoAddMainPublication = false
+    bool AutoAddMainPublication = false,
+    /// <summary>
+    /// For adding a deleted entry again from an old copy: does nothing if the entry is back already, and leaves out the parts that belong to another entry by now.
+    /// Only for FieldWorks projects. CRDT projects undelete an entry instead.
+    /// </summary>
+    bool LeaveOutExistingParts = false
 )
 {
     /// <summary>Create the entry exactly as given — no main publication injected.</summary>

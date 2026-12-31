@@ -190,6 +190,16 @@ msgstr "{0} telah diselesaikan"
 msgid "{0} Server"
 msgstr "{0} Server"
 
+#. Message with a "Restore" button, after an entry or word was deleted from the list. {0} = its headword
+#: src/lib/restore/deleted-notice.ts
+msgid "{0} was deleted"
+msgstr ""
+
+#. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
+#: src/lib/restore/deleted-notice.ts
+msgid "{0} was restored"
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -625,6 +635,10 @@ msgstr "Semua jenis aktivitas"
 msgid "All authors"
 msgstr "Semua penulis"
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "All fields go back to how they were then."
+msgstr ""
+
 #. Option in the morph type filter list that selects or clears every morph type at once.
 #: src/project/browse/filter/MorphTypeSelect.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -926,6 +940,7 @@ msgstr ""
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/entry-editor/object-editors/AddObjectDialog.svelte
+#: src/lib/restore/RestoreVersion.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
@@ -959,6 +974,12 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "Change it before adding"
+msgstr ""
+
+#. Message after "Undo this change", and mark on the new line in the history
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Change undone"
 msgstr ""
 
 #. Activity-log line. {0} = field label (e.g. "Part of speech") or singular list-item noun (e.g. "complex form type"). Used when the new value is unknown or not displayed.
@@ -1124,6 +1145,7 @@ msgid "Compares the version right after this change with the last version before
 msgstr ""
 
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/left-out.ts
 msgid "Complex form"
 msgstr ""
 
@@ -1141,6 +1163,7 @@ msgid "complex form type"
 msgstr ""
 
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/left-out.ts
 msgid "Complex form type"
 msgstr ""
 
@@ -1177,6 +1200,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/left-out.ts
 msgid "Component"
 msgstr "Komponen"
 
@@ -1395,6 +1419,10 @@ msgstr "Kustom"
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom field"
+msgstr ""
+
+#: src/lib/restore/left-out.ts
+msgid "Custom field"
 msgstr ""
 
 #: src/lib/activity/ChangeSummary.svelte
@@ -1868,7 +1896,7 @@ msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Classic is shown
 #: src/lib/activity/ChangeSummary.svelte
-#: src/project/browse/EntryView.svelte
+#: src/lib/restore/DeletedEntryAlert.svelte
 msgid "entry"
 msgstr "entri"
 
@@ -1891,6 +1919,13 @@ msgstr ""
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Entry menu"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Word not found"
+#. Shown instead of the entry when a link leads to one that is not in the project
+#: src/project/browse/EntryView.svelte
+msgid "Entry not found"
 msgstr ""
 
 #. Relevant view: Classic
@@ -1970,6 +2005,7 @@ msgstr ""
 #. Sentence/phrase showing usage of a word
 #. Appears under each Sense/Meaning; can have multiple examples per meaning
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/lib/restore/use-restore-entry.ts
 #: src/project/tasks/tasks-service.ts
 msgid "Example sentence"
 msgstr "Contoh kalimat"
@@ -1977,6 +2013,10 @@ msgstr "Contoh kalimat"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Contoh kalimat"
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Example sentences stay as they are."
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
@@ -2413,6 +2453,7 @@ msgstr ""
 #. Relevant view: Classic
 #. Lite view equivalent: "Part of speech"
 #. Field label: grammatical category (noun, verb, adjective, etc.)
+#: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Grammatical info."
@@ -2422,6 +2463,10 @@ msgstr "Info tata bahasa."
 #: src/lib/components/ThemePicker.svelte
 msgid "green"
 msgstr "hijau"
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Green text comes back. Red, crossed-out text goes away."
+msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Handle content with cultural care"
@@ -2510,6 +2555,11 @@ msgstr "ID"
 #. Step in the "How tasks work" help card of the Tasks list. "Language" means a writing system (written or audio).
 #: src/project/tasks/TaskList.svelte
 msgid "If there's more than one language, pick one."
+msgstr ""
+
+#. Note beside the Restore button of a deleted entry/word, shown when the deletion may already have reached FieldWorks Classic
+#: src/lib/restore/RestoreNote.svelte
+msgid "If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
@@ -2848,6 +2898,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 msgid "Meaning"
 msgstr "Arti"
@@ -2868,6 +2919,10 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "meanings"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Meanings, example sentences and links to other words stay as they are."
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -3389,6 +3444,11 @@ msgstr "Offline, tidak dapat membuka berkas"
 msgid "Offline. Your changes are saved on this device."
 msgstr ""
 
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Older version restored"
+msgstr ""
+
 #. Sort option in activity view — earliest commit first.
 #: src/lib/activity/ActivityFilter.svelte
 msgid "Oldest first"
@@ -3431,6 +3491,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Only this change goes back. Newer changes in other fields stay."
 msgstr ""
 
 #. Button to open downloaded project
@@ -3526,6 +3590,7 @@ msgstr "Bagian"
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
+#: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 msgid "Part of"
@@ -3541,6 +3606,7 @@ msgstr ""
 #. Field label: grammatical category (noun, verb, adjective, etc.)
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/left-out.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Part of speech"
@@ -3622,6 +3688,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 msgid "Picture"
 msgstr "Gambar"
 
@@ -3820,6 +3887,7 @@ msgstr ""
 #. Filter option
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
+#: src/lib/restore/left-out.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Publication"
 msgstr "Publikasi"
@@ -4141,9 +4209,51 @@ msgid "Restart"
 msgstr "Mulai Ulang"
 
 #. Button label to restore a deleted Entry or Word inside EntryView
-#: src/project/browse/EntryView.svelte
+#: src/lib/restore/DeletedEntryAlert.svelte
+#: src/lib/restore/RestoreEntryButton.svelte
+#: src/lib/restore/RestoreEntryButton.svelte
+#: src/lib/restore/RestoreVersion.svelte
+#: src/lib/restore/deleted-notice.ts
 msgid "Restore"
 msgstr "Mengembalikan"
+
+#. Note beside the Restore button of a deleted entry/word in a FieldWorks Classic project, which FieldWorks Lite edits directly. "Restore" is the button's label.
+#: src/lib/restore/RestoreNote.svelte
+#: src/lib/restore/deleted-notice.ts
+msgid "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
+msgstr ""
+
+#. Button in the history of a word. Everything goes back to how it was right after this change
+#: src/lib/history/HistoryView.svelte
+msgid "Restore this version"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Restore this version?"
+msgstr ""
+
+#. Badge on a change in Activity that brought back something that was deleted
+#: src/lib/activity/ActivityChangeHeader.svelte
+msgid "Restored"
+msgstr ""
+
+#. Activity-log line. {0} = "entry" or "word"; its headword follows this text
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Restored {0}"
+msgstr ""
+
+#: src/lib/restore/use-restore-entry.ts
+msgid "Restored without these, because they are in another entry now:"
+msgstr ""
+
+#: src/lib/restore/use-restore-entry.ts
+msgid "Restored without these, because they are in another word now:"
+msgstr ""
+
+#. Title of a warning after restoring a deleted entry/word; a list like "Publication: Main Dictionary" follows
+#: src/lib/restore/use-restore-entry.ts
+msgid "Restored without these, because they no longer exist:"
+msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
@@ -4322,6 +4432,7 @@ msgstr ""
 #. Semantic categorization system (e.g., "plants", "emotions", "body parts")
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/left-out.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Semantic domain"
 msgstr "Domain semantik"
@@ -4357,6 +4468,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
+#: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 msgid "Sense"
 msgstr "Pengertian"
@@ -4380,6 +4492,10 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Senses, example sentences and links to other entries stay as they are."
 msgstr ""
 
 #. Field label for example text
@@ -4922,6 +5038,14 @@ msgstr ""
 msgid "The word's main form, for words that have none yet"
 msgstr ""
 
+#: src/lib/restore/RestoreVersion.svelte
+msgid "There is nothing left to restore."
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "These can't come back, because they no longer exist:"
+msgstr ""
+
 #. Error message when changes are pending upload
 #: src/lib/activity/ActivityItem.svelte
 #: src/lib/activity/ActivityView.svelte
@@ -4933,7 +5057,7 @@ msgid "These guide how the AI writes the plugin. They don't restrict what the fi
 msgstr ""
 
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
-#: src/project/browse/EntryView.svelte
+#: src/lib/restore/DeletedEntryAlert.svelte
 msgid "This {0} was deleted"
 msgstr "{0} ini telah dihapus"
 
@@ -4965,6 +5089,10 @@ msgstr ""
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This entry may already exist"
 msgstr "Entri ini mungkin sudah ada"
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "This entry was changed in the meantime. Please check again."
+msgstr ""
 
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "This example doesn't exist."
@@ -5090,6 +5218,10 @@ msgstr "Ini akan menyinkronkan salinan FieldWorks Lite dan FieldWorks Classic da
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Kata ini mungkin sudah ada"
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "This word was changed in the meantime. Please check again."
+msgstr ""
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
@@ -5258,6 +5390,16 @@ msgstr "Tidak dapat dibuka di FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Tidak dapat mengunggah gambar"
 
+#. Button in the history of a word. Takes back only what this one change did. Newer changes in other fields stay
+#: src/lib/history/HistoryView.svelte
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Undo this change"
+msgstr ""
+
+#: src/lib/restore/RestoreVersion.svelte
+msgid "Undo this change?"
+msgstr ""
+
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
@@ -5323,6 +5465,7 @@ msgstr ""
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/components/field-editors/badge-list.svelte
 #: src/lib/components/field-editors/multi-select.svelte
@@ -5331,8 +5474,10 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/restore/left-out.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
+#: src/project/browse/EntryView.svelte
 #: src/project/browse/EntryView.svelte
 msgid "Untitled"
 msgstr "Tanpa judul"
@@ -5585,7 +5730,7 @@ msgstr ""
 
 #. EntryView label for the current dictionary object when FieldWorks Lite is shown
 #: src/lib/activity/ChangeSummary.svelte
-#: src/project/browse/EntryView.svelte
+#: src/lib/restore/DeletedEntryAlert.svelte
 msgid "word"
 msgstr "kata"
 
@@ -5600,6 +5745,13 @@ msgstr "kata"
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Kata"
+
+#. Relevant view: Lite
+#. Classic view equivalent: "Entry not found"
+#. Shown instead of the entry when a link leads to one that is not in the project
+#: src/project/browse/EntryView.svelte
+msgid "Word not found"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"

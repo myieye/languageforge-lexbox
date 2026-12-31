@@ -108,10 +108,13 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             }
         }
 
+        // Before anything looks for what is gone. Nobody deleted these, and FieldWorks still has them where they were
+        var restoredLate = projectSnapshot is null ? [] : await crdt.RestoreEverybodysLateParts();
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
             : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata);
 
+        syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + restoredLate.Length };
         if (!dryRun)
         {
             if (beforeSave is not null) await beforeSave();
@@ -119,6 +122,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             return syncResult;
         }
 
+        ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(restoredLate.Select(id =>
+            new RecordingMiniLcmApi.RunRecord(nameof(crdt.RestoreEverybodysLateParts), $"Restore parts of entry {id}")));
         LogRecordedRun(crdtApi, "crdt");
         LogRecordedRun(fwdataApi, "fwdata");
         return new DryRunSyncResult(syncResult.CrdtChanges, syncResult.FwdataChanges,

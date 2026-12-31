@@ -6,11 +6,12 @@ using LcmCrdt.Harmony;
 using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
     public async Task SubmitCreateExampleSentence(Guid entryId,
         Guid senseId,
@@ -18,7 +19,7 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         BetweenPosition? between = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        exampleSentence.Order = await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between);
+        exampleSentence.Order = await PickExampleOrder(repo, senseId, between);
         // first, because it gives a new example its id
         var createChange = new CreateExampleSentenceChange(exampleSentence, senseId);
         await harmonyChangeWriter.AddChanges([createChange, .. CrdtCustomFieldApi.NewObjectChanges(createChange.EntityId, exampleSentence, await repo.GetKnownCustomFields(exampleSentence))]);
@@ -104,7 +105,8 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         if (kind == MoveKind.Reorder)
         {
             // the example is gone or was reparented on this side: the reorder is moot, skip it
-            var example = await repo.GetExampleSentence(exampleSentenceId);
+            // (one that is only deleted here still gets it, for when it is restored)
+            var example = await dataModel.GetLatest<ExampleSentence>(exampleSentenceId);
             if (example is null || example.SenseId != senseId) return;
             await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ExampleSentence>(exampleSentenceId, await PickExampleOrder(repo, senseId, position)));
             return;
@@ -114,9 +116,12 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         await harmonyChangeWriter.AddChange(new MoveExampleSentenceToSenseChange(exampleSentenceId, senseId, await PickExampleOrder(repo, senseId, position)));
     }
 
-    private static async Task<double> PickExampleOrder(MiniLcmRepository repo, Guid senseId, BetweenPosition between)
+    private async Task<double> PickExampleOrder(MiniLcmRepository repo, Guid senseId, BetweenPosition? between)
     {
-        return await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between);
+        return await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), GetDeletedSibling, between);
+
+        async Task<ExampleSentence?> GetDeletedSibling(Guid id) =>
+            await dataModel.GetLatest<ExampleSentence>(id) is { } example && example.SenseId == senseId ? example : null;
     }
 
     public async Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)

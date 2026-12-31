@@ -11,6 +11,9 @@ import type {IActivityChangeType} from '../../LcmCrdt/IActivityChangeType';
 import type {IObjectSnapshot} from '../../SIL/Harmony/Db/IObjectSnapshot';
 import type {IHistoryLineItem} from '../../LcmCrdt/IHistoryLineItem';
 import type {IChangeContext} from '../../LcmCrdt/IChangeContext';
+import type {IDeletedEntry} from '../../LcmCrdt/IDeletedEntry';
+import type {IRestoredEntry} from '../../LcmCrdt/IRestoredEntry';
+import type {IVersionRestores} from '../../LcmCrdt/IVersionRestores';
 
 export interface IHistoryServiceJsInvokable
 {
@@ -21,5 +24,9 @@ export interface IHistoryServiceJsInvokable
 	getSnapshot(snapshotId: string) : Promise<IObjectSnapshot | undefined>;
 	getHistory(entityId: string) : Promise<IHistoryLineItem[]>;
 	loadChangeContext(commitId: string, changeIndex: number) : Promise<IChangeContext>;
+	getDeletedEntry(entryId: string) : Promise<IDeletedEntry | undefined>;
+	restoreEntry(entryId: string) : Promise<IRestoredEntry>;
+	getVersionRestores(commitId: string, objectId: string) : Promise<IVersionRestores>;
+	restoreVersion(commitId: string, objectId: string, undo: boolean, currentSnapshotId: string) : Promise<boolean>;
 }
 /* eslint-enable */
