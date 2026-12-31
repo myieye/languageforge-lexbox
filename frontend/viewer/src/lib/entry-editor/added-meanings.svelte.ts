@@ -52,7 +52,7 @@ export class AddedMeanings {
   #dismissOffer?: () => void;
 
   constructor(private getApi: () => Api, private saveHandler: SaveHandler) {
-    // An offer stays for days, and undoing needs its project
+    // Undoing needs its project
     $effect(() => () => this.#dismissOffer?.());
   }
 
@@ -115,7 +115,10 @@ export class AddedMeanings {
     return {gone: true, mergedInto: (await findMergedInto(this.getApi(), entryId))?.entry};
   }
 
-  /** @param confirmEdited asked before a meaning is removed that somebody has changed or linked since */
+  /**
+   * It goes after a while: the meaning can also be deleted in its word.
+   * @param confirmEdited asked before a meaning is removed that somebody has changed or linked since
+   */
   offerUndo(message: string, entryId: string, added: ISense, confirmEdited: () => Promise<boolean>): void {
     this.#dismissOffer?.();
     let undoing = false;
@@ -128,7 +131,7 @@ export class AddedMeanings {
           .then(done => { if (done) dismiss(); })
           .finally(() => undoing = false);
       },
-    }, 'success');
+    }, {type: 'success', timeout: 'long'});
   }
 
   async #undo(entryId: string, added: ISense, confirmEdited: () => Promise<boolean>): Promise<boolean> {

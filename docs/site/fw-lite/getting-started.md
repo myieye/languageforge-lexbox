@@ -64,6 +64,7 @@ If the word may already be in the dictionary, the window says so. Open that mess
 words. To give one of them another meaning instead of adding the word twice, type the gloss or
 definition and choose **Add as new meaning**. Only the meaning is added: if something else you typed
 is left out, it is listed above the button. **Undo** in the message afterwards takes the meaning away again.
+The message goes away after half a minute; later, delete the meaning in its word.
 
 <Screenshot name="project-word-open" alt="A project open in Browse: the word list in the middle and the selected word's fields on the right" />
 
