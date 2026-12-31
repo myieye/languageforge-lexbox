@@ -6,7 +6,7 @@ namespace SyncChecks.Replay;
 /// <summary>Open bugs that replay runs into. The issue numbers are those of sillsdev/languageforge-lexbox.</summary>
 public static class ReplayKnownFailures
 {
-    public static IReadOnlyList<KnownFailure> All => [.. InTheNormalRun, .. OutsideTheNormalRun];
+    public static IReadOnlyList<KnownFailure> All => [.. InTheNormalRun, .. OutsideTheNormalRun, .. JudgedByAnAgent];
 
     private static IReadOnlyList<KnownFailure> InTheNormalRun { get; } =
     [
@@ -23,12 +23,6 @@ public static class ReplayKnownFailures
             (Echo, "Forward, FLEx files", [("cf1566a28cb7", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "Two homographs both had the number 0 in FLEx, before and after the user's edits. Such numbers come from Send/Receive. The sync numbers them, as liblcm does when one of them changes.",
-            (Damaged, "LexEntry.HomographNumber", [("73f56f17d9d2", 2)]),
-            (DiffersFromImport, "Entries.HomographNumber", [("73f56f17d9d2", 2)]),
-            (Echo, "Forward, FLEx files", [("73f56f17d9d2", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a part of speech. Sync creates it too, but at another place in the list.",
             (WrongValue, "CmPossibilityList.Possibilities", [("6ec6a25d6087", 1)])),
 
@@ -42,11 +36,7 @@ public static class ReplayKnownFailures
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx deleted the complex form reference of an entry. Sync empties the reference but leaves it there.",
-            (NotApplied, "LexEntryRef.(deleted)", [("5f0db1e9c379", 2), ("cdaa868cb260", 2), ("89ec3eceb976", 2)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx chose another default font for a writing system. Sync adds the new one to the file, but the old one is still marked as the default there. FwLite users can't choose a font yet.",
-            (WrongValue, "(writing system file).special/external-resources", [("594857a4001e", 1)])),
+            (NotApplied, "LexEntryRef.(deleted, but only emptied)", [("5f0db1e9c379", 2), ("cdaa868cb260", 2), ("89ec3eceb976", 2)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives new audio the fonts and the spelling dictionary of its text, as FLEx's own button for adding audio does. The FLEx user had set up these two differently. Audio has no text that would use them.",
@@ -105,10 +95,6 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a second reference from a variant to a main entry it already had one to. FwLite shows both as one link.",
             (NotApplied, "LexEntryRef(variant).(created)", [("fad224e434ea", 1), ("9fa123437514", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx added a variant reference without a main entry. FwLite doesn't show it, so sync can't create it.",
-            (NotApplied, "LexEntryRef(variant).(created)", [("2612c66affb0", 1)])),
     ];
 
     /// <summary>
@@ -119,14 +105,7 @@ public static class ReplayKnownFailures
     [
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx deleted the complex form reference of an entry. It had a type and no components. Sync takes out the type and leaves an empty reference, as liblcm does when both are cleared.",
-            (NotApplied, "LexEntryRef.(deleted)", [("c53a530d84e1", 5), ("8b74151edd13", 1), ("61e79327ccf5", 1), ("669b9af703c7", 1), ("416f0dcfee43", 8), ("2f6153c2226d", 3), ("b862c9104873", 1), ("1dfdb749997e", 1), ("f107578de4ff", 1), ("d4206a7769a6", 4), ("0b15943683bb", 1), ("c1cef53a7d2c", 1), ("7e32ea336740", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx added or deleted a reference that says nothing: a complex form without a type and components, or a variant without a main entry. FwLite doesn't show it, so sync leaves FLEx as it was.",
-            (NotApplied, "LexEntryRef.(deleted)", [("f531bb5eea10", 2), ("1ec435292622", 1), ("668a62ae7fb9", 1), ("0ff2edb440a1", 2), ("dbd16b871c84", 1), ("36055aa26e9b", 1), ("6af6529cdd15", 4), ("4d36319f4875", 1), ("83bdb60fecde", 1), ("2498af3dd670", 1), ("47542ec72d84", 1), ("134fa9724b30", 1)]),
-            (NotApplied, "LexEntryRef.(created)", [("69a24b0d7cf6", 1), ("d20ade48fba3", 1)]),
-            (NotApplied, "LexEntryRef(variant).(deleted)", [("416f0dcfee43", 1), ("120da58da810", 1)]),
-            (NotApplied, "LexEntryRef(variant).(created)", [("9dec9a02bbf2", 1)])),
+            (NotApplied, "LexEntryRef.(deleted, but only emptied)", [("c53a530d84e1", 5), ("8b74151edd13", 1), ("61e79327ccf5", 1), ("669b9af703c7", 1), ("416f0dcfee43", 8), ("2f6153c2226d", 3), ("b862c9104873", 1), ("1dfdb749997e", 1), ("f107578de4ff", 1), ("d4206a7769a6", 4), ("0b15943683bb", 1), ("c1cef53a7d2c", 1), ("7e32ea336740", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx deleted a variant reference together with its main entry. Sync deletes only the main entry, and liblcm leaves the reference with its type, as it does when a FLEx user deletes only the main entry.",
@@ -145,10 +124,6 @@ public static class ReplayKnownFailures
             (WrongValue, "CmPossibilityList.Possibilities", [("61e79327ccf5", 1), ("416f0dcfee43", 1), ("2f6153c2226d", 1), ("d4206a7769a6", 1), ("2307f8a179d1", 1), ("4d36319f4875", 1), ("83bdb60fecde", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx chose another default font for a writing system. Sync adds the new one to the file, but the old one is still marked as the default there. FwLite users can't choose a font yet.",
-            (WrongValue, "(writing system file).special/external-resources", [("0ff2edb440a1", 1), ("a812bfe882a3", 1), ("416f0dcfee43", 1), ("da7ab13ace70", 1), ("ed23e06340f3", 1), ("a8094c9a0b4c", 1), ("cf69f3796da5", 1), ("30495e3ce79c", 1), ("4460401389a8", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
             "FLEx added a pronunciation, which FwLite doesn't support, to an entry with an empty list of them. liblcm leaves out the empty list when it saves the entry.",
             (WrongValue, "LexEntry.Pronunciations", [("f531bb5eea10", 2), ("5edd41a1bc30", 1), ("6af6529cdd15", 5), ("7e78a0808756", 1), ("a6f833f33eaf", 5), ("2fb7b6a884e0", 1), ("15f75eb9af03", 1), ("5975b832b000", 1), ("9965b4c413fd", 1), ("134fa9724b30", 2), ("49fdc9c54ffd", 1), ("ac128ab2114a", 1)])),
 
@@ -159,12 +134,6 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync numbers homographs one after the other. These entries end with the number they had, but liblcm dated them on the way. FLEx dated them in this commit too.",
             (Damaged, "LexEntry.DateModified (nothing else changed)", [("416f0dcfee43", 4), ("b7dc3f74e90d", 1), ("a8094c9a0b4c", 1), ("d95016652f26", 1)])),
-
-        .. SameBug(KnownFailure.NoIssueFound,
-            "FLEx left a homograph number on an entry without a headword, for example when the headword was cleared. Words without a headword have the number 0 in FwLite, and sync corrects it in FLEx.",
-            (DiffersFromImport, "Entries.HomographNumber", [("36055aa26e9b", 1), ("6354686c9540", 1), ("d4153ca52d8c", 1), ("09c281204449", 1), ("9965b4c413fd", 1), ("1d22f42b6e7c", 1)]),
-            (Echo, "Forward, FLEx files", [("36055aa26e9b", 1), ("6354686c9540", 1), ("d4153ca52d8c", 1), ("09c281204449", 1), ("9965b4c413fd", 1), ("1d22f42b6e7c", 1)]),
-            (Damaged, "LexEntry.HomographNumber", [("36055aa26e9b", 1), ("6354686c9540", 1), ("d4153ca52d8c", 1), ("09c281204449", 1), ("9965b4c413fd", 1), ("1d22f42b6e7c", 1)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx moved a sense that is used in a text to a new entry. When sync moves such a sense, liblcm copies the old form into the word analysis, and adds it to the new entry as an allomorph if that has another form.",
@@ -197,12 +166,6 @@ public static class ReplayKnownFailures
             (Damaged, "LangProject.CurAnalysisWss", [("5e92fe1282d7", 1)]),
             (Damaged, "(shared settings).(created)", [("5e92fe1282d7", 1)])),
 
-        .. SameBug(KnownFailure.NoIssueFound,
-            "Two homographs both had the number 0 in FLEx after the user's edits. Such numbers come from Send/Receive. The sync numbers them, as liblcm does when one of them changes.",
-            (DiffersFromImport, "Entries.HomographNumber", [("7efeca067837", 2)]),
-            (Echo, "Forward, FLEx files", [("7efeca067837", 1)]),
-            (Damaged, "LexEntry.HomographNumber", [("7efeca067837", 2)])),
-
         .. SameBug("#3204",
             "FLEx replaced a writing system that has an old code, which FLEx would shorten today. Sync can't add it back to FLEx under that code, so only FwLite keeps it. On the way back, sync adds the new one to FLEx beside the old one.",
             (DiffersFromImport, "WritingSystems.Analysis (count)", [("ab2c9c6db661", 1), ("659ac6c510be", 1)]),
@@ -226,6 +189,16 @@ public static class ReplayKnownFailures
         .. SameBug(KnownFailure.NoIssueFound,
             "liblcm leaves out an empty list of pronunciations when it saves an entry. Nothing is lost.",
             (Damaged, "LexEntry.Pronunciations (EmptyVsMissing)", [("659ac6c510be", 768)])),
+    ];
+
+    /// <summary>
+    /// From the last 249 commits, which ran first on December 31, 2026. An agent that hadn't proposed them judged these from the files of both commits. Tim hasn't yet.
+    /// </summary>
+    private static IReadOnlyList<KnownFailure> JudgedByAnAgent { get; } =
+    [
+        .. SameBug(KnownFailure.NoIssueFound,
+            "FLEx deleted the complex form reference of an entry that stays. It had a type and no components. Sync takes out the type and leaves an empty reference, as liblcm does when both are cleared.",
+            (NotApplied, "LexEntryRef.(deleted, but only emptied)", [("ddab6594f395", 1), ("66d4ece1d2ad", 1), ("5624239f198a", 1), ("ad3472e8d25c", 1)])),
     ];
 
     private static IEnumerable<KnownFailure> SameBug(string issue, string situation,

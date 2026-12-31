@@ -39,7 +39,8 @@ public abstract class ReplayTests(ITestOutputHelper output)
         public override IEnumerable<object[]> GetData(MethodInfo testMethod)
         {
             var pairs = Environment.GetEnvironmentVariable(FullHistoryVariable) == "1" ? ReplayPairs.All : ReplayPairs.Varied;
-            return pairs.Where((_, i) => i % Parts == part).Select(p => new object[] { p.Before, p.After });
+            // The commit with a merge has two tests of its own: the server doesn't bring a merge that it doesn't repeat back to FLEx
+            return pairs.Where((p, i) => i % Parts == part && p.After != ReplayPart1Tests.MergedInFlex).Select(p => new object[] { p.Before, p.After });
         }
     }
 }
@@ -49,14 +50,16 @@ public class ReplayPart1Tests(ITestOutputHelper output) : ReplayTests(output)
     [Theory, Pairs(0)]
     public Task SyncGivesWhatFlexMade(string before, string after) => Replay(before, after);
 
+    public const string MergedInFlex = "f84968209677";
+
     /// <summary>A normal run doesn't choose it. A merge isn't a kind of change of its own there, and this commit has nothing else that is rare.</summary>
     [Fact]
-    public Task EntriesMergedInFlex() => Replay("6fb5e15e24d0", "f84968209677", repeatsMerges: true);
+    public Task EntriesMergedInFlex() => Replay("6fb5e15e24d0", MergedInFlex, repeatsMerges: true);
 
     [Fact]
     public async Task EntriesMergedInFlex_WithoutRepeatingTheMerge()
     {
-        var pair = ReplayPairs.All.Single(p => p is { Before: "6fb5e15e24d0", After: "f84968209677" });
+        var pair = ReplayPairs.All.Single(p => p is { Before: "6fb5e15e24d0", After: MergedInFlex });
         var result = await ReplayScenario.Run(new ProjectHistory(await SeedProject.Elawa.GetRepository()), pair, repeatsMerges: false, onlyForward: true);
         result.Findings.Should().BeEmpty();
     }
