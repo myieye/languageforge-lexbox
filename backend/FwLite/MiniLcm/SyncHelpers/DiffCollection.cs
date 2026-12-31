@@ -115,14 +115,18 @@ public static class DiffCollection
         return changes;
     }
 
+    /// <param name="moved">Items that are known to be moved, for when the lists don't say which of two items passed the other one</param>
     public static async Task<int> DiffOrderable<T, TId>(
         IList<T> before,
         IList<T> after,
-        IOrderableCollectionDiffApi<T, TId> diffApi) where T : IOrderableNoId where TId : notnull
+        IOrderableCollectionDiffApi<T, TId> diffApi,
+        IReadOnlySet<TId>? moved = null) where T : IOrderableNoId where TId : notnull
     {
         var changes = 0;
 
-        var positionDiffs = DiffPositions(before, after, diffApi.GetId);
+        var positionDiffs = moved is { Count: > 0 }
+            ? DiffPositions(before, after, diffApi.GetId, moved)
+            : DiffPositions(before, after, diffApi.GetId);
         if (positionDiffs is not null)
         {
             // The positive keys in positionDiffs are the indexes of added or moved items. I.e. they're the unstable ones.
@@ -191,6 +195,46 @@ public static class DiffCollection
             }
         }
         return new BetweenPosition<T>(previous, next) { MoreToCome = moreToCome };
+    }
+
+    /// <summary>Leaves as many as possible of the others where they are, and then as many as possible of <paramref name="moved"/></summary>
+    private static ImmutableSortedDictionary<int, PositionDiff> DiffPositions<T, TId>(
+        IList<T> before,
+        IList<T> after,
+        Func<T, TId> getId,
+        IReadOnlySet<TId> moved) where TId : notnull
+    {
+        var beforeIndexes = before.Index().ToDictionary(item => getId(item.Item), item => item.Index);
+        var stays = LongestChain(after.Count,
+            i => !beforeIndexes.ContainsKey(getId(after[i])) ? 0 : moved.Contains(getId(after[i])) ? 1 : after.Count + 1,
+            (i, j) => beforeIndexes[getId(after[i])] < beforeIndexes[getId(after[j])]);
+        var afterIds = after.Select(getId).ToHashSet();
+        return before.Index().Where(item => !afterIds.Contains(getId(item.Item))).Select(item => new PositionDiff(item.Index, PositionDiffKind.Remove))
+            .Concat(Enumerable.Range(0, after.Count).Where(i => !stays.Contains(i))
+                .Select(i => new PositionDiff(i, beforeIndexes.ContainsKey(getId(after[i])) ? PositionDiffKind.Move : PositionDiffKind.Add)))
+            .ToImmutableSortedDictionary(diff => diff.SortIndex, diff => diff);
+    }
+
+    /// <summary>The indexes of the heaviest chain in which each item may follow the one before it. Items without a weight are never in it.</summary>
+    internal static HashSet<int> LongestChain(int count, Func<int, int> getWeight, Func<int, int, bool> mayFollow)
+    {
+        // for each item, the best chain that ends with it
+        var chains = new (int Weight, int Previous)[count];
+        var best = -1;
+        for (var i = 0; i < count; i++)
+        {
+            if (getWeight(i) is not (> 0 and var weight)) continue;
+            var previous = -1;
+            for (var j = 0; j < i; j++)
+            {
+                if (chains[j].Weight > 0 && (previous < 0 || chains[j].Weight > chains[previous].Weight) && mayFollow(j, i)) previous = j;
+            }
+            chains[i] = ((previous < 0 ? 0 : chains[previous].Weight) + weight, previous);
+            if (best < 0 || chains[i].Weight > chains[best].Weight) best = i;
+        }
+        HashSet<int> chain = [];
+        for (var i = best; i >= 0; i = chains[i].Previous) chain.Add(i);
+        return chain;
     }
 
     private static ImmutableSortedDictionary<int, PositionDiff>? DiffPositions<T, TId>(

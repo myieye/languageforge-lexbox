@@ -117,9 +117,12 @@ the name, abbreviation and font that FieldWorks has now. If someone changed only
 same merge. If they were changed differently, the analysis one wins. A new writing system gets FieldWorks' default font.
 
 **The tree of senses belongs to FieldWorks.** FieldWorks Lite edits a flat list of senses and only keeps a copy of
-each subsense's parent, to number them 1, 1.1, 1.2. The parent is left out of both diffs. After them, the merge
+each subsense's parent, to number them 1, 1.1, 1.2. Neither diff writes the parent. After them, the merge
 reads the tree from FwData, compares it with the parents stored in Harmony, not with the snapshot, and stores what
 is different. So a project from before this existed gets its parents at its next merge, and FwData never changes because of them.
+
+When FieldWorks gives a sense another parent, the first diff takes that sense for the one that moved. The flat list alone doesn't tell:
+`a, b, c` becomes `a, c, b` by a move of `c` as well as of `b`, and a move of `b` would replace one that was made in FieldWorks Lite.
 
 Moving senses in FieldWorks Lite only changes the order of senses with the same parent. Between the two steps, the merge
 puts each entry's senses in the nearest order that fits FwData's tree, and writes that order to Harmony too. A new sense is at the top level.
